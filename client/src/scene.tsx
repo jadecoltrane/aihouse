@@ -89,7 +89,7 @@ export function Scene3D(props: Props) {
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
     );
 
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0xd9b98a, 0.95);
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0xeeddc0, 1.05); // P1-1：与 PHASE_LOOK day 同步（地色浅奶油、提亮）
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff1da, 1.9);
     sun.position.set(9, 15, 11);
@@ -105,7 +105,7 @@ export function Scene3D(props: Props) {
     sun.shadow.normalBias = 0.025; // P0-4：阴影重配（2048＋收紧视锥＋组合偏移），压 2F 露台北缘墙脚 acne
     sun.target.position.set(0, 4.5, 0);
     scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight(0xffe8cc, 0.45);
+    const fill = new THREE.DirectionalLight(0xffe8cc, 0.55); // P1-1：与 PHASE_LOOK day 同步（补光提亮北／西墙）
     fill.position.set(-10, 7, -8);
     scene.add(fill);
 

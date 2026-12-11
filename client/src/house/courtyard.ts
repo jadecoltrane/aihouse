@@ -205,36 +205,85 @@ export function buildCourtyard(m: Materials): GroupMap {
     // 两侧 0.15H 边坎
     g.add(box(0.15, 0.45, 0.56, m.stone, -0.325, 0.225, 4.23));
     g.add(box(0.15, 0.45, 0.56, m.stone, 1.425, 0.225, 4.23));
-    // 门廊：两侧鲜奶油白细圆柱＋微拱挑檐（顶 y=2.90）＋v17 拱顶与前檐边缘暖黄色小串灯
-    // P1-4：柱高 2.33，中心 y=0.45+2.33/2=1.615，底落平台 y=0.45，顶接挑檐底 2.78
+    // v19 P0-1：正面主门廊重构为单一干净微拱挑檐（顶高严格锁死 y=2.90，平底 y=2.74 零穿破、零倒挂遮门），
+    // 给上方 2F 圆形甜品招牌留出 >1.10H 净空；只保留前檐沿单圈暖黄小串灯
+    // 门廊双圆柱：底落平台 y=0.45，顶紧接微拱挑檐底面 y=2.74（高 2.29，中心 y=1.595）
     for (const x of [-0.05, 1.15]) {
-      g.add(cyl(0.07, 0.07, 2.33, m.fence, x, 1.615, 3.75, 10));
+      g.add(cyl(0.07, 0.07, 2.29, m.fence, x, 1.595, 3.75, 10));
     }
-    g.add(box(1.5, 0.12, 0.95, m.fence, 0.55, 2.84, 3.375));
-    const arch = cyl(0.75, 0.75, 0.1, m.porchCanopy, 0.55, 2.9, 3.375, 16);
-    arch.rotation.x = Math.PI / 2;
-    arch.scale.set(1, 0.5, 1);
-    g.add(arch);
-    // v17：门廊拱顶边缘＋前檐一圈柔和暖黄色小串灯（细金灯线＋20 颗柔和暖黄小灯泡，关投影零共面）
     {
-      const wireArc = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.008, 6, 28, Math.PI), m.brassMatte);
-      wireArc.position.set(0.55, 2.9, 3.435);
-      wireArc.castShadow = false;
-      g.add(wireArc);
+      const porchCx = 0.55;
+      const halfW = 0.75; // 宽 1.50（x -0.20~1.30）
+      const zBack = 2.9;
+      const zFront = 3.85;
+      const yBot = 2.74;
+      const ySide = 2.79;
+      const yPeakBody = 2.885;
+      const yPeakRoof = 2.9; // 顶高严格锁死 y=2.90
+      // 1. 一体化奶油白微拱挑檐主体（平底 y=2.74，顶沿平缓二次曲线峰值 y=2.885，挤出 z 2.90~3.85）
+      const bodyShape = new THREE.Shape();
+      bodyShape.moveTo(-halfW, yBot);
+      bodyShape.lineTo(halfW, yBot);
+      bodyShape.lineTo(halfW, ySide);
+      bodyShape.quadraticCurveTo(0, 2 * yPeakBody - ySide, -halfW, ySide);
+      bodyShape.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, { depth: zFront - zBack, bevelEnabled: false, curveSegments: 20 });
+      const bodyMesh = new THREE.Mesh(bodyGeo, m.fence);
+      bodyMesh.position.set(porchCx, 0, zBack);
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      g.add(bodyMesh);
+
+      // 2. 顶部柔和粉白条纹微拱顶罩薄壳（贴于主体顶上方 0.015，最高点严格 y=2.90，绝不向下穿出底板）
+      const segs = 20;
+      const roofHalfW = halfW + 0.015;
+      const roofZ0 = zBack;
+      const roofZ1 = zFront + 0.015;
+      const pos: number[] = [];
+      const uvs: number[] = [];
+      const idx: number[] = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const s = u * 2 - 1; // -1 ~ +1
+        const rx = porchCx + s * roofHalfW;
+        const ry = ySide + 0.012 + (yPeakRoof - (ySide + 0.012)) * (1 - s * s);
+        pos.push(rx, ry, roofZ0, rx, ry, roofZ1);
+        uvs.push(u, 0, u, 1);
+        if (i < segs) {
+          const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+          idx.push(a, b, d, a, d, c);
+        }
+      }
+      const canopyGeo = new THREE.BufferGeometry();
+      canopyGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      canopyGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      canopyGeo.setIndex(idx);
+      canopyGeo.computeVertexNormals();
+      const canopyMesh = new THREE.Mesh(canopyGeo, m.porchCanopy);
+      canopyMesh.castShadow = false;
+      canopyMesh.receiveShadow = true;
+      g.add(canopyMesh);
+
+      // 3. 仅保留前檐沿单圈暖黄色小串灯（细金灯线＋11 颗柔光小灯泡沿微拱前檐，z=3.875 离前缘留 0.025）
       const bulbPts: [number, number, number][] = [];
-      // 拱顶外沿 11 颗暖黄小串灯
+      const wirePts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 20; i++) {
+        const s = (i / 20) * 2 - 1;
+        const wx = porchCx + s * (halfW - 0.02);
+        const wy = ySide + (yPeakBody - ySide) * (1 - s * s) - 0.012;
+        wirePts.push(new THREE.Vector3(wx, wy, zFront + 0.022));
+      }
+      const wireCurve = new THREE.CatmullRomCurve3(wirePts);
+      const wireMesh = new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 24, 0.008, 6, false), m.brassMatte);
+      wireMesh.castShadow = false;
+      g.add(wireMesh);
       for (let i = 0; i < 11; i++) {
-        const a = Math.PI * (0.06 + (i / 10) * 0.88);
-        bulbPts.push([0.55 + 0.76 * Math.cos(a), 2.9 + 0.76 * Math.sin(a), 3.445]);
+        const s = (i / 10) * 2 - 1;
+        const bx = porchCx + s * (halfW - 0.04);
+        const by = ySide + (yPeakBody - ySide) * (1 - s * s) - 0.028;
+        bulbPts.push([bx, by, zFront + 0.028]);
       }
-      // 挑檐前沿 9 颗波浪暖黄小串灯（z=3.88 离挑檐前面 3.85 留 0.03）
-      for (let i = 0; i < 9; i++) {
-        const t = i / 8;
-        const bx = -0.14 + t * 1.38;
-        const by = 2.755 - 0.035 * Math.abs(Math.sin(t * 2 * Math.PI));
-        bulbPts.push([bx, by, 3.88]);
-      }
-      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.036, 8, 6), m.lampWarm, bulbPts.length);
+      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.032, 8, 6), m.lampWarm, bulbPts.length);
       const m4 = new THREE.Matrix4();
       bulbPts.forEach((p, i) => {
         m4.makeTranslation(p[0], p[1], p[2]);
@@ -426,14 +475,65 @@ export function buildCourtyard(m: Materials): GroupMap {
       for (const x of [-2.42, -1.18]) {
         for (const z of [-6.48, -6.16]) g.add(box(0.07, 0.42, 0.07, m.trim, x, 0.21, z));
       }
-      // 粉蔷薇藤缠西侧两柱＋顶梁西段
+      // v19 P2-2：四柱攀援藤蔓＋顶梁横藤＋丰盈绿叶丛与粉白蔷薇花簇，增强北侧花架包裹感
       roseVine(g, m,
-        [[-2.66, 0.95, -6.65, 1.9], [-2.66, 0.95, -5.95, 1.9]],
         [
-          [-2.66, 0.6, -6.72], [-2.66, 1.1, -6.58], [-2.66, 1.6, -6.72],
-          [-2.66, 0.6, -6.02], [-2.66, 1.1, -5.88], [-2.66, 1.6, -6.02],
-          [-2.4, 2.08, -6.65], [-2.0, 2.08, -6.65], [-1.6, 2.08, -6.65],
+          [-2.66, 0.98, -6.65, 1.92], [-2.66, 0.98, -5.95, 1.92],
+          [-0.94, 0.98, -6.65, 1.92], [-0.94, 0.98, -5.95, 1.92],
+        ],
+        [
+          [-2.66, 0.55, -6.68], [-2.66, 1.05, -6.60], [-2.66, 1.55, -6.68], [-2.62, 1.92, -6.64],
+          [-2.66, 0.62, -5.98], [-2.66, 1.12, -5.91], [-2.66, 1.62, -5.98], [-2.62, 1.92, -5.96],
+          [-0.94, 0.68, -6.62], [-0.94, 1.25, -6.68], [-0.94, 1.72, -6.62],
+          [-0.94, 0.78, -5.92], [-0.94, 1.38, -5.98], [-0.94, 1.78, -5.94],
         ]);
+      // 顶部两道横藤＋丰盈绿叶丛与粉白花簇覆顶
+      for (const z of [-6.65, -5.95]) {
+        const hVine = cyl(0.026, 0.026, 1.82, m.leaf, -1.8, 2.04, z, 7);
+        hVine.rotation.z = Math.PI / 2;
+        hVine.castShadow = false;
+        g.add(hVine);
+      }
+      {
+        const canopyLeafPts: [number, number, number, number, number][] = [
+          [-2.55, 2.09, -6.62, 1.35, 0.75], [-2.18, 2.11, -6.58, 1.45, 0.78],
+          [-1.78, 2.10, -6.64, 1.4, 0.76], [-1.38, 2.11, -6.59, 1.45, 0.78],
+          [-1.02, 2.08, -6.63, 1.3, 0.74],
+          [-2.52, 2.09, -5.98, 1.35, 0.75], [-2.12, 2.10, -5.94, 1.4, 0.78],
+          [-1.70, 2.11, -6.00, 1.45, 0.76], [-1.28, 2.09, -5.95, 1.35, 0.75],
+          [-0.98, 2.08, -5.98, 1.25, 0.74],
+          [-2.35, 2.10, -6.30, 1.3, 0.72], [-1.80, 2.11, -6.28, 1.4, 0.74],
+          [-1.25, 2.09, -6.32, 1.3, 0.72],
+        ];
+        const m4 = new THREE.Matrix4();
+        const canopyLeaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.145, 7, 5), m.leaf, canopyLeafPts.length);
+        canopyLeafPts.forEach(([x, y, z, sx, sy], i) => {
+          m4.makeScale(sx, sy, 1.1);
+          m4.setPosition(x, y, z);
+          canopyLeaves.setMatrixAt(i, m4);
+        });
+        canopyLeaves.castShadow = false;
+        g.add(canopyLeaves);
+
+        const pinkBlooms: [number, number, number][] = [
+          [-2.48, 2.16, -6.64], [-2.05, 2.18, -6.56], [-1.62, 2.17, -6.65], [-1.15, 2.16, -6.58],
+          [-2.42, 2.16, -5.94], [-1.92, 2.18, -5.99], [-1.42, 2.16, -5.93], [-1.05, 2.15, -6.00],
+          [-2.25, 2.16, -6.32], [-1.72, 2.17, -6.26],
+        ];
+        const whiteBlooms: [number, number, number][] = [
+          [-2.28, 2.17, -6.60], [-1.82, 2.18, -6.61], [-1.35, 2.17, -6.62],
+          [-2.18, 2.17, -5.96], [-1.66, 2.17, -5.95], [-1.22, 2.16, -5.98],
+          [-1.45, 2.16, -6.30],
+        ];
+        const pInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.056, 6, 4), m.shutterPink, pinkBlooms.length);
+        pinkBlooms.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); pInst.setMatrixAt(i, m4); });
+        pInst.castShadow = false;
+        g.add(pInst);
+        const wInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.048, 6, 4), m.windowTrim, whiteBlooms.length);
+        whiteBlooms.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); wInst.setMatrixAt(i, m4); });
+        wInst.castShadow = false;
+        g.add(wInst);
+      }
     }
 
     // 汀步已全部移除（前院地面重构）：原 50 块环线汀步（环线 48＋主轴 2）动线混乱，

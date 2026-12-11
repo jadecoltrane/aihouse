@@ -98,8 +98,8 @@ export const PHASE_LOOK: Record<
 > = {
   day: {
     bg: "#fff3df",
-    hemiSky: 0xfff4e0, hemiGround: 0xf0cf9f, hemiIntensity: 0.95,
-    sunColor: 0xfff1da, sunIntensity: 1.9, fillIntensity: 0.45,
+    hemiSky: 0xfff4e0, hemiGround: 0xeeddc0, hemiIntensity: 1.05, // P1-1：地色去棕改浅奶油、环境光提亮，外墙不再奶茶灰
+    sunColor: 0xfff1da, sunIntensity: 1.9, fillIntensity: 0.55, // P1-1：补光 0.45→0.55，北／西墙提亮
     glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.1,
     interiorEmissive: 0.06, interiorLightIntensity: 1.8,
   },

@@ -68,7 +68,7 @@ export type WallId =
 /**
  * 童话甜品店拱窗体系全屋窗表（14 扇独立窗洞：13 拱＋1 圆）：
  * - 1F 宽大舒展观景大拱窗（头高统一 2.62；拱顶细扇形/十字线＋室内轻薄束起纱帘＋2~3 扇侧/背面粉白条纹波浪遮阳篷）。
- * - 2F 秀气小拱窗（高 1.22，头高统一 4.87，标准窗台 3.65；东 2F 南落地窗维持 3.05 齐平朱丽叶阳台红线；仅 3 扇重点窗配奶油白花箱）。
+ * - 2F 秀气小拱窗（全层统一高 1.22，头高 4.87，标准窗台 3.65；东 2F 南窗 w2f_e_a2 改回常规小拱窗，无东侧朱丽叶阳台；仅 3 扇重点窗配奶油白花箱）。
  * - 正面 1F 左窗 w1f_s_living 已删改回实心外墙（墙边配小绿植）；2F 正面正中窗 w2f_s_center 仍为实心外墙＋圆形甜品招牌。
  * - 3F 正面尖顶圆窗 c3f_s 与背面阁楼拱窗 w3f_n_gable 保持，加回奶油白细十字窗格。
  * - center 为沿墙水平坐标（南北墙取 x，东西墙取 z）；sillY / height 为绝对 y。
@@ -94,9 +94,9 @@ export const WINDOWS: {
   { id: "w2f_n_tea", wall: "n2", center: -2.2, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
   { id: "w2f_n_studio", wall: "n2", center: -0.95, width: 0.96, type: "B", sillY: 3.65, height: 1.22 },
   { id: "w2f_n_study", wall: "n2", center: 2.5, width: 1.06, type: "B", sillY: 3.65, height: 1.22 },
-  // 2F 东墙：北窗拱窗（z=-1.45）＋南窗落地拱顶阳台窗（z=+1.45，窗台 3.05 齐平朱丽叶阳台红线）
+  // 2F 东墙：南北对称双小拱窗（z=±1.45，宽 1.00 × 高 1.22，sillY=3.65，顶 4.87）
   { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
-  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 0.96, type: "B", sillY: 3.05, height: 1.82 },
+  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
   // 2F 西墙：工作室主活动区秀气小拱窗（居中 z=-1.25，宽 1.0 收窄成秀气比例）
   { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
 
