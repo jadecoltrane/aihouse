@@ -431,38 +431,73 @@ export function gableWall(
   return m;
 }
 
-/** 拱形轮廓（中心为原点，宽 w、高 h，顶部半圆半径 w/2）。 */
+/** 拱形轮廓（中心为原点，宽 w、高 h，顶部圆弧半径 r = w/2，圆心 y = h/2 - r）。
+ *  当 h < r（扁拱亮子，如主门 1.05×0.42、茶室北门 1.0×0.42）时按底边 y = -h/2 截断为弓形，
+ *  避免半圆越过底边导致轮廓自交、Earcut 错连出斜块。 */
 function archShape(w: number, h: number): THREE.Shape {
   const r = w / 2;
+  const arcCy = h / 2 - r;
+  const yBot = -h / 2;
   const s = new THREE.Shape();
-  s.moveTo(-r, -h / 2);
-  s.lineTo(r, -h / 2);
-  s.lineTo(r, h / 2 - r);
-  s.absarc(0, h / 2 - r, r, 0, Math.PI, false);
-  s.lineTo(-r, -h / 2);
+  if (yBot <= arcCy) {
+    s.moveTo(-r, yBot);
+    s.lineTo(r, yBot);
+    s.lineTo(r, arcCy);
+    s.absarc(0, arcCy, r, 0, Math.PI, false);
+    s.lineTo(-r, yBot);
+  } else {
+    const a0 = Math.asin((yBot - arcCy) / r);
+    s.absarc(0, arcCy, r, a0, Math.PI - a0, false);
+  }
   s.closePath();
   return s;
 }
 
-/** 拱形空心框：外拱（w+2·border）减内拱（w×h），挤出 depth。 */
+/** 拱形空心框：外拱与内洞同圆心（arcCy = h/2 - w/2），挤出 depth，无坐标偏移。
+ *  扁拱（yBot > arcCy）时内外弧均按各自底边精确截断，严格嵌套无自交；
+ *  内洞半径内收 0.01 脱离墙洞边（防闪规则 §4.2），底横条高 0.05。 */
 function archFrameMesh(
   w: number, h: number, border: number, depth: number, mat: THREE.Material,
 ): THREE.Mesh {
-  const outer = archShape(w + border * 2, h + border);
-  // 外拱底边与内拱底边齐平：整体上移 border/2 后底边落在 -h/2
-  const hole = new THREE.Path();
   const r = w / 2;
-  hole.moveTo(-r, -h / 2);
-  hole.lineTo(-r, h / 2 - r);
-  hole.absarc(0, h / 2 - r, r, Math.PI, 0, true);
-  hole.lineTo(r, -h / 2);
+  const arcCy = h / 2 - r;
+  const yOuterBot = -h / 2;
+  const barH = Math.min(border, 0.05);
+  const yInnerBot = yOuterBot + barH;
+  const rOut = r + border;
+  const rIn = r - 0.01;
+
+  const outer = new THREE.Shape();
+  if (yOuterBot <= arcCy) {
+    outer.moveTo(-rOut, yOuterBot);
+    outer.lineTo(rOut, yOuterBot);
+    outer.lineTo(rOut, arcCy);
+    outer.absarc(0, arcCy, rOut, 0, Math.PI, false);
+    outer.lineTo(-rOut, yOuterBot);
+  } else {
+    const aOut = Math.asin((yOuterBot - arcCy) / rOut);
+    outer.absarc(0, arcCy, rOut, aOut, Math.PI - aOut, false);
+  }
+  outer.closePath();
+
+  const hole = new THREE.Path();
+  if (yInnerBot <= arcCy) {
+    hole.moveTo(-rIn, yInnerBot);
+    hole.lineTo(-rIn, arcCy);
+    hole.absarc(0, arcCy, rIn, Math.PI, 0, true);
+    hole.lineTo(rIn, yInnerBot);
+  } else {
+    const aIn = Math.asin((yInnerBot - arcCy) / rIn);
+    hole.absarc(0, arcCy, rIn, Math.PI - aIn, aIn, true);
+  }
   hole.closePath();
   outer.holes.push(hole);
+
   const mesh = new THREE.Mesh(
     new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 16 }), mat,
   );
-  mesh.position.y = border / 2;
   mesh.castShadow = false;
+  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -804,7 +839,8 @@ export function dressDoorArch(
   const frame = archFrameMesh(w, h, 0.06, 0.05, mat.gold);
   placeOnWall(frame, cx, cy, cz, facing, 0.075);
   parent.add(frame);
-  const mullV = box(0.03, h - 0.03, 0.03, mat.gold, cx, cy, cz + sign * 0.11);
+  // 竖中棂：精确夹在拱框内洞上下沿（y: -h/2+0.05 ~ +h/2-0.01），深 0.05 与框平齐但不重叠框帽，离玻璃 ≥0.02
+  const mullV = box(0.03, h - 0.06, 0.05, mat.gold, cx, cy + 0.02, cz + sign * 0.1);
   mullV.castShadow = false;
   parent.add(mullV);
   // 两侧壁灯：简模灯笼罩＋暖光晕（v15 方案 A，方块罩改灯笼），挂在亮子下方门两侧
@@ -834,7 +870,8 @@ export function dressDoorArchInOpening(
   const frame = archFrameMesh(w, h, 0.06, 0.05, mat.gold);
   placeOnWall(frame, cx, cy, cz, facing, 0.1); // 框面 3.00~3.05，背面距墙外皮 0.025
   parent.add(frame);
-  const mullV = box(0.03, h - 0.03, 0.03, mat.gold, cx, cy, cz + sign * 0.11);
+  // 竖中棂：精确夹在拱框内洞上下沿（y: -h/2+0.05 ~ +h/2-0.01），居中于框厚 3.01~3.04，与框帽零重叠
+  const mullV = box(0.03, h - 0.06, 0.03, mat.gold, cx, cy + 0.02, cz + sign * 0.125);
   mullV.castShadow = false;
   parent.add(mullV);
   // 亮子下横档：真洞口把门顶（1.85）到亮子底（1.87）之间也挖开了，
