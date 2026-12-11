@@ -54,6 +54,7 @@ export const VILLA_COLORS = {
   stoneDark: 0xbdb1a0, // 底沿暖灰暗槽
   paveWarm: 0xefe6d6, // 前院暖米白
   paveEdge: 0xd5c9b8, // 暖石灰岩嵌边
+  fountainWater: 0x9ec4d1, // 法式灰调淡青水蓝
   glassWarm: 0xe6f4ff, // 极透微浅天蓝清玻璃（不发灰不糊人，带轻微镜面高光）
   fenceWhite: 0xfbf8f2,
   floorWood: 0xe8cfa3,
@@ -140,6 +141,7 @@ export const LAYOUT = {
   gable3f: { x0: 0.15, x1: 3.6, kneeH: 0.7 },
   fence: { x0: -6.45, x1: 5.35, z0: -6.85, z1: 7.15, h: 0.72 },
   tray: { x0: -6.8, x1: 5.7, z0: -7.2, z1: 7.5, y0: -0.3, y1: 0 },
+  fountain: { cx: -3.35, cz: 5.55, r: 1.0 }, // 喷泉水塘：缩小 20%（Ø2.0），左草坪居中；弧形步道改道北边让开
   gateX: 0.55,
 } as const;
 

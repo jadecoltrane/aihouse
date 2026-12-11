@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
 import { balusterMesh, roseVine, type GroupMap } from "./shell";
 import { box, cyl, type Materials } from "./materials";
@@ -86,9 +87,10 @@ export function buildCourtyard(m: Materials): GroupMap {
     g.add(box(0.08, 0.05, 1.35, m.paveEdge, 1.39, 0.055, 6.475)); // 东路缘石南段 z 5.8~7.15
 
     // 弧形窄步道：自西侧廊南端台阶落脚处 (-4.585,1.02) 起，二次贝塞尔弧线汇入主道西缘 (-0.25,5.3)，
-    // 控制点 (-4.585,5.3)，宽 0.5，硬质铺装（底 0.03、顶 0.05），与主道＋露台台阶形成通行闭环
+    // 控制点改到 (-4.585,3.6) 走左草坪北边、让开水池（改道前控制点 (-4.585,5.3) 压水池北缘仅余 0.2H），
+    // 宽 0.5，硬质铺装（底 0.03、顶 0.05），与主道＋露台台阶形成通行闭环
     {
-      const P0 = { x: -4.585, z: 1.02 }, P1 = { x: -4.585, z: 5.3 }, P2 = { x: -0.25, z: 5.3 };
+      const P0 = { x: -4.585, z: 1.02 }, P1 = { x: -4.585, z: 3.6 }, P2 = { x: -0.25, z: 5.3 };
       const W = 0.5, N = 24;
       const left: [number, number][] = [];
       const right: [number, number][] = [];
@@ -350,9 +352,27 @@ export function buildCourtyard(m: Materials): GroupMap {
     g.add(box(1.3, 0.15, 0.28, m.stone, 1.8, 0.225, -5.515));
     g.add(box(1.3, 0.15, 0.15, m.stoneCap, 1.8, 0.375, -5.3));
 
-    // 喷泉水塘已移除（前院地面重构）：左侧草坪仅 3.2H 深，缩小后水池（r=1.0）居中后
-    // 南北留白仅 0.6H，弧形步道还须穿过左侧草坪、与水池北缘仅余约 0.2H——空间局促，
-    // 按任务规则直接移除水池（含石池、水面、中央石雕喷泉），保留完整左侧绿草坪。
+    // 喷泉水塘（放回）：圆形 Ø2.0H（缩小 20%，r=1.0），中心 (-3.35, 5.55) 左草坪居中；
+    // 弧形步道已改道走左草坪北边让开水池。中央微缩法式双层石雕叠水喷泉（4 件石雕合批 1 网格省 Draw call）
+    {
+      const fp = LAYOUT.fountain;
+      const basin = cyl(fp.r, fp.r, 0.18, m.stone, fp.cx, 0.09, fp.cz, 32);
+      basin.castShadow = false;
+      g.add(basin);
+      const water = cyl(fp.r - 0.15, fp.r - 0.15, 0.04, m.water, fp.cx, 0.18, fp.cz, 32); // 水面顶 y=0.20，高出石池顶 0.18 防 z-fighting
+      water.castShadow = false;
+      g.add(water);
+      const fountainGeos = [
+        new THREE.CylinderGeometry(0.08, 0.12, 0.85, 12).translate(fp.cx, 0.55, fp.cz),
+        new THREE.CylinderGeometry(0.45, 0.35, 0.08, 16).translate(fp.cx, 0.85, fp.cz),
+        new THREE.CylinderGeometry(0.3, 0.22, 0.08, 16).translate(fp.cx, 1.0, fp.cz),
+        new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8).translate(fp.cx, 1.08, fp.cz),
+      ];
+      const fountain = new THREE.Mesh(mergeGeometries(fountainGeos, false), m.stoneCap);
+      fountain.castShadow = true;
+      fountain.receiveShadow = true;
+      g.add(fountain);
+    }
 
     // 西翼 1F 北墙墙脚花境（v13）：封实奶油墙（x -3.6~0）北侧墙脚
     // 一条低花境，石边收口＋深灰绿叶丛＋粉蔷薇，与墙面石膏线框/

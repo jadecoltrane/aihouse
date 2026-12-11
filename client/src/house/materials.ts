@@ -210,6 +210,7 @@ export interface Materials {
   stoneDark: THREE.MeshStandardMaterial;
   paveWarm: THREE.MeshStandardMaterial;
   paveEdge: THREE.MeshStandardMaterial;
+  water: THREE.MeshStandardMaterial;
   fence: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
@@ -298,6 +299,7 @@ export function createMaterials(maxAniso = 8): Materials {
     stoneDark: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneDark, roughness: 0.9 }),
     paveWarm: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveWarm, roughness: 0.95 }),
     paveEdge: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveEdge, roughness: 0.95 }),
+    water: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fountainWater, roughness: 0.15, metalness: 0.1 }),
     fence: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fenceWhite, roughness: 0.8 }),
     lampWarm: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
