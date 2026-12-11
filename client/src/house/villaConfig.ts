@@ -31,10 +31,10 @@ export const PERF_BUDGET = {
   singleModelMB: 2.5,
 } as const;
 
-/** 材质色值（v17：曲奇米色外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
+/** 材质色值（奶油白外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
-  wallCream: 0xe8d5bc, // 温暖曲奇米色外墙，与 #FFFDF8 鲜奶油白窗框拉开明快层次
-  wallCreamDark: 0xdcc5a8,
+  wallCream: 0xf5efe6, // 奶油白外墙，与 #FFFDF8 鲜奶油白窗框接近
+  wallCreamDark: 0xeadfc9,
   wallInnerVanilla: 0xfffbf2, // 柔和明亮的香草奶白色房间内墙（微缩甜品橱窗感）
   plaster: 0xf3ede6,
   windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏

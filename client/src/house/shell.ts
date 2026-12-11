@@ -529,22 +529,6 @@ export function buildShell(m: Materials): GroupMap {
       cap.castShadow = false;
       g.add(cap);
     }
-    // 平滑圆润 1/4 圆弧顶扶手＋法式装饰细横栏＋底栏（rotation (π/2, -π/2, 0) 精确覆盖西南象限）
-    const arcTop = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.04, 10, 28, Math.PI / 2), m.windowTrim);
-    arcTop.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-    arcTop.position.set(-1.2, 0.85, 0.5);
-    arcTop.castShadow = false;
-    g.add(arcTop);
-    const arcFrieze = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.016, 8, 24, Math.PI / 2), m.windowTrim);
-    arcFrieze.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-    arcFrieze.position.set(-1.2, 0.73, 0.5);
-    arcFrieze.castShadow = false;
-    g.add(arcFrieze);
-    const arcBot = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.022, 8, 24, Math.PI / 2), m.windowTrim);
-    arcBot.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-    arcBot.position.set(-1.2, 0.15, 0.5);
-    arcBot.castShadow = false;
-    g.add(arcBot);
     {
       const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 7, 5), m.windowTrim, arcBeads.length);
       const m4 = new THREE.Matrix4();
