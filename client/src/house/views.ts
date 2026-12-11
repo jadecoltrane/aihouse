@@ -20,7 +20,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 无房间目标时才回退全敞开；室外开会走 show 的完整外壳（App.tsx 的
  * 「室外开会」按钮，暂无后端开会事件，按钮即事件入口）。
  * M-R2：茶室北/西实墙 wall_1f_tea_nw 纳入动态判定（open/f1/1F 聚焦时
- * 面向镜头压 +0.25H）；花房组 wall_1f_sunroom
+ * 面向镜头压 +0.25H）；花房（原 wall_1f_sunroom，压降已并入 courtyard）
  * 未纳入——该组把弧玻璃、弧柱、低植带、北界护墙裙绑在同一组里，
  * 整组压矮会连护墙裙/植带一起压扁，须先在 shell.ts 拆组才能动，
  * 故接受现状（见 dynamicNames 注释）。
@@ -49,9 +49,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   open: {
     part_1f_int: "cut25",
     part_2f_int: "cut25",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main（roof_west_low/roof_orangerie 不再单列）
     roof_tea: "hide", // 改法一：全敞开同样藏茶室瓦顶
   },
   // 3 观赏（完整外壳）：全部保留
@@ -61,9 +59,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_2f: "hide",
     slab_3f: "hide",
     roof_tea: "hide",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -77,20 +73,16 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 5 单看二楼（2F 外墙面向镜头 2 面动态压矮；庭院/基座隐藏，2F 不悬浮）
   f2: {
-    plinth_base: "hide",
-    courtyard: "hide",
+    courtyard: "hide", // 压降：花房＋基座已并入 courtyard（wall_1f_sunroom/plinth_base 不再单列）
     slab_1f: "hide",
     slab_3f: "hide",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide", // 改法一：focus 2F 房间经 f2 规则同样藏瓦顶
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
     wall_1f_e: "hide",
     wall_1f_w: "hide",
-    wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
@@ -103,20 +95,16 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 6 单看三楼（山墙/膝墙面向镜头动态压矮；庭院/基座隐藏）
   f3: {
-    plinth_base: "hide",
-    courtyard: "hide",
+    courtyard: "hide", // 压降：花房＋基座已并入 courtyard
     slab_1f: "hide",
     slab_2f: "hide",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide",
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
     wall_1f_e: "hide",
     wall_1f_w: "hide",
-    wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
@@ -136,9 +124,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_2f: "hide",
     slab_3f: "hide",
     roof_tea: "hide",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -151,14 +137,12 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 8 工作室大景（舞台剖面；庭院/基座/主东坡隐藏，电梯只留 2F 段）
   studio: {
-    plinth_base: "hide",
-    courtyard: "hide",
+    courtyard: "hide", // 压降：花房＋基座已并入 courtyard
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
     wall_1f_e: "hide",
     wall_1f_w: "hide",
-    wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
@@ -166,10 +150,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_1f: "hide",
     wall_2f_n: "hide",
     roof_tea: "hide",
-    roof_west_low: "hide",
-    roof_main_w: "hide",
-    roof_main_e: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组＋子坡已并入 roof_main，工作室整组藏
     slab_3f: "hide",
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
@@ -181,9 +162,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   focus: {
     part_1f_int: "cut25",
     part_2f_int: "cut25",
-    roof_main: "hide",
-    roof_west_low: "hide",
-    roof_orangerie: "hide",
+    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide", // 改法一：无房间目标回退全敞开时同样藏瓦顶
   },
 };
@@ -293,8 +272,8 @@ function facingRule(name: string, azimuthDeg: number): CutRule {
 
 /** 某视角下参与方位角动态判定的组名。focus 按房间楼层只判本层外墙
  * （无房间目标时判三层，与全敞开一致）；open/f1 另含茶室北/西实墙（M-R2）。
- * 花房组 wall_1f_sunroom 不进动态判定：该组把弧玻璃、弧柱、低植带、
- * 北界护墙裙绑在同一组里，整组压矮会连护墙裙/植带一起压扁，
+ * 花房（原 wall_1f_sunroom，压降已并入 courtyard）不进动态判定：该组把弧玻璃、
+ * 弧柱、低植带、北界护墙裙绑在同一组里，整组压矮会连护墙裙/植带一起压扁，
  * 与“留护墙裙/墙脚”相悖；须先在 shell.ts 把玻璃拆成独立组才能动，
  * 故接受现状。 */
 function dynamicNames(view: FloorView, room: RoomName | null): string[] {

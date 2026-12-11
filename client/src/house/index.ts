@@ -33,12 +33,21 @@ function hoistAnonymousGroups(group: THREE.Group, controlled: Set<string>) {
  * 顶点色合批上下文（P1-R4）：无贴图哑光不透明件共用顶点色材质，颜色
  * 烘进顶点色。墙面贴图（奶油底＋极淡圆点）底色即 wallCream，同样烘
  * 进顶点色——圆点对比极淡，肉眼几乎不可辨，换一次绘制是合算的。
+ * 压降：wall/trim/windowTrim 原先因自发光进 spec 桶（每组各 1 次绘制），
+ * 现按自发光分两档烘进顶点色变体——warm（墙＋饰条，同色 f5efe6，
+ * r0.8/e0.11 取两者中值，差别肉眼不可辨）、frame（窗框，r0.5/e0.1
+ * 原值保留）。颜色仍由逐顶点色承载；金／暖光／水面等真特殊件不动。
  */
 type VertexColorBatch = {
   single: THREE.MeshStandardMaterial;
   double: THREE.MeshStandardMaterial;
+  warm: THREE.MeshStandardMaterial;
+  frame: THREE.MeshStandardMaterial;
   wallMap: THREE.Texture | null;
   wallColor: THREE.Color;
+  wallMat: THREE.Material;
+  trimMat: THREE.Material;
+  frameMat: THREE.Material;
 };
 
 /** 几何 → 非索引化＋应用矩阵＋（可选）逐顶点填色，供合批用。 */
@@ -92,6 +101,15 @@ function classifyMaterial(
   if (noShadowMaterial(mat)) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null };
   if (std.map && std.map !== vc.wallMap) return { key: `tex:${std.map.uuid}`, material: mat, bakeColor: null };
   if (mat.type !== "MeshStandardMaterial") return { key: `other:${mat.uuid}`, material: mat, bakeColor: null };
+  // 压降：墙（wall，带墙贴图）与饰条（trim）同色 f5efe6、同系自发光，进 warm 桶；
+  // 窗框（windowTrim）单走 frame 桶（粗糙／自发光原值保留）。颜色由逐顶点色承载。
+  // 单 Mesh 桶不强制烘（isVc 只认 single/double），1 个件时留原材质、0 外观变化。
+  if (mat === vc.wallMat || mat === vc.trimMat) {
+    return { key: "vc-warm", material: vc.warm, bakeColor: std.map ? vc.wallColor : std.color };
+  }
+  if (mat === vc.frameMat) {
+    return { key: "vc-frame", material: vc.frame, bakeColor: std.color };
+  }
   const emissive = std.emissive ? std.emissive.getHex() : 0;
   if ((std.metalness ?? 0) > 0.05 || emissive !== 0 || (std.roughness ?? 1) < 0.5) {
     return { key: `spec:${mat.uuid}`, material: mat, bakeColor: null };
@@ -188,6 +206,35 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     b.receiveShadow ||= child.receiveShadow;
     b.renderOrder = Math.max(b.renderOrder, child.renderOrder);
   }
+  // 压降：顶点色桶小量合并。同一组内同一顶点色桶（vc-s/vc-d/vc-warm/vc-frame）
+  // 按 castShadow 分出的两桶，若较小一桶三角面 < 100，则并入较大一桶（取较大一桶的
+  // castShadow）。小件投影可忽略，100 面以下肉眼不可辨；大 split（如庭院 5056 面）
+  // 不受影响，仍分桶（P0-3 防污染：薄片小件不被静默翻回投影）。
+  {
+    const vcBases = ["vc-s", "vc-d", "vc-warm", "vc-frame"];
+    const trisOf = (meshes: THREE.Mesh[]) => meshes.reduce((sum, m) => {
+      const geo = m.geometry;
+      const count = geo.index ? geo.index.count : geo.attributes.position!.count;
+      const inst = m instanceof THREE.InstancedMesh ? m.count : 1;
+      return sum + (count / 3) * inst;
+    }, 0);
+    for (const base of vcBases) {
+      const c0 = buckets.get(`${base}:c0`);
+      const c1 = buckets.get(`${base}:c1`);
+      if (!c0 || !c1) continue;
+      const t0 = trisOf(c0.meshes);
+      const t1 = trisOf(c1.meshes);
+      const [small, big, smallKey] = t0 <= t1
+        ? [c0, c1, `${base}:c0`] as const
+        : [c1, c0, `${base}:c1`] as const;
+      if (Math.min(t0, t1) >= 100) continue;
+      big.meshes.push(...small.meshes);
+      big.receiveShadow ||= small.receiveShadow;
+      big.renderOrder = Math.max(big.renderOrder, small.renderOrder);
+      // castShadow 保持大桶的（小桶件随大桶走，<100 面投影可忽略）
+      buckets.delete(smallKey);
+    }
+  }
   for (const b of buckets.values()) {
     // 桶里只有 1 个普通 Mesh：原样保留，不重复合并、不烘几何。
     // M-R8 例外：顶点色桶单 Mesh 也不跳过——两块 3F 膝墙各只有 1 个
@@ -246,6 +293,42 @@ export type Villa = {
 };
 
 /**
+ * Draw call 压降（跨组合批）：把显隐完全一致的组合并成一组，合批时同材质桶共用。
+ * 只合并不参与动态压矮、且在全部 9 视角下显隐相同的组：
+ * - 屋顶三组 roof_main / roof_west_low / roof_orangerie（daily/show 露面，其余 hide；
+ *   studio 原先只藏子坡 roof_main_e/w，现整组藏）＋子坡 roof_main_e/w、
+ *   roof_west_low_n/s（studio 里两坡同藏，无独立规则）→ 并入 roof_main；
+ * - 室外三组 wall_1f_sunroom / courtyard / plinth_base（只在 f2/f3/studio 藏，
+ *   从不压矮）→ 并入 courtyard。
+ * 用 attach 上提 Mesh 保世界变换；并入后源组从 groups 字典与父节点移除，
+ * views.ts 对应规则同步收敛。外观、位置、颜色、动线一律不动。
+ */
+function mergeGroupsInto(
+  groups: GroupMap,
+  targetName: string,
+  sourceNames: string[],
+): void {
+  const target = groups[targetName];
+  if (!target) return;
+  const sources: THREE.Group[] = [];
+  for (const name of sourceNames) {
+    const g = groups[name];
+    if (g) {
+      sources.push(g);
+      delete groups[name];
+    }
+  }
+  const meshes: THREE.Mesh[] = [];
+  const collect = (o: THREE.Object3D) => {
+    if (o instanceof THREE.Mesh) meshes.push(o);
+    else for (const c of [...o.children]) collect(c);
+  };
+  for (const g of sources) collect(g);
+  for (const m of meshes) target.attach(m);
+  for (const g of sources) g.parent?.remove(g);
+}
+
+/**
  * 粉色别墅娃娃屋 3D 空房（阶段二）：墙/板/顶、茶室单坡玻璃顶、
  * 基座台阶、四面围栏、门窗真开口＋透明玻璃三类统一、鸟笼电梯井道、
  * 基座 +0.45H 整屋挂 houseRoot。不放家具、花盆、树。
@@ -269,7 +352,8 @@ export function buildVilla(opts?: {
       // P0-3：只把顶层无父节点的组挂到 root，保留 roof_main →
       // roof_main_e/w、roof_west_low → roof_west_low_n/s、
       // elevator_shaft → elevator_f1/2/3 父子层级；子组仍进 groups
-      // 字典供 views.ts 精确控制。
+      // 字典供 views.ts 精确控制。压降：挂载后 mergeGroupsInto 再把
+      // 屋顶子坡并入 roof_main（见下），电梯井段不动。
       if (!g.parent) root.add(g);
     }
   };
@@ -279,12 +363,32 @@ export function buildVilla(opts?: {
   merge(buildCourtyard(mats));
   merge(buildExterior(mats));
   merge(buildFurniture1F(mats)); // 阶段三家具 1F：单看 2F/3F/工作室时由 views.ts 藏起
+  // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
+  // attach 要用 matrixWorld，先全量更新一次（各组均为单位变换，保世界变换）。
+  root.updateMatrixWorld(true);
+  mergeGroupsInto(groups, "roof_main", [
+    "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
+    "roof_west_low_n", "roof_west_low_s",
+  ]);
+  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
     single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
     double: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
+    // 压降：warm（墙＋饰条，r0.8/e#f5efe6@0.11）、frame（窗框，r0.5/e#fffdf8@0.1）
+    warm: new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, roughness: 0.8,
+      emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.11,
+    }),
+    frame: new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, roughness: 0.5,
+      emissive: 0xfffdf8, emissiveIntensity: 0.1,
+    }),
     wallMap: mats.wall.map ?? null,
     wallColor: new THREE.Color(VILLA_COLORS.wallCream),
+    wallMat: mats.wall,
+    trimMat: mats.trim,
+    frameMat: mats.windowTrim,
   };
   mergeGroupMeshes(root, new Set(Object.keys(groups)), vcBatch);
 
@@ -364,9 +468,11 @@ export function buildVilla(opts?: {
       if (mm instanceof THREE.Material) mm.dispose();
     }
     // M-R8：顶点色合批材质随场景释放（double 当前 0 Mesh 使用，不经
-    // traverse 也要释放）。
+    // traverse 也要释放）。warm/frame 同理。
     vcBatch.single.dispose();
     vcBatch.double.dispose();
+    vcBatch.warm.dispose();
+    vcBatch.frame.dispose();
   };
 
   setView(currentView);
