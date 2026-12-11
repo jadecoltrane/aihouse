@@ -196,6 +196,63 @@ export const Actions = {
     },
   }),
 
+  /** 轻量状态订阅：只给底部成员栏用（状态灯＋最新动态一句）。
+   *  状态一变只失效这个键，不再拉 getTeam 的全量
+   *  （100 事件＋300 动态＋200 完成记录），免得每次
+   *  变状态都整树重渲染。抽屉的动态／完成记录仍走
+   *  getTeam，打开抽屉时再读。 */
+  getMemberStatus: defineAction({
+    description:
+      "Lightweight member status for the bottom member bar only: the four members with status/activity/task plus the single latest activity line. Status changes invalidate only this key so the 3D scene is never re-fetched or re-rendered with them.",
+    request: z.object({}),
+    response: z.object({
+      members: z.array(memberShape),
+      latestActivity: z
+        .object({
+          id: z.number(),
+          member_name: z.string(),
+          text: z.string(),
+          created_at: z.string(),
+        })
+        .nullable(),
+    }),
+    async handler(ctx) {
+      await ensureTeam(ctx);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.members)
+        .orderBy(asc(schema.members.sort));
+      const nameById = new Map(rows.map((r) => [r.id, r.name]));
+      const latest = await db
+        .select()
+        .from(schema.activity)
+        .orderBy(desc(schema.activity.id))
+        .limit(1);
+      const a = latest[0];
+      return {
+        members: rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          role: r.role,
+          animal: r.animal,
+          status: r.status,
+          activity: r.activity ?? null,
+          task: r.task,
+          updated_at: r.updatedAt.toISOString(),
+        })),
+        latestActivity: a
+          ? {
+              id: a.id,
+              member_name: nameById.get(a.memberId) ?? a.memberId,
+              text: a.text,
+              created_at: a.createdAt.toISOString(),
+            }
+          : null,
+      };
+    },
+  }),
+
   setMemberStatus: defineAction({
     description:
       "Updates one team member's status (working/idle) and current task; call this when dispatching work to Gemini/Grok/Codex and when they finish. activity is only meaningful when working: self means the member is running the work themselves (green light), delegated means only their dispatched subagents are running (blue light); omit it and working defaults to self.",
@@ -272,9 +329,13 @@ export const Actions = {
           });
         }
       }
-      // 定向失效前端 team 查询：已打开的页面收到失效通知后
-      // 重新读取 getTeam，把新事件喂给前端事件总线。
-      ctx.invalidateQueries(["team"]);
+      // 定向失效前端轻量状态查询：已打开的页面收到失效通知后
+      // 只重读 getMemberStatus（4 人状态＋最新动态一句），
+      // 不再拉 getTeam 全量，免得每次变状态都整树重渲染。
+      // 抽屉的动态／完成记录走 getTeam 的 30 秒轮询和打开
+      // 抽屉时重读。P3 事件总线（人物入住后接回）如需
+      // 即时推事件，到时再把 ["team"] 加回失效列表。
+      ctx.invalidateQueries(["memberStatus"]);
       return { ok: true };
     },
   }),

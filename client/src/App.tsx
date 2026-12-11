@@ -4,7 +4,9 @@ import { subscribeSpaceViewer } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import { api } from "./api";
 import type { Actions } from "../../server/src/actions";
-import { MemberHead, STATUS_META, statusDotColor, type Status } from "./team";
+import { MemberHead, STATUS_META, relTime, statusDotColor, type Status } from "./team";
+import { TeamBar } from "./TeamBar";
+import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import {
   FLOOR_VIEW_LABELS,
@@ -79,16 +81,6 @@ function elapsedText(iso: string): string {
   return m ? `已进行 ${h} 小时 ${m} 分` : `已进行 ${h} 小时`;
 }
 
-function relTime(iso: string): string {
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "刚刚";
-  if (mins < 60) return `${mins} 分钟前`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `${h} 小时前`;
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
-}
-
 const IDLE_CARD_LINES: Record<string, string[]> = {
   chii: ["在新家门口晒太阳~", "等主人派活儿", "看看房子搭得怎么样"],
   gemini: ["在床上酝酿灵感", "哼着歌等新任务", "翻翻最近的想法"],
@@ -97,12 +89,28 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
 };
 
 export function App() {
-  const team = useQuery({
-    queryKey: ["team"],
-    queryFn: () => api.getTeam({}),
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const swipeStartRef = useRef<number | null>(null);
+  const drawerScrollRef = useRef<HTMLDivElement>(null);
+
+  // 轻量状态：派活卡读成员状态／任务。状态一变只重读它，
+  // 不拉全量，3D 场景不受影响。
+  const memberStatus = useQuery({
+    queryKey: ["memberStatus"],
+    queryFn: () => api.getMemberStatus({}),
     // 推送兜底轮询：推送到了即时失效重取，推送不到时
     // 30 秒内兜底。后台也跑，壳内 webview 的可见性
     // 不一定如实反映前台。
+    refetchInterval: TEAM_POLL_MS,
+    refetchIntervalInBackground: true,
+  });
+
+  // 重量数据只供详情抽屉：抽屉打开才读，平时不拉
+  // 全量（100 事件＋300 动态＋200 完成记录）。
+  const team = useQuery({
+    queryKey: ["team"],
+    queryFn: () => api.getTeam({}),
+    enabled: drawerOpen,
     refetchInterval: TEAM_POLL_MS,
     refetchIntervalInBackground: true,
   });
@@ -137,21 +145,21 @@ export function App() {
     });
   }, []);
 
-  const teamDataUpdatedAt = team.dataUpdatedAt;
+  const statusDataUpdatedAt = memberStatus.dataUpdatedAt;
   useEffect(() => {
-    if (!teamDataUpdatedAt) return;
+    if (!statusDataUpdatedAt) return;
     updateRealtimeDiagnostic({
       visibilityState: document.visibilityState,
-      lastTeamDataAt: new Date(teamDataUpdatedAt).toISOString(),
+      lastTeamDataAt: new Date(statusDataUpdatedAt).toISOString(),
     });
-  }, [teamDataUpdatedAt]);
+  }, [statusDataUpdatedAt]);
 
-  const members = team.data?.members ?? [];
+  // 派活卡／抽屉的成员列表读轻量状态；抽屉的动态／完成
+  // 记录读重量 team（打开才读）。
+  const members = memberStatus.data?.members ?? [];
   const activity = team.data?.activity ?? [];
   const milestones = team.data?.milestones ?? [];
   const completedTotal = team.data?.completed_total ?? 0;
-  const latest = activity[0];
-  const counts = (s: Status) => members.filter((m) => m.status === s).length;
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -161,11 +169,16 @@ export function App() {
   const [dayMode, setDayMode] = useState<"auto" | DayPhase>("auto");
   const dayPhase: DayPhase = dayMode === "auto" ? dayPhaseFor(now) : dayMode;
 
-  const [floorView, setFloorView] = useState<FloorView>("daily");
+  // 视角持久化：重开后回到刚才看的视角，不丢视角。
+  const [floorView, setFloorView] = useState<FloorView>(
+    () => loadSavedCameraView()?.floorView ?? "daily",
+  );
   const [floorViewSignal, setFloorViewSignal] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   // P1-R3：房间聚焦目标（中文房间名）；null 时 focus 回退全敞开。
-  const [focusRoom, setFocusRoom] = useState<RoomName | null>(null);
+  const [focusRoom, setFocusRoom] = useState<RoomName | null>(
+    () => loadSavedCameraView()?.focusRoom ?? null,
+  );
   const goFloorView = (view: FloorView) => {
     if (view !== "focus") setFocusRoom(null);
     setFloorView(view);
@@ -183,10 +196,6 @@ export function App() {
     setFloorView("show");
     setFloorViewSignal((n) => n + 1);
   };
-
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const swipeStartRef = useRef<number | null>(null);
-  const drawerScrollRef = useRef<HTMLDivElement>(null);
 
   // 点成员打开派活卡：状态/当前任务 + 派活输入，发送走
   // 现有 setMemberStatus；工作中可点「完成，休息」。
@@ -206,6 +215,8 @@ export function App() {
       } else {
         setSentTask(null);
       }
+      // 本地立即刷新：轻量状态（成员栏）＋重量抽屉数据。
+      await queryClient.invalidateQueries({ queryKey: ["memberStatus"] });
       await queryClient.invalidateQueries({ queryKey: ["team"] });
     },
     onError: (error) => {
@@ -260,23 +271,12 @@ export function App() {
           focusRoom={focusRoom}
           resetSignal={resetSignal}
         />
-        {team.isPending && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(56px+env(safe-area-inset-top))] z-20 text-center text-sm text-[#9a8474]">
-            大家正在入住…
-          </p>
-        )}
-        {team.isError && (
-          <div className="absolute inset-x-0 top-[calc(56px+env(safe-area-inset-top))] z-20 text-center">
-            <p className="text-sm text-[#9a8474]">成员状态没读到，房子先看着</p>
-            <button
-              type="button"
-              onClick={() => team.refetch()}
-              className="mt-2 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-white"
-            >
-              重新读一次
-            </button>
-          </div>
-        )}
+        {/* 底部成员栏（状态灯隔离层）：状态只刷新它，3D 场景不受影响 */}
+        <TeamBar
+          cardMemberId={cardMemberId}
+          onOpenCard={openCard}
+          onOpenDrawer={() => setDrawerOpen(true)}
+        />
 
         {/* 顶部时间切换：自动/白天/傍晚/夜晚 */}
         <div
@@ -385,82 +385,6 @@ export function App() {
           </button>
         </div>
 
-        {/* 底部成员栏 + 状态胶囊 + 最新动态 */}
-        {members.length > 0 && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-3 pb-[calc(84px+env(safe-area-inset-bottom))] pt-2 md:pb-5"
-            onPointerDown={(e) => {
-              swipeStartRef.current = e.clientY;
-            }}
-            onPointerUp={(e) => {
-              if (swipeStartRef.current !== null && swipeStartRef.current - e.clientY > 36) {
-                setDrawerOpen(true);
-              }
-              swipeStartRef.current = null;
-            }}
-          >
-            <div className="pointer-events-auto mb-1 flex items-center justify-center gap-1.5 px-1">
-              {members.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => openCard(m.id)}
-                  aria-label={`${m.name}，${STATUS_META[m.status].label}${m.task ? `，当前任务：${m.task}` : ""}。点开派活卡`}
-                  className={`flex items-center gap-1 rounded-full bg-[var(--surface)]/90 py-0.5 pl-1 pr-2 shadow-sm ${cardMemberId === m.id ? "ring-2 ring-[var(--accent)]" : ""
-                    }`}
-                  style={{ minHeight: 0 }}
-                >
-                  <MemberHead figure={m.animal} status={m.status} size={18} />
-                  <span className="text-[11px] font-bold leading-none text-[var(--text)]">
-                    {m.name}
-                  </span>
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ background: statusDotColor(m.status, m.activity) }}
-                  />
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={`工作中 ${counts("working")}，休息中 ${counts("idle")}。点开看大家具体在干嘛`}
-              aria-expanded={drawerOpen}
-              className="pointer-events-auto flex items-center justify-center gap-2 px-2 py-0.5"
-            >
-              {(Object.keys(STATUS_META) as Status[]).map((s) => (
-                <span
-                  key={s}
-                  className="flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-1 text-[12px] font-semibold shadow-sm"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: STATUS_META[s].color }}
-                  />
-                  {STATUS_META[s].label} {counts(s)}
-                </span>
-              ))}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={
-                latest
-                  ? `最新动态：${relTime(latest.created_at)}，${latest.member_name} ${latest.text}。点开看全部`
-                  : "最近动态。点开看全部"
-              }
-              aria-expanded={drawerOpen}
-              className="pointer-events-auto mt-1 flex max-w-full items-center gap-1.5 rounded-full bg-[var(--surface)]/80 px-3 py-1 text-[12px] text-[var(--dim)] shadow-sm"
-            >
-              <span className="min-w-0 truncate">
-                {latest
-                  ? `${relTime(latest.created_at)} · ${latest.member_name} ${latest.text}`
-                  : "还没有动态"}
-              </span>
-              <span aria-hidden="true" className="shrink-0 text-[10px]">︿</span>
-            </button>
-          </div>
-        )}
       </main>
 
       {/* 派活卡：点底部成员打开 */}
@@ -649,7 +573,9 @@ export function App() {
               </section>
               <section aria-label="最近动态" className="mt-3">
                 <h2 className="px-1 text-sm font-bold">最近动态</h2>
-                {activity.length === 0 ? (
+                {team.isPending ? (
+                  <p className="mt-2 px-1 text-sm text-[var(--dim)]">动态加载中…</p>
+                ) : activity.length === 0 ? (
                   <p className="mt-2 px-1 text-sm text-[var(--dim)]">还没有动态。</p>
                 ) : (
                   <ul className="mt-1.5 space-y-0.5">
@@ -672,7 +598,9 @@ export function App() {
                 <h2 className="px-1 text-sm font-bold">
                   完成记录 · 累计完成 {completedTotal} 项
                 </h2>
-                {milestones.length === 0 ? (
+                {team.isPending ? (
+                  <p className="mt-2 px-1 text-sm text-[var(--dim)]">记录加载中…</p>
+                ) : milestones.length === 0 ? (
                   <p className="mt-2 px-1 text-sm text-[var(--dim)]">还没有完成记录。</p>
                 ) : (
                   <ul className="mt-1.5 space-y-0.5">

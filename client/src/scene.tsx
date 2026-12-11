@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildVilla } from "./house/index";
 import { cameraAzimuthDeg, setFocusRoom } from "./house/views";
+import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {
   CAMERA_CONFIG,
   PHASE_LOOK,
@@ -45,7 +46,12 @@ const DEFAULT_TARGET = new THREE.Vector3(
   CAMERA_CONFIG.defaultTarget.z,
 );
 
-export function Scene3D(props: Props) {
+/**
+ * 状态隔离：App 的状态更新（成员状态、抽屉开关等）只重渲染
+ * 顶层，Scene3D 用 memo 挡住——props 不变就不重渲染，
+ * 相机／渲染器常驻，不随状态刷新。
+ */
+export const Scene3D = memo(function Scene3D(props: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -206,6 +212,24 @@ export function Scene3D(props: Props) {
     controls.maxPolarAngle = THREE.MathUtils.degToRad(CAMERA_CONFIG.polarMaxDeg);
     controls.target.copy(DEFAULT_TARGET);
 
+    /** 视角持久化：用户拖完／飞完／切后台时存一下，
+     *  万一整页重载，重开后回到刚才的角度，不丢视角。 */
+    const saveView = () => {
+      saveCameraView({
+        floorView: propsRef.current.floorView,
+        focusRoom: propsRef.current.focusRoom ?? null,
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: [controls.target.x, controls.target.y, controls.target.z],
+        fov: camera.fov,
+      });
+    };
+    controls.addEventListener("end", saveView);
+    const saveOnHide = () => {
+      if (document.visibilityState === "hidden") saveView();
+    };
+    document.addEventListener("visibilitychange", saveOnHide);
+    window.addEventListener("beforeunload", saveView);
+
     /** 缩放边界按当前全屋 fit 距离算；当前距离在边界外
      *  时边界先贴着当前距离，不硬夹。 */
     const settleZoomBounds = () => {
@@ -306,13 +330,28 @@ export function Scene3D(props: Props) {
       camera.updateProjectionMatrix();
       if (!cameraPlaced) {
         cameraPlaced = true;
-        const pose = viewPose(camera.aspect, "daily");
-        camera.position.copy(pose.pos);
-        controls.target.copy(pose.target);
-        camera.fov = pose.fov;
-        camera.updateProjectionMatrix();
-        settleZoomBounds();
-        controls.update();
+        const saved = loadSavedCameraView();
+        if (saved) {
+          // 重开后回到刚才看的角度，不丢视角。
+          camera.position.set(saved.position[0], saved.position[1], saved.position[2]);
+          controls.target.set(saved.target[0], saved.target[1], saved.target[2]);
+          camera.fov = saved.fov;
+          camera.updateProjectionMatrix();
+          settleZoomBounds();
+          controls.update();
+        } else {
+          const pose = viewPose(
+            camera.aspect,
+            propsRef.current.floorView,
+            propsRef.current.focusRoom ?? undefined,
+          );
+          camera.position.copy(pose.pos);
+          controls.target.copy(pose.target);
+          camera.fov = pose.fov;
+          camera.updateProjectionMatrix();
+          settleZoomBounds();
+          controls.update();
+        }
       } else if (prevAspect > 0 && (prevAspect < 1) !== (camera.aspect < 1)) {
         // 宽高比翻转：重新取景，整栋完整入镜；M-R5：带上当前聚焦房间，别丢房间
         flyToView(propsRef.current.floorView, propsRef.current.focusRoom ?? undefined);
@@ -355,6 +394,7 @@ export function Scene3D(props: Props) {
         if (k >= 1) {
           tween = null;
           settleZoomBounds();
+          saveView();
         }
       }
       // 阻尼按本帧真实 dt 折算到参考帧率：每秒衰减恒定，
@@ -383,6 +423,9 @@ export function Scene3D(props: Props) {
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      controls.removeEventListener("end", saveView);
+      document.removeEventListener("visibilitychange", saveOnHide);
+      window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;
       phaseRef.current = null;
       controls.dispose();
@@ -393,4 +436,4 @@ export function Scene3D(props: Props) {
   }, []);
 
   return <div ref={wrapRef} className="absolute inset-0" aria-hidden="true" />;
-}
+});

@@ -38,6 +38,17 @@ export function statusDotColor(
   return activity === "delegated" ? "var(--delegated)" : "var(--working)";
 }
 
+/** 相对时间（动态／完成记录用）：刚刚／N 分钟前／N 小时前／M月D日。 */
+export function relTime(iso: string): string {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "刚刚";
+  if (mins < 60) return `${mins} 分钟前`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return `${h} 小时前`;
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
 /**
  * The team as soft 3D clay figures (generated from the user's reference
  * images, owned under ./assets). 叽 is Chii from Chobits as in the
