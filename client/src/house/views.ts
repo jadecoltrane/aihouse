@@ -65,15 +65,17 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_2f_e: "hide",
     wall_2f_w: "hide",
     part_2f_int: "hide",
+    furn_2f: "hide",
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
+    furn_3f: "hide",
     part_1f_int: "cut25",
   },
   // 5 单看二楼（2F 外墙面向镜头 2 面动态压矮；庭院/基座隐藏，2F 不悬浮）
   f2: {
-    courtyard: "hide", // 压降：花房＋基座已并入 courtyard（wall_1f_sunroom/plinth_base 不再单列）
+    courtyard: "hide", // 压降：花房＋基座＋庭院软装已并入 courtyard
     slab_1f: "hide",
     slab_3f: "hide",
     roof_main: "hide", // 压降：屋顶三组已并入 roof_main
@@ -86,15 +88,17 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
+    furn_1f: "hide",
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
+    furn_3f: "hide",
     part_2f_int: "cut25",
   },
   // 6 单看三楼（山墙/膝墙面向镜头动态压矮；庭院/基座隐藏）
   f3: {
-    courtyard: "hide", // 压降：花房＋基座已并入 courtyard
+    courtyard: "hide", // 压降：花房＋基座＋庭院软装已并入 courtyard
     slab_1f: "hide",
     slab_2f: "hide",
     roof_main: "hide", // 压降：屋顶三组已并入 roof_main
@@ -107,11 +111,13 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
+    furn_1f: "hide",
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
     wall_2f_w: "hide",
     part_2f_int: "hide",
+    furn_2f: "hide",
   },
   // 7 客厅大景（舞台剖面）
   living: {
@@ -128,14 +134,16 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_2f_e: "hide",
     wall_2f_w: "hide",
     part_2f_int: "hide",
+    furn_2f: "hide",
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
+    furn_3f: "hide",
   },
   // 8 工作室大景（舞台剖面；庭院/基座/主东坡隐藏，电梯只留 2F 段）
   studio: {
-    courtyard: "hide", // 压降：花房＋基座已并入 courtyard
+    courtyard: "hide", // 压降：花房＋基座＋庭院软装已并入 courtyard
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
@@ -144,6 +152,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
+    furn_1f: "hide",
     slab_1f: "hide",
     wall_2f_n: "hide",
     roof_tea: "hide",
@@ -153,6 +162,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
+    furn_3f: "hide",
   },
   // 9 房间聚焦：无房间目标时回退全敞开；有房间目标时 focusRules 按
   // 房间楼层取对应单层规则（见 focusRules），静态表只留回退值。
@@ -309,10 +319,21 @@ const activeTargets = new Map<THREE.Group, Target>();
 let lastHiddenSet: Set<string> | null = null;
 let pendingShadowRefresh: (() => void) | null = null;
 
+/** P2-2 防闪：压矮态（scale.y < 0.5）隐藏高于 0.35H 的窗饰与线框，避免被压成 0.004H 薄纸片频闪。 */
+function syncCutDecor(g: THREE.Group) {
+  const showDecor = g.scale.y >= 0.5;
+  for (const child of g.children) {
+    if (child.userData?.hideWhenCut) child.visible = showDecor;
+  }
+}
+
 function animateTargets() {
   cancelAnimationFrame(rafId);
   // 重启动画时从当前 scale.y 续跑，避免未改动的组跳回旧起点。
-  for (const [g, t] of activeTargets) t.from = g.scale.y;
+  for (const [g, t] of activeTargets) {
+    t.from = g.scale.y;
+    syncCutDecor(g);
+  }
   const t0 = performance.now();
   const dur = 250;
   const step = () => {
@@ -321,6 +342,7 @@ function animateTargets() {
     const ease = 1 - Math.pow(1 - k, 3);
     for (const [g, t] of activeTargets) {
       g.scale.y = t.from + (t.to - t.from) * ease;
+      syncCutDecor(g);
       if (k >= 1 && !t.visible) g.visible = false;
     }
     if (k < 1) {
