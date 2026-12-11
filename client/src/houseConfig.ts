@@ -10,7 +10,7 @@
  * 屋脊 7.98。
  */
 
-export { VIEW_CAMERA, PERF_BUDGET, VILLA_COLORS, LAYOUT } from "./house/villaConfig";
+export { VIEW_CAMERA } from "./house/villaConfig";
 
 /** 9 视角：日常 / 全敞开 / 观赏 / 1F / 2F / 3F / 客厅大景 / 工作室大景 / 房间聚焦。 */
 export type FloorView =

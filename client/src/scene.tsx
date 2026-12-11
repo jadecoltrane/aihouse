@@ -14,9 +14,6 @@ import {
   type RoomName,
 } from "./houseConfig";
 
-export type { DayPhase, FloorView };
-export { dayPhaseFor } from "./houseConfig";
-
 /**
  * 粉色别墅娃娃屋 3D 空房（阶段二）：houseLayout v2 房子壳 + 相机。
  * 默认日常背面剖面态（北偏东 az=10.5°）、房子占满竖屏，单指 360° 旋转

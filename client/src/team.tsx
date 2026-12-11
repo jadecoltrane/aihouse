@@ -112,17 +112,6 @@ const CLAY: Record<
   },
 };
 
-/** Pose sticker sources. 3D 场景里小叽/Gemini/GPT 用绑骨
- *  GLB、Grok 暂用胶囊占位；desk/slack 贴片先留着
- *  （文件与引用都在），等 v2 新模型方案定了再决定是否恢复
- *  2D 立牌兜底。stand 同时是面板/小部件头像裁切源。 */
-export const FIGURE_SRC: Record<Figure, Record<Pose, string>> = {
-  chick: CLAY.chick.poses,
-  gemini: CLAY.gemini.poses,
-  grok: CLAY.grok.poses,
-  codex: CLAY.codex.poses,
-};
-
 /** Round clay-face avatar, for the widget. */
 export function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
   const clay = CLAY[figure];

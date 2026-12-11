@@ -16,20 +16,9 @@ export const Z_EPS = 0.015;
 export const DOOR_H = 1.85; // 全屋门高统一 1.85H
 export const WALL_T = 0.15;
 export const FLOOR_Y = { f1: 0.45, f2: 3.0, f3: 5.55, out: 0 } as const;
-export const STOREY_H = 2.55;
-export const SLAB_T = 0.12;
 /** 有上层楼板处内墙净高 2.43H（勘误 B4）；外墙通高至上层完成面。 */
 export const WALL_NET_H = 2.43;
 export const RIDGE_Y = 7.98;
-
-/** 性能预算（§E）：总三角面 ≤300k、Draw call ≤150、空房约 98k–105k 面 / 76–80 DC。 */
-export const PERF_BUDGET = {
-  maxTriangles: 300_000,
-  maxDrawCalls: 150,
-  emptyHouseTriangles: [98_000, 105_000],
-  emptyHouseDrawCalls: [76, 80],
-  singleModelMB: 2.5,
-} as const;
 
 /** 材质色值（奶油白外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
@@ -109,17 +98,6 @@ export const WINDOWS: {
 export const ROUND_WINDOWS = [
   { id: "c3f_s", wall: "gableS" as WallId, center: 1.875, y: 6.75, r: 0.45 },
 ] as const;
-
-/** 门洞表：center 沿墙水平坐标，width 洞宽，wall 同窗表。 */
-export const DOORS: { id: string; wall: WallId; center: number; width: number; kind: string }[] = [
-  { id: "d_main", wall: "s1", center: 0.55, width: 1.05, kind: "main" }, // 主门双开
-  { id: "d_kitchen_side", wall: "w1", center: -0.5, width: 0.9, kind: "side" }, // 厨房侧门 z -0.95~-0.05
-  // d_tea_kitchen 已封实（v13）：西段北墙成完整无缝奶油墙
-  { id: "d_tea_dining", wall: "n1", center: 2.0, width: 1.0, kind: "tea-dining" }, // 餐厅→茶室 x +1.50~+2.50，双开玻璃门向茶室内开
-  { id: "d_tea_north", wall: "teaN", center: 1.8, width: 1.0, kind: "tea-north" }, // 茶室北门双开（v13 镜像至 x=+1.80）
-  // 2F 后阳台门已删（勘误 B6），原门位改 B 拱窗 w2f_n_tea
-  { id: "d_bedroom_s", wall: "s2", center: 2.35, width: 1.0, kind: "bedroom-french" }, // 卧室 A 南墙法式门
-]; // 卧室 A 移门（x=1.35 内隔断，洞 z 1.85~2.75）在 shell.ts 内隔断处另开
 
 /** 主楼外框 / 茶室 / 花房 / 电梯 / 屋顶关键坐标。 */
 export const LAYOUT = {
