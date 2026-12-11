@@ -236,17 +236,17 @@ function arcCutSlabMesh(shape: THREE.Shape, mat: THREE.Material): THREE.Mesh {
   return mesh;
 }
 
-/** 3F 山墙五边形：底矩形 y 0~0.70（与膝墙齐高）＋上三角 y 0.70~2.43（斜率 1.0029 与主坡重合）。 */
+/** 3F 山墙五边形：左右延至东西膝墙外皮（x=0.075~3.675，侧高 0.625 严密落入主屋顶坡面，消 3F 四角缺口）。 */
 function pentagonGable(
   mat: THREE.Material,
   hole?: { rect?: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean }; circle?: { cx: number; cy: number; r: number } },
 ): THREE.Mesh {
   const shape = new THREE.Shape();
-  shape.moveTo(0.15, 0);
-  shape.lineTo(3.6, 0);
-  shape.lineTo(3.6, 0.7);
+  shape.moveTo(0.075, 0);
+  shape.lineTo(3.675, 0);
+  shape.lineTo(3.675, 0.625);
   shape.lineTo(1.875, 2.43);
-  shape.lineTo(0.15, 0.7);
+  shape.lineTo(0.075, 0.625);
   shape.closePath();
   if (hole?.rect) {
     const r = hole.rect;
@@ -938,8 +938,9 @@ export function buildShell(m: Materials): GroupMap {
     // 勘误 S2：西墙收平于 z=0.40
     ewWall(g, -3.6, -2.9, 0.4, H, m.wall, winHolesEW("w2", f2), m.wallInner, 1);
     dressWallWindows(g, m, "w2", f2, "w", 0, -3.6);
-    // 2F 西墙山墙三角（勘误 B4）：底 z -2.90~+0.40（y=5.55），顶点 z=-1.25（y=6.175）
-    const gable2f = gableWall(-2.9, 0.4, rel(5.55, f2), -1.25, rel(6.175, f2), WALL_T, m.wall);
+    // 2F 西墙山墙三角：底 z -2.77~+0.27（y=5.55），顶点 z=-1.25（y=6.175），
+    // 斜边全程收在西低坡瓦板厚内（roofBot+0.054 ~ roofTop-0.034），既严丝合缝又不戳穿瓦面
+    const gable2f = gableWall(-2.77, 0.27, rel(5.55, f2), -1.25, rel(6.175, f2), WALL_T, m.wall);
     gable2f.rotation.y = -Math.PI / 2;
     gable2f.position.set(-3.525, 0, 0);
     g.add(gable2f);
@@ -1075,8 +1076,10 @@ export function buildShell(m: Materials): GroupMap {
     gableBeads(g, m, 3.02); // 南山墙斜边白圆珠
   }
   {
-    const g = makeGroup(G, "wall_3f_e_knee", f3, 0.7);
-    const eKnee = box(0.15, 0.7, 5.8, m.wall, 3.6, 0.35, 0);
+    const g = makeGroup(G, "wall_3f_e_knee", f3, 0.67);
+    // 膝墙高 0.67（y 5.55~6.22，低于主坡顶面 6.246 且高于内衬底面 6.195，不戳穿瓦面、室内无缝）；
+    // z 收至 ±2.825 紧顶南北山墙内皮，避免与山墙外皮共面
+    const eKnee = box(0.15, 0.67, 5.65, m.wall, 3.6, 0.335, 0);
     g.add(eKnee);
     const eKneeIn = splitFaceByLocalNormal(eKnee, -1, 0, 0, m.wallInner);
     if (eKneeIn) g.add(eKneeIn);
@@ -1084,8 +1087,8 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(0.08, 0.08, 5.8, m.trim, 3.715, 0.39, 0));
   }
   {
-    const g = makeGroup(G, "wall_3f_w_knee", f3, 0.7);
-    const wKnee = box(0.15, 0.7, 5.8, m.wall, 0.15, 0.35, 0);
+    const g = makeGroup(G, "wall_3f_w_knee", f3, 0.67);
+    const wKnee = box(0.15, 0.67, 5.65, m.wall, 0.15, 0.335, 0);
     g.add(wKnee);
     const wKneeIn = splitFaceByLocalNormal(wKnee, 1, 0, 0, m.wallInner);
     if (wKneeIn) g.add(wKneeIn);

@@ -9,8 +9,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  *
  * P1-R2：1F 北墙按 x=0.3 拆成 wall_1f_n_w / wall_1f_n_e，
  * living 只藏东段，西段满高保留；其余视角两段同规则。
- * M-R1：日常南北翻转联动 NORTH_GROUPS 含两坡屋顶（roof_main_w /
- * roof_west_low_n），转到南面同步恢复，转回北面再隐藏。
+ * 屋顶在 daily/show 下始终保持盖合状态，不随相机方位角自动掀开或伸缩。
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
  * wall_1f_tea_glass / wall_1f_tea_wainscot；不再整组压 wall_3f_gables /
@@ -45,8 +44,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_3f_n_gable: "hide", // 只藏北山墙，南山墙满高保留
     wall_3f_e_knee: "full", // 膝墙满高封屋顶漏缝，不再压矮
     wall_3f_w_knee: "full",
-    roof_main_w: "hide",
-    roof_west_low_n: "hide",
   },
   // 2 全敞开：面向镜头 2 面外墙压 +0.25H（运行时按相机象限判定，见 applyAzimuth）
   open: {
@@ -274,13 +271,11 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   studio: [],
   focus: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
 };
-/** 日常南北翻转联动的北侧组：转到南面（az∈[125°,235°]）自动升起。
- * M-R1：含两坡屋顶（roof_main_w / roof_west_low_n），与北墙同步恢复，
- * 转回北面时再按 daily 静态规则隐藏。 */
+/** 日常南北翻转联动的北侧墙组：转到南面（az∈[125°,235°]）自动升起；
+ * 屋顶不纳入联动，日常视图下始终保持盖合。 */
 const NORTH_GROUPS = [
   "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_glass",
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
-  "roof_main_w", "roof_west_low_n",
 ];
 
 /** 相机方位角（北=0°、-z 为北）→ 相机水平方向（房子→相机）。 */
