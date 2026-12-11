@@ -7,7 +7,7 @@ import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
 import { buildCourtyard } from "./courtyard";
 import { buildExterior } from "./exterior";
-import { buildFurniture1F } from "./furniture";
+import { buildFurniture1F, buildFurniture2F, buildFurniture3F, buildFurnitureOut } from "./furniture";
 import { applyAzimuth, applyView } from "./views";
 import type { DayPhase, FloorView } from "../houseConfig";
 
@@ -363,6 +363,9 @@ export function buildVilla(opts?: {
   merge(buildCourtyard(mats));
   merge(buildExterior(mats));
   merge(buildFurniture1F(mats)); // 阶段三家具 1F：单看 2F/3F/工作室时由 views.ts 藏起
+  merge(buildFurniture2F(mats)); // 阶段三家具 2F：单看 1F/3F/客厅大景时由 views.ts 藏起
+  merge(buildFurniture3F(mats)); // 阶段三家具 3F：单看 1F/2F/工作室/客厅大景时由 views.ts 藏起
+  merge(buildFurnitureOut(mats)); // 庭院家具：单看 2F/3F/工作室时由 views.ts 藏起
   // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
   // attach 要用 matrixWorld，先全量更新一次（各组均为单位变换，保世界变换）。
   root.updateMatrixWorld(true);
