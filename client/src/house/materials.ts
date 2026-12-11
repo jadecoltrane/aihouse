@@ -154,6 +154,8 @@ export interface Materials {
   wall: THREE.MeshStandardMaterial;
   wallInner: THREE.MeshStandardMaterial;
   trim: THREE.MeshStandardMaterial;
+  /** v16：全屋统一暖白色（#FFFDF7）外窗框、窗套、窗台板与阳台细栏。 */
+  windowTrim: THREE.MeshStandardMaterial;
   /** 电梯独立奶油白：夜景微暖自发光，不动全屋 trim（Gemini 电梯方案）。 */
   elevatorTrim: THREE.MeshStandardMaterial;
   roof: THREE.MeshStandardMaterial;
@@ -165,11 +167,8 @@ export interface Materials {
   glassInner: THREE.MeshStandardMaterial;
   /** 电梯玻璃独立实例：living 视角只调它，不动全屋玻璃（P1-14）。 */
   glassElevator: THREE.MeshStandardMaterial;
-  /** v15 方案 A：2 档次区玻璃（夜里主区 40%）／3 档熄灯暗态玻璃（主区 7%），与主玻璃同色不同实例。 */
-  glassDim: THREE.MeshStandardMaterial;
+  /** 屋顶老虎窗玻璃实例（保持 roof.ts 兼容，同样使用高透清玻璃参数）。 */
   glassDark: THREE.MeshStandardMaterial;
-  /** v15 方案 A：法式纱帘（浅奶油半透明，双面，depthWrite 关）。 */
-  sheer: THREE.MeshStandardMaterial;
   /** v15 方案 A：壁灯暖光晕（径向渐变贴图，MeshBasic，双面）。 */
   halo: THREE.MeshBasicMaterial;
   /** v15 屋顶修：按坡克隆的瓦片材质（贴图已记入 textures，随场景 dispose）。 */
@@ -205,27 +204,20 @@ export function createMaterials(maxAniso = 8): Materials {
   const textures = [wallTexture(), roofTexture(), floorTexture(), skylineTexture(), terraceTile, haloTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
+  // v16：极高通透清玻璃（opacity 0.12 ∈ [0.10, 0.15]，低反光去灰雾，看清室内小人）
   const glass = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.28,
-    roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
+    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.12,
+    roughness: 0.08, metalness: 0.02, depthWrite: false, side: THREE.DoubleSide,
   });
   // P1-14：内玻璃不再与外玻璃同一实例，否则 renderOrder 分层失效。
   const glassInner = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.28,
-    roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
+    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.12,
+    roughness: 0.08, metalness: 0.02, depthWrite: false, side: THREE.DoubleSide,
   });
-  // v15 方案 A：玻璃三档——2 档次区／3 档熄灯暗态，与主玻璃同色不同实例（夜里才分亮度，白天同色）。
-  const glassDim = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.28,
-    roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
-  });
+  // 老虎窗玻璃实例（保持 roof.ts 引用不动，同用高透清玻璃）
   const glassDark = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.28,
-    roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
-  });
-  const sheer = new THREE.MeshStandardMaterial({
-    color: 0xfff8ec, transparent: true, opacity: 0.35,
-    roughness: 1, metalness: 0, depthWrite: false, side: THREE.DoubleSide,
+    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.12,
+    roughness: 0.08, metalness: 0.02, depthWrite: false, side: THREE.DoubleSide,
   });
   const halo = new THREE.MeshBasicMaterial({
     map: haloTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
@@ -246,6 +238,7 @@ export function createMaterials(maxAniso = 8): Materials {
     wall: new THREE.MeshStandardMaterial({ map: textures[0], roughness: 0.9 }),
     wallInner: new THREE.MeshStandardMaterial({ color: 0xfff8ec, roughness: 0.95 }),
     trim: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.wallCream, roughness: 0.8 }),
+    windowTrim: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.windowWhite, roughness: 0.72 }),
     elevatorTrim: new THREE.MeshStandardMaterial({
       color: 0xf7f0e4, roughness: 0.65, metalness: 0,
       emissive: 0xfff0d8, emissiveIntensity: 0,
@@ -257,9 +250,7 @@ export function createMaterials(maxAniso = 8): Materials {
     glass,
     glassInner,
     glassElevator,
-    glassDim,
     glassDark,
-    sheer,
     halo,
     roofClones: [],
     lawn: new THREE.MeshStandardMaterial({ color: 0xa9c08a, roughness: 1 }),
@@ -290,19 +281,21 @@ export function createMaterials(maxAniso = 8): Materials {
   };
 }
 
-/** 昼夜：玻璃与暖光自发光倍率（不新增真实点光源）。 */
+/** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const k = phase === "day" ? 0.18 : phase === "dusk" ? 0.95 : 1.55;
-  // 夜光改暖：玻璃/灯罩自发光偏暖橙，夜空带暖紫；电梯玻璃自发光封顶 0.05
-  // v15 方案 A：主区玻璃改暖琥珀 0xffd29d；另分 2 档次区（主区 40%）、3 档熄灯暗态（主区 7%）
-  m.glass.emissive.setHex(0xffd29d);
-  m.glass.emissiveIntensity = k * 0.22;
-  m.glassInner.emissive.setHex(0xffd29d);
-  m.glassInner.emissiveIntensity = k * 0.18;
-  m.glassDim.emissive.setHex(0xffd29d);
-  m.glassDim.emissiveIntensity = k * 0.22 * 0.4;
-  m.glassDark.emissive.setHex(0xffd29d);
-  m.glassDark.emissiveIntensity = k * 0.22 * 0.07;
+  // v16：玻璃本身压至极低自发光（不发白/发黄糊住视线），室内由真实暖色点光源＋地板/顶棚微暖照亮
+  m.glass.emissive.setHex(0xffd8a8);
+  m.glass.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.03 : 0.05;
+  m.glassInner.emissive.setHex(0xffd8a8);
+  m.glassInner.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.02 : 0.04;
+  m.glassDark.emissive.setHex(0xffd8a8);
+  m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.02 : 0.03;
+  // 室内地板与屋顶内衬在傍晚/夜晚叠加柔和暖色漫反射，配合室内点光源形成“微缩橱窗”通透感
+  m.floor.emissive.setHex(0xffc982);
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.09 : 0.18;
+  m.roofInner.emissive.setHex(0xffd8a0);
+  m.roofInner.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.08 : 0.16;
   // v15 方案 A：壁灯光晕——白天 0、黄昏 0.3、夜里 0.45
   m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.3 : 0.45;
   m.glassElevator.emissive.setHex(0xffa860);
@@ -492,29 +485,110 @@ function placeOnWall(
   }
 }
 
-/** v15 方案 A：法式纱帘——浅奶油半透明面，内偏 0.10（内墙面外 0.025，不共面），
- *  半幅宽、左右错开半个洞，挡住窗对窗直视；renderOrder 11（内层）。 */
-function sheerCurtain(
+/** 拱形空心环（精确指定内外 yBot/yTop，零坐标偏移；防闪：洞边内收脱离墙洞）。 */
+function archRingMesh(
+  outerW: number, outerYBot: number, outerYTop: number,
+  innerW: number, innerYBot: number, innerYTop: number,
+  depth: number, mat: THREE.Material,
+): THREE.Mesh {
+  const rOut = outerW / 2;
+  const cyOut = outerYTop - rOut;
+  const outer = new THREE.Shape();
+  outer.moveTo(-rOut, outerYBot);
+  outer.lineTo(rOut, outerYBot);
+  outer.lineTo(rOut, cyOut);
+  outer.absarc(0, cyOut, rOut, 0, Math.PI, false);
+  outer.lineTo(-rOut, outerYBot);
+  outer.closePath();
+
+  const rIn = innerW / 2;
+  const cyIn = innerYTop - rIn;
+  const hole = new THREE.Path();
+  hole.moveTo(-rIn, innerYBot);
+  hole.lineTo(-rIn, cyIn);
+  hole.absarc(0, cyIn, rIn, Math.PI, 0, true);
+  hole.lineTo(rIn, innerYBot);
+  hole.closePath();
+  outer.holes.push(hole);
+
+  const mesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 16 }), mat,
+  );
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** 矩形空心环（精确指定内外 yBot/yTop，零坐标偏移；防闪：洞边内收脱离墙洞）。 */
+function rectRingMesh(
+  outerW: number, outerYBot: number, outerYTop: number,
+  innerW: number, innerYBot: number, innerYTop: number,
+  depth: number, mat: THREE.Material,
+): THREE.Mesh {
+  const outer = new THREE.Shape();
+  outer.moveTo(-outerW / 2, outerYBot);
+  outer.lineTo(outerW / 2, outerYBot);
+  outer.lineTo(outerW / 2, outerYTop);
+  outer.lineTo(-outerW / 2, outerYTop);
+  outer.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(-innerW / 2, innerYBot);
+  hole.lineTo(-innerW / 2, innerYTop);
+  hole.lineTo(innerW / 2, innerYTop);
+  hole.lineTo(innerW / 2, innerYBot);
+  hole.closePath();
+  outer.holes.push(hole);
+
+  const mesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false }), mat,
+  );
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** 圆形空心环（3F 唯一圆窗专用）。 */
+function circleRingMesh(
+  outerR: number, innerR: number, depth: number, mat: THREE.Material,
+): THREE.Mesh {
+  const outer = new THREE.Shape();
+  outer.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+  outer.holes.push(hole);
+  const mesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 24 }), mat,
+  );
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** 外凸暖白窗台板＋底部细阴影压条（脱离窗洞底面 0.02，无共面；产生立体纵深与自然投影感）。 */
+function addWindowSill(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
   facing: "n" | "s" | "e" | "w",
 ) {
   const alongX = facing === "n" || facing === "s";
   const sign = facing === "s" || facing === "e" ? 1 : -1;
-  const side = Math.round((cx + cz) * 2) % 2 === 0 ? -1 : 1;
-  const sheer = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, h * 0.92), mat.sheer);
-  if (alongX) {
-    sheer.position.set(cx + side * w * 0.2, cy, cz - sign * 0.1);
-    if (facing === "s") sheer.rotation.y = Math.PI;
-  } else {
-    sheer.position.set(cx - sign * 0.1, cy, cz + side * w * 0.2);
-    sheer.rotation.y = facing === "e" ? -Math.PI / 2 : Math.PI / 2;
-  }
-  sheer.renderOrder = 11;
-  sheer.userData.glassLayer = "inner";
-  sheer.castShadow = false;
-  sheer.receiveShadow = false;
-  parent.add(sheer);
+  // 窗台板：外皮 +0.075 向外挑至 +0.235（进深 0.16，中心 +0.155）；顶面落在 sillY+0.02（脱离窗洞底面），底面 sillY-0.045
+  const sill = box(
+    alongX ? w + 0.24 : 0.16, 0.065, alongX ? 0.16 : w + 0.24,
+    mat.windowTrim,
+    cx + (alongX ? 0 : sign * 0.155), cy - h / 2 - 0.0125, cz + (alongX ? sign * 0.155 : 0),
+    false,
+  );
+  parent.add(sill);
+  // 窗台板下方细暗槽托线（y: sillY-0.067 ~ sillY-0.045，内收至 +0.075~+0.155），强化日光下窗台立体投影层次
+  const apron = box(
+    alongX ? w + 0.18 : 0.08, 0.022, alongX ? 0.08 : w + 0.18,
+    mat.stoneDark,
+    cx + (alongX ? 0 : sign * 0.115), cy - h / 2 - 0.056, cz + (alongX ? sign * 0.115 : 0),
+    false,
+  );
+  parent.add(apron);
 }
 
 /** v15 方案 A：简模灯笼罩＋墙面暖光晕。(x,y,z) 为墙面上的灯位点，外法线 facing；
@@ -552,213 +626,164 @@ export function dressLantern(
 }
 
 /**
- * 拱窗：拱形玻璃＋拱形空心框＋中棂＋厚窗台＋（A 类）成对粉拱百叶。
- * 框/百叶/中棂全部拉出墙外皮（外偏 >0.075），不再埋进墙厚里；
- * v15：金描边只留 goldTrim 显式开启（全屋窗已全拆金，只剩主门亮子＋门把用金）。
+ * v16 法式大拱窗（1F 统一＋3F 北山墙）：
+ * - 高透清玻璃内凹于墙体（out=-0.025，离外墙皮 0.10 产生真实凹槽纵深）；
+ * - 暖白内凹窗扇框（out -0.045~+0.015）＋暖白外窗套（out +0.070~+0.108，#FFFDF7）；
+ * - 移除遮挡视线的粗十字格、纱帘与孤立百叶，仅在拱肩起拱线处保留极细装饰线（0.016），主视野 100% 干净完整；
+ * - 底部外凸暖白窗台板＋暗槽托线。
  */
 export function dressWindow(
   parent: THREE.Group, mat: Materials,
   opts: {
-    /** 洞口中心（世界坐标，墙中线处） */
     cx: number; cy: number; cz: number;
-    /** 洞宽、洞高；朝向：'n'|'s' 墙面法线沿 z，'e'|'w' 沿 x */
     w: number; h: number; facing: "n" | "s" | "e" | "w";
-    type: "A" | "B" | "C";
+    type?: "A" | "B" | "C";
     renderOrder?: number;
-    /** v12：B 类加金描边；A 类百叶单扇宽（默认 0.45）＋横百叶纹理。 */
-    goldTrim?: boolean; shutterW?: number; shutterSlats?: boolean;
-    /** v15：夜景玻璃亮度档（1 主区暖亮默认，2 次区 40%，3 熄灯暗态 7%）。 */
-    glassTier?: 1 | 2 | 3;
   },
 ) {
   const { cx, cy, cz, w, h, facing } = opts;
   const alongX = facing === "n" || facing === "s";
-  const sign = facing === "s" || facing === "e" ? 1 : -1;
-  // 拱形玻璃（贴合真拱洞，不再用矩形面盖角）；v15 按亮度档选玻璃实例
-  const glassMat = opts.glassTier === 3 ? mat.glassDark : opts.glassTier === 2 ? mat.glassDim : mat.glass;
-  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), glassMat);
-  placeOnWall(glass, cx, cy, cz, facing, 0);
+
+  // 1. 内凹高透拱形清玻璃（out=-0.030，单面 ShapeGeometry，renderOrder 10）
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
+  placeOnWall(glass, cx, cy, cz, facing, -0.03);
   glass.renderOrder = opts.renderOrder ?? 10;
-  glass.userData.glassLayer = "outer"; // P1-14：renderOrder 按层分，不靠材质引用判等
+  glass.userData.glassLayer = "outer";
+  glass.castShadow = false;
+  glass.receiveShadow = false;
   parent.add(glass);
-  // 金描边（v15：只留 goldTrim 显式开启；此前 A 类默认带金已取消）
-  // P1-1：金框内孔按 w+0.01、h+0.005 微扩，与奶油框内壁脱开共面
-  if (opts.goldTrim) {
-    const gold = archFrameMesh(w + 0.01, h + 0.005, 0.09, 0.04, mat.gold);
-    placeOnWall(gold, cx, cy, cz, facing, 0.075);
-    parent.add(gold);
-  }
-  // P1-1：奶油框外移至 out=0.085、深度 0.05（外表面仍 0.135），与金框背/底面脱开共面
-  const frame = archFrameMesh(w, h, 0.055, 0.05, mat.trim);
-  placeOnWall(frame, cx, cy, cz, facing, 0.085);
-  parent.add(frame);
-  // 中棂：竖棂通到拱顶、横棂在洞口中段，拉到框面外侧
-  const ox = alongX ? 0 : sign * 0.1;
-  const oz = alongX ? sign * 0.1 : 0;
-  const mullV = box(0.03, h - 0.04, 0.03, mat.trim, cx + ox, cy, cz + oz);
-  mullV.castShadow = false;
-  parent.add(mullV);
-  const mullH = box(alongX ? w : 0.03, 0.03, alongX ? 0.03 : w, mat.trim, cx + ox, cy, cz + oz);
-  mullH.castShadow = false;
-  parent.add(mullH);
-  // 厚窗台（向外凸出）
-  // P1-1：窗台仅从墙外皮（±0.075）向外挑（中心偏 0.175、进深 0.2→0.075~0.275），
-  // 不伸进墙厚，顶面与窗洞底面只在外皮线相接、零面积共面；顶面仍在 sillY
-  const sill = box(
-    alongX ? w + 0.16 : 0.2, 0.07, alongX ? 0.2 : w + 0.16,
-    mat.stoneCap, cx + (alongX ? 0 : sign * 0.175), cy - h / 2 - 0.035, cz + (alongX ? sign * 0.175 : 0),
+
+  // 2. 内凹暖白窗扇框（out -0.050~+0.025，内洞四边内收 0.035，距内外墙皮均 ≥0.025，零共面）
+  const sash = archRingMesh(
+    w + 0.03, -h / 2 - 0.015, h / 2 + 0.015,
+    w - 0.07, -h / 2 + 0.035, h / 2 - 0.035,
+    0.075, mat.windowTrim,
   );
-  sill.castShadow = false;
-  parent.add(sill);
-  // v15 方案 A：外窗内侧浅奶油半开法式纱帘（挡对穿）
-  sheerCurtain(parent, mat, cx, cy, cz, w, h, facing);
-  // A 类：成对粉拱百叶（洞口两侧外立面，外偏 0.10 露出墙外皮）。
-  // panel/arch 直接加到 parent，不套中间 Group，否则合不了批。
-  // v12：2F 东窗百叶收窄至 0.38＋横百叶纹理（3 根横棂）。
-  if (opts.type === "A") {
-    const bw = opts.shutterW ?? 0.45, bh = h + 0.1;
-    for (const s of [-1, 1]) {
-      const bx = alongX ? cx + s * (w / 2 + 0.1 + bw / 2) : cx + sign * 0.1;
-      const bz = alongX ? cz + sign * 0.1 : cz + s * (w / 2 + 0.1 + bw / 2);
-      // P1-1：粉拱百叶改单体 ExtrudeGeometry(archShape)，取代 box 面板＋cyl 半圆顶拼插，
-      // 彻底消除 8 片百叶前后双面精确共面；外形/位置与旧拼插一致（顶 cy+bh/2、底 cy-bh/2）
-      const shutterGeo = new THREE.ExtrudeGeometry(archShape(bw, bh), { depth: 0.04, bevelEnabled: false, curveSegments: 16 });
-      shutterGeo.translate(0, 0, -0.02);
-      const shutter = new THREE.Mesh(shutterGeo, mat.shutterPink);
-      shutter.position.set(bx, cy, bz);
-      if (!alongX) shutter.rotation.y = sign * Math.PI / 2;
-      shutter.castShadow = false;
-      shutter.receiveShadow = true;
-      parent.add(shutter);
-      if (opts.shutterSlats) {
-        // 横百叶纹理：3 根奶油白横棂压在百叶面板外侧
-        for (let i = 0; i < 3; i++) {
-          const sy = cy - bh / 2 + ((i + 1) * (bh - bw / 2)) / 4;
-          const slat = box(
-            alongX ? bw - 0.04 : 0.02, 0.02, alongX ? 0.02 : bw - 0.04,
-            mat.trim, alongX ? bx : bx + sign * 0.03, sy, alongX ? bz + sign * 0.03 : bz,
-          );
-          slat.castShadow = false;
-          parent.add(slat);
-        }
-      }
-    }
+  placeOnWall(sash, cx, cy, cz, facing, -0.05);
+  parent.add(sash);
+
+  // 3. 暖白外窗套（自墙外皮 +0.075 外出至 +0.113，底坐于窗台板顶 -h/2+0.02，洞边内收 0.025 零共面）
+  const casing = archRingMesh(
+    w + 0.13, -h / 2 + 0.02, h / 2 + 0.065,
+    w - 0.05, -h / 2 + 0.048, h / 2 - 0.025,
+    0.038, mat.windowTrim,
+  );
+  placeOnWall(casing, cx, cy, cz, facing, 0.075);
+  parent.add(casing);
+
+  // 4. 仅在拱肩起拱线处保留极细装饰线（0.014，停于窗扇内洞以内、out=0.000 距玻璃 0.024，零共面）
+  const r = w / 2;
+  const springY = cy + h / 2 - r;
+  if (h > w * 1.15) {
+    const transom = box(
+      alongX ? w - 0.072 : 0.012, 0.016, alongX ? 0.012 : w - 0.072,
+      mat.windowTrim, cx, springY, cz, false,
+    );
+    parent.add(transom);
+    // 拱顶半圆内单根极细竖线（自横线顶起至拱内沿，不重叠、不向下伸入主视野）
+    const fanH = Math.max(0.05, r - 0.048);
+    const fanSpoke = box(
+      0.012, fanH, 0.012,
+      mat.windowTrim, cx, springY + 0.008 + fanH / 2, cz, false,
+    );
+    parent.add(fanSpoke);
   }
+
+  // 5. 外凸暖白窗台板
+  addWindowSill(parent, mat, cx, cy, cz, w, h, facing);
 }
 
-/** 矩形空心框（D 型平顶窗用）：外矩形（w+2·border）×（h+border）减内矩形（w×h），挤出 depth。
- *  与 archFrameMesh 同口径：mesh.position.y = border/2，外框底边落在 -h/2。 */
-function rectFrameMesh(
-  w: number, h: number, border: number, depth: number, mat: THREE.Material,
-): THREE.Mesh {
-  const outer = new THREE.Shape();
-  outer.moveTo(-w / 2 - border, -(h + border) / 2);
-  outer.lineTo(w / 2 + border, -(h + border) / 2);
-  outer.lineTo(w / 2 + border, (h + border) / 2);
-  outer.lineTo(-w / 2 - border, (h + border) / 2);
-  outer.closePath();
-  const hole = new THREE.Path();
-  hole.moveTo(-w / 2, -h / 2);
-  hole.lineTo(w / 2, -h / 2);
-  hole.lineTo(w / 2, h / 2);
-  hole.lineTo(-w / 2, h / 2);
-  hole.closePath();
-  outer.holes.push(hole);
-  const mesh = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false }), mat,
-  );
-  mesh.position.y = border / 2;
-  mesh.castShadow = false;
-  return mesh;
-}
-
-/** D 型法式平顶矩形窗（v15）：矩形玻璃＋矩形奶油框＋奶油石雕横过梁＋细格栅＋厚窗台＋纱帘。
- *  框与拱窗同口径（out=0.085、深 0.05）；横过梁底面距框顶 0.005，不共面，前表面比框面再出 0.035。 */
+/**
+ * v16 法式平顶方窗 / 落地阳台窗（2F 全层统一）：
+ * - 高透清玻璃内凹于墙体（out=-0.025）；
+ * - 暖白内凹窗扇框（out -0.045~+0.015）＋暖白外窗套（out +0.070~+0.108）＋暖白法式横过梁；
+ * - 移除正中粗窗格与纱帘，仅在顶部保留极细横饰线（距窗顶 0.26），视野完全通透；
+ * - 标准窗配外凸暖白窗台板；落地阳台窗（sill=false）落于阳台板面。
+ */
 export function dressFlatWindow(
   parent: THREE.Group, mat: Materials,
   opts: {
     cx: number; cy: number; cz: number;
     w: number; h: number; facing: "n" | "s" | "e" | "w";
-    glassTier?: 1 | 2 | 3;
-    /** 细格栅列×行（默认 [2,3]）；sill=false 时不做厚窗台（落地门窗用阳台板当槛）。 */
-    grille?: [number, number]; sill?: boolean;
+    sill?: boolean;
   },
 ) {
   const { cx, cy, cz, w, h, facing } = opts;
   const alongX = facing === "n" || facing === "s";
   const sign = facing === "s" || facing === "e" ? 1 : -1;
-  const glassMat = opts.glassTier === 3 ? mat.glassDark : opts.glassTier === 2 ? mat.glassDim : mat.glass;
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
-  placeOnWall(glass, cx, cy, cz, facing, 0);
+  const hasSill = opts.sill !== false;
+
+  // 1. 内凹高透矩形清玻璃（out=-0.030，单面 PlaneGeometry，renderOrder 10）
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat.glass);
+  placeOnWall(glass, cx, cy, cz, facing, -0.03);
   glass.renderOrder = 10;
   glass.userData.glassLayer = "outer";
+  glass.castShadow = false;
+  glass.receiveShadow = false;
   parent.add(glass);
-  const frame = rectFrameMesh(w, h, 0.055, 0.05, mat.trim);
-  placeOnWall(frame, cx, cy, cz, facing, 0.085);
-  parent.add(frame);
-  // 奶油石雕横过梁：窗顶上方 0.005 处，宽 w+0.24、高 0.09、深 0.08
-  const cornice = box(
-    alongX ? w + 0.24 : 0.08, 0.09, alongX ? 0.08 : w + 0.24,
-    mat.stoneCap, cx + (alongX ? 0 : sign * 0.13), cy + h / 2 + 0.105, cz + (alongX ? sign * 0.13 : 0),
+
+  // 2. 内凹暖白窗扇框（out -0.050~+0.025，距内外墙皮均 ≥0.025）
+  const sash = rectRingMesh(
+    w + 0.03, -h / 2 - 0.015, h / 2 + 0.015,
+    w - 0.07, -h / 2 + 0.035, h / 2 - 0.035,
+    0.075, mat.windowTrim,
   );
-  cornice.castShadow = false;
+  placeOnWall(sash, cx, cy, cz, facing, -0.05);
+  parent.add(sash);
+
+  // 3. 暖白外窗套（自墙外皮 +0.075 外出至 +0.113，洞边内收 0.025 零共面）
+  const yBot = hasSill ? -h / 2 + 0.02 : -h / 2;
+  const casing = rectRingMesh(
+    w + 0.13, yBot, h / 2 + 0.065,
+    w - 0.05, yBot + 0.028, h / 2 - 0.025,
+    0.038, mat.windowTrim,
+  );
+  placeOnWall(casing, cx, cy, cz, facing, 0.075);
+  parent.add(casing);
+
+  // 4. 暖白法式横过梁（贴窗套顶 +0.065 起，前出至 +0.165，厚 0.075，宽 w+0.24）
+  const cornice = box(
+    alongX ? w + 0.24 : 0.09, 0.075, alongX ? 0.09 : w + 0.24,
+    mat.windowTrim,
+    cx + (alongX ? 0 : sign * 0.12), cy + h / 2 + 0.1025, cz + (alongX ? sign * 0.12 : 0),
+    false,
+  );
   parent.add(cornice);
-  // 细格栅：cols-1 根竖棂＋rows-1 根横棂，拉到框面外侧（out=0.10）
-  const [cols, rows] = opts.grille ?? [2, 3];
-  const ox = alongX ? 0 : sign * 0.1;
-  const oz = alongX ? sign * 0.1 : 0;
-  for (let i = 1; i < cols; i++) {
-    const mullV = box(
-      0.03, h - 0.04, 0.03, mat.trim,
-      cx + ox + (alongX ? (i / cols - 0.5) * w : 0), cy,
-      cz + oz + (alongX ? 0 : (i / cols - 0.5) * w),
+
+  // 5. 仅在顶部保留单根极细横饰线（0.014，距窗顶 0.26，停于窗扇内洞以内、out=0.000 零共面）
+  if (h >= 1.1) {
+    const transom = box(
+      alongX ? w - 0.072 : 0.012, 0.016, alongX ? 0.012 : w - 0.072,
+      mat.windowTrim, cx, cy + h / 2 - 0.26, cz, false,
     );
-    mullV.castShadow = false;
-    parent.add(mullV);
+    parent.add(transom);
   }
-  for (let j = 1; j < rows; j++) {
-    const mullH = box(
-      alongX ? w : 0.03, 0.03, alongX ? 0.03 : w, mat.trim,
-      cx + ox, cy + (j / rows - 0.5) * h, cz + oz,
-    );
-    mullH.castShadow = false;
-    parent.add(mullH);
-  }
-  if (opts.sill !== false) {
-    const sill = box(
-      alongX ? w + 0.16 : 0.2, 0.07, alongX ? 0.2 : w + 0.16,
-      mat.stoneCap, cx + (alongX ? 0 : sign * 0.175), cy - h / 2 - 0.035, cz + (alongX ? sign * 0.175 : 0),
-    );
-    sill.castShadow = false;
-    parent.add(sill);
-  }
-  sheerCurtain(parent, mat, cx, cy, cz, w, h, facing);
+
+  // 6. 外凸暖白窗台板（落地阳台窗除外）
+  if (hasSill) addWindowSill(parent, mat, cx, cy, cz, w, h, facing);
 }
 
-/** 圆窗 C：白圆框＋透明玻璃（严禁百叶），圆环拉出墙外皮。 */
+/** v16 唯一圆窗 C（3F 正面尖顶）：内凹高透清玻璃＋暖白双层圆窗套，去除粗十字格。 */
 export function dressRoundWindow(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, r: number,
   facing: "n" | "s",
-  glassTier?: 1 | 2 | 3,
 ) {
-  const sign = facing === "s" ? 1 : -1;
-  const glassMat = glassTier === 3 ? mat.glassDark : glassTier === 2 ? mat.glassDim : mat.glass;
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(r, 24), glassMat);
-  glass.position.set(cx, cy, cz + sign * 0.01);
-  if (facing === "n") glass.rotation.y = Math.PI;
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat.glass);
+  placeOnWall(glass, cx, cy, cz, facing, -0.03);
   glass.renderOrder = 10;
   glass.userData.glassLayer = "outer";
+  glass.castShadow = false;
+  glass.receiveShadow = false;
   parent.add(glass);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.03, 0.045, 8, 24), mat.trim);
-  ring.position.set(cx, cy, cz + sign * 0.1);
-  parent.add(ring);
-  const barV = box(0.04, r * 2, 0.03, mat.trim, cx, cy, cz + sign * 0.1);
-  barV.castShadow = false;
-  parent.add(barV);
-  const barH = box(r * 2, 0.04, 0.03, mat.trim, cx, cy, cz + sign * 0.1);
-  barH.castShadow = false;
-  parent.add(barH);
+
+  const sash = circleRingMesh(r + 0.02, r - 0.035, 0.075, mat.windowTrim);
+  placeOnWall(sash, cx, cy, cz, facing, -0.05);
+  parent.add(sash);
+
+  const casing = circleRingMesh(r + 0.075, r - 0.025, 0.04, mat.windowTrim);
+  placeOnWall(casing, cx, cy, cz, facing, 0.075);
+  parent.add(casing);
 }
 
 /**

@@ -109,6 +109,21 @@ export function Scene3D(props: Props) {
     fill.position.set(-10, 7, -8);
     scene.add(fill);
 
+    // v16 室内暖色橱窗照明：4 盏无阴影柔光点光源照亮 1F/2F/3F 室内墙面、地板与小人，
+    // 傍晚与夜晚像“微缩橱窗/娃娃屋”一样清晰通透，不再靠玻璃本身发白/发黄糊住视线。
+    const interiorLights = ([
+      [0.4, 2.35, 0.3], // 1F 客厅/餐厅/厨房主区
+      [-1.7, 4.95, -0.9], // 2F 工作室/大厅
+      [2.25, 4.95, 0.1], // 2F 书房/卧室 A
+      [1.875, 6.95, 0.0], // 3F 阁楼
+    ] as const).map(([x, y, z]) => {
+      const pt = new THREE.PointLight(0xffc987, 0.45, 8.5, 1.4);
+      pt.position.set(x, y, z);
+      pt.castShadow = false;
+      scene.add(pt);
+      return pt;
+    });
+
     // P0-6：把渲染器最大各向异性传进 buildVilla→createMaterials；
     // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
     const house = buildVilla({
@@ -129,6 +144,7 @@ export function Scene3D(props: Props) {
       sun.color.set(look.sunColor);
       sun.intensity = look.sunIntensity;
       fill.intensity = look.fillIntensity;
+      for (const pt of interiorLights) pt.intensity = look.interiorLightIntensity;
       house.setPhase(phase);
     };
     phaseRef.current = applyPhase;

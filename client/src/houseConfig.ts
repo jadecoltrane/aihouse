@@ -78,9 +78,7 @@ export function dayPhaseFor(date: Date): DayPhase {
   return "night";
 }
 
-/** 各时段的光照氛围：背景、环境光/主光强度与颜色、
- *  窗玻璃与灯罩自发光倍率、光晕不透明度。室内暖光
- *  只靠自发光与光晕占位，不新增点光源。 */
+/** 各时段的光照氛围：背景、环境光/主光强度与颜色、室内暖色展示灯强度（不投阴影）。 */
 export const PHASE_LOOK: Record<
   DayPhase,
   {
@@ -95,28 +93,29 @@ export const PHASE_LOOK: Record<
     lampEmissive: number;
     glowOpacity: number;
     interiorEmissive: number;
+    interiorLightIntensity: number;
   }
 > = {
   day: {
     bg: "#fff3df",
     hemiSky: 0xfff4e0, hemiGround: 0xf0cf9f, hemiIntensity: 0.95,
     sunColor: 0xfff1da, sunIntensity: 1.9, fillIntensity: 0.45,
-    glassEmissive: 0.18, lampEmissive: 0.55, glowOpacity: 0.1,
-    interiorEmissive: 0.05,
+    glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.1,
+    interiorEmissive: 0.05, interiorLightIntensity: 0.45,
   },
   dusk: {
     bg: "#f6c9b8",
     hemiSky: 0xffd9b0, hemiGround: 0xb98a68, hemiIntensity: 0.7,
     sunColor: 0xffb37a, sunIntensity: 1.35, fillIntensity: 0.3,
-    glassEmissive: 0.95, lampEmissive: 1.1, glowOpacity: 0.42,
-    interiorEmissive: 0.14,
+    glassEmissive: 0.03, lampEmissive: 1.1, glowOpacity: 0.42,
+    interiorEmissive: 0.14, interiorLightIntensity: 3.2,
   },
   night: {
     bg: "#2b3050",
     hemiSky: 0x8fa0cc, hemiGround: 0x4a3a34, hemiIntensity: 0.42,
     sunColor: 0xaFC2e8, sunIntensity: 0.55, fillIntensity: 0.18,
-    glassEmissive: 1.55, lampEmissive: 1.7, glowOpacity: 0.62,
-    interiorEmissive: 0.24,
+    glassEmissive: 0.05, lampEmissive: 1.7, glowOpacity: 0.62,
+    interiorEmissive: 0.24, interiorLightIntensity: 5.5,
   },
 };
 
