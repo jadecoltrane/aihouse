@@ -1150,8 +1150,9 @@ export function dressRoundWindow(
 }
 
 /**
- * 主门拱形亮子＋金拱框＋两侧壁灯：贴在门洞上方外墙面（不改门洞坐标），
+ * 主门拱形亮子＋奶油白拱框＋两侧壁灯：贴在门洞上方外墙面（不改门洞坐标），
  * cx/cy/cz 为亮子中心（墙中线处），facing 为外法线方向。
+ * 茶室改造：拱框与竖中棂改鲜奶油白 m.windowTrim，与全屋窗框统一；浅金只留给门把与壁灯。
  */
 export function dressDoorArch(
   parent: THREE.Group, mat: Materials,
@@ -1165,11 +1166,11 @@ export function dressDoorArch(
   glass.renderOrder = 10;
   glass.userData.glassLayer = "outer";
   parent.add(glass);
-  const frame = archFrameMesh(w, h, 0.06, 0.05, mat.gold);
+  const frame = archFrameMesh(w, h, 0.06, 0.05, mat.windowTrim);
   placeOnWall(frame, cx, cy, cz, facing, halfT);
   parent.add(frame);
   // 竖中棂：精确夹在拱框内洞上下沿（y: -h/2+0.05 ~ +h/2-0.01），深 0.05 与框平齐但不重叠框帽
-  const mullV = box(0.03, h - 0.06, 0.05, mat.gold, cx, cy + 0.02, cz + sign * (halfT + 0.025));
+  const mullV = box(0.03, h - 0.06, 0.05, mat.windowTrim, cx, cy + 0.02, cz + sign * (halfT + 0.025));
   mullV.castShadow = false;
   parent.add(mullV);
   // 两侧壁灯：简模灯笼罩＋暖光晕（v15 方案 A，方块罩改灯笼），挂在亮子下方门两侧
