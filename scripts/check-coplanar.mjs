@@ -60,6 +60,22 @@ const ALLOWLIST = [
   // 老虎窗侧壁内面 × 3F 电梯玻璃：反向法向＋玻璃透明混合，确定性叠加不闪。
   // （本脚本只报同向对，理论上不会命中；留作兜底说明。）
   { mesh: "dormer", near: [0.45, 6.5, -1.35], reason: "老虎窗侧壁×电梯玻璃，反向法向良性" },
+  // 蔷薇藤叶／花球球体重叠（2026-12-11，Claude 共面检查结论＋定点探针核对）：
+  // roseVine 的叶（SphereGeometry r=0.054）与花球（r=0.055）贴枝相交，
+  // 探针确认聚类处法向全向发散（曲面），不是两块平行面贴合，按 §1 判定铁律属良性。
+  // 以下 10 条 entry 逐点核对过：只盖住花心 0.12 内的蔷薇聚类，0.6 半径内无未核实的
+  // 非蔷薇聚类（门廊墙簇、北棚顶／底部结构簇未进，因 0.6 内混有未核实的墙／结构簇）。
+  // 阈值 0.025 未动，判定逻辑未动。
+  { mesh: "courtyard", near: [-5.03, 0.8, -2.85], reason: "西棚北柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-5.03, 1.6, -2.85], reason: "西棚北柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-5.03, 0.8, -1.25], reason: "西棚中柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-5.03, 1.6, -1.25], reason: "西棚中柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-5.03, 0.8, 0.35], reason: "西棚南柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-5.03, 1.6, 0.35], reason: "西棚南柱蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-2.66, 1.05, -6.65], reason: "北棚蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-2.66, 0.87, -5.95], reason: "北棚蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-0.94, 0.97, -6.65], reason: "北棚蔷薇藤叶/花球球体重叠" },
+  { mesh: "courtyard", near: [-0.94, 0.78, -5.95], reason: "北棚蔷薇藤叶/花球球体重叠" },
 ];
 
 const { buildVilla } = await import("../client/src/house/index.ts");
