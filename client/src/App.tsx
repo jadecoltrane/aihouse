@@ -9,15 +9,15 @@ import { TeamBar } from "./TeamBar";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import {
-  FLOOR_VIEW_LABELS,
-  FLOOR_VIEW_ORDER,
-  PHASE_LOOK,
-  ROOM_ORDER,
-  TEAM_POLL_MS,
-  dayPhaseFor,
-  type DayPhase,
-  type FloorView,
-  type RoomName,
+FLOOR_VIEW_LABELS,
+FLOOR_VIEW_ORDER,
+PHASE_LOOK,
+ROOM_ORDER,
+TEAM_POLL_MS,
+dayPhaseFor,
+type DayPhase,
+type FloorView,
+type RoomName,
 } from "./houseConfig";
 
 /**

@@ -5,13 +5,13 @@ import { buildVilla } from "./house/index";
 import { cameraAzimuthDeg, setFocusRoom } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {
-  CAMERA_CONFIG,
-  PHASE_LOOK,
-  ROOM_FOCUS,
-  VIEW_CAMERA,
-  type DayPhase,
-  type FloorView,
-  type RoomName,
+CAMERA_CONFIG,
+PHASE_LOOK,
+ROOM_FOCUS,
+VIEW_CAMERA,
+type DayPhase,
+type FloorView,
+type RoomName,
 } from "./houseConfig";
 
 /**

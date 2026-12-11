@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { box, cyl, type Materials } from "./materials";
+import { cyl, type Materials } from "./materials";
 import { FURNITURE_COLORS } from "./furnitureConfig";
 import type { GroupMap } from "./shell";
 

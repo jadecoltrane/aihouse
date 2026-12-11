@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import {
-  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
+DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  addDessertSignboard, addPinkShutters, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, roofMat, splitFaceByLocalNormal, wallWithHoles,
-  type Materials,
+addDessertSignboard, addPinkShutters, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, roofMat, splitFaceByLocalNormal, wallWithHoles,
+type Materials,
 } from "./materials";
 
 export type GroupMap = Record<string, THREE.Group>;
@@ -21,8 +21,13 @@ function makeGroup(map: GroupMap, name: string, baseY: number, fullH: number): T
 
 const rel = (absY: number, baseY: number) => absY - baseY;
 
-/** 压矮墙体时自动隐藏的立面装饰子组（P2-2 防闪：压矮时不再压扁成纸片闪烁）。 */
+/** 压矮墙体时自动隐藏的立面装饰子组（P2-2 防闪：压矮时不再压扁成纸片闪烁）。
+ * 压降：同一父组只留一个装饰组（窗饰＋壁灯/招牌/藤蔓共用），同材质件合批；
+ * 两组 hide 时机完全一致（同墙同压），合并不改显隐行为。 */
 function makeCutDecor(parent: THREE.Group): THREE.Group {
+  for (const child of parent.children) {
+    if (child instanceof THREE.Group && child.userData.hideWhenCut) return child;
+  }
   const dg = new THREE.Group();
   dg.userData.hideWhenCut = true;
   parent.add(dg);

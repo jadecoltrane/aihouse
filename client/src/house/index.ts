@@ -46,6 +46,9 @@ type VertexColorBatch = {
   double: THREE.MeshStandardMaterial;
   warm: THREE.MeshStandardMaterial;
   frame: THREE.MeshStandardMaterial;
+  /** 压降：金／铜／笔记本银等小金属件共用顶点色金属桶（metalness 0.35／roughness 0.33，颜色烘进顶点色），
+   * 替代每种金属各占一个 spec 桶；强自发光灯罩/屏幕仍留 spec 桶。 */
+  metal: THREE.MeshStandardMaterial;
   wallMap: THREE.Texture | null;
   wallColor: THREE.Color;
   wallMat: THREE.Material;
@@ -114,7 +117,20 @@ function classifyMaterial(
     return { key: "vc-frame", material: vc.frame, bakeColor: std.color };
   }
   const emissive = std.emissive ? std.emissive.getHex() : 0;
-  if ((std.metalness ?? 0) > 0.05 || emissive !== 0 || (std.roughness ?? 1) < 0.5) {
+  const emissiveIntensity = std.emissiveIntensity ?? 0;
+  // 压降：金／铜／笔记本银等小金属（metalness 0.15~0.5、roughness 0.25~0.45、无贴图、
+  // 无实际自发光——自发光色为黑或强度 ≤0.1）共用顶点色金属桶，颜色烘进顶点色；
+  // 强自发光灯罩/屏幕仍留 spec 桶。注：金属件 emissiveIntensity 默认 1，但色为黑即无发光。
+  if (!std.map && (std.metalness ?? 0) >= 0.15 && (std.metalness ?? 0) <= 0.5
+    && (std.roughness ?? 1) >= 0.25 && (std.roughness ?? 1) <= 0.45
+    && (emissive === 0 || emissiveIntensity <= 0.1)) {
+    return { key: "vc-metal", material: vc.metal, bakeColor: std.color };
+  }
+  // 压降：极微自发光（强度 ≤0.1，如家具布料 0.04–0.05 的暖调）肉眼几不可辨，
+  // 不再单独占一个 spec 桶，进顶点色桶共用一次绘制；强自发光（灯罩/屏幕 0.55–0.65）
+  // 仍留 spec 桶保发光。粗糙度阈值同步放宽到 <0.3：陶瓷 0.35/0.4 进顶点色桶，
+  // 金属（metalness）与真低粗糙（<0.3）仍留 spec 桶保质感。
+  if ((std.metalness ?? 0) > 0.05 || (emissive !== 0 && emissiveIntensity > 0.1) || (std.roughness ?? 1) < 0.3) {
     return { key: `spec:${mat.uuid}`, material: mat, bakeColor: null };
   }
   const double = std.side === THREE.DoubleSide;
@@ -213,15 +229,20 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
   // 按 castShadow 分出的两桶，若较小一桶三角面 < 100，则并入较大一桶（取较大一桶的
   // castShadow）。小件投影可忽略，100 面以下肉眼不可辨；大 split（如庭院 5056 面）
   // 不受影响，仍分桶（P0-3 防污染：薄片小件不被静默翻回投影）。
+  // 压降：不只顶点色桶，spec/tex 等所有桶都按此规则并小桶（透明桶本就全是 c0，无影响）。
   {
-    const vcBases = ["vc-s", "vc-d", "vc-warm", "vc-frame"];
     const trisOf = (meshes: THREE.Mesh[]) => meshes.reduce((sum, m) => {
       const geo = m.geometry;
       const count = geo.index ? geo.index.count : geo.attributes.position!.count;
       const inst = m instanceof THREE.InstancedMesh ? m.count : 1;
       return sum + (count / 3) * inst;
     }, 0);
-    for (const base of vcBases) {
+    const bases = new Set<string>();
+    for (const key of buckets.keys()) {
+      const idx = key.lastIndexOf(":c");
+      if (idx > 0) bases.add(key.slice(0, idx));
+    }
+    for (const base of bases) {
       const c0 = buckets.get(`${base}:c0`);
       const c1 = buckets.get(`${base}:c1`);
       if (!c0 || !c1) continue;
@@ -390,6 +411,11 @@ export function buildVilla(opts?: {
       color: 0xffffff, vertexColors: true, roughness: 0.5,
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
+    // 压降：金属桶（metalness 0.35／roughness 0.33，颜色烘进顶点色），
+    // 金／铜／笔记本银等小金属件共用一次绘制。
+    metal: new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, roughness: 0.33, metalness: 0.35,
+    }),
     wallMap: mats.wall.map ?? null,
     wallColor: new THREE.Color(VILLA_COLORS.wallCream),
     wallMat: mats.wall,
@@ -482,6 +508,7 @@ export function buildVilla(opts?: {
     vcBatch.double.dispose();
     vcBatch.warm.dispose();
     vcBatch.frame.dispose();
+    vcBatch.metal.dispose();
   };
 
   setView(currentView);
