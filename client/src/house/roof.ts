@@ -343,8 +343,11 @@ export function buildRoof(m: Materials): GroupMap {
       const a = Math.atan2(westLowRoofY(z0) - westLowRoofY(z1), z1 - z0);
       // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（宽 x1-x0、坡长约 len），扇贝宽约 0.30m
       south.add(slopeZ(m, x1 - x0, len + 0.06, a, (x0 + x1) / 2, cy, cz, roofMat(m, x1 - x0, len + 0.06)));
-      const ix0 = Math.max(x0, wlInX0);
-      const ix1 = Math.min(x1, wlInX1);
+      // 清闪（2026-12-11）：内衬 x 向两端各内收 0.025——内衬边原先与外坡边同在
+      // x=-1.58 / -0.02（天窗洞边），同向边面精确共面闪烁；内收后内衬边面与
+      // 外坡边面脱离 0.025，天窗井壁盖住 0.025 缝，阁楼内不可见
+      const ix0 = Math.max(x0 + 0.025, wlInX0);
+      const ix1 = Math.min(x1 - 0.025, wlInX1);
       if (ix1 > ix0) {
         south.add(slopeZ(m, ix1 - ix0, len, a, (ix0 + ix1) / 2, cy - 0.06, cz, m.roofInner));
       }
