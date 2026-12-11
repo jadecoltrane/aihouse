@@ -70,8 +70,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
     part_1f_int: "cut25",
-    furniture_2f: "hide", // 阶段三家具 2F：单看 1F 不悬浮
-    furniture_3f: "hide", // 阶段三家具 3F：单看 1F 不悬浮
   },
   // 5 单看二楼（2F 外墙面向镜头 2 面动态压矮；庭院/基座隐藏，2F 不悬浮）
   f2: {
@@ -88,9 +86,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
-    furniture_1f: "hide", // 阶段三家具 1F：单看 2F 不悬浮
-    furniture_3f: "hide", // 阶段三家具 3F：单看 2F 不悬浮
-    furniture_out: "hide", // 庭院家具：单看 2F 不悬浮（庭院组已藏）
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
@@ -112,9 +107,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
-    furniture_1f: "hide", // 阶段三家具 1F：单看 3F 不悬浮
-    furniture_2f: "hide", // 阶段三家具 2F：单看 3F 不悬浮
-    furniture_out: "hide", // 庭院家具：单看 3F 不悬浮（庭院组已藏）
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -140,8 +132,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
     wall_3f_w_knee: "hide",
-    furniture_2f: "hide", // 阶段三家具 2F：客厅大景不留 2F 家具
-    furniture_3f: "hide", // 阶段三家具 3F：客厅大景不留 3F 家具
   },
   // 8 工作室大景（舞台剖面；庭院/基座/主东坡隐藏，电梯只留 2F 段）
   studio: {
@@ -154,9 +144,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide",
     wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
-    furniture_1f: "hide", // 阶段三家具 1F：工作室大景不留 1F 家具
-    furniture_3f: "hide", // 阶段三家具 3F：工作室大景不留 3F 家具
-    furniture_out: "hide", // 庭院家具：工作室大景不留庭院家具（庭院组已藏）
     slab_1f: "hide",
     wall_2f_n: "hide",
     roof_tea: "hide",
