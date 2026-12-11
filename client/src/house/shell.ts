@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import {
-  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
+  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  box, cyl, dressDoorArch, dressDoorArchInOpening, dressRoundWindow, dressWindow, gableWall, wallWithHoles,
+  box, cyl, dressDoorArch, dressDoorArchInOpening, dressFlatWindow, dressLantern, dressRoundWindow, dressWindow, gableWall, wallWithHoles,
   type Materials,
 } from "./materials";
 
@@ -77,11 +77,11 @@ function ewWall(
 function winHoles(
   wall: string, baseY: number,
 ): { c0: number; c1: number; y0: number; y1: number; roundTop: boolean }[] {
-  // 全屋拱窗：A/B 窗洞一律真拱顶（洞口包围盒不变，只改顶形）
+  // 全屋拱窗：A/B 窗洞一律真拱顶（洞口包围盒不变，只改顶形）；v15：D 型平顶窗走矩形洞
   return WINDOWS.filter((w) => w.wall === wall).map((w) => ({
     c0: w.center - w.width / 2, c1: w.center + w.width / 2,
     y0: rel(w.sillY, baseY), y1: rel(w.sillY + w.height, baseY),
-    roundTop: true,
+    roundTop: !w.flatTop,
   }));
 }
 
@@ -91,28 +91,44 @@ function winHolesEW(
   return WINDOWS.filter((w) => w.wall === wall).map((w) => ({
     c: w.center, w: w.width,
     y0: rel(w.sillY, baseY), y1: rel(w.sillY + w.height, baseY),
-    roundTop: true,
+    roundTop: !w.flatTop,
   }));
 }
 
-/** 在墙组里给该墙全部窗做玻璃＋框＋百叶（cy 用相对高度）。 */
+/** 在墙组里给该墙全部窗做玻璃＋框＋百叶（cy 用相对高度）。
+ *  v15：平顶矩形窗（D 型）走 dressFlatWindow；落地门窗（窗台贴近楼面）不做厚窗台。 */
 function dressWallWindows(
   g: THREE.Group, m: Materials, wall: string, baseY: number,
   facing: "n" | "s" | "e" | "w", zc: number, xc?: number,
 ) {
   for (const w of WINDOWS.filter((x) => x.wall === wall)) {
     const cy = rel(w.sillY + w.height / 2, baseY);
+    const sill = rel(w.sillY, baseY) > 0.15;
     if (facing === "n" || facing === "s") {
-      dressWindow(g, m, {
-        cx: w.center, cy, cz: zc, w: w.width, h: w.height,
-        facing, type: w.type,
-        goldTrim: w.goldTrim, shutterW: w.shutterW, shutterSlats: w.shutterSlats,
+      if (w.flatTop) {
+        dressFlatWindow(g, m, {
+          cx: w.center, cy, cz: zc, w: w.width, h: w.height,
+          facing, glassTier: w.glassTier, sill,
+        });
+      } else {
+        dressWindow(g, m, {
+          cx: w.center, cy, cz: zc, w: w.width, h: w.height,
+          facing, type: w.type,
+          goldTrim: w.goldTrim, shutterW: w.shutterW, shutterSlats: w.shutterSlats,
+          glassTier: w.glassTier,
+        });
+      }
+    } else if (w.flatTop) {
+      dressFlatWindow(g, m, {
+        cx: xc!, cy, cz: w.center, w: w.width, h: w.height,
+        facing, glassTier: w.glassTier, sill,
       });
     } else {
       dressWindow(g, m, {
         cx: xc!, cy, cz: w.center, w: w.width, h: w.height,
         facing, type: w.type,
         goldTrim: w.goldTrim, shutterW: w.shutterW, shutterSlats: w.shutterSlats,
+        glassTier: w.glassTier,
       });
     }
   }
@@ -421,14 +437,8 @@ export function buildShell(m: Materials): GroupMap {
       g.add(box(0.79, 1.29, 0.02, m.wallInner, cx, rel(1.725, f1), -3.05, false));
     }
     // 暖光复古壁灯 ×2：x=-3.10/-0.50，中心 y=2.05，不加真实点光源
-    for (const x of [-3.1, -0.5]) {
-      const lampBase = box(0.06, 0.22, 0.04, m.gold, x, rel(2.05, f1), -2.995);
-      lampBase.castShadow = false;
-      g.add(lampBase);
-      const lampShade = box(0.14, 0.18, 0.09, m.lampWarm, x, rel(2.05, f1), -3.035);
-      lampShade.castShadow = false;
-      g.add(lampShade);
-    }
+    // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=-2.975，朝北）
+    for (const x of [-3.1, -0.5]) dressLantern(g, m, x, rel(2.05, f1), -2.975, "n");
   }
   {
     const g = makeGroup(G, "wall_1f_n_e", f1, H);
@@ -494,15 +504,18 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "wall_1f_e", f1, H);
     ewWall(g, 3.6, -2.9, 2.9, H, m.wall, winHolesEW("e1", f1));
     dressWallWindows(g, m, "e1", f1, "e", 0, 3.6);
-    // v12：两扇 1F 东窗窗台石雕花箱（1.16×0.18×0.22，配粉蔷薇）＋餐厅东室内暖光壁灯
+    // v15：北窗 w1f_e_a1 已删，北段成整段实心奶油墙＋石膏线框浮雕＋暖光壁灯（复用茶室东墙手法），
+    // 与茶室实墙连成大片法式实墙面；南窗 w1f_e_a2 收窄拉高为 0.90×1.65 高拱落地窗，花箱随窗收窄
+    // 浮雕：中心 z=-1.45，0.95×1.45，y 1.00~2.45；线框外凸 0.04，内衬板外移 0.025 脱离框面防共面（P2-1）
+    g.add(box(0.04, 1.45, 0.95, m.trim, 3.695, rel(1.725, f1), -1.45, false));
+    g.add(box(0.02, 1.29, 0.79, m.wallInner, 3.75, rel(1.725, f1), -1.45, false));
+    // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（墙面 x=3.675，朝东），不加真实点光源
+    dressLantern(g, m, 3.675, rel(2.7, f1), -1.45, "e");
+    // v12：南窗窗台石雕花箱（1.06×0.18×0.22，配粉蔷薇）＋餐厅东室内暖光壁灯
     // P2-1：花箱 cy 下沉 0.02（rel 1.04，顶 1.13），脱离窗台顶面 y=1.15
-    for (const z of [-1.45, 1.45]) flowerBox(g, m, 3.785, rel(1.04, f1), z, 1.16, 0.18, 0.22, false);
-    const dLampBase = box(0.04, 0.22, 0.06, m.gold, 3.5, rel(2.05, f1), -2.4);
-    dLampBase.castShadow = false;
-    g.add(dLampBase);
-    const dLampShade = box(0.09, 0.18, 0.14, m.lampWarm, 3.46, rel(2.05, f1), -2.4);
-    dLampShade.castShadow = false;
-    g.add(dLampShade);
+    flowerBox(g, m, 3.785, rel(1.04, f1), 1.45, 1.06, 0.18, 0.22, false);
+    // 餐厅东室内暖光壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.525，朝西向室内）
+    dressLantern(g, m, 3.525, rel(2.05, f1), -2.4, "w");
   }
 
   /* ---------- 1F 西墙（z -2.9~0.5）＋厨房侧门 ---------- */
@@ -539,12 +552,8 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(0.03, 0.14, 0.03, m.gold, -3.64, 0.92, -0.85, false));
     // 扁平奶油门楣（rel y 1.92~1.98）＋门顶暖光壁灯（中心 y=2.50，总高 ≤0.14）
     g.add(box(0.06, 0.06, 1.04, m.fence, -3.705, 1.95, -0.5));
-    const sLampBase = box(0.04, 0.14, 0.06, m.gold, -3.7, 2.05, -0.5);
-    sLampBase.castShadow = false;
-    g.add(sLampBase);
-    const sLampShade = box(0.09, 0.14, 0.14, m.lampWarm, -3.72, 2.05, -0.5);
-    sLampShade.castShadow = false;
-    g.add(sLampShade);
+    // 门顶壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=-3.675，朝西）
+    dressLantern(g, m, -3.675, 2.05, -0.5, "w");
     // v14 收口（复用 v13 西翼北墙手法）：西墙外立面北段石膏线框浮雕
     // 浮雕：中心 z=-1.95，0.95×1.45，y 1.00~2.45；线框外凸 0.04，内衬板外移 0.025 脱离框面防共面（P2-1）
     g.add(box(0.04, 1.45, 0.95, m.trim, -3.695, rel(1.725, f1), -1.95, false));
@@ -643,13 +652,8 @@ export function buildShell(m: Materials): GroupMap {
     // 浮雕：中心 z=-4.00，0.95×1.45，y 1.00~2.45；线框外凸 0.04，内衬板外移 0.025 脱离框面防共面（P2-1）
     g.add(box(0.04, 1.45, 0.95, m.trim, 3.695, rel(1.725, f1), -4.0, false));
     g.add(box(0.02, 1.29, 0.79, m.wallInner, 3.75, rel(1.725, f1), -4.0, false));
-    // 壁灯：中心 y=2.70（框顶上方），金灯座＋暖光灯罩，不加真实点光源，关投影
-    const teaLampBase = box(0.04, 0.22, 0.06, m.gold, 3.695, rel(2.7, f1), -4.0);
-    teaLampBase.castShadow = false;
-    g.add(teaLampBase);
-    const teaLampShade = box(0.09, 0.18, 0.14, m.lampWarm, 3.735, rel(2.7, f1), -4.0);
-    teaLampShade.castShadow = false;
-    g.add(teaLampShade);
+    // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.675，朝东），不加真实点光源，关投影
+    dressLantern(g, m, 3.675, rel(2.7, f1), -4.0, "e");
   }
 
   /* ---------- 1F 内隔断（part_1f_int） ---------- */
@@ -682,10 +686,20 @@ export function buildShell(m: Materials): GroupMap {
     ];
     nsWall(g, -1.2, 4.8, 2.9, H, m.wall, holes);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
-    dressRoundWindow(g, m, 0.55, rel(4.5, f2), 2.9, 0.45, "s");
+    dressRoundWindow(g, m, 0.55, rel(4.5, f2), 2.9, 0.45, "s", ROUND_WINDOWS[0].glassTier);
     for (const s of [-1, 1]) {
       // P1-4：卧室 A 南法式门玻璃改单面 Plane（原 0.04 厚盒体），外玻璃 renderOrder=10
       g.add(glassPlane(0.48, DOOR_H, m.glass, 2.35 + s * 0.25, DOOR_H / 2, 2.9));
+    }
+    // v15 方案 A：卧室 A 南法式门补齐奶油白门套＋法式细格栅（2×4 格）
+    // 门套：两竖挺（x 1.79~1.85 / 2.85~2.91，高 0~1.91）＋顶横档（x 1.79~2.91，y 1.85~1.91），
+    // 内面与墙外皮齐平（z 2.975~3.035，沿用侧门门套做法）
+    for (const x of [1.82, 2.88]) g.add(box(0.06, 1.91, 0.06, m.fence, x, 0.955, 3.005, false));
+    g.add(box(1.12, 0.06, 0.06, m.fence, 2.35, 1.88, 3.005, false));
+    // 细格栅：中缝竖挺 1 根＋横档 3 根（2×4 格），拉到门面外侧 z=3.00，压在玻璃前
+    g.add(box(0.03, DOOR_H - 0.04, 0.03, m.trim, 2.35, DOOR_H / 2, 3.0, false));
+    for (const y of [DOOR_H * 0.25, DOOR_H * 0.5, DOOR_H * 0.75]) {
+      g.add(box(1.0, 0.03, 0.03, m.trim, 2.35, y, 3.0, false));
     }
     // 工作室南外墙 z=0.40（x -3.60~-1.20）：全高实心外墙＋石膏线框浮雕
     // P1-5：线框关投影；P2-1：内衬板外移至距 trim 框面 0.025H（中心 z 0.545，背面 0.535，与框面 0.51 拉开 0.025）
@@ -693,14 +707,8 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(2.0, 1.6, 0.04, m.trim, -2.4, 1.3, 0.49, false));
     g.add(box(1.8, 1.4, 0.02, m.wallInner, -2.4, 1.3, 0.545, false)); // 衬板前面 z=0.555，与 trim 框前面 0.51 拉开，防 z-fighting
     // 工作室南外墙一对自发光复古壁灯（z=0.49，P1-17）；黄标闪烁次修：灯体 castShadow=false，与全屋其他壁灯一致，消灯周阴影 acne
-    for (const x of [-3.5, -1.3]) {
-      const lampBase = box(0.06, 0.22, 0.04, m.gold, x, 1.6, 0.49);
-      lampBase.castShadow = false;
-      g.add(lampBase);
-      const lampShade = box(0.14, 0.18, 0.09, m.lampWarm, x, 1.6, 0.53);
-      lampShade.castShadow = false;
-      g.add(lampShade);
-    }
+    // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=0.475，朝南）
+    for (const x of [-3.5, -1.3]) dressLantern(g, m, x, 1.6, 0.475, "s");
     // 露台玻璃门（P0-11）：x=-1.20 沿 z 向——两道拱形柱廊＋内侧 z 0.85~2.45 双开透明玻璃门
     for (const z of [0.85, 2.45]) g.add(cyl(0.09, 0.09, H, m.trim, -1.2, H / 2, z, 10));
     for (const s of [-1, 1]) {
@@ -743,12 +751,8 @@ export function buildShell(m: Materials): GroupMap {
     dressWallWindows(g, m, "e2", f2, "e", 0, 3.6);
     // v12：书房东窗窗台花箱（1.06×0.16×0.20）＋书房东室内暖光壁灯
     flowerBox(g, m, 3.775, rel(3.82, f2), -1.45, 1.06, 0.16, 0.20, false);
-    const sLampBase = box(0.04, 0.22, 0.06, m.gold, 3.5, rel(4.6, f2), -2.4);
-    sLampBase.castShadow = false;
-    g.add(sLampBase);
-    const sLampShade = box(0.09, 0.18, 0.14, m.lampWarm, 3.46, rel(4.6, f2), -2.4);
-    sLampShade.castShadow = false;
-    g.add(sLampShade);
+    // 书房东室内暖光壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.525，朝西向室内）
+    dressLantern(g, m, 3.525, rel(4.6, f2), -2.4, "w");
     // 朱丽叶小阳台（w2f_e_a2，z=+1.45）：底板 y=3.75、外挑 0.25、栏高 0.55、栏顶 y=4.30
     g.add(box(0.25, 0.05, 1.1, m.trim, 3.8, rel(3.725, f2), 1.45));
     const jPos: [number, number, number][] = [];
@@ -764,8 +768,8 @@ export function buildShell(m: Materials): GroupMap {
     // 勘误 S2：西墙收平于 z=0.40
     ewWall(g, -3.6, -2.9, 0.4, H, m.wall, winHolesEW("w2", f2));
     dressWallWindows(g, m, "w2", f2, "w", 0, -3.6);
-    // v12：两扇拆分窗窗台花箱（0.90×0.15×0.18，配粉蔷薇）
-    for (const z of [-1.95, -0.55]) flowerBox(g, m, -3.765, rel(3.825, f2), z, 0.9, 0.15, 0.18, false);
+    // v15：两扇拆分窗二合一为 1 扇法式高瘦主窗，配单只长花箱（1.16×0.15×0.18，居中 z=-1.25）
+    flowerBox(g, m, -3.765, rel(3.825, f2), -1.25, 1.16, 0.15, 0.18, false);
     // 2F 西墙山墙三角（勘误 B4）：底 z -2.90~+0.40（y=5.55），顶点 z=-1.25（y=6.175）
     const gable2f = gableWall(-2.9, 0.4, rel(5.55, f2), -1.25, rel(6.175, f2), WALL_T, m.wall);
     gable2f.rotation.y = -Math.PI / 2;
@@ -881,7 +885,7 @@ export function buildShell(m: Materials): GroupMap {
     g.add(n);
     dressWindow(g, m, {
       cx: 1.875, cy: 6.75 - f3, cz: -2.9, w: 0.8, h: 0.9,
-      facing: "n", type: "B",
+      facing: "n", type: "B", glassTier: 3, // v15：3 档熄灯暗态
     });
     gableBeads(g, m, -3.02); // 北山墙斜边白圆珠
   }
@@ -891,7 +895,7 @@ export function buildShell(m: Materials): GroupMap {
     const s = pentagonGable(m.wall, { circle: { cx: 1.875, cy: 6.75 - f3, r: 0.45 } });
     s.position.set(0, 0, 2.9 - WALL_T / 2);
     g.add(s);
-    dressRoundWindow(g, m, 1.875, 6.75 - f3, 2.9, 0.45, "s");
+    dressRoundWindow(g, m, 1.875, 6.75 - f3, 2.9, 0.45, "s", ROUND_WINDOWS[1].glassTier);
     gableBeads(g, m, 3.02); // 南山墙斜边白圆珠
   }
   {

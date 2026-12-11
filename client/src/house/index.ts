@@ -300,7 +300,7 @@ export function buildVilla(opts?: {
       const layer = (o.userData as { glassLayer?: string }).glassLayer;
       const order = layer === "elevator" ? 12 : layer === "inner" ? 11 : layer === "outer" ? 10
         : mat === mats.glassElevator ? 12 : mat === mats.glassInner ? 11
-        : mat === mats.glass ? 10 : 0;
+        : mat === mats.glass || mat === mats.glassDim || mat === mats.glassDark ? 10 : 0;
       if (order) o.renderOrder = Math.max(o.renderOrder, order);
     }
   });
@@ -356,6 +356,8 @@ export function buildVilla(opts?: {
       }
     });
     for (const t of mats.textures) t.dispose();
+    // v15 屋顶修：按坡克隆的瓦片材质（贴图已随 textures 释放，材质本身单独释放）
+    for (const mm of mats.roofClones) mm.dispose();
     for (const mm of Object.values(mats)) {
       if (mm instanceof THREE.Material) mm.dispose();
     }

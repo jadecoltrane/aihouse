@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { LAYOUT, mainWestRoofY, westLowRoofY } from "./villaConfig";
-import { box, type Materials } from "./materials";
+import { box, roofMat, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
 /** 斜坡板：沿 x 方向倾斜的薄盒，中心 (cx, cy, cz)，沿 x 长 lenX，沿 z 宽 lenZ，坡度角 rad（绕 z 轴）。 */
@@ -117,9 +117,10 @@ export function buildRoof(m: Materials): GroupMap {
 
     const ridgeX = LAYOUT.ridgeX, ridgeY = LAYOUT.ridgeY;
     // 东坡：脊 x=1.875 y=7.98 → 东檐 x=3.85 y≈6.00（坡度与西坡对称 1.0029）
+    // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（面宽 6.0m、坡长约 2.90m），扇贝宽约 0.30m
     const eLen = Math.hypot(3.85 - ridgeX, 7.98 - 6.0);
     const eAng = Math.atan2(7.98 - 6.0, 3.85 - ridgeX); // 东坡向下向东
-    const eSlope = slopeX(m, eLen + 0.1, 6.0, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2, 0);
+    const eSlope = slopeX(m, eLen + 0.1, 6.0, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2, 0, roofMat(m, eLen + 0.1, 6.0));
     east.add(eSlope);
     // 东坡内衬（剖面可见面）
     const eInner = slopeX(m, eLen, 5.9, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2 - 0.06, 0, m.roofInner);
@@ -128,7 +129,8 @@ export function buildRoof(m: Materials): GroupMap {
     const wAng = Math.atan2(7.98 - 6.175, ridgeX - 0.075);
     const mkWest = (z0: number, z1: number, x0: number) => {
       const len = Math.hypot(ridgeX - x0, 7.98 - mainWestRoofY(x0));
-      const seg = slopeX(m, len + 0.08, z1 - z0, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2, (z0 + z1) / 2);
+      // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（坡长约 2.81m、宽 z1-z0），扇贝宽约 0.30m
+      const seg = slopeX(m, len + 0.08, z1 - z0, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2, (z0 + z1) / 2, roofMat(m, len + 0.08, z1 - z0));
       west.add(seg);
       // 西坡内衬（P1-15）
       west.add(slopeX(m, len, z1 - z0 - 0.1, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2 - 0.06, (z0 + z1) / 2, m.roofInner));
@@ -213,7 +215,7 @@ export function buildRoof(m: Materials): GroupMap {
     front.add(tri);
     for (const s of [-1, 1]) {
       const cz = -1.975 + s * 0.4;
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.55), m.glass);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.55), m.glassDark); // v15：老虎窗玻璃 3 档熄灯暗态
       win.rotation.y = -Math.PI / 2;
       win.position.set(-0.02, 6.875, cz);
       win.renderOrder = 10;
@@ -318,9 +320,10 @@ export function buildRoof(m: Materials): GroupMap {
     // 2F 北墙西端面（x=-3.600）精确共面、同向（法向 -x），在 y 5.32~5.55 抢深度；
     // 内收后坡沿仍在墙厚（x -3.675~-3.525）内，外面看不见，只脱离共面
     // 北坡 z -3.025~-1.25（北檐出檐 +0.125，越过北墙外皮 z=-2.975）＋内衬（P1-15）
+    // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（面宽 3.65m、坡长约 2.01m），扇贝宽约 0.30m
     const nEaveY = westLowRoofY(-3.025);
     const nLen = Math.hypot(1.775, ridgeY - nEaveY);
-    north.add(slopeZ(m, 3.65, nLen + 0.08, -ang, (-3.575 + 0.075) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2));
+    north.add(slopeZ(m, 3.65, nLen + 0.08, -ang, (-3.575 + 0.075) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2, roofMat(m, 3.65, nLen + 0.08)));
     north.add(slopeZ(m, 3.65, nLen, -ang, (-3.575 + 0.075) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 北檐封檐板
     north.add(box(3.65, 0.16, 0.05, m.trim, (-3.575 + 0.075) / 2, nEaveY - 0.05, -3.025));
@@ -331,7 +334,8 @@ export function buildRoof(m: Materials): GroupMap {
       const cy = (westLowRoofY(z0) + westLowRoofY(z1)) / 2;
       const len = Math.hypot(z1 - z0, westLowRoofY(z0) - westLowRoofY(z1));
       const a = Math.atan2(westLowRoofY(z0) - westLowRoofY(z1), z1 - z0);
-      south.add(slopeZ(m, x1 - x0, len + 0.06, a, (x0 + x1) / 2, cy, cz));
+      // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（宽 x1-x0、坡长约 len），扇贝宽约 0.30m
+      south.add(slopeZ(m, x1 - x0, len + 0.06, a, (x0 + x1) / 2, cy, cz, roofMat(m, x1 - x0, len + 0.06)));
       south.add(slopeZ(m, x1 - x0, len, a, (x0 + x1) / 2, cy - 0.06, cz, m.roofInner));
     };
     // 南檐出檐 +0.125 至 z=0.525（越过工作室南墙外皮 z=0.475）

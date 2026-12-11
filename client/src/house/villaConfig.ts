@@ -1,8 +1,8 @@
 /**
  * 粉色别墅 · houseLayout v2 —— 阶段二空房唯一坐标源。
- * 依据：阶段一 v13 平面图（v12 窗户＋v13 茶室东移合并锁定，
- * Gemini 复审 P0 0 / P1 0）＋勘误 03-phase2-errata.md
- * （与 v13 图打架时以图为准）。几何以坐标速查为准，
+ * 依据：阶段一 v15 平面图（v14 删窗＋v15 方案 B 窗洞调整锁定，
+ * Gemini 窗子评审，Jade 定）＋勘误 03-phase2-errata.md
+ * （与 v15 图打架时以图为准）。几何以坐标速查为准，
  * 忽略 v11 正文中 3 处电梯北移旧文案残存。
  * 坐标：1 单位 = 1H；+x 东，+z 南（前），y 上；北朝上。
  * 楼面：1F y=0.45、2F y=3.00、3F y=5.55、室外 y=0.00。
@@ -71,37 +71,42 @@ export const WINDOWS: {
   sillY: number; height: number; svg?: boolean;
   /** v12 窗饰：B 类加金描边；A 类百叶单扇宽（默认 0.45）＋横百叶纹理。 */
   goldTrim?: boolean; shutterW?: number; shutterSlats?: boolean;
+  /** v15：flatTop=true 为 D 型法式平顶矩形窗（不走拱洞，配奶油石雕横过梁）；
+   *  glassTier 为夜景玻璃亮度档：1 主区暖亮（默认）、2 次区 40%、3 熄灯暗态 7%。 */
+  flatTop?: boolean; glassTier?: 1 | 2 | 3;
 }[] = [
   // 1F 南墙（sill 1.35 / 高 1.20）
   { id: "w1f_s_living", wall: "s1", center: -0.7, width: 0.7, type: "B", sillY: 1.35, height: 1.2 },
-  // 1F 餐厅南窗 A（P0-12：v11 1F SVG，x 1.95~2.85，中心 2.40）
-  { id: "w1f_s_dining", wall: "s1", center: 2.4, width: 0.9, type: "A", sillY: 1.35, height: 1.2 },
+  // 1F 餐厅南窗（v15：0.90→0.80，A→B 去百叶＋金描边，与客厅窗对称）
+  { id: "w1f_s_dining", wall: "s1", center: 2.4, width: 0.8, type: "B", sillY: 1.35, height: 1.2 },
   // 1F 北墙：餐厅北窗已拆（v13），改开茶室门 d_tea_dining（见 DOORS）
-  // 1F 东墙：两扇 B（v12：放大 1.00×1.45、sillY 1.15、去百叶＋金描边＋石雕花箱）
-  { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.0, type: "B", sillY: 1.15, height: 1.45, svg: true, goldTrim: true },
-  { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.0, type: "B", sillY: 1.15, height: 1.45, svg: true, goldTrim: true },
+  // 1F 东墙：只留南窗一扇法式高拱落地窗（v15：0.90×1.65、sillY 0.95、去金描边＋石雕花箱）；
+  // 北窗 w1f_e_a1 已删（v15）：东墙北段改整段实心奶油墙＋石膏线框浮雕＋暖光壁灯
+  { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 0.9, type: "B", sillY: 0.95, height: 1.65, svg: true },
   // 茶室东墙 B 窗 w1f_tea_e 已删（v14）：茶室东墙成实心奶油墙
   // 厨房西窗 w1f_w_kitchen 已删（v14）：厨房西墙 1F 只留法式侧门＋实心墙
-  // 2F 南墙（sill 3.90 / 高 1.20）
-  { id: "w2f_s_hall", wall: "s2", center: -0.7, width: 0.7, type: "B", sillY: 3.9, height: 1.2 },
-  // 2F 北墙：茶室顶 B x=-1.80（勘误 B6：原后阳台门改 B 拱窗）、工作室 B x=-0.60、书房 A x=+2.50（后两扇源自 SVG 量取）
-  { id: "w2f_n_tea", wall: "n2", center: -1.8, width: 0.7, type: "B", sillY: 3.9, height: 1.2 },
-  { id: "w2f_n_studio", wall: "n2", center: -0.6, width: 0.7, type: "B", sillY: 3.9, height: 1.2, svg: true },
-  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 0.9, type: "A", sillY: 3.9, height: 1.2, svg: true },
-  // 2F 东墙：两扇 A（v12：中心归正 z=±1.45，百叶收窄至 0.38＋横纹理；南窗 sillY 3.75＋朱丽叶阳台）
-  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 0.9, type: "A", sillY: 3.9, height: 1.2, svg: true, shutterW: 0.38, shutterSlats: true },
-  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 0.9, type: "A", sillY: 3.75, height: 1.35, svg: true, shutterW: 0.38, shutterSlats: true },
-  // 2F 西墙：工作室西窗拆为两扇 B（v12，绕山墙中轴 z=-1.25 对称，边距 0.575）
-  { id: "w2f_w_studio_n", wall: "w2", center: -1.95, width: 0.75, type: "B", sillY: 3.9, height: 1.2, svg: true },
-  { id: "w2f_w_studio_s", wall: "w2", center: -0.55, width: 0.75, type: "B", sillY: 3.9, height: 1.2, svg: true },
+  // 2F 南墙（sill 3.90 / 高 1.20）：大厅窗改 D 型平顶矩形法式多格窗（v15）
+  { id: "w2f_s_hall", wall: "s2", center: -0.7, width: 0.7, type: "B", sillY: 3.9, height: 1.2, flatTop: true, glassTier: 3 },
+  // 2F 北墙：茶室顶 B x=-1.80（勘误 B6：原后阳台门改 B 拱窗）、工作室 B x=-0.60、书房 A x=+2.50（后两扇源自 SVG 量取）；
+  // v15：w2f_n_tea 本轮不删；北墙三窗原地保留
+  { id: "w2f_n_tea", wall: "n2", center: -1.8, width: 0.7, type: "B", sillY: 3.9, height: 1.2, glassTier: 3 },
+  { id: "w2f_n_studio", wall: "n2", center: -0.6, width: 0.7, type: "B", sillY: 3.9, height: 1.2, svg: true, glassTier: 2 },
+  // 书房北窗 A：全屋唯一留百叶处（v15 方案 A：只留 1 处轻百叶，夜里自发光已关）
+  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 0.9, type: "A", sillY: 3.9, height: 1.2, svg: true, glassTier: 2 },
+  // 2F 东墙：两扇改 D 型法式平顶矩形窗（v15：去百叶、收瘦至 0.78、拱顶改平顶＋奶油石雕横过梁；
+  // 南窗落地 0.78×1.90 sillY 3.05＋朱丽叶阳台，北窗小矩形 0.78×1.20 sillY 3.90＋花箱）
+  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 0.78, type: "B", sillY: 3.9, height: 1.2, svg: true, flatTop: true, glassTier: 2 },
+  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 0.78, type: "B", sillY: 3.05, height: 1.9, svg: true, flatTop: true, glassTier: 2 },
+  // 2F 西墙：两扇 B 二合一为 1 扇法式高瘦主窗（v15，居中于山墙中轴 z=-1.25，1.00×1.45 双开格栅窗＋单只长花箱）
+  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.0, type: "B", sillY: 3.9, height: 1.45, svg: true, glassTier: 3 },
   // 3F 北山墙窗 B（勘误 B5：sillY=6.30、窗高 0.90H、窗顶 7.20）
-  { id: "w3f_n_gable", wall: "gableN", center: 1.875, width: 0.8, type: "B", sillY: 6.3, height: 0.9 },
+  { id: "w3f_n_gable", wall: "gableN", center: 1.875, width: 0.8, type: "B", sillY: 6.3, height: 0.9, glassTier: 3 },
 ];
 
-/** 圆窗 C：2F 南墙 (x=0.55, y=4.50, r=0.45)、3F 南山墙 (x=1.875, y=6.75, r=0.45)。 */
+/** 圆窗 C：2F 南墙 (x=0.55, y=4.50, r=0.45)、3F 南山墙 (x=1.875, y=6.75, r=0.45)；夜景均为 3 档暗态。 */
 export const ROUND_WINDOWS = [
-  { id: "c2f_s", wall: "s2" as WallId, center: 0.55, y: 4.5, r: 0.45 },
-  { id: "c3f_s", wall: "gableS" as WallId, center: 1.875, y: 6.75, r: 0.45 },
+  { id: "c2f_s", wall: "s2" as WallId, center: 0.55, y: 4.5, r: 0.45, glassTier: 3 as const },
+  { id: "c3f_s", wall: "gableS" as WallId, center: 1.875, y: 6.75, r: 0.45, glassTier: 3 as const },
 ] as const;
 
 /** 门洞表：center 沿墙水平坐标，width 洞宽，wall 同窗表。 */
