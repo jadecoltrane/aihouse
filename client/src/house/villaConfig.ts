@@ -1,7 +1,7 @@
 /**
  * 粉色别墅 · houseLayout v2 —— 阶段二空房唯一坐标源。
- * 依据：阶段一 v16 平面图（全屋四面窗户系统重构，Jade 五点指示）＋勘误 03-phase2-errata.md
- * （与 v16 图打架时以图为准）。几何以坐标速查为准，
+ * 依据：阶段一 v17 平面图（法式童话甜品店立面精修，Jade 五点指示）＋勘误 03-phase2-errata.md
+ * （与 v17 图打架时以图为准）。几何以坐标速查为准，
  * 忽略 v11 正文中 3 处电梯北移旧文案残存。
  * 坐标：1 单位 = 1H；+x 东，+z 南（前），y 上；北朝上。
  * 楼面：1F y=0.45、2F y=3.00、3F y=5.55、室外 y=0.00。
@@ -31,16 +31,21 @@ export const PERF_BUDGET = {
   singleModelMB: 2.5,
 } as const;
 
-/** 材质色值（v16：外墙微暖米色＋暖白窗框 #FFFDF7 拉开层次，高透清玻璃）。 */
+/** 材质色值（v17：曲奇米色外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
-  wallCream: 0xeee2d0, // 柔和暖米色外墙，与 #FFFDF7 暖白窗框拉开清晰明快层次
-  wallCreamDark: 0xe3d4be,
+  wallCream: 0xe8d5bc, // 温暖曲奇米色外墙，与 #FFFDF8 鲜奶油白窗框拉开明快层次
+  wallCreamDark: 0xdcc5a8,
+  wallInnerVanilla: 0xfffbf2, // 柔和明亮的香草奶白色房间内墙（微缩甜品橱窗感）
   plaster: 0xf3ede6,
-  windowWhite: 0xfffdf7, // 全屋统一暖白色外窗框、窗套、窗台板
-  tileRoof: 0xe49ea3, // 粉瓦暖调：比粉拱百叶 #e8a8b8 略深，暖光下读得出粉
-  tileRoofLight: 0xedaebd, // 瓦片描边浅粉，与百叶粉同色系
+  windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏
+  tileRoof: 0xe49ea3, // 草莓粉瓦暖调
+  tileRoofLight: 0xedaebd, // 瓦片描边浅粉
+  awningPink: 0xe78ca2, // 遮阳篷与甜品招牌草莓粉（与屋顶、大门呼应）
   doorPink: 0xdfa4b4, // 主门奶油玫瑰粉
   shutterPink: 0xe8a8b8, // 粉蔷薇花色
+  curtainCream: 0xfff8f2, // 浅奶油白小窗帘
+  curtainPink: 0xfce6ee, // 淡粉色小窗帘
+  mintLeaf: 0x8fd1a6, // 花箱蓬松薄荷绿枝叶
   champagne: 0xe4cfa8, // 浅金（电梯法式化：去深金，融进奶油白骨架）
   woodLight: 0xdec5a5, // 原木
   woodWalnut: 0x6b4a2f, // 深棕核桃木托盘
@@ -51,7 +56,7 @@ export const VILLA_COLORS = {
   pavePink: 0xf0ddd9, // Terrace 藕粉
   paveEdge: 0xd5c9b8, // 暖石灰岩嵌边
   fountainWater: 0x9ec4d1, // 法式灰调淡青水蓝
-  glassWarm: 0xf2f8fa, // 极浅净透清玻璃底色（去灰雾）
+  glassWarm: 0xe6f4ff, // 极透微浅天蓝清玻璃（不发灰不糊人，带轻微镜面高光）
   fenceWhite: 0xfbf8f2,
   floorWood: 0xe8cfa3,
 } as const;
@@ -62,10 +67,10 @@ export type WallId =
   | "n2" | "s2" | "e2" | "w2" | "gableN" | "gableS";
 
 /**
- * v16 全屋窗表（16 扇独立窗洞：7 拱＋8 方＋1 圆）：
- * - 1F 统一法式大拱形窗（头高统一 2.62；客厅/餐厅/东面压低窗台至 1.02，厨房北窗 1.35）。
- * - 2F 统一法式方窗 / 落地阳台窗（flatTop=true，头高统一 5.05；标准窗台 3.60，东 2F 南落地窗 3.05 齐平朱丽叶阳台）。
- * - 3F 仅正面尖顶留全屋唯一圆窗 c3f_s，背面留小拱窗 w3f_n_gable。
+ * v17 全屋窗表（15 扇独立窗洞：7 拱＋7 方＋1 圆）：
+ * - 1F 统一法式大拱形窗（头高统一 2.62；法式双开内框＋室内束起小窗帘＋顶部粉白条纹波浪遮阳篷）。
+ * - 2F 删除正面正中窗 w2f_s_center 改回实心外墙与圆形甜品招牌；全屋 2F 方窗略缩短略放宽（高 1.22，头高统一 4.87，标准窗台 3.65；东 2F 南落地窗维持 3.05 齐平朱丽叶阳台红线）。
+ * - 3F 正面尖顶圆窗 c3f_s 与背面阁楼拱窗 w3f_n_gable 加回奶油白细十字窗格。
  * - center 为沿墙水平坐标（南北墙取 x，东西墙取 z）；sillY / height 为绝对 y。
  */
 export const WINDOWS: {
@@ -78,29 +83,28 @@ export const WINDOWS: {
   // 1F 南墙：客厅大拱窗 x=-0.70（与 2F 大厅窗同轴）、餐厅大拱窗 x=+2.35（与 2F 卧室 A 法式门同轴）
   { id: "w1f_s_living", wall: "s1", center: -0.7, width: 0.74, type: "B", sillY: 1.02, height: 1.6 },
   { id: "w1f_s_dining", wall: "s1", center: 2.35, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
-  // 1F 东墙：南北对称双大拱窗（恢复北窗 w1f_e_a1 消除假窗，上下对齐 2F 东两窗 z=±1.45）
+  // 1F 东墙：南北对称双大拱窗（维持 v16 原样，上下对齐 2F 东两窗 z=±1.45）
   { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
   { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
-  // 1F 北墙西段（厨房）：两扇大拱窗替代原两处实心浮雕假窗，上下对齐 2F 北西两窗（x=-2.20 / -0.95）
+  // 1F 北墙西段（厨房）：两扇大拱窗，上下对齐 2F 北西两窗（x=-2.20 / -0.95）
   { id: "w1f_n_kitchen1", wall: "n1w", center: -2.2, width: 0.9, type: "B", sillY: 1.35, height: 1.27 },
   { id: "w1f_n_kitchen2", wall: "n1w", center: -0.95, width: 0.86, type: "B", sillY: 1.35, height: 1.27 },
 
-  // ---------- 2F（统一法式方窗 / 落地阳台窗，头高统一 y=5.05，标准窗台 y=3.60） ----------
-  // 2F 南墙：大厅方窗 x=-0.70（对齐 1F 客厅窗）＋中央方窗 x=+0.55（原圆窗改方窗，对齐主门）
-  { id: "w2f_s_hall", wall: "s2", center: -0.7, width: 0.74, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  { id: "w2f_s_center", wall: "s2", center: 0.55, width: 0.96, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  // 2F 北墙：工作室西/东两窗对齐 1F 厨房北窗（x=-2.20 / -0.95），书房窗 x=+2.50 移去孤立粉百叶
-  { id: "w2f_n_tea", wall: "n2", center: -2.2, width: 0.9, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  { id: "w2f_n_studio", wall: "n2", center: -0.95, width: 0.86, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 0.96, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  // 2F 东墙：北窗法式方窗（z=-1.45）＋南窗落地阳台窗（z=+1.45，窗台 3.05 齐平朱丽叶阳台）
-  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 0.9, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
-  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 0.9, type: "B", sillY: 3.05, height: 2.0, flatTop: true },
-  // 2F 西墙：工作室主活动区放大法式方窗（居中 z=-1.25，拱改方与全屋 2F 统一）
-  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.3, type: "B", sillY: 3.6, height: 1.45, flatTop: true },
+  // ---------- 2F（圆润比例法式方窗 / 落地阳台窗，头高统一 y=4.87，标准窗台 y=3.65） ----------
+  // 2F 南墙：删除正中窗 w2f_s_center 改回实心外墙与甜品招牌，只保留左侧大厅方窗 x=-0.70 与右侧卧室 A 阳台门
+  { id: "w2f_s_hall", wall: "s2", center: -0.7, width: 0.8, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
+  // 2F 北墙：工作室西/东两窗对齐 1F 厨房北窗（x=-2.20 / -0.95），书房窗 x=+2.50，全部放宽缩短更圆润
+  { id: "w2f_n_tea", wall: "n2", center: -2.2, width: 1.0, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
+  { id: "w2f_n_studio", wall: "n2", center: -0.95, width: 0.96, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
+  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 1.06, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
+  // 2F 东墙：北窗法式方窗（z=-1.45）＋南窗落地阳台窗（z=+1.45，窗台 3.05 齐平朱丽叶阳台红线）
+  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
+  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 0.96, type: "B", sillY: 3.05, height: 1.82, flatTop: true },
+  // 2F 西墙：工作室主活动区宽阔法式方窗（居中 z=-1.25）
+  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.4, type: "B", sillY: 3.65, height: 1.22, flatTop: true },
 
   // ---------- 3F 阁楼 ----------
-  // 3F 北山墙小拱窗（勘误 B5：sillY=6.30、窗高 0.90H、窗顶 7.20）
+  // 3F 北山墙小拱窗（勘误 B5：sillY=6.30、窗高 0.90H、窗顶 7.20，加回细十字窗格）
   { id: "w3f_n_gable", wall: "gableN", center: 1.875, width: 0.8, type: "B", sillY: 6.3, height: 0.9 },
 ];
 

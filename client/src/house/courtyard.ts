@@ -138,16 +138,45 @@ export function buildCourtyard(m: Materials): GroupMap {
     // 两侧 0.15H 边坎
     g.add(box(0.15, 0.45, 0.56, m.stone, -0.325, 0.225, 4.23));
     g.add(box(0.15, 0.45, 0.56, m.stone, 1.425, 0.225, 4.23));
-    // 门廊：两侧白细圆柱＋微拱挑檐（顶 y=2.90）
+    // 门廊：两侧鲜奶油白细圆柱＋微拱挑檐（顶 y=2.90）＋v17 拱顶与前檐边缘暖黄色小串灯
     // P1-4：柱高 2.33，中心 y=0.45+2.33/2=1.615，底落平台 y=0.45，顶接挑檐底 2.78
     for (const x of [-0.05, 1.15]) {
-      g.add(cyl(0.07, 0.07, 2.33, m.trim, x, 1.615, 3.75, 10));
+      g.add(cyl(0.07, 0.07, 2.33, m.fence, x, 1.615, 3.75, 10));
     }
-    g.add(box(1.5, 0.12, 0.95, m.trim, 0.55, 2.84, 3.375));
-    const arch = cyl(0.75, 0.75, 0.1, m.trim, 0.55, 2.9, 3.375, 16);
+    g.add(box(1.5, 0.12, 0.95, m.fence, 0.55, 2.84, 3.375));
+    const arch = cyl(0.75, 0.75, 0.1, m.fence, 0.55, 2.9, 3.375, 16);
     arch.rotation.x = Math.PI / 2;
     arch.scale.set(1, 0.5, 1);
     g.add(arch);
+    // v17：门廊拱顶边缘＋前檐一圈柔和暖黄色小串灯（细金灯线＋20 颗柔和暖黄小灯泡，关投影零共面）
+    {
+      const wireArc = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.008, 6, 28, Math.PI), m.brassMatte);
+      wireArc.position.set(0.55, 2.9, 3.435);
+      wireArc.castShadow = false;
+      g.add(wireArc);
+      const bulbPts: [number, number, number][] = [];
+      // 拱顶外沿 11 颗暖黄小串灯
+      for (let i = 0; i < 11; i++) {
+        const a = Math.PI * (0.06 + (i / 10) * 0.88);
+        bulbPts.push([0.55 + 0.76 * Math.cos(a), 2.9 + 0.76 * Math.sin(a), 3.445]);
+      }
+      // 挑檐前沿 9 颗波浪暖黄小串灯（z=3.88 离挑檐前面 3.85 留 0.03）
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8;
+        const bx = -0.14 + t * 1.38;
+        const by = 2.755 - 0.035 * Math.abs(Math.sin(t * 2 * Math.PI));
+        bulbPts.push([bx, by, 3.88]);
+      }
+      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.036, 8, 6), m.lampWarm, bulbPts.length);
+      const m4 = new THREE.Matrix4();
+      bulbPts.forEach((p, i) => {
+        m4.makeTranslation(p[0], p[1], p[2]);
+        bulbs.setMatrixAt(i, m4);
+      });
+      bulbs.castShadow = false;
+      bulbs.receiveShadow = false;
+      g.add(bulbs);
+    }
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
     const slatGeo = new THREE.BoxGeometry(1.445, 0.05, 0.12);

@@ -101,21 +101,21 @@ export const PHASE_LOOK: Record<
     hemiSky: 0xfff4e0, hemiGround: 0xf0cf9f, hemiIntensity: 0.95,
     sunColor: 0xfff1da, sunIntensity: 1.9, fillIntensity: 0.45,
     glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.1,
-    interiorEmissive: 0.05, interiorLightIntensity: 0.45,
+    interiorEmissive: 0.06, interiorLightIntensity: 1.8,
   },
   dusk: {
     bg: "#f6c9b8",
     hemiSky: 0xffd9b0, hemiGround: 0xb98a68, hemiIntensity: 0.7,
     sunColor: 0xffb37a, sunIntensity: 1.35, fillIntensity: 0.3,
-    glassEmissive: 0.03, lampEmissive: 1.1, glowOpacity: 0.42,
-    interiorEmissive: 0.14, interiorLightIntensity: 3.2,
+    glassEmissive: 0.02, lampEmissive: 1.35, glowOpacity: 0.42,
+    interiorEmissive: 0.16, interiorLightIntensity: 6.0,
   },
   night: {
     bg: "#2b3050",
     hemiSky: 0x8fa0cc, hemiGround: 0x4a3a34, hemiIntensity: 0.42,
     sunColor: 0xaFC2e8, sunIntensity: 0.55, fillIntensity: 0.18,
-    glassEmissive: 0.05, lampEmissive: 1.7, glowOpacity: 0.62,
-    interiorEmissive: 0.24, interiorLightIntensity: 5.5,
+    glassEmissive: 0.04, lampEmissive: 2.15, glowOpacity: 0.62,
+    interiorEmissive: 0.28, interiorLightIntensity: 9.5,
   },
 };
 
