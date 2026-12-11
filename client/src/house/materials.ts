@@ -70,7 +70,12 @@ export function roofMat(m: Materials, faceU: number, faceV: number, flipV = fals
   const tex = roofTexture(Math.max(0.05, faceU / 1.2), Math.max(0.05, faceV / 1.2) * (flipV ? -1 : 1));
   tex.anisotropy = 8;
   m.textures.push(tex);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+  // 2026-12-11 屋顶返修 P1：瓦片克隆件出生即带极轻微暖粉漫反射（白天 0.06），
+  // applyPhaseToMaterials 再按相位同步更新；消除傍晚背光发黑发泥
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.85,
+    emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
+  });
   m.roofClones.push(mat);
   return mat;
 }
@@ -285,7 +290,12 @@ export function createMaterials(maxAniso = 8): Materials {
       color: 0xf7f0e4, roughness: 0.65, metalness: 0,
       emissive: 0xfff0d8, emissiveIntensity: 0,
     }),
-    roof: new THREE.MeshStandardMaterial({ map: textures[1], roughness: 0.85 }),
+    // 2026-12-11 屋顶返修 P1：共用瓦片材质同样带极轻微暖粉漫反射（白天 0.06），
+    // applyPhaseToMaterials 按相位同步更新（老虎窗两片斜瓦用它）
+    roof: new THREE.MeshStandardMaterial({
+      map: textures[1], roughness: 0.85,
+      emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
+    }),
     roofInner,
     floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85 }),
     terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85 }),
@@ -340,6 +350,14 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // v17：鲜奶油白窗框/线条白天微提亮防背光发灰，夜景保持自然奶油白
   m.windowTrim.emissive.setHex(0xfffdf8);
   m.windowTrim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.06 : 0.03;
+  // 2026-12-11 屋顶返修 P1：瓦片背光提亮（参考 v19 外墙做法）——m.roof 与全部
+  // roofMat 克隆件同步加极轻微暖粉漫反射，消除傍晚主屋顶西坡发黑发泥、与西低坡色差割裂
+  m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
+  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.05 : 0.01;
+  for (const clone of m.roofClones) {
+    clone.emissive.setHex(VILLA_COLORS.tileRoof);
+    clone.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.05 : 0.01;
+  }
   // v17：室内地板与屋顶内衬叠加暖黄橱窗漫反射，配合香草奶白内墙与 5 盏室内暖黄点光源形成微缩橱窗感
   m.floor.emissive.setHex(0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.15 : 0.26;

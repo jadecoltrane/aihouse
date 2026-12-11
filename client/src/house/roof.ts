@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { LAYOUT, mainWestRoofY, westLowRoofY } from "./villaConfig";
-import { box, roofMat, type Materials } from "./materials";
+import { LAYOUT, VILLA_COLORS, mainWestRoofY, westLowRoofY } from "./villaConfig";
+import { box, roofMat, roofTexture, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
 /** 斜坡板：沿 x 方向倾斜的薄盒，中心 (cx, cy, cz)，沿 x 长 lenX，沿 z 宽 lenZ，坡度角 rad（绕 z 轴）。 */
@@ -13,12 +13,13 @@ function slopeX(
   return mesh;
 }
 
-/** 斜坡板：沿 z 方向倾斜（绕 x 轴）。 */
+/** 斜坡板：沿 z 方向倾斜（绕 x 轴）。thick 为板厚，默认 0.10（屋顶坡板）；
+ *  天窗细框／竖棂传 0.04 收薄（框顶离坡面 0.03＞0.025，不触发共面门）。 */
 function slopeZ(
   m: Materials, lenX: number, lenZ: number, angle: number,
-  cx: number, cy: number, cz: number, mat?: THREE.Material,
+  cx: number, cy: number, cz: number, mat?: THREE.Material, thick = 0.1,
 ): THREE.Mesh {
-  const mesh = box(lenX, 0.1, lenZ, mat ?? m.roof, cx, cy, cz);
+  const mesh = box(lenX, thick, lenZ, mat ?? m.roof, cx, cy, cz);
   mesh.rotation.x = angle;
   return mesh;
 }
@@ -296,8 +297,22 @@ export function buildRoof(m: Materials): GroupMap {
       for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, -uvAttr.getY(i));
     }
     const pSGeo = dormerPanel(false);
-    dormer.add(new THREE.Mesh(pNGeo, m.roof));
-    dormer.add(new THREE.Mesh(pSGeo, m.roof));
+    // 老虎窗瓦片单格统一（2026-12-11 屋顶返修 P1 观察项）：两片斜瓦原先共用 m.roof
+    // （repeat 3,3），形内 UV 是米制坐标（x 0.4~1.546、y 0~0.811），扇贝只有约 0.083m，
+    // 比主屋顶 0.30m 密得多。单开一枚 repeat 1/1.2 的瓦片材质（1.2m 一组 → 扇贝
+    // 0.30×0.24H，与全屋一致），只换两片外板的材质，不动几何、不动收口（泛水／
+    // 圆珠位置不变）；内衬仍用 m.roofInner。克隆件记入 m.roofClones，吃 P1 背光提亮。
+    // P0 的北坡 v 翻转在几何 UV 上，换材质不影响它。
+    const dormerRoofTex = roofTexture(1 / 1.2, 1 / 1.2);
+    dormerRoofTex.anisotropy = 8;
+    m.textures.push(dormerRoofTex);
+    const dormerRoof = new THREE.MeshStandardMaterial({
+      map: dormerRoofTex, roughness: 0.85,
+      emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
+    });
+    m.roofClones.push(dormerRoof);
+    dormer.add(new THREE.Mesh(pNGeo, dormerRoof));
+    dormer.add(new THREE.Mesh(pSGeo, dormerRoof));
     // 人字顶内衬（P1-15）；2026-12-11 系统性防闪：内衬东移 0.025（x+0.025），
     // 西缘面（x=0.475）与外板西缘面（x=0.45）拉开 0.025，不再共面
     const pNInner = new THREE.Mesh(pNGeo, m.roofInner);
@@ -377,7 +392,9 @@ export function buildRoof(m: Materials): GroupMap {
     north.add(slopeZ(m, wlInNX1 - wlInNX0, nLen, -ang, (wlInNX0 + wlInNX1) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 北檐封檐板
     north.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, nEaveY - 0.05, -3.025));
-    // 南坡 z -1.25~0.40：天窗开口 x -1.58~-0.02 × z -1.18~+0.28 真挖空，分条拼；
+    // 南坡 z -1.25~0.40：天窗开口 x -1.58~-0.02 × z -1.09~+0.28 真挖空，分条拼；
+    // （2026-12-11 屋顶返修 P1：天窗北沿下退 0.09，z -1.18→-1.09，离脊圆珠 0.14，
+    //  北侧瓦带加宽到 0.16，不再顶进脊圆珠）
     // 南坡朝 +z 向下倾斜（P0-5：+a），每条带内侧补内衬（内衬收在墙内皮，不与外坡端面共面）
     const mkSouthStrip = (x0: number, x1: number, z0: number, z1: number) => {
       const cz = (z0 + z1) / 2;
@@ -398,35 +415,39 @@ export function buildRoof(m: Materials): GroupMap {
     // 南檐出檐 +0.125 至 z=0.525（越过工作室南墙外皮 z=0.475）
     mkSouthStrip(wlX0, -1.58, -1.25, 0.525); // 天窗以西（出挑至 -3.725 盖严西山墙）
     mkSouthStrip(-0.02, wlX1, -1.25, 0.525); // 天窗以东（微嵌至 +0.100 封死膝墙接缝）
-    mkSouthStrip(-1.58, -0.02, -1.25, -1.18); // 天窗以北
+    mkSouthStrip(-1.58, -0.02, -1.25, -1.09); // 天窗以北（P1：北沿下退 0.09，瓦带 0.07→0.16）
     mkSouthStrip(-1.58, -0.02, 0.28, 0.525); // 天窗以南
     // 南檐封檐板
     south.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, westLowRoofY(0.525) - 0.05, 0.525));
     // 玻璃天窗：玻璃面抬离南坡 0.02＋奶油白空心框＋六格窗棂（P0-13）
-    const skyY = (westLowRoofY(-1.18) + westLowRoofY(0.28)) / 2;
-    const skyAng = Math.atan2(westLowRoofY(-1.18) - westLowRoofY(0.28), 0.28 - -1.18);
+    // （2026-12-11 屋顶返修 P1：外框收薄——东西框与竖棂由 0.10 厚改 0.04 厚，
+    //  框顶由坡面 +0.06 降到 +0.03（仅比玻璃 +0.02 高 0.01），深凹框感消除；
+    //  框顶离坡面 0.03＞0.025，不触发共面门；竖棂顶 +0.05，离玻璃 0.03＞0.025）
+    const skyY = (westLowRoofY(-1.09) + westLowRoofY(0.28)) / 2;
+    const skyAng = Math.atan2(westLowRoofY(-1.09) - westLowRoofY(0.28), 0.28 - -1.09);
     // 天窗玻璃抬到坡面 +0.02 且四边各内收 0.01，防与坡面 z-fighting
-    const skyGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 1.44), m.glass);
+    const skyGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 1.35), m.glass);
     skyGlass.rotation.x = -Math.PI / 2 + skyAng;
-    skyGlass.position.set(-0.8, skyY + 0.02, -0.45);
+    skyGlass.position.set(-0.8, skyY + 0.02, -0.405);
     skyGlass.renderOrder = 10;
     south.add(skyGlass);
     // 空心框：四条细边框（原 1.64×1.50 实心 skyFrame 已删）
-    south.add(box(1.64, 0.04, 0.05, m.trim, -0.8, westLowRoofY(-1.2) + 0.01, -1.2));
+    south.add(box(1.64, 0.04, 0.05, m.trim, -0.8, westLowRoofY(-1.11) + 0.01, -1.11));
     south.add(box(1.64, 0.04, 0.05, m.trim, -0.8, westLowRoofY(0.3) + 0.01, 0.3));
-    south.add(slopeZ(m, 0.05, 1.5, skyAng, -1.6, skyY + 0.01, -0.45, m.trim));
-    south.add(slopeZ(m, 0.05, 1.5, skyAng, 0.0, skyY + 0.01, -0.45, m.trim));
+    south.add(slopeZ(m, 0.05, 1.41, skyAng, -1.6, skyY + 0.01, -0.405, m.trim, 0.04));
+    south.add(slopeZ(m, 0.05, 1.41, skyAng, 0.0, skyY + 0.01, -0.405, m.trim, 0.04));
     // 两条竖棂（3 列）＋一条沿 x 水平中棂（2 行）＝ 3×2 六格
     for (let i = 0; i < 2; i++) {
-      const bar = slopeZ(m, 0.03, 1.46, skyAng, -1.2 + i * 0.8, skyY + 0.01, -0.45, m.trim);
+      const bar = slopeZ(m, 0.03, 1.35, skyAng, -1.2 + i * 0.8, skyY + 0.03, -0.405, m.trim, 0.04);
       south.add(bar);
     }
-    south.add(box(1.56, 0.03, 0.03, m.trim, -0.8, westLowRoofY(-0.45) + 0.01, -0.45));
+    south.add(box(1.56, 0.03, 0.03, m.trim, -0.8, westLowRoofY(-0.405) + 0.01, -0.405));
     // 奶油白闭环天窗井：自天窗洞口向下落至 2F 天花板附近（P0-13）。
     // 天窗南沿屋面 y=5.517 已低于 2F 天花板 5.55，井底取 y=5.45 使四面闭环。
+    // （2026-12-11 屋顶返修 P1：井北沿随天窗北沿下退，z -1.18→-1.09）
     {
       const wellY = 5.45;
-      const wellX0 = -1.58, wellX1 = -0.02, wellZ0 = -1.18, wellZ1 = 0.28;
+      const wellX0 = -1.58, wellX1 = -0.02, wellZ0 = -1.09, wellZ1 = 0.28;
       south.add(box(wellX1 - wellX0, westLowRoofY(wellZ0) - wellY, 0.06, m.trim,
         (wellX0 + wellX1) / 2, (westLowRoofY(wellZ0) + wellY) / 2, wellZ0));
       south.add(box(wellX1 - wellX0, westLowRoofY(wellZ1) - wellY, 0.06, m.trim,
@@ -495,6 +516,12 @@ export function buildRoof(m: Materials): GroupMap {
     // 水平檐口线脚：四边奶油白压条收口（南/北沿 x，西/东沿 z）；P1-5：压条关投影
     g.add(box(w + 0.06, 0.07, 0.07, m.trim, cx, 5.58, o.z1, false));
     g.add(box(w + 0.06, 0.07, 0.07, m.trim, cx, 5.58, o.z0, false));
+    // 2026-12-11 屋顶返修 P1：花房北沿压条向西补至天窗西沿 x=-1.58（与天窗西框对齐），
+    // 补齐西低坡南檐（z=0.40）与花房采光顶北沿交界的屋檐分界线——两块玻璃顶之间
+    // 有一条连续的奶油白檐线；与北沿压条同高同深、东端贴合 x=-1.38（反向法向内贴，不共面）；
+    // 坐在南檐压条（顶 5.555）上，相交 0.01。注：x=-1.575 处一颗南檐圆珠会被它多埋 0.015，
+    // 露出约 0.04（其余圆珠露 0.08~0.10），属同一根圆珠线的自然半嵌，接受。
+    g.add(box(0.2, 0.07, 0.07, m.trim, -1.48, 5.58, o.z0, false));
     g.add(box(0.07, 0.07, d, m.trim, o.x0, 5.58, cz, false));
     g.add(box(0.07, 0.07, d, m.trim, o.x1, 5.58, cz, false));
     // 白圆珠挂落：西沿＋南沿小圆珠水平排布；北沿不画（2026-12-11 主人~打叉：玻璃顶框上不应该有球），
