@@ -1181,37 +1181,40 @@ export function dressDoorArch(
 }
 
 /**
- * 主门拱形亮子（真洞口版）：只用于南墙主门——墙上已开真拱洞，
+ * 主门拱形亮子（真洞口版）：只用于南墙主门＋茶室北门——墙上已开真拱洞，
  * 玻璃落在洞口中线（out=0，与门扇上玻璃同平面，做法同 dressWindow），
- * 金拱框整体拉出墙外皮 0.025（out=0.10，框面 3.00~3.05），背面不再与墙面共面。
- * 茶室北门上方是实墙，继续用 dressDoorArch，不要改它。
+ * 拱框整体拉出墙外皮 0.025（out=0.10，框面 3.00~3.05），背面不再与墙面共面。
+ * frameMat：框／竖棂／亮子下横档材质（默认金 m.gold；茶室北门传 m.windowTrim 鲜奶油白）。
+ * lampDx：壁灯离门心的水平距离（默认 0.30；茶室北门传 0.15，避开两窗窗套）。
  */
 export function dressDoorArchInOpening(
   parent: THREE.Group, mat: Materials,
-  opts: { cx: number; cy: number; cz: number; w: number; h: number; facing: "n" | "s" },
+  opts: { cx: number; cy: number; cz: number; w: number; h: number; facing: "n" | "s"; frameMat?: THREE.Material; lampDx?: number },
 ) {
   const { cx, cy, cz, w, h, facing } = opts;
   const sign = facing === "s" ? 1 : -1;
+  const frameMat = opts.frameMat ?? mat.gold;
+  const lampDx = opts.lampDx ?? 0.3;
   const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
   placeOnWall(glass, cx, cy, cz, facing, 0); // 进洞口：落在墙中线 z=cz
   glass.renderOrder = 10;
   glass.userData.glassLayer = "outer";
   parent.add(glass);
-  const frame = archFrameMesh(w, h, 0.06, 0.05, mat.gold);
+  const frame = archFrameMesh(w, h, 0.06, 0.05, frameMat);
   placeOnWall(frame, cx, cy, cz, facing, 0.1); // 框面 3.00~3.05，背面距墙外皮 0.025
   parent.add(frame);
   // 竖中棂：精确夹在拱框内洞上下沿（y: -h/2+0.05 ~ +h/2-0.01），居中于框厚 3.01~3.04，与框帽零重叠
-  const mullV = box(0.03, h - 0.06, 0.03, mat.gold, cx, cy + 0.02, cz + sign * 0.125);
+  const mullV = box(0.03, h - 0.06, 0.03, frameMat, cx, cy + 0.02, cz + sign * 0.125);
   mullV.castShadow = false;
   parent.add(mullV);
   // 亮子下横档：真洞口把门顶（1.85）到亮子底（1.87）之间也挖开了，
-  // 用金横档填回这道缝；深度 0.11 居墙中线，两面各内收墙皮 0.02 不共面。
-  const sill = box(w, 0.04, 0.11, mat.gold, cx, cy - h / 2 - 0.01, cz);
+  // 用横档填回这道缝；深度 0.11 居墙中线，两面各内收墙皮 0.02 不共面。
+  const sill = box(w, 0.04, 0.11, frameMat, cx, cy - h / 2 - 0.01, cz);
   sill.castShadow = false;
   parent.add(sill);
   // 两侧壁灯：v19 P2-1 略微外移（w/2+0.30，主门落在 x=-0.275/+1.375），彻底避开门廊圆柱（-0.05/+1.15）斜向遮挡
   for (const s of [-1, 1]) {
-    const lx = cx + s * (w / 2 + 0.3);
+    const lx = cx + s * (w / 2 + lampDx);
     dressLantern(parent, mat, lx, cy - h / 2 - 0.28, cz + sign * 0.075, facing);
   }
 }

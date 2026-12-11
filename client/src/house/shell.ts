@@ -3,7 +3,7 @@ import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  addDessertSignboard, addTieBackCurtains, archRingMesh, archShape, box, cyl, dressDoorArch, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, splitFaceByLocalNormal, wallWithHoles,
+  addDessertSignboard, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, roofMat, splitFaceByLocalNormal, wallWithHoles,
   type Materials,
 } from "./materials";
 
@@ -751,112 +751,53 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(2.4, 0.05, 0.14, m.trim, -2.4, H - 0.145, 0.5));
   }
 
-  /* ---------- 1F 茶室：北/西玻璃墙＋护墙裙（玻璃与护墙裙分独立组） ----------
-     v13 镜像东移：实心东墙（x=+3.60）＋西墙护墙裙＋
-     落地玻璃（x=0.00）＋北墙双段玻璃与北门（x=+1.80）；
-     v14：东墙 B 窗 w1f_tea_e 已删，东墙成完整实心奶油墙。
-     茶室改造第 1~2 步：骨架全换鲜奶油白 m.windowTrim＋西北角柱＋回字线板＋双层檐口，
-     北门金拱改白、门顶通长腰线＋每格法式小圆拱。 */
+  /* ---------- 1F 茶室：北/西实心奶油墙＋大拱窗（改法一，2026-12-11） ----------
+     改法一重做：北墙／西墙由玻璃＋护墙裙改成和主楼同款的实心奶油白墙，
+     茶室从“外挂玻璃棚”变真正从主楼长出来的法式小偏厅。
+     北墙：居中拱顶双开玻璃门 d_tea_north（x=+1.80）＋左右各一扇秀气小拱窗
+     （w1f_tea_n_w / w1f_tea_n_e，0.70×1.10，窗台 y=1.00）；
+     西墙：一扇大圆拱观景窗（w1f_tea_w，1.20×1.60，窗台 y=1.02），正对西北后院玫瑰花架。
+     东墙（实心奶油墙）＋东墙拱形石膏线框／壁灯／吊灯不动；1F 家具（茶桌／茶垫／矮柜）不动。
+     拆掉：玻璃北墙／西墙、护墙裙、腰线、8 个小圆拱框、纱帘、西北角柱。
+     北墙／西墙外花箱（courtyard.ts）保留原位，正对新拱窗。
+     北墙／西墙归独立组 wall_1f_tea_nw：daily 藏（北面看进茶室）、open/f1 面向镜头压矮、
+     f2/f3/living/studio 藏；东墙组 wall_1f_tea 仍按东面判定。 */
   {
     const g = makeGroup(G, "wall_1f_tea", f1, H);
-    const gGlass = makeGroup(G, "wall_1f_tea_glass", f1, H);
-    const gWain = makeGroup(G, "wall_1f_tea_wainscot", f1, H);
-    // 北墙：护墙裙两段＋落地玻璃＋双开玻璃门（x +1.80 居中，宽 1.0）
-    // 茶室改造：护墙裙改鲜奶油白；西段两端各埋 0.05 进角柱／门柱（x 0.02~1.30），东段不动（x 2.30~3.60，西端已埋进门柱）
-    gWain.add(box(1.28, 0.45, 0.12, m.windowTrim, 0.66, 0.225, -5.15));
-    gWain.add(box(1.3, 0.45, 0.12, m.windowTrim, 2.95, 0.225, -5.15));
-    // 护墙裙外侧法式回字凹凸线板（0.04 宽线框，北面 z=-5.23，背贴裙面、面离裙面 0.04）
-    const fretN = (cx: number, w: number) => {
-      gWain.add(box(w, 0.04, 0.04, m.windowTrim, cx, 0.35, -5.23, false));
-      gWain.add(box(w, 0.04, 0.04, m.windowTrim, cx, 0.10, -5.23, false));
-      gWain.add(box(0.04, 0.21, 0.04, m.windowTrim, cx - w / 2 + 0.02, 0.225, -5.23, false));
-      gWain.add(box(0.04, 0.21, 0.04, m.windowTrim, cx + w / 2 - 0.02, 0.225, -5.23, false));
-    };
-    fretN(0.66, 1.12);
-    fretN(2.95, 1.14);
-    const nGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.3, H - 0.45), m.glass);
-    nGlass.position.set(0.65, 0.45 + (H - 0.45) / 2, -5.15);
-    nGlass.renderOrder = 10;
-    gGlass.add(nGlass);
-    // P1-4：茶室北玻璃 nGlass2 宽 1.30→1.22、中心 x 2.95→2.91（x 2.30~3.52，止于东墙内皮），
-    // 脱离茶室东墙北端面 x 3.525~3.60 共面（黄标竖带同源点）
-    const nGlass2 = new THREE.Mesh(new THREE.PlaneGeometry(1.22, H - 0.45), m.glass);
-    nGlass2.position.set(2.91, 0.45 + (H - 0.45) / 2, -5.15);
-    nGlass2.renderOrder = 10;
-    gGlass.add(nGlass2);
-    // v19 P0-3：茶室北墙补齐垂直格栅立挺（x=0.45/1.08/2.52/3.05，壁灯直接落于 1.08/2.52 格栅柱上不浮空）
-    // 茶室改造：立挺改鲜奶油白
-    for (const mx of [0.45, 1.08, 2.52, 3.05]) {
-      gGlass.add(box(0.036, H - 0.45, 0.046, m.windowTrim, mx, 0.45 + (H - 0.45) / 2, -5.15, false));
-    }
-    // 北门门框立柱（加粗至 0.08，中心 x=1.29/2.31，内缘 1.33/2.27 与门扇齐平）＋门楣横梁（缩至 0.94，卡进两柱内缘），与门心 x=1.80 精确对称
+    const gNW = makeGroup(G, "wall_1f_tea_nw", f1, H);
+    // 北墙：实心奶油墙，洞口＝拱顶北门（x 1.30~2.30，y 0~2.29 圆拱，与亮子同弧）＋两扇小拱窗（winHoles("teaN")）
+    nsWall(gNW, 0, 3.6, -5.15, H, m.wall,
+      [...winHoles("teaN", f1), { c0: 1.3, c1: 2.3, y0: 0, y1: DOOR_H + 0.44, roundTop: true }],
+      m.wallInner, 1);
+    // 北墙两扇小拱窗：童话圆拱窗（鲜奶油白框＋极透玻璃＋室内纱帘＋窗台板）
+    dressWallWindows(gNW, m, "teaN", f1, "n", -5.15);
+    // 西墙：实心奶油墙，洞口＝大圆拱观景窗（winHolesEW("teaW")）
+    ewWall(gNW, 0, -5.15, -2.975, H, m.wall, winHolesEW("teaW", f1), m.wallInner, 1);
+    // 西墙大拱窗：童话圆拱窗（鲜奶油白框＋极透玻璃＋室内纱帘＋窗台板）
+    dressWallWindows(gNW, m, "teaW", f1, "w", -5.15, 0);
+    // 北门门框立柱（0.08 宽，中心 x=1.29/2.31，高至拱顶 2.29，与门心 x=1.80 精确对称；
+    // 门楣横梁已由亮子下横档替代，不再单设）
     for (const jx of [1.29, 2.31]) {
-      gGlass.add(box(0.08, H, 0.056, m.windowTrim, jx, H / 2, -5.15, false));
+      gNW.add(box(0.08, DOOR_H + 0.44, 0.056, m.windowTrim, jx, (DOOR_H + 0.44) / 2, -5.15, false));
     }
-    gGlass.add(box(0.94, 0.05, 0.056, m.windowTrim, 1.8, DOOR_H + 0.025, -5.15, false));
-    // 北门双开玻璃门完整归入 gGlass（wall_1f_tea_glass），补齐鲜奶油白法式门扇边框、细格栅与浅金门把
+    // 北门双开玻璃门（矩形门扇＋细格栅＋浅金门把；亮子另见 dressDoorArchInOpening）
     for (const s of [-1, 1]) {
       const leafCx = 1.8 + s * 0.245;
-      gGlass.add(glassPlane(0.45, DOOR_H - 0.12, m.glass, leafCx, 0.08 + (DOOR_H - 0.12) / 2, -5.15));
+      gNW.add(glassPlane(0.45, DOOR_H - 0.12, m.glass, leafCx, 0.08 + (DOOR_H - 0.12) / 2, -5.15));
       // 门扇顶横档 / 中横档 / 底踢脚横档
-      gGlass.add(box(0.47, 0.05, 0.048, m.windowTrim, leafCx, DOOR_H - 0.025, -5.15, false));
-      gGlass.add(box(0.47, 0.036, 0.048, m.windowTrim, leafCx, 0.85, -5.15, false));
-      gGlass.add(box(0.47, 0.08, 0.048, m.windowTrim, leafCx, 0.04, -5.15, false));
+      gNW.add(box(0.47, 0.05, 0.048, m.windowTrim, leafCx, DOOR_H - 0.025, -5.15, false));
+      gNW.add(box(0.47, 0.036, 0.048, m.windowTrim, leafCx, 0.85, -5.15, false));
+      gNW.add(box(0.47, 0.08, 0.048, m.windowTrim, leafCx, 0.04, -5.15, false));
       // 外竖挺 / 中缝竖挺 / 门扇中棂
-      gGlass.add(box(0.04, DOOR_H, 0.048, m.windowTrim, 1.8 + s * 0.46, DOOR_H / 2, -5.15, false));
-      gGlass.add(box(0.036, DOOR_H, 0.048, m.windowTrim, 1.8 + s * 0.026, DOOR_H / 2, -5.15, false));
-      gGlass.add(box(0.022, DOOR_H - 0.13, 0.036, m.windowTrim, leafCx, 0.08 + (DOOR_H - 0.13) / 2, -5.15, false));
+      gNW.add(box(0.04, DOOR_H, 0.048, m.windowTrim, 1.8 + s * 0.46, DOOR_H / 2, -5.15, false));
+      gNW.add(box(0.036, DOOR_H, 0.048, m.windowTrim, 1.8 + s * 0.026, DOOR_H / 2, -5.15, false));
+      gNW.add(box(0.022, DOOR_H - 0.13, 0.036, m.windowTrim, leafCx, 0.08 + (DOOR_H - 0.13) / 2, -5.15, false));
       // 浅金法式竖门把（北面外侧 z=-5.185）
-      gGlass.add(box(0.02, 0.14, 0.024, m.gold, 1.8 + s * 0.065, 0.94, -5.185, false));
+      gNW.add(box(0.02, 0.14, 0.024, m.gold, 1.8 + s * 0.065, 0.94, -5.185, false));
     }
-    // 茶室北门拱形亮子＋奶油白拱框＋两侧壁灯：wallHalfT=0.025 贴齐玻璃门框（中心严格对齐 x=1.80）
-    dressDoorArch(gGlass, m, { cx: 1.8, cy: DOOR_H + 0.23, cz: -5.15, w: 1.0, h: 0.42, facing: "n", wallHalfT: 0.025 });
-    // 西墙：0.45H 护墙裙＋拱形细格栅落地玻璃（x=0.00；v13 由东墙变西墙，几何不动）
-    // 茶室改造：护墙裙改鲜奶油白，北端埋 0.05 进角柱（z -5.13~-2.90）
-    gWain.add(box(0.12, 0.45, 2.23, m.windowTrim, 0, 0.225, -4.015));
-    // 西护墙裙外侧法式回字线板（西面 x=-0.08）
-    gWain.add(box(0.04, 0.04, 2.07, m.windowTrim, -0.08, 0.35, -4.015, false));
-    gWain.add(box(0.04, 0.04, 2.07, m.windowTrim, -0.08, 0.10, -4.015, false));
-    gWain.add(box(0.04, 0.21, 0.04, m.windowTrim, -0.08, 0.225, -5.03, false));
-    gWain.add(box(0.04, 0.21, 0.04, m.windowTrim, -0.08, 0.225, -3.00, false));
-    const eGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.25, H - 0.45), m.glass);
-    eGlass.rotation.y = Math.PI / 2;
-    eGlass.position.set(0, 0.45 + (H - 0.45) / 2, -4.025);
-    eGlass.renderOrder = 10;
-    gGlass.add(eGlass);
-    // 茶室改造：西墙立挺改鲜奶油白
-    for (let i = 0; i < 5; i++) {
-      gGlass.add(box(0.03, H - 0.45, 0.03, m.windowTrim, 0, 0.45 + (H - 0.45) / 2, -4.95 + i * 0.45));
-    }
-    // 茶室改造：西北转角 0.14×0.14 奶油白方柱（x=0, z=-5.15），底座／柱头各 0.20×0.20×0.12，护墙裙与腰线均埋进柱身
-    // （归 wainscot 组常驻，日常／敞开／show 视图都显示，护墙裙转角不再留缺口）
-    gWain.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, 0.06, -5.15, false));
-    gWain.add(box(0.14, H - 0.24, 0.14, m.windowTrim, 0, 0.12 + (H - 0.24) / 2, -5.15, false));
-    gWain.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, H - 0.06, -5.15, false));
-    // 茶室改造：门顶通长腰线（y=DOOR_H=1.85，中心严格落门顶），0.05 高×0.14 深，两端各埋 0.05 进角柱／门柱／东墙
-    // 防闪：北段深 0.14（前脸 z=-5.22），与壁灯光晕面 z=-5.187 拉开 0.033（深 0.10 时前脸 -5.20 只隔 0.013，腰线下移后与光晕重叠面超限）
-    gGlass.add(box(1.28, 0.05, 0.14, m.windowTrim, 0.66, DOOR_H, -5.15, false));
-    gGlass.add(box(1.35, 0.05, 0.14, m.windowTrim, 2.975, DOOR_H, -5.15, false));
-    gGlass.add(box(0.1, 0.05, 2.23, m.windowTrim, 0, DOOR_H, -4.015, false));
-    // 茶室改造：每格玻璃上方法式小圆拱券框（archRingMesh，框宽 0.04、深 0.04，底坐腰线顶 y=1.875、顶齐 y=2.495，
-    // 框边离立挺面 0.032，框体骑跨玻璃面 out=-0.03，北墙 4 格＋西墙 4 格；两端 0.20/0.25 窄边不设拱）
-    const bayArch = (w: number, cx: number, cz: number, facing: "n" | "w") => {
-      const ring = archRingMesh(w, -0.31, 0.31, w - 0.08, -0.27, 0.27, 0.04, m.windowTrim);
-      if (facing === "n") placeOnWall(ring, cx, DOOR_H + 0.335, cz, "n", -0.03);
-      else placeOnWall(ring, 0, DOOR_H + 0.335, cz, "w", -0.03);
-      gGlass.add(ring);
-    };
-    bayArch(0.28, 0.26, -5.15, "n");
-    bayArch(0.53, 0.765, -5.15, "n");
-    bayArch(0.43, 2.785, -5.15, "n");
-    bayArch(0.37, 3.285, -5.15, "n");
-    for (const cz of [-4.725, -4.275, -3.825, -3.375]) bayArch(0.35, 0, cz, "w");
-    // 茶室改造第 5 步：室内转角束起轻薄纱帘（主楼同款，归玻璃组、随玻璃显隐；h=2.0 顶底各留 0.07 不出玻璃）
-    // 北门西侧玻璃奶油白、北门东侧玻璃樱花粉（收窄避东墙）；西墙玻璃奶油白收窄收矮（顶 2.40、北端 -4.93），
-    // 与北侧纱帘顶边／转角错开 0.10 以上，消除两帘顶边精确共面与转角侧面近贴
-    addTieBackCurtains(gGlass, m, 0.65, 1.48, -5.15, 1.3, 2.0, "n", "cream");
-    addTieBackCurtains(gGlass, m, 2.91, 1.48, -5.15, 1.05, 2.0, "n", "pink");
-    addTieBackCurtains(gGlass, m, 0, 1.43, -4.025, 1.7, 1.9, "w", "cream");
+    // 北门拱形亮子（真洞口版）：玻璃进洞口中线，奶油白拱框拉出墙外皮 0.025，
+    // 亮子下横档填门顶（1.85）到亮子底（1.87）的缝；壁灯落门两侧（x=1.15/2.45，避开两窗窗套）
+    dressDoorArchInOpening(gNW, m, { cx: 1.8, cy: DOOR_H + 0.23, cz: -5.15, w: 1.0, h: 0.42, facing: "n", frameMat: m.windowTrim, lampDx: 0.15 });
     // 东墙：实心奶油墙（v14：B 窗 w1f_tea_e 已删；v19 P1-2：南止于 -2.975 紧顶主楼北墙外皮，零重叠）
     ewWall(g, 3.6, -5.15, -2.975, H, m.wall, winHolesEW("teaE", f1), m.wallInner, -1);
     // 茶室改造第 4 步：东墙小矩形浮雕改圆拱形法式石膏线框（z=-4.00，0.78×1.05，世界 y 1.25~2.30），
@@ -880,8 +821,8 @@ export function buildShell(m: Materials): GroupMap {
     }
     // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.675，朝东），不加真实点光源，关投影
     dressLantern(g, m, 3.675, rel(2.7, f1), -4.0, "e");
-    // 茶室改造第 5 步：玻璃顶正中垂挂暖黄微缩吊灯（x=1.8，z=-4.025），傍晚开灯时整间茶室像发光的玻璃水晶盒；
-    // 归实心墙组（日常也可见），细金杆顶嵌进玻璃顶底面、穿过正中主梁与横梁交点，灯罩用 lampWarm（傍晚自发光）
+    // 茶室改造第 5 步：玻璃顶正中垂挂暖黄微缩吊灯（x=1.8，z=-4.025），傍晚开灯时整间茶室像发光的水晶盒；
+    // 改法一：改挂到新单坡粉瓦顶下，位置不变；归实心墙组（日常也可见），细金杆顶嵌进瓦顶底面，灯罩用 lampWarm（傍晚自发光）
     {
       const chX = 1.8, chZ = -4.025;
       const rod = cyl(0.012, 0.012, 0.5, m.gold, chX, rel(2.87, f1), chZ, 6);
@@ -1060,14 +1001,14 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(0.65, 1.1, 0.12, m.wallInner, 1.675, 0.55, -0.36));
   }
 
-  /* ---------- 茶室单坡玻璃顶（roof_tea_glass，勘误 B6） ----------
-     拆 v11 实心顶板＋2F 后阳台栏杆，改单坡法式细格栅玻璃顶：
-     南沿贴 2F 北墙 y=3.25 → 北沿齐茶室北玻璃顶 y=3.00，
-     沿用花房采光顶语汇（玻璃＋0.03 细格栅＋四边压条＋小圆珠）。
-     全件 castShadow=false，俯视不给茶室投黑影；daily/open/focus
-     在 views.ts 隐藏，show 完整外壳才露面。 */
+  /* ---------- 茶室单坡粉瓦顶（roof_tea，改法一） ----------
+     改法一重做：拆单坡玻璃顶，换同款草莓粉扇贝瓦单坡顶＋白圆珠边。
+     南沿贴 2F 北墙 y=3.25 → 北沿齐茶室北墙顶 y=3.00（北檐微出 0.06），
+     瓦面用 roofMat（flipV=true，北向坡圆弧朝下顺坡流水；扇贝约 0.30×0.24H，
+     与主屋顶一致）。东西两端三角口用实心奶油三角封头（内面香草奶白）封严，
+     底边落墙顶。daily/open/focus 藏顶（show 才露面），俯视看茶室全区。 */
   {
-    const g = makeGroup(G, "roof_tea_glass", f2, 0.25);
+    const g = makeGroup(G, "roof_tea", f2, 0.25);
     const tr = LAYOUT.teaRoof;
     const run = tr.z1 - tr.z0; // 2.25
     const rise = tr.ySouth - tr.yNorth; // 0.25
@@ -1075,67 +1016,12 @@ export function buildShell(m: Materials): GroupMap {
     const ang = Math.atan2(rise, run);
     const cx = (tr.x0 + tr.x1) / 2, cz = (tr.z0 + tr.z1) / 2;
     const cy = rel((tr.ySouth + tr.yNorth) / 2, f2);
-    // 坡面玻璃（南高北低，rotation.x 取负）
-    const glass = box(tr.x1 - tr.x0, 0.03, slopeLen, m.glass, cx, cy, cz);
-    glass.rotation.x = -ang;
-    glass.renderOrder = 10;
-    glass.castShadow = false;
-    g.add(glass);
-    // 茶室改造第 3 步：顶棚做减法——7×3 细密格栅精简为 3 根较粗顺坡主梁（对齐下方立挺／门心 x=0.45/1.8/3.05）＋1 根居中横梁，屋顶透亮大方
-    for (const bx of [0.45, 1.8, 3.05]) {
-      const beam = box(0.06, 0.05, slopeLen, m.windowTrim, bx, cy + 0.03, cz);
-      beam.rotation.x = -ang;
-      beam.castShadow = false;
-      g.add(beam);
-    }
-    {
-      const cross = box(tr.x1 - tr.x0, 0.05, 0.06, m.windowTrim, cx, rel(tr.yNorth + rise / 2, f2) + 0.03, tr.z0 + run / 2);
-      cross.rotation.x = -ang;
-      cross.castShadow = false;
-      g.add(cross);
-    }
-    // 茶室改造第 3 步：屋顶北沿檐底奶油白圆弧花边挂落（小扁圆珠，呼应正面甜品屋蕾丝花边；贴檐底、离北玻璃 0.02）
-    {
-      const lacePts: [number, number, number][] = [];
-      for (let i = 0; i < 12; i++) lacePts.push([0.15 + i * 0.3, rel(tr.yNorth, f2) - 0.1, tr.z0 - 0.07]);
-      const lace = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 4), m.windowTrim, lacePts.length);
-      const m4 = new THREE.Matrix4();
-      lacePts.forEach((p, i) => {
-        m4.makeScale(1, 0.8, 1);
-        m4.setPosition(p[0], p[1], p[2]);
-        lace.setMatrixAt(i, m4);
-      });
-      lace.castShadow = false;
-      g.add(lace);
-    }
-    // 四边压条：南/北水平（南压条贴 2F 北墙外皮作泛水），东西顺坡
-    // 茶室改造：压条改鲜奶油白，并各加一层 0.04 厚、宽出 0.03 的阶梯线脚（双层檐口）
-    const southTrim = box(tr.x1 - tr.x0 + 0.06, 0.07, 0.07, m.windowTrim, cx, rel(tr.ySouth, f2), tr.z1 - WALL_T / 2);
-    southTrim.castShadow = false;
-    g.add(southTrim);
-    const southTrim2 = box(tr.x1 - tr.x0 + 0.06, 0.04, 0.13, m.windowTrim, cx, rel(tr.ySouth, f2) - 0.055, tr.z1 - WALL_T / 2);
-    southTrim2.castShadow = false;
-    g.add(southTrim2);
-    const northTrim = box(tr.x1 - tr.x0 + 0.06, 0.07, 0.07, m.windowTrim, cx, rel(tr.yNorth, f2), tr.z0);
-    northTrim.castShadow = false;
-    g.add(northTrim);
-    const northTrim2 = box(tr.x1 - tr.x0 + 0.06, 0.04, 0.13, m.windowTrim, cx, rel(tr.yNorth, f2) - 0.055, tr.z0);
-    northTrim2.castShadow = false;
-    g.add(northTrim2);
-    for (const x of [tr.x0, tr.x1]) {
-      const side = box(0.07, 0.07, slopeLen, m.windowTrim, x, cy, cz);
-      side.rotation.x = -ang;
-      side.castShadow = false;
-      g.add(side);
-      const side2 = box(0.13, 0.04, slopeLen, m.windowTrim, x, cy - 0.0547, cz + 0.0061);
-      side2.rotation.x = -ang;
-      side2.castShadow = false;
-      g.add(side2);
-    }
-    // v19 P0-3：东西三角玻璃封头（双面 m.glass）＋底边/南立柱/中棂鲜奶油白细压条框，彻底封严两侧三角口
-    const zSouthFace = tr.z1 - WALL_T / 2;
-    const cheekRun = zSouthFace - tr.z0;
-    const cheekCz = (tr.z0 + zSouthFace) / 2;
+    // 瓦面坡板（南北微出檐 0.06、东西各出 0.06，厚 0.08；南沿埋进 2F 北墙，北沿压北墙顶）
+    const slab = box(tr.x1 - tr.x0 + 0.12, 0.08, slopeLen + 0.12, roofMat(m, tr.x1 - tr.x0 + 0.12, slopeLen + 0.12, true), cx, cy, cz);
+    slab.rotation.x = -ang;
+    g.add(slab);
+    // 东西三角封头（实心奶油墙，内面香草奶白；底边落墙顶 y=3.00）
+    const zSouthFace = tr.z1 - WALL_T / 2; // -2.975（2F 北墙外皮）
     for (const x of [tr.x0, tr.x1]) {
       const s = new THREE.Shape();
       // shape x = -z_world（rotation.y=π/2 后 z_world=-x_shape），y 相对 f2
@@ -1143,20 +1029,18 @@ export function buildShell(m: Materials): GroupMap {
       s.lineTo(-zSouthFace, 0);
       s.lineTo(-zSouthFace, rise);
       s.closePath();
-      const cheek = new THREE.Mesh(new THREE.ShapeGeometry(s), m.glass);
+      const cheek = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: WALL_T, bevelEnabled: false }), m.wall);
       cheek.rotation.y = Math.PI / 2;
-      cheek.position.set(x, 0, 0);
-      cheek.renderOrder = 10;
-      cheek.castShadow = false;
+      // 西封头 x -0.075~0.075（贴西墙）、东封头 x 3.525~3.675（贴东墙）
+      cheek.position.set(x === tr.x0 ? -WALL_T / 2 : tr.x1 - WALL_T / 2, 0, 0);
+      cheek.castShadow = true;
+      cheek.receiveShadow = true;
       g.add(cheek);
-      // 底边水平压条（紧贴墙顶 y=3.00）
-      g.add(box(0.05, 0.04, cheekRun, m.windowTrim, x, 0.02, cheekCz, false));
-      // 南端竖向封边立柱（贴 2F 北墙外皮 z=-2.975）
-      g.add(box(0.05, rise, 0.045, m.windowTrim, x, rise / 2, zSouthFace, false));
-      // 中部竖向细格栅（强化三角玻璃封头可视封闭感；x 加宽至 0.04，离玻璃 0.02 防屏闪）
-      g.add(box(0.04, rise * 0.5, 0.032, m.windowTrim, x, rise * 0.25, cheekCz, false));
+      // 内面香草奶白（西封头内面朝东＋x＝局部＋z；东封头内面朝西－x＝局部－z）
+      const inner = splitFaceByLocalNormal(cheek, 0, 0, x === tr.x0 ? 1 : -1, m.wallInner);
+      if (inner) g.add(inner);
     }
-    // 小圆珠：北沿＋东西顺坡边（花房语汇）；茶室改造：改鲜奶油白
+    // 白圆珠边：北沿＋东西顺坡边（r=0.04 鲜奶油白，与玻璃顶旧珠同款）
     const pts: [number, number, number][] = [];
     const beadLine = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
       const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 0.25));
@@ -1165,9 +1049,9 @@ export function buildShell(m: Materials): GroupMap {
         pts.push([x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k]);
       }
     };
-    beadLine(tr.x0, rel(tr.yNorth, f2) + 0.05, tr.z0, tr.x1, rel(tr.yNorth, f2) + 0.05, tr.z0);
-    beadLine(tr.x0, rel(tr.yNorth, f2) + 0.05, tr.z0, tr.x0, rel(tr.ySouth, f2) + 0.05, tr.z1);
-    beadLine(tr.x1, rel(tr.yNorth, f2) + 0.05, tr.z0, tr.x1, rel(tr.ySouth, f2) + 0.05, tr.z1);
+    beadLine(tr.x0 - 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x1 + 0.06, rel(3.06, f2), tr.z0 - 0.06);
+    beadLine(tr.x0 - 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x0 - 0.06, rel(3.31, f2), zSouthFace);
+    beadLine(tr.x1 + 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x1 + 0.06, rel(3.31, f2), zSouthFace);
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 6, 4), m.windowTrim, pts.length);
     const m4 = new THREE.Matrix4();
     pts.forEach((p, i) => {

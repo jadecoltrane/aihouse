@@ -12,21 +12,21 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 屋顶在 daily/show 下始终保持盖合状态，不随相机方位角自动掀开或伸缩。
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
- * wall_1f_tea_glass / wall_1f_tea_wainscot；不再整组压 wall_3f_gables /
- * wall_3f_knees。daily 只藏北山墙＋茶室玻璃，留南山墙与护墙裙。
+ * wall_1f_tea_nw；不再整组压 wall_3f_gables /
+ * wall_3f_knees。daily 只藏北山墙＋茶室北/西墙，留南山墙与东墙。
  * P1-R3：focus 不再是 open 的复刻——带房间目标参数（见 ROOM_FOCUS／
  * setFocusRoom／focusRules）：按房间楼层取对应单层规则（f1/f2/f3），
  * 隐藏该房间上方全部楼板与屋顶＋其余楼层，相机飞向房间目标；
  * 无房间目标时才回退全敞开；室外开会走 show 的完整外壳（App.tsx 的
  * 「室外开会」按钮，暂无后端开会事件，按钮即事件入口）。
- * M-R2：茶室玻璃 wall_1f_tea_glass 纳入动态判定（open/f1/1F 聚焦时
- * 面向镜头压 +0.25H，护墙裙组独立满高保留）；花房组 wall_1f_sunroom
+ * M-R2：茶室北/西实墙 wall_1f_tea_nw 纳入动态判定（open/f1/1F 聚焦时
+ * 面向镜头压 +0.25H）；花房组 wall_1f_sunroom
  * 未纳入——该组把弧玻璃、弧柱、低植带、北界护墙裙绑在同一组里，
  * 整组压矮会连护墙裙/植带一起压扁，须先在 shell.ts 拆组才能动，
  * 故接受现状（见 dynamicNames 注释）。
- * 勘误 B6：茶室实心顶板＋后阳台改单坡玻璃顶 roof_tea_glass，
+ * 改法一：茶室改单坡粉瓦顶 roof_tea，
  * daily/open/focus（含 f1/f2/f3 分层规则）一律 hide，show 才露面；
- * 茶室北门已归 wall_1f_tea_glass，随北玻璃显隐不再悬空。
+ * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
 export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide";
 export type ViewRules = Partial<Record<string, CutRule>>;
@@ -36,8 +36,8 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
-    wall_1f_tea_glass: "hide", // 藏玻璃、留护墙裙（wall_1f_tea_wainscot 满高）
-    roof_tea_glass: "hide", // 茶室玻璃顶藏起，俯视看茶室全区（勘误 B6）
+    wall_1f_tea_nw: "hide", // 藏北/西实墙，北面看进茶室
+    roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
     part_1f_int: "cut40",
     wall_2f_n: "cut35",
     part_2f_int: "cut40",
@@ -52,7 +52,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
-    roof_tea_glass: "hide", // 勘误 B6：全敞开同样藏茶室玻璃顶
+    roof_tea: "hide", // 改法一：全敞开同样藏茶室瓦顶
   },
   // 3 观赏（完整外壳）：全部保留
   show: {},
@@ -60,7 +60,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   f1: {
     slab_2f: "hide",
     slab_3f: "hide",
-    roof_tea_glass: "hide",
+    roof_tea: "hide",
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
@@ -84,7 +84,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
-    roof_tea_glass: "hide", // 勘误 B6：focus 2F 房间经 f2 规则同样藏玻璃顶
+    roof_tea: "hide", // 改法一：focus 2F 房间经 f2 规则同样藏瓦顶
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
@@ -92,8 +92,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_w: "hide",
     wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
-    wall_1f_tea_glass: "hide",
-    wall_1f_tea_wainscot: "hide",
+    wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
     furniture_1f: "hide", // 阶段三家具 1F：单看 2F 不悬浮
     wall_3f_n_gable: "hide",
@@ -111,7 +110,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
-    roof_tea_glass: "hide",
+    roof_tea: "hide",
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",
@@ -119,8 +118,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_w: "hide",
     wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
-    wall_1f_tea_glass: "hide",
-    wall_1f_tea_wainscot: "hide",
+    wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
     furniture_1f: "hide", // 阶段三家具 1F：单看 3F 不悬浮
     wall_2f_n: "hide",
@@ -133,12 +131,11 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   living: {
     wall_1f_e: "hide",
     wall_1f_n_e: "hide", // P1-R2：只藏北墙东段（x > 0.3），西段满高保留
-    wall_1f_tea: "hide", // v13：藏新茶室三组，不挡 az=62° 客餐厅大景
-    wall_1f_tea_glass: "hide",
-    wall_1f_tea_wainscot: "hide",
+    wall_1f_tea: "hide", // 改法一：藏茶室两组，不挡 az=62° 客餐厅大景
+    wall_1f_tea_nw: "hide",
     slab_2f: "hide",
     slab_3f: "hide",
-    roof_tea_glass: "hide",
+    roof_tea: "hide",
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
@@ -163,13 +160,12 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_w: "hide",
     wall_1f_sunroom: "hide",
     wall_1f_tea: "hide",
-    wall_1f_tea_glass: "hide",
-    wall_1f_tea_wainscot: "hide",
+    wall_1f_tea_nw: "hide",
     part_1f_int: "hide",
     furniture_1f: "hide", // 阶段三家具 1F：工作室大景不留 1F 家具
     slab_1f: "hide",
     wall_2f_n: "hide",
-    roof_tea_glass: "hide",
+    roof_tea: "hide",
     roof_west_low: "hide",
     roof_main_w: "hide",
     roof_main_e: "hide",
@@ -188,7 +184,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     roof_main: "hide",
     roof_west_low: "hide",
     roof_orangerie: "hide",
-    roof_tea_glass: "hide", // 勘误 B6：无房间目标回退全敞开时同样藏玻璃顶
+    roof_tea: "hide", // 改法一：无房间目标回退全敞开时同样藏瓦顶
   },
 };
 
@@ -216,7 +212,7 @@ export function setFocusRoom(room: RoomName | null): void {
 }
 
 /** focus 下某房间的静态规则：取对应单层视角（f1/f2/f3）——隐藏该房间
- * 上方全部楼板与屋顶（slab_2f/slab_3f/roof_tea_glass/三坡屋顶）＋其余
+ * 上方全部楼板与屋顶（slab_2f/slab_3f/roof_tea/三坡屋顶）＋其余
  * 楼层；无房间目标时回退全敞开（VIEW_RULES.focus＝open）。 */
 function focusRules(room: RoomName | null): ViewRules {
   if (!room) return VIEW_RULES.focus;
@@ -254,9 +250,9 @@ const WALL_NORMALS: Record<string, [number, number]> = {
   wall_2f_n: [0, -1], wall_2f_s: [0, 1], wall_2f_e: [1, 0], wall_2f_w: [-1, 0],
   wall_3f_n_gable: [0, -1], wall_3f_s_gable: [0, 1],
   wall_3f_e_knee: [1, 0], wall_3f_w_knee: [-1, 0],
-  // M-R2：茶室玻璃按北面判定（北面两块落地玻璃＋北门；东面玻璃朝室内，不单独判定）。
+  // 改法一：茶室北/西实墙按北面判定（北墙门窗＋北门；西墙大拱窗朝西，不单独判定）。
   // M-R6：茶室东实墙按东面判定（v13 实墙迁至东侧 x=+3.60；focus 茶室时相机在东北，面向镜头压 +0.25H）。
-  wall_1f_tea_glass: [0, -1],
+  wall_1f_tea_nw: [0, -1],
   wall_1f_tea: [1, 0],
 };
 const WALLS_1F = ["wall_1f_n_w", "wall_1f_n_e", "wall_1f_s", "wall_1f_e", "wall_1f_w", "wall_1f_tea"];
@@ -277,7 +273,7 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
 /** 日常南北翻转联动的北侧墙组：转到南面（az∈[125°,235°]）自动升起；
  * 屋顶不纳入联动，日常视图下始终保持盖合。 */
 const NORTH_GROUPS = [
-  "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_glass",
+  "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw",
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
 ];
 
@@ -296,7 +292,7 @@ function facingRule(name: string, azimuthDeg: number): CutRule {
 }
 
 /** 某视角下参与方位角动态判定的组名。focus 按房间楼层只判本层外墙
- * （无房间目标时判三层，与全敞开一致）；open/f1 另含茶室玻璃（M-R2）。
+ * （无房间目标时判三层，与全敞开一致）；open/f1 另含茶室北/西实墙（M-R2）。
  * 花房组 wall_1f_sunroom 不进动态判定：该组把弧玻璃、弧柱、低植带、
  * 北界护墙裙绑在同一组里，整组压矮会连护墙裙/植带一起压扁，
  * 与“留护墙裙/墙脚”相悖；须先在 shell.ts 把玻璃拆成独立组才能动，
@@ -307,11 +303,11 @@ function dynamicNames(view: FloorView, room: RoomName | null): string[] {
     const floor = room ? ROOM_FOCUS[room].floor : null;
     const walls = floor === 1 ? WALLS_1F : floor === 2 ? WALLS_2F
       : floor === 3 ? WALLS_3F : DYNAMIC_WALLS.focus; // 无房间目标：三层全判
-    const glass = floor === null || floor === 1 ? ["wall_1f_tea_glass"] : [];
+    const glass = floor === null || floor === 1 ? ["wall_1f_tea_nw"] : [];
     return [...walls, ...glass];
   }
-  if (view === "open") return [...DYNAMIC_WALLS.open, "wall_1f_tea_glass"];
-  if (view === "f1") return [...DYNAMIC_WALLS.f1, "wall_1f_tea_glass"];
+  if (view === "open") return [...DYNAMIC_WALLS.open, "wall_1f_tea_nw"];
+  if (view === "f1") return [...DYNAMIC_WALLS.f1, "wall_1f_tea_nw"];
   return DYNAMIC_WALLS[view];
 }
 
