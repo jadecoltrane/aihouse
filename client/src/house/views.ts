@@ -95,6 +95,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea_glass: "hide",
     wall_1f_tea_wainscot: "hide",
     part_1f_int: "hide",
+    furniture_1f: "hide", // 阶段三家具 1F：单看 2F 不悬浮
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
     wall_3f_e_knee: "hide",
@@ -121,6 +122,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea_glass: "hide",
     wall_1f_tea_wainscot: "hide",
     part_1f_int: "hide",
+    furniture_1f: "hide", // 阶段三家具 1F：单看 3F 不悬浮
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -164,6 +166,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea_glass: "hide",
     wall_1f_tea_wainscot: "hide",
     part_1f_int: "hide",
+    furniture_1f: "hide", // 阶段三家具 1F：工作室大景不留 1F 家具
     slab_1f: "hide",
     wall_2f_n: "hide",
     roof_tea_glass: "hide",

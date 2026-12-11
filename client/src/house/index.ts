@@ -7,6 +7,7 @@ import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
 import { buildCourtyard } from "./courtyard";
 import { buildExterior } from "./exterior";
+import { buildFurniture1F } from "./furniture";
 import { applyAzimuth, applyView } from "./views";
 import type { DayPhase, FloorView } from "../houseConfig";
 
@@ -277,6 +278,7 @@ export function buildVilla(opts?: {
   merge(buildElevator(mats));
   merge(buildCourtyard(mats));
   merge(buildExterior(mats));
+  merge(buildFurniture1F(mats)); // 阶段三家具 1F：单看 2F/3F/工作室时由 views.ts 藏起
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
     single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
