@@ -753,15 +753,17 @@ export function buildShell(m: Materials): GroupMap {
     flowerBox(g, m, 3.775, rel(3.82, f2), -1.45, 1.06, 0.16, 0.20, false);
     // 书房东室内暖光壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.525，朝西向室内）
     dressLantern(g, m, 3.525, rel(4.6, f2), -2.4, "w");
-    // 朱丽叶小阳台（w2f_e_a2，z=+1.45）：底板 y=3.75、外挑 0.25、栏高 0.55、栏顶 y=4.30
-    g.add(box(0.25, 0.05, 1.1, m.trim, 3.8, rel(3.725, f2), 1.45));
+    // 朱丽叶小阳台（w2f_e_a2，z=+1.45）：落地窗改后整体落到 2F 地面——
+    // 底板顶与窗台 3.05 齐平（板中心 3.025）、外挑 0.25、栏高 0.55、栏顶 y=3.60；
+    // 板下小托跟着落 0.70（中心 2.98），仍贴在板下
+    g.add(box(0.25, 0.05, 1.1, m.trim, 3.8, rel(3.025, f2), 1.45));
     const jPos: [number, number, number][] = [];
-    for (let i = 0; i <= 7; i++) jPos.push([3.925, rel(3.75, f2), 0.95 + i * 0.125]);
-    jPos.push([3.8, rel(3.75, f2), 0.95], [3.8, rel(3.75, f2), 1.95]);
+    for (let i = 0; i <= 7; i++) jPos.push([3.925, rel(3.05, f2), 0.95 + i * 0.125]);
+    jPos.push([3.8, rel(3.05, f2), 0.95], [3.8, rel(3.05, f2), 1.95]);
     g.add(balusterMesh(jPos, 0.55, m.fence));
-    g.add(box(0.04, 0.04, 1.1, m.trim, 3.925, rel(4.3, f2), 1.45));
-    for (const z of [0.95, 1.95]) g.add(box(0.25, 0.04, 0.04, m.trim, 3.8, rel(4.3, f2), z));
-    for (const z of [1.0, 1.9]) g.add(box(0.06, 0.12, 0.06, m.trim, 3.75, rel(3.68, f2), z));
+    g.add(box(0.04, 0.04, 1.1, m.trim, 3.925, rel(3.6, f2), 1.45));
+    for (const z of [0.95, 1.95]) g.add(box(0.25, 0.04, 0.04, m.trim, 3.8, rel(3.6, f2), z));
+    for (const z of [1.0, 1.9]) g.add(box(0.06, 0.12, 0.06, m.trim, 3.75, rel(2.98, f2), z));
   }
   {
     const g = makeGroup(G, "wall_2f_w", f2, H);
