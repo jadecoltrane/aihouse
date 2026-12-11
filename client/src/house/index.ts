@@ -7,8 +7,12 @@ import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
 import { buildCourtyard } from "./courtyard";
 import { buildExterior } from "./exterior";
+import { buildFurniture } from "./furniture";
+import { buildCourtyardDecor } from "./courtyardDecor";
 import { applyAzimuth, applyView } from "./views";
 import type { DayPhase, FloorView } from "../houseConfig";
+
+export { FURNITURE_CATALOG, SEAT_HEIGHTS } from "./furnitureConfig";
 
 /**
  * 把无名中间 Group 里的 Mesh 上提到最近的受控组（attach 保世界变换），
@@ -20,7 +24,7 @@ function hoistAnonymousGroups(group: THREE.Group, controlled: Set<string>) {
   for (const child of [...group.children]) {
     if (!(child instanceof THREE.Group)) continue;
     hoistAnonymousGroups(child, controlled);
-    if (controlled.has(child.name)) continue;
+    if (controlled.has(child.name) || child.userData?.hideWhenCut) continue;
     for (const m of [...child.children]) {
       if (m instanceof THREE.Mesh) group.attach(m);
     }
@@ -361,6 +365,11 @@ export function buildVilla(opts?: {
   merge(buildElevator(mats));
   merge(buildCourtyard(mats));
   merge(buildExterior(mats));
+  const interiorFurn = buildFurniture(mats);
+  const courtyardDecor = buildCourtyardDecor(mats);
+  const extraMats: THREE.Material[] = [...interiorFurn.materials, ...courtyardDecor.materials];
+  merge(interiorFurn.groups);
+  merge(courtyardDecor.groups);
   // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
   // attach 要用 matrixWorld，先全量更新一次（各组均为单位变换，保世界变换）。
   root.updateMatrixWorld(true);
@@ -368,7 +377,7 @@ export function buildVilla(opts?: {
     "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
     "roof_west_low_n", "roof_west_low_s",
   ]);
-  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base"]);
+  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "furn_courtyard"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
     single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
@@ -466,7 +475,8 @@ export function buildVilla(opts?: {
       if (mm instanceof THREE.Material) mm.dispose();
     }
     // M-R8：顶点色合批材质随场景释放（double 当前 0 Mesh 使用，不经
-    // traverse 也要释放）。warm/frame 同理。
+    // traverse 也要释放）。warm/frame 及阶段三软装材质同理。
+    for (const em of extraMats) em.dispose();
     vcBatch.single.dispose();
     vcBatch.double.dispose();
     vcBatch.warm.dispose();

@@ -1,0 +1,395 @@
+import type { RoomName } from "../houseConfig";
+import { FLOOR_Y } from "./villaConfig";
+
+/**
+ * 阶段三 · 数据驱动家具与交互点配置表（furnitureConfig）。
+ * 依据：design-framework-v0.4.0.pdf（智能物体接口、footprint 与 slots 严格分离、
+ * 坐面/床面高度对齐 Jade 动画契约 Sit/Sleep 落点）。
+ *
+ * 坐标：世界坐标（1 单位 = 1H，+x 东，+z 南，y 上）。
+ * - footprint：不可行走占地包围盒（wall/tabletop/ceiling/rug 设 blocking: false）；
+ * - slots：必须位于可行走地面上（严格在 footprint 之外），facingDeg 为完成动作后面朝方向
+ *   （0=北 -z，90=东 +x，180=南 +z，270=西 -x）。
+ */
+
+export type FurnitureTag =
+  | "Work_Meeting"
+  | "Work_Desk"
+  | "Life_Food"
+  | "Life_Sleep"
+  | "Life_Fun"
+  | "Decor";
+
+export type SlotAction = "Sit" | "Typing" | "Eat" | "Sleep" | "Rest" | "Cooking" | "Talk";
+
+export interface FurnitureSlot {
+  id: string;
+  x: number;
+  /** 站位所在楼面世界 y */
+  y: number;
+  z: number;
+  /** 完成动作后面朝方向（度：0=北, 90=东, 180=南, 270=西） */
+  facingDeg: number;
+  action: SlotAction;
+  /** Sit 臀部落点相对本层楼面高度（H） */
+  seatHeight?: number;
+  /** Sleep 躺卧落点相对本层楼面高度（H） */
+  bedHeight?: number;
+}
+
+export interface FurnitureItemConfig {
+  id: string;
+  name: string;
+  room: RoomName | "露台" | "庭院";
+  floor: 0 | 1 | 2 | 3;
+  tags: FurnitureTag[];
+  blocking: boolean;
+  footprint: { x0: number; x1: number; z0: number; z1: number };
+  slots: FurnitureSlot[];
+}
+
+/** 统一坐面／床面相对高度契约（H=1.0 小娃比例，对齐 Sit/Sleep 落点）。 */
+export const SEAT_HEIGHTS = {
+  chair: 0.34, // 法式餐椅 / 书椅 / 户外椅坐面高度
+  sofa: 0.3, // 客厅沙发 / 翼背单椅坐面高度
+  cushion: 0.11, // 茶室低坐垫高度
+  bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
+} as const;
+
+/** 法式微缩娃娃屋软装色盘（参考 IMG_0316.JPG：暖奶油木、蜂蜜橡木、燕麦亚麻、干玫瑰粉、复古黄铜）。 */
+export const FURNITURE_COLORS = {
+  creamPaint: 0xf6efe2, // 奶白漆木（橱柜、床架、书桌腿、餐边柜）
+  creamSoft: 0xfaf5eb, // 浅奶白（陶瓷水槽、餐盘、枕头）
+  honeyOak: 0xc99f70, // 蜂蜜橡木（书架、岛台、桌面、餐桌）
+  warmWalnut: 0x8b5e3c, // 温润胡桃木（书架背板、椅框点缀、树干）
+  linenOat: 0xe6dac4, // 燕麦亚麻（沙发、翼背椅、床品底布）
+  linenWarm: 0xd8c8ae, // 暖亚麻米灰（坐垫、地毯底色）
+  blushRose: 0xe4b3bf, // 淡玫瑰粉（抱枕、被褥折边、书脊）
+  dustyPink: 0xd696a6, // 干玫瑰粉（遮阳伞条纹、点缀抱枕）
+  sageGreen: 0x8fa987, // 鼠尾草绿（盆栽叶、书脊、坐垫点缀）
+  wickerTan: 0xc49c68, // 藤编暖棕（收纳篮、圆脚凳、地毯）
+  stoveCharcoal: 0x3b3634, // 法式复古炭黑（灶台、铁艺点缀）
+  laptopSilver: 0xd7dce2, // 笔记本电脑机身
+  screenGlow: 0xeef6ff, // 笔记本屏幕微亮
+  corkBoard: 0xc89d6c, // 软木灵感板
+  brassAntique: 0xd4ad62, // 复古黄铜（吊灯、台灯、拉手）
+  bookNavy: 0x5c6f89,
+  bookTerracotta: 0xc97b63,
+  bookMustard: 0xd6ae5c,
+  bookForest: 0x6b846b,
+  bookPlum: 0x9b6b7e,
+  blossomPink: 0xf4c2cf, // 庭院樱花/花树淡粉花冠
+  blossomCream: 0xfdf7ec, // 庭院奶油白花树花冠
+} as const;
+
+const f1 = FLOOR_Y.f1;
+const f2 = FLOOR_Y.f2;
+const f3 = FLOOR_Y.f3;
+
+/** 全屋可交互核心家具清单（供 Step 2 寻路避让与智能物体调度直接读取）。 */
+export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
+  /* ===================== 1F ===================== */
+  {
+    id: "kitchen_counter_n",
+    name: "法式L型厨房橱柜与灶台",
+    room: "厨房",
+    floor: 1,
+    tags: ["Life_Food"],
+    blocking: true,
+    footprint: { x0: -3.45, x1: -0.55, z0: -2.79, z1: -2.25 },
+    slots: [
+      { id: "kitchen_stove_slot", x: -1.05, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
+      { id: "kitchen_sink_slot", x: -2.2, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
+    ],
+  },
+  {
+    id: "kitchen_fridge",
+    name: "法式复古奶油冰箱",
+    room: "厨房",
+    floor: 1,
+    tags: ["Life_Food"],
+    blocking: true,
+    footprint: { x0: -3.49, x1: -2.95, z0: -2.18, z1: -1.52 },
+    slots: [
+      { id: "kitchen_fridge_slot", x: -2.68, y: f1, z: -1.85, facingDeg: 270, action: "Eat" },
+    ],
+  },
+  {
+    id: "kitchen_island",
+    name: "原木法式厨房岛台",
+    room: "厨房",
+    floor: 1,
+    tags: ["Life_Food"],
+    blocking: true,
+    footprint: { x0: -2.25, x1: -1.35, z0: -1.35, z1: -0.75 },
+    slots: [
+      { id: "kitchen_island_slot", x: -1.8, y: f1, z: -0.48, facingDeg: 0, action: "Eat" },
+    ],
+  },
+  {
+    id: "kitchen_pantry_shelf",
+    name: "法式瓶罐开放储物架",
+    room: "厨房",
+    floor: 1,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: -2.45, x1: -1.45, z0: 0.14, z1: 0.41 },
+    slots: [],
+  },
+  {
+    id: "living_sofa",
+    name: "客厅奶油亚麻双人沙发",
+    room: "客厅",
+    floor: 1,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: 0.25, x1: 1.55, z0: 0.72, z1: 1.32 },
+    slots: [
+      { id: "living_sofa_l", x: 0.58, y: f1, z: 0.56, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_r", x: 1.22, y: f1, z: 0.56, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+  {
+    id: "living_coffee_table",
+    name: "客厅原木茶几",
+    room: "客厅",
+    floor: 1,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: 0.45, x1: 1.35, z0: -0.05, z1: 0.45 },
+    slots: [],
+  },
+  {
+    id: "living_console",
+    name: "玄关奶油白窄边柜",
+    room: "客厅",
+    floor: 1,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: 1.28, x1: 1.78, z0: 2.52, z1: 2.79 },
+    slots: [],
+  },
+  {
+    id: "dining_table",
+    name: "餐厅法式原木长餐桌",
+    room: "餐厅",
+    floor: 1,
+    tags: ["Life_Food"],
+    blocking: true,
+    footprint: { x0: 2.08, x1: 3.02, z0: -0.85, z1: 0.55 },
+    slots: [
+      { id: "dining_seat_w1", x: 1.78, y: f1, z: -0.45, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_w2", x: 1.78, y: f1, z: 0.15, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_e1", x: 3.28, y: f1, z: -0.45, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_e2", x: 3.28, y: f1, z: 0.15, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+    ],
+  },
+  {
+    id: "dining_sideboard",
+    name: "餐厅法式餐边柜",
+    room: "餐厅",
+    floor: 1,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: 3.12, x1: 3.49, z0: 1.55, z1: 2.45 },
+    slots: [],
+  },
+  {
+    id: "sunroom_armchair",
+    name: "花房亚麻翼背休闲椅",
+    room: "花房",
+    floor: 1,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: -2.58, x1: -1.92, z0: 1.32, z1: 1.98 },
+    slots: [
+      { id: "sunroom_chair_slot", x: -1.78, y: f1, z: 1.65, facingDeg: 135, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+  {
+    id: "tea_low_table",
+    name: "茶室浅奶油木低矮茶桌",
+    room: "茶室",
+    floor: 1,
+    tags: ["Life_Fun", "Life_Food"],
+    blocking: true,
+    footprint: { x0: 0.42, x1: 1.18, z0: -4.38, z1: -3.68 },
+    slots: [
+      { id: "tea_cushion_n", x: 0.8, y: f1, z: -4.6, facingDeg: 180, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
+      { id: "tea_cushion_s", x: 0.8, y: f1, z: -3.46, facingDeg: 0, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
+    ],
+  },
+  {
+    id: "tea_cabinet",
+    name: "茶室浅木矮茶柜",
+    room: "茶室",
+    floor: 1,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: 3.08, x1: 3.48, z0: -4.55, z1: -3.45 },
+    slots: [],
+  },
+
+  /* ===================== 2F ===================== */
+  {
+    id: "studio_work_table",
+    name: "工作室4人法式办公长桌",
+    room: "工作室",
+    floor: 2,
+    tags: ["Work_Desk"],
+    blocking: true,
+    footprint: { x0: -2.55, x1: -0.75, z0: -1.55, z1: -0.65 },
+    slots: [
+      { id: "desk_n1", x: -2.1, y: f2, z: -1.84, facingDeg: 180, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "desk_n2", x: -1.2, y: f2, z: -1.84, facingDeg: 180, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "desk_s1", x: -2.1, y: f2, z: -0.36, facingDeg: 0, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "desk_s2", x: -1.2, y: f2, z: -0.36, facingDeg: 0, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
+    ],
+  },
+  {
+    id: "studio_bookcase_nw",
+    name: "工作室西北满墙书柜",
+    room: "工作室",
+    floor: 2,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: -3.48, x1: -2.8, z0: -2.79, z1: -2.48 },
+    slots: [],
+  },
+  {
+    id: "studio_bookcase_ne",
+    name: "工作室东北满墙书柜",
+    room: "工作室",
+    floor: 2,
+    tags: ["Decor"],
+    blocking: true,
+    footprint: { x0: -0.38, x1: 0.32, z0: -2.79, z1: -2.48 },
+    slots: [],
+  },
+  {
+    id: "studio_reading_chair",
+    name: "工作室角落翼背休闲椅",
+    room: "工作室",
+    floor: 2,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: -3.38, x1: -2.72, z0: -0.52, z1: 0.14 },
+    slots: [
+      { id: "studio_lounge_slot", x: -2.6, y: f2, z: -0.15, facingDeg: 45, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+  {
+    id: "study_armchair",
+    name: "书房亚麻阅读单椅",
+    room: "书房",
+    floor: 2,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: 2.12, x1: 2.78, z0: -1.88, z1: -1.22 },
+    slots: [
+      { id: "study_chair_slot", x: 1.98, y: f2, z: -1.55, facingDeg: 315, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+  {
+    id: "study_bookcase",
+    name: "书房蜂蜜木满墙书柜",
+    room: "书房",
+    floor: 2,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: 3.16, x1: 3.49, z0: -2.78, z1: -2.02 },
+    slots: [],
+  },
+  {
+    id: "bed_a1",
+    name: "卧室A法式单人床1",
+    room: "卧室A",
+    floor: 2,
+    tags: ["Life_Sleep"],
+    blocking: true,
+    footprint: { x0: 2.38, x1: 3.48, z0: 0.05, z1: 0.75 },
+    slots: [
+      { id: "bed_a1_slot", x: 2.15, y: f2, z: 0.4, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
+    ],
+  },
+  {
+    id: "bed_a2",
+    name: "卧室A法式单人床2",
+    room: "卧室A",
+    floor: 2,
+    tags: ["Life_Sleep"],
+    blocking: true,
+    footprint: { x0: 2.38, x1: 3.48, z0: 1.18, z1: 1.88 },
+    slots: [
+      { id: "bed_a2_slot", x: 2.15, y: f2, z: 1.53, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
+    ],
+  },
+  {
+    id: "terrace_bistro_table",
+    name: "2F弧形露台咖啡圆桌",
+    room: "露台",
+    floor: 2,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: -2.55, x1: -1.95, z0: 1.35, z1: 1.95 },
+    slots: [
+      { id: "terrace_seat_w", x: -2.75, y: f2, z: 1.65, facingDeg: 90, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "terrace_seat_e", x: -1.75, y: f2, z: 1.65, facingDeg: 270, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+    ],
+  },
+
+  /* ===================== 3F 阁楼 ===================== */
+  {
+    id: "bed_b1",
+    name: "阁楼法式单人床1",
+    room: "卧室B",
+    floor: 3,
+    tags: ["Life_Sleep"],
+    blocking: true,
+    footprint: { x0: 0.32, x1: 1.42, z0: 0.25, z1: 0.95 },
+    slots: [
+      { id: "bed_b1_slot", x: 1.62, y: f3, z: 0.6, facingDeg: 90, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
+    ],
+  },
+  {
+    id: "bed_b2",
+    name: "阁楼法式单人床2",
+    room: "卧室B",
+    floor: 3,
+    tags: ["Life_Sleep"],
+    blocking: true,
+    footprint: { x0: 2.38, x1: 3.48, z0: 0.25, z1: 0.95 },
+    slots: [
+      { id: "bed_b2_slot", x: 2.18, y: f3, z: 0.6, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
+    ],
+  },
+  {
+    id: "attic_reading_chair",
+    name: "阁楼亚麻休闲椅",
+    room: "卧室B",
+    floor: 3,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: 2.15, x1: 2.75, z0: -2.15, z1: -1.55 },
+    slots: [
+      { id: "attic_chair_slot", x: 2.0, y: f3, z: -1.75, facingDeg: 225, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+
+  /* ===================== 室外庭院 ===================== */
+  {
+    id: "courtyard_meeting_table",
+    name: "东南露台遮阳伞会议餐桌",
+    room: "庭院",
+    floor: 0,
+    tags: ["Work_Meeting", "Life_Food"],
+    blocking: true,
+    footprint: { x0: 2.77, x1: 3.93, z0: 4.97, z1: 6.13 },
+    slots: [
+      { id: "meeting_ne", x: 3.95, y: 0.05, z: 4.95, facingDeg: 225, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_se", x: 3.95, y: 0.05, z: 6.15, facingDeg: 315, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_sw", x: 2.75, y: 0.05, z: 6.15, facingDeg: 45, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_nw", x: 2.75, y: 0.05, z: 4.95, facingDeg: 135, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+    ],
+  },
+];

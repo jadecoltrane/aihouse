@@ -493,11 +493,15 @@ export function buildRoof(m: Materials): GroupMap {
     const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
     const w = o.x1 - o.x0, d = o.z1 - o.z0;
     // 平铺玻璃 y=5.58（四边本来全在 y=5.55 齐平，直接拉平，不再斜坡＋三角封头）；
-    // 2026-12-11 系统性防闪：玻璃四边各内收 0.06（w/d 各减 0.12），坐在压条框口内，
-    // 玻璃边不再与压条内缘对齐、玻璃顶面不再与压条顶面（5.615）重叠共面
-    const glass = box(w - 0.12, 0.03, d - 0.12, m.glass, cx, 5.58, cz);
+    // 2026-12-11 系统性防闪：改单面 PlaneGeometry（遵循 §2.2 玻璃一律不用盒体防 4 层自叠），
+    // 四边各内收 0.06（w/d 各减 0.12），坐在压条框口内，玻璃顶面与压条顶面（5.615）拉开 0.035
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, d - 0.12), m.glass);
+    glass.rotation.x = -Math.PI / 2;
+    glass.position.set(cx, 5.58, cz);
     glass.renderOrder = 10;
+    glass.userData.glassLayer = "outer";
     glass.castShadow = false;
+    glass.receiveShadow = false;
     g.add(glass);
     // 格栅减为 2×3 根细条：沿 z 2 根＋沿 x 3 根，贴玻璃面；
     // 2026-12-11 系统性防闪：格栅各缩短 0.2（收在玻璃框口内，不伸到压条上、也不探出玻璃边，
