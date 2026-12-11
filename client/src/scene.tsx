@@ -79,6 +79,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 房子是静态壳：阴影图只渲一次，旋转不重算。
@@ -89,14 +91,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     const scene = new THREE.Scene();
     // P1-17：距离雾，随 PHASE_LOOK 改色（见 applyPhase）。
-    scene.fog = new THREE.FogExp2(0xfff3df, 0.012);
+    scene.fog = new THREE.FogExp2(0xfff4e4, 0.011);
     const camera = new THREE.PerspectiveCamera(
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
     );
 
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0xeeddc0, 1.05); // P1-1：与 PHASE_LOOK day 同步（地色浅奶油、提亮）
+    const hemi = new THREE.HemisphereLight(0xfff6e6, 0xf0dfc4, 1.08);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff1da, 1.9);
+    const sun = new THREE.DirectionalLight(0xfff2dc, 1.85);
     sun.position.set(9, 15, 11);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -110,20 +112,21 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     sun.shadow.normalBias = 0.025; // P0-4：阴影重配（2048＋收紧视锥＋组合偏移），压 2F 露台北缘墙脚 acne
     sun.target.position.set(0, 4.5, 0);
     scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight(0xffe8cc, 0.55); // P1-1：与 PHASE_LOOK day 同步（补光提亮北／西墙）
+    const fill = new THREE.DirectionalLight(0xffe8cc, 0.62);
     fill.position.set(-10, 7, -8);
     scene.add(fill);
 
-    // v17 室内暖黄橱窗照明：5 盏无阴影柔光点光源均匀照亮 1F/2F/3F 香草奶白内墙、地板与小人，
-    // 白天通透明亮、傍晚与夜晚像发光的微缩甜品橱窗，突出室内小人。
+    // 室内暖金微缩娃娃屋橱窗照明：6 盏无阴影柔光点光源覆盖 1F 厨房/客餐厅/茶室、2F 工作室/书房卧室、3F 阁楼，
+    // 让每个房间像参考图一样散发温暖柔和的琥珀色灯光，清晰映照室内小人与法式家具。
     const interiorLights = ([
-      [-1.5, 2.25, -0.5], // 1F 厨房/客厅西/花房
-      [2.0, 2.25, 0.4], // 1F 餐厅/客厅东
-      [-1.8, 4.75, -0.9], // 2F 工作室/大厅
-      [2.2, 4.75, 0.3], // 2F 书房/卧室 A
-      [1.875, 6.85, 0.0], // 3F 阁楼
+      [-2.0, 2.3, -1.2], // 1F 厨房/客厅西
+      [1.6, 2.3, 0.7], // 1F 客厅/餐厅东
+      [1.8, 2.3, -4.0], // 1F 茶室
+      [-1.9, 4.78, -1.1], // 2F 工作室/大厅
+      [2.2, 4.78, 0.2], // 2F 书房/卧室 A
+      [1.875, 6.85, -0.1], // 3F 阁楼卧室 B
     ] as const).map(([x, y, z]) => {
-      const pt = new THREE.PointLight(0xffd596, 1.4, 9.5, 1.25);
+      const pt = new THREE.PointLight(0xffd28e, 1.8, 10.5, 1.15);
       pt.position.set(x, y, z);
       pt.castShadow = false;
       scene.add(pt);
@@ -149,6 +152,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       hemi.intensity = look.hemiIntensity;
       sun.color.set(look.sunColor);
       sun.intensity = look.sunIntensity;
+      fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
       for (const pt of interiorLights) pt.intensity = look.interiorLightIntensity;
       house.setPhase(phase);

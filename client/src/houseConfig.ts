@@ -88,6 +88,7 @@ export const PHASE_LOOK: Record<
     hemiIntensity: number;
     sunColor: number;
     sunIntensity: number;
+    fillColor: number;
     fillIntensity: number;
     glassEmissive: number;
     lampEmissive: number;
@@ -97,25 +98,25 @@ export const PHASE_LOOK: Record<
   }
 > = {
   day: {
-    bg: "#fff3df",
-    hemiSky: 0xfff4e0, hemiGround: 0xeeddc0, hemiIntensity: 1.05, // P1-1：地色去棕改浅奶油、环境光提亮，外墙不再奶茶灰
-    sunColor: 0xfff1da, sunIntensity: 1.9, fillIntensity: 0.55, // P1-1：补光 0.45→0.55，北／西墙提亮
-    glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.1,
-    interiorEmissive: 0.06, interiorLightIntensity: 1.8,
+    bg: "#fff4e4",
+    hemiSky: 0xfff6e6, hemiGround: 0xf0dfc4, hemiIntensity: 1.08,
+    sunColor: 0xfff2dc, sunIntensity: 1.85, fillColor: 0xffe8cc, fillIntensity: 0.62,
+    glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.12,
+    interiorEmissive: 0.06, interiorLightIntensity: 2.0,
   },
   dusk: {
-    bg: "#f6c9b8",
-    hemiSky: 0xffd9b0, hemiGround: 0xb98a68, hemiIntensity: 0.7,
-    sunColor: 0xffb37a, sunIntensity: 1.35, fillIntensity: 0.3,
-    glassEmissive: 0.02, lampEmissive: 1.35, glowOpacity: 0.42,
-    interiorEmissive: 0.16, interiorLightIntensity: 6.0,
+    bg: "#f5cab9",
+    hemiSky: 0xffdcb8, hemiGround: 0xc29574, hemiIntensity: 0.8,
+    sunColor: 0xffb882, sunIntensity: 1.4, fillColor: 0xffd2a8, fillIntensity: 0.42,
+    glassEmissive: 0.02, lampEmissive: 1.4, glowOpacity: 0.45,
+    interiorEmissive: 0.16, interiorLightIntensity: 6.5,
   },
   night: {
-    bg: "#2b3050",
-    hemiSky: 0x8fa0cc, hemiGround: 0x4a3a34, hemiIntensity: 0.42,
-    sunColor: 0xaFC2e8, sunIntensity: 0.55, fillIntensity: 0.18,
-    glassEmissive: 0.04, lampEmissive: 2.15, glowOpacity: 0.62,
-    interiorEmissive: 0.28, interiorLightIntensity: 9.5,
+    bg: "#2a2742",
+    hemiSky: 0xd8c6dc, hemiGround: 0x7d6558, hemiIntensity: 0.68,
+    sunColor: 0xffdfb8, sunIntensity: 0.75, fillColor: 0xffe0c0, fillIntensity: 0.36,
+    glassEmissive: 0.04, lampEmissive: 2.2, glowOpacity: 0.65,
+    interiorEmissive: 0.28, interiorLightIntensity: 11.5,
   },
 };
 

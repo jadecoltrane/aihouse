@@ -102,9 +102,8 @@ export function buildCourtyard(m: Materials): GroupMap {
         const dz = 2 * mt * (P1.z - P0.z) + 2 * t * (P2.z - P1.z);
         const len = Math.hypot(dx, dz) || 1;
         const nx = -dz / len, nz = dx / len;
-        // 汇入主道西缘 x=-0.25 时截齐，消除与主道同高 y=0.05 的共面重叠
-        left.push([Math.min(-0.25, x + (nx * W) / 2), z + (nz * W) / 2]);
-        right.push([Math.min(-0.25, x - (nx * W) / 2), z - (nz * W) / 2]);
+        left.push([x + (nx * W) / 2, z + (nz * W) / 2]);
+        right.push([x - (nx * W) / 2, z - (nz * W) / 2]);
       }
       // Shape 坐标 (x, -z)，rotation.x=-PI/2 后落回世界；挤出 0.02，底 y=0.03、顶 0.05
       const s = new THREE.Shape();
@@ -182,10 +181,10 @@ export function buildCourtyard(m: Materials): GroupMap {
       lamp.castShadow = false;
       g.add(lamp);
     }
-    // 院门双开栅栏门（断开段 x -0.05~1.15）：门心板上下各内收 0.025（高 0.55），与竖框（高 0.60）顶底脱离共面
+    // 院门双开栅栏门（断开段 x -0.05~1.15）
     for (const s of [-1, 1]) {
       const mx = 0.55 + s * 0.3;
-      g.add(box(0.56, 0.55, 0.04, m.fence, mx, 0.38, f.z1));
+      g.add(box(0.56, 0.6, 0.04, m.fence, mx, 0.38, f.z1));
       g.add(box(0.04, 0.6, 0.05, m.fence, mx - 0.2, 0.38, f.z1));
       g.add(box(0.04, 0.6, 0.05, m.fence, mx + 0.2, 0.38, f.z1));
     }
@@ -318,12 +317,12 @@ export function buildCourtyard(m: Materials): GroupMap {
     }
     slats.castShadow = false; // P1-5：西棚格栅 22 根 0.05 薄条关投影，消条纹阴影闪烁
     g.add(slats);
-    // 纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板；东梁外移至 x=-3.715（贴 1F 西墙外皮 -3.675 不穿墙）
+    // 纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板
     g.add(box(0.08, 0.12, 3.3, m.trim, -5.12, 2.79, -1.25));
-    g.add(box(0.08, 0.12, 3.3, m.trim, -3.715, 2.79, -1.25));
-    // 外侧 3 根 0.10×0.10 白方柱 x=-4.95（坐于柱脚顶 y=0.08、止于格栅底 y=2.825，零共面重叠）
+    g.add(box(0.08, 0.12, 3.3, m.trim, -3.675, 2.79, -1.25));
+    // 外侧 3 根 0.10×0.10 白方柱 x=-4.95（v12：4 柱改 3 柱等跨 z -2.85/-1.25/+0.35）
     for (const z of [-2.85, -1.25, 0.35]) {
-      g.add(box(0.1, 2.745, 0.1, m.trim, -4.95, 1.4525, z));
+      g.add(box(0.1, 2.85, 0.1, m.trim, -4.95, 1.425, z));
       g.add(box(0.16, 0.08, 0.16, m.trim, -4.95, 0.04, z));
       // M5 柱顶简化斜撑：西向撑至封檐梁＋纵向撑至棚内侧（25°，顶端抵 y=2.85 棚面）
       const braceW = box(0.05, 0.4, 0.05, m.trim, -5.035, 2.67, z);
@@ -334,8 +333,8 @@ export function buildCourtyard(m: Materials): GroupMap {
       braceZ.rotation.x = leanSouth ? 0.44 : -0.44;
       g.add(braceZ);
     }
-    // 南端过渡柱（贴墙外皮 x -3.775~-3.675，顶止于东纵梁底 y=2.73，消 y=2.85 共面）
-    g.add(box(0.1, 2.73, 0.1, m.trim, -3.725, 1.365, 0.4));
+    // 南端过渡柱（柱中心西移 0.054H 贴外皮放 x -3.775~-3.675，勘误 B3 附带）
+    g.add(box(0.1, 2.85, 0.1, m.trim, -3.725, 1.425, 0.4));
 
     // 西棚玫瑰藤已删（主人~嫌丑）：原 3 根竖杆藤（x=-5.03，缠北／中／南柱）＋18 朵花已整段拿掉，棚柱与顶梁横藤保留。
     // 顶西梁横藤：贴梁西面（x=-5.18），y=2.79，z -2.85~+0.35（v14：延至 3.20），配 6 朵粉蔷薇
@@ -486,8 +485,7 @@ export function buildCourtyard(m: Materials): GroupMap {
     {
       for (const x of [-2.6, -1.0]) {
         for (const z of [-6.65, -5.95]) {
-          // 柱身坐于柱脚顶 y=0.08 至主梁底 y=1.95，消柱脚底面 y=0 共面
-          g.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
+          g.add(box(0.09, 1.95, 0.09, m.trim, x, 0.975, z));
           g.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
         }
       }

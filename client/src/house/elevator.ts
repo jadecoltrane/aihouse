@@ -34,14 +34,14 @@ export function buildElevator(m: Materials): GroupMap {
     G[f.name] = g;
     const h = f.y1 - f.y0;
     const isF3 = f.name === "elevator_f3";
-    // 四角主柱 0.07×0.07 立骨（坐于柱脚顶 0.05 至柱头底 capitalTop-0.04，与柱脚/柱头/顶框零共面重叠）
+    // 四角主柱 0.07×0.07 立骨＋柱脚 0.11×0.05×0.11（中心 rel 0.03，
+    // 坐落楼板面 0.00）＋柱头 0.10×0.04×0.10（顶贴顶框底/檐冠底）
     const capitalTop = isF3 ? 1.52 : h - 0.035;
-    const pillarH = capitalTop - 0.09;
     for (const [x, z] of [
       [el.x0, el.z0], [el.x1, el.z0], [el.x0, el.z1], [el.x1, el.z1],
     ] as const) {
-      g.add(box(0.07, pillarH, 0.07, m.elevatorTrim, x, 0.05 + pillarH / 2, z));
-      g.add(box(0.11, 0.05, 0.11, m.elevatorTrim, x, 0.025, z));
+      g.add(box(0.07, h, 0.07, m.elevatorTrim, x, h / 2, z));
+      g.add(box(0.11, 0.05, 0.11, m.elevatorTrim, x, 0.03, z));
       g.add(box(0.1, 0.04, 0.1, m.elevatorTrim, x, capitalTop - 0.02, z));
     }
     // 腰线 0.03（rel 0.35），避让厅门侧：1F/2F 南开只做北/西/东，
@@ -101,15 +101,12 @@ export function buildElevator(m: Materials): GroupMap {
         g.add(bar);
       }
     }
-    // 边框＋中缝＋分跨横档（横档净跨夹在竖挺之间，消除十字交叉前后共面）
+    // 边框＋中缝＋下横档＋门腰横档＋上横档
     for (const fx of [cx - doorW / 2, cx, cx + doorW / 2]) {
       g.add(box(0.03, doorH, 0.03, m.elevatorTrim, fx, doorH / 2, el.z1 + 0.01));
     }
-    const paneW = doorW / 2 - 0.03;
     for (const fy of [0.02, 0.35, doorH - 0.02]) {
-      for (const sgn of [-1, 1]) {
-        g.add(box(paneW, 0.03, 0.03, m.elevatorTrim, cx + sgn * (doorW / 4), fy, el.z1 + 0.01));
-      }
+      g.add(box(doorW, 0.03, 0.03, m.elevatorTrim, cx, fy, el.z1 + 0.01));
     }
   };
   // 1F/2F 南开（z=-1.35，净宽 0.70H）
@@ -138,11 +135,8 @@ export function buildElevator(m: Materials): GroupMap {
     for (const fz of [cz - doorW / 2, cz, cz + doorW / 2]) {
       g.add(box(0.03, doorH, 0.03, m.elevatorTrim, el.x1 + 0.01, doorH / 2, fz));
     }
-    const paneW3 = doorW / 2 - 0.03;
     for (const fy of [0.02, 0.35, doorH - 0.02]) {
-      for (const sgn of [-1, 1]) {
-        g.add(box(0.03, 0.03, paneW3, m.elevatorTrim, el.x1 + 0.01, fy, cz + sgn * (doorW / 4)));
-      }
+      g.add(box(0.03, 0.03, doorW, m.elevatorTrim, el.x1 + 0.01, fy, cz));
     }
     g.add(box(0.05, 0.08, 0.85, m.elevatorTrim, el.x1 + 0.01, 1.55, -1.975));
   }
@@ -165,8 +159,7 @@ export function buildElevator(m: Materials): GroupMap {
     const car = new THREE.Group();
     car.position.set(cx, 0, cz);
     for (const [x, z] of [[-0.37, -0.55], [0.37, -0.55], [-0.37, 0.55], [0.37, 0.55]] as const) {
-      // 轿厢立柱夹在底板顶 0.06 与顶框底 1.84 之间，消 y=0/1.90 精确共面
-      car.add(box(0.03, 1.78, 0.03, m.elevatorTrim, x, 0.95, z));
+      car.add(box(0.03, 1.9, 0.03, m.elevatorTrim, x, 0.95, z));
     }
     car.add(box(0.85, 0.06, 1.2, m.elevatorTrim, 0, 0.03, 0)); // 底板
     car.add(box(0.85, 0.06, 1.2, m.elevatorTrim, 0, 1.87, 0)); // 顶框
