@@ -1139,7 +1139,7 @@ export function dressDoorArch(
   const halfT = opts.wallHalfT ?? 0.075;
   const sign = facing === "s" ? 1 : -1;
   const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
-  placeOnWall(glass, cx, cy, cz, facing, halfT + 0.02); // 亮子玻璃外偏 halfT+0.02，贴齐门框不悬空
+  placeOnWall(glass, cx, cy, cz, facing, halfT + 0.025); // 亮子玻璃外偏 halfT+0.025，离墙外皮 0.025 防屏闪
   glass.renderOrder = 10;
   glass.userData.glassLayer = "outer";
   parent.add(glass);

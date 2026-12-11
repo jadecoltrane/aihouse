@@ -218,9 +218,9 @@ export function buildCourtyard(m: Materials): GroupMap {
       const zFront = 3.85;
       const yBot = 2.74;
       const ySide = 2.79;
-      const yPeakBody = 2.885;
+      const yPeakBody = 2.875;
       const yPeakRoof = 2.9; // 顶高严格锁死 y=2.90
-      // 1. 一体化奶油白微拱挑檐主体（平底 y=2.74，顶沿平缓二次曲线峰值 y=2.885，挤出 z 2.90~3.85）
+      // 1. 一体化奶油白微拱挑檐主体（平底 y=2.74，顶沿平缓二次曲线峰值 y=2.875，挤出 z 2.90~3.85）
       const bodyShape = new THREE.Shape();
       bodyShape.moveTo(-halfW, yBot);
       bodyShape.lineTo(halfW, yBot);
@@ -234,7 +234,7 @@ export function buildCourtyard(m: Materials): GroupMap {
       bodyMesh.receiveShadow = true;
       g.add(bodyMesh);
 
-      // 2. 顶部柔和粉白条纹微拱顶罩薄壳（贴于主体顶上方 0.015，最高点严格 y=2.90，绝不向下穿出底板）
+      // 2. 顶部柔和粉白条纹微拱顶罩薄壳（贴于主体顶上方 0.025，最高点严格 y=2.90，绝不向下穿出底板）
       const segs = 20;
       const roofHalfW = halfW + 0.015;
       const roofZ0 = zBack;
@@ -246,7 +246,7 @@ export function buildCourtyard(m: Materials): GroupMap {
         const u = i / segs;
         const s = u * 2 - 1; // -1 ~ +1
         const rx = porchCx + s * roofHalfW;
-        const ry = ySide + 0.012 + (yPeakRoof - (ySide + 0.012)) * (1 - s * s);
+        const ry = ySide + 0.025 + (yPeakRoof - (ySide + 0.025)) * (1 - s * s);
         pos.push(rx, ry, roofZ0, rx, ry, roofZ1);
         uvs.push(u, 0, u, 1);
         if (i < segs) {

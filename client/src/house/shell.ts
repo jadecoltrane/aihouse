@@ -1044,8 +1044,8 @@ export function buildShell(m: Materials): GroupMap {
       g.add(box(0.05, 0.04, cheekRun, m.windowTrim, x, 0.02, cheekCz, false));
       // 南端竖向封边立柱（贴 2F 北墙外皮 z=-2.975）
       g.add(box(0.05, rise, 0.045, m.windowTrim, x, rise / 2, zSouthFace, false));
-      // 中部竖向细格栅（强化三角玻璃封头可视封闭感）
-      g.add(box(0.032, rise * 0.5, 0.032, m.windowTrim, x, rise * 0.25, cheekCz, false));
+      // 中部竖向细格栅（强化三角玻璃封头可视封闭感；x 加宽至 0.04，离玻璃 0.02 防屏闪）
+      g.add(box(0.04, rise * 0.5, 0.032, m.windowTrim, x, rise * 0.25, cheekCz, false));
     }
     // 小圆珠：北沿＋东西顺坡边（花房语汇）
     const pts: [number, number, number][] = [];

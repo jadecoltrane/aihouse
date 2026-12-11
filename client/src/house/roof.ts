@@ -406,9 +406,9 @@ export function buildRoof(m: Materials): GroupMap {
     // 西低坡脊＋南北檐口白圆珠边：檐口圆珠严格对齐在 z=-2.90/+0.40 奶油白檐口压条线上（中心 y=5.60，嵌入线顶 5.555）
     beadsN.line(-3.675, 6.2, -1.25, 0.075, 6.2, -1.25);
     beadsN.line(-3.675, 5.58, -2.9, 0.075, 5.58, -2.9);
-    // P2-2：南檐圆珠止于花房西沿（x=-1.50），不再穿进花房北压条被吞掉；
-    // 花房北沿改由 beadsO 小圆珠收口（见 roof_orangerie）
-    beadsS.line(-3.675, 5.58, 0.4, -1.5, 5.58, 0.4);
+    // 白边恢复：南檐圆珠延至花房西沿 x=-1.35，接上 0.15 空档；不延回 0.075（会重被北压条吞掉）
+    // 花房北沿改由 beadsO 大圆珠收口（见 roof_orangerie）
+    beadsS.line(-3.675, 5.58, 0.4, -1.35, 5.58, 0.4);
     beadsN.build(m, north);
     beadsS.build(m, south);
     // 檐口压条（位置 y=5.51 / z=-2.90,+0.40 不动，西端延至 -3.700 封住西墙转角）
@@ -447,11 +447,11 @@ export function buildRoof(m: Materials): GroupMap {
     g.add(box(w + 0.06, 0.07, 0.07, m.trim, cx, 5.58, o.z0, false));
     g.add(box(0.07, 0.07, d, m.trim, o.x0, 5.58, cz, false));
     g.add(box(0.07, 0.07, d, m.trim, o.x1, 5.58, cz, false));
-    // 缩小版白圆珠挂落：西沿＋南沿＋北沿水平排布；P2-2：北沿补小圆珠收口，
-    // 顶替被花房北压条吞掉的西低坡南檐圆珠（南檐圆珠止于花房西沿 x=-1.50）
+    // 白圆珠挂落：西沿＋南沿小圆珠、北沿大圆珠水平排布；白边恢复：北沿改大圆珠（r=0.055，步距 0.3），
+    // 顶替被花房北压条吞掉的西低坡南檐圆珠（南檐圆珠止于花房西沿 x=-1.35）
     beadsO.line(o.x0, 5.62, o.z0, o.x0, 5.62, o.z1, 0.25, true);
     beadsO.line(o.x0, 5.62, o.z1, o.x1, 5.62, o.z1, 0.25, true);
-    beadsO.line(o.x0, 5.62, o.z0, o.x1, 5.62, o.z0, 0.25, true);
+    beadsO.line(o.x0, 5.62, o.z0, o.x1, 5.62, o.z0, 0.3);
     beadsO.build(m, g);
   }
 
