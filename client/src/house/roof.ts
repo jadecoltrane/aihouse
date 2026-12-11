@@ -128,6 +128,26 @@ export function buildRoof(m: Materials): GroupMap {
     // 西坡：脊 → 西檐 x=-0.05（出檐 +0.125，越过西膝墙外皮 x=0.075 封漏缝），
     // 南北延至 z=±3.00 与东坡对称并包住 3F 南北山墙外皮（z=±2.975）；老虎窗带只留檐口段＋五边形洞
     const wAng = Math.atan2(7.98 - 6.175, ridgeX - 0.075);
+    /** 细泛水压条（m.windowTrim）：沿 A→B 线段放一条奶油白压条；长轴贴合线段，厚向沿主西坡
+     *  外法向，沿法向抬 0.04（厚 0.02 → 底面离坡面 0.03＞0.025，不触发共面门）。 */
+    const flashingSeg = (a: [number, number, number], b: [number, number, number], w = 0.07) => {
+      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+      const dir = vb.clone().sub(va);
+      const len = dir.length();
+      const yAxis = dir.clone().normalize();
+      const zAxis = new THREE.Vector3(-Math.sin(wAng), Math.cos(wAng), 0); // 主西坡外法向
+      const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+      const z2 = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
+      const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, z2);
+      const t = 0.02, off = 0.04;
+      const mid = va.clone().add(vb).multiplyScalar(0.5).addScaledVector(z2, off);
+      const geo = new THREE.BoxGeometry(w, len, t);
+      geo.applyMatrix4(basis);
+      const mesh = new THREE.Mesh(geo, m.windowTrim);
+      mesh.position.copy(mid);
+      mesh.castShadow = false;
+      return mesh;
+    };
     const mkWest = (z0: number, z1: number, x0: number) => {
       const len = Math.hypot(ridgeX - x0, 7.98 - mainWestRoofY(x0));
       // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（坡长约 2.81m、宽 z1-z0），扇贝宽约 0.30m
@@ -182,10 +202,13 @@ export function buildRoof(m: Materials): GroupMap {
     }
     // x=0.40 处奶油白泛水板，封 y 6.50~6.60 缝（P0-7）
     west.add(box(0.05, 0.12, 1.35, m.trim, 0.4, 6.55, -1.975));
+    // 屋谷＋采光顶泛水：主西坡面上沿 x=0.075 的通长细压条，盖住主西坡与西低坡的屋谷缝
+    // （z -2.9~+0.4）及与 2F 采光顶东沿的交接缝（z +0.4~+3.0），收掉两片瓦面直角硬切
+    west.add(flashingSeg([0.075, mainWestRoofY(0.075), -2.9], [0.075, mainWestRoofY(0.075), 3.0]));
     // 屋脊白圆珠边＋东西檐口白圆珠边，各归其坡（P1-16）
     beadsE.line(ridgeX, ridgeY + 0.05, -2.9, ridgeX, ridgeY + 0.05, 2.9);
     beadsE.line(3.85, 6.02, -2.9, 3.85, 6.02, 2.9);
-    beadsW.line(-0.05, mainWestRoofY(-0.05) + 0.03, -2.9, -0.05, mainWestRoofY(-0.05) + 0.03, 2.9);
+    beadsW.line(-0.05, mainWestRoofY(-0.05) + 0.03, 0.4, -0.05, mainWestRoofY(-0.05) + 0.03, 2.9); // 屋谷段（z -2.9~+0.4）删：这段西檐圆珠悬在西低坡屋谷缝里；只留悬空外露的南段 z +0.4~+2.9
     // 西檐封檐板：沿新檐口 x=-0.05 的奶油白竖板，收在 z=±2.975（对齐山墙外皮，与外坡 ±3.00 错开 0.025 零共面）
     west.add(box(0.05, 0.16, 5.95, m.trim, -0.05, mainWestRoofY(-0.05) - 0.05, 0));
     beadsE.build(m, east);
@@ -265,6 +288,13 @@ export function buildRoof(m: Materials): GroupMap {
       return geo;
     };
     const pNGeo = dormerPanel(true);
+    // 北坡扇贝翻转：ExtrudeGeometry 的 UV v 沿形内 y（脊→檐），贴图圆弧凸向 v=0（脊侧），
+    // 与南坡反了 180°；把 v 取负镜像，圆弧改朝檐（下坡），与全屋一致。内衬用同一几何但
+    // 是纯色 m.roofInner、无贴图，翻 UV 对它无影响
+    {
+      const uvAttr = pNGeo.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, -uvAttr.getY(i));
+    }
     const pSGeo = dormerPanel(false);
     dormer.add(new THREE.Mesh(pNGeo, m.roof));
     dormer.add(new THREE.Mesh(pSGeo, m.roof));
@@ -279,10 +309,17 @@ export function buildRoof(m: Materials): GroupMap {
     // 人字顶脊与两斜檐补正常版白圆珠边（r=0.055，步距 0.3，看得见的白边；斜檐为两条斜线，不画水平线，P1-16）；
     // 2026-12-11：主人~说屋顶白边没加上——原先这里是缩小版（r=0.04）太不显眼，改正常尺寸；
     // 脊线随人字顶板东移 0.05（0.45→1.596），两斜檐仍贴山墙顶边（x=0.4）
-    beadsD.line(0.45, 7.68, -1.975, 1.596, 7.68, -1.975, 0.3);
-    beadsD.line(0.4, 7.2, -2.65, 0.4, 7.65, -1.975, 0.3);
-    beadsD.line(0.4, 7.65, -1.975, 0.4, 7.2, -1.3, 0.3);
+    // 2026-12-11 屋顶返修 P0：三条圆珠线都提前收尾，绝不插进主坡瓦面——脊线东端收至 x=1.45
+    // （原 1.596 已埋进主坡面下，x＞1.576 处圆珠底低于主坡面）；两斜檐下端各收 0.2
+    // （北 z -2.65→-2.45、南 z -1.3→-1.5），不顶到檐角、不叠主坡
+    beadsD.line(0.45, 7.68, -1.975, 1.45, 7.68, -1.975, 0.3);
+    beadsD.line(0.4, 7.333, -2.45, 0.4, 7.65, -1.975, 0.3);
+    beadsD.line(0.4, 7.65, -1.975, 0.4, 7.333, -1.5, 0.3);
     beadsD.build(m, dormer);
+    // 五边形交界泛水：老虎窗斜坡与主屋顶西坡的五边形交界斜线上补细奶油白压条，
+    // 盖住瓦片锯齿硬切（北/南各一条，沿面板东沿与主坡的交线）
+    dormer.add(flashingSeg([1.097, 7.2, -2.65], [1.546, 7.65, -1.975]));
+    dormer.add(flashingSeg([1.097, 7.2, -1.3], [1.546, 7.65, -1.975]));
     // 侧壁：五边形（顶边贴主西坡交线，檐 x=1.097、脊 x=1.546），不捅进 3F（P0-6④）
     const cheekShape = () => {
       const s = new THREE.Shape();
@@ -336,7 +373,7 @@ export function buildRoof(m: Materials): GroupMap {
     const wlInNX0 = -3.475, wlInNX1 = 0.025; // 北坡内衬再内收 0.025，与南坡内衬脊端零共面
     const nEaveY = westLowRoofY(-3.025);
     const nLen = Math.hypot(1.775, ridgeY - nEaveY);
-    north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2, roofMat(m, wlX1 - wlX0, nLen + 0.08)));
+    north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2, roofMat(m, wlX1 - wlX0, nLen + 0.08, true))); // 北坡翻转：圆弧改朝下顺坡流水（原先倒贴 180° 朝上顶屋脊）
     north.add(slopeZ(m, wlInNX1 - wlInNX0, nLen, -ang, (wlInNX0 + wlInNX1) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 北檐封檐板
     north.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, nEaveY - 0.05, -3.025));

@@ -63,9 +63,11 @@ export function roofTexture(rx = 3, ry = 3) {
  *  不再共用一张 repeat (3,3) 贴图。u/v 为坡面顶面的两边长（BoxGeometry 顶面 u 沿局部 x、v 沿局部 z）。
  *  贴图格：256px 画 5 行×4 列扇贝，格宽 64px；u 方向 4 格 = 1.2m → repeat.u = u/1.2；
  *  v 方向 5 行 = 1.2m → repeat.v = v/1.2（长宽比与原贴图一致）。
+ *  flipV：面朝北（-z）的坡面把 repeat.y 取负——贴图圆弧凸向 v=0（局部 +z 朝南），
+ *  北坡不翻会整片倒贴 180°（圆弧朝上顶屋脊）；取负后圆弧改朝下顺坡流水。
  *  克隆件记入 m.roofClones（贴图记入 m.textures），由 index.ts dispose 统一释放。 */
-export function roofMat(m: Materials, faceU: number, faceV: number): THREE.MeshStandardMaterial {
-  const tex = roofTexture(Math.max(0.05, faceU / 1.2), Math.max(0.05, faceV / 1.2));
+export function roofMat(m: Materials, faceU: number, faceV: number, flipV = false): THREE.MeshStandardMaterial {
+  const tex = roofTexture(Math.max(0.05, faceU / 1.2), Math.max(0.05, faceV / 1.2) * (flipV ? -1 : 1));
   tex.anisotropy = 8;
   m.textures.push(tex);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
