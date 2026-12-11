@@ -829,20 +829,21 @@ export function buildShell(m: Materials): GroupMap {
       gGlass.add(box(0.03, H - 0.45, 0.03, m.windowTrim, 0, 0.45 + (H - 0.45) / 2, -4.95 + i * 0.45));
     }
     // 茶室改造：西北转角 0.14×0.14 奶油白方柱（x=0, z=-5.15），底座／柱头各 0.20×0.20×0.12，护墙裙与腰线均埋进柱身
-    // （归 glass 组，随玻璃显隐，不在日常视图里留孤柱）
-    gGlass.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, 0.06, -5.15, false));
-    gGlass.add(box(0.14, H - 0.24, 0.14, m.windowTrim, 0, 0.12 + (H - 0.24) / 2, -5.15, false));
-    gGlass.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, H - 0.06, -5.15, false));
-    // 茶室改造：门顶通长腰线（y=DOOR_H+0.025，与门楣横梁齐平），0.05 高×0.10 深，两端各埋 0.05 进角柱／门柱／东墙
-    gGlass.add(box(1.28, 0.05, 0.1, m.windowTrim, 0.66, DOOR_H + 0.025, -5.15, false));
-    gGlass.add(box(1.35, 0.05, 0.1, m.windowTrim, 2.975, DOOR_H + 0.025, -5.15, false));
-    gGlass.add(box(0.1, 0.05, 2.23, m.windowTrim, 0, DOOR_H + 0.025, -4.015, false));
-    // 茶室改造：每格玻璃上方法式小圆拱券框（archRingMesh，框宽 0.04、深 0.04，底坐腰线顶 y=1.90、顶齐 y=2.52，
+    // （归 wainscot 组常驻，日常／敞开／show 视图都显示，护墙裙转角不再留缺口）
+    gWain.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, 0.06, -5.15, false));
+    gWain.add(box(0.14, H - 0.24, 0.14, m.windowTrim, 0, 0.12 + (H - 0.24) / 2, -5.15, false));
+    gWain.add(box(0.2, 0.12, 0.2, m.windowTrim, 0, H - 0.06, -5.15, false));
+    // 茶室改造：门顶通长腰线（y=DOOR_H=1.85，中心严格落门顶），0.05 高×0.14 深，两端各埋 0.05 进角柱／门柱／东墙
+    // 防闪：北段深 0.14（前脸 z=-5.22），与壁灯光晕面 z=-5.187 拉开 0.033（深 0.10 时前脸 -5.20 只隔 0.013，腰线下移后与光晕重叠面超限）
+    gGlass.add(box(1.28, 0.05, 0.14, m.windowTrim, 0.66, DOOR_H, -5.15, false));
+    gGlass.add(box(1.35, 0.05, 0.14, m.windowTrim, 2.975, DOOR_H, -5.15, false));
+    gGlass.add(box(0.1, 0.05, 2.23, m.windowTrim, 0, DOOR_H, -4.015, false));
+    // 茶室改造：每格玻璃上方法式小圆拱券框（archRingMesh，框宽 0.04、深 0.04，底坐腰线顶 y=1.875、顶齐 y=2.495，
     // 框边离立挺面 0.032，框体骑跨玻璃面 out=-0.03，北墙 4 格＋西墙 4 格；两端 0.20/0.25 窄边不设拱）
     const bayArch = (w: number, cx: number, cz: number, facing: "n" | "w") => {
       const ring = archRingMesh(w, -0.31, 0.31, w - 0.08, -0.27, 0.27, 0.04, m.windowTrim);
-      if (facing === "n") placeOnWall(ring, cx, 2.21, cz, "n", -0.03);
-      else placeOnWall(ring, 0, 2.21, cz, "w", -0.03);
+      if (facing === "n") placeOnWall(ring, cx, DOOR_H + 0.335, cz, "n", -0.03);
+      else placeOnWall(ring, 0, DOOR_H + 0.335, cz, "w", -0.03);
       gGlass.add(ring);
     };
     bayArch(0.28, 0.26, -5.15, "n");
