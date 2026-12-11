@@ -73,6 +73,18 @@ export function roofMat(m: Materials, faceU: number, faceV: number): THREE.MeshS
   return mat;
 }
 
+/** 门廊半圆顶棚粉白条纹贴图：7 道柔和粉白竖条纹，与雨棚条纹呼应。 */
+export function porchStripeTexture() {
+  return canvasTexture(256, (g, s) => {
+    const stripes = 7;
+    const sw = s / stripes;
+    for (let i = 0; i < stripes; i++) {
+      g.fillStyle = i % 2 === 0 ? "#f2a9be" : "#fffdf8";
+      g.fillRect(i * sw, 0, sw + 1, s);
+    }
+  }, 1, 1);
+}
+
 /** 壁灯暖光晕：径向渐变（中心暖金→边缘透明），贴在灯后墙面，renderOrder 9。 */
 export function haloTexture() {
   return canvasTexture(256, (g, s) => {
@@ -158,6 +170,8 @@ export interface Materials {
   windowTrim: THREE.MeshStandardMaterial;
   /** v17：草莓粉布艺遮阳篷与甜品招牌底色。 */
   awningPink: THREE.MeshStandardMaterial;
+  /** 门廊半圆顶棚：柔和粉白条纹（与雨棚呼应），保留暖黄小串灯。 */
+  porchCanopy: THREE.MeshStandardMaterial;
   /** v17：1F/2F 室内侧束起小窗帘（浅奶油白／淡粉）。 */
   curtainCream: THREE.MeshStandardMaterial;
   curtainPink: THREE.MeshStandardMaterial;
@@ -195,9 +209,7 @@ export interface Materials {
   stoneCap: THREE.MeshStandardMaterial;
   stoneDark: THREE.MeshStandardMaterial;
   paveWarm: THREE.MeshStandardMaterial;
-  pavePink: THREE.MeshStandardMaterial;
   paveEdge: THREE.MeshStandardMaterial;
-  water: THREE.MeshStandardMaterial;
   fence: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
@@ -210,7 +222,8 @@ export interface Materials {
 export function createMaterials(maxAniso = 8): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
-  const textures = [wallTexture(), roofTexture(), floorTexture(), skylineTexture(), terraceTile, haloTex];
+  const porchStripeTex = porchStripeTexture();
+  const textures = [wallTexture(), roofTexture(), floorTexture(), skylineTexture(), terraceTile, haloTex, porchStripeTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -254,8 +267,9 @@ export function createMaterials(maxAniso = 8): Materials {
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
     awningPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.awningPink, roughness: 0.78 }),
-    curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92 }),
-    curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92 }),
+    porchCanopy: new THREE.MeshStandardMaterial({ map: porchStripeTex, roughness: 0.78 }),
+    curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+    curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
     brassMatte: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.62 }),
     elevatorTrim: new THREE.MeshStandardMaterial({
@@ -283,9 +297,7 @@ export function createMaterials(maxAniso = 8): Materials {
     stoneCap: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneCap, roughness: 0.85 }),
     stoneDark: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneDark, roughness: 0.9 }),
     paveWarm: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveWarm, roughness: 0.95 }),
-    pavePink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.pavePink, roughness: 0.95 }),
     paveEdge: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveEdge, roughness: 0.95 }),
-    water: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fountainWater, roughness: 0.15, metalness: 0.1 }),
     fence: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fenceWhite, roughness: 0.8 }),
     lampWarm: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
@@ -504,7 +516,7 @@ export function gableWall(
 /** 拱形轮廓（中心为原点，宽 w、高 h，顶部圆弧半径 r = w/2，圆心 y = h/2 - r）。
  *  当 h < r（扁拱亮子，如主门 1.05×0.42、茶室北门 1.0×0.42）时按底边 y = -h/2 截断为弓形，
  *  避免半圆越过底边导致轮廓自交、Earcut 错连出斜块。 */
-function archShape(w: number, h: number): THREE.Shape {
+export function archShape(w: number, h: number): THREE.Shape {
   const r = w / 2;
   const arcCy = h / 2 - r;
   const yBot = -h / 2;
@@ -573,7 +585,7 @@ function archFrameMesh(
 
 /** 把朝 +z 的拱件摆到墙面上：cx/cy/cz 为墙中线处洞口中心，
  *  out 为沿外法线自墙中线的偏移（墙厚 0.15，外皮在 ±0.075）。 */
-function placeOnWall(
+export function placeOnWall(
   mesh: THREE.Mesh, cx: number, cy: number, cz: number,
   facing: "n" | "s" | "e" | "w", out: number,
 ) {
@@ -591,7 +603,7 @@ function placeOnWall(
 }
 
 /** 拱形空心环（精确指定内外 yBot/yTop，零坐标偏移；防闪：洞边内收脱离墙洞）。 */
-function archRingMesh(
+export function archRingMesh(
   outerW: number, outerYBot: number, outerYTop: number,
   innerW: number, innerYBot: number, innerYTop: number,
   depth: number, mat: THREE.Material,
@@ -618,35 +630,6 @@ function archRingMesh(
 
   const mesh = new THREE.Mesh(
     new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 16 }), mat,
-  );
-  mesh.castShadow = false;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** 矩形空心环（精确指定内外 yBot/yTop，零坐标偏移；防闪：洞边内收脱离墙洞）。 */
-function rectRingMesh(
-  outerW: number, outerYBot: number, outerYTop: number,
-  innerW: number, innerYBot: number, innerYTop: number,
-  depth: number, mat: THREE.Material,
-): THREE.Mesh {
-  const outer = new THREE.Shape();
-  outer.moveTo(-outerW / 2, outerYBot);
-  outer.lineTo(outerW / 2, outerYBot);
-  outer.lineTo(outerW / 2, outerYTop);
-  outer.lineTo(-outerW / 2, outerYTop);
-  outer.closePath();
-
-  const hole = new THREE.Path();
-  hole.moveTo(-innerW / 2, innerYBot);
-  hole.lineTo(-innerW / 2, innerYTop);
-  hole.lineTo(innerW / 2, innerYTop);
-  hole.lineTo(innerW / 2, innerYBot);
-  hole.closePath();
-  outer.holes.push(hole);
-
-  const mesh = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false }), mat,
   );
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -697,8 +680,9 @@ function addWindowSill(
 }
 
 /**
- * v17 室内侧束起小窗帘：挂于 1F/2F 主要窗户室内侧（out -0.125~-0.100，距墙内皮 -0.075 严格留 0.025 零共面），
- * 左右两侧向窗框边缘优美束起，窗洞中央 80%+ 视野完全敞开不挡室内小人，束腰处配立体粉蝴蝶结小圆扣。
+ * 室内侧束起轻薄纱帘：挂于 1F/2F 主要窗户室内侧（out -0.125~-0.100，距墙内皮 -0.075 严格留 0.025 零共面），
+ * 轻薄半透明鲜奶油白／极浅樱花粉纱（opacity 0.55），收窄贴紧窗框左右边缘、腰部束起，
+ * 窗洞中央至少留 74% 开阔视野不挡室内小人，束腰处配立体粉蝴蝶结小圆扣。
  */
 function addTieBackCurtains(
   parent: THREE.Group, mat: Materials,
@@ -717,9 +701,10 @@ function addTieBackCurtains(
   const yBot = -h / 2 + 0.04;
   const yWaist = -h / 2 + h * 0.36;
   const xOuter = w / 2 + 0.055;
-  const xTopIn = w / 2 - Math.min(0.22, w * 0.24);
-  const xWaistIn = w / 2 - Math.min(0.08, w * 0.08);
-  const xBotIn = w / 2 - Math.min(0.15, w * 0.16);
+  // 轻薄纱帘收窄贴框：顶部内收 13%、腰部 6%、底部 10%，窗中至少留 74% 开阔视野
+  const xTopIn = w / 2 - Math.min(0.13, w * 0.13);
+  const xWaistIn = w / 2 - Math.min(0.06, w * 0.06);
+  const xBotIn = w / 2 - Math.min(0.10, w * 0.10);
 
   for (const s of [-1, 1] as const) {
     const shape = new THREE.Shape();
@@ -734,6 +719,7 @@ function addTieBackCurtains(
       curtainMat,
     );
     mesh.position.z = -0.125; // out -0.125 ~ -0.100，离墙内皮 -0.075 精确 0.025
+    mesh.renderOrder = 11; // 轻薄纱帘与内玻璃同层渲染，半透明不挡视线
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     local.add(mesh);
@@ -820,18 +806,19 @@ export function addStripedAwning(
 }
 
 /**
- * v17 正面 2F 奶油白花边圆形甜品招牌：
+ * v17 正面 2F 奶油白花边圆形甜品招牌（scale 整体缩放 x/y，默认 1；拱窗体系用 0.75 缩小约 25%）：
  * 居中装饰于门廊拱顶正上方实心外墙（x=0.55，y=4.42），多层立体结构：
  * 16 瓣鲜奶油白花边外圈＋草莓粉圆底盘＋浅金细圆环＋立体小纸杯蛋糕浮雕＋上下粉白玫瑰薄荷叶花簇；
  * 整体背离墙外皮 0.030、各层面步进 ≥0.025，全件零共面、关投影。
  */
 export function addDessertSignboard(
   parent: THREE.Group, mat: Materials,
-  cx: number, cy: number, cz: number,
+  cx: number, cy: number, cz: number, scale = 1,
 ) {
   const local = new THREE.Group();
   local.name = "dessert_signboard";
   local.position.set(cx, cy, cz);
+  local.scale.set(scale, scale, 1); // 整体缩小：x/y 按 scale 缩放，z 层叠不动，零共面
 
   // 1. 两枚浅金隐形连接柱（wall outer 0.075 → signboard back 0.105）
   for (const dx of [-0.2, 0.2]) {
@@ -974,12 +961,12 @@ export function dressLantern(
 }
 
 /**
- * v17 法式大拱窗（1F 统一＋3F 北山墙）：
+ * 童话甜品店拱窗（1F 观景大拱窗＋2F 秀气小拱窗＋3F 北山墙）：
  * - 极透微蓝清玻璃内凹于墙体（out=-0.030）；
  * - 鲜奶油白 #FFFDF8 内凹窗框（out -0.055~+0.035）＋外窗套（out +0.075~+0.118）；
- * - 1F 拱窗去掉顶部单横杠，改为精致纤细的「法式双开窗扇内框」（细阶梯内框＋纤细中缝竖挺＋迷你浅金执手），中心视野干净通透；
- * - 3F 北山墙阁楼拱窗（mullionStyle="cross"）加回精致奶油白细十字窗格；
- * - 1F 主窗支持室内侧束起小窗帘与顶部粉白条纹波浪遮阳篷；底部配外凸鲜奶油白窗台板。
+ * - 拱顶装饰只在顶部半圆弧内保留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透、无全高中缝竖挺、无执手；
+ * - 3F 北山墙阁楼拱窗（mullionStyle="cross"）保持精致奶油白细十字窗格；
+ * - 主窗支持室内侧束起轻薄纱帘与顶部粉白条纹波浪遮阳篷；底部配外凸鲜奶油白窗台板。
  */
 export function dressWindow(
   parent: THREE.Group, mat: Materials,
@@ -988,7 +975,7 @@ export function dressWindow(
     w: number; h: number; facing: "n" | "s" | "e" | "w";
     type?: "A" | "B" | "C";
     renderOrder?: number;
-    mullionStyle?: "frenchDouble" | "cross";
+    mullionStyle?: "archTop" | "cross";
     curtain?: "cream" | "pink" | false;
     awningTopY?: number;
   },
@@ -996,7 +983,7 @@ export function dressWindow(
   const { cx, cy, cz, w, h, facing } = opts;
   const alongX = facing === "n" || facing === "s";
   const sign = facing === "s" || facing === "e" ? 1 : -1;
-  const style = opts.mullionStyle ?? "frenchDouble";
+  const style = opts.mullionStyle ?? "archTop";
 
   // 1. 内凹极透微蓝拱形清玻璃（out=-0.030，单面 ShapeGeometry，renderOrder 10）
   const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
@@ -1025,7 +1012,8 @@ export function dressWindow(
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
 
-  // 4. 内框样式：1F 用纤细法式双开窗扇内框（去单横杠）；3F 阁楼北拱窗加回奶油白细十字窗格
+  // 4. 拱顶装饰样式：archTop 只在顶部半圆弧内留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透；
+  // 3F 阁楼北拱窗（cross）保持细十字窗格（含下段竖格）。
   if (style === "cross") {
     const r = w / 2;
     const springY = h / 2 - r;
@@ -1056,29 +1044,25 @@ export function dressWindow(
       ));
     }
   } else {
-    // 法式双开窗扇内框：阶梯细内框（out -0.005~+0.013，距玻璃 0.025、距外框前 0.022）＋单根纤细中缝竖挺＋迷你浅金执手
-    const innerLeaf = archRingMesh(
-      w - 0.056, -h / 2 + 0.028, h / 2 - 0.028,
-      w - 0.104, -h / 2 + 0.052, h / 2 - 0.052,
-      0.018, mat.windowTrim,
-    );
-    placeOnWall(innerLeaf, cx, cy, cz, facing, -0.005);
-    parent.add(innerLeaf);
-    const stileH = h - 0.106;
-    const stileOut = 0.004; // out -0.005~+0.013
+    // archTop：仅在顶部半圆弧内保留极细十字线——拱底横档（弹簧线）＋拱内竖档；
+    // 无阶梯内框、无全高中缝竖挺、无执手，下半部分整洁通透。
+    const r = w / 2;
+    const springY = h / 2 - r;
+    const barThick = 0.022;
+    const outA = 0.005; // out -0.005~+0.015，距玻璃 -0.030 留 0.025，距 sash 前 +0.035 留 0.020
     parent.add(box(
-      alongX ? 0.022 : 0.018, stileH, alongX ? 0.018 : 0.022,
-      mat.windowTrim,
-      cx + (alongX ? 0 : sign * stileOut), cy, cz + (alongX ? sign * stileOut : 0),
-      false,
+      alongX ? w - 0.064 : 0.02, barThick, alongX ? 0.02 : w - 0.064,
+      mat.windowTrim, cx + (alongX ? 0 : sign * outA), cy + springY, cz + (alongX ? sign * outA : 0), false,
     ));
-    // 迷你法式浅金双开执手（居中外移 out=+0.029，前后距中缝竖挺 ≥0.022 零共面，哑光并入顶点色桶）
-    parent.add(box(
-      alongX ? 0.012 : 0.012, 0.06, alongX ? 0.012 : 0.012,
-      mat.brassMatte,
-      cx + (alongX ? 0 : sign * 0.029), cy - 0.04, cz + (alongX ? sign * 0.029 : 0),
-      false,
-    ));
+    const topH = (h / 2 - 0.046) - (springY + barThick / 2);
+    if (topH > 0.02) {
+      parent.add(box(
+        alongX ? barThick : 0.02, topH, alongX ? 0.02 : barThick,
+        mat.windowTrim,
+        cx + (alongX ? 0 : sign * outA), cy + springY + barThick / 2 + topH / 2, cz + (alongX ? sign * outA : 0),
+        false,
+      ));
+    }
   }
 
   // 5. 室内侧向两侧束起的浅奶油白／淡粉小窗帘
@@ -1093,96 +1077,6 @@ export function dressWindow(
   if (opts.awningTopY !== undefined) {
     addStripedAwning(parent, mat, cx, opts.awningTopY, cz, w, facing);
   }
-}
-
-/**
- * v17 法式平顶方窗 / 落地阳台窗（2F 全层统一圆润比例）：
- * - 极透微蓝清玻璃内凹于墙体（out=-0.030）；
- * - 鲜奶油白 #FFFDF8 内凹外窗框＋外窗套＋法式横过梁；
- * - 去掉顶部突兀单横杠，改为精致纤细的「法式双开窗扇内框」（阶梯内框＋纤细中缝竖挺＋迷你浅金执手）；
- * - 室内侧加向两侧束起的浅奶油白／淡粉小窗帘；标准窗配外凸鲜奶油白窗台板。
- */
-export function dressFlatWindow(
-  parent: THREE.Group, mat: Materials,
-  opts: {
-    cx: number; cy: number; cz: number;
-    w: number; h: number; facing: "n" | "s" | "e" | "w";
-    sill?: boolean;
-    curtain?: "cream" | "pink" | false;
-  },
-) {
-  const { cx, cy, cz, w, h, facing } = opts;
-  const alongX = facing === "n" || facing === "s";
-  const sign = facing === "s" || facing === "e" ? 1 : -1;
-  const hasSill = opts.sill !== false;
-
-  // 1. 内凹极透微蓝矩形清玻璃（out=-0.030，单面 PlaneGeometry，renderOrder 10）
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat.glass);
-  placeOnWall(glass, cx, cy, cz, facing, -0.03);
-  glass.renderOrder = 10;
-  glass.userData.glassLayer = "outer";
-  glass.castShadow = false;
-  glass.receiveShadow = false;
-  parent.add(glass);
-
-  // 2. 内凹鲜奶油白外窗框（out -0.055~+0.035，距内外墙皮 ≥0.020）
-  const sash = rectRingMesh(
-    w + 0.03, -h / 2 - 0.015, h / 2 + 0.015,
-    w - 0.06, -h / 2 + 0.03, h / 2 - 0.03,
-    0.09, mat.windowTrim,
-  );
-  placeOnWall(sash, cx, cy, cz, facing, -0.055);
-  parent.add(sash);
-
-  // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.118，洞边内收 0.022 零共面）
-  const yBot = hasSill ? -h / 2 + 0.02 : -h / 2;
-  const casing = rectRingMesh(
-    w + 0.12, yBot, h / 2 + 0.065,
-    w - 0.044, yBot + 0.026, h / 2 - 0.022,
-    0.043, mat.windowTrim,
-  );
-  placeOnWall(casing, cx, cy, cz, facing, 0.075);
-  parent.add(casing);
-
-  // 4. 鲜奶油白法式横过梁（贴窗套顶 +0.065 起，前出至 +0.165，厚 0.068，宽 w+0.16）
-  const cornice = box(
-    alongX ? w + 0.16 : 0.09, 0.068, alongX ? 0.09 : w + 0.16,
-    mat.windowTrim,
-    cx + (alongX ? 0 : sign * 0.12), cy + h / 2 + 0.099, cz + (alongX ? sign * 0.12 : 0),
-    false,
-  );
-  parent.add(cornice);
-
-  // 5. 精致纤细法式双开窗扇内框（去顶部单横杠，中心视野通透）：阶梯内框＋纤细中缝竖挺＋迷你浅金执手
-  const innerLeaf = rectRingMesh(
-    w - 0.056, -h / 2 + 0.028, h / 2 - 0.028,
-    w - 0.104, -h / 2 + 0.052, h / 2 - 0.052,
-    0.018, mat.windowTrim,
-  );
-  placeOnWall(innerLeaf, cx, cy, cz, facing, -0.005);
-  parent.add(innerLeaf);
-  const stileH = h - 0.106;
-  const stileOut = 0.004;
-  parent.add(box(
-    alongX ? 0.022 : 0.018, stileH, alongX ? 0.018 : 0.022,
-    mat.windowTrim,
-    cx + (alongX ? 0 : sign * stileOut), cy, cz + (alongX ? sign * stileOut : 0),
-    false,
-  ));
-  parent.add(box(
-    alongX ? 0.012 : 0.012, 0.06, alongX ? 0.012 : 0.012,
-    mat.brassMatte,
-    cx + (alongX ? 0 : sign * 0.029), cy - 0.02, cz + (alongX ? sign * 0.029 : 0),
-    false,
-  ));
-
-  // 6. 室内侧向两侧束起的浅奶油白／淡粉小窗帘
-  if (opts.curtain) {
-    addTieBackCurtains(parent, mat, cx, cy, cz, w, h, facing, opts.curtain);
-  }
-
-  // 7. 外凸鲜奶油白窗台板（落地阳台窗除外）
-  if (hasSill) addWindowSill(parent, mat, cx, cy, cz, w, h, facing);
 }
 
 /** v17 唯一圆窗 C（3F 正面尖顶）：内凹极透清玻璃＋鲜奶油白双层圆窗套＋精致细十字窗格。 */

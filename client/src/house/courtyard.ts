@@ -57,25 +57,90 @@ export function buildCourtyard(m: Materials): GroupMap {
     tray.receiveShadow = true;
     g.add(tray);
 
-    // 全院平地铺装三色分区（y=0.00 上方按 Z_EPS 错开，禁冷灰）
+    // 前院地面重构（白模）：草坪做底，硬地只做功能区（主道＋弧形步道＋右侧平台）
+    // 前院＋右侧窄边道整体底面为平整连续草坪；房子、门廊台阶、弧形露台直接落草坪上；
+    // 取消绕墙细绿带与 z=3.95 路缘石分界，前院与南侧绿地连成一片。
+    // P2-1：铺装分层步进，草坪顶 0.025／硬地顶 0.05／路缘石顶 0.08
     const pave = (x0: number, x1: number, z0: number, z1: number, mat: THREE.Material, y: number) => {
       const p = box(x1 - x0, 0.02, z1 - z0, mat, (x0 + x1) / 2, y, (z0 + z1) / 2);
       p.castShadow = false;
       g.add(p);
     };
-    pave(-6.45, 5.35, 3.95, 7.15, m.paveWarm, Z_EPS); // 前院暖米白硬质铺装（中心 0.015、顶 0.025）
-    pave(2.18, 5.2, 4.0, 7.0, m.pavePink, 0.04); // 东南用餐区藕粉菱形拼花（地面，中心 0.04、顶 0.05）
+    pave(-6.45, 5.35, 3.95, 7.15, m.lawn, Z_EPS); // 前院整块连续草坪（取代原米白硬地＋东南藕粉用餐区）
     // 柔和法式草坪（v11 庭院底图）：围栏内除铺装/基座/廊面外全覆草坪，不露核桃木底板
     pave(-6.45, 5.35, -6.85, -5.3, m.lawn, Z_EPS); // 北侧草坪带（南延至基座北沿 -5.30）
     pave(-6.45, -3.6, -5.3, 3.95, m.lawn, Z_EPS); // 西草坪带
-    pave(3.6, 5.35, -5.3, 3.95, m.lawn, Z_EPS); // 东草坪带
+    pave(3.6, 5.35, -5.3, 3.95, m.lawn, Z_EPS); // 东草坪带＝右侧窄边道（与前院草坪连成一片）
     pave(-3.6, 0, -5.3, -2.9, m.lawn, Z_EPS); // 西北后院草坪 8.64㎡（v13：替换原东北草坪，随茶室东移对调）
     pave(-3.6, -1.2, 0.5, 2.9, m.lawn, Z_EPS); // 西南花房弧外草坪
-    pave(-3.6, 3.6, 2.9, 3.95, m.lawn, Z_EPS); // 主楼南侧绿地
-    // 米白路缘石 0.05H 窄条 z 3.95~4.00，分两段（主门段断开）
-    // P2-1：铺装分层步进 0.015→0.025（顶 0.025/0.05/0.075）
-    pave(-6.45, -0.05, 3.95, 4.0, m.paveEdge, 0.065);
-    pave(1.15, 5.35, 3.95, 4.0, m.paveEdge, 0.065);
+    pave(-3.6, 3.6, 2.9, 3.95, m.lawn, Z_EPS); // 主楼南侧绿地（与前院草坪连成一片）
+    // （删 z=3.95 两段米白路缘石：前院已是连续草坪，不再需要分界）
+
+    // 入户主道：笔直硬质，宽 1.6 与正门台阶同宽（x -0.25~1.35），院门 (0.55,7.15) → 主门南台阶脚 (0.55,4.51)
+    pave(-0.25, 1.35, 4.51, 7.15, m.paveWarm, 0.04); // 主道（中心 0.04、顶 0.05）
+    // 主道两侧浅色路缘石收边（0.08 宽、底 0.03、顶 0.08）；弧形步道汇入处（西 z 5.05~5.55）与
+    // 平台连接通道处（东 z 5.3~5.8）各断开一段
+    g.add(box(0.08, 0.05, 0.54, m.paveEdge, -0.29, 0.055, 4.78)); // 西路缘石北段 z 4.51~5.05
+    g.add(box(0.08, 0.05, 1.6, m.paveEdge, -0.29, 0.055, 6.35)); // 西路缘石南段 z 5.55~7.15
+    g.add(box(0.08, 0.05, 0.79, m.paveEdge, 1.39, 0.055, 4.905)); // 东路缘石北段 z 4.51~5.3
+    g.add(box(0.08, 0.05, 1.35, m.paveEdge, 1.39, 0.055, 6.475)); // 东路缘石南段 z 5.8~7.15
+
+    // 弧形窄步道：自西侧廊南端台阶落脚处 (-4.585,1.02) 起，二次贝塞尔弧线汇入主道西缘 (-0.25,5.3)，
+    // 控制点 (-4.585,5.3)，宽 0.5，硬质铺装（底 0.03、顶 0.05），与主道＋露台台阶形成通行闭环
+    {
+      const P0 = { x: -4.585, z: 1.02 }, P1 = { x: -4.585, z: 5.3 }, P2 = { x: -0.25, z: 5.3 };
+      const W = 0.5, N = 24;
+      const left: [number, number][] = [];
+      const right: [number, number][] = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, mt = 1 - t;
+        const x = mt * mt * P0.x + 2 * mt * t * P1.x + t * t * P2.x;
+        const z = mt * mt * P0.z + 2 * mt * t * P1.z + t * t * P2.z;
+        const dx = 2 * mt * (P1.x - P0.x) + 2 * t * (P2.x - P1.x);
+        const dz = 2 * mt * (P1.z - P0.z) + 2 * t * (P2.z - P1.z);
+        const len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len, nz = dx / len;
+        left.push([x + (nx * W) / 2, z + (nz * W) / 2]);
+        right.push([x - (nx * W) / 2, z - (nz * W) / 2]);
+      }
+      // Shape 坐标 (x, -z)，rotation.x=-PI/2 后落回世界；挤出 0.02，底 y=0.03、顶 0.05
+      const s = new THREE.Shape();
+      s.moveTo(left[0]![0], -left[0]![1]);
+      for (const [x, z] of left.slice(1)) s.lineTo(x, -z);
+      for (let i = right.length - 1; i >= 0; i--) s.lineTo(right[i]![0], -right[i]![1]);
+      s.closePath();
+      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false });
+      const mesh = new THREE.Mesh(geo, m.paveWarm);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.03;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+
+    // 右侧硬质活动平台：圆角矩形 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3），
+    // 四周草坪边距 0.75~0.85（右围栏 0.85／前围栏 0.75／主道 0.85／北缘 0.75），硬质铺装（底 0.03、顶 0.05）
+    {
+      const x0 = 2.2, x1 = 4.5, z0 = 4.7, z1 = 6.4, r = 0.3;
+      const y0 = -z1, y1 = -z0; // Shape y=-z
+      const s = new THREE.Shape();
+      s.moveTo(x0 + r, y0);
+      s.lineTo(x1 - r, y0);
+      s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0, false);
+      s.lineTo(x1, y1 - r);
+      s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2, false);
+      s.lineTo(x0 + r, y1);
+      s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI, false);
+      s.lineTo(x0, y0 + r);
+      s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5, false);
+      s.closePath();
+      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false });
+      const mesh = new THREE.Mesh(geo, m.paveWarm);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.03;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+    pave(1.35, 2.2, 5.3, 5.8, m.paveWarm, 0.04); // 平台→主道短连接通道（中心 0.04、顶 0.05）
 
     // 围栏：四面框式白竖栏杆（上下横梁＋细密白方竖条 InstancedMesh）
     const balPos: [number, number, number][] = [];
@@ -144,7 +209,7 @@ export function buildCourtyard(m: Materials): GroupMap {
       g.add(cyl(0.07, 0.07, 2.33, m.fence, x, 1.615, 3.75, 10));
     }
     g.add(box(1.5, 0.12, 0.95, m.fence, 0.55, 2.84, 3.375));
-    const arch = cyl(0.75, 0.75, 0.1, m.fence, 0.55, 2.9, 3.375, 16);
+    const arch = cyl(0.75, 0.75, 0.1, m.porchCanopy, 0.55, 2.9, 3.375, 16);
     arch.rotation.x = Math.PI / 2;
     arch.scale.set(1, 0.5, 1);
     g.add(arch);
@@ -176,6 +241,16 @@ export function buildCourtyard(m: Materials): GroupMap {
       bulbs.castShadow = false;
       bulbs.receiveShadow = false;
       g.add(bulbs);
+    }
+
+    // 删正面 1F 左窗后墙边点缀：一盆小绿植（奶油白陶盆＋薄荷绿叶丛，落南侧绿地 y=0，避开 z≥3.6 入户汀步）
+    g.add(cyl(0.09, 0.07, 0.14, m.windowTrim, -0.7, 0.07, 3.25, 10));
+    g.add(cyl(0.075, 0.075, 0.02, m.walnut, -0.7, 0.145, 3.25, 10));
+    for (const [dx, dy, dz, r] of [[0, 0.24, 0, 0.11], [-0.07, 0.19, 0.03, 0.08], [0.07, 0.2, -0.02, 0.085]] as const) {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m.mintLeaf);
+      leaf.position.set(-0.7 + dx, dy, 3.25 + dz);
+      leaf.castShadow = false;
+      g.add(leaf);
     }
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
@@ -275,18 +350,9 @@ export function buildCourtyard(m: Materials): GroupMap {
     g.add(box(1.3, 0.15, 0.28, m.stone, 1.8, 0.225, -5.515));
     g.add(box(1.3, 0.15, 0.15, m.stoneCap, 1.8, 0.375, -5.3));
 
-    // 喷泉水塘：圆形 Ø2.5H，中心 (-2.8, 5.6)；中央微缩法式双层石雕叠水喷泉
-    const fp = LAYOUT.fountain;
-    const basin = cyl(fp.r, fp.r, 0.18, m.stone, fp.cx, 0.09, fp.cz, 32);
-    basin.castShadow = false;
-    g.add(basin);
-    const water = cyl(fp.r - 0.15, fp.r - 0.15, 0.04, m.water, fp.cx, 0.18, fp.cz, 32); // 水面顶 y=0.20，高出石池顶 0.18 防 z-fighting
-    water.castShadow = false;
-    g.add(water);
-    g.add(cyl(0.08, 0.12, 0.85, m.stoneCap, fp.cx, 0.55, fp.cz, 12));
-    g.add(cyl(0.45, 0.35, 0.08, m.stoneCap, fp.cx, 0.85, fp.cz, 16));
-    g.add(cyl(0.3, 0.22, 0.08, m.stoneCap, fp.cx, 1.0, fp.cz, 16));
-    g.add(cyl(0.05, 0.05, 0.12, m.stoneCap, fp.cx, 1.08, fp.cz, 8));
+    // 喷泉水塘已移除（前院地面重构）：左侧草坪仅 3.2H 深，缩小后水池（r=1.0）居中后
+    // 南北留白仅 0.6H，弧形步道还须穿过左侧草坪、与水池北缘仅余约 0.2H——空间局促，
+    // 按任务规则直接移除水池（含石池、水面、中央石雕喷泉），保留完整左侧绿草坪。
 
     // 西翼 1F 北墙墙脚花境（v13）：封实奶油墙（x -3.6~0）北侧墙脚
     // 一条低花境，石边收口＋深灰绿叶丛＋粉蔷薇，与墙面石膏线框/
@@ -350,63 +416,8 @@ export function buildCourtyard(m: Materials): GroupMap {
         ]);
     }
 
-    // 汀步：共 50 块（环线 48 ＋ 主轴 2），InstancedMesh
-    // P1-10：沿游园环线闭合折线（含绕水塘弧段与路缘石平镶段）按弧长等距
-    // 均匀采样 48 个互异点（环线总长约 38.86H，间距 0.81H ≤ 1.0H）；前院硬质铺装段
-    // （z>3.95）用方形嵌边步道，其余草坪段保留圆石汀步；主轴 2 块为方形。
-    // v13：北段 #16~#31 重排（绕新茶室北台阶与西北花架，重排段最大间距 0.85H），其余不动
-    const RING: [number, number][] = [
-      [0.55, 6.6], [-0.4, 6.3], [-0.85, 5.55], [-0.53, 5.0], [-0.7, 4.3],
-      [-0.7, 3.6], [-1.5, 3.66], [-2.25, 3.52], [-3.0, 3.25], [-3.5, 3.1],
-      [-3.9, 2.75], [-4.35, 2.2], [-4.5, 1.75], [-4.35, 1.3], [-4.35, -3.8],
-      [-3.75, -4.35], [-3.0, -4.55], [-2.2, -4.7], [-1.35, -4.75], [-0.65, -5.2],
-      [-0.2, -5.9], [0.4, -6.35], [1.1, -6.4], [1.8, -6.4], [2.6, -6.35],
-      [3.4, -6.3], [3.95, -5.85], [4.2, -5.25], [4.35, -4.65], [4.35, -4.1],
-      [4.35, -3.55], [4.35, -3.0], [4.24, -2.4], [4.27, -1.8], [4.25, -1.1],
-      [4.35, -0.5], [4.35, 0.0], [4.35, 1.0], [4.35, 1.5], [4.35, 2.0],
-      [4.35, 3.0], [3.6, 3.4], [2.7, 3.5], [1.9, 3.67], [1.75, 4.42],
-      [1.6, 5.1], [1.75, 5.9], [1.3, 6.6],
-    ];
-    const ringPts: [number, number][] = (() => {
-      const segs: number[] = [];
-      let total = 0;
-      for (let i = 0; i < RING.length; i++) {
-        const a = RING[i]!, b = RING[(i + 1) % RING.length]!;
-        const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        segs.push(d);
-        total += d;
-      }
-      const pts: [number, number][] = [];
-      let acc = 0, si = 0;
-      for (let k = 0; k < 48; k++) {
-        const target = (k * total) / 48;
-        while (target > acc + segs[si]!) {
-          acc += segs[si]!;
-          si = (si + 1) % RING.length;
-        }
-        const a = RING[si]!, b = RING[(si + 1) % RING.length]!;
-        const t = (target - acc) / segs[si]!;
-        pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-      }
-      return pts;
-    })();
-    const roundPts = ringPts.filter(([, z]) => z <= 3.95);
-    const squarePts = ringPts.filter(([, z]) => z > 3.95);
-    // 主轴：院门 (0.55,6.60) → (0.55,5.75)、(0.55,4.90) → 主门南台阶脚 (0.55,4.51)
-    squarePts.push([0.55, 5.75], [0.55, 4.9]);
-    const place = (mesh: THREE.InstancedMesh, pts: [number, number][], y: number) => {
-      const m4 = new THREE.Matrix4();
-      pts.forEach((p, i) => {
-        m4.makeTranslation(p[0], y, p[1]);
-        mesh.setMatrixAt(i, m4);
-      });
-      mesh.receiveShadow = true;
-      g.add(mesh);
-    };
-    // 草坪段圆石汀步（v11 石径 r=0.22H）
-    place(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 10), m.paveEdge, roundPts.length), roundPts, 0.025);
-    // 前院硬质铺装段方形嵌边步道（0.44H 方，中心 y=0.045、顶面 0.055，高出铺装顶 0.025 防 z-fighting）
-    place(new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.02, 0.44), m.paveEdge, squarePts.length), squarePts, 0.045);
+    // 汀步已全部移除（前院地面重构）：原 50 块环线汀步（环线 48＋主轴 2）动线混乱，
+    // 由笔直入户主道＋弧形窄步道替代；前院及全院不再保留零碎踏步。
   }
   return G;
 }
