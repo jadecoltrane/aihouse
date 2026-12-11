@@ -1009,13 +1009,14 @@ export function dressWindow(
   glass.receiveShadow = false;
   parent.add(glass);
 
-  // 2. 内凹鲜奶油白外窗框（out -0.055~+0.035，距墙内外皮 ≥0.020，零共面）
+  // 2. 内凹鲜奶油白外窗框（out -0.05~+0.04，距墙内外皮 ≥0.025、距窗格前 +0.015 留 0.025，零共面；
+  // 2026-12-11 系统性防闪：原 -0.055 时背面距墙内皮仅 0.02、前面距窗格仅 0.02，双双近共面闪）
   const sash = archRingMesh(
     w + 0.03, -h / 2 - 0.015, h / 2 + 0.015,
     w - 0.06, -h / 2 + 0.03, h / 2 - 0.03,
     0.09, mat.windowTrim,
   );
-  placeOnWall(sash, cx, cy, cz, facing, -0.055);
+  placeOnWall(sash, cx, cy, cz, facing, -0.05);
   parent.add(sash);
 
   // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.118，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
@@ -1110,7 +1111,8 @@ export function dressRoundWindow(
   parent.add(glass);
 
   const sash = circleRingMesh(r + 0.02, r - 0.035, 0.09, mat.windowTrim);
-  placeOnWall(sash, cx, cy, cz, facing, -0.055);
+  // 2026-12-11 系统性防闪：sash 外移 0.005（-0.055→-0.05），背面距墙内皮 0.025、前面距窗格 0.025
+  placeOnWall(sash, cx, cy, cz, facing, -0.05);
   parent.add(sash);
 
   const casing = circleRingMesh(r + 0.075, r - 0.025, 0.043, mat.windowTrim);

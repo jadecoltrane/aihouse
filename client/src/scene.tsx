@@ -73,7 +73,9 @@ export function Scene3D(props: Props) {
     const wrap = wrapRef.current;
     if (!wrap) return;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
+    // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 房子是静态壳：阴影图只渲一次，旋转不重算。

@@ -254,10 +254,13 @@ export function buildRoof(m: Materials): GroupMap {
         north ? new THREE.Vector3(0, -sA, -cA) : new THREE.Vector3(0, sA, -cA),
         north ? new THREE.Vector3(0, cA, -sA) : new THREE.Vector3(0, cA, sA),
       );
-      // 板厚 0.08 沿外法向，下沉 0.03 使板面居中于名义坡面（顶面≈+0.05，与原盒一致，圆珠半嵌）
+      // 板厚 0.08 沿外法向，下沉 0.03 使板面居中于名义坡面（顶面≈+0.05，与原盒一致，圆珠半嵌）；
+      // 2026-12-11 系统性防闪：整板东移 0.05（x 0.40→0.45），西缘面埋进山墙（x 0.40~0.52）内，
+      // 距山墙西面（x=0.40）0.05、距拱框东面（x=0.425）0.025，两处都不共面；
+      // （只移 0.025 会撞上拱框东面 x=0.425，仍共面，故取 0.05）
       const ny = north ? 7.65 - 0.03 * cA : 7.2 - 0.03 * cA;
       const nz = north ? -1.975 + 0.03 * sA : -1.3 - 0.03 * sA;
-      basis.setPosition(new THREE.Vector3(0, ny, nz));
+      basis.setPosition(new THREE.Vector3(0.05, ny, nz));
       geo.applyMatrix4(basis);
       return geo;
     };
@@ -265,17 +268,20 @@ export function buildRoof(m: Materials): GroupMap {
     const pSGeo = dormerPanel(false);
     dormer.add(new THREE.Mesh(pNGeo, m.roof));
     dormer.add(new THREE.Mesh(pSGeo, m.roof));
-    // 人字顶内衬（P1-15）
+    // 人字顶内衬（P1-15）；2026-12-11 系统性防闪：内衬东移 0.025（x+0.025），
+    // 西缘面（x=0.475）与外板西缘面（x=0.45）拉开 0.025，不再共面
     const pNInner = new THREE.Mesh(pNGeo, m.roofInner);
-    pNInner.position.y = -0.05;
+    pNInner.position.set(0.025, -0.05, 0);
     dormer.add(pNInner);
     const pSInner = new THREE.Mesh(pSGeo, m.roofInner);
-    pSInner.position.y = -0.05;
+    pSInner.position.set(0.025, -0.05, 0);
     dormer.add(pSInner);
-    // 人字顶脊与两斜檐补缩小版白圆珠边：斜檐为两条斜线，不画水平线（P1-16）
-    beadsD.line(0.4, 7.68, -1.975, 1.546, 7.68, -1.975, 0.25, true);
-    beadsD.line(0.4, 7.2, -2.65, 0.4, 7.65, -1.975, 0.25, true);
-    beadsD.line(0.4, 7.65, -1.975, 0.4, 7.2, -1.3, 0.25, true);
+    // 人字顶脊与两斜檐补正常版白圆珠边（r=0.055，步距 0.3，看得见的白边；斜檐为两条斜线，不画水平线，P1-16）；
+    // 2026-12-11：主人~说屋顶白边没加上——原先这里是缩小版（r=0.04）太不显眼，改正常尺寸；
+    // 脊线随人字顶板东移 0.05（0.45→1.596），两斜檐仍贴山墙顶边（x=0.4）
+    beadsD.line(0.45, 7.68, -1.975, 1.596, 7.68, -1.975, 0.3);
+    beadsD.line(0.4, 7.2, -2.65, 0.4, 7.65, -1.975, 0.3);
+    beadsD.line(0.4, 7.65, -1.975, 0.4, 7.2, -1.3, 0.3);
     beadsD.build(m, dormer);
     // 侧壁：五边形（顶边贴主西坡交线，檐 x=1.097、脊 x=1.546），不捅进 3F（P0-6④）
     const cheekShape = () => {
@@ -426,19 +432,24 @@ export function buildRoof(m: Materials): GroupMap {
     const o = LAYOUT.orangerie;
     const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
     const w = o.x1 - o.x0, d = o.z1 - o.z0;
-    // 平铺玻璃 y=5.58（四边本来全在 y=5.55 齐平，直接拉平，不再斜坡＋三角封头）
-    const glass = box(w, 0.03, d, m.glass, cx, 5.58, cz);
+    // 平铺玻璃 y=5.58（四边本来全在 y=5.55 齐平，直接拉平，不再斜坡＋三角封头）；
+    // 2026-12-11 系统性防闪：玻璃四边各内收 0.06（w/d 各减 0.12），坐在压条框口内，
+    // 玻璃边不再与压条内缘对齐、玻璃顶面不再与压条顶面（5.615）重叠共面
+    const glass = box(w - 0.12, 0.03, d - 0.12, m.glass, cx, 5.58, cz);
     glass.renderOrder = 10;
     glass.castShadow = false;
     g.add(glass);
-    // 格栅减为 2×3 根细条：沿 z 2 根＋沿 x 3 根，贴玻璃面
+    // 格栅减为 2×3 根细条：沿 z 2 根＋沿 x 3 根，贴玻璃面；
+    // 2026-12-11 系统性防闪：格栅各缩短 0.2（收在玻璃框口内，不伸到压条上、也不探出玻璃边，
+    // 避开与压条顶面 5.615 共面；只缩 0.1 时条端会探出玻璃边 0.01、与玻璃边面近共面），
+    // 抬到 y=5.61（底面正好落在玻璃顶面 5.595 上，不再嵌进玻璃 0.01）
     for (let i = 1; i <= 2; i++) {
-      const bar = box(0.03, 0.03, d, m.trim, o.x0 + (w * i) / 3, 5.6, cz);
+      const bar = box(0.03, 0.03, d - 0.2, m.trim, o.x0 + (w * i) / 3, 5.61, cz);
       bar.castShadow = false;
       g.add(bar);
     }
     for (let i = 1; i <= 3; i++) {
-      const bar = box(w, 0.03, 0.03, m.trim, cx, 5.6, o.z0 + (d * i) / 4);
+      const bar = box(w - 0.2, 0.03, 0.03, m.trim, cx, 5.61, o.z0 + (d * i) / 4);
       bar.castShadow = false;
       g.add(bar);
     }

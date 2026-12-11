@@ -448,9 +448,10 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(3.73, 0.065, 0.06, m.windowTrim, -1.865, 0.12, -3.0, false));
     g.add(box(0.06, 0.065, 6.06, m.windowTrim, 3.7, 0.12, 0, false));
     g.add(box(0.06, 0.065, 3.53, m.windowTrim, -3.7, 0.12, -1.265, false));
-    // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.02 奶油石门槛压条（y 3.00~3.02），
-    // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.13）
-    g.add(box(1.0, 0.02, 0.15, m.stoneCap, 2.35, 0.13, 2.9, false));
+    // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.03 奶油石门槛压条（y 3.00~3.03），
+    // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
+    // 2026-12-11 系统性防闪：原 0.02 厚时顶面距楼板顶仅 0.02（近共面），加厚到 0.03 拉开到 0.03
+    g.add(box(1.0, 0.03, 0.15, m.stoneCap, 2.35, 0.135, 2.9, false));
     // v19 P1-4：东南小阳台半圆板减薄至 0.08（世界 y 2.90~2.98，顶面仍低于 3.00 防共面），
     // 拉开与下方 1F 餐厅大拱窗外框顶（2.685）的墙面间距
     const se = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.08, 16, 1, false, -Math.PI / 2, Math.PI), m.terraceFloor);
@@ -867,13 +868,14 @@ export function buildShell(m: Materials): GroupMap {
     doorGlass.castShadow = false;
     doorGlass.receiveShadow = false;
     g.add(doorGlass);
-    // 拱形外门套（外宽 1.13，内宽 0.94，与窗框同做法；out +0.0965，与原边柱同 z 面，边柱已并入门套不再单设）
+    // 拱形外门套（外宽 1.13，内宽 0.94，与窗框同做法；out +0.125，与原边柱同 z 面，边柱已并入门套不再单设；
+    // 2026-12-11 系统性防闪：环背 z=3.025，距墙外皮 2.975 拉开 0.05（原 0.0965 只留 0.0215，近共面闪））
     const doorArchRing = archRingMesh(
       1.13, -balconyDoorH / 2, balconyDoorH / 2,
       0.94, -balconyDoorH / 2 + 0.03, balconyDoorH / 2 - 0.03,
       0.043, m.windowTrim,
     );
-    placeOnWall(doorArchRing, 2.35, balconyDoorH / 2, 2.9, "s", 0.0965);
+    placeOnWall(doorArchRing, 2.35, balconyDoorH / 2, 2.9, "s", 0.125);
     g.add(doorArchRing);
     // 法式双开门扇细内框：两侧竖挺止于弹簧线，中缝竖挺伸入拱顶（顶 y=1.82，距拱内缘 ≥0.03），
     // 横档改到弹簧线 y=1.37＋底档 y=0.038；一对浅金门把居中于 z=2.904，零共面
