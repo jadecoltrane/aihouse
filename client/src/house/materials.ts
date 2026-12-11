@@ -717,7 +717,7 @@ function addWindowSill(
  * 轻薄半透明鲜奶油白／极浅樱花粉纱（opacity 0.55），收窄贴紧窗框左右边缘、腰部束起，
  * 窗洞中央至少留 74% 开阔视野不挡室内小人，束腰处配立体粉蝴蝶结小圆扣。
  */
-function addTieBackCurtains(
+export function addTieBackCurtains(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
   facing: "n" | "s" | "e" | "w",

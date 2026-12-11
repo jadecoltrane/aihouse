@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
-import { balusterMesh, roseVine, type GroupMap } from "./shell";
+import { balusterMesh, flowerBox, roseVine, type GroupMap } from "./shell";
 import { box, cyl, type Materials } from "./materials";
 
 /**
@@ -442,6 +442,42 @@ export function buildCourtyard(m: Materials): GroupMap {
       blooms.castShadow = false;
       g.add(blooms);
     }
+
+    // 茶室改造第 4 步：茶室东墙墙脚花境（北墙花境同款，沿东墙外立面 z -5.0~-3.2）：
+    // 石边收口（外沿）＋深灰绿叶丛＋粉蔷薇，柔化东墙硬墙角；贴草坪，离基座东沿 0.03
+    {
+      g.add(box(0.06, 0.12, 1.8, m.stoneCap, 4.15, 0.06, -4.1));
+      g.add(box(0.34, 0.08, 1.8, m.leaf, 3.95, 0.04, -4.1));
+      const leafPts: [number, number, number][] = [];
+      const bloomPts: [number, number, number][] = [];
+      for (let i = 0; i < 5; i++) {
+        const z = -4.9 + i * 0.4;
+        leafPts.push([3.95, 0.16, z]);
+        bloomPts.push([3.85, 0.26, z - 0.06], [4.05, 0.24, z + 0.08]);
+      }
+      const m4 = new THREE.Matrix4();
+      const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 6, 4), m.leaf, leafPts.length);
+      leafPts.forEach((p, i) => {
+        m4.makeScale(1, 0.7, 1.25);
+        m4.setPosition(p[0], p[1], p[2]);
+        leaves.setMatrixAt(i, m4);
+      });
+      leaves.castShadow = false;
+      g.add(leaves);
+      const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), m.shutterPink, bloomPts.length);
+      bloomPts.forEach((p, i) => {
+        m4.makeTranslation(p[0], p[1], p[2]);
+        blooms.setMatrixAt(i, m4);
+      });
+      blooms.castShadow = false;
+      g.add(blooms);
+    }
+
+    // 茶室改造第 5 步：茶室北墙／西墙护墙裙外侧奶油白矮花箱（薄荷绿枝叶＋粉白小花），把茶室“种”进草坪；
+    // 北墙两只（对齐东西两段玻璃）、西墙一只；落北侧／西侧草坪（草坪顶 0.025），离基座边 0.04
+    flowerBox(g, m, 0.66, 0.13, -5.47, 1.1, 0.21, 0.22, true, -1);
+    flowerBox(g, m, 2.95, 0.13, -5.47, 1.1, 0.21, 0.22, true, -1);
+    flowerBox(g, m, -0.32, 0.13, -4.0, 1.6, 0.21, 0.22, false, -1);
 
     // 花架＋长椅（v13 移到西北后院，中心 (-1.80,-6.30)）：奶油白
     // 四柱花架＋顶部横梁格栅＋柱身粉蔷薇藤，架下原木长椅朝南；
