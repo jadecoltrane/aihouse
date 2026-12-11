@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796466813310,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796466813310,
+      "tag": "0002_team_members_and_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796470684060,
+      "tag": "0003_chii_chick_animal",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796471084850,
+      "tag": "0004_remove_needs_confirm_and_new_student_figures",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796483321347,
+      "tag": "0005_milestones_for_yard_souvenirs",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796646681986,
+      "tag": "0006_add_task_event_bus",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796916104762,
+      "tag": "0007_add_member_activity",
+      "breakpoints": true
+    }
+  ]
+}

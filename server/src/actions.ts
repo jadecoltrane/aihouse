@@ -1,0 +1,281 @@
+import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
+import { asc, count, desc, eq, lt } from "drizzle-orm";
+import {
+  emitTaskEvent,
+  ensureTaskEventSnapshot,
+  listRecentTaskEvents,
+} from "./eventBus";
+import * as schema from "./schema";
+
+// The team as the user set it up: 叽 dispatches as 总执行官, Gemini does
+// complex analysis and outward-facing writing, Grok fetches and tidies
+// memory, Codex executes. Seeded once, then only changed through
+// setMemberStatus (by the user tapping a desk, or by 叽 when dispatching
+// and collecting work — never by polling).
+const TEAM = [
+  { id: "chii", name: "叽", role: "总执行官 · 中间站长", animal: "chick" as const, sort: 0 },
+  { id: "gemini", name: "Gemini", role: "复杂分析 · 对外输出", animal: "gemini" as const, sort: 1 },
+  { id: "grok", name: "Grok", role: "抓取 · 整理记忆", animal: "grok" as const, sort: 2 },
+  { id: "codex", name: "GPT", role: "执行落地", animal: "codex" as const, sort: 3 },
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  working: "开始干活",
+  idle: "空闲下来",
+};
+
+/**
+ * 逐级汇报触发词：成员（非叽）工作中任务文字含
+ * 求助词或拍板词时，从事件总线既有入口发
+ * status=stuck（前端汇报演出第三步人物入住时接回）。
+ * 没有这些词就不发
+ * stuck，绝不凭「工作超过 X 分钟」之类规则臆造卡住。
+ */
+const ESCALATION_KEYWORDS = [
+  "求助",
+  "卡住",
+  "不会",
+  "帮帮我",
+  "需要拍板",
+  "升级",
+  "决定",
+  "你定",
+];
+
+/** Activity is kept for the last 7 days only; older rows are cleaned up. */
+async function pruneActivity(ctx: Ctx) {
+  const db = ctx.db<typeof schema>();
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  await db.delete(schema.activity).where(lt(schema.activity.createdAt, cutoff));
+}
+
+/** One-time backfill: completions already in the 7-day activity log
+ *  become the first yard milestones, so the cumulative count starts
+ *  from real recorded finishes rather than zero. */
+async function ensureMilestones(ctx: Ctx) {
+  const db = ctx.db<typeof schema>();
+  const existing = await db
+    .select({ id: schema.milestones.id })
+    .from(schema.milestones)
+    .limit(1);
+  if (existing.length > 0) return;
+  const acts = await db
+    .select()
+    .from(schema.activity)
+    .orderBy(asc(schema.activity.id));
+  const done = acts.filter(
+    (a) => a.text === "空闲下来" || a.text.startsWith("完成"),
+  );
+  if (done.length === 0) return;
+  await db.insert(schema.milestones).values(
+    done.map((a) => ({
+      memberId: a.memberId,
+      text: a.text.startsWith("完成：") ? a.text.slice(3) : "完成一项任务",
+      createdAt: a.createdAt,
+    })),
+  );
+}
+
+async function ensureTeam(ctx: Ctx) {
+  const db = ctx.db<typeof schema>();
+  const existing = await db.select({ id: schema.members.id }).from(schema.members).limit(1);
+  if (existing.length === 0) {
+    await db.insert(schema.members).values(
+      TEAM.map((m) => ({ ...m, status: "idle" as const, task: "" })),
+    );
+  }
+}
+
+const taskEventShape = z.object({
+  id: z.string(),
+  agent: z.string(),
+  title: z.string(),
+  type: z.enum(["kitchen", "bookshelf", "desk", "meeting", "workstation"]),
+  status: z.enum(["working", "done", "stuck"]),
+  // 行写入时刻：灶台快捷卡片按「今天」筛任务事件用，
+  // 事件总线协议本身不读它。
+  created_at: z.string().optional(),
+});
+
+const memberShape = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.string(),
+  animal: z.enum(["chick", "gemini", "grok", "codex"]),
+  status: z.enum(["working", "idle"]),
+  /** 蓝绿灯：working 时 self=自己在跑（绿灯），delegated=只有子线程在跑（蓝灯）；idle 时 null。 */
+  activity: z.enum(["self", "delegated"]).nullable(),
+  task: z.string(),
+  updated_at: z.string(),
+});
+
+export const Actions = {
+  getTeam: defineAction({
+    description:
+      "Returns the AI team members (叽/Gemini/Grok/Codex) with status and current task, recent P3 task events, recent activity, and completed-task milestones for the yard souvenirs.",
+    request: z.object({}),
+    response: z.object({
+      members: z.array(memberShape),
+      events: z.array(taskEventShape),
+      activity: z.array(
+        z.object({
+          id: z.number(),
+          member_id: z.string(),
+          member_name: z.string(),
+          text: z.string(),
+          created_at: z.string(),
+        }),
+      ),
+      milestones: z.array(
+        z.object({
+          id: z.number(),
+          member_id: z.string(),
+          member_name: z.string(),
+          text: z.string(),
+          created_at: z.string(),
+        }),
+      ),
+      completed_total: z.number(),
+    }),
+    async handler(ctx) {
+      await ensureTeam(ctx);
+      await ensureMilestones(ctx);
+      await pruneActivity(ctx);
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.members)
+        .orderBy(asc(schema.members.sort));
+      await ensureTaskEventSnapshot(ctx, rows);
+      const events = await listRecentTaskEvents(
+        ctx,
+        rows.map((row) => row.id),
+      );
+      const acts = await db
+        .select()
+        .from(schema.activity)
+        .orderBy(desc(schema.activity.id))
+        .limit(300);
+      const nameById = new Map(rows.map((r) => [r.id, r.name]));
+      const miles = await db
+        .select()
+        .from(schema.milestones)
+        .orderBy(desc(schema.milestones.id))
+        .limit(200);
+      const totalRows = await db
+        .select({ value: count() })
+        .from(schema.milestones);
+      return {
+        members: rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          role: r.role,
+          animal: r.animal,
+          status: r.status,
+          activity: r.activity ?? null,
+          task: r.task,
+          updated_at: r.updatedAt.toISOString(),
+        })),
+        events,
+        activity: acts.map((a) => ({
+          id: a.id,
+          member_id: a.memberId,
+          member_name: nameById.get(a.memberId) ?? a.memberId,
+          text: a.text,
+          created_at: a.createdAt.toISOString(),
+        })),
+        milestones: miles.map((m) => ({
+          id: m.id,
+          member_id: m.memberId,
+          member_name: nameById.get(m.memberId) ?? m.memberId,
+          text: m.text,
+          created_at: m.createdAt.toISOString(),
+        })),
+        completed_total: totalRows[0]?.value ?? miles.length,
+      };
+    },
+  }),
+
+  setMemberStatus: defineAction({
+    description:
+      "Updates one team member's status (working/idle) and current task; call this when dispatching work to Gemini/Grok/Codex and when they finish. activity is only meaningful when working: self means the member is running the work themselves (green light), delegated means only their dispatched subagents are running (blue light); omit it and working defaults to self.",
+    request: z.object({
+      memberId: z.enum(["chii", "gemini", "grok", "codex"]),
+      status: z.enum(["working", "idle"]),
+      task: z.string().trim().max(120).default(""),
+      activity: z.enum(["self", "delegated"]).optional(),
+    }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args): Promise<{ ok: true }> {
+      await ensureTeam(ctx);
+      await ensureMilestones(ctx);
+      const db = ctx.db<typeof schema>();
+      const memberRows = await db
+        .select()
+        .from(schema.members)
+        .orderBy(asc(schema.members.sort));
+      await ensureTaskEventSnapshot(ctx, memberRows);
+      const prev = memberRows.find((row) => row.id === args.memberId);
+      const task = args.status === "idle" ? "" : args.task;
+      const activity =
+        args.status === "idle" ? null : (args.activity ?? "self");
+      await db
+        .update(schema.members)
+        .set({ status: args.status, activity, task, updatedAt: new Date() })
+        .where(eq(schema.members.id, args.memberId));
+      const finished =
+        prev?.status === "working" && args.status === "idle";
+      if (finished) {
+        await db.insert(schema.milestones).values({
+          memberId: args.memberId,
+          text: prev.task || "完成一项任务",
+        });
+      }
+      const label = STATUS_LABEL[args.status] ?? args.status;
+      await db.insert(schema.activity).values({
+        memberId: args.memberId,
+        text:
+          finished && prev.task
+            ? `完成：${prev.task}`
+            : task
+              ? `${label}：${task}`
+              : label,
+      });
+      await pruneActivity(ctx);
+      // P3 事件总线触发源：只挂在这个程序钩子上，状态或
+      // 任务真的变了才推。空闲→工作中是派活，工作中换
+      // 任务是重新派活，工作中→空闲是完成；同状态同任务
+      // 重复调用不推。逐级汇报：成员（非叽）工作中任务
+      // 文字含求助/拍板词时改发 stuck（代替 working，
+      // 免得纸飞机派活和汇报演出重复走一遍），前端订阅
+      // stuck 走 reporting 链；叽自己不向自己汇报，
+      // 照常 working。成员状态本身仍是 working，胶囊/
+      // 工位暖灯按 stuck=手头有活照常计。
+      if (prev) {
+        if (
+          args.status === "working" &&
+          (prev.status === "idle" || prev.task !== task)
+        ) {
+          const stuck =
+            args.memberId !== "chii" &&
+            ESCALATION_KEYWORDS.some((keyword) => task.includes(keyword));
+          await emitTaskEvent(ctx, {
+            agent: args.memberId,
+            title: task,
+            status: stuck ? "stuck" : "working",
+          });
+        } else if (prev.status === "working" && args.status === "idle") {
+          await emitTaskEvent(ctx, {
+            agent: args.memberId,
+            title: prev.task,
+            status: "done",
+          });
+        }
+      }
+      // 定向失效前端 team 查询：已打开的页面收到失效通知后
+      // 重新读取 getTeam，把新事件喂给前端事件总线。
+      ctx.invalidateQueries(["team"]);
+      return { ok: true };
+    },
+  }),
+} satisfies ActionsModule;

@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fdf6ec;
+  --surface: #fffdf8;
+  --text: #4a3a2e;
+  --dim: #9a8474;
+  --border: #f0e2d0;
+  --accent: #e8798a;
+  --on-accent: #2b1a20;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+
+  /* the little office */
+  --wall: #fdeeda;
+  --wall-low: #fbe3c8;
+  --floor: #f3d9b8;
+  --floor-line: #e7c69c;
+  --rug: #f7c9d4;
+  --desk-top: #eebd8f;
+  --desk-front: #dfa96e;
+  --card: #fffdf8;
+  --working: #2fb873;
+  --delegated: #4a90d9;
+  --idle: #93a7bd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #241a20;
+    --surface: #33242c;
+    --text: #f5e9e2;
+    --dim: #b89aa4;
+    --border: #4a3540;
+    --accent: #f097a8;
+    --on-accent: #2b1a20;
+    --wall: #3a2a34;
+    --wall-low: #33242e;
+    --floor: #2c1f28;
+    --floor-line: #3d2b36;
+    --rug: #54303f;
+    --desk-top: #8a6248;
+    --desk-front: #75513c;
+    --card: #3d2b36;
+    --working: #3ecf8a;
+    --delegated: #5ea3e8;
+    --idle: #8fa5bd;
+  }
+}
+
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+/* detail drawer slide-up + backdrop fade */
+@keyframes drawer-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes drawer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.drawer-up { animation: drawer-up 0.34s cubic-bezier(0.32, 0.9, 0.35, 1) both; }
+.drawer-fade { animation: drawer-fade 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-up, .drawer-fade { animation: none; }
+}

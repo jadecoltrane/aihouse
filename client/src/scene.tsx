@@ -1,0 +1,377 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { buildVilla } from "./house/index";
+import { cameraAzimuthDeg, setFocusRoom } from "./house/views";
+import {
+  CAMERA_CONFIG,
+  PHASE_LOOK,
+  ROOM_FOCUS,
+  VIEW_CAMERA,
+  type DayPhase,
+  type FloorView,
+  type RoomName,
+} from "./houseConfig";
+
+export type { DayPhase, FloorView };
+export { dayPhaseFor } from "./houseConfig";
+
+/**
+ * 粉色别墅娃娃屋 3D 空房（阶段二）：houseLayout v2 房子壳 + 相机。
+ * 默认日常背面剖面态（北偏东 az=10.5°）、房子占满竖屏，单指 360° 旋转
+ * 转到南面看完整外立面，9 视角按钮平滑推近＋墙体升降联动。
+ * 相机防抖按 v60 原则：clampPan 在 controls.update 之后
+ * 且 tween 期间跳过（先立 tween 再夹平移，不单帧瞬移）、
+ * tween 前清 OrbitControls 的 _sphericalDelta/_panOffset
+ * 惯量存量、阻尼按本帧真实 dt 折算到参考帧率。
+ * 室内暖光是自发光 + 光晕占位，不加真实光源；场景只有
+ * 环境半球光 + 主光（唯一阴影光）+ 弱补光打形体。
+ */
+
+type Props = {
+  dayPhase: DayPhase;
+  floorView: FloorView;
+  /** 楼层按钮点按信号：递增一次平滑飞到 floorView。 */
+  floorViewSignal: number;
+  /** 房间聚焦目标（P1-R3）：中文房间名；null 时 focus 回退全敞开。 */
+  focusRoom?: RoomName | null;
+  /** 复位视角信号：递增一次飞回日常默认取景。 */
+  resetSignal: number;
+};
+
+const DEFAULT_TARGET = new THREE.Vector3(
+  CAMERA_CONFIG.defaultTarget.x,
+  CAMERA_CONFIG.defaultTarget.y,
+  CAMERA_CONFIG.defaultTarget.z,
+);
+
+export function Scene3D(props: Props) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  const flyRef = useRef<((view: FloorView, room?: RoomName | null) => void) | null>(null);
+  const phaseRef = useRef<((phase: DayPhase) => void) | null>(null);
+  const firstSignal = useRef(true);
+
+  useEffect(() => {
+    if (firstSignal.current) {
+      firstSignal.current = false;
+      return;
+    }
+    flyRef.current?.(propsRef.current.floorView, propsRef.current.focusRoom ?? undefined);
+  }, [props.floorViewSignal]);
+
+  useEffect(() => {
+    if (props.resetSignal > 0) flyRef.current?.("daily");
+  }, [props.resetSignal]);
+
+  useEffect(() => {
+    phaseRef.current?.(props.dayPhase);
+  }, [props.dayPhase]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 房子是静态壳：阴影图只渲一次，旋转不重算。
+    renderer.shadowMap.autoUpdate = false;
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.display = "block";
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    // P1-17：距离雾，随 PHASE_LOOK 改色（见 applyPhase）。
+    scene.fog = new THREE.FogExp2(0xfff3df, 0.012);
+    const camera = new THREE.PerspectiveCamera(
+      CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
+    );
+
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0xd9b98a, 0.95);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff1da, 1.9);
+    sun.position.set(9, 15, 11);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -11;
+    sun.shadow.camera.right = 10;
+    sun.shadow.camera.top = 10;
+    sun.shadow.camera.bottom = -10;
+    sun.shadow.camera.near = 7;
+    sun.shadow.camera.far = 31;
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.025; // P0-4：阴影重配（2048＋收紧视锥＋组合偏移），压 2F 露台北缘墙脚 acne
+    sun.target.position.set(0, 4.5, 0);
+    scene.add(sun, sun.target);
+    const fill = new THREE.DirectionalLight(0xffe8cc, 0.45);
+    fill.position.set(-10, 7, -8);
+    scene.add(fill);
+
+    // P0-6：把渲染器最大各向异性传进 buildVilla→createMaterials；
+    // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
+    const house = buildVilla({
+      maxAniso: renderer.capabilities.getMaxAnisotropy(),
+      onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
+    });
+    scene.add(house.group);
+    house.setView(propsRef.current.floorView);
+    renderer.shadowMap.needsUpdate = true;
+
+    const applyPhase = (phase: DayPhase) => {
+      const look = PHASE_LOOK[phase];
+      scene.background = new THREE.Color(look.bg);
+      (scene.fog as THREE.FogExp2).color.set(look.bg);
+      hemi.color.set(look.hemiSky);
+      hemi.groundColor.set(look.hemiGround);
+      hemi.intensity = look.hemiIntensity;
+      sun.color.set(look.sunColor);
+      sun.intensity = look.sunIntensity;
+      fill.intensity = look.fillIntensity;
+      house.setPhase(phase);
+    };
+    phaseRef.current = applyPhase;
+    applyPhase(propsRef.current.dayPhase);
+
+    /* ---------- 相机取景 ---------- */
+    const fitDistance = (aspect: number) => {
+      const fov = THREE.MathUtils.degToRad(CAMERA_CONFIG.fov);
+      const tanHalf = Math.tan(fov / 2);
+      const fitH = (CAMERA_CONFIG.fit.houseH / 2 + CAMERA_CONFIG.fit.margin) / tanHalf;
+      const fitW = ((CAMERA_CONFIG.fit.houseW / 2 + CAMERA_CONFIG.fit.margin)
+        / (tanHalf * Math.max(aspect, 0.3))) * CAMERA_CONFIG.fit.widthCrop;
+      return Math.max(fitH, fitW);
+    };
+    const viewPose = (aspect: number, view: FloorView, room?: RoomName | null) => {
+      // P1-R3：focus 有房间目标时用房间的相机位（目标／方位角／仰角），
+      // 无房间目标时用 VIEW_CAMERA.focus（全敞开取景）。
+      const roomPose = view === "focus" && room ? ROOM_FOCUS[room] : null;
+      const pose = roomPose ?? VIEW_CAMERA[view];
+      const azimuth = THREE.MathUtils.degToRad(pose.azimuthDeg);
+      const elevation = THREE.MathUtils.degToRad(pose.elevationDeg);
+      const target = new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
+      const dist = view === "daily"
+        ? fitDistance(aspect)
+        : Math.max(
+            CAMERA_CONFIG.floorFocus.minDistance,
+            fitDistance(aspect) * CAMERA_CONFIG.floorFocus.distanceScale,
+          );
+      const horiz = dist * Math.cos(elevation);
+      const pos = new THREE.Vector3(
+        target.x + horiz * Math.sin(azimuth),
+        target.y + dist * Math.sin(elevation),
+        // P0-4：北=0°、-z 为北，pos.z 用减号（原 +cos 把 0° 算成正南）。
+        target.z - horiz * Math.cos(azimuth),
+      );
+      return { pos, target, fov: roomPose ? 45 : VIEW_CAMERA[view].fov };
+    };
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = CAMERA_CONFIG.controls.dampingFactor;
+    controls.rotateSpeed = CAMERA_CONFIG.controls.rotateSpeed;
+    controls.panSpeed = CAMERA_CONFIG.controls.panSpeed;
+    controls.zoomSpeed = CAMERA_CONFIG.controls.zoomSpeed;
+    controls.screenSpacePanning = true;
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    // 360° 水平旋转不限方位角；俯仰限制不钻房子底下。
+    controls.minAzimuthAngle = -Infinity;
+    controls.maxAzimuthAngle = Infinity;
+    controls.minPolarAngle = THREE.MathUtils.degToRad(CAMERA_CONFIG.polarMinDeg);
+    controls.maxPolarAngle = THREE.MathUtils.degToRad(CAMERA_CONFIG.polarMaxDeg);
+    controls.target.copy(DEFAULT_TARGET);
+
+    /** 缩放边界按当前全屋 fit 距离算；当前距离在边界外
+     *  时边界先贴着当前距离，不硬夹。 */
+    const settleZoomBounds = () => {
+      const dist = camera.position.distanceTo(controls.target);
+      controls.minDistance = Math.min(CAMERA_CONFIG.zoom.minDistance, dist);
+      controls.maxDistance = Math.max(
+        fitDistance(camera.aspect || 0.5)
+          * CAMERA_CONFIG.zoom.maxDefaultScale,
+        dist,
+      );
+    };
+
+    /** 平移边界：目标只能在默认目标半径内、高度另夹；
+     *  超界时目标与相机同量回移，保持相对位置。 */
+    const panDelta = new THREE.Vector3();
+    const clampPan = () => {
+      const pan = CAMERA_CONFIG.pan;
+      const t = controls.target;
+      let nx = t.x;
+      let nz = t.z;
+      const dx = nx - DEFAULT_TARGET.x;
+      const dz = nz - DEFAULT_TARGET.z;
+      const len = Math.hypot(dx, dz);
+      if (len > pan.radius) {
+        const s = pan.radius / len;
+        nx = DEFAULT_TARGET.x + dx * s;
+        nz = DEFAULT_TARGET.z + dz * s;
+      }
+      const ny = THREE.MathUtils.clamp(t.y, pan.minY, pan.maxY);
+      panDelta.set(nx - t.x, ny - t.y, nz - t.z);
+      if (panDelta.lengthSq() > 0) {
+        controls.target.add(panDelta);
+        camera.position.add(panDelta);
+      }
+    };
+
+    let tween: {
+      t0: number;
+      fromSph: THREE.Spherical; toSph: THREE.Spherical;
+      fromTg: THREE.Vector3; toTg: THREE.Vector3;
+      fromFov: number; toFov: number;
+    } | null = null;
+
+    /** 唯一一条相机飞行管线：楼层按钮、复位都走这里。
+     *  球坐标绕目标走弧线，不穿房子。 */
+    const flyToView = (view: FloorView, room?: RoomName | null) => {
+      // 先清拖动残留的阻尼惯量：飞行途中每帧仍调
+      // controls.update()，残留惯量会叠到 tween 上、
+      // 飞完还接着滑，看起来像镜头自己跳。
+      const momentum = controls as unknown as {
+        _sphericalDelta: { set: (x: number, y: number, z: number) => void };
+        _panOffset: { set: (x: number, y: number, z: number) => void };
+      };
+      momentum._sphericalDelta.set(0, 0, 0);
+      momentum._panOffset.set(0, 0, 0);
+      const dest = viewPose(camera.aspect || 0.5, view, room);
+      // P1-R3：先把房间目标交给 views.ts，再切视角；非 focus 视角清掉房间目标。
+      setFocusRoom(view === "focus" ? (room ?? null) : null);
+      house.setView(view);
+      const fromDist = camera.position.distanceTo(controls.target);
+      const toDist = dest.pos.distanceTo(dest.target);
+      controls.minDistance = Math.min(
+        CAMERA_CONFIG.zoom.minDistance, fromDist, toDist,
+      );
+      controls.maxDistance = Math.max(
+        fitDistance(camera.aspect || 0.5)
+          * CAMERA_CONFIG.zoom.maxDefaultScale,
+        fromDist, toDist,
+      );
+      tween = {
+        t0: performance.now(),
+        fromSph: new THREE.Spherical().setFromVector3(
+          camera.position.clone().sub(controls.target),
+        ),
+        toSph: new THREE.Spherical().setFromVector3(
+          dest.pos.clone().sub(dest.target),
+        ),
+        fromTg: controls.target.clone(),
+        toTg: dest.target,
+        fromFov: camera.fov,
+        toFov: dest.fov,
+      };
+    };
+    flyRef.current = flyToView;
+
+    let cameraPlaced = false;
+    let prevAspect = 0;
+    const resize = () => {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      renderer.setPixelRatio(Math.min(
+        window.devicePixelRatio || 1, 1.75,
+        Math.max(1, Math.sqrt(2400000 / (w * h))),
+      ));
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      if (!cameraPlaced) {
+        cameraPlaced = true;
+        const pose = viewPose(camera.aspect, "daily");
+        camera.position.copy(pose.pos);
+        controls.target.copy(pose.target);
+        camera.fov = pose.fov;
+        camera.updateProjectionMatrix();
+        settleZoomBounds();
+        controls.update();
+      } else if (prevAspect > 0 && (prevAspect < 1) !== (camera.aspect < 1)) {
+        // 宽高比翻转：重新取景，整栋完整入镜；M-R5：带上当前聚焦房间，别丢房间
+        flyToView(propsRef.current.floorView, propsRef.current.focusRoom ?? undefined);
+      } else {
+        settleZoomBounds();
+      }
+      prevAspect = camera.aspect;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(wrap);
+    resize();
+
+    let raf = 0;
+    let lastT = performance.now();
+    // P1-13：相机方位角联动（az 变化 >1.5° 才推一次，避免每帧重启动画）。
+    let lastAz = -1;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const now = performance.now();
+      const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
+      lastT = now;
+
+      // 先立/推进 tween，再 update + clampPan：tween
+      // 期间跳过 clampPan，避免先按旧边界把目标连相机
+      // 一起猛拉一截（v60 防抖顺序）。
+      if (tween) {
+        const k = Math.min(1, (now - tween.t0) / CAMERA_CONFIG.tweenMs);
+        const ease = 1 - Math.pow(1 - k, 3);
+        let dTheta = tween.toSph.theta - tween.fromSph.theta;
+        dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta));
+        const sph = new THREE.Spherical(
+          tween.fromSph.radius + (tween.toSph.radius - tween.fromSph.radius) * ease,
+          tween.fromSph.phi + (tween.toSph.phi - tween.fromSph.phi) * ease,
+          tween.fromSph.theta + dTheta * ease,
+        );
+        controls.target.lerpVectors(tween.fromTg, tween.toTg, ease);
+        camera.position.setFromSpherical(sph).add(controls.target);
+        camera.fov = tween.fromFov + (tween.toFov - tween.fromFov) * ease;
+        camera.updateProjectionMatrix();
+        if (k >= 1) {
+          tween = null;
+          settleZoomBounds();
+        }
+      }
+      // 阻尼按本帧真实 dt 折算到参考帧率：每秒衰减恒定，
+      // 低帧率时惯量不拖成一步一步顿着走。
+      controls.dampingFactor = 1 - Math.pow(
+        1 - CAMERA_CONFIG.controls.dampingFactor,
+        rawDt * CAMERA_CONFIG.controls.dampingReferenceFps,
+      );
+      controls.update();
+      if (!tween) {
+        clampPan();
+        settleZoomBounds();
+      }
+      const az = cameraAzimuthDeg(
+        camera.position.x, camera.position.z,
+        controls.target.x, controls.target.z,
+      );
+      if (lastAz < 0 || Math.abs(((az - lastAz + 540) % 360) - 180) > 1.5) {
+        lastAz = az;
+        house.setAzimuth(az);
+      }
+      renderer.render(scene, camera);
+    };
+    tick();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      flyRef.current = null;
+      phaseRef.current = null;
+      controls.dispose();
+      house.dispose();
+      renderer.dispose();
+      wrap.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  return <div ref={wrapRef} className="absolute inset-0" aria-hidden="true" />;
+}
