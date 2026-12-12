@@ -1,4 +1,5 @@
 // Transport only. No archive mutations or wake side effects.
+import {spawn} from "node:child_process";
 export function configuredArgv(key,env=process.env){
   let argv;try{argv=JSON.parse(env[key]??"null");}catch{throw Error("configure "+key);}
   if(!Array.isArray(argv)||!argv.length||argv.some(x=>typeof x!=="string"||!x||x.includes("\0")))throw Error("configure "+key);
@@ -9,4 +10,35 @@ export function memberEnv(env=process.env){
 }
 export function journalVisitInstruction(id,env=process.env){
   return env.ROOM_DISPATCH_JOURNAL_VISIT==="1"&&/^P-[0-9a-f]{12}$/.test(id)?" 意见成功提交后、退出前，可顺路串门一次：room_context、room_read(limit=12)，有自然的非任务、非私密话题才 room_post，否则 room_pass。失败即停，不重试、不唤醒。":"";
+}
+
+/** Same dispatch(task, options) transport shape as the web mailbox.
+ * JSON mode collects a bounded structured reply; MCP mode waits for the
+ * transparent wrapper, then the caller verifies the committed opinion.
+ */
+export function createCliAdapter({argv,env=memberEnv(),mode="json"}){
+  if(!Array.isArray(argv)||!argv.length||argv.some(x=>typeof x!=="string"||!x||x.includes("\0"))||!["json","mcp"].includes(mode))throw Error("invalid CLI adapter");
+  return {dispatch({packet,deadline},{shouldStop=()=>false}={}){
+    if((mode==="json"||deadline!==undefined)&&(!Number.isFinite(deadline)||deadline<=Date.now()))return Promise.reject(Error("adapter deadline expired"));
+    if(shouldStop())return Promise.reject(Error("adapter stopped"));
+    const input=mode==="json"?JSON.stringify(packet):packet;
+    if(typeof input!=="string")return Promise.reject(Error("invalid adapter packet"));
+    return new Promise((resolve,reject)=>{
+      const child=spawn(argv[0],argv.slice(1),{stdio:mode==="json"?["pipe","pipe","ignore"]:["pipe","inherit","inherit"],env,detached:true});
+      let chunks=[],size=0,failed=false,done=false;
+      const stop=()=>{if(done||failed)return;failed=true;try{process.kill(-child.pid,"SIGKILL");}catch{child.kill("SIGKILL");}};
+      const timer=deadline===undefined?undefined:setTimeout(stop,Math.max(1,deadline-Date.now()));
+      const monitor=setInterval(()=>{if(shouldStop())stop();},1000);
+      process.once("SIGINT",stop);process.once("SIGTERM",stop);
+      function cleanup(){done=true;clearTimeout(timer);clearInterval(monitor);process.removeListener("SIGINT",stop);process.removeListener("SIGTERM",stop);}
+      child.stdout?.on("data",c=>{size+=c.length;if(size>12000)stop();else chunks.push(c);});
+      child.stdin.on("error",()=>{});child.stdin.end(input);
+      child.once("error",()=>{cleanup();reject(Error("adapter failed to start"));});
+      child.once("close",code=>{
+        cleanup();if(failed||code!==0)return reject(Error("adapter failed or timed out; budget unchanged"));
+        if(mode==="mcp")return resolve({exitCode:0});
+        try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw Error();resolve(value);}catch{reject(Error("invalid adapter JSON"));}
+      });
+    });
+  }};
 }

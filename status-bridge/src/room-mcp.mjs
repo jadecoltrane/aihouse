@@ -1,5 +1,7 @@
 // MCP stdio transport: journal exemptions and ordinary round-table work.
 import { createInterface } from "node:readline";
+import {createJournalVisitGate} from "./journal-visit.mjs";
+const visitGate=createJournalVisitGate({ticket:process.env.ROUND_TABLE_DISPATCH_TICKET,projectId:process.env.ROUND_TABLE_DISPATCH_ID,enabled:process.env.ROOM_DISPATCH_JOURNAL_VISIT==="1"});
 const author = process.env.ROOM_MEMBER;
 const endpoint = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
 const string = { type: "string" };
@@ -28,6 +30,7 @@ async function handle(msg) {
   if (method === "tools/list") return respond({tools});
   if (method !== "tools/call") return error(-32601,"Method not found");
   if (!tools.some(t => t.name === params.name)) return error(-32602,"Unknown tool");
+  let visiting=false;
   try {
     if (!["chii","gemini","gpt-chat","gpt-astra","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
     const isProject=params.name.startsWith("project_");
@@ -40,14 +43,17 @@ async function handle(msg) {
       if(id!==process.env.ROUND_TABLE_DISPATCH_ID||(payload.round??1)!==Number(process.env.ROUND_TABLE_DISPATCH_ROUND))throw Error("dispatch ticket scope mismatch");
       payload.ticket=process.env.ROUND_TABLE_DISPATCH_TICKET;
     }
+    visiting=visitGate.begin(params.name);
     const path=isDebate?"/room/debates/"+params.name.slice(7):isProject?"/room/projects/"+params.name.slice(8):"/room/"+params.name.slice(5);
     const body=(isProject||isDebate)?{id,privacy,payload,author}:{...params.arguments,author};
     const headers={"content-type":"application/json"};
     if(isProject||isDebate)headers.authorization="Bearer "+(process.env.ROUND_TABLE_MEMBER_TOKEN??"");
     const res=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const data = await res.json();
+    if(visiting)visitGate.finish(res.ok);
+    if(params.name==="project_submit"&&payload.op==="opinion"&&process.env.ROUND_TABLE_DISPATCH_TICKET&&res.ok&&data?.ok===true)visitGate.opinionCommitted();
     respond({content:[{type:"text",text:JSON.stringify(data)}],...(res.ok?{}:{isError:true})});
-  } catch(e) { respond({content:[{type:"text",text:e.message}],isError:true}); }
+  } catch(e) { if(visiting)visitGate.finish(false);respond({content:[{type:"text",text:e.message}],isError:true}); }
 }
 for await (const line of createInterface({input:process.stdin,crlfDelay:Infinity})) {
   try { await handle(JSON.parse(line)); }

@@ -1,6 +1,5 @@
 // Explicit host-only runner. No polling, auto-reply or agent-to-agent wake.
-import { spawn } from "node:child_process";
-import { configuredArgv,memberEnv,journalVisitInstruction } from "./member-adapter.mjs";
+import { configuredArgv,memberEnv,journalVisitInstruction,createCliAdapter } from "./member-adapter.mjs";
 import {hostWebSlot} from "./web-slot.mjs";
 import { fileURLToPath } from "node:url";
 import { authenticateProjectActor } from "../../server/src/project-auth.mjs";
@@ -22,14 +21,11 @@ async function dispatch(member,round,challenge){
   const {argv,memberToken}=localConfig(member);
   // Reserve before spawning. No retries on failed spawn (quota stays charged).
   const result=await call("submit",{op:"dispatch",member,round,prompt:challenge});
-  const env={...memberEnv(),ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
+  const visit=journalVisitInstruction(id);
+  const env={...memberEnv(),...(process.env.AI_PARENT_LEASE_ID?{AI_PARENT_LEASE_ID:process.env.AI_PARENT_LEASE_ID}:{}),...(visit?{ROOM_DISPATCH_JOURNAL_VISIT:"1"}:{}),ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
   const wrapper=fileURLToPath(new URL("../bin/bridge-exec",import.meta.url));
-  await new Promise((resolve,reject)=>{
-    const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
-    child.stdin.on("error",()=>{});
-    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+"，MCP 自动携带本次票据，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。"+journalVisitInstruction(id));
-    child.on("error",reject);child.on("exit",code=>code===0?resolve():reject(Error(member+" CLI failed; budget charged")));
-  });
+  const adapter=createCliAdapter({argv:[process.execPath,wrapper,"--as",member,"--title",result.task,"--",...argv],env,mode:"mcp"});
+  await adapter.dispatch({packet:"圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+"，MCP 自动携带本次票据，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。"+visit});
   await verifyOpinion(member,round);
 }
 async function verifyOpinion(member,round){
@@ -63,10 +59,8 @@ async function dispatchWeb(round,challenge){
   const wrapper=fileURLToPath(new URL("./web-dispatch.mjs",import.meta.url));
   // Actual web adapter receives its ticket via stdin; status lease title contains no private prompt.
   const env={...memberEnv(),ROUND_TABLE_MEMBER_TOKEN:token};
-  const child=spawn(process.execPath,[wrapper,"run","gpt-chat",task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
-  child.stdin.on("error",()=>{});
-  child.stdin.end(JSON.stringify({projectId:id,round,ticket,privacy:id.startsWith("S-")?"private":"public",member:"gpt-chat"}));
-  await new Promise((resolve,reject)=>{child.once("error",reject);child.once("exit",code=>code===0?resolve():reject(Error("web adapter failed; budget charged")));});
+  const adapter=createCliAdapter({argv:[process.execPath,wrapper,"run","gpt-chat",task,"--",...argv],env,mode:"mcp"});
+  await adapter.dispatch({packet:JSON.stringify({projectId:id,round,ticket,privacy:id.startsWith("S-")?"private":"public",member:"gpt-chat"})});
   await verifyOpinion("gpt-chat",round);
 }
 async function main(){

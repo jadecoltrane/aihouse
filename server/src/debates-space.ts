@@ -55,6 +55,7 @@ export async function debateAgent(ctx:Ctx,args:z.infer<typeof debateAgentShape>)
   if(!args.id)throw Error("id required");
   assertValidId(args.id);
   const priv=args.id.startsWith("V-");
+  if(args.privacy!==undefined&&(args.privacy==="private")!==priv)throw Error("archive privacy mismatch");
   if(args.operation==="read")return {data:priv?await privateService(ctx).read(args.id):await publicRead(ctx,args.id)};
   const payload=args.payload??{};
   return {data:priv?await privateService(ctx).change(args.id,"chii",payload):await publicChange(ctx,args.id,"chii",payload)};

@@ -12,7 +12,7 @@ function fixture(){
 }
 test("encrypted public mailbox claim and matched result; no clear packet or reply",async()=>{
   const f=fixture();let taken,accepted=0;
-  const h=f.host({delay:async()=>{if(!taken){taken=await f.worker.take();assert.equal(await f.worker.take(),null);assert.equal((await f.worker.status(taken.id,taken.claim)).active,true);assert.equal((await f.worker.status(taken.id,"0".repeat(64))).active,false);}else await f.worker.reply(taken.id,taken.claim,{stance:"answer-secret"});}});
+  const h=f.host({delay:async()=>{if(!taken){taken=await f.worker.take();assert.equal(await f.worker.take(),null);assert.equal((await f.worker.status(taken.id,taken.claim)).active,true);assert.equal((await f.worker.status(taken.id,"0".repeat(64))).active,false);}else {await f.worker.reply(taken.id,taken.claim,{stance:"answer-secret"});await assert.rejects(h.preflight(),/busy/);}}});
   const out=await h.dispatch({id:"P-123456789abc",privacy:"public",packet:{question:"question-secret"},deadline:Date.now()+60000},{onAccepted:async()=>{accepted++;}});
   assert.equal(out.stance,"answer-secret");assert.equal(accepted,1);assert.equal(taken.packet.question,"question-secret");
   assert.doesNotMatch(JSON.stringify(f.slots),/question-secret|answer-secret/);

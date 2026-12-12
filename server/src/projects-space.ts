@@ -92,7 +92,8 @@ export async function agentCall(ctx:Ctx,args:z.infer<typeof agentShape>){
   if(args.operation==="list"){
     return {data:args.privacy==="private"?await privateService(ctx).list(actor):await publicList(ctx,actor)};
   }
-  if(!args.id)throw new Error("project id required");
+  if(!args.id||!(/^[PS]-[0-9a-f]{12}$/).test(args.id))throw new Error("project id required");
+  if(args.privacy!==undefined&&(args.privacy==="private")!==args.id.startsWith("S-"))throw new Error("archive privacy mismatch");
   if(args.operation==="read"){
     return {data:args.id.startsWith("S-")?await privateService(ctx).read(args.id,actor):await publicRead(ctx,args.id,actor)};
   }

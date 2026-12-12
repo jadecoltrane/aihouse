@@ -31,7 +31,7 @@ room-journal:room/dispatch/gpt-chat/request.json、result.json，首次派发自
 不触碰 canonical 手账文件或旧密封票据槽。所有任务包和回复均 AES-GCM +
 RSA-OAEP 密封；主持请求另用主持 RSA 私钥签名，worker 固定信任对应公钥，
 回复含任务随机 nonce，主持核对。Git Contents blob SHA CAS 防覆盖，
-同时只准一项，未完成不可覆盖，取消/过期后才能开启下一项。不重发任务。
+同时只准一项，回复落槽仍不可覆盖，主持验证回复后签名确认 completed，或取消/过期后才能开启下一项。不重发任务。
 圆桌主持仍由现有状态机取得票据，按 gpt-chat 成员身份读取已过滤视图、回收意见并
 用对应成员令牌/票据提交，票据不交给网页或 Git。辩论仅发送 grant 的 modelPrompt、
 inputCap/maxOutputTokens/deadline/mode，仍由原 runner 持麦、扣预算与落盘。
@@ -55,3 +55,14 @@ node status-bridge/src/web-slot-worker.mjs reply（stdin {id,claim,result}），
 没验证这些能力前不要启用网页辩论槽。圆桌通过 accepted 后由主持代持网页租约，
 辩论沿用已有单麦租约。机械轮询本身不主动唤醒任何 AI。
 测试 node --test status-bridge/test/web-slot.test.mjs。
+
+
+## 适配器与串门补充
+CLI 与网页 mailbox 共用 dispatch(task, options) 形状，CLI JSON 模式按既有
+deadline/进程组取消、12000 字节 stdout 上限回收结构化响应；圆桌 MCP 模式保留
+原透明 bridge-exec 和父租约链，由主持核对落盘审计，不用 stdout 替代盲投。
+本地 MCP 钩子仅在本次票据的 opinion 返回 ok:true 后解锁，context → read →
+post/pass 一次结束；调用失败立即关闭。未启用、私密及未完成派单不解锁。
+不启动第二个模型，不新增手账轮询；普通非派单 room MCP 行为不变。
+网页 GPT 的现有独立手账槽仍可在已唤醒时使用；新网页派单不自动串门，
+辩论仍保持零手账写入。空间 action 端也拒绝 privacy 与档案 ID 不一致。

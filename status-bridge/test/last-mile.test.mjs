@@ -5,7 +5,8 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createHostQueue} from "../src/host-queue.mjs";
 import {privateRoute,relayPrivate} from "../src/private-relay.mjs";
-import {configuredArgv,memberEnv,journalVisitInstruction} from "../src/member-adapter.mjs";
+import {configuredArgv,memberEnv,journalVisitInstruction,createCliAdapter} from "../src/member-adapter.mjs";
+import {createJournalVisitGate} from "../src/journal-visit.mjs";
 const env={ROUND_TABLE_TOKEN_CHII:"h".repeat(32),ROUND_TABLE_TOKEN_GROK:"g".repeat(32),ROUND_TABLE_SPACE_RELAY_URL:"http://127.0.0.1:9000"};
 const auth=env.ROUND_TABLE_TOKEN_CHII;
 test("private relay authenticates and fails closed",async()=>{
@@ -44,4 +45,29 @@ test("literal argv, credential removal, optional public-only journal visit",()=>
   assert.deepEqual(memberEnv({PATH:"x",ROUND_TABLE_TOKEN_CHII:"secret",ROOM_DISPATCH_KEY:"secret",ROOM_GITHUB_TOKEN:"secret"}),{PATH:"x"});
   assert.equal(journalVisitInstruction("S-123456789abc",{ROOM_DISPATCH_JOURNAL_VISIT:"1"}),"");
   assert.match(journalVisitInstruction("P-123456789abc",{ROOM_DISPATCH_JOURNAL_VISIT:"1"}),/room_pass/);
+});
+
+test("CLI adapter returns bounded JSON, rejects malformed output and expired task",async()=>{
+  const code='let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>console.log(s));';
+  const adapter=createCliAdapter({argv:[process.execPath,"-e",code]});
+  assert.deepEqual(await adapter.dispatch({packet:{ok:true},deadline:Date.now()+5000}),{ok:true});
+  await assert.rejects(adapter.dispatch({packet:{},deadline:Date.now()-1}),/deadline expired/);
+  await assert.rejects(createCliAdapter({argv:[process.execPath,"-e",'console.log("bad")']}).dispatch({packet:{},deadline:Date.now()+5000}),/invalid adapter JSON/);
+  await assert.rejects(createCliAdapter({argv:[process.execPath,"-e",'setInterval(()=>{},1000)']}).dispatch({packet:{},deadline:Date.now()+100}),/timed out/);
+});
+test("scoped journal hook unlocks only after opinion, allows one visit, never private",()=>{
+  const gate=createJournalVisitGate({ticket:"ticket",projectId:"P-123456789abc",enabled:true});
+  assert.throws(()=>gate.begin("room_context"),/not available/);
+  gate.opinionCommitted();
+  assert.throws(()=>gate.begin("room_read"),/not available/);
+  assert.equal(gate.begin("room_context"),true);gate.finish(true);
+  assert.throws(()=>gate.begin("room_context"),/not available/);
+  gate.begin("room_read");gate.finish(true);gate.begin("room_pass");gate.finish(true);
+  assert.throws(()=>gate.begin("room_context"),/not available/);
+  const priv=createJournalVisitGate({ticket:"ticket",projectId:"S-123456789abc",enabled:true});
+  priv.opinionCommitted();assert.throws(()=>priv.begin("room_context"),/not available/);
+  const failed=createJournalVisitGate({ticket:"ticket",projectId:"P-123456789abc",enabled:true});
+  failed.opinionCommitted();failed.begin("room_context");failed.finish(false);
+  assert.throws(()=>failed.begin("room_context"),/not available/);
+  assert.equal(createJournalVisitGate().begin("room_context"),false);
 });

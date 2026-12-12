@@ -38,18 +38,25 @@ export function createWebHost({store,privateKey,recipientPublic,now=Date.now,del
   const hostPublic=publicPem(privateKey),recipient=rsaPublic(recipientPublic);
   if(hostPublic===recipient)fail("web host and recipient keys must differ");
   async function preflight(){
-    const [req,res]=await Promise.all([store.read("request"),store.read("result")]);
+    const req=await store.read("request");
     if(req.value){
       const q=verified(req.value,hostPublic);
-      if(!q.cancelled&&q.deadline>now()&&!(res.value?.id===q.id&&res.value?.status==="done"))fail("web dispatch slot busy");
+      if(!q.cancelled&&!q.completed&&q.deadline>now())fail("web dispatch slot busy");
     }
     return req.sha;
+  }
+  async function acknowledge(request){
+    const current=await store.read("request");
+    if(current.value?.id!==request.id)fail("web request changed before acknowledgement");
+    const {signature,...unsigned}=verified(current.value,hostPublic);
+    if(unsigned.cancelled||unsigned.deadline<=now())fail("web request no longer active");
+    await store.write("request",signed({...unsigned,completed:true},privateKey),current.sha);
   }
   async function cancel(request){
     const current=await store.read("request");
     if(current.value?.id!==request.id)return;
     const {signature,...unsigned}=verified(current.value,hostPublic);
-    if(!unsigned.cancelled)await store.write("request",signed({...unsigned,cancelled:true},privateKey),current.sha);
+    if(!unsigned.cancelled&&!unsigned.completed)await store.write("request",signed({...unsigned,cancelled:true},privateKey),current.sha);
   }
   async function dispatch({id,privacy,packet,deadline},{shouldStop=()=>false,onAccepted=async()=>{}}={}){
     if(privacy!=="public"||!archiveId(id))fail("private archive prohibited in Git dispatch");
@@ -58,17 +65,21 @@ export function createWebHost({store,privateKey,recipientPublic,now=Date.now,del
     const request=signed({...sealWebProject({id:requestId,projectId:id,payload:{packet,nonce}},recipient),deadline},privateKey);
     if(JSON.stringify(request).length>16000)fail("web dispatch packet too large");
     await store.write("request",request,sha);
-    let accepted=false,done=false;
+    let accepted=false,done=false,stopped=false;
+    const stop=()=>{stopped=true;};
+    const abort=()=>stopped||shouldStop();
+    process.on("SIGINT",stop);process.on("SIGTERM",stop);
     try{
-      while(now()<deadline&&!shouldStop()){
+      while(now()<deadline&&!abort()){
         const {value:r}=await store.read("result");
         if(r?.id===requestId){
           if(r.projectId!==id||!["accepted","done"].includes(r.status))fail("invalid web result identity");
           const out=openWebProject(r,privateKey);
           if(out.nonce!==nonce||out.status!==r.status)fail("web result rejected");
-          if(now()>=deadline||shouldStop())break;
+          if(now()>=deadline||abort())break;
           if(r.status==="done"){
             if(!object(out.result))fail("invalid web reply");
+            await acknowledge(request);
             done=true;return out.result;
           }
           if(!accepted){accepted=true;await onAccepted();}
@@ -76,7 +87,10 @@ export function createWebHost({store,privateKey,recipientPublic,now=Date.now,del
         await delay(Math.min(2000,Math.max(1,deadline-now())));
       }
       fail("web dispatch expired or cancelled");
-    }finally{if(!done){try{await cancel(request);}catch{/* worker must fail closed on unavailable status; deadline still applies */}}}
+    }finally{
+      process.removeListener("SIGINT",stop);process.removeListener("SIGTERM",stop);
+      if(!done){try{await cancel(request);}catch{/* worker must fail closed on unavailable status; deadline still applies */}}
+    }
   }
   return {preflight,dispatch};
 }
@@ -87,7 +101,7 @@ export function createWebWorker({store,privateKey,hostPublic,now=Date.now}){
     const [req,res]=await Promise.all([store.read("request"),store.read("result")]);
     if(!req.value)return null;
     const q=verified(req.value,host);
-    if(q.cancelled||q.deadline<=now())return null;
+    if(q.cancelled||q.completed||q.deadline<=now())return null;
     return {q,res};
   }
   function unpack(q){
