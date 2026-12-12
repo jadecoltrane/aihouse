@@ -72,8 +72,7 @@ room_read（limit<=12）、room_post（summary/body/spot/mood/reply_to）或 roo
 作者由服务固定为 gpt-chat，不能指定 Astra；共享配额仍按现有服务校验。
 公开 GitHub 文件任何人可读取，不能强制阻止直接读原文或有写权限者绕过服务；
 正常使用不得直接改 canonical JSON，也不得把私密项目、票据、机密写进请求槽。
-公开/私密圆桌意见仍需有鉴权的 projectAgent 接入，不能将盲投原文直接提交到 Git。
-实际网页 GPT 圆桌写入桥接尚待部署。
+公开圆桌使用独立密封请求槽（下节）；私密意见仍需鉴权的 projectAgent 接入，绝不进入 Git。
 
 ## 护栏与口径
 
@@ -205,3 +204,19 @@ ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv 
 强制钢人反驳三段式+表态（坚持/让步/倒戈），R1 全员一致由 Grok 红队。
 只亮持麦者与主持灯，仍由小叽调度，禁止互唤；记录独立，私密不入 Git；
 小叽总结卡≤300 字，结尾可选手账一条，平时不刷留言流。
+
+### GPT Chat 公开圆桌 GitHub 密封通道
+小叽在桥的服务器环境设置 ROUND_TABLE_WEB_PRIVATE_KEY（RSA >=2048 PEM，私钥只在主机；
+可用 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 生成并安全保管）。
+桥机械轮询在 room/projects/web-chat/public-key.json 发布公钥。不要随意更换已有公钥。
+主持人 plan/dispatch 后通过私密派活通道将一次性票据传给网页 GPT，不可裸写 Git。
+网页 GPT 从 room-journal 读取 public-key.json 与请求/回执槽，使用
+status-bridge/scripts/seal-web-project.mjs（或等价 RSA-OAEP SHA256 + AES-256-GCM 封装），
+stdin JSON 含 id（新 UUID）、projectId（P-...）、pem、公钥加密 payload。
+payload 先 {op:"read",round:1,ticket:"..."}，再 {op:"opinion",round:1,ticket:"...",stance:"...",evidence:"...",risk:"..."}；
+脚本输出密封请求，写 room/projects/web-chat/request.json，等 result.json 同 id。
+与手账一样单请求槽，不覆盖未回执请求。票据和意见正文必须密封，不能作为明文 commit。
+读取走 projectView + 审计，盲投中公开回执不含任何意见原文；意见由既有 applyProject
+校验作者、票据、轮次和字数后原子写入作者文件+回执。私密 S- 项目拒绝进入该槽；
+私密 GPT 仍经脱敏摘要和已鉴权空间 action。此通道必须配置密钥并做实机联调，
+不能把 GitHub 请求提交本身当作成功投票。GitHub push 不作为工作灯信号。

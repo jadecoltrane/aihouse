@@ -175,6 +175,20 @@ export function decodePublic(meta,review,opinions,secret){
   meta.budget.tickets=meta.budget.tickets.map(({secret:s,...t})=>({...t,id:unseal(s,secret)}));
   return {meta,review,opinions:Object.fromEntries(Object.entries(opinions).map(([a,o])=>[a,unseal(o,secret)]))};
 }
+export function readProjectWithAudit(p,actor,publicReceipt=false){
+  const v=projectView(p,actor);
+  // Never publish even the web member's own still-blind opinion in a receipt.
+  if(publicReceipt&&v.blind)v.opinions={};
+  const visible=Object.keys(v.opinions).sort();
+  if(!p.meta.timeline.some(e=>e.kind==="view"&&e.member===actor&&e.blind===v.blind&&JSON.stringify(e.visible)===JSON.stringify(visible))){
+    event(p,"view",{member:actor,blind:v.blind,visible});p.meta.revision++;
+  }
+  return v;
+}
+export function authorizeWebTicket(p,args){
+  const round=args.round??1,ticket=ticketFor(p,"gpt-chat",round);
+  if(![1,2].includes(round)||!ticket||ticket.id!==args.ticket)fail("missing web GPT dispatch ticket",403);
+}
 export function createProjectService(store){
   async function change(id,actor,args){
     if(!validId(id))fail("invalid project id");
@@ -190,13 +204,7 @@ export function createProjectService(store){
       if(!validId(id))fail("invalid project id");
       if(actor==="jade")return projectView(await store.read(id),actor);
       // Durable audit: one entry for each distinct visible-set per participant.
-      return store.mutate(id,p=>{
-        const v=projectView(p,actor),visible=Object.keys(v.opinions).sort();
-        if(!p.meta.timeline.some(e=>e.kind==="view"&&e.member===actor&&e.blind===v.blind&&JSON.stringify(e.visible)===JSON.stringify(visible))){
-          event(p,"view",{member:actor,blind:v.blind,visible});p.meta.revision++;
-        }
-        return v;
-      });
+      return store.mutate(id,p=>readProjectWithAudit(p,actor));
     },
     change
   };

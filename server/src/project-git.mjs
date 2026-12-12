@@ -1,12 +1,14 @@
 // Public archive only. Git commits are atomic and non-force, retry on contention
 // with the journal branch. Never read or write room.json.
 import { Buffer } from "node:buffer";
-import { publicFiles,decodePublic,projectIndex } from "./projects.mjs";
+import { publicFiles,decodePublic,projectIndex,applyProject,readProjectWithAudit,authorizeWebTicket } from "./projects.mjs";
+import { publicPem,openWebProject } from "./web-project-envelope.mjs";
 const ROOT="room/projects/";
 const BASE="https://api.github.com/repos/jadecoltrane/aihouse";
 const branch="room-journal";
 const fail=(message,status=503)=>{throw Object.assign(new Error(message),{status});};
-export function createPublicProjectStore({token=process.env.ROOM_GITHUB_TOKEN,secret=process.env.ROUND_TABLE_SEAL_KEY,fetcher=fetch}={}){
+export function createPublicProjectStore({token=process.env.ROOM_GITHUB_TOKEN,secret=process.env.ROUND_TABLE_SEAL_KEY,fetcher=fetch,webPrivateKey=process.env.ROUND_TABLE_WEB_PRIVATE_KEY}={}){
+  let lastWebHead=null,webDrain=null;
   async function call(path,method="GET",body){
     const headers={accept:"application/vnd.github+json","x-github-api-version":"2022-11-28"};
     if(token)headers.authorization="Bearer "+token;
@@ -57,7 +59,39 @@ export function createPublicProjectStore({token=process.env.ROOM_GITHUB_TOKEN,se
     }
     return out;
   }
+  async function drainWebChat(){
+    if(!token||!webPrivateKey)return;
+    if(webDrain)return webDrain;
+    webDrain=transact(async h=>{
+      if(h.sha===lastWebHead)return;
+      const [key,req,receipt]=await Promise.all(["public-key","request","result"].map(n=>file("web-chat/"+n+".json",h.sha)));
+      const pem=publicPem(webPrivateKey);
+      if(key.pem&&key.pem!==pem)fail("web public key differs; rotate explicitly");
+      if(!key.pem){await write(h,{"web-chat/public-key.json":{pem}});return;}
+      if(req.id===null||req.id===receipt.id){lastWebHead=h.sha;return;}
+      if(typeof req.id!=="string"||!/^[a-f0-9-]{36}$/.test(req.id))return;
+      const files={};let result;
+      try{
+        if(!/^P-[0-9a-f]{12}$/.test(req.projectId??""))fail("only public projects in Git request slot",400);
+        let args;try{args=openWebProject(req,webPrivateKey);}catch{fail("invalid sealed project request",400);}
+        const p=await load(req.projectId,h),before=structuredClone(p);
+        authorizeWebTicket(p,args);
+        if(args.op==="read")result={view:readProjectWithAudit(p,"gpt-chat",true)};
+        else if(args.op==="opinion"){applyProject(p,"gpt-chat",args);p.meta.revision++;result={submitted:true};}
+        else fail("unsupported web project operation",400);
+        if(JSON.stringify(p)!==JSON.stringify(before))Object.assign(files,entries(p,before));
+      }catch(e){
+        if(![400,403,404,409,429].includes(e.status))throw e;
+        result={error:e.message,status:e.status};
+      }
+      files["web-chat/result.json"]={id:req.id,ok:!result.error,...result};
+      await write(h,files);
+      lastWebHead=h.sha;
+    });
+    try{await webDrain;}finally{webDrain=null;}
+  }
   return {
+    drainWebChat,
     async list(){return (await file("index.json",(await head()).sha)).projects;},
     async read(id){return load(id,await head());},
     async create(p){
