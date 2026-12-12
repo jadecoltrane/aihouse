@@ -336,22 +336,6 @@ export function buildCourtyard(m: Materials): GroupMap {
     // 南端过渡柱（贴墙外皮 x -3.775~-3.675，顶止于东纵梁底 y=2.73，消 y=2.85 共面）
     g.add(box(0.1, 2.28, 0.1, m.trim, -3.725, 1.59, 0.4));
 
-    // 西棚玫瑰藤已删（主人~嫌丑）：原 3 根竖杆藤（x=-5.03，缠北／中／南柱）＋18 朵花已整段拿掉，棚柱与顶梁横藤保留。
-    // 顶西梁横藤：贴梁西面（x=-5.18），y=2.79，z -2.85~+0.35（v14：延至 3.20），配 6 朵粉蔷薇
-    {
-      const beam = cyl(0.018, 0.018, 3.2, m.wood, -5.18, 2.79, -1.25, 6);
-      beam.rotation.x = Math.PI / 2;
-      g.add(beam);
-      const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), m.shutterPink, 6);
-      const m4 = new THREE.Matrix4();
-      ([[-5.18, 2.79, -2.6], [-5.18, 2.79, -2.05], [-5.18, 2.79, -1.5], [-5.18, 2.79, -1.0], [-5.18, 2.79, -0.45], [-5.18, 2.79, 0.1]] as [number, number, number][]).forEach((p, i) => {
-        m4.makeTranslation(p[0], p[1], p[2]);
-        inst.setMatrixAt(i, m4);
-      });
-      inst.castShadow = false;
-      g.add(inst);
-    }
-
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
@@ -502,65 +486,10 @@ export function buildCourtyard(m: Materials): GroupMap {
       for (const x of [-2.42, -1.18]) {
         for (const z of [-6.48, -6.16]) g.add(box(0.07, 0.42, 0.07, m.trim, x, 0.21, z));
       }
-      // v19 P2-2：四柱攀援藤蔓＋顶梁横藤＋丰盈绿叶丛与粉白蔷薇花簇，增强北侧花架包裹感
-      roseVine(g, m,
-        [
-          [-2.66, 0.98, -6.65, 1.92], [-2.66, 0.98, -5.95, 1.92],
-          [-0.94, 0.98, -6.65, 1.92], [-0.94, 0.98, -5.95, 1.92],
-        ],
-        [
-          [-2.66, 0.55, -6.68], [-2.66, 1.05, -6.60], [-2.66, 1.55, -6.68], [-2.62, 1.92, -6.64],
-          [-2.66, 0.62, -5.98], [-2.66, 1.12, -5.91], [-2.66, 1.62, -5.98], [-2.62, 1.92, -5.96],
-          [-0.94, 0.68, -6.62], [-0.94, 1.25, -6.68], [-0.94, 1.72, -6.62],
-          [-0.94, 0.78, -5.92], [-0.94, 1.38, -5.98], [-0.94, 1.78, -5.94],
-        ]);
-      // 顶部两道横藤＋丰盈绿叶丛与粉白花簇覆顶
-      for (const z of [-6.65, -5.95]) {
-        const hVine = cyl(0.026, 0.026, 1.82, m.leaf, -1.8, 2.04, z, 7);
-        hVine.rotation.z = Math.PI / 2;
-        hVine.castShadow = false;
-        g.add(hVine);
-      }
-      {
-        const canopyLeafPts: [number, number, number, number, number][] = [
-          [-2.55, 2.09, -6.62, 1.35, 0.75], [-2.18, 2.11, -6.58, 1.45, 0.78],
-          [-1.78, 2.10, -6.64, 1.4, 0.76], [-1.38, 2.11, -6.59, 1.45, 0.78],
-          [-1.02, 2.08, -6.63, 1.3, 0.74],
-          [-2.52, 2.09, -5.98, 1.35, 0.75], [-2.12, 2.10, -5.94, 1.4, 0.78],
-          [-1.70, 2.11, -6.00, 1.45, 0.76], [-1.28, 2.09, -5.95, 1.35, 0.75],
-          [-0.98, 2.08, -5.98, 1.25, 0.74],
-          [-2.35, 2.10, -6.30, 1.3, 0.72], [-1.80, 2.11, -6.28, 1.4, 0.74],
-          [-1.25, 2.09, -6.32, 1.3, 0.72],
-        ];
-        const m4 = new THREE.Matrix4();
-        const canopyLeaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.145, 7, 5), m.leaf, canopyLeafPts.length);
-        canopyLeafPts.forEach(([x, y, z, sx, sy], i) => {
-          m4.makeScale(sx, sy, 1.1);
-          m4.setPosition(x, y, z);
-          canopyLeaves.setMatrixAt(i, m4);
-        });
-        canopyLeaves.castShadow = false;
-        g.add(canopyLeaves);
-
-        const pinkBlooms: [number, number, number][] = [
-          [-2.48, 2.16, -6.64], [-2.05, 2.18, -6.56], [-1.62, 2.17, -6.65], [-1.15, 2.16, -6.58],
-          [-2.42, 2.16, -5.94], [-1.92, 2.18, -5.99], [-1.42, 2.16, -5.93], [-1.05, 2.15, -6.00],
-          [-2.25, 2.16, -6.32], [-1.72, 2.17, -6.26],
-        ];
-        const whiteBlooms: [number, number, number][] = [
-          [-2.28, 2.17, -6.60], [-1.82, 2.18, -6.61], [-1.35, 2.17, -6.62],
-          [-2.18, 2.17, -5.96], [-1.66, 2.17, -5.95], [-1.22, 2.16, -5.98],
-          [-1.45, 2.16, -6.30],
-        ];
-        const pInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.056, 6, 4), m.shutterPink, pinkBlooms.length);
-        pinkBlooms.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); pInst.setMatrixAt(i, m4); });
-        pInst.castShadow = false;
-        g.add(pInst);
-        const wInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.048, 6, 4), m.windowTrim, whiteBlooms.length);
-        whiteBlooms.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); wInst.setMatrixAt(i, m4); });
-        wInst.castShadow = false;
-        g.add(wInst);
-      }
+      // One small climbing accent on the free-standing rear arbour only.
+      roseVine(g, m, [[-2.65, 1.36, -6.65, 1.12]], [
+        [-2.66, 1.06, -6.65], [-2.64, 1.43, -6.69], [-2.63, 1.73, -6.65], [-2.61, 1.91, -6.66],
+      ]);
     }
 
     // 汀步已全部移除（前院地面重构）：原 50 块环线汀步（环线 48＋主轴 2）动线混乱，

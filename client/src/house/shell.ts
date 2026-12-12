@@ -3,7 +3,7 @@ import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  addDessertSignboard, addPinkShutters, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
+  addDessertSignboard, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
   type Materials,
 } from "./materials";
 
@@ -80,14 +80,14 @@ function nsWall(
 function ewWall(
   g: THREE.Group, xc: number, z0: number, z1: number, height: number,
   mat: THREE.Material,
-  holesWorld: { c: number; w: number; y0: number; y1: number; roundTop?: boolean }[],
+  holesWorld: { c: number; w: number; y0: number; y1: number; roundTop?: boolean; archRise?: number }[],
   innerMat?: THREE.Material,
   inwardLocalZ?: 1 | -1,
 ): THREE.Mesh {
   const len = z1 - z0;
   const holes = holesWorld.map((h) => ({
     c0: z1 - (h.c + h.w / 2), c1: z1 - (h.c - h.w / 2),
-    y0: h.y0, y1: h.y1, roundTop: h.roundTop,
+    y0: h.y0, y1: h.y1, roundTop: h.roundTop, archRise: h.archRise,
   }));
   const m = wallWithHoles(len, height, WALL_T, mat, holes);
   m.rotation.y = Math.PI / 2;
@@ -102,22 +102,22 @@ function ewWall(
 
 function winHoles(
   wall: string, baseY: number,
-): { c0: number; c1: number; y0: number; y1: number; roundTop: boolean }[] {
+): { c0: number; c1: number; y0: number; y1: number; roundTop: boolean; archRise?: number }[] {
   // 全屋拱窗：所有窗洞一律真拱顶（洞口包围盒不变，只改顶形）；2F 方窗已全部改为圆拱窗
   return WINDOWS.filter((w) => w.wall === wall).map((w) => ({
     c0: w.center - w.width / 2, c1: w.center + w.width / 2,
     y0: rel(w.sillY, baseY), y1: rel(w.sillY + w.height, baseY),
-    roundTop: true,
+    roundTop: w.picture?.rise !== 0, archRise: w.picture?.rise,
   }));
 }
 
 function winHolesEW(
   wall: string, baseY: number,
-): { c: number; w: number; y0: number; y1: number; roundTop: boolean }[] {
+): { c: number; w: number; y0: number; y1: number; roundTop: boolean; archRise?: number }[] {
   return WINDOWS.filter((w) => w.wall === wall).map((w) => ({
     c: w.center, w: w.width,
     y0: rel(w.sillY, baseY), y1: rel(w.sillY + w.height, baseY),
-    roundTop: true,
+    roundTop: w.picture?.rise !== 0, archRise: w.picture?.rise,
   }));
 }
 
@@ -130,19 +130,15 @@ function dressWallWindows(
   const alongX = facing === "n" || facing === "s";
   const sign = facing === "s" || facing === "e" ? 1 : -1;
   const curtain: "cream" | "pink" = facing === "s" || facing === "e" ? "pink" : "cream";
-  // Façade hierarchy: leave paired east/north bays quiet; one planted
-  // front accent and one shuttered west studio bay are enough.
   for (const w of WINDOWS.filter((x) => x.wall === wall)) {
     const cy = rel(w.sillY + w.height / 2, baseY);
     const sill = rel(w.sillY, baseY) > 0.15;
     const cx = alongX ? w.center : xc!;
     const cz = alongX ? zc : w.center;
-    dressWindow(dg, m, {
-      cx, cy, cz, w: w.width, h: w.height, facing, type: w.type,
-      curtain, mullionStyle: w.id === "w1f_s_dining" ? "archTop" : "plain",
-    });
-    if (w.id === "w2f_w_studio") {
-      addPinkShutters(dg, m, cx, cy, cz, w.width, w.height, facing);
+    if (w.picture) {
+      dressPictureWindow(dg, m, cx, cy, cz, w.width, w.height, facing, w.picture.rise);
+    } else {
+      dressWindow(dg, m, {cx, cy, cz, w:w.width, h:w.height, facing, type:w.type, curtain, mullionStyle:"plain"});
     }
     // 重点 2F 窗底配饱满奶油白木质花箱（薄荷绿枝叶＋粉白小花，底部平整无托架）
     if (sill && w.id === "w2f_s_hall") {
@@ -548,18 +544,7 @@ export function buildShell(m: Materials): GroupMap {
     // 西端 0.08H 短直扶手接墙（止于 z=0.48，与角柱圆柱 (-3.6,0.5) 零共面）
     g.add(box(0.056, 0.06, 0.08, m.windowTrim, -3.6, 0.853, 0.44, false));
     g.add(box(0.036, 0.036, 0.08, m.windowTrim, -3.6, 0.15, 0.44, false));
-    // 爬藤粉蔷薇（2F 露台栏杆处）
-    {
-      const vine: [number, number, number, number][] = [];
-      const flowers: [number, number, number][] = [];
-      for (let i = 0; i < 5; i++) {
-        const a = Math.PI / 2 + (i / 4) * (Math.PI / 2);
-        const x = -1.2 + 2.42 * Math.cos(a), z = 0.5 + 2.42 * Math.sin(a);
-        vine.push([x, 0.5, z, 0.7]);
-        flowers.push([x, 0.78, z]);
-      }
-      roseVine(g, m, vine, flowers);
-    }
+
   }
 
   /* ---------- 3F 楼板（slab_3f）：仅东块 ---------- */
@@ -660,11 +645,7 @@ export function buildShell(m: Materials): GroupMap {
     const dgS1 = makeCutDecor(g);
     // 主门拱形亮子（真洞口版）：玻璃进洞口中线，金框拉出墙外皮 0.025，两侧壁灯同旧做法
     dressDoorArchInOpening(dgS1, m, { cx: 0.55, cy: DOOR_H + 0.23, cz: 2.9, w: 1.05, h: 0.42, facing: "s" });
-    // v19 P2-1：爬藤粉蔷薇（门廊东侧 x=1.52，双枝加粗贴墙，避让外移后的右侧壁灯 x=1.375，花簇紧贴枝蔓不浮空）
-    roseVine(dgS1, m, [[1.52, 1.08, 2.995, 2.15], [1.47, 0.92, 2.995, 1.75]], [
-      [1.50, 0.62, 3.005], [1.55, 0.96, 3.005], [1.47, 1.24, 3.005],
-      [1.54, 1.56, 3.005], [1.49, 1.84, 3.005], [1.53, 2.08, 3.005],
-    ]);
+
   }
 
   /* ---------- 1F 东墙 ---------- */
@@ -676,11 +657,7 @@ export function buildShell(m: Materials): GroupMap {
     const dgE1 = makeCutDecor(g);
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE1, m, 3.525, rel(2.05, f1), -2.4, "w");
-    // 东墙南侧攀爬粉蔷薇（参考 IMG_0316 2.JPG，x=3.705 离墙外皮 3.675 精确 0.030 零共面）
-    roseVine(dgE1, m, [[3.705, 1.18, 2.52, 2.25], [3.705, 0.95, 2.42, 1.75]], [
-      [3.715, 0.55, 2.52], [3.715, 0.88, 2.46], [3.715, 1.22, 2.55],
-      [3.715, 1.58, 2.44], [3.715, 1.92, 2.52], [3.715, 2.24, 2.42],
-    ]);
+
   }
 
   /* ---------- 1F 西墙（z -2.9~0.5）＋厨房侧门 ---------- */
@@ -988,10 +965,7 @@ export function buildShell(m: Materials): GroupMap {
     const dgE2 = makeCutDecor(g);
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE2, m, 3.525, rel(4.6, f2), -2.4, "w");
-    // 2F 东墙南侧延续爬藤粉蔷薇（衔接 1F 东墙花藤，x=3.705 离墙外皮 0.030 零共面）
-    roseVine(dgE2, m, [[3.705, 0.85, 2.48, 1.55]], [
-      [3.715, 0.32, 2.52], [3.715, 0.68, 2.45], [3.715, 1.05, 2.50], [3.715, 1.38, 2.42],
-    ]);
+
   }
   {
     const g = makeGroup(G, "wall_2f_w", f2, H);

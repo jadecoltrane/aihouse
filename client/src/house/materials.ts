@@ -514,7 +514,7 @@ export function splitFaceByLocalNormal(
  */
 export function wallWithHoles(
   len: number, height: number, t: number, mat: THREE.Material,
-  holes: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean; circle?: { cx: number; cy: number; r: number } }[],
+  holes: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean; archRise?: number; circle?: { cx: number; cy: number; r: number } }[],
 ): THREE.Mesh {
   const shape = new THREE.Shape();
   // 落地门是外轮廓的缺口。闭合孔洞若与底边相切，挤出时会在门下生成两张
@@ -524,10 +524,11 @@ export function wallWithHoles(
   shape.moveTo(0, left ? left.y1 - (left.roundTop ? left.c1 / 2 : 0) : 0);
   const traceOpening = (path: THREE.Path, h: typeof holes[number]) => {
     if (h.roundTop) {
-      const r = (h.c1 - h.c0) / 2;
-      const cy = h.y1 - r;
+      const rx = (h.c1 - h.c0) / 2;
+      const rise = h.archRise ?? rx;
+      const cy = h.y1 - rise;
       path.lineTo(h.c0, cy);
-      path.absarc((h.c0 + h.c1) / 2, cy, r, Math.PI, 0, true);
+      path.absellipse((h.c0 + h.c1) / 2, cy, rx, rise, Math.PI, 0, true);
     } else {
       path.lineTo(h.c0, h.y1);
       path.lineTo(h.c1, h.y1);
@@ -1093,6 +1094,44 @@ export function dressWindow(
   addWindowSill(parent, mat, cx, cy, cz, w, h, facing);
 
 
+}
+
+/** Picture sash and its glazed aperture share the wall's head profile.
+ * It is seated within the reveal; the single pane has no bar or curtain in the sightline. */
+export function dressPictureWindow(
+  parent: THREE.Group, m: Materials,
+  cx: number, cy: number, cz: number, w: number, h: number,
+  facing: "n" | "s" | "e" | "w", rise: number,
+) {
+  const trace = (path: THREE.Path, width: number, bottom: number, top: number) => {
+    const rx = width / 2;
+    path.moveTo(-rx, bottom);
+    if (rise > 0) {
+      path.lineTo(-rx, top - rise);
+      path.absellipse(0, top - rise, rx, rise, Math.PI, 0, true);
+    } else {
+      path.lineTo(-rx, top);
+      path.lineTo(rx, top);
+    }
+    path.lineTo(rx, bottom);
+    path.closePath();
+  };
+  const sashShape = new THREE.Shape();
+  const inner = new THREE.Path();
+  trace(sashShape, w + 0.018, -h/2 - 0.009, h/2 + 0.009);
+  trace(inner, w - 0.078, -h/2 + 0.039, h/2 - 0.039);
+  sashShape.holes.push(inner);
+  const sash = new THREE.Mesh(new THREE.ExtrudeGeometry(sashShape, {depth:0.088, bevelEnabled:false, curveSegments:16}), m.windowTrim);
+  placeOnWall(sash, cx, cy, cz, facing, -0.040);
+  sash.receiveShadow = true;
+  parent.add(sash);
+  const paneShape = new THREE.Shape();
+  trace(paneShape, w - 0.070, -h/2 + 0.035, h/2 - 0.035);
+  const pane = new THREE.Mesh(new THREE.ShapeGeometry(paneShape, 16), m.glass);
+  placeOnWall(pane, cx, cy, cz, facing, -0.012);
+  pane.renderOrder = 10;
+  pane.userData.glassLayer = "outer";
+  parent.add(pane);
 }
 
 /** v17 唯一圆窗 C（3F 正面尖顶）：内凹极透清玻璃＋鲜奶油白双层圆窗套＋精致细十字窗格。 */
