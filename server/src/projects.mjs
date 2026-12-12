@@ -64,6 +64,7 @@ export function projectView(p,actor) {
 function active(p,state){if(p.meta.state!==state)fail("invalid state: "+p.meta.state,409);}
 function opinion(args,max){
   const o={stance:text(args.stance,max,"核心立场"),evidence:text(args.evidence,max,"本视角独有论据"),risk:text(args.risk,max,"最担心的风险")};
+  if(args.channel!==undefined){if(!["web","cli"].includes(args.channel))fail("channel must be web or cli");o.channel=args.channel;}
   if(Array.from(o.stance+o.evidence+o.risk).length>max)fail("opinion total exceeds "+max);
   return o;
 }

@@ -167,6 +167,8 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
     const spot = line(args.spot ?? "客厅茶几", 18, "spot");
     const mood = line(args.mood ?? "平静", 12, "mood");
     const reply_to = args.reply_to ?? null;
+    const channel = args.channel ?? null;
+    if (channel !== null && !["web", "cli"].includes(channel)) fail("channel must be web or cli");
     return mutate(async s => {
       const entry = reader(s, author), time = now(), day = dayOf(time);
       const count = s.cursors.daily.day === day ? s.cursors.daily.count : 0;
@@ -174,7 +176,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       if (entry.lastPost && time - Date.parse(entry.lastPost) < 3 * HOUR) fail("resident cooldown: 3 hours", 429);
       if (reply_to !== null && !s.room.messages.some(m => m.id === reply_to)) fail("reply target must be in hot stream");
       const seq = (s.room.messages.at(-1)?.seq ?? 0) + 1;
-      const message = { id: "m" + seq, seq, author, time: new Date(time).toISOString(), summary, body, reply_to, spot, mood };
+      const message = { id: "m" + seq, seq, author, ...(channel ? { channel } : {}), time: new Date(time).toISOString(), summary, body, reply_to, spot, mood };
       s.room.messages.push(message);
       entry.lastPost = message.time;
       delete entry.visit;

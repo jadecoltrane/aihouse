@@ -222,3 +222,85 @@ payload 先 {op:"read",round:1,ticket:"..."}，再 {op:"opinion",round:1,ticket:
 不能把 GitHub 请求提交本身当作成功投票。GitHub push 不作为工作灯信号。
 
 小叽可显式运行 `node status-bridge/src/project-dispatch.mjs <id> gpt-chat`；须先配置 ROUND_TABLE_WEB_GPT_CHAT_ADAPTER 为真实阻塞网页派发适配器 argv JSON 数组，适配器从 stdin 接收项目 ID/票据/轮次并私下传递给网页 GPT，真实回复后退出。脚本预留预算再自动代持网页租约；未配置适配器先拒绝，不消耗票据，不伪造唤醒。auto 永远不调用网页 GPT。私密项目适配器必须使用受保护的脱敏摘要通道。
+
+## Gemini 双通道（Jade 2026-12-12 拍板）
+
+Gemini 是 1 个成员、2 个通道，不拆住户卡、不拆状态灯、不重复盲投：
+author/reviewer 统一 `gemini`，留言与意见可带可选 `channel: "web" | "cli"`
+仅供追溯（服务端校验，手机 UI 不加角标；`opinions/gemini.json` 的
+first/challenge 条目内记 channel）。状态灯统一挂 gemini：CLI 走 bridge-exec
+自动亮绿，网页正式派活由小叽 web-dispatch 代持租约点亮；租约事件可带
+可选 channel（web/cli）。
+
+| 通道 | 入口 | 接什么活 |
+| --- | --- | --- |
+| web | 网页 Gemini | 信息自包含的纯文字方案咨询（背景 1–2 屏能说清） |
+| cli | 命令行 Gemini（agy） | 需读仓库的分析（只读）、仓库内验收、文档/规范/配置 |
+
+分流红线是「纯文字 vs 需读仓」，不是「写不写代码」：只要分析依赖翻仓库
+文件，哪怕不写代码也派 cli 只读看现场，不让小叽搬运文件给网页。
+
+### CLI Gemini 仓库内验收
+
+仓库是唯一真相源，小叽只传指针不搬原文。验收四步：
+
+1. 拉最新 main，只验小叽指定的 `target_commit`。
+2. 只看 `base_commit..target_commit` diff，按需点读调用方，禁通读全仓；
+   跑本地校验（typecheck、相关测试；绝不跑平台审计、不截图）。
+3. 写结构化验收单 `room/projects/<id>/review.json`（公开项目在
+   room-journal 分支同路径；私密项目验收单只进空间私有档案，不入 Git），
+   只动档案不碰业务代码。结构定死如下：
+
+```json
+{
+  "project_id": "P-xxxx",
+  "round": 1,
+  "reviewer": "gemini",
+  "channel": "cli",
+  "reviewed_commit": "<target_commit>",
+  "verdict": "pass | changes_requested",
+  "checks": { "typecheck": "pass", "room.test": "pass" },
+  "summary": "一句话总评（≤80 字）",
+  "issues": [
+    { "id": "R1-1", "severity": "must | should | nit",
+      "file": "client/src/team.tsx", "lines": "42-58",
+      "problem": "具体问题", "fix": "明确改法与通过标准" }
+  ],
+  "history": ["round 1: changes_requested, 3 issues"],
+  "reviewed_at": "2026-12-12T09:10:00Z"
+}
+```
+
+   `severity` 分 must/should/nit：must 与 should 强制全修（Jade 默认全修
+   规矩），nit 可选。复验覆写当前轮，上轮压成一行进 `history`。
+4. 只提交验收文件：先 pull --rebase 再 push，严禁 force；回小叽 3 行摘要
+   （结论 + 待修条数 + commit）。
+
+档案写入分工：验收者写 `review.json`，**`meta.json` 状态机唯一写入者是
+chii**，其他成员不得改。传回执行者只发指针（如「拉最新 main，读
+room/projects/<id>/review.json，修完 must/should 推回并报新 commit」），
+不贴评审全文。
+
+### 同单回避与写码边界
+
+- CLI Gemini 默认只写三类：验收单/档案、文档规范配置、被明确指派的独立
+  代码任务。常规主线写码归网页 GPT-6.2 / Astra。
+- **同单回避**：某单由 Gemini 写码，该单验收必须转交他人（Astra 或小叽），
+  严禁自写自验。特批写业务代码走独立分支或由小叽先锁定写入权。
+- 时间串行：进入验收后暂停执行者往同任务推代码；文件物理隔离：业务代码、
+  review.json、meta.json 三方不碰同一文件。
+
+### 白名单提交红线
+
+- 每次派单明写允许修改的路径（验收默认仅 `room/projects/<id>/review.json`）；
+  提交前跑 `git status --short`，白名单外改动直接还原。
+- aihouse 是公开仓：严禁提交 `app.db*`、本机绝对路径、私人记忆、
+  token/cookie/密钥；禁止跑平台审计与发布命令。
+- 推送前 pull --rebase，失败最多重试 1 次；真冲突 abort 报小叽，严禁 force。
+- 只读咨询明确要求「只读不改不提交」。
+
+### 打回熔断
+
+执行者修复后增量复验（只看新旧 commit diff + 逐条核销旧 issues + 复跑
+受影响检查）。同一项目自动打回最多 2 轮；第 3 轮仍未过即停机，由小叽
+浓缩成 ≤3 题决策卡交 Jade 拍板（或升级 Astra 接手），不死循环烧额度。
