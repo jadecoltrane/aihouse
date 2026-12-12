@@ -1,3 +1,4 @@
+import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
 import { terraceAccents } from "./nearHouse";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
@@ -971,6 +972,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(box(0.54, 0.034, 0.29, fm.oak, 1.53, 0.577, 2.65, false));
     }
     addDeskLamp(g, m, 1.53, 0.594, 2.65);
+    if(suite)addEntryKeyDish(g,suite);
     addPendantLantern(slabPendants, m, 0.85, ceilingY, 0.45, 0.38);
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
@@ -1219,6 +1221,12 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     bedroomPendant.name = "slab_3f_pendant";
     addPendantLantern(bedroomPendant, m, 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
+    // Restore the upright already reserved in the v19 floor plan; no new interaction slot.
+    if(suite){
+      const {piano,bench}=buildPianoNook(suite,fm.oakDark);
+      g.add(piano,bench);
+    }
+
     /* ---------- 2F 走廊大厅（南墙奶油白小斗柜，避开露台门与卧室移门） ---------- */
     if(suite) g.add(collectionCabinet(suite,"landing",.35,2.64,.82,.325,.596,suite.cream,Math.PI)); else {
       g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
@@ -1226,6 +1234,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
     addPottedPlant(g, fm, m, 0.12, 0.596, 2.64, 0.7, "rose");
     addDeskLamp(g, m, 0.58, 0.596, 2.64);
+    if(suite)addLandingLetters(g,suite);
 
     /* ---------- 2F 西南弧形露台（户外法式咖啡桌椅，避开 x=-1.2 双开玻璃门） ---------- */
     if(suite) g.add(collectionTable(suite,"terrace",-2.25,1.65,.56,.56,.538,"metal")); else {
@@ -1278,6 +1287,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     // 东北角低矮书柜＋舒适亚麻阅读单椅（完全避开电梯井道 x 0.43~1.37, z -2.62~-1.33）
     addBookcase(g, fm, 3.3, -1.95, 1.15, 0.6, 0.28, -Math.PI / 2, 83);
+    if(suite)addAtticReadingProps(g,suite);
     if(designedRug)addRug(g,designedRug,2.45,-1.85,.84,.88,true,.003,"attic");
     else addRug(g, fm.rug, 2.45, -1.85, 0.92, 0.92, true);
     if(suite) g.add(collectionLounge(suite,2.48,-1.85,-Math.PI*.78,"grok"));

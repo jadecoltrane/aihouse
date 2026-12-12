@@ -101,20 +101,20 @@ export const PHASE_LOOK: Record<
   }
 > = {
   day: {
-    bg: "#f6e9eb",
-    hemiSky: 0xfff7f1, hemiGround: 0xf3d9d3, hemiIntensity: 1.28,
-    sunColor: 0xfff7ef, sunIntensity: 1.46, fillColor: 0xffe7e9, fillIntensity: 0.47,
+    bg: "#fff2ee",
+    hemiSky: 0xfffaf6, hemiGround: 0xf3ded3, hemiIntensity: 1.40,
+    sunColor: 0xfff5e9, sunIntensity: 1.58, fillColor: 0xffe9e7, fillIntensity: 0.48,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
     interiorEmissive: 0.012, interiorLightIntensity: 0.19,
-    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
+    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.02,
   },
   dusk: {
-    bg: "#f0d9db",
+    bg: "#f7dedb",
     hemiSky: 0xffe5dd, hemiGround: 0xe4c3bf, hemiIntensity: 1.00,
     sunColor: 0xffdac9, sunIntensity: 1.17, fillColor: 0xf6dce4, fillIntensity: 0.31,
     glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
     interiorEmissive: 0.075, interiorLightIntensity: 1.28,
-    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 0.99,
+    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.05,
   },
   night: {
     bg: "#2a2742",
@@ -122,7 +122,7 @@ export const PHASE_LOOK: Record<
     sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xe3cade, fillIntensity: 0.12,
     glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
     interiorEmissive: 0.035, interiorLightIntensity: 6.0,
-    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.08,
+    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.18,
   },
 };
 
@@ -138,7 +138,7 @@ export const CAMERA_CONFIG = {
   fit: { houseW: 14, houseH: 8.5, margin: 0.95, widthCrop: 0.675 },
   fov: 44,
   near: 1.5, // 已是收紧值：相机最近距目标 9.5，勿降到 0.5（会恶化 far/near 比、反降精度）
-  far: 100, // 2026-12-11 从 120 收紧：天空球最远约 92，留 8 余量；far/near 比 80→66.7
+  far: 100, // 远景在雾中淡出，不扩大深度范围。
   polarMinDeg: 35, // P1-13：放宽至 35°，允许 55° 俯角（f1/f2/f3 的 46°~48° 不再被夹扁）
   polarMaxDeg: 90,
   zoom: { minDistance: 9.5, maxDefaultScale: 1.45 },

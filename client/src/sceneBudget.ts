@@ -1,12 +1,17 @@
 /** The scene already batches static decoration. Keep a separate per-frame cap for mobile. */
 export const MOBILE_SCENE_PIXEL_BUDGET=1_050_000;
 export const DESKTOP_SCENE_PIXEL_BUDGET=2_400_000;
+// During motion, shade fewer fragments. After settling, restore the sharp still image.
+export const MOBILE_INTERACTIVE_PIXEL_BUDGET=520_000;
+export const MOBILE_INTERACTIVE_DPR=1.15;
 export const MOBILE_IDLE_INTERVAL_MS=1000/30;
 
-export function scenePixelRatio(cssWidth:number,cssHeight:number,deviceRatio:number,mobile:boolean){
+export function scenePixelRatio(cssWidth:number,cssHeight:number,deviceRatio:number,mobile:boolean,interactive=false){
   if(cssWidth<=0||cssHeight<=0)return 1;
-  const maxPixels=mobile?MOBILE_SCENE_PIXEL_BUDGET:DESKTOP_SCENE_PIXEL_BUDGET;
-  return Math.min(deviceRatio||1,mobile?1.5:1.75,Math.sqrt(maxPixels/(cssWidth*cssHeight)));
+  const mobileDrag=mobile&&interactive;
+  const maxPixels=mobileDrag?MOBILE_INTERACTIVE_PIXEL_BUDGET:mobile?MOBILE_SCENE_PIXEL_BUDGET:DESKTOP_SCENE_PIXEL_BUDGET;
+  const maxRatio=mobileDrag?MOBILE_INTERACTIVE_DPR:mobile?1.5:1.75;
+  return Math.min(deviceRatio||1,maxRatio,Math.sqrt(maxPixels/(cssWidth*cssHeight)));
 }
 
 export function shouldPaintScene(nowMs:number,lastPaintMs:number,mobile:boolean,moving:boolean,force:boolean){

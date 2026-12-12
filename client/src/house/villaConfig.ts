@@ -142,7 +142,7 @@ export function westLowRoofY(z: number): number {
 export const VIEW_CAMERA = {
   daily: { azimuthDeg: 10.5, elevationDeg: 16, fov: 44, target: { x: 0, y: 3.6, z: 0 } },
   open: { azimuthDeg: 40, elevationDeg: 32, fov: 45, target: { x: 0, y: 3.4, z: 0 } },
-  show: { azimuthDeg: 225, elevationDeg: 21, fov: 42, target: { x: 0, y: 3.8, z: 0 } },
+  show: { azimuthDeg: 202, elevationDeg: 24, fov: 44, target: { x: 0.02, y: 3.4, z: 1.32 } },
   f1: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 1.7, z: 0 } },
   f2: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 4.2, z: 0 } },
   f3: { azimuthDeg: 35, elevationDeg: 46, fov: 44, target: { x: 1.8, y: 6.4, z: 0 } },

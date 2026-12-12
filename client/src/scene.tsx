@@ -85,8 +85,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Preserve cream and rose hues instead of rolling them toward gray.
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = PHASE_LOOK.day.exposure;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -97,8 +100,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     wrap.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    // P1-17：距离雾，随 PHASE_LOOK 改色（见 applyPhase）。
-    scene.fog = new THREE.FogExp2(0xfff4e4, 0.011);
+    // Start fog beyond the villa, not between the camera and furniture.
+    const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, 26, 67);
+    scene.fog = horizonFog;
     const camera = new THREE.PerspectiveCamera(
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
     );
@@ -109,7 +113,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
     sun.position.set(9, 15, 11);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowSize = mobileBudget ? 1536 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.camera.left = -11;
     sun.shadow.camera.right = 10;
     sun.shadow.camera.top = 10;
@@ -158,7 +163,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const look = PHASE_LOOK[phase];
       renderer.toneMappingExposure = look.exposure;
       scene.background = new THREE.Color(look.bg);
-      (scene.fog as THREE.FogExp2).color.set(look.bg);
+      horizonFog.color.set(look.bg);
       hemi.color.set(look.hemiSky);
       hemi.groundColor.set(look.hemiGround);
       hemi.intensity = look.hemiIntensity;
@@ -195,11 +200,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const azimuth = THREE.MathUtils.degToRad(pose.azimuthDeg);
       const elevation = THREE.MathUtils.degToRad(pose.elevationDeg);
       const target = new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
-      const dist = view === "daily"
-        ? fitDistance(aspect)
+      const fit = fitDistance(aspect);
+      // The full exterior portrait includes the gate and the start of the lane.
+      const dist = view === "show" ? fit * 1.065
+        : view === "daily" ? fit
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
-            fitDistance(aspect) * CAMERA_CONFIG.floorFocus.distanceScale,
+            fit * CAMERA_CONFIG.floorFocus.distanceScale,
           );
       const horiz = dist * Math.cos(elevation);
       const pos = new THREE.Vector3(
@@ -353,13 +360,22 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     flyRef.current = flyToView;
 
-    const coarsePointer = window.matchMedia("(pointer: coarse)");
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     let cameraPlaced = false;
     let prevAspect = 0;
     let lastW = 0;
     let lastH = 0;
+    let activeRatio = 0;
+    let interactiveQuality = false;
+    const syncDrawingBuffer = () => {
+      if (!lastW || !lastH) return false;
+      const ratio = scenePixelRatio(lastW, lastH, window.devicePixelRatio, mobileBudget, interactiveQuality);
+      if (ratio === activeRatio) return false;
+      // Change the backing store, never the CSS dimensions used by controls and picking.
+      renderer.setDrawingBufferSize(lastW, lastH, ratio);
+      activeRatio = ratio;
+      return true;
+    };
     const resize = () => {
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
@@ -371,8 +387,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       lastH = h;
       picker.hide();hintsHidden=true;
       mobileBudget = coarsePointer.matches || w <= 600;
-      renderer.setPixelRatio(scenePixelRatio(w, h, window.devicePixelRatio, mobileBudget));
-      renderer.setSize(w, h);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      activeRatio = 0;
+      syncDrawingBuffer();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       if (!cameraPlaced) {
@@ -420,7 +438,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let coastUntil = 0;
     const canRun = () => inViewport && !document.hidden;
     const onOrbitStart = () => { pointerMoving = true; };
-    const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 260; };
+    const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 340; };
     controls.addEventListener("start", onOrbitStart);
     controls.addEventListener("end", onOrbitEnd);
     // P1-13：相机方位角联动（az 变化 >1.5° 才推一次，避免每帧重启动画）。
@@ -476,7 +494,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const moving = cameraAnimating || pointerMoving || now < coastUntil;
       if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
       else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
-      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, renderer.shadowMap.needsUpdate)) {
+      // Resize at most once entering the gesture and once after inertia settles.
+      // Paint in the same tick so the buffer change cannot show a blank frame.
+      const nextInteractiveQuality = mobileBudget && moving;
+      let qualityChanged = false;
+      if (interactiveQuality !== nextInteractiveQuality) {
+        interactiveQuality = nextInteractiveQuality;
+        qualityChanged = syncDrawingBuffer();
+      }
+      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, qualityChanged || renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;

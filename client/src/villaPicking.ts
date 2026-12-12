@@ -22,7 +22,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),projected=new THREE.Vector3();
   const meshes:THREE.Mesh[]=[];
   // Only actual rendered geometry participates. No proxy meshes or extra draw calls.
-  root.traverse(o=>{if(o instanceof THREE.Mesh)meshes.push(o);});
+  root.traverse(o=>{if(o instanceof THREE.Mesh && !o.userData.skipVillaPicking)meshes.push(o);});
   const markers=entries.map(entry=>{
     const node=document.createElement("button");node.type="button";node.className="villa-hotspot";node.title=entry.label;node.setAttribute("aria-label",entry.label);node.hidden=true;
     node.addEventListener("click",()=>onAction(entry.action));wrap.appendChild(node);

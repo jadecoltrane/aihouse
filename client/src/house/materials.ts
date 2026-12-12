@@ -194,28 +194,6 @@ export function terraceTileTexture(rx = 1, ry = 1) {
   }, rx, ry);
 }
 
-/** 远景环带贴图：淡粉蓝雾化欧式屋顶剪影。 */
-export function skylineTexture() {
-  return canvasTexture(1024, (g, s) => {
-    const grad = g.createLinearGradient(0, 0, 0, s);
-    grad.addColorStop(0, "#cfe0f2");
-    grad.addColorStop(0.55, "#f3dfe4");
-    grad.addColorStop(1, "#f7e8dd");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, s, s);
-    g.fillStyle = "rgba(190,150,165,0.55)";
-    for (let x = 0; x < s; x += 64) {
-      const h = 60 + ((x * 37) % 90);
-      g.fillRect(x, s - h - 40, 44, h);
-      g.beginPath();
-      g.moveTo(x - 4, s - h - 40);
-      g.lineTo(x + 22, s - h - 78);
-      g.lineTo(x + 48, s - h - 40);
-      g.fill();
-    }
-  }, 1, 1);
-}
-
 /* ---------- 共享材质工厂：透明玻璃统一一个实例 ---------- */
 
 export interface Materials {
@@ -270,8 +248,6 @@ export interface Materials {
   lampWarm: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
   lampElevatorCrown: THREE.MeshStandardMaterial;
-  sky: THREE.MeshBasicMaterial;
-  skyline: THREE.MeshBasicMaterial;
   textures: THREE.Texture[];
 }
 
@@ -280,7 +256,7 @@ export function createMaterials(maxAniso = 8): Materials {
   const haloTex = haloTexture();
   const porchStripeTex = porchStripeTexture();
   const wallInnerTex = wallpaperTexture();
-  const textures = [wallTexture(), roofTexture(), floorTexture(), skylineTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
+  const textures = [wallTexture(), roofTexture(), floorTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -380,8 +356,6 @@ export function createMaterials(maxAniso = 8): Materials {
     lampElevatorCrown: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
     }),
-    sky: new THREE.MeshBasicMaterial({ color: 0xffe9e9, side: THREE.BackSide, fog: false, depthWrite: false }),
-    skyline: new THREE.MeshBasicMaterial({ map: textures[3], side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0.9 }),
     textures,
   };
 }
@@ -389,9 +363,6 @@ export function createMaterials(maxAniso = 8): Materials {
 /** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const k = phase === "day" ? 0.18 : phase === "dusk" ? 0.95 : 1.55;
-  // The distant backdrop is unlit MeshBasicMaterial: dim it explicitly at night.
-  m.sky.color.setHex(phase === "day" ? 0xffe9e9 : phase === "dusk" ? 0xf7c4ca : 0x38304a);
-  m.skyline.opacity = phase === "day" ? 0.35 : phase === "dusk" ? 0.26 : 0.10;
   // v17：玻璃本身压至极低自发光（不发白发灰糊住视线），室内由香草奶白内墙＋暖黄点光源形成微缩甜品橱窗感
   m.glass.emissive.setHex(0xffd8a8);
   m.glass.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.018;
