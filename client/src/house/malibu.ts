@@ -5,6 +5,9 @@ import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addMalibuPeninsula } from "./malibuPeninsula";
+import { addMalibuSceneryHills } from "./malibuSceneryHills";
+import { addMalibuWestDock } from "./malibuSceneryWestDock";
+import { addMalibuFlankHomes } from "./malibuSceneryFlankHomes";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -35,12 +38,12 @@ export class PaintBatch {
   ball(x:number,y:number,z:number,rx:number,ry:number,rz:number,k:Paint,sub=0,a=0){
     this.geo(new T.IcosahedronGeometry(1,sub).scale(rx,ry,rz).rotateY(a).translate(x,y,z),k);
   }
-  tube(a:P,b:P,ra:number,rb:number,c:Paint,n=7){
+  tube(a:P,b:P,ra:number,rb:number,c:Paint,n=7,open=false){
     const A=new T.Vector3(...a),B=new T.Vector3(...b),axis=B.clone().sub(A),length=axis.length();
     if(length<.00001)return;
     const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.divideScalar(length));
     const center=A.lerp(B,.5);
-    this.geo(new T.CylinderGeometry(rb,ra,length,n).applyQuaternion(q).translate(center.x,center.y,center.z),c);
+    this.geo(new T.CylinderGeometry(rb,ra,length,n,1,open).applyQuaternion(q).translate(center.x,center.y,center.z),c);
   }
   mesh(name:string,lit:boolean){
     const g=new T.BufferGeometry();
@@ -145,6 +148,24 @@ export function buildMalibuNeighborhood():T.Group {
       else earth.quad(A,B,C,D,shade(r,i),shade(r,i+1),shade(s,i+1),shade(s,i));
     }
   }
+  // Keep planting and the beacon on the actual faceted slopes, not on a
+  // second analytic approximation of the hill. Only sample these land faces.
+  const terrainEnd=earth.p.length;
+  const ridgeHeight=(x:number,z:number)=>{
+    let y=-Infinity;
+    const p=earth.p;
+    for(let i=0;i<terrainEnd;i+=9){
+      const ax=p[i]!,az=p[i+2]!,bx=p[i+3]!-ax,bz=p[i+5]!-az,
+        cx=p[i+6]!-ax,cz=p[i+8]!-az;
+      const dx=x-ax,dz=z-az,den=bx*cz-bz*cx;
+      if(Math.abs(den)<1e-8)continue;
+      const u=(dx*cz-dz*cx)/den,v=(bx*dz-bz*dx)/den;
+      if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+      const ay=p[i+1]!;
+      y=Math.max(y,ay+(p[i+4]!-ay)*u+(p[i+7]!-ay)*v);
+    }
+    return y;
+  };
   // Short salt-tolerant grasses follow a few ragged dune contours.
   for(let k=0;k<18;k++){
     const a=.1+k*1.13, r=malibuShore(a)*(.832+.014*(k%3)), x=r*cos(a),z=r*sin(a);
@@ -301,7 +322,9 @@ export function buildMalibuNeighborhood():T.Group {
     const bands=near?8:5;
     for(let i=0;i<bands;i++){
       const t=i/bands,u=(i+1)/bands;
-      earth.tube(P(t),P(u),h*(.043-.024*t),h*(.043-.024*u),i%2?0xb98e63:0xcb9d69,near?7:5);
+      // All segment ends are covered by their neighbors, the ground or the
+      // crown. Use uncapped tubes in the batched trunks.
+      earth.tube(P(t),P(u),h*(.043-.024*t),h*(.043-.024*u),i%2?0xb98e63:0xcb9d69,near?7:5,true);
     }
     const crown=P(1);
     earth.ball(...crown,h*.079,h*.038,h*.069,0x83ab4d,0);
@@ -430,8 +453,12 @@ export function buildMalibuNeighborhood():T.Group {
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
   addMalibuPeninsula(earth,night);
-  addVillageHomes(earth,night,(x,z)=>.016-.172*smooth(
-    (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16));
+  addMalibuSceneryHills(earth,night,ridgeHeight);
+  addMalibuWestDock(earth,water,night,malibuShore);
+  const islandGrade=(x:number,z:number)=>.016-.172*smooth(
+    (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
+  addVillageHomes(earth,night,islandGrade);
+  addMalibuFlankHomes(earth,night,islandGrade);
   const nightMesh=night.mesh("malibu_night_accents",false);
   nightMesh.visible=false;
   g.add(earth.mesh("malibu_coastal_static_batch",true),water.mesh("malibu_sea_and_pool_batch",false),nightMesh);

@@ -22,7 +22,7 @@ export function VillaHud({dayMode,onDay,view,mode,onView,onPure}:{dayMode:DayMod
     <button type="button" className="villa-hud-circle villa-day" aria-label={"昼夜光影："+DAYS[dayMode]+"，点击切换"} title={DAYS[dayMode]} onClick={onDay}>{DAY_ICONS[dayMode]}</button>
     <div className="villa-camera-area">
       {menu&&<div className="villa-camera-menu" aria-label="镜头设置">
-        <div role="group" aria-label="房屋显示方式">{MODES.map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>onView(id)}>{label}</button>)}</div>
+        <div role="group" aria-label="房屋显示方式">{MODES.map(([id,label])=><button key={id} type="button" aria-pressed={view!=="coast"&&mode===id} onClick={()=>onView(id)}>{label}</button>)}<button type="button" aria-pressed={view==="coast"} onClick={()=>{onView("coast");setMenu(false);}}>海滨全景</button></div>
         <div role="group" aria-label="楼层">{FLOORS.map(([id,label])=><button key={id} type="button" aria-pressed={id==="panorama"?view==="daily"||view==="open"||view==="show":view===id} onClick={()=>{onView(id==="panorama"?mode:id);setMenu(false);}}>{label}</button>)}</div>
       </div>}
       <button type="button" className="villa-hud-circle villa-camera" aria-label="镜头设置，长按进入纯净观赏" aria-expanded={menu} title="镜头 · 长按纯净观赏"

@@ -54,6 +54,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 3 观赏（完整外壳）：全部保留
   show: {},
+  coast: {}, // preserve the full villa in the shoreline panorama
   // 4 单看一楼（1F 外墙面向镜头 2 面动态压矮）
   f1: {
     slab_2f: "hide",
@@ -180,6 +181,7 @@ export const ELEVATOR_SEGMENTS: Record<FloorView, ("elevator_f1" | "elevator_f2"
   daily: ["elevator_f1", "elevator_f2", "elevator_f3"],
   open: ["elevator_f1", "elevator_f2", "elevator_f3"],
   show: ["elevator_f1", "elevator_f2", "elevator_f3"],
+  coast: ["elevator_f1", "elevator_f2", "elevator_f3"],
   f1: ["elevator_f1"],
   f2: ["elevator_f2"],
   f3: ["elevator_f3"],
@@ -240,6 +242,7 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   daily: [],
   open: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
   show: [],
+  coast: [],
   f1: WALLS_1F,
   f2: WALLS_2F,
   f3: WALLS_3F,

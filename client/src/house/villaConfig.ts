@@ -143,6 +143,7 @@ export const VIEW_CAMERA = {
   daily: { azimuthDeg: 10.5, elevationDeg: 16, fov: 44, target: { x: 0, y: 3.6, z: 0 } },
   open: { azimuthDeg: 40, elevationDeg: 32, fov: 45, target: { x: 0, y: 3.4, z: 0 } },
   show: { azimuthDeg: 202, elevationDeg: 24, fov: 44, target: { x: 0.02, y: 3.4, z: 1.32 } },
+  coast: { azimuthDeg: 221.3, elevationDeg: 25.3, fov: 56, target: { x: -8, y: 2.1, z: 3.3 } },
   f1: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 1.7, z: 0 } },
   f2: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 4.2, z: 0 } },
   f3: { azimuthDeg: 35, elevationDeg: 46, fov: 44, target: { x: 1.8, y: 6.4, z: 0 } },
@@ -150,3 +151,10 @@ export const VIEW_CAMERA = {
   studio: { azimuthDeg: 10, elevationDeg: 23, fov: 47, target: { x: -2.0, y: 4.2, z: -1.2 } },
   focus: { azimuthDeg: 35, elevationDeg: 32, fov: 45, target: { x: 0, y: 3.4, z: 0 } },
 } as const;
+
+/** Extra coastline framing; the standard close villa portrait stays unchanged. */
+export function coastCamera(aspect:number) {
+  if(aspect>=1)return {...VIEW_CAMERA.coast,distance:45.05};
+  return {azimuthDeg:228, elevationDeg:34, fov:57, distance:42*Math.max(1,.52/Math.max(aspect,.42)),
+    target:{x:-6,y:2.6,z:4}};
+}

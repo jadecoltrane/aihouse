@@ -282,4 +282,4 @@ diningDesign.dispose();
 villa.setView("open");
 villa.dispose();
 assert.equal(queue.size, 0);
-console.log("Scene OK", stats, "9 views, 9 rooms, 3 glass layers; dining review:", designStats);
+console.log("Scene OK", stats, "10 views, 9 rooms, 3 glass layers; dining review:", designStats);

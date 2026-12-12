@@ -4,10 +4,10 @@ import type { PaintBatch } from "./malibu";
 type P=[number,number,number];
 const TAU=Math.PI*2,C=Math.cos,S=Math.sin,lerp=T.MathUtils.lerp;
 const CREAM=0xfff7ea, PINK=0xf49db5, ROSE=0xdd729e, GOLD=0xffcf9d, WATER_Y=-.141;
-export const MALIBU_VILLAGE_PIER={angle:.52,landBack:2.06,len:7.24,deckY:.19,half:.84,extraHead:1.24,lighthouse:[47,26]} as const;
+export const MALIBU_VILLAGE_PIER={angle:.52,landBack:2.06,len:7.24,deckY:.19,half:.84,extraHead:1.24} as const;
 
 export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
-  const {angle,landBack,len,deckY,half,extraHead,lighthouse}=MALIBU_VILLAGE_PIER;
+  const {angle,landBack,len,deckY,half,extraHead}=MALIBU_VILLAGE_PIER;
   // Posts/rigging end inside decks, rail corners or shore; omit the hidden
   // tube caps to give the mobile geometry budget back to nearby detail.
   const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=7)=>{
@@ -121,37 +121,6 @@ export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatc
   pipe(P(4.57,half+.03,deckY+.11),local(-1.38,-.52,.287),.011,.011,0xd8b596,4);
   pipe(P(6.57,half+.03,deckY+.11),local(.98,-.49,.287),.011,.011,0xd8b596,4);
   ink(local(1.74,0,.334),.037,.029,.040,0xa9e3ca);
-
-  // Established southeastern island peak (raycast surface ~6.575); the
-  // masonry plinth penetrates the slope, rather than floating on the crest.
-  const [xL,zL]=lighthouse;
-  const cyl=(bottom:number,top:number,a:number,b:number,k:number,n=12,open=false)=>{
-    earth.geo(new T.CylinderGeometry(b,a,top-bottom,n,1,open).translate(xL,(bottom+top)*.5,zL),k);
-  };
-  cyl(5.85,6.85,.93,.87,0xe5ccb6);
-  cyl(6.70,6.96,.875,.875,CREAM);
-  const y0=6.90,band=.62,N=7;
-  for(let i=0;i<N;i++){
-    const b=y0+band*i,t=b+band;
-    cyl(b,t,lerp(.74,.48,i/N),lerp(.74,.48,(i+1)/N),i%2?ROSE:CREAM,12,true);
-  }
-  const Y=y0+band*N;
-  cyl(Y-.12,Y+.10,.72,.72,CREAM);
-  cyl(Y+.085,Y+.62,.44,.44,0x82c7c2,10,true);
-  for(let k=0;k<8;k++){
-    const a=k/8*TAU,px=xL+.45*C(a),pz=zL+.45*S(a);
-    pipe([px,Y+.08,pz],[px,Y+.646,pz],.024,.024,CREAM,5);
-  }
-  cyl(Y+.60,Y+.68,.55,.55,CREAM);
-  cyl(Y+.67,Y+1.12,.57,.031,ROSE);
-  earth.ball(xL,Y+1.153,zL,.085,.086,.085,CREAM,0);
-  // Seaward gallery railing, no faux spotlight draw.
-  for(let i=0;i<10;i++){
-    const a=i/10*TAU,b=(i+1)/10*TAU,px=xL+.625*C(a),pz=zL+.625*S(a);
-    pipe([px,Y+.095,pz],[px,Y+.369,pz],.018,.018,ROSE,4);
-    pipe([px,Y+.356,pz],[xL+.625*C(b),Y+.356,zL+.625*S(b)],.016,.016,ROSE,4);
-  }
-  night.geo(new T.CylinderGeometry(.443,.443,.49,12,1,true).translate(xL,Y+.363,zL),0xe9ac75);
 
   // Far sailboats have proper waterline hulls and paired fabric sails. These
   // are static horizon landmarks, not pickable or animated scene objects.

@@ -10,11 +10,11 @@
  * 屋脊 7.98。
  */
 
-export { VIEW_CAMERA } from "./house/villaConfig";
+export { VIEW_CAMERA, coastCamera } from "./house/villaConfig";
 
-/** 9 视角：日常 / 全敞开 / 观赏 / 1F / 2F / 3F / 客厅大景 / 工作室大景 / 房间聚焦。 */
+/** 10 视角：日常 / 全敞开 / 观赏 / 海滨全景 / 1F / 2F / 3F / 客厅大景 / 工作室大景 / 房间聚焦。 */
 export type FloorView =
-  | "daily" | "open" | "show"
+  | "daily" | "open" | "show" | "coast"
   | "f1" | "f2" | "f3"
   | "living" | "studio" | "focus";
 
@@ -22,6 +22,7 @@ export const FLOOR_VIEW_LABELS: Record<FloorView, string> = {
   daily: "日常",
   open: "全敞开",
   show: "观赏",
+  coast: "海滨全景",
   f1: "1F",
   f2: "2F",
   f3: "3F",
@@ -31,7 +32,7 @@ export const FLOOR_VIEW_LABELS: Record<FloorView, string> = {
 } as const;
 
 export const FLOOR_VIEW_ORDER: FloorView[] = [
-  "daily", "open", "show", "f1", "f2", "f3", "living", "studio", "focus",
+  "daily", "open", "show", "coast", "f1", "f2", "f3", "living", "studio", "focus",
 ];
 
 /**

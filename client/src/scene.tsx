@@ -20,6 +20,7 @@ import {
   PHASE_LOOK,
   ROOM_FOCUS,
   VIEW_CAMERA,
+  coastCamera,
   type DayPhase,
   type FloorView,
   type RoomName,
@@ -165,13 +166,19 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
+    const applyHorizon = (phase: DayPhase,view: FloorView) => {
+      const look=phaseLook(phase), wide=view==="coast";
+      horizonFog.color.set(look.bg);
+      horizonFog.near=wide ? look.fogNear+19 : look.fogNear;
+      horizonFog.far=wide ? look.fogFar+35 : look.fogFar;
+      camera.far=wide ? 142 : CAMERA_CONFIG.far;
+      camera.updateProjectionMatrix();
+    };
     const applyPhase = (phase: DayPhase) => {
       const look = phaseLook(phase);
       renderer.toneMappingExposure = look.exposure;
       scene.background = (phase === "day" ? sunlitSky : eveningSky) ?? new THREE.Color(look.bg);
-      horizonFog.color.set(look.bg);
-      horizonFog.near = look.fogNear;
-      horizonFog.far = look.fogFar;
+      applyHorizon(phase,propsRef.current.floorView);
       hemi.color.set(look.hemiSky);
       hemi.groundColor.set(look.hemiGround);
       hemi.intensity = look.hemiIntensity;
@@ -205,13 +212,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // P1-R3：focus 有房间目标时用房间的相机位（目标／方位角／仰角），
       // 无房间目标时用 VIEW_CAMERA.focus（全敞开取景）。
       const roomPose = view === "focus" && room ? ROOM_FOCUS[room] : null;
-      const pose = roomPose ?? VIEW_CAMERA[view];
+      const wide = view === "coast" ? coastCamera(aspect) : null;
+      const pose = wide ?? roomPose ?? VIEW_CAMERA[view];
       const azimuth = THREE.MathUtils.degToRad(pose.azimuthDeg);
       const elevation = THREE.MathUtils.degToRad(pose.elevationDeg);
       const target = new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
-      const dist = view === "show" ? fit * 1.065
+      const dist = wide ? wide.distance : view === "show" ? fit * 1.065
         : view === "daily" ? fit
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
@@ -224,7 +232,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         // P0-4：北=0°、-z 为北，pos.z 用减号（原 +cos 把 0° 算成正南）。
         target.z - horiz * Math.cos(azimuth),
       );
-      return { pos, target, fov: roomPose ? 45 : VIEW_CAMERA[view].fov };
+      return { pos, target, fov: wide?.fov ?? (roomPose ? 45 : VIEW_CAMERA[view].fov) };
     };
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -285,13 +293,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const t = controls.target;
       let nx = t.x;
       let nz = t.z;
-      const dx = nx - DEFAULT_TARGET.x;
-      const dz = nz - DEFAULT_TARGET.z;
+      const center = propsRef.current.floorView === "coast" ? coastCamera(camera.aspect).target : DEFAULT_TARGET;
+      const dx = nx - center.x;
+      const dz = nz - center.z;
       const len = Math.hypot(dx, dz);
       if (len > pan.radius) {
         const s = pan.radius / len;
-        nx = DEFAULT_TARGET.x + dx * s;
-        nz = DEFAULT_TARGET.z + dz * s;
+        nx = center.x + dx * s;
+        nz = center.z + dz * s;
       }
       const ny = THREE.MathUtils.clamp(t.y, pan.minY, pan.maxY);
       panDelta.set(nx - t.x, ny - t.y, nz - t.z);
@@ -341,6 +350,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       momentum._sphericalDelta.set(0, 0, 0);
       momentum._panOffset.set(0, 0, 0);
       const dest = viewPose(camera.aspect || 0.5, view, room);
+      applyHorizon(propsRef.current.dayPhase,view);
       house.setView(view, room);
       lastAz = -1;
       const fromDist = camera.position.distanceTo(controls.target);

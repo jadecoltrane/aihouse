@@ -23,7 +23,6 @@ for(const [x,z] of [[14.88,11.123],[16.89,11.20],[18.3,11.35],p(-.65,0)])
   assert(near(h(x,z),.056),"promenade joins pier");
 assert(h(...p(5.35,2.39))>.70 && h(...p(5.35,2.39))<.85,"moored yacht sits alongside the deck");
 assert(near(h(...p(6.92,2.39),[sea]),-.141),"yacht has water under its bow");
-assert(h(...M.lighthouse)>12.3,"striped lighthouse on the offshore ridge");
 for(const k of ["ice","surf","truck"]){
   const {x,z}=SHOP_PLAZA[k];
   assert(h(x,z)>.6 && h(x,z)<2.6,"retail features stay human scale");
