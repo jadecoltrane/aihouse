@@ -1,0 +1,62 @@
+{
+  "release": "2026-12-12",
+  "target_repository": "jadecoltrane/aihouse",
+  "format": "glTF 2.0 GLB",
+  "path_base": "relative to this manifest",
+  "models": [
+    {
+      "member_id": "chii",
+      "character": "小叽",
+      "figure": "chick",
+      "version": "v18",
+      "variant": "RestCushion 修复版",
+      "file": "chii.glb",
+      "source_file": "小叽-16动作-v18-RestCushion修复.glb",
+      "animation_count": 16,
+      "bytes": 1953136,
+      "sha256": "bac108d033f811364c405d13015481715bdc35f051d77666179ab76a4ec833f1",
+      "git_blob_sha": "7c00b877dd5a8eb14994bfeddc85acf031694394"
+    },
+    {
+      "member_id": "gemini",
+      "character": "Gemini",
+      "figure": "gemini",
+      "version": "v12",
+      "variant": "优化版",
+      "file": "gemini.glb",
+      "source_file": "Gemini-14动作-v12-优化版.glb",
+      "animation_count": 14,
+      "bytes": 2849576,
+      "sha256": "ca7d4565b74cd0330abe795fcd274ab6e1be340416bb898c02e3b4886e79fe44",
+      "git_blob_sha": "36f50752c0e42d47e837141036c24cbd62d7d276"
+    },
+    {
+      "member_id": "codex",
+      "character": "GPT",
+      "figure": "codex",
+      "version": "v9",
+      "variant": "优化版",
+      "file": "gpt.glb",
+      "source_file": "GPT-14动作-v9-优化版.glb",
+      "animation_count": 14,
+      "bytes": 2803632,
+      "sha256": "5f342e9c889862f3f1bd14137ccbdc54e7bdaed9cbf831539ae061dddf1bce8c",
+      "git_blob_sha": "e690a3c9c6b7ae1ee8527a1b245592b04696c967"
+    },
+    {
+      "member_id": "grok",
+      "character": "Grok",
+      "figure": "grok",
+      "version": "v13",
+      "variant": "优化版",
+      "file": "grok.glb",
+      "source_file": "Grok-14动作-v13-优化版.glb",
+      "animation_count": 14,
+      "bytes": 4218988,
+      "sha256": "a5aead32bce9e485c2f3e596709769471980408b27c7bbd3e5c8286595f9e942",
+      "git_blob_sha": "4d9830756445e44d39f88f99eaaed4ba3a0d5aba"
+    }
+  ],
+  "verification": "GLB v2 headers, accessor byte ranges, animation names and normalized JSON/accessor/image data compared; no render test.",
+  "repository_organization": "Existing Git blobs retained byte-for-byte; SHA-256 values are from the original release manifest, not independently recalculated from GitHub. Runtime integration and rendering remain unverified."
+}
