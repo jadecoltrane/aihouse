@@ -71,7 +71,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
     for(let j=0;j<8;j++)night.tri([u,y+.006,v],glow(j+1),glow(j),0xe4ad66,0x493533,0x493533);
   }
   for(const end of [0,BOARDWALK.length-1]){
-    const d=end===0?half:-half;
+    const d=end===0?-half:half;
     earth.quad(pt(end,d,y),pt(end,-d,y),pt(end,-d,-.022),pt(end,d,-.022),0xc39170);
   }
 
