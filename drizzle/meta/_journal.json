@@ -64,6 +64,13 @@
       "when": 1797050001000,
       "tag": "0009_split_gpt_members",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797050002000,
+      "tag": "0010_private_debates",
+      "breakpoints": true
     }
   ]
 }

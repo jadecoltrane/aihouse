@@ -1,0 +1,10 @@
+export type DebateIndex={id:string;question:string;privacy:"public"|"private";state:"OPEN"|"RUNNING"|"SUMMARIZING"|"DONE";createdAt:string;participants:string[]};
+export type DebateCreate={question:string;privacy:"public"|"private";type:"listen"|"decision";participants:string[];geminiChannel?:"web"|"cli";safeTopic?:string;budget?:number};
+export type DebateTurn={id:string;member:string;round:number;channel:string;status:string;body?:string;tldr?:string;side?:string;position?:string;challenge?:string|null;weight?:number;truncated?:boolean};
+export type DebateSummary={consensus:string;differences:string[];hardest:string;questions:string[];kind:string;at:string};
+export type DebateView=DebateIndex & {round:number;maxRounds:number;maxTurns:number;budget:number;spent:number;reserve:number;active_speaker:string|null;blind:boolean;focus:string[];redTeam:boolean;redGuestReplaces:string|null;turns:DebateTurn[];board:Record<string,{side:string;tldr:string;position:string;round:number}>;summary:DebateSummary|null;reason:string|null};
+export type DebateRecord=DebateIndex & {revision:number;[k:string]:unknown};
+export type DebateStore={list():Promise<DebateIndex[]>;read(id:string):Promise<DebateRecord>;create(d:DebateRecord):Promise<void>;mutate<T>(id:string,fn:(d:DebateRecord)=>T):Promise<T>};
+export function debateIndex(d:DebateRecord):DebateIndex;
+export function validDebateId(id:unknown):boolean;
+export function createDebateService(store:DebateStore):{create(a:DebateCreate):Promise<DebateIndex>;list():Promise<DebateIndex[]>;read(id:string):Promise<DebateView>;change(id:string,actor:string,a:Record<string,unknown>):Promise<unknown>};

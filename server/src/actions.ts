@@ -1,3 +1,4 @@
+import {debateIndexShape,debateCreateShape,debateViewShape,debateAgentShape,listDebates,createDebateForJade,readDebateForJade,debateAgent} from "./debates-space";
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, count, desc, eq, lt } from "drizzle-orm";
 import {
@@ -113,6 +114,10 @@ const memberShape = z.object({
 });
 
 export const Actions = {
+  listDebates:defineAction({description:"List Jade's debate archives; no wakeups.",request:z.object({}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),handler:listDebates}),
+  createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,handler:createDebateForJade}),
+  readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string()}),response:debateViewShape,async handler(ctx,args){return readDebateForJade(ctx,args.id);}}),
+  debateAgent:defineAction({description:"Host credential only, single microphone operations.",request:debateAgentShape,response:z.object({data:z.unknown()}),handler:debateAgent}),
   getGptFigureState: defineAction({description:"Single GPT figure projection for the future 3D character runtime; either GPT working maps to desk.",request:z.object({}),response:z.object({figure:z.literal("codex"),destination:z.enum(["desk","idle"]),activity:z.enum(["self","delegated"]).nullable(),activeMembers:z.array(z.string())}),async handler(ctx){await ensureTeam(ctx);return sharedGptFigure(await ctx.db<typeof schema>().select().from(schema.members));}}),
   listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),handler:listForJade}),
   createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,handler:createForJade}),

@@ -67,3 +67,7 @@ export const privateProjects = sqliteTable("private_projects", {
   revision: integer("revision").notNull(),
   payload: text("payload").notNull(),
 });
+
+export const privateDebates = sqliteTable("private_debates",{
+  id:text("id").primaryKey(),revision:integer("revision").notNull(),payload:text("payload").notNull(),
+});
