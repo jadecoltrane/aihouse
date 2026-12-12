@@ -1,0 +1,222 @@
+import { readFileSync } from "node:fs";
+import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
+import { createRoomService } from "./room.mjs";
+import { createProjectService, type Actor } from "./projects.mjs";
+import { createPublicProjectStore } from "./project-git.mjs";
+import { createDebateService } from "./debates.mjs";
+import { createPublicDebateStore } from "./debate-git.mjs";
+import { authenticateProjectActor } from "./project-auth.mjs";
+
+/**
+ * 主机侧特权层：手账与圆桌公开档案要读环境变量密钥、走 node:crypto
+ * 密封、用 GitHub token 读写 room-journal 分支，这些都不能进可移植的
+ * action 代码，统一收在这里，action 只通过 ctx.executePrivileged 调用。
+ *
+ * 密钥来源与本机桥保持同一份：优先用进程环境变量；缺失时回落读取桥的
+ * 配置目录（~/workspace/goals/ai/status-bridge/config/secrets.env 与
+ * web-private.pem），保证空间与桥两边凭据永远一致。
+ */
+function loadBridgeSecrets() {
+  const home = process.env.HOME ?? "";
+  if (!home) return;
+  const dir = `${home}/workspace/goals/ai/status-bridge/config`;
+  try {
+    const text = readFileSync(`${dir}/secrets.env`, "utf8");
+    for (const line of text.split("\n")) {
+      const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+      const key = m?.[1];
+      if (key && process.env[key] === undefined) {
+        process.env[key] = (m?.[2] ?? "").trim();
+      }
+    }
+  } catch {
+    // 没有桥配置时只用进程环境变量，缺密钥的操作会按各自的 503 报错。
+  }
+  if (process.env.ROUND_TABLE_WEB_PRIVATE_KEY === undefined) {
+    try {
+      process.env.ROUND_TABLE_WEB_PRIVATE_KEY = readFileSync(
+        `${dir}/web-private.pem`,
+        "utf8",
+      );
+    } catch {
+      // 未 provision 网页私钥时，web-chat 请求槽保持不处理。
+    }
+  }
+}
+loadBridgeSecrets();
+
+const journal = createRoomService();
+const publicProjects = createProjectService(createPublicProjectStore());
+const publicDebates = createDebateService(createPublicDebateStore());
+
+export const privileged = definePrivilegedContracts({
+  roomView: {
+    request: z.object({}),
+    response: z.object({
+      context: z.object({
+        rules: z.array(z.string()),
+        residents: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            card: z.string(),
+            reserved: z.boolean().optional(),
+          }),
+        ),
+        mood: z.string(),
+        memories: z.array(z.string()),
+      }),
+      tokenUpperBound: z.number(),
+      countKind: z.string(),
+      messages: z.array(
+        z.object({
+          id: z.string(),
+          seq: z.number(),
+          author: z.string(),
+          time: z.string(),
+          summary: z.string(),
+          body: z.string(),
+          reply_to: z.string().nullable(),
+          spot: z.string(),
+          mood: z.string(),
+        }),
+      ),
+      readers: z.record(
+        z.string(),
+        z.object({
+          contextTokens: z.number().nullable(),
+          readTokens: z.number().nullable(),
+        }),
+      ),
+      revision: z.string(),
+    }),
+    timeoutMs: 30000,
+  },
+  roomEditRules: {
+    request: z.object({ rules: z.array(z.string()), revision: z.string() }),
+    response: z.object({
+      context: z.object({
+        rules: z.array(z.string()),
+        residents: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            card: z.string(),
+            reserved: z.boolean().optional(),
+          }),
+        ),
+        mood: z.string(),
+        memories: z.array(z.string()),
+      }),
+      tokenUpperBound: z.number(),
+      countKind: z.string(),
+    }),
+    timeoutMs: 30000,
+  },
+  publicProjectList: {
+    request: z.object({ actor: z.string() }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicProjectRead: {
+    request: z.object({ id: z.string(), actor: z.string() }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicProjectCreate: {
+    request: z.object({
+      question: z.string(),
+      type: z.enum(["listen", "execute"]),
+      privacy: z.enum(["public", "private"]),
+      participants: z.array(z.string()).optional(),
+    }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicProjectChange: {
+    request: z.object({
+      id: z.string(),
+      actor: z.string(),
+      args: z.record(z.string(), z.unknown()),
+    }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  verifyMemberToken: {
+    request: z.object({ actor: z.string(), token: z.string() }),
+    response: z.object({ ok: z.boolean() }),
+  },
+  publicDebateList: {
+    request: z.object({}),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicDebateRead: {
+    request: z.object({ id: z.string() }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicDebateCreate: {
+    request: z.object({
+      question: z.string(),
+      privacy: z.enum(["public", "private"]),
+      type: z.enum(["listen", "decision"]),
+      participants: z.array(z.string()),
+      geminiChannel: z.enum(["web", "cli"]).optional(),
+      safeTopic: z.string().optional(),
+      budget: z.number().optional(),
+    }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+  publicDebateChange: {
+    request: z.object({
+      id: z.string(),
+      actor: z.string(),
+      args: z.record(z.string(), z.unknown()),
+    }),
+    response: z.object({ data: z.unknown() }),
+    timeoutMs: 30000,
+  },
+});
+
+export const privilegedHandlers = definePrivilegedHandlers(privileged, {
+  async roomView() {
+    return journal.view();
+  },
+  async roomEditRules(args) {
+    return journal.editRules(args);
+  },
+  async publicProjectList({ actor }) {
+    return { data: await publicProjects.list(actor as Actor) };
+  },
+  async publicProjectRead({ id, actor }) {
+    return { data: await publicProjects.read(id, actor as Actor) };
+  },
+  async publicProjectCreate(args) {
+    return { data: await publicProjects.create(args) };
+  },
+  async publicProjectChange({ id, actor, args }) {
+    return { data: await publicProjects.change(id, actor as Actor, args) };
+  },
+  async verifyMemberToken({ actor, token }) {
+    try {
+      authenticateProjectActor(actor, token);
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  },
+  async publicDebateList() {
+    return { data: await publicDebates.list() };
+  },
+  async publicDebateRead({ id }) {
+    return { data: await publicDebates.read(id) };
+  },
+  async publicDebateCreate(args) {
+    return { data: await publicDebates.create(args) };
+  },
+  async publicDebateChange({ id, actor, args }) {
+    return { data: await publicDebates.change(id, actor, args) };
+  },
+});
