@@ -133,3 +133,19 @@ test("public Git transaction retries safely and never touches journal",async()=>
   const privateProject=createProject({privacy:"private",type:"listen",question:"PRIVATE"});
   await assert.rejects(store.create(privateProject),/private/);
 });
+
+test("split GPT identities and default code routing",()=>{
+  const regular=createProject({privacy:"public",type:"execute",question:"普通代码开发"});
+  applyProject(regular,"chii",{op:"plan"});
+  assert.deepEqual(regular.meta.participants,["gemini","grok","gpt-chat"]);
+  const hard=createProject({privacy:"public",type:"execute",question:"特别难的代码攻坚"});
+  applyProject(hard,"chii",{op:"plan"});
+  assert.deepEqual(hard.meta.participants,["gemini","grok","gpt-astra"]);
+  const both=make("public",["gpt-chat","gpt-astra"]);
+  const a=dispatch(both,"gpt-chat"),b=dispatch(both,"gpt-astra");
+  assert.throws(()=>vote(both,"gpt-astra",a),/ticket/);
+  vote(both,"gpt-chat",a);assert.deepEqual(projectView(both,"gpt-astra").opinions,{});
+  vote(both,"gpt-astra",b);
+  const files=publicFiles(both,secret);
+  assert.ok(files["opinions/gpt-chat.json"]&&files["opinions/gpt-astra.json"]);
+});

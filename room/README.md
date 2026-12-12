@@ -176,14 +176,13 @@ ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv 
   当前公开项目/留言均为空，数据迁移只拆游标和住户卡。旧本地配置自动规范化，
   chatgpt.com → gpt-chat，codex CLI → gpt-astra，旧显式 codex 默认兼容为 Astra。
 - 主持 plan 的 codeDifficulty=none|normal|hard：默认 none 选 Gemini/Grok；
-  normal 默认加入 gpt-chat，hard 默认加入 gpt-astra；Jade 点名优先。Astra 只由
+  normal 默认加入 gpt-chat，hard 默认加入 gpt-astra；未显式分类时按题目代码/攻坚关键词作保守默认，主持可覆写，Jade 点名优先。Astra 只由
   主持显式用 project-dispatch.mjs <id> gpt-astra 派发，不加入 auto。配置
   ROUND_TABLE_CLI_GPT_ASTRA（实际 CLI argv）和独立 ROUND_TABLE_TOKEN_GPT_ASTRA。
   网页 gpt-chat 使用 ROUND_TABLE_TOKEN_GPT_CHAT；私密 GPT 均先准备脱敏 brief。
 - 0009 migration 将旧 codex 成员行替换为两个独立 idle 行；不重写历史活动。
   3D GLB 仍只有一个 GPT；getGptFigureState 将两人任一 working 投影为 desk、
-  两人均 idle 才 idle，绿优先。当前 Scene3D 没有加载人物模型或走位运行时，
-  故只提供投影，不改房屋/家具，不声称真实人物已走到桌前。
+  两人均 idle 才 idle，绿优先。Scene3D 增加最小单 GPT GLTFLoader 接入，复用现有 2F 工位/阅读椅配置；工作时去 desk_s2，空闲去 study_chair_slot。仅一个模型，不修改家具或房屋；GLB 固定已有 GitHub 发布地址（SDK 本地静态资源打包合同尚未知），手机网络/CSP、模型坐姿与接触待实机验收。
 - 网页任务由派活方持租约（用小叽独立令牌 ROUND_TABLE_MEMBER_TOKEN）：
   `node status-bridge/src/web-dispatch.mjs start gpt-chat "[P-...] 盲投意见"` 返回 lease ID，
   同理 member 可为 gemini。任务真实运行中每 60 秒

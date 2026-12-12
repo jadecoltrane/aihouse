@@ -1,6 +1,11 @@
 import { memo, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./api";
+import { sharedGptFigure } from "../../server/src/figure-state";
+import { mountSharedGptFigure } from "./sharedGptFigure";
+import { TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
@@ -48,6 +53,8 @@ const DEFAULT_TARGET = new THREE.Vector3(
  * 相机／渲染器常驻，不随状态刷新。
  */
 export const Scene3D = memo(function Scene3D(props: Props) {
+  const gptState=useQuery({queryKey:["memberStatus"],queryFn:()=>api.getMemberStatus({}),select:data=>sharedGptFigure(data.members).destination,refetchInterval:TEAM_POLL_MS,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  const gptWorking=useRef(false);gptWorking.current=gptState.data==="desk";
   const wrapRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -139,6 +146,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
     });
     scene.add(house.group);
+    const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,()=>{renderer.shadowMap.needsUpdate=true;});
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
@@ -422,6 +430,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastAz = az;
         house.setAzimuth(az);
       }
+      sharedGpt.tick(rawDt);
       renderer.render(scene, camera);
     };
     tick();
@@ -435,6 +444,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       flyRef.current = null;
       phaseRef.current = null;
       controls.dispose();
+      sharedGpt.dispose();
       house.dispose();
       sun.shadow.dispose();
       renderer.dispose();

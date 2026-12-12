@@ -1,0 +1,46 @@
+// One GLB shared by two logical GPT residents. No furniture or geometry changes.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { seatsOf,seatRotation } from "./house/furnitureConfig";
+// The SDK's GLB asset bundling contract is not present in this repo.
+// Pin the existing public release instead of duplicating a 2.8 MB asset.
+const MODEL="https://raw.githubusercontent.com/jadecoltrane/aihouse/632552a82e1e3e51a6ddb85b52a3786298726a17/assets/models/gpt.glb";
+function disposeModel(root:THREE.Object3D){
+  const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
+  root.traverse(o=>{
+    if(!(o instanceof THREE.Mesh))return;
+    geometries.add(o.geometry);
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      materials.add(m);
+      for(const value of Object.values(m))if(value instanceof THREE.Texture)textures.add(value);
+    }
+  });
+  for(const g of geometries)g.dispose();
+  for(const t of textures)t.dispose();
+  for(const m of materials)m.dispose();
+}
+export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boolean,shadowRefresh:()=>void){
+  let root:THREE.Group|undefined,mixer:THREE.AnimationMixer|undefined,clips:THREE.AnimationClip[]=[],last:boolean|undefined,disposed=false;
+  const desk=seatsOf("studio_work_table").find(s=>s.id==="desk_s2")!;
+  const idle=seatsOf("study_armchair")[0]!;
+  function update(){
+    if(!root||!floor)return;
+    const next=working();if(next===last)return;last=next;
+    const slot=next?desk:idle;
+    // Furniture floor group has a world Y offset; slot.y is already world Y.
+    root.position.set(slot.x,slot.y-floor.position.y,slot.z);
+    root.rotation.y=seatRotation(slot);
+    mixer?.stopAllAction();
+    const desired=next?["Typing","Sit","Idle"]:["Rest","Sit","Idle"];
+    const clip=desired.map(name=>clips.find(c=>c.name.toLowerCase()===name.toLowerCase())).find(Boolean);
+    if(clip)mixer?.clipAction(clip).reset().play();
+    shadowRefresh();
+  }
+  if(floor)new GLTFLoader().load(MODEL,gltf=>{
+    if(disposed){disposeModel(gltf.scene);return;}
+    root=gltf.scene;clips=gltf.animations;mixer=new THREE.AnimationMixer(root);
+    // Attach to existing floor visibility group. Do not change furniture.
+    floor.add(root);update();
+  },undefined,()=>{ /* Leave scene intact on network/CSP failure. */ });
+  return {tick(dt:number){update();mixer?.update(dt);},dispose(){disposed=true;if(root){mixer?.stopAllAction();mixer?.uncacheRoot(root);root.removeFromParent();disposeModel(root);root=undefined;} }};
+}

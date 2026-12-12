@@ -7,6 +7,11 @@ const MEMBERS = ["gemini","grok","gpt-chat","gpt-astra"];
 const HOST = "chii";
 const isGPT = a => a==="gpt-chat"||a==="gpt-astra";
 const chooseExecutor = difficulty => difficulty==="hard"?"gpt-astra":"gpt-chat";
+export function inferCodeDifficulty(question){
+  if(/特别难|攻坚|高难|复杂代码|Astra|疑难|hard code/i.test(question))return "hard";
+  if(/代码|编程|修复.?bug|开发|重构|typescript|python|javascript|code|coding|bugfix/i.test(question))return "normal";
+  return "none";
+}
 const fail = (message,status=400) => {throw Object.assign(new Error(message),{status});};
 const text = (x,max,label) => {
   if(typeof x!=="string"||!x.trim()||Array.from(x.trim()).length>max) fail("invalid "+label+" (max "+max+")");
@@ -67,7 +72,7 @@ export function applyProject(p,actor,args){
   switch(args.op){
     case "plan":{
       host(actor);active(p,"OPEN");
-      const difficulty=args.codeDifficulty??"none";
+      const difficulty=args.codeDifficulty??inferCodeDifficulty(m.question);
       if(!["none","normal","hard"].includes(difficulty))fail("invalid code difficulty");
       m.codeDifficulty=difficulty;
       m.executor=chooseExecutor(difficulty);

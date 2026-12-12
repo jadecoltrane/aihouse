@@ -46,7 +46,7 @@ async function main(){
   if(p.meta.state==="OPEN"){
     const requested=p.meta.requested;
     if(requested.some(a=>a==="gpt-chat"||a==="gpt-astra"))throw Error("host must plan explicitly before dispatch when GPT is named (private brief if needed)");
-    await call("submit",{op:"plan",participants:requested.length?requested:["gemini","grok"]});p=await call("read");
+    await call("submit",{op:"plan",...(requested.length?{participants:requested}:{})});p=await call("read");
   }
   if(p.meta.state!=="OPINIONS")throw Error("project not collecting opinions");
   const pending=p.meta.participants.filter(a=>["gemini","grok"].includes(a)&&!p.meta.budget.tickets.some(t=>t.member===a&&t.round===1));
