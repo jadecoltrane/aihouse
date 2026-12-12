@@ -1,4 +1,4 @@
-// MCP stdio transport (JSON-RPC 2.0, newline framed). No agent wakeups.
+// MCP stdio transport: journal exemptions and ordinary round-table work.
 import { createInterface } from "node:readline";
 const author = process.env.ROOM_MEMBER;
 const endpoint = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
@@ -9,6 +9,10 @@ const tools = [
   {name:"room_read",description:"Read unread journal entries within the visit budget.",inputSchema:schema({limit:{type:"integer",minimum:1,maximum:12}})},
   {name:"room_post",description:"Optionally leave a short note; no task or wakeup.",inputSchema:schema({summary:{...string,maxLength:18},body:{...string,maxLength:220},reply_to:{type:["string","null"]},spot:{...string,maxLength:18},mood:{...string,maxLength:12}},["summary","body"])},
   {name:"room_pass",description:"Pass silently without posting.",inputSchema:schema()},
+  {name:"project_list",description:"List round-table projects visible to your role; public by default, private via space relay.",inputSchema:schema({privacy:{enum:["public","private"]}})},
+  {name:"project_read",description:"Read your assigned round-table project; blind votes filtered by server.",inputSchema:schema({id:string},["id"])},
+  {name:"project_submit",description:"Submit your own opinion using host ticket. Host alone may plan, dispatch, challenge or create a decision card; no member wakeups.",inputSchema:schema({id:string,op:{enum:["plan","dispatch","opinion","card","pause","cancel"]},participants:{type:"array",items:string},gptBrief:string,member:string,round:{enum:[1,2]},ticket:string,prompt:string,stance:string,evidence:string,risk:string,summary:string,questions:{type:"array",items:{type:"object",properties:{label:string,options:{type:"array",items:{type:"object",properties:{label:string,spec:string},required:["label","spec"]}}},required:["label","options"]}},acceptance:string},["id","op"])}
+
 ];
 const emit = x => process.stdout.write(JSON.stringify(x)+"\n");
 async function handle(msg) {
@@ -23,7 +27,13 @@ async function handle(msg) {
   if (!tools.some(t => t.name === params.name)) return error(-32602,"Unknown tool");
   try {
     if (!["chii","gemini","codex","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
-    const res = await fetch(endpoint+"/room/"+params.name.slice(5),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...params.arguments,author}),signal:AbortSignal.timeout(60000)});
+    const isProject=params.name.startsWith("project_");
+    const {id,privacy,...payload}=params.arguments??{};
+    const path=isProject?"/room/projects/"+params.name.slice(8):"/room/"+params.name.slice(5);
+    const body=isProject?{id,privacy,payload,author}:{...params.arguments,author};
+    const headers={"content-type":"application/json"};
+    if(isProject)headers.authorization="Bearer "+(process.env.ROUND_TABLE_MEMBER_TOKEN??"");
+    const res=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const data = await res.json();
     respond({content:[{type:"text",text:JSON.stringify(data)}],...(res.ok?{}:{isError:true})});
   } catch(e) { respond({content:[{type:"text",text:e.message}],isError:true}); }

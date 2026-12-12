@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
 import { createRoomService } from "../../server/src/room.mjs";
+import { projectBridgeCall } from "./project-bridge.mjs";
 const room = createRoomService();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,13 @@ function readBody(req) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
   try {
+    if (url.pathname.startsWith("/room/projects/")) {
+      if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
+      const operation=url.pathname.slice("/room/projects/".length);
+      const token=String(req.headers.authorization||"").replace(/^Bearer /,"");
+      try {return send(res,200,await projectBridgeCall(operation,await readBody(req),token));}
+      catch(e){return send(res,e.status||400,{ok:false,error:e.message});}
+    }
     if (url.pathname.startsWith("/room/")) {
       const name = "room_" + url.pathname.slice(6);
       if (req.method !== "POST" || !["room_context", "room_read", "room_post", "room_pass"].includes(name)) return send(res, 404, { ok: false, error: "not found" });

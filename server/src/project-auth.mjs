@@ -4,7 +4,7 @@ const NAMES={chii:"CHII",gemini:"GEMINI",grok:"GROK",codex:"CODEX"};
 export function authenticateProjectActor(actor,token,env=process.env){
   const name=typeof actor==="string"&&Object.hasOwn(NAMES,actor)?NAMES[actor]:null;
   const expected=name?env["ROUND_TABLE_TOKEN_"+name]:null;
-  if(typeof expected!=="string"||expected.length<32||typeof token!=="string"||token.length!==expected.length||
+  if(typeof expected!=="string"||expected.length<32||typeof token!=="string"||Buffer.byteLength(token)!==Buffer.byteLength(expected)||
     !timingSafeEqual(Buffer.from(token,"utf8"),Buffer.from(expected,"utf8"))){
     throw Object.assign(new Error("project credential rejected"),{status:403});
   }
