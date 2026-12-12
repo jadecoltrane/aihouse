@@ -1,6 +1,7 @@
 import { useEffect,useState } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { DebatePanel } from "./DebatePanel";
 import type { ApiResponse } from "./api";
 
 const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["gpt-chat","GPT Chat · 日常"],["gpt-astra","GPT Astra · 攻坚"]] as const;
@@ -96,8 +97,8 @@ export function RoundTable(){
   const [section,setSection]=useState<"projects"|"debates">("projects");
   if(selected)return <ProjectDetail key={selected} id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
   return <div className="round-table">
-    <nav className="round-options" aria-label="议事分段"><button aria-pressed={section==="projects"} onClick={()=>setSection("projects")}>大项目</button><button aria-pressed={section==="debates"} onClick={()=>setSection("debates")}>自由辩论 · 1.5期</button></nav>
-    {section==="debates"?<p className="room-empty">自由辩论 · 下一期开放。当前仅预留，不发起议题、不唤醒成员。</p>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
+    <nav className="round-options" aria-label="议事分段"><button aria-pressed={section==="projects"} onClick={()=>setSection("projects")}>大项目</button><button aria-pressed={section==="debates"} onClick={()=>setSection("debates")}>自由辩论</button></nav>
+    {section==="debates"?<DebatePanel/>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
       <div className="round-heading"><div><h3>茶室圆桌</h3><p className="round-muted">各抒所见，由 Jade 拍板。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 新议题</button></div>
       {list.isError&&<p role="alert">档案暂不可用。<button onClick={()=>void list.refetch()}>重试</button></p>}
       {list.data?.publicUnavailable&&<p className="round-muted">公开档案暂不可用；私密档案独立保存。</p>}

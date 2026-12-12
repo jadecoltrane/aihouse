@@ -192,10 +192,9 @@ ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv 
   主机失联自动灭灯，桥重启不恢复网页租约，结束立即释放且不影响同成员其他活。
   不以 Git push 判断正在工作（无法区分手账/网页/其他提交者）；一期不做该兜底。
   真实网页派活方必须接上这些调用，现有外部派活器不在此仓库。
-- 议事 Tab 内分「大项目 / 自由辩论 · 1.5期」，后者仅占位，room/debates/ 只留 README，
-  一期没有辩论接口、状态机、发起按钮、调度或动画。
+- 议事 Tab 内分「大项目 / 自由辩论」；自由辩论已提前实施，详见本页末尾。
 
-### 自由辩论 1.5 期规格（仅记录，不实现）
+### 自由辩论最初批准规格（现提前实施）
 
 盲投开局；小叽单麦串行接棒，active_speaker+turn_id 物理单麦锁；
 每次输入议题卡≤150 tokens、立场板≤250 tokens、本轮增量原文，总输入≤1200 tokens。
@@ -203,7 +202,7 @@ ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv 
 预留 15% 给主持总结。R1≤180 字、R2≤220 字、R3≤150 字，超字硬截断不重跑。
 强制钢人反驳三段式+表态（坚持/让步/倒戈），R1 全员一致由 Grok 红队。
 只亮持麦者与主持灯，仍由小叽调度，禁止互唤；记录独立，私密不入 Git；
-小叽总结卡≤300 字，结尾可选手账一条，平时不刷留言流。
+小叽总结卡≤300 字；最新要求手账三文件零改动，收尾摘要仅入辩论档案。
 
 ### GPT Chat 公开圆桌 GitHub 密封通道
 小叽在桥的服务器环境设置 ROUND_TABLE_WEB_PRIVATE_KEY（RSA >=2048 PEM，私钥只在主机；
@@ -304,3 +303,54 @@ room/projects/<id>/review.json，修完 must/should 推回并报新 commit」）
 执行者修复后增量复验（只看新旧 commit diff + 逐条核销旧 issues + 复跑
 受影响检查）。同一项目自动打回最多 2 轮；第 3 轮仍未过即停机，由小叽
 浓缩成 ≤3 题决策卡交 Jade 拍板（或升级 Astra 接手），不死循环烧额度。
+
+## 自由辩论 · 单麦接棒（提前实施）
+
+手机「议事 / 自由辩论」批准创建 OPEN，默认私密。2–4 名真实成员，Gemini 一个
+身份可选 web/cli；网页参与私密题须 Jade 填脱敏题卡，所有参与者只接该题卡。
+公开 room/debates/index.json 与 D-*/record.json，进行中整份记录用既有
+ROUND_TABLE_SEAL_KEY 加密，DONE 一笔解盲归档。私密 V-* 只入 app.db 的
+private_debates 表（0010 migration）；不能降级到 Git。
+本机与空间复用状态机，公开原子非 force 提交，私密按 revision CAS。
+空间主人 action 必须沿用仅 Jade 可访问的私有空间权限；已有私密 relay 须支持
+debateAgent action。HTTP POST /room/debates/list|read|submit，Bearer 小叽令牌，
+body={author:"chii",id,privacy,payload}；成员无派发权。
+手机发起不自动调用未知平台唤醒 API；小叽接已有主人派活路由后显式运行：
+`node status-bridge/src/debate-run.mjs <D-或V-编号>`。
+先配置真实阻塞适配器环境变量 DEBATE_ADAPTER_CHII、DEBATE_ADAPTER_GEMINI_WEB、
+DEBATE_ADAPTER_GEMINI_CLI、DEBATE_ADAPTER_GROK、DEBATE_ADAPTER_GPT_CHAT、
+DEBATE_ADAPTER_GPT_ASTRA（各为 argv JSON 数组）。
+不使用自动重试、会自行派活或仅打开网页就退出的适配器。适配器 stdin JSON：
+modelPrompt（唯一模型正文）、inputCap、maxOutputTokens、deadline、mode。
+模型调用须使用新鲜上下文，无其他历史、工具输出或额外推理额度；必须实际强制
+provider max output（含 reasoning）且在调用前确认输入 token 不超 cap。
+stdout 只允许 JSON，发言 {body,tldr,side:"support|oppose|mixed",
+position:"坚持|让步|倒戈",target:"成员ID",challenge:"成员ID"|null,usage:{input,output}}
+或 {pass:true,body,usage}；R1 不要求 target/position。R2/R3 body 中包含
+【接招 @id】、【出招】、【表态】及对应表态。总结 stdout {summary:{consensus,
+differences:[],hardest,questions:[]},usage:{input,output}}，总≤300字。
+适配器不收全档案、主持凭据、Git 写令牌或私钥；超时进程组终止，网页适配器必须
+同步取消实际远端请求，不能仅杀本地壳。客户端 provider 日志保留策略须确认。
+
+锁与预算：active_speaker+turn_id 原子独占；同一轮每人至多一条，落盘或五分钟超时
+才释放，过期/错误票据拒绝。R1 不喂别人原文，R2/R3 只喂题卡、覆盖立场板、焦点及
+最多两条相关原文。输入按 UTF-8 字节保守上界（含固定 80 预算）计算，≤1200；
+输入与输出额度先预扣，不因超时、PASS 或无效格式退款/重试。2–3 人 10000/3轮/8棒，
+4 人 16000/2轮/12棒，85% 发言红线；不足一棒可提前结束；支持 3000–默认上限
+之间的测试预算，15% 留给总结。三人三轮九棒与八条硬上限冲突时八条优先。
+全员一致且 Grok 未点名时，以创建表单明示的 R2 最后一个席位替换方式加入红队，
+不额外增加棒数。立场分类/分歧度为结构化 stance 的机械近似，主持可在 R2 开始前
+用 focus 操作覆写 1–2 个冲突点。@ 仅文本与排队参考，不调用唤醒。
+三段式/禁语机械检查，语义是否真正钢人、新证据、R3 是否另开战线仍由主持判断。
+3-gram >55% 降权，不重跑。总结额度单独 claim；适配器失败或预算不足时机械兜底
+并明确标注，不假称模型总结。Jade 采纳/小红花及拍板选择仅 localStorage，零 token。
+
+灯：主持独占 debate-host，持麦者 debate-speaker，由主持代持并立即释放。
+状态桥防第二个辩论主持/麦租约重叠，不修改其他真实工作的灯；适配器不要另套
+bridge-exec 或成员自发互唤。失联 180s 回收，单麦最多 5min，桥重启不复活。
+没有辩论消息通知推送，仅复用既有灯状态中继；收尾静默摘要就是 DONE 总结卡，
+不发手账，不写 room.json/cursors.json/house_context.json。手机仅在议事内读取，
+总结卡置顶、立场变化计数、正文折叠 TL;DR；未部署前不承诺真实手机耗时。
+
+验证：node --test status-bridge/test/*.test.mjs；新增 debates.test.mjs。
+发布、数据库迁移、真实适配器接入、灯中继、手机验收由小叽执行；禁止平台审计或截图。

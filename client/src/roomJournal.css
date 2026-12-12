@@ -52,3 +52,5 @@
 .round-choice input{margin-top:5px}
 .round-opinions{display:grid;gap:4px}
 .round-opinions h4{font-weight:700;margin-top:8px;color:#96785f}
+
+.debate-summary{margin:8px 0 12px}.debate-summary h3,.debate-stance h4{margin:0 0 6px}.debate-stance{border:1px solid #efdfcd;border-radius:12px;background:#fffdf7;padding:10px;margin:8px 0}.debate-stance .round-options span{font-size:12px;background:#f3dfb7;border-radius:8px;padding:3px 7px}.debate-stance p{font-size:12px;overflow-wrap:anywhere}.debate-body{white-space:pre-wrap;overflow-wrap:anywhere}.round-opinions details summary{cursor:pointer;overflow-wrap:anywhere}
