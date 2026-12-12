@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>粉色别墅重构 · 阶段一平面图 v19</title>
+<style>
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#2b211c;background:#f7f1ea;margin:0;padding:0}
+header{background:#f3d9d3;padding:28px 20px 20px;text-align:center}
+h1{font-size:24px;margin:0 0 8px}
+.meta{color:#7a5a5e;font-size:13px;line-height:1.8}
+main{max-width:980px;margin:0 auto;padding:16px 14px 40px}
+h2{font-size:19px;margin:26px 0 4px;border-left:5px solid #c65d7b;padding-left:10px}
+.sub{color:#7a6a5e;font-size:13px;margin:4px 0 10px}
+.svgwrap{overflow-x:auto}
+.notes{font-size:13.5px;line-height:1.75;color:#4a3a34;padding-left:20px}
+.notes li{margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
+th,td{border:1px solid #e0d5c8;padding:9px 10px;text-align:left;vertical-align:top;line-height:1.6}
+th{background:#f3d9d3}
+.ok{color:#3d7a4a;font-weight:bold;white-space:nowrap}
+.bad{color:#b03030;font-weight:bold;white-space:nowrap}
+.legend{background:#fff;border:1px solid #e0d5c8;border-radius:10px;padding:14px 18px;font-size:13.5px;line-height:2}
+.legend b{display:inline-block;min-width:92px}
+.sw{display:inline-block;width:26px;height:10px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.callout{background:#fff8e6;border:1px solid #e8c85a;border-radius:10px;padding:14px 18px;font-size:13.5px;line-height:1.8;margin-top:14px}
+.callout h3{margin:0 0 6px;font-size:15px}
+footer{text-align:center;color:#9a8a7e;font-size:12px;padding:18px}
+</style></head><body>
+<header>
+<h1>🏠 粉色别墅重构 · 阶段一平面图 v19</h1>
+<div class="meta">
+单位：1 单位 = 1H（小人身高）；坐标 +x 东，+z 南（前），y 上；平面图北朝上
+</div></header>
+<main>
+<div class="legend">
+<b>图例</b>
+<span class="sw" style="background:#3a2e28"></span>外墙（0.15厚）
+<span class="sw" style="background:#6b5a4e"></span>内隔断（全高）
+<span class="sw" style="background:#b09a86"></span>半高隔断（0.4H）
+<span class="sw" style="background:#7fb3d5"></span>玻璃/玻璃门
+<span class="sw" style="background:#c65d7b"></span>门扇＋开启弧线
+<span class="sw" style="background:#2e7fa8"></span>窗（B 圆拱窗 / C 圆窗；v19 全屋 13 拱＋1 圆）
+<span class="sw" style="background:#e8b4c4"></span>家具
+<span class="sw" style="background:#e8c85a"></span>鸟笼电梯（井道＋轿厢）
+<span class="sw" style="background:#d16a8a"></span>动线（虚线）
+<span class="sw" style="background:#dcd1c1"></span>抬高基座（#dcd1c1）
+<span class="sw" style="background:#eef3e6"></span>前院草坪
+<span class="sw" style="background:#efe6d6"></span>入户主道＋平台（暖米白）
+<span class="sw" style="background:#dec5a5"></span>西棚侧廊（原木）
+<br>门分主门 / 侧门：主门＝正门（南墙 x=0.55，粉色双开，带门把）；侧门＝厨房侧门、茶室门 / 北门、卧室 A 门、露台 / 后阳台玻璃门等
+</div>
+
+
+<section class="plan">
+<h2>一楼平面图 1F</h2>
+<p class="sub">y=0.45 · 主楼 x -3.6~+3.6 / z -2.9~+2.9 · 茶室北面东侧 x 0~+3.6 / z -5.15~-2.9 · 花房西南 1/4 圆弧 R=2.4 · 北门外留空至围栏 z -6.85</p>
+<div class="svgwrap"><svg viewBox="0 0 510 589" width="100%" style="max-width:510px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker><marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d16a8a"/></marker></defs><g><line x1="38.8" y1="34" x2="38.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="53.2" y1="34" x2="53.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="67.6" y1="34" x2="67.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="82.0" y1="34" x2="82.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="96.4" y1="34" x2="96.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="110.8" y1="34" x2="110.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="125.2" y1="34" x2="125.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="139.6" y1="34" x2="139.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="154.0" y1="34" x2="154.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="168.4" y1="34" x2="168.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="182.8" y1="34" x2="182.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="197.2" y1="34" x2="197.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="211.6" y1="34" x2="211.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="226.0" y1="34" x2="226.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="240.4" y1="34" x2="240.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="254.8" y1="34" x2="254.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="269.2" y1="34" x2="269.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="283.6" y1="34" x2="283.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="298.0" y1="34" x2="298.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="312.4" y1="34" x2="312.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="326.8" y1="34" x2="326.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="341.2" y1="34" x2="341.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="355.6" y1="34" x2="355.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="370.0" y1="34" x2="370.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="384.4" y1="34" x2="384.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="398.8" y1="34" x2="398.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="413.2" y1="34" x2="413.2" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="427.6" y1="34" x2="427.6" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="442.0" y1="34" x2="442.0" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="456.4" y1="34" x2="456.4" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="470.8" y1="34" x2="470.8" y2="554.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="46.0" x2="475.59999999999997" y2="46.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="60.4" x2="475.59999999999997" y2="60.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="74.8" x2="475.59999999999997" y2="74.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="89.2" x2="475.59999999999997" y2="89.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="103.6" x2="475.59999999999997" y2="103.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="118.0" x2="475.59999999999997" y2="118.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="132.4" x2="475.59999999999997" y2="132.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="146.8" x2="475.59999999999997" y2="146.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="161.2" x2="475.59999999999997" y2="161.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="175.6" x2="475.59999999999997" y2="175.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="190.0" x2="475.59999999999997" y2="190.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="204.4" x2="475.59999999999997" y2="204.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="218.8" x2="475.59999999999997" y2="218.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="233.2" x2="475.59999999999997" y2="233.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="247.6" x2="475.59999999999997" y2="247.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="262.0" x2="475.59999999999997" y2="262.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="276.4" x2="475.59999999999997" y2="276.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="290.8" x2="475.59999999999997" y2="290.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="305.2" x2="475.59999999999997" y2="305.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="319.6" x2="475.59999999999997" y2="319.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="334.0" x2="475.59999999999997" y2="334.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="348.4" x2="475.59999999999997" y2="348.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="362.8" x2="475.59999999999997" y2="362.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="377.2" x2="475.59999999999997" y2="377.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="391.6" x2="475.59999999999997" y2="391.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="406.0" x2="475.59999999999997" y2="406.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="420.4" x2="475.59999999999997" y2="420.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="434.8" x2="475.59999999999997" y2="434.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="449.2" x2="475.59999999999997" y2="449.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="463.6" x2="475.59999999999997" y2="463.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="478.0" x2="475.59999999999997" y2="478.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="492.4" x2="475.59999999999997" y2="492.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="506.8" x2="475.59999999999997" y2="506.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="521.2" x2="475.59999999999997" y2="521.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="535.6" x2="475.59999999999997" y2="535.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="550.0" x2="475.59999999999997" y2="550.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="43.6" y1="34" x2="43.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="43.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-5</text><line x1="91.6" y1="34" x2="91.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="91.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-4</text><line x1="139.6" y1="34" x2="139.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="139.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-3</text><line x1="187.6" y1="34" x2="187.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="187.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-2</text><line x1="235.6" y1="34" x2="235.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="235.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-1</text><line x1="283.6" y1="34" x2="283.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="283.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+0</text><line x1="331.6" y1="34" x2="331.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="331.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+1</text><line x1="379.6" y1="34" x2="379.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="379.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+2</text><line x1="427.6" y1="34" x2="427.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="427.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+3</text><line x1="475.6" y1="34" x2="475.6" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="475.6" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+4</text><line x1="34" y1="74.8" x2="475.59999999999997" y2="74.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="77.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-6</text><line x1="34" y1="122.8" x2="475.59999999999997" y2="122.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="125.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-5</text><line x1="34" y1="170.8" x2="475.59999999999997" y2="170.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="173.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-4</text><line x1="34" y1="218.8" x2="475.59999999999997" y2="218.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="221.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-3</text><line x1="34" y1="266.8" x2="475.59999999999997" y2="266.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="269.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-2</text><line x1="34" y1="314.8" x2="475.59999999999997" y2="314.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="317.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-1</text><line x1="34" y1="362.8" x2="475.59999999999997" y2="362.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="365.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+0</text><line x1="34" y1="410.8" x2="475.59999999999997" y2="410.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="413.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+1</text><line x1="34" y1="458.8" x2="475.59999999999997" y2="458.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="461.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+2</text><line x1="34" y1="506.8" x2="475.59999999999997" y2="506.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="509.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+3</text><line x1="34" y1="554.8" x2="475.59999999999997" y2="554.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="557.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+4</text><g transform="translate(477.59999999999997,48)"><text font-size="13" font-weight="bold" fill="#2b211c" text-anchor="middle">北</text><text y="13" font-size="16" fill="#2b211c" text-anchor="middle">↑</text></g></g>
+<rect x="283.6" y="115.4" width="172.8" height="108.0" fill="#f6e8d8" opacity="0.5" stroke="none"/>
+<polygon points="226.0,386.8 110.8,386.8 111.4,398.8 113.3,410.8 116.4,422.4 120.8,433.7 126.2,444.4 132.8,454.5 140.4,463.9 148.9,472.4 158.3,480.0 168.4,486.6 179.1,492.0 190.4,496.4 202.0,499.5 214.0,501.4 226.0,502.0" fill="#dcead9" opacity="0.35" stroke="none"/>
+<rect x="266.8" y="444.4" width="86.4" height="57.6" fill="#fdf0f3" opacity="0.8" stroke="none"/>
+<line x1="110.8" y1="223.6" x2="156.4" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="199.6" y1="223.6" x2="217.4" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="258.6" y1="223.6" x2="298.0" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="298.0" y1="223.6" x2="355.6" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="403.6" y1="223.6" x2="456.4" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="226.0" y1="502.0" x2="284.8" y2="502.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="335.2" y1="502.0" x2="372.4" y2="502.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="420.4" y1="502.0" x2="456.4" y2="502.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="456.4" y1="223.6" x2="456.4" y2="269.2" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="456.4" y1="317.2" x2="456.4" y2="408.4" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="456.4" y1="456.4" x2="456.4" y2="502.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="110.8" y1="223.6" x2="110.8" y2="317.2" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="110.8" y1="360.4" x2="110.8" y2="386.8" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="283.6" y1="115.6" x2="293.2" y2="115.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="341.2" y1="115.6" x2="346.0" y2="115.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="394.0" y1="115.6" x2="398.8" y2="115.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="446.8" y1="115.6" x2="456.4" y2="115.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="293.2" y1="115.6" x2="341.2" y2="115.6" stroke="#7fb3d5" stroke-width="2.9" stroke-linecap="square"/>
+<line x1="398.8" y1="115.6" x2="446.8" y2="115.6" stroke="#7fb3d5" stroke-width="2.9" stroke-linecap="square"/>
+<line x1="456.4" y1="115.6" x2="456.4" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="283.6" y1="115.6" x2="283.6" y2="125.2" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="283.6" y1="214.0" x2="283.6" y2="223.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="283.6" y1="125.2" x2="283.6" y2="214.0" stroke="#7fb3d5" stroke-width="2.9" stroke-linecap="square"/>
+<polyline points="110.8,386.8 111.4,398.8 113.3,410.8 116.4,422.4 120.8,433.7 126.2,444.4 132.8,454.5 140.4,463.9 148.9,472.4 158.3,480.0 168.4,486.6 179.1,492.0 190.4,496.4 202.0,499.5 214.0,501.4 226.0,502.0" fill="none" stroke="#7fb3d5" stroke-width="2.9" stroke-linecap="square"/>
+<circle cx="107.4" cy="386.8" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="116.5" cy="432.2" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="142.2" cy="470.6" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="180.6" cy="496.3" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="226.0" cy="505.4" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="134.8" y="492.4" font-size="8.5" fill="#7a6a5e" text-anchor="middle">弧外沿白细圆柱×5</text>
+<rect x="274.0" y="502.0" width="72.0" height="45.6" fill="#fdf8f0" opacity="0.85" stroke="#d8c8b8" stroke-width="1" stroke-dasharray="4,2"/>
+<circle cx="281.2" cy="542.8" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="338.8" cy="542.8" r="3.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="310.0" y="536.6" font-size="8.5" fill="#7a6a5e" text-anchor="middle">门廊圆柱＋微拱挑檐·顶 y=2.90</text>
+<rect x="37.8" y="223.6" width="69.4" height="158.4" fill="#fdfbf7" opacity="0.8" stroke="#c9b896" stroke-width="1.2" stroke-dasharray="5,3"/>
+<line x1="37.8" y1="226.0" x2="107.2" y2="226.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="233.2" x2="107.2" y2="233.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="240.4" x2="107.2" y2="240.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="247.6" x2="107.2" y2="247.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="254.8" x2="107.2" y2="254.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="262.0" x2="107.2" y2="262.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="269.2" x2="107.2" y2="269.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="276.4" x2="107.2" y2="276.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="283.6" x2="107.2" y2="283.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="290.8" x2="107.2" y2="290.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="298.0" x2="107.2" y2="298.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="305.2" x2="107.2" y2="305.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="312.4" x2="107.2" y2="312.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="319.6" x2="107.2" y2="319.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="326.8" x2="107.2" y2="326.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="334.0" x2="107.2" y2="334.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="341.2" x2="107.2" y2="341.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="348.4" x2="107.2" y2="348.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="355.6" x2="107.2" y2="355.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="362.8" x2="107.2" y2="362.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="370.0" x2="107.2" y2="370.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="37.8" y1="377.2" x2="107.2" y2="377.2" stroke="#d8c8a8" stroke-width="1"/>
+<rect x="43.6" y="223.6" width="4.8" height="4.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="41.7" y1="221.7" x2="50.3" y2="230.3" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="43.6" y="300.4" width="4.8" height="4.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="41.7" y1="298.5" x2="50.3" y2="307.1" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="43.6" y="377.2" width="4.8" height="4.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="41.7" y1="375.3" x2="50.3" y2="383.9" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="105.0" y="379.6" width="4.8" height="4.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="75.3" y="355.6" font-size="8.5" fill="#7a6a5e" text-anchor="middle">格栅平棚·顶 y=2.85·木条0.15H·梁挑0.12H</text>
+<line x1="110.8" y1="386.8" x2="226.0" y2="386.8" stroke="#7fb3d5" stroke-width="2.9" stroke-linecap="square"/>
+<line x1="355.6" y1="223.6" x2="403.6" y2="223.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="355.6" y1="223.6" x2="355.6" y2="199.6" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 355.6 199.6 A 24.0 24.0 0 0 1 379.6 223.6" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="403.6" y1="223.6" x2="403.6" y2="199.6" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 403.6 199.6 A 24.0 24.0 0 0 0 379.6 223.6" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="379.6" y="239.6" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">d_tea_dining·双开玻璃</text>
+<line x1="346.0" y1="115.6" x2="394.0" y2="115.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="346.0" y1="115.6" x2="346.0" y2="139.6" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 346.0 139.6 A 24.0 24.0 0 0 0 370.0 115.6" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="394.0" y1="115.6" x2="394.0" y2="139.6" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 394.0 139.6 A 24.0 24.0 0 0 1 370.0 115.6" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="370.0" y="93.59999999999997" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">d_tea_north·双开玻璃</text>
+<line x1="284.8" y1="502.0" x2="335.2" y2="502.0" stroke="#fff" stroke-width="9.2"/>
+<line x1="284.8" y1="502.0" x2="284.8" y2="476.8" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 284.8 476.8 A 25.2 25.2 0 0 1 310.0 502.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="335.2" y1="502.0" x2="335.2" y2="476.8" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 335.2 476.8 A 25.2 25.2 0 0 0 310.0 502.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="310.0" y="492.0" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">主门·粉色双开</text>
+<circle cx="310.0" cy="502.0" r="4.5" fill="#c65d7b" stroke="#fff" stroke-width="1"/>
+<text x="310.0" y="490.6" font-size="9.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">门把</text>
+<line x1="156.4" y1="223.6" x2="199.6" y2="223.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="156.4" y1="223.6" x2="199.6" y2="223.6" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="156.4" y1="220.7" x2="199.6" y2="220.7" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="156.4" y1="226.5" x2="199.6" y2="226.5" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="156.4" y1="228.4" x2="199.6" y2="228.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="178.0" y="239.6" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 厨房西·拱窗</text>
+<line x1="217.4" y1="223.6" x2="258.6" y2="223.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="217.4" y1="223.6" x2="258.6" y2="223.6" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="217.4" y1="220.7" x2="258.6" y2="220.7" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="217.4" y1="226.5" x2="258.6" y2="226.5" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="217.4" y1="228.4" x2="258.6" y2="228.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="238.0" y="239.6" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 厨房东·拱窗</text>
+<line x1="372.4" y1="502.0" x2="420.4" y2="502.0" stroke="#fff" stroke-width="9.2"/>
+<line x1="372.4" y1="502.0" x2="420.4" y2="502.0" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="372.4" y1="499.1" x2="420.4" y2="499.1" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="372.4" y1="504.9" x2="420.4" y2="504.9" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="372.4" y1="497.2" x2="420.4" y2="497.2" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="396.40000000000003" y="492.0" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 餐厅·大拱窗</text>
+<circle cx="250.0" cy="518.8" r="4.3" fill="#f5efe6" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="250.0" cy="518.8" r="2.9" fill="#8fd1a6" stroke="#5a8a4a" stroke-width="0.8"/>
+<text x="250.0" y="533.2" font-size="8.5" fill="#5a8a4a" text-anchor="middle">墙边小绿植</text>
+<line x1="456.4" y1="269.2" x2="456.4" y2="317.2" stroke="#fff" stroke-width="9.2"/>
+<line x1="456.4" y1="269.2" x2="456.4" y2="317.2" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="453.5" y1="269.2" x2="453.5" y2="317.2" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="459.3" y1="269.2" x2="459.3" y2="317.2" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="451.6" y1="269.2" x2="451.6" y2="317.2" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="442.40000000000003" y="297.2" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B·大拱窗</text>
+<line x1="456.4" y1="408.4" x2="456.4" y2="456.4" stroke="#fff" stroke-width="9.2"/>
+<line x1="456.4" y1="408.4" x2="456.4" y2="456.4" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="453.5" y1="408.4" x2="453.5" y2="456.4" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="459.3" y1="408.4" x2="459.3" y2="456.4" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="451.6" y1="408.4" x2="451.6" y2="456.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="442.40000000000003" y="436.4" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B·大拱窗</text>
+<line x1="110.8" y1="317.2" x2="110.8" y2="360.4" stroke="#fff" stroke-width="9.2"/>
+<line x1="110.8" y1="360.4" x2="154.0" y2="360.4" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 154.0 360.4 A 43.2 43.2 0 0 0 110.8 317.2" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="124.80000000000001" y="342.79999999999995" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">厨房侧门·法式化</text>
+<line x1="110.8" y1="386.8" x2="187.6" y2="386.8" stroke="#b09a86" stroke-width="3.8" stroke-linecap="square" stroke-dasharray="5,3"/>
+<line x1="233.2" y1="326.8" x2="276.4" y2="326.8" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="264.4" y1="223.6" x2="264.4" y2="278.8" stroke="#b09a86" stroke-width="3.8" stroke-linecap="square" stroke-dasharray="5,3"/>
+<line x1="226.0" y1="386.8" x2="226.0" y2="389.2" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="226.0" y1="494.8" x2="226.0" y2="502.0" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<rect x="305.2" y="227.2" width="43.2" height="10.8" rx="4" fill="#f5efe6" stroke="#a8897a" stroke-width="1.2"/>
+<text x="326.8" y="236.1" font-size="9" fill="#2b211c" text-anchor="middle"></text>
+<rect x="305.2" y="238.0" width="43.2" height="60.0" fill="#f7f1e6" stroke="#c8ab7c" stroke-width="2.5"/>
+<rect x="307.6" y="240.4" width="38.4" height="55.2" fill="#fdf9f0" stroke="#c8ab7c" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="310.0" y1="298.0" x2="343.6" y2="298.0" stroke="white" stroke-width="4"/>
+<text x="326.8" y="268.0" font-size="10" fill="#2b211c" text-anchor="middle">鸟笼电梯</text>
+<text x="326.8" y="311.0" font-size="9.5" fill="#8a5a6a" text-anchor="middle">井道 x 0.45~1.35 × z -2.60~-1.35</text>
+<rect x="120.4" y="227.2" width="57.6" height="28.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="149.2" y="245.1" font-size="9.5" fill="#2b211c" text-anchor="middle">北柜·灶台 x=-2.8</text>
+<rect x="120.4" y="227.2" width="33.6" height="28.8" fill="none" stroke="#b07800" stroke-width="1.5" stroke-dasharray="4,2"/>
+<text x="192.4" y="266.8" font-size="9" fill="#7a6a5e" text-anchor="middle">油烟机/吊柜限 x -3.40~-2.70</text>
+<rect x="114.4" y="256.0" width="28.8" height="28.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="128.8" y="273.9" font-size="9" fill="#2b211c" text-anchor="middle">西柜·水槽</text>
+<rect x="114.4" y="284.8" width="28.8" height="28.8" rx="4" fill="#dfe8f0" stroke="#a8897a" stroke-width="1.2"/>
+<text x="128.8" y="302.7" font-size="9.5" fill="#2b211c" text-anchor="middle">冰箱</text>
+<rect x="178.0" y="227.2" width="24.0" height="28.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="190.0" y="245.1" font-size="9" fill="#2b211c" text-anchor="middle">咖啡机</text>
+<rect x="233.2" y="326.8" width="43.2" height="17.3" rx="4" fill="#e0c9b8" stroke="#a8897a" stroke-width="1.2"/>
+<text x="254.8" y="338.9" font-size="10" fill="#2b211c" text-anchor="middle">壁炉</text>
+<text x="254.8" y="352.2" font-size="9" fill="#7a6a5e" text-anchor="middle">电视在壁炉上方</text>
+<rect x="322.0" y="343.6" width="28.8" height="88.8" rx="4" fill="#e8b4c4" stroke="#a8897a" stroke-width="1.2"/>
+<text x="336.4" y="391.5" font-size="10.5" fill="#2b211c" text-anchor="middle">沙发·面西</text>
+<rect x="283.6" y="362.8" width="21.6" height="52.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="294.4" y="392.7" font-size="10" fill="#2b211c" text-anchor="middle">茶几</text>
+<rect x="230.8" y="389.2" width="14.4" height="14.4" rx="4" fill="#fdf3d8" stroke="#a8897a" stroke-width="1.2"/>
+<text x="238.0" y="399.9" font-size="8.5" fill="#2b211c" text-anchor="middle">落地灯</text>
+<rect x="353.2" y="475.6" width="19.2" height="22.6" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="362.8" y="490.4" font-size="9" fill="#2b211c" text-anchor="middle">玄关凳·鞋柜</text>
+<text x="362.8" y="461.2" font-size="8.5" fill="#7a6a5e" text-anchor="middle">镜在墙上</text>
+<rect x="395.2" y="373.6" width="57.6" height="36.0" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="424.0" y="395.1" font-size="10.5" fill="#2b211c" text-anchor="middle">餐桌</text>
+<rect x="398.8" y="344.8" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="409.6" y="359.1" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="427.6" y="344.8" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="438.4" y="359.1" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="398.8" y="416.8" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="409.6" y="431.1" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="427.6" y="416.8" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="438.4" y="431.1" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<text x="424.0" y="440.6" font-size="9" fill="#7a6a5e" text-anchor="middle">椅背南北拉开 ≥0.55</text>
+<rect x="408.4" y="227.2" width="43.2" height="28.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="430.0" y="245.1" font-size="9.5" fill="#2b211c" text-anchor="middle">餐边柜</text>
+<rect x="137.2" y="395.2" width="62.4" height="26.4" rx="4" fill="#c9d6c5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="168.4" y="411.9" font-size="10" fill="#2b211c" text-anchor="middle">花房沙发</text>
+<rect x="166.0" y="434.8" width="28.8" height="26.4" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="180.4" y="451.5" font-size="9.5" fill="#2b211c" text-anchor="middle">小桌</text>
+<rect x="187.6" y="466.0" width="24.0" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="199.6" y="480.3" font-size="9" fill="#2b211c" text-anchor="middle">软凳</text>
+<rect x="139.6" y="429.0" width="21.6" height="21.6" rx="4" fill="#c9d6c5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="150.4" y="443.3" font-size="9" fill="#2b211c" text-anchor="middle">盆栽</text>
+<rect x="310.0" y="156.4" width="38.4" height="28.8" rx="4" fill="#f0dfc8" stroke="#a8897a" stroke-width="1.2"/>
+<text x="329.2" y="174.3" font-size="10" fill="#2b211c" text-anchor="middle">低茶桌</text>
+<rect x="289.4" y="158.8" width="16.8" height="24.0" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="297.8" y="174.3" font-size="9" fill="#2b211c" text-anchor="middle">坐垫</text>
+<rect x="352.2" y="158.8" width="16.8" height="24.0" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="360.6" y="174.3" font-size="9" fill="#2b211c" text-anchor="middle">坐垫</text>
+<rect x="427.6" y="149.2" width="24.0" height="43.2" rx="4" fill="#f0dfc8" stroke="#a8897a" stroke-width="1.2"/>
+<text x="439.6" y="174.3" font-size="9" fill="#2b211c" text-anchor="middle">矮茶柜</text>
+<rect x="432.4" y="122.8" width="19.2" height="19.2" rx="4" fill="#c9d6c5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="442.0" y="135.9" font-size="8.5" fill="#2b211c" text-anchor="middle">盆景</text>
+<text x="175.6" y="293.2" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">厨房</text>
+<text x="175.6" y="308.2" font-size="10" fill="#7a6a5e" text-anchor="middle">灶台北墙居中 · 侧门在西墙南端</text>
+<text x="266.8" y="451.6" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">客厅</text>
+<text x="266.8" y="466.6" font-size="10" fill="#7a6a5e" text-anchor="middle">沙发面西朝花房 · 配茶几</text>
+<text x="398.8" y="475.6" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">餐厅</text>
+<text x="398.8" y="490.6" font-size="10" fill="#7a6a5e" text-anchor="middle">餐桌横放 · 西侧通行 0.98</text>
+<text x="310.0" y="468.4" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">玄关</text>
+<text x="310.0" y="483.4" font-size="10" fill="#7a6a5e" text-anchor="middle">净空 1.8×1.2</text>
+<text x="168.4" y="427.6" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">小花园房</text>
+<text x="168.4" y="442.6" font-size="10" fill="#7a6a5e" text-anchor="middle">1/4 圆弧玻璃房</text>
+<text x="370.0" y="170.8" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle"></text>
+<text x="370.0" y="134.8" font-size="13" fill="#2b211c" text-anchor="middle">法式茶廊</text>
+<text x="370.0" y="218.8" font-size="9.5" fill="#8a5a6a" text-anchor="middle">单坡细格栅玻璃顶（B6）</text>
+<polyline points="310.0,502.0 310.0,454.0 283.6,439.6 266.8,439.6" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="292.6" y="452.8" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">进门→客厅</text>
+<polyline points="310.0,454.0 374.8,439.6 379.6,454.0" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="354.8" y="443.2" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">→餐厅</text>
+<polyline points="372.4,439.6 372.4,314.8 326.8,298.0" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="357.2" y="344.8" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">→电梯南门</text>
+<polyline points="226.0,442.0 226.0,406.0 206.8,362.8 178.0,334.0 178.0,295.6" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="203.0" y="362.1" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">花房→厨房</text>
+<polyline points="424.0,391.6 379.6,338.8 379.6,223.6 379.6,190.0 370.0,151.6 370.0,115.6" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="383.8" y="229.2" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">餐厅→茶室→北门</text>
+<line x1="110.8" y1="524.6" x2="456.4" y2="524.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="110.8" y1="520.6" x2="110.8" y2="528.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="456.4" y1="520.6" x2="456.4" y2="528.6" stroke="#7a6a5e" stroke-width="1"/>
+<text x="283.6" y="519.6" font-size="10" fill="#7a6a5e" text-anchor="middle">主楼宽 7.2</text>
+<line x1="479.0" y1="223.6" x2="479.0" y2="502.0" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="475.0" y1="223.6" x2="483.0" y2="223.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="475.0" y1="502.0" x2="483.0" y2="502.0" stroke="#7a6a5e" stroke-width="1"/>
+<text x="485.0" y="362.8" font-size="10" fill="#7a6a5e" text-anchor="start" dominant-baseline="middle">主楼深 5.8</text>
+<line x1="283.6" y1="114.2" x2="456.4" y2="114.2" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="283.6" y1="110.2" x2="283.6" y2="118.2" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="456.4" y1="110.2" x2="456.4" y2="118.2" stroke="#7a6a5e" stroke-width="1"/>
+<text x="370.0" y="109.2" font-size="10" fill="#7a6a5e" text-anchor="middle">茶室宽 3.6</text>
+<line x1="479.0" y1="115.6" x2="479.0" y2="223.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="475.0" y1="115.6" x2="483.0" y2="115.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="475.0" y1="223.6" x2="483.0" y2="223.6" stroke="#7a6a5e" stroke-width="1"/>
+<text x="485.0" y="169.6" font-size="10" fill="#7a6a5e" text-anchor="start" dominant-baseline="middle">茶室深 2.25</text></svg></div>
+<ul class="notes"><li>玄关：主大门(中 x=0.55)双开内开，每扇 0.525，铰链在两侧，门把在中缝；门扇扫过区 x 0.025~1.075 / z 2.375~2.90 全净空；沙发在客厅东侧 x 0.80~1.40（3 座，1.85H，面西），沙发南沿 z=1.45 距门扇尖端 z=2.375 实测 0.925（≥0.55，不顶撞）；玄关凳·鞋柜在主大门东侧南墙 x 1.45~1.85 / z 2.35~2.82（宽 0.40，卡在玄关净空东沿 1.45 与餐厅南窗 2.00 之间），原客厅南窗已删改实墙（v18）、不侵玄关净空；客厅南侧 z 1.50~2.82 为 1.32 宽通道，进门向西直通花房与客厅；进门向北经客厅东侧通道（x≈1.85，净 0.93H）直达鸟笼电梯南门（z=-1.35，x 0.55~1.25），不穿沙发/茶几。</li><li>厨房：灶台在北墙(x=-2.8)，油烟机/北墙吊柜严格收窄至 x -3.40~-2.70（仅罩灶台区，距西拱窗 w1f_n_kitchen1 窗洞西沿 -2.65 留 0.05H 净缝），x -2.65 以东仅留台面下柜、不设吊柜，消除与西拱窗 0.45H 重叠；咖啡机在北柜东段(x -2.2~-1.7，与北柜并列不重叠）；冰箱移至西墙北段(z -1.625~-1.025)，与侧门(z -0.95~-0.05)错开；侧门在西墙南端(z=-0.5)，铰链在南向东开；西墙厨房窗 w1f_w_kitchen 已删（v14，洞口 z -2.325~-1.575 封实），西墙 1F 只留法式侧门＋实墙，厨房采光靠侧门上半 58% 六格玻璃＋东侧敞开；冰箱擦窗冲突随窗删除而消除，冰箱按原位 z -1.625~-1.025 摆，不再南移微调；北墙原厨房→茶室门 d_tea_kitchen 已封，北墙西段保留厨房两扇大拱窗 w1f_n_kitchen1/2（x=-2.20/-0.95），茶室改由餐厅北门 d_tea_dining（x=+2.00）进，冰箱/橱柜均不在通道上。</li><li>客厅：井道北移后客厅同口径 7.87㎡ → 8.61㎡（腾出原井道 +0.74㎡）；壁炉胸墙北移至 z=-0.75 后 9.12㎡。沙发转 90° 面西朝花房（x 0.80~1.40 × z -0.40~+1.45，3 座 1.85H，北半段吃进原井道区），进主门与出电梯均不见沙发背；配茶几（x 0.00~0.45 / z 0.00~1.10，距沙发西沿 x=0.80 为 0.35 ≥0.30 伸腿距；软凳在花房南侧）；落地灯在花房北柱廊东侧（x -1.10~-0.80 / z 0.55~0.85，距花房入口带以北 0.65H）；壁炉在北墙（胸墙 x -1.05~-0.15，z=-0.75），电视在壁炉上方，与沙发呈 90°（法式侧炉布局，可配移动画架式落地电视）；壁炉西南角至花房东北角 0.90H、东南角至沙发西北角 0.95H、壁炉至茶几 0.42H，厨房→客厅宽口与电梯→客厅入口均畅通；与花房沙发（x -3.05~-1.75，花房弧线内）完全分开，两张沙发不重叠、不共用。西段半高墙在 z=0.50，与花房北玻璃对齐，无夹缝。</li><li>花房：1/4 圆弧西南外凸（圆心 (-1.2,0.5)，R=2.4，从 (-1.2,2.9) 到 (-3.6,0.5)）；软凳在 x -2.00~-1.50 / z 2.15~2.60（最大角距圆心 2.247 ≤2.25，不穿玻璃）；盆栽在 x -3.00~-2.55 / z 1.38~1.83（最大角距 2.238，不吃玻璃内壁 2.325）；小桌在 x -2.45~-1.85 / z 1.50~2.05（最大角距 1.991），三件互不重叠；1F/2F 底色为 1/4 圆扇形；屋顶图露台弧与白盒图花房均为西南象限；入口 x=-1.20、z 1.50~2.75 净宽 1.0 无遮挡；弧外沿 5 根白细圆柱（R=2.47，径 0.14H，沿玻璃分格），紧贴玻璃外沿、不压玻璃、不挡入口。</li><li>茶室（法式细格栅玻璃茶廊，风格 S0-2，v13 东移）：北墙门两侧 x +0.20~+1.20 与 +2.40~+3.40、西墙 z -4.95~-3.10 改 0.45H 护墙裙＋拱形细格栅落地玻璃，与西南花房南北呼应；北门 d_tea_north 为奶油白细格栅法式双开玻璃门（中心 x=+1.80，双开内开，每扇 0.50，内摆至 z=-4.575，距低茶桌北沿 -4.30 留 0.275）；东墙为整段实心奶油墙（v14：B 窗 w1f_tea_e 已删，洞口 z -4.35~-3.65 封实，小花箱一并撤下；收口补 1 组石膏线框浮雕＋暖光壁灯，阶段二实施）；矮茶柜贴东墙（x +3.00~+3.50，高 ≤0.85H，窗台限高已解除）；餐厅→茶室门 d_tea_dining（中心 x=+2.00，双开向茶室内开）；单坡细格栅玻璃顶（B6）南 y=3.25→北 y=3.00，不设 2F 后阳台。</li><li>门分主门/侧门：主门为正门（南墙 x=0.55，奶油玫瑰粉 #dfa4b4 双开，法式线脚门板＋上半拱形玻璃格栅＋黄铜门把）；厨房侧门为奶油白法式格栅门（v12 原地法式化：门洞 z=-0.50 不动，挪至 -1.50 已否决；外凸奶油门套＋石门槛，门扇上 58% 2×3 格栅玻璃／下 42% 立体线脚门板，北侧浅香槟金门把，门顶扁平奶油门楣＋暖光壁灯 y=2.50，不加拱形亮子）；其余为侧门（餐厅→茶室门 d_tea_dining、茶室北门 d_tea_north、卧室 A 门、露台玻璃门）。</li><li>门廊柱与西棚：主门廊两侧 (-0.05,3.75)/(1.15,3.75) 白细圆柱（径 0.14H）＋微拱挑檐（x -0.20~1.30 × z 2.90~3.85，顶 y=2.90）；西侧 1F 白木格栅平棚（x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85，外侧 3 根白方柱 x=-4.95（z -2.85/-1.25/+0.35，等跨 1.60），柱顶法式柔弧托架，纵梁西挑端包奶油白封檐板，柱脚配白迷你方柱础），罩住厨房侧门；玫瑰藤缠三柱（-2.85/-1.25/+0.35）＋顶西梁（深灰绿叶 #7d966b，v14：厨房窗已删，北柱不再留白）；西棚地面整体抬成 y=0.45 高架原木侧廊（x -5.05~-3.675 × z -2.95~+0.45，廊面四周 #f5efe6 圆角压顶石包框，原木 #dec5a5 内嵌），南北两端各 3 级台阶（南端 x -5.05~-4.12，净宽 0.93H；北端 x -5.05~-3.75，净宽 1.30H），两端台阶加奶油石三角颊板。</li><li>鸟笼电梯（巴黎奶油法式，风格 S0-1；v11 补 P0-2 井道北移）：2 人透明观光梯，井道 x 0.45~1.35 × z -2.60~-1.35（1.125㎡），轿厢内净 0.80×1.15H；奶油白 #f5efe6＋哑光香槟金 #c8ab7c 框，腰下 0.35H 菱格鸟笼栏栅，腰上全透玻璃（连续升降看得见小人，不算传送），顶 0.10H 曳引盒藏入奶油白微穹顶檐冠（2700K 暖黄顶灯），导轨隐入东/北角柱；北侧 z -2.825~-2.60 留 0.23H 奶油白导轨背板贴北墙（封实，不留空缝）；每层厅门顶加法式微拱门楣饰框；1F 南开（z=-1.35，x 0.55~1.25）、2F 南开（z=-1.35，x 0.55~1.25），法式菱格手风琴门净宽 0.70H（零外摆）；3F 东开（x=1.35，z -2.35~-1.60），层门净宽 0.75H；2F/3F 楼板新洞口 x 0.45~1.35 × z -2.60~-1.35，原井道洞口（z -0.98~+0.27）以 0.12H 实板回填；井道西壁与 3F 老虎窗玻璃脱缝 0.05H，不贴死窗。</li><li>正面 1F 左窗已删（v18）：客厅大拱窗 w1f_s_living（x=-0.70，0.74×1.60，sillY 1.02）删改回实心奶油墙，南墙 x -1.20~0.025 整段实墙；墙边南侧绿地点缀一盆小绿植（奶油白陶盆＋薄荷绿叶丛，x=-0.70，z=3.25）；南墙只留餐厅大拱窗 w1f_s_dining（x=2.35，1.00×1.60，sillY 1.02）与主大门；全屋独立窗洞 15→14 扇（13 拱＋1 圆）。</li><li>雨棚与窗帘（v18）：雨棚只留 3 处——东面两窗 w1f_e_a1/a2＋背面厨房西窗 w1f_n_kitchen1，抬高至前沿 2.65（高于拱顶 2.62，不切拱顶）；正面餐厅窗雨棚已删（避让 2F 阳台底板）；全屋主窗室内侧配轻薄纱帘（opacity 0.55），向两侧束起，中间最窄开口 72.6%（≥70%）。</li><li>东墙 1F 窗（v16）：恢复北窗 w1f_e_a1（z=-1.45，1.00×1.60，sillY 1.02，顶 2.62），与南窗 w1f_e_a2（z=+1.45，1.00×1.60，sillY 1.02，顶 2.62）组成对称法式大拱窗，上下垂直对齐 2F 东两窗，消除原东 1F 北段假窗浮雕；全屋 1F 统一大拱形窗、暖白 #FFFDF7 内凹窗框＋外凸窗台板。</li><li>座位池：客厅沙发 3（3 座，1.85H）+ 花房沙发 2 + 软凳 1（花房南侧）+ 茶室坐垫 2 = 8 座；客厅+花房联席池 6 座 ≥ 4 人，满足。靠墙家具已退到墙内皮（北柜/咖啡机/餐边柜北沿 z=-2.825，西柜/冰箱西沿 x=-3.525，矮茶柜东沿 x=+3.50，距东墙内皮 +3.525 留 0.025 不嵌墙）。</li></ul>
+</section>
+
+<section class="plan">
+<h2>二楼平面图 2F</h2>
+<p class="sub">y=3.00 · 主楼同 1F 外墙基准线 · 东北茶室单坡玻璃顶（B6）· 东北书房</p>
+<div class="svgwrap"><svg viewBox="0 0 471 500" width="100%" style="max-width:471px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker><marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d16a8a"/></marker></defs><g><line x1="43.6" y1="34" x2="43.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="58.0" y1="34" x2="58.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="72.4" y1="34" x2="72.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="86.8" y1="34" x2="86.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="101.2" y1="34" x2="101.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="115.6" y1="34" x2="115.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="130.0" y1="34" x2="130.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="144.4" y1="34" x2="144.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="158.8" y1="34" x2="158.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="173.2" y1="34" x2="173.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="187.6" y1="34" x2="187.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="202.0" y1="34" x2="202.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="216.4" y1="34" x2="216.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="230.8" y1="34" x2="230.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="245.2" y1="34" x2="245.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="259.6" y1="34" x2="259.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="274.0" y1="34" x2="274.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="288.4" y1="34" x2="288.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="302.8" y1="34" x2="302.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="317.2" y1="34" x2="317.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="331.6" y1="34" x2="331.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="346.0" y1="34" x2="346.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="360.4" y1="34" x2="360.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="374.8" y1="34" x2="374.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="389.2" y1="34" x2="389.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="403.6" y1="34" x2="403.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="418.0" y1="34" x2="418.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="432.4" y1="34" x2="432.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="43.6" x2="437.20000000000005" y2="43.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="58.0" x2="437.20000000000005" y2="58.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="72.4" x2="437.20000000000005" y2="72.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="86.8" x2="437.20000000000005" y2="86.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="101.2" x2="437.20000000000005" y2="101.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="115.6" x2="437.20000000000005" y2="115.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="130.0" x2="437.20000000000005" y2="130.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="144.4" x2="437.20000000000005" y2="144.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="158.8" x2="437.20000000000005" y2="158.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="173.2" x2="437.20000000000005" y2="173.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="187.6" x2="437.20000000000005" y2="187.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="202.0" x2="437.20000000000005" y2="202.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="216.4" x2="437.20000000000005" y2="216.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="230.8" x2="437.20000000000005" y2="230.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="245.2" x2="437.20000000000005" y2="245.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="259.6" x2="437.20000000000005" y2="259.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="274.0" x2="437.20000000000005" y2="274.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="288.4" x2="437.20000000000005" y2="288.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="302.8" x2="437.20000000000005" y2="302.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="317.2" x2="437.20000000000005" y2="317.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="331.6" x2="437.20000000000005" y2="331.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="346.0" x2="437.20000000000005" y2="346.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="360.4" x2="437.20000000000005" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="374.8" x2="437.20000000000005" y2="374.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="389.2" x2="437.20000000000005" y2="389.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="403.6" x2="437.20000000000005" y2="403.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="418.0" x2="437.20000000000005" y2="418.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="432.4" x2="437.20000000000005" y2="432.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="446.8" x2="437.20000000000005" y2="446.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="461.2" x2="437.20000000000005" y2="461.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="53.2" y1="34" x2="53.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="53.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-4</text><line x1="101.2" y1="34" x2="101.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="101.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-3</text><line x1="149.2" y1="34" x2="149.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="149.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-2</text><line x1="197.2" y1="34" x2="197.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="197.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-1</text><line x1="245.2" y1="34" x2="245.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="245.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+0</text><line x1="293.2" y1="34" x2="293.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="293.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+1</text><line x1="341.2" y1="34" x2="341.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="341.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+2</text><line x1="389.2" y1="34" x2="389.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="389.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+3</text><line x1="437.2" y1="34" x2="437.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="437.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+4</text><line x1="34" y1="62.8" x2="437.20000000000005" y2="62.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="65.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-5</text><line x1="34" y1="110.8" x2="437.20000000000005" y2="110.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="113.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-4</text><line x1="34" y1="158.8" x2="437.20000000000005" y2="158.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="161.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-3</text><line x1="34" y1="206.8" x2="437.20000000000005" y2="206.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="209.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-2</text><line x1="34" y1="254.8" x2="437.20000000000005" y2="254.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="257.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-1</text><line x1="34" y1="302.8" x2="437.20000000000005" y2="302.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="305.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+0</text><line x1="34" y1="350.8" x2="437.20000000000005" y2="350.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="353.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+1</text><line x1="34" y1="398.8" x2="437.20000000000005" y2="398.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="401.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+2</text><line x1="34" y1="446.8" x2="437.20000000000005" y2="446.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="449.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+3</text><g transform="translate(439.20000000000005,48)"><text font-size="13" font-weight="bold" fill="#2b211c" text-anchor="middle">北</text><text y="13" font-size="16" fill="#2b211c" text-anchor="middle">↑</text></g></g>
+<rect x="245.2" y="55.4" width="172.8" height="108.0" fill="#e8eef4" opacity="0.6" stroke="none"/>
+<polygon points="187.6,326.8 72.4,326.8 73.0,338.8 74.9,350.8 78.0,362.4 82.4,373.7 87.8,384.4 94.4,394.5 102.0,403.9 110.5,412.4 119.9,420.0 130.0,426.6 140.7,432.0 152.0,436.4 163.6,439.5 175.6,441.4 187.6,442.0" fill="#eef3f6" opacity="0.5" stroke="none"/>
+<line x1="72.4" y1="163.6" x2="115.6" y2="163.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="163.6" y1="163.6" x2="176.6" y2="163.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="222.6" y1="163.6" x2="339.8" y2="163.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="390.6" y1="163.6" x2="418.0" y2="163.6" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="187.6" y1="442.0" x2="192.4" y2="442.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="230.8" y1="442.0" x2="334.0" y2="442.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="382.0" y1="442.0" x2="418.0" y2="442.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="418.0" y1="163.6" x2="418.0" y2="209.2" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="418.0" y1="257.2" x2="418.0" y2="348.4" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="418.0" y1="396.4" x2="418.0" y2="442.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="72.4" y1="163.6" x2="72.4" y2="218.8" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="72.4" y1="266.8" x2="72.4" y2="326.8" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<polyline points="72.4,326.8 73.0,338.8 74.9,350.8 78.0,362.4 82.4,373.7 87.8,384.4 94.4,394.5 102.0,403.9 110.5,412.4 119.9,420.0 130.0,426.6 140.7,432.0 152.0,436.4 163.6,439.5 175.6,441.4 187.6,442.0" fill="none" stroke="#8a7a6a" stroke-width="2.4" stroke-linecap="square"/>
+<line x1="115.6" y1="163.6" x2="163.6" y2="163.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="115.6" y1="163.6" x2="163.6" y2="163.6" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="115.6" y1="160.7" x2="163.6" y2="160.7" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="115.6" y1="166.5" x2="163.6" y2="166.5" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="115.6" y1="168.4" x2="163.6" y2="168.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="139.60000000000002" y="179.6" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 工作室西·拱窗</text>
+<line x1="176.6" y1="163.6" x2="222.6" y2="163.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="176.6" y1="163.6" x2="222.6" y2="163.6" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="176.6" y1="160.7" x2="222.6" y2="160.7" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="176.6" y1="166.5" x2="222.6" y2="166.5" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="176.6" y1="168.4" x2="222.6" y2="168.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="199.60000000000002" y="179.6" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 工作室东·拱窗</text>
+<line x1="339.8" y1="163.6" x2="390.6" y2="163.6" stroke="#fff" stroke-width="9.2"/>
+<line x1="339.8" y1="163.6" x2="390.6" y2="163.6" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="339.8" y1="160.7" x2="390.6" y2="160.7" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="339.8" y1="166.5" x2="390.6" y2="166.5" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="339.8" y1="168.4" x2="390.6" y2="168.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="365.20000000000005" y="179.6" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 书房·拱窗＋花箱</text>
+<text x="271.6" y="434.8" font-size="8.5" fill="#c65d7b" text-anchor="middle">外墙装饰：奶油白花边圆形甜品招牌（缩小约 25%）＋门廊小串灯</text>
+<line x1="334.0" y1="442.0" x2="382.0" y2="442.0" stroke="#fff" stroke-width="9.2"/>
+<line x1="334.0" y1="442.0" x2="334.0" y2="418.0" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 334.0 418.0 A 24.0 24.0 0 0 1 358.0 442.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="382.0" y1="442.0" x2="382.0" y2="418.0" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 382.0 418.0 A 24.0 24.0 0 0 0 358.0 442.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="358.0" y="432.0" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">侧门·卧室A拱顶法式门</text>
+<circle cx="358.0" cy="442.0" r="4.5" fill="#c65d7b" stroke="#fff" stroke-width="1"/>
+<text x="358.0" y="430.6" font-size="9.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">门把</text>
+<line x1="192.4" y1="442.0" x2="230.8" y2="442.0" stroke="#fff" stroke-width="9.2"/>
+<line x1="192.4" y1="442.0" x2="230.8" y2="442.0" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="192.4" y1="439.1" x2="230.8" y2="439.1" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="192.4" y1="444.9" x2="230.8" y2="444.9" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="192.4" y1="437.2" x2="230.8" y2="437.2" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="211.60000000000002" y="432.0" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 大厅·拱窗＋花箱</text>
+<line x1="418.0" y1="209.2" x2="418.0" y2="257.2" stroke="#fff" stroke-width="9.2"/>
+<line x1="418.0" y1="209.2" x2="418.0" y2="257.2" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="415.1" y1="209.2" x2="415.1" y2="257.2" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="420.9" y1="209.2" x2="420.9" y2="257.2" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="413.2" y1="209.2" x2="413.2" y2="257.2" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="404.0" y="237.2" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B·拱窗＋花箱</text>
+<line x1="418.0" y1="348.4" x2="418.0" y2="396.4" stroke="#fff" stroke-width="9.2"/>
+<line x1="418.0" y1="348.4" x2="418.0" y2="396.4" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="415.1" y1="348.4" x2="415.1" y2="396.4" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="420.9" y1="348.4" x2="420.9" y2="396.4" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="413.2" y1="348.4" x2="413.2" y2="396.4" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="404.0" y="376.4" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B·拱窗</text>
+<line x1="72.4" y1="218.8" x2="72.4" y2="266.8" stroke="#fff" stroke-width="9.2"/>
+<line x1="72.4" y1="218.8" x2="72.4" y2="266.8" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="69.5" y1="218.8" x2="69.5" y2="266.8" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="75.3" y1="218.8" x2="75.3" y2="266.8" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="77.2" y1="218.8" x2="77.2" y2="266.8" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="88.4" y="246.79999999999998" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 工作室主窗·拱窗</text>
+<line x1="310.0" y1="288.4" x2="418.0" y2="288.4" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="310.0" y1="288.4" x2="310.0" y2="391.6" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="310.0" y1="434.8" x2="310.0" y2="442.0" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="310.0" y1="391.6" x2="310.0" y2="434.8" stroke="#fff" stroke-width="9.2"/>
+<line x1="314.8" y1="348.4" x2="314.8" y2="391.6" stroke="#c65d7b" stroke-width="2.5"/>
+<text x="296.0" y="417.2" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">侧门·卧室A门（推拉）</text>
+<line x1="72.4" y1="322.0" x2="187.6" y2="322.0" stroke="#3a2e28" stroke-width="7.2" stroke-linecap="square"/>
+<line x1="187.6" y1="322.0" x2="187.6" y2="343.6" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="187.6" y1="420.4" x2="187.6" y2="442.0" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="187.6" y1="343.6" x2="187.6" y2="420.4" stroke="#fff" stroke-width="9.2"/>
+<line x1="187.6" y1="343.6" x2="226.0" y2="343.6" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 226.0 343.6 A 38.4 38.4 0 0 1 187.6 382.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<line x1="187.6" y1="420.4" x2="226.0" y2="420.4" stroke="#c65d7b" stroke-width="2.5"/>
+<path d="M 226.0 420.4 A 38.4 38.4 0 0 0 187.6 382.0" fill="none" stroke="#c65d7b" stroke-width="1.2" stroke-dasharray="3,2"/>
+<text x="201.60000000000002" y="386.0" font-size="10.5" fill="#c65d7b" font-weight="bold" text-anchor="middle">侧门·露台玻璃门</text>
+<rect x="266.8" y="167.2" width="43.2" height="10.8" rx="4" fill="#f5efe6" stroke="#a8897a" stroke-width="1.2"/>
+<text x="288.4" y="176.1" font-size="9" fill="#2b211c" text-anchor="middle"></text>
+<rect x="266.8" y="178.0" width="43.2" height="60.0" fill="#f7f1e6" stroke="#c8ab7c" stroke-width="2.5"/>
+<rect x="269.2" y="180.4" width="38.4" height="55.2" fill="#fdf9f0" stroke="#c8ab7c" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="271.6" y1="238.0" x2="305.2" y2="238.0" stroke="white" stroke-width="4"/>
+<text x="288.4" y="208.0" font-size="10" fill="#2b211c" text-anchor="middle">鸟笼电梯</text>
+<text x="288.4" y="251.0" font-size="9.5" fill="#8a5a6a" text-anchor="middle">2F 南开手风琴门</text>
+<rect x="115.6" y="221.2" width="76.8" height="33.6" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="154.0" y="241.5" font-size="10" fill="#2b211c" text-anchor="middle">工作长桌</text>
+<rect x="121.6" y="198.4" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="132.4" y="212.7" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="164.8" y="198.4" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="175.6" y="212.7" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="121.6" y="256.0" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="132.4" y="270.3" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="164.8" y="256.0" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="175.6" y="270.3" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="76.0" y="202.0" width="28.8" height="57.6" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="90.4" y="234.3" font-size="9" fill="#2b211c" text-anchor="middle">书架·背板</text>
+<rect x="101.2" y="310.0" width="48.0" height="12.0" rx="4" fill="#eef2f5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="125.2" y="319.5" font-size="9.5" fill="#2b211c" text-anchor="middle">白板</text>
+<rect x="311.0" y="168.4" width="24.0" height="48.0" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="323.0" y="195.9" font-size="9" fill="#2b211c" text-anchor="middle">书架</text>
+<rect x="376.0" y="241.6" width="26.4" height="26.4" rx="4" fill="#e8b4c4" stroke="#a8897a" stroke-width="1.2"/>
+<text x="389.2" y="258.3" font-size="9" fill="#2b211c" text-anchor="middle">阅读椅</text>
+<rect x="397.6" y="222.4" width="16.8" height="16.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="406.0" y="234.3" font-size="8.5" fill="#2b211c" text-anchor="middle">边几·灯</text>
+<rect x="284.8" y="326.8" width="21.6" height="48.0" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="295.6" y="354.3" font-size="9" fill="#2b211c" text-anchor="middle">钢琴</text>
+<rect x="264.4" y="339.8" width="14.4" height="22.1" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="271.6" y="354.3" font-size="8.5" fill="#2b211c" text-anchor="middle">琴凳</text>
+<rect x="341.2" y="289.6" width="72.0" height="40.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="377.2" y="313.5" font-size="10.5" fill="#2b211c" text-anchor="middle"></text>
+<rect x="395.0" y="292.5" width="15.4" height="35.0" rx="3" fill="#fff" stroke="#a8897a" stroke-width="1"/>
+<text x="389.2" y="313.5" font-size="10.5" fill="#2b211c" text-anchor="middle">床A1</text>
+<rect x="341.2" y="346.0" width="72.0" height="40.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="377.2" y="369.9" font-size="10.5" fill="#2b211c" text-anchor="middle"></text>
+<rect x="395.0" y="348.9" width="15.4" height="35.0" rx="3" fill="#fff" stroke="#a8897a" stroke-width="1"/>
+<text x="389.2" y="369.9" font-size="10.5" fill="#2b211c" text-anchor="middle">床A2</text>
+<rect x="390.2" y="331.6" width="24.0" height="13.4" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="402.2" y="341.8" font-size="8.5" fill="#2b211c" text-anchor="middle">床头柜</text>
+<rect x="390.2" y="402.4" width="24.0" height="16.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="402.2" y="414.3" font-size="8.5" fill="#2b211c" text-anchor="middle">床头柜</text>
+<polyline points="396.4,442.0 396.2,446.0 395.6,450.0 394.5,453.9 393.1,457.6 391.3,461.2 389.1,464.6 386.5,467.7 383.7,470.5 380.6,473.1 377.2,475.3 373.6,477.1 369.9,478.5 366.0,479.6 362.0,480.2 358.0,480.4 354.0,480.2 350.0,479.6 346.1,478.5 342.4,477.1 338.8,475.3 335.4,473.1 332.3,470.5 329.5,467.7 326.9,464.6 324.7,461.2 322.9,457.6 321.5,453.9 320.4,450.0 319.8,446.0 319.6,442.0" fill="none" stroke="#8a7a6a" stroke-width="2.4" stroke-linecap="square"/>
+<rect x="347.2" y="452.8" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="358.0" y="467.1" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<text x="358.0" y="490.0" font-size="9" fill="#7a6a5e" text-anchor="middle">东南小阳台·悬挑无柱</text>
+<rect x="144.4" y="367.6" width="28.8" height="28.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="158.8" y="385.5" font-size="9.5" fill="#2b211c" text-anchor="middle">圆桌</text>
+<rect x="114.4" y="371.2" width="21.6" height="21.6" rx="4" fill="#f2d7e0" stroke="#a8897a" stroke-width="1.2"/>
+<text x="125.2" y="385.5" font-size="9" fill="#2b211c" text-anchor="middle">碎花椅</text>
+<rect x="148.0" y="397.6" width="21.6" height="21.6" rx="4" fill="#f2d7e0" stroke="#a8897a" stroke-width="1.2"/>
+<text x="158.8" y="411.9" font-size="9" fill="#2b211c" text-anchor="middle">碎花椅</text>
+<rect x="94.0" y="341.2" width="19.2" height="19.2" rx="4" fill="#c9d6c5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="103.6" y="354.3" font-size="8.5" fill="#2b211c" text-anchor="middle">花盆</text>
+<text x="137.2" y="266.8" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">工作室</text>
+<text x="137.2" y="281.8" font-size="10" fill="#7a6a5e" text-anchor="middle">长桌 4 座 · 白板不挡窗</text>
+<text x="367.6" y="266.8" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">书房</text>
+<text x="367.6" y="281.8" font-size="10" fill="#7a6a5e" text-anchor="middle">原 2F 东北浴室改 · Life_Fun</text>
+<text x="367.6" y="353.2" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">卧室 A</text>
+<text x="367.6" y="368.2" font-size="10" fill="#7a6a5e" text-anchor="middle">两床头朝东 · 门南端</text>
+<text x="139.6" y="382.0" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">露台</text>
+<text x="139.6" y="397.0" font-size="10" fill="#7a6a5e" text-anchor="middle">1/4 圆弧 · 方竖栏 0.72H</text>
+<text x="245.2" y="358.0" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">中庭</text>
+<text x="245.2" y="373.0" font-size="10" fill="#7a6a5e" text-anchor="middle">电梯井南侧</text>
+<text x="221.2" y="427.6" font-size="8.5" fill="#2e7fa8" text-anchor="middle">过道上方·法式花房采光顶</text>
+<text x="331.6" y="89.2" font-size="12" fill="#2b211c" text-anchor="middle">下方 1F 茶室单坡玻璃顶（B6）</text>
+<text x="331.6" y="142.0" font-size="9.5" fill="#8a5a6a" text-anchor="middle">南 y=3.25→北 y=3.00 · 不上人 · 无 2F 后阳台</text>
+<text x="170.8" y="185.2" font-size="9" fill="#7a6a5e" text-anchor="middle">v18：2F 北三窗改小拱窗，花箱只留书房窗</text>
+<polyline points="288.4,238.0 228.4,254.8 228.4,374.8 187.6,382.0" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="233.2" y="306.4" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">中庭→露台</text>
+<polyline points="288.4,238.0 245.2,278.8 245.2,374.8" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="259.6" y="291.2" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">出梯→中庭</text>
+<polyline points="245.2,374.8 288.4,394.0 310.0,413.2 350.8,413.2" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<line x1="72.4" y1="464.6" x2="418.0" y2="464.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="72.4" y1="460.6" x2="72.4" y2="468.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="418.0" y1="460.6" x2="418.0" y2="468.6" stroke="#7a6a5e" stroke-width="1"/>
+<text x="245.2" y="459.6" font-size="10" fill="#7a6a5e" text-anchor="middle">主楼宽 7.2 (同 1F)</text>
+<line x1="245.2" y1="54.2" x2="418.0" y2="54.2" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="245.2" y1="50.2" x2="245.2" y2="58.2" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="418.0" y1="50.2" x2="418.0" y2="58.2" stroke="#7a6a5e" stroke-width="1"/>
+<text x="331.6" y="49.2" font-size="10" fill="#7a6a5e" text-anchor="middle">茶室玻璃顶宽 3.6 (同茶室)</text>
+<line x1="440.6" y1="55.6" x2="440.6" y2="163.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="436.6" y1="55.6" x2="444.6" y2="55.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="436.6" y1="163.6" x2="444.6" y2="163.6" stroke="#7a6a5e" stroke-width="1"/>
+<text x="446.6" y="109.6" font-size="10" fill="#7a6a5e" text-anchor="start" dominant-baseline="middle">茶室玻璃顶深 2.25</text></svg></div>
+<ul class="notes"><li>茶室单坡玻璃顶（B6，v13）：下方 1F 茶室 x 0.00~+3.60 × z -5.15~-2.90，单坡细格栅玻璃顶南 y=3.25→北 y=3.00（不上人）；2F 后阳台与三面白栏杆已拆，后阳台门与户外家具一并删除；2F 北墙三窗（v18 唯一口径）：w2f_n_tea x=-2.20（B 小拱窗，1.00×1.22，sillY 3.65，顶 4.87）、w2f_n_studio x=-0.95（B 小拱窗，0.96×1.22，sillY 3.65，顶 4.87）、w2f_n_study x=+2.50（B 小拱窗，1.06×1.22，sillY 3.65，顶 4.87，配花箱）；沿 2F 楼板外皮加一圈 0.06H 微凸奶油白水平腰线（y=3.00，v12 拉出墙皮：中心 x=±3.695，精确外凸 0.05，解除埋墙 bug），衔接基座与屋檐；另补 3F 东檐底线脚（0.08×0.08，y≈5.90~5.98）；2F 北腰线若外拉建议止于 x=0.00（x -3.725~0.00），不伸入玻璃顶下。</li><li>卧室 A：两床头朝东墙（x=3.6），床 1.50×0.85（x 2.00~3.50，z 0.15/1.325），不穿东墙；床头柜在两床之间（z=0.74，缩深至 z 0.60~0.88、x 3.02~3.52，不压床 A2、不嵌东墙）与南侧（z=2.25，x 3.02~3.52），不挡门、不撞床；西墙在 x=1.35，紧贴电梯井东边，床尾到西墙内皮净通道 0.60；门在南端 z 1.85~2.75，为奶油白法式线脚隐轨移门（奶油白轨道罩＋暗嵌黄铜拉手，沿西墙向北推拉，全开门扇贴墙 x 1.35~1.45 / z 0.95~1.85，零扫过区，不撞法式门左扇、不撞电梯井、不撞床 A2）；南墙法式门(x=2.35)双开内开（小阳台仅 0.80 深，门扇外开会撞阳台椅），通悬挑小阳台（半圆，x 1.55~3.15，与法式门同心对齐），托架底 ≥2.75，高于 1F 餐厅南窗顶 2.62，不压窗顶；无立柱穿盆栽；床 A2 床头板顶高 ≤0.60（绝对 y≤3.60），避让 3.65 的东窗窗台；南墙法式门 v15 补奶油白门套＋法式细格栅（2×4 格），不再是毛坯方洞。</li><li>工作室：长桌在 x -2.70~-1.10 / z -1.70~-1.00（不压西书架，北椅距北墙 0.72），工作室南沿为全高实心外墙 z=0.40（x -3.60~-1.20，与西墙南端/屋顶边对齐），室内外以墙分隔；白板贴南外墙内皮 z 0.15~0.40（不悬空、不挡窗），书架带背板退到西墙内皮；南外墙外立面（x -3.60~-1.20，z=0.40）做奶油白法式石膏线框浮雕＋一对暖光复古壁灯＋爬藤粉蔷薇，消化大白墙，不另开窗；书房为阅读角（书架贴井道东壁 x 1.37~1.87 × z -2.80~-1.80＋靠窗阅读椅＋边几台灯，无书桌，入口恢复 1.05H/净 1.00H），仍打 Life_Fun 标签；书房书架不堵北窗；西墙高书架（z -2.10~-0.90）挡 v15 合一主窗 0.85（窗 z -1.75~-0.75），两窗间墙垛已随合一消失，阶段三只剩改窗下通长矮柜（高 ≤0.60，顶 y≤3.60）一途，不改窗洞。</li><li>鸟笼电梯：2F 南开（z=-1.35，x 0.55~1.25），井道 x 0.45~1.35 × z -2.60~-1.35 与 1F/3F 同轴；2F 楼板洞口同尺寸，原井道洞口（z -0.98~+0.27）以 0.12H 实板回填；井道四面封闭玻璃＋奶油白/香槟金菱格栅细框手风琴层门（零外摆，净宽 0.70H），无需井口护栏；北侧 0.23H 导轨背板贴北墙；井道西壁与 3F 老虎窗玻璃脱缝 0.05H；书房入口恢复 1.05H（净 1.00H ≥ 0.90H 红线）。</li><li>钢琴：2F 中庭东墙立式小钢琴 x 0.825~1.275 × z 0.50~1.50（面东，背贴卧室 A 西隔断，留 0.025H 缝），琴凳 x 0.40~0.70 × z 0.77~1.23；出梯南门到钢琴北沿净距 1.85H，琴凳西沿距露台门全开尖端 0.80H；弹琴先复用 Sit+Typing（后期补专属弹琴动画）。</li><li>南墙窗与立面装饰（v18）：正面 2F 正中窗 w2f_s_center 仍为实心外墙（v17 删），门廊拱顶正上方居中装饰奶油白花边圆形甜品招牌（v18 缩小约 25%，0.75 倍），门廊拱顶边缘点缀柔和暖黄小串灯；2F 南墙只保留左侧大厅拱窗 w2f_s_hall（x=-0.70，0.80×1.22，sillY 3.65，顶 4.87，配奶油白木质花箱）与右侧卧室 A 拱顶法式双开门（x=2.35，1.00×1.87，顶 4.87 齐平）。</li><li>东西墙窗（v18＋v19）：2F 全屋方窗改圆拱窗。东墙两窗中心 z=±1.45、顶 4.87 齐平，均为小拱窗（1.00×1.22，sillY 3.65）：南窗 w2f_e_a2（v19 改回与北窗对称，取消朱丽叶阳台），北窗 w2f_e_a1（1.00×1.22，sillY 3.65）＋奶油白木质花箱（薄荷绿枝叶＋粉白小花）；北墙三窗改小拱窗（x=-2.20/-0.95/+2.50，1.00/0.96/1.06×1.22，sillY 3.65，顶 4.87），其中书房窗 w2f_n_study（x=+2.50）配花箱，其余两窗只留薄窗台；西墙工作室主窗 w2f_w_studio 收窄至 1.00×1.22（秀气比例，sillY 3.65，顶 4.87），只留薄窗台；花箱全屋只留 3 处（正面大厅窗、东面北窗、背面书房窗），其余 2F 窗下托架全删；阶段三西墙高书架改窗下矮柜（高 ≤0.60，顶 y≤3.60）。</li><li>露台与电梯间：两道白色拱形柱廊内侧装透明玻璃双开门（每扇 0.80，东开至 x=-0.40，距电梯井 0.85），工作室与露台以全高外墙（z=0.40）分隔，室内外有明确隔断；露台花盆离栏杆 0.328 ≥0.3，南椅最远角距栏杆 0.306，不贴栏杆；露台两椅为碎花布艺椅（v6，位置与数量不动）。</li></ul>
+</section>
+
+<section class="plan">
+<h2>三楼阁楼平面图 3F</h2>
+<p class="sub">y=5.55 · 阁楼楼板仅东块 x 0.15~3.6 / z -2.9~2.9 · 膝墙高 0.7 · 主屋顶下</p>
+<div class="svgwrap"><svg viewBox="0 0 289 394" width="100%" style="max-width:289px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker><marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d16a8a"/></marker></defs><g><line x1="34.0" y1="34" x2="34.0" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="48.4" y1="34" x2="48.4" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="62.8" y1="34" x2="62.8" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="77.2" y1="34" x2="77.2" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="91.6" y1="34" x2="91.6" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="106.0" y1="34" x2="106.0" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="120.4" y1="34" x2="120.4" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="134.8" y1="34" x2="134.8" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="149.2" y1="34" x2="149.2" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="163.6" y1="34" x2="163.6" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="178.0" y1="34" x2="178.0" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="192.4" y1="34" x2="192.4" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="206.8" y1="34" x2="206.8" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="221.2" y1="34" x2="221.2" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="235.6" y1="34" x2="235.6" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="250.0" y1="34" x2="250.0" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="38.8" x2="254.79999999999995" y2="38.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="53.2" x2="254.79999999999995" y2="53.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="67.6" x2="254.79999999999995" y2="67.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="82.0" x2="254.79999999999995" y2="82.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="96.4" x2="254.79999999999995" y2="96.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="110.8" x2="254.79999999999995" y2="110.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="125.2" x2="254.79999999999995" y2="125.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="139.6" x2="254.79999999999995" y2="139.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="154.0" x2="254.79999999999995" y2="154.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="168.4" x2="254.79999999999995" y2="168.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="182.8" x2="254.79999999999995" y2="182.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="197.2" x2="254.79999999999995" y2="197.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="211.6" x2="254.79999999999995" y2="211.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="226.0" x2="254.79999999999995" y2="226.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="240.4" x2="254.79999999999995" y2="240.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="254.8" x2="254.79999999999995" y2="254.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="269.2" x2="254.79999999999995" y2="269.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="283.6" x2="254.79999999999995" y2="283.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="298.0" x2="254.79999999999995" y2="298.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="312.4" x2="254.79999999999995" y2="312.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="326.8" x2="254.79999999999995" y2="326.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="341.2" x2="254.79999999999995" y2="341.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="355.6" x2="254.79999999999995" y2="355.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="62.8" y1="34" x2="62.8" y2="360.4" stroke="#e8e0d8" stroke-width="1"/><text x="62.8" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+0</text><line x1="110.8" y1="34" x2="110.8" y2="360.4" stroke="#e8e0d8" stroke-width="1"/><text x="110.8" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+1</text><line x1="158.8" y1="34" x2="158.8" y2="360.4" stroke="#e8e0d8" stroke-width="1"/><text x="158.8" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+2</text><line x1="206.8" y1="34" x2="206.8" y2="360.4" stroke="#e8e0d8" stroke-width="1"/><text x="206.8" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+3</text><line x1="254.8" y1="34" x2="254.8" y2="360.4" stroke="#e8e0d8" stroke-width="1"/><text x="254.8" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+4</text><line x1="34" y1="53.2" x2="254.79999999999995" y2="53.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="56.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-3</text><line x1="34" y1="101.2" x2="254.79999999999995" y2="101.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="104.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-2</text><line x1="34" y1="149.2" x2="254.79999999999995" y2="149.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="152.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-1</text><line x1="34" y1="197.2" x2="254.79999999999995" y2="197.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="200.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+0</text><line x1="34" y1="245.2" x2="254.79999999999995" y2="245.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="248.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+1</text><line x1="34" y1="293.2" x2="254.79999999999995" y2="293.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="296.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+2</text><line x1="34" y1="341.2" x2="254.79999999999995" y2="341.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="344.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+3</text><g transform="translate(256.79999999999995,48)"><text font-size="13" font-weight="bold" fill="#2b211c" text-anchor="middle">北</text><text y="13" font-size="16" fill="#2b211c" text-anchor="middle">↑</text></g></g>
+<rect x="70.0" y="58.0" width="165.6" height="278.4" fill="none" stroke="#3a2e28" stroke-width="2" stroke-dasharray="8,4"/>
+<text x="152.8" y="46.0" font-size="10" fill="#7a6a5e" text-anchor="middle">阁楼楼板范围 x 0.15~3.6 × z -2.9~2.9（东块）</text>
+<line x1="70.0" y1="58.0" x2="235.6" y2="58.0" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="70.0" y1="336.4" x2="235.6" y2="336.4" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="70.0" y1="58.0" x2="70.0" y2="336.4" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<line x1="235.6" y1="58.0" x2="235.6" y2="336.4" stroke="#6b5a4e" stroke-width="4.8" stroke-linecap="square"/>
+<circle cx="152.8" cy="336.4" r="21.6" fill="#dff0f8" stroke="#2e7fa8" stroke-width="2.5"/>
+<circle cx="152.8" cy="336.4" r="11.9" fill="none" stroke="#2e7fa8" stroke-width="1"/>
+<text x="152.8" y="371.0" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">C 圆窗</text>
+<line x1="133.6" y1="58.0" x2="172.0" y2="58.0" stroke="#fff" stroke-width="9.2"/>
+<line x1="133.6" y1="58.0" x2="172.0" y2="58.0" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="133.6" y1="55.1" x2="172.0" y2="55.1" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="133.6" y1="60.9" x2="172.0" y2="60.9" stroke="#2e7fa8" stroke-width="1"/>
+<line x1="133.6" y1="62.8" x2="172.0" y2="62.8" stroke="#2e7fa8" stroke-width="3.5"/>
+<text x="152.8" y="74.0" font-size="10" fill="#2e7fa8" font-weight="bold" text-anchor="middle">B 北山墙</text>
+<rect x="82.0" y="70.0" width="55.2" height="64.8" rx="4" fill="#dff0f8" stroke="#a8897a" stroke-width="1.2"/>
+<text x="109.6" y="105.9" font-size="9" fill="#2b211c" text-anchor="middle">法式人字顶老虎窗</text>
+<rect x="84.4" y="61.6" width="43.2" height="10.8" rx="4" fill="#f5efe6" stroke="#a8897a" stroke-width="1.2"/>
+<text x="106.0" y="70.5" font-size="9" fill="#2b211c" text-anchor="middle"></text>
+<rect x="84.4" y="72.4" width="43.2" height="60.0" fill="#f7f1e6" stroke="#c8ab7c" stroke-width="2.5"/>
+<rect x="86.8" y="74.8" width="38.4" height="55.2" fill="#fdf9f0" stroke="#c8ab7c" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="127.6" y1="84.4" x2="127.6" y2="120.4" stroke="white" stroke-width="4"/>
+<text x="106.0" y="102.4" font-size="10" fill="#2b211c" text-anchor="middle">鸟笼电梯</text>
+<text x="106.0" y="145.4" font-size="9.5" fill="#8a5a6a" text-anchor="middle">3F 东开 (x=1.35)</text>
+<rect x="159.8" y="228.4" width="72.0" height="40.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="195.8" y="252.3" font-size="10.5" fill="#2b211c" text-anchor="middle"></text>
+<rect x="213.5" y="231.3" width="15.4" height="35.0" rx="3" fill="#fff" stroke="#a8897a" stroke-width="1"/>
+<text x="207.8" y="252.3" font-size="10.5" fill="#2b211c" text-anchor="middle">床B1</text>
+<rect x="159.8" y="286.0" width="72.0" height="40.8" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="195.8" y="309.9" font-size="10.5" fill="#2b211c" text-anchor="middle"></text>
+<rect x="213.5" y="288.9" width="15.4" height="35.0" rx="3" fill="#fff" stroke="#a8897a" stroke-width="1"/>
+<text x="207.8" y="309.9" font-size="10.5" fill="#2b211c" text-anchor="middle">床B2</text>
+<rect x="207.8" y="205.6" width="24.0" height="16.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="219.8" y="217.5" font-size="8.5" fill="#2b211c" text-anchor="middle">床头柜</text>
+<rect x="207.8" y="269.2" width="24.0" height="16.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="219.8" y="281.1" font-size="8.5" fill="#2b211c" text-anchor="middle">床头柜</text>
+<rect x="173.2" y="86.8" width="48.0" height="28.8" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="197.2" y="104.7" font-size="10" fill="#2b211c" text-anchor="middle">书桌</text>
+<rect x="186.4" y="124.0" width="21.6" height="21.6" rx="4" fill="#f2d5de" stroke="#a8897a" stroke-width="1.2"/>
+<text x="197.2" y="138.3" font-size="9" fill="#2b211c" text-anchor="middle">椅</text>
+<rect x="82.0" y="288.4" width="62.4" height="43.2" rx="4" fill="#f2e3d5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="113.2" y="313.5" font-size="10" fill="#2b211c" text-anchor="middle">地毯</text>
+<rect x="73.6" y="271.6" width="16.8" height="16.8" rx="4" fill="#c9d6c5" stroke="#a8897a" stroke-width="1.2"/>
+<text x="82.0" y="283.5" font-size="8" fill="#2b211c" text-anchor="middle">矮盆栽</text>
+<rect x="74.8" y="168.4" width="24.0" height="33.6" rx="4" fill="#d9c7a7" stroke="#a8897a" stroke-width="1.2"/>
+<text x="86.8" y="188.7" font-size="9.5" fill="#2b211c" text-anchor="middle">矮柜</text>
+<text x="154.0" y="214.0" font-size="14" font-weight="bold" fill="#2b211c" text-anchor="middle">阁楼卧室 B</text>
+<text x="154.0" y="229.0" font-size="10" fill="#7a6a5e" text-anchor="middle">两床在南半部 · 北半部书桌+矮柜</text>
+<text x="154.0" y="329.2" font-size="9.5" fill="#8a5a6a" text-anchor="middle">南半部为主卧区，北半部为书桌/收纳区</text>
+<line x1="70.0" y1="359.0" x2="235.6" y2="359.0" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="70.0" y1="355.0" x2="70.0" y2="363.0" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="235.6" y1="355.0" x2="235.6" y2="363.0" stroke="#7a6a5e" stroke-width="1"/>
+<text x="152.8" y="354.0" font-size="10" fill="#7a6a5e" text-anchor="middle">阁楼宽 3.45</text>
+<line x1="258.2" y1="58.0" x2="258.2" y2="336.4" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="254.2" y1="58.0" x2="262.2" y2="58.0" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="254.2" y1="336.4" x2="262.2" y2="336.4" stroke="#7a6a5e" stroke-width="1"/>
+<text x="264.2" y="197.2" font-size="10" fill="#7a6a5e" text-anchor="start" dominant-baseline="middle">阁楼深 5.8</text></svg></div>
+<ul class="notes"><li>阁楼：楼板仅东块（x 0.15~3.6），西翼为低坡屋顶无阁楼；两床头朝东墙（x=3.6），床 1.50×0.85（x 2.02~3.52，z 1.075/2.275），不穿西墙、不掉电梯井；床头柜在床北侧（z=0.35，x 3.02~3.52）与两床之间（z=1.675，x 3.02~3.52），对齐东端床头。</li><li>布局：两床在南半部（z 1.075/2.275），书桌在东北，矮柜迁至西膝墙下（x 0.25~0.75 × z -0.60~+0.10，高 ≤0.65H，不碰 0.70H 膝墙与 1.30H 屋坡）；绿植在西南角（x 0.225~0.575 / z 1.55~1.90，0.35×0.35 矮盆栽，高 ≤0.65H 不顶屋坡，离书桌 ≥0.20、不压地毯，北沿距电梯井南壁 2.90）；床头柜在 x 3.02~3.52，对齐东端床头。</li><li>鸟笼电梯：3F 东开（x=1.35，z -2.35~-1.60），井道 x 0.45~1.35 × z -2.60~-1.35 与 1F/2F 同轴；3F 楼板洞口同尺寸，原井道洞口（z -0.98~+0.27）以 0.12H 实板回填；井道四面封闭玻璃＋奶油白/香槟金菱格栅细框双开（或折叠）层门，无需护栏；北侧 0.23H 导轨背板贴北墙；井道上方即法式人字顶老虎窗（x 0.40~1.55、z -2.65~-1.30，中脊 y=7.65），轿厢顶 7.10H &lt; 檐口 7.20，不顶窗；井道西壁与老虎窗玻璃脱缝 0.05H（净缝锁死规则见第 4 条注释）；老虎窗人字坡面在井道南北沿高 7.23H，留 0.13H 顶隙。</li><li>窗：南山墙圆窗在主脊中轴 x=1.875（山墙最高点下方，居中）+ 西坡法式人字顶老虎窗 x 0.40~1.55 × z -2.65~-1.30（南北宽 1.35、东西深 1.15，人字顶檐口 y=7.20、中脊 y=7.65，西立面居中开并列双联小拱窗（2 扇 0.38×0.55H 白拱框，B 类变体）z -2.35~-1.55、窗台 y=6.60（窗高 0.55H，窗顶 y=7.15，距檐口 7.20 留 0.05H 过梁），人字顶两斜檐与脊补缩小版白圆珠边，侧壁 #f3ede6，投影到屋顶图西坡；东坡全瓦无窗；北沿 z=-2.65 距北墙中线退让 0.25H，不撞北山墙；西立面老虎窗北偏（南侧留 4.20H 素瓦西坡），为井道北移代价）+ 北山墙小拱窗；电梯轿厢顶 7.10H &lt; 檐口 7.20，不顶窗；主屋顶只有东西坡、没有南坡；全敞开模式下阁楼有窗。（v19 锁死：老虎窗侧壁（#f3ede6）与西窗框厚度只能向外长，或将老虎窗西／北／南外轮廓统一外扩 0.05H 至 x 0.35~1.55 × z -2.70~-1.25（北沿距北墙中线仍退让 0.20H、距内皮 0.125H），强制保证老虎窗内壁／窗框与电梯井玻璃在三面均有 ≥0.03H 真实净缝，严禁共面。）</li><li>床位：2F 卧室 A 两床 + 3F 阁楼两床 = 4 张床，四人 1:1 锁不变。</li></ul>
+</section>
+
+<section class="plan">
+<h2>屋顶平面图（俯视）</h2>
+<p class="sub">主脊南北向 x=1.875 · 西低坡脊东西向 z=-1.25 垂直交汇 · 全屋白色圆珠装饰边</p>
+<div class="svgwrap"><svg viewBox="0 0 471 500" width="100%" style="max-width:471px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker><marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d16a8a"/></marker></defs><g><line x1="43.6" y1="34" x2="43.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="58.0" y1="34" x2="58.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="72.4" y1="34" x2="72.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="86.8" y1="34" x2="86.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="101.2" y1="34" x2="101.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="115.6" y1="34" x2="115.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="130.0" y1="34" x2="130.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="144.4" y1="34" x2="144.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="158.8" y1="34" x2="158.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="173.2" y1="34" x2="173.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="187.6" y1="34" x2="187.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="202.0" y1="34" x2="202.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="216.4" y1="34" x2="216.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="230.8" y1="34" x2="230.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="245.2" y1="34" x2="245.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="259.6" y1="34" x2="259.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="274.0" y1="34" x2="274.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="288.4" y1="34" x2="288.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="302.8" y1="34" x2="302.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="317.2" y1="34" x2="317.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="331.6" y1="34" x2="331.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="346.0" y1="34" x2="346.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="360.4" y1="34" x2="360.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="374.8" y1="34" x2="374.8" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="389.2" y1="34" x2="389.2" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="403.6" y1="34" x2="403.6" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="418.0" y1="34" x2="418.0" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="432.4" y1="34" x2="432.4" y2="466.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="43.6" x2="437.20000000000005" y2="43.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="58.0" x2="437.20000000000005" y2="58.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="72.4" x2="437.20000000000005" y2="72.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="86.8" x2="437.20000000000005" y2="86.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="101.2" x2="437.20000000000005" y2="101.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="115.6" x2="437.20000000000005" y2="115.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="130.0" x2="437.20000000000005" y2="130.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="144.4" x2="437.20000000000005" y2="144.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="158.8" x2="437.20000000000005" y2="158.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="173.2" x2="437.20000000000005" y2="173.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="187.6" x2="437.20000000000005" y2="187.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="202.0" x2="437.20000000000005" y2="202.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="216.4" x2="437.20000000000005" y2="216.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="230.8" x2="437.20000000000005" y2="230.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="245.2" x2="437.20000000000005" y2="245.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="259.6" x2="437.20000000000005" y2="259.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="274.0" x2="437.20000000000005" y2="274.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="288.4" x2="437.20000000000005" y2="288.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="302.8" x2="437.20000000000005" y2="302.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="317.2" x2="437.20000000000005" y2="317.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="331.6" x2="437.20000000000005" y2="331.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="346.0" x2="437.20000000000005" y2="346.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="360.4" x2="437.20000000000005" y2="360.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="374.8" x2="437.20000000000005" y2="374.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="389.2" x2="437.20000000000005" y2="389.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="403.6" x2="437.20000000000005" y2="403.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="418.0" x2="437.20000000000005" y2="418.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="432.4" x2="437.20000000000005" y2="432.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="446.8" x2="437.20000000000005" y2="446.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="461.2" x2="437.20000000000005" y2="461.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="53.2" y1="34" x2="53.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="53.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-4</text><line x1="101.2" y1="34" x2="101.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="101.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-3</text><line x1="149.2" y1="34" x2="149.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="149.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-2</text><line x1="197.2" y1="34" x2="197.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="197.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-1</text><line x1="245.2" y1="34" x2="245.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="245.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+0</text><line x1="293.2" y1="34" x2="293.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="293.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+1</text><line x1="341.2" y1="34" x2="341.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="341.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+2</text><line x1="389.2" y1="34" x2="389.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="389.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+3</text><line x1="437.2" y1="34" x2="437.2" y2="466.0" stroke="#e8e0d8" stroke-width="1"/><text x="437.2" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+4</text><line x1="34" y1="62.8" x2="437.20000000000005" y2="62.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="65.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-5</text><line x1="34" y1="110.8" x2="437.20000000000005" y2="110.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="113.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-4</text><line x1="34" y1="158.8" x2="437.20000000000005" y2="158.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="161.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-3</text><line x1="34" y1="206.8" x2="437.20000000000005" y2="206.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="209.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-2</text><line x1="34" y1="254.8" x2="437.20000000000005" y2="254.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="257.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=-1</text><line x1="34" y1="302.8" x2="437.20000000000005" y2="302.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="305.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+0</text><line x1="34" y1="350.8" x2="437.20000000000005" y2="350.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="353.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+1</text><line x1="34" y1="398.8" x2="437.20000000000005" y2="398.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="401.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+2</text><line x1="34" y1="446.8" x2="437.20000000000005" y2="446.8" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="449.8" font-size="10" fill="#7a6a5e" text-anchor="end">z=+3</text><g transform="translate(439.20000000000005,48)"><text font-size="13" font-weight="bold" fill="#2b211c" text-anchor="middle">北</text><text y="13" font-size="16" fill="#2b211c" text-anchor="middle">↑</text></g></g>
+<rect x="248.8" y="163.6" width="86.4" height="278.4" fill="#8b6a5e" stroke="#c9a184" stroke-width="1.5"/>
+<rect x="335.2" y="163.6" width="82.8" height="278.4" fill="#7d5d52" stroke="#c9a184" stroke-width="1.5"/>
+<line x1="335.2" y1="163.6" x2="335.2" y2="442.0" stroke="#a8765e" stroke-width="4"/>
+<text x="288.4" y="374.8" font-size="11" fill="#8a5a44" text-anchor="middle">西坡</text>
+<text x="377.2" y="374.8" font-size="11" fill="#8a5a44" text-anchor="middle">东坡</text>
+<rect x="264.4" y="175.6" width="55.2" height="64.8" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>
+<text x="293.2" y="197.2" font-size="8.5" fill="#2e7fa8" text-anchor="middle">法式人字顶</text>
+<text x="293.2" y="218.8" font-size="8.5" fill="#2e7fa8" text-anchor="middle">老虎窗</text>
+<text x="335.2" y="151.6" font-size="10" fill="#2b211c" text-anchor="middle">主脊 x=1.875（南北向）· 脊高 y=7.98 · 檐口 y=6.25（膝墙中线 x=0.15；外皮 x=0.075 处 y=6.175）</text>
+<rect x="72.4" y="163.6" width="180.0" height="79.2" fill="#8b6a5e" stroke="#c9a184" stroke-width="1.5"/>
+<rect x="72.4" y="242.8" width="180.0" height="79.2" fill="#7d5d52" stroke="#c9a184" stroke-width="1.5"/>
+<line x1="72.4" y1="242.8" x2="252.4" y2="242.8" stroke="#a8765e" stroke-width="4"/>
+<text x="163.6" y="202.0" font-size="11" fill="#8a5a44" text-anchor="middle">北坡</text>
+<text x="120.4" y="281.2" font-size="11" fill="#8a5a44" text-anchor="middle">南坡</text>
+<text x="163.6" y="151.6" font-size="10" fill="#2b211c" text-anchor="middle">西低坡脊 z=-1.25（东西向）· 脊高 y=6.25</text>
+<rect x="168.4" y="245.2" width="76.8" height="72.0" fill="#cfe4ef" stroke="#f5efe6" stroke-width="2"/>
+<line x1="194.0" y1="245.2" x2="194.0" y2="317.2" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="219.6" y1="245.2" x2="219.6" y2="317.2" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="168.4" y1="281.2" x2="245.2" y2="281.2" stroke="#f5efe6" stroke-width="1.2"/>
+<text x="206.8" y="274.0" font-size="10" fill="#2e7fa8" text-anchor="middle">玻璃天窗</text>
+<text x="206.8" y="290.8" font-size="9" fill="#2e7fa8" text-anchor="middle">与南坡齐平共面</text>
+<rect x="180.4" y="322.0" width="68.4" height="124.8" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="187.6" y1="322.0" x2="248.8" y2="322.0" stroke="#2e7fa8" stroke-width="3"/>
+<text x="216.4" y="382.0" font-size="9.5" fill="#2e7fa8" text-anchor="middle">法式花房采光顶</text>
+<text x="216.4" y="401.2" font-size="8" fill="#2e7fa8" text-anchor="middle">东 y=5.739→西 y=5.55</text>
+<text x="221.2" y="340.2" font-size="8" fill="#2e7fa8" text-anchor="middle">北沿三角形封头玻璃</text>
+<text x="221.2" y="353.7" font-size="8" fill="#2e7fa8" text-anchor="middle">y 5.55~5.739 密封至西低坡南檐</text>
+<rect x="245.2" y="55.6" width="172.8" height="108.0" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>
+<line x1="266.8" y1="55.6" x2="266.8" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="288.4" y1="55.6" x2="288.4" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="310.0" y1="55.6" x2="310.0" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="331.6" y1="55.6" x2="331.6" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="353.2" y1="55.6" x2="353.2" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="374.8" y1="55.6" x2="374.8" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="396.4" y1="55.6" x2="396.4" y2="163.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="245.2" y1="82.0" x2="418.0" y2="82.0" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="245.2" y1="109.6" x2="418.0" y2="109.6" stroke="#f5efe6" stroke-width="1.2"/>
+<line x1="245.2" y1="137.2" x2="418.0" y2="137.2" stroke="#f5efe6" stroke-width="1.2"/>
+<text x="331.6" y="110.8" font-size="11" fill="#2b211c" text-anchor="middle">茶室单坡玻璃顶 B6</text>
+<text x="331.6" y="127.6" font-size="9.5" fill="#7a6a5e" text-anchor="middle">南 y=3.25→北 y=3.00 · 细格栅</text>
+<path d="M 72.4 326.8 A 115.2 115.2 0 0 0 187.6 442.0" fill="none" stroke="#8a7a6a" stroke-width="2" stroke-dasharray="6,3"/>
+<text x="130.0" y="384.4" font-size="10" fill="#7a6a5e" text-anchor="middle">2F 露台（开敞无顶）</text>
+<line x1="248.8" y1="163.6" x2="248.8" y2="442.0" stroke="#a8765e" stroke-width="2.5"/>
+<text x="290.8" y="425.2" font-size="8" fill="#8a5a44" text-anchor="middle">西檐 x=0.075·禁外挑</text>
+<line x1="248.8" y1="464.6" x2="418.0" y2="464.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="248.8" y1="460.6" x2="248.8" y2="468.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="418.0" y1="460.6" x2="418.0" y2="468.6" stroke="#7a6a5e" stroke-width="1"/>
+<text x="333.4" y="459.6" font-size="10" fill="#7a6a5e" text-anchor="middle">主屋顶宽 3.53</text></svg></div>
+<ul class="notes"><li>屋顶统一：主楼与附楼同一套瓦片贴图与缩放，瓦色锁暖可可褐／柔雾玫瑰棕 #7d5d52~#8b6a5e；屋脊与檐口全屋统一为白色圆珠装饰边，不混搭细白线条。</li><li>屋脊方向不冲突，沿用 v0.3.6：主脊南北向（x=1.875，脊高 7.98，檐口 6.25）+ 西低坡脊东西向（z=-1.25，脊高 6.25，与主屋顶檐口 6.25 平齐交汇）垂直交汇。主屋顶西檐止于 x=0.075（3F 西膝墙外皮），檐口 y=6.175；z -2.90~+0.40 段严禁向西挑过 x=0.075（在 x=0.075 处用屋面泛水线紧贴西低坡与 3F 膝墙收口），仅 z +0.40~+2.90 段平齐止于 x=0.075、y=6.175，仍高于法式花房采光顶东沿 y=5.739 达 0.436H；挑到 x≤0.00 会插穿西低坡脊与天窗东北角 (0.00,-1.20,6.229)。</li><li>封顶防穿帮：2F 室内过道上方为法式花房采光顶（Orangerie Veranda Roof，风格 S0-3；保留既有坡度与防水几何）：奶油白细格栅玻璃分格（与 1F 花房网格同频，强制锁定，取消“可挂”），南沿 z=3.00 与西沿 x=-1.35 外包一圈奶油白法式檐口压条＋缩小版白圆珠花边挂落，包住玻璃切边；玻璃用微暖淡透色，东沿泛水压条刷奶油白 #f3ede6（禁银灰／深色金属）；x -1.20~0.075 西挑至 -1.35 × z 0.40~2.90 南挑至 3.00，东沿 y=5.739 → 西沿 y=5.55，坡 8.4°，室内净高西沿 2.55H、东沿 2.74H（西低东高）；北沿 z=0.40 加奶油白框三角形封头玻璃（x -1.20~0.075，y 5.55~5.739，垂直密封落到西低坡南檐 y=5.55，不压天窗）；西低坡不再直线前延（前延至 z=2.90 会削穿 2F 大厅南窗顶与露台门顶）；2F 露台本身开敞无顶，不盖坡；二楼天花板/隔墙/屋顶接缝补严；玻璃天窗在西翼南坡（x -1.60~0.00、z -1.20~0.30，中心 (-0.80, -0.45)，沿坡 1.60×1.60），玻璃面与南坡屋面齐平共面、上沿贴齐西翼屋脊下沿收口，框内加奶油白细法式六格窗棂（3 列 × 2 行，与花房、采光顶格栅同款线宽），外框 #f5efe6；西翼南坡瓦面按开口完整挖空（真挖空开口 x -1.58~-0.02 × z -1.18~+0.28，外框 x -1.60~0.00 × z -1.20~+0.30），玻璃面与瓦坡共面微抬 0.005，室内做奶油白闭环天窗井直落到 2F 天花板收边，不漏蓝天。采光顶坡面方程 y(x)=5.55+(x+1.20)×(0.20/1.35)（阶段二建模锁死），东沿顶靠 3F 西膝墙外皮 x=0.075 处 y=5.739，加泛水压条密封，不穿透进 3F。</li><li>茶室单坡玻璃顶（B6，v13）：x 0.00~+3.60 × z -5.15~-2.90，南 y=3.25→北 y=3.00，细格栅＋南北压条＋东西三角玻璃封头；不设 2F 后阳台与白栏杆；2F 北墙三窗（-2.20/-0.95/+2.50，B 小拱窗，1.00/0.96/1.06×1.22，sillY 3.65，顶 4.87）原地保留；玻璃顶距主屋顶最低东檐净差 2.71H，不再打架，全敞开/剖面视角下不遮挡厨房视线。</li><li>3F 西坡法式人字顶老虎窗（x 0.40~1.55 × z -2.65~-1.30，南北宽 1.35、东西深 1.15，人字顶檐口 y=7.20、中脊 y=7.65，西立面居中开并列双联小拱窗（2 扇 0.38×0.55H 白拱框，B 类变体）z -2.35~-1.55、窗台 y=6.60（窗高 0.55H，窗顶 y=7.15，距檐口 7.20 留 0.05H 过梁；高于 x=0.40 处主坡瓦面 y=6.501），人字顶两斜檐与脊补缩小版白圆珠边，侧壁 #f3ede6，投影在屋顶图西坡上，东坡全瓦无窗；鸟笼电梯井道 x 0.45~1.35 × z -2.60~-1.35，井道西壁与老虎窗玻璃脱缝 0.05H，轿厢顶 7.10H &lt; 檐口 7.20，同步投影到屋顶图西坡与白盒图。阶段二建模：老虎窗人字顶两片斜瓦按五边形裁剪（檐口 y=7.20 咬主坡于 x=1.097，中脊 y=7.65 咬主坡于 x=1.546），主屋顶西坡对应位置真挖五边形洞，严禁矩形斜板捅进 3F 天花板。（v19 锁死：老虎窗侧壁（#f3ede6）与西窗框厚度只能向外长，或将老虎窗西／北／南外轮廓统一外扩 0.05H 至 x 0.35~1.55 × z -2.70~-1.25（北沿距北墙中线仍退让 0.20H、距内皮 0.125H），强制保证老虎窗内壁／窗框与电梯井玻璃在三面均有 ≥0.03H 真实净缝，严禁共面。）</li><li>壁炉：装饰壁炉，无竖井。</li></ul>
+</section>
+
+<section class="plan">
+<h2>庭院平面图</h2>
+<p class="sub">围栏闭环 x -6.45~+5.35 / z -6.85~+7.15 · 木底板托盘 x -6.80~5.70 / z -7.20~7.50 · 全院平地 y=0.00（前院草坪＋喷泉水塘）· 整屋抬高 +0.45H 基座（1F y=0.45）· 院门与主大门同轴 x=0.55</p>
+<div class="svgwrap"><svg viewBox="0 0 558 638" width="100%" style="max-width:558px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a6d1f"/></marker><marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d16a8a"/></marker></defs><g><line x1="37.8" y1="34" x2="37.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="49.2" y1="34" x2="49.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="60.6" y1="34" x2="60.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="72.0" y1="34" x2="72.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="83.4" y1="34" x2="83.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="94.8" y1="34" x2="94.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="106.2" y1="34" x2="106.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="117.6" y1="34" x2="117.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="129.0" y1="34" x2="129.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="140.4" y1="34" x2="140.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="151.8" y1="34" x2="151.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="163.2" y1="34" x2="163.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="174.6" y1="34" x2="174.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="186.0" y1="34" x2="186.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="197.4" y1="34" x2="197.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="208.8" y1="34" x2="208.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="220.2" y1="34" x2="220.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="231.6" y1="34" x2="231.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="243.0" y1="34" x2="243.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="254.4" y1="34" x2="254.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="265.8" y1="34" x2="265.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="277.2" y1="34" x2="277.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="288.6" y1="34" x2="288.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="300.0" y1="34" x2="300.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="311.4" y1="34" x2="311.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="322.8" y1="34" x2="322.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="334.2" y1="34" x2="334.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="345.6" y1="34" x2="345.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="357.0" y1="34" x2="357.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="368.4" y1="34" x2="368.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="379.8" y1="34" x2="379.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="391.2" y1="34" x2="391.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="402.6" y1="34" x2="402.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="414.0" y1="34" x2="414.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="425.4" y1="34" x2="425.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="436.8" y1="34" x2="436.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="448.2" y1="34" x2="448.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="459.6" y1="34" x2="459.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="471.0" y1="34" x2="471.0" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="482.4" y1="34" x2="482.4" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="493.8" y1="34" x2="493.8" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="505.2" y1="34" x2="505.2" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="516.6" y1="34" x2="516.6" y2="604.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="41.6" x2="524.2" y2="41.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="53.0" x2="524.2" y2="53.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="64.4" x2="524.2" y2="64.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="75.8" x2="524.2" y2="75.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="87.2" x2="524.2" y2="87.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="98.6" x2="524.2" y2="98.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="110.0" x2="524.2" y2="110.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="121.4" x2="524.2" y2="121.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="132.8" x2="524.2" y2="132.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="144.2" x2="524.2" y2="144.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="155.6" x2="524.2" y2="155.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="167.0" x2="524.2" y2="167.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="178.4" x2="524.2" y2="178.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="189.8" x2="524.2" y2="189.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="201.2" x2="524.2" y2="201.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="212.6" x2="524.2" y2="212.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="224.0" x2="524.2" y2="224.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="235.4" x2="524.2" y2="235.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="246.8" x2="524.2" y2="246.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="258.2" x2="524.2" y2="258.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="269.6" x2="524.2" y2="269.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="281.0" x2="524.2" y2="281.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="292.4" x2="524.2" y2="292.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="303.8" x2="524.2" y2="303.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="315.2" x2="524.2" y2="315.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="326.6" x2="524.2" y2="326.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="338.0" x2="524.2" y2="338.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="349.4" x2="524.2" y2="349.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="360.8" x2="524.2" y2="360.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="372.2" x2="524.2" y2="372.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="383.6" x2="524.2" y2="383.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="395.0" x2="524.2" y2="395.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="406.4" x2="524.2" y2="406.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="417.8" x2="524.2" y2="417.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="429.2" x2="524.2" y2="429.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="440.6" x2="524.2" y2="440.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="452.0" x2="524.2" y2="452.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="463.4" x2="524.2" y2="463.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="474.8" x2="524.2" y2="474.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="486.2" x2="524.2" y2="486.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="497.6" x2="524.2" y2="497.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="509.0" x2="524.2" y2="509.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="520.4" x2="524.2" y2="520.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="531.8" x2="524.2" y2="531.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="543.2" x2="524.2" y2="543.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="554.6" x2="524.2" y2="554.6" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="566.0" x2="524.2" y2="566.0" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="577.4" x2="524.2" y2="577.4" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="588.8" x2="524.2" y2="588.8" stroke="#f3ede6" stroke-width="0.7"/><line x1="34" y1="600.2" x2="524.2" y2="600.2" stroke="#f3ede6" stroke-width="0.7"/><line x1="34.0" y1="34" x2="34.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="34.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-7</text><line x1="72.0" y1="34" x2="72.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="72.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-6</text><line x1="110.0" y1="34" x2="110.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="110.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-5</text><line x1="148.0" y1="34" x2="148.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="148.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-4</text><line x1="186.0" y1="34" x2="186.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="186.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-3</text><line x1="224.0" y1="34" x2="224.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="224.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-2</text><line x1="262.0" y1="34" x2="262.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="262.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=-1</text><line x1="300.0" y1="34" x2="300.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="300.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+0</text><line x1="338.0" y1="34" x2="338.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="338.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+1</text><line x1="376.0" y1="34" x2="376.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="376.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+2</text><line x1="414.0" y1="34" x2="414.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="414.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+3</text><line x1="452.0" y1="34" x2="452.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="452.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+4</text><line x1="490.0" y1="34" x2="490.0" y2="604.0" stroke="#e8e0d8" stroke-width="1"/><text x="490.0" y="26" font-size="10" fill="#7a6a5e" text-anchor="middle">x=+5</text><line x1="34" y1="49.2" x2="524.2" y2="49.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="52.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-7</text><line x1="34" y1="87.2" x2="524.2" y2="87.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="90.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-6</text><line x1="34" y1="125.2" x2="524.2" y2="125.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="128.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-5</text><line x1="34" y1="163.2" x2="524.2" y2="163.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="166.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-4</text><line x1="34" y1="201.2" x2="524.2" y2="201.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="204.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-3</text><line x1="34" y1="239.2" x2="524.2" y2="239.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="242.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-2</text><line x1="34" y1="277.2" x2="524.2" y2="277.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="280.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=-1</text><line x1="34" y1="315.2" x2="524.2" y2="315.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="318.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+0</text><line x1="34" y1="353.2" x2="524.2" y2="353.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="356.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+1</text><line x1="34" y1="391.2" x2="524.2" y2="391.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="394.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+2</text><line x1="34" y1="429.2" x2="524.2" y2="429.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="432.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+3</text><line x1="34" y1="467.2" x2="524.2" y2="467.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="470.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+4</text><line x1="34" y1="505.2" x2="524.2" y2="505.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="508.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+5</text><line x1="34" y1="543.2" x2="524.2" y2="543.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="546.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+6</text><line x1="34" y1="581.2" x2="524.2" y2="581.2" stroke="#e8e0d8" stroke-width="1"/><text x="28" y="584.2" font-size="10" fill="#7a6a5e" text-anchor="end">z=+7</text><g transform="translate(526.2,48)"><text font-size="13" font-weight="bold" fill="#2b211c" text-anchor="middle">北</text><text y="13" font-size="16" fill="#2b211c" text-anchor="middle">↑</text></g></g>
+<rect x="41.6" y="41.6" width="475.0" height="5.7" fill="#3d2718" opacity="0.95" stroke="none"/>
+<rect x="41.6" y="47.3" width="475.0" height="7.6" fill="#5a4028" opacity="0.95" stroke="none"/>
+<rect x="41.6" y="594.5" width="475.0" height="5.7" fill="#3d2718" opacity="0.95" stroke="none"/>
+<rect x="41.6" y="586.9" width="475.0" height="7.6" fill="#5a4028" opacity="0.95" stroke="none"/>
+<rect x="41.6" y="54.9" width="5.7" height="532.0" fill="#3d2718" opacity="0.95" stroke="none"/>
+<rect x="47.3" y="54.9" width="7.6" height="532.0" fill="#5a4028" opacity="0.95" stroke="none"/>
+<rect x="510.9" y="54.9" width="5.7" height="532.0" fill="#3d2718" opacity="0.95" stroke="none"/>
+<rect x="503.3" y="54.9" width="7.6" height="532.0" fill="#5a4028" opacity="0.95" stroke="none"/>
+<rect x="54.9" y="465.3" width="448.4" height="121.6" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<polygon points="396.9,472.9 406.4,482.4 396.9,491.9 387.4,482.4" fill="#efe6d6" stroke="#e0c8c0" stroke-width="0.8" opacity="0.9"/>
+<polygon points="484.3,472.9 493.8,482.4 484.3,491.9 474.8,482.4" fill="#efe6d6" stroke="#e0c8c0" stroke-width="0.8" opacity="0.9"/>
+<polygon points="396.9,556.5 406.4,566.0 396.9,575.5 387.4,566.0" fill="#efe6d6" stroke="#e0c8c0" stroke-width="0.8" opacity="0.9"/>
+<polygon points="484.3,556.5 493.8,566.0 484.3,575.5 474.8,566.0" fill="#efe6d6" stroke="#e0c8c0" stroke-width="0.8" opacity="0.9"/>
+<rect x="163.2" y="425.4" width="273.6" height="39.9" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<rect x="54.9" y="54.9" width="448.4" height="64.6" fill="#eef3e6" opacity="0.6" stroke="none"/>
+<rect x="54.9" y="119.5" width="108.3" height="347.7" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<rect x="163.2" y="334.2" width="91.2" height="91.2" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<rect x="438.7" y="119.5" width="64.6" height="347.7" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<rect x="161.3" y="119.5" width="138.7" height="85.5" fill="#eef3e6" opacity="0.45" stroke="none"/>
+<polygon points="294.3,113.8 442.5,113.8 442.5,199.3 157.5,199.3 157.5,431.1 254.4,433.8 228.6,430.4 204.6,420.4 184.0,404.6 168.2,384.0 158.2,360.0 154.8,334.2 157.5,334.2" fill="#dcd1c1" stroke="#b8a88e" stroke-width="1.5" opacity="0.9"/>
+<polygon points="163.2,205.0 436.8,205.0 436.8,425.4 254.4,425.4 230.8,422.3 208.8,413.2 189.9,398.7 175.4,379.8 166.3,357.8 163.2,334.2" fill="#f6e8d8" stroke="#3a2e28" stroke-width="2"/>
+<rect x="300.0" y="119.5" width="136.8" height="85.5" fill="#f6e8d8" stroke="#3a2e28" stroke-width="1.5"/>
+<polyline points="163.2,334.2 163.7,343.7 165.2,353.2 167.7,362.4 171.1,371.3 175.4,379.8 180.6,387.8 186.6,395.2 193.4,402.0 200.8,408.0 208.8,413.2 217.3,417.5 226.2,420.9 235.4,423.4 244.9,424.9 254.4,425.4" fill="none" stroke="#7fb3d5" stroke-width="2.3" stroke-linecap="square"/>
+<circle cx="160.5" cy="334.2" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="167.7" cy="370.1" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="188.0" cy="400.6" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="218.5" cy="420.9" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="254.4" cy="428.1" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="300.0" y="315.2" font-size="12" fill="#2b211c" text-anchor="middle">主楼</text>
+<text x="368.4" y="163.2" font-size="11" fill="#2b211c" text-anchor="middle">茶室</text>
+<text x="208.8" y="379.8" font-size="10" fill="#2b211c" text-anchor="middle">花房</text>
+<line x1="54.9" y1="54.9" x2="503.3" y2="54.9" stroke="#8a7a6a" stroke-width="1.9" stroke-linecap="square" stroke-dasharray="2,3"/>
+<line x1="54.9" y1="586.9" x2="298.1" y2="586.9" stroke="#8a7a6a" stroke-width="1.9" stroke-linecap="square" stroke-dasharray="2,3"/>
+<line x1="343.7" y1="586.9" x2="503.3" y2="586.9" stroke="#8a7a6a" stroke-width="1.9" stroke-linecap="square" stroke-dasharray="2,3"/>
+<line x1="54.9" y1="54.9" x2="54.9" y2="586.9" stroke="#8a7a6a" stroke-width="1.9" stroke-linecap="square" stroke-dasharray="2,3"/>
+<line x1="503.3" y1="54.9" x2="503.3" y2="586.9" stroke="#8a7a6a" stroke-width="1.9" stroke-linecap="square" stroke-dasharray="2,3"/>
+<rect x="50.9" y="50.9" width="8" height="8" fill="#3a2e28"/>
+<rect x="52.4" y="52.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<rect x="499.3" y="50.9" width="8" height="8" fill="#3a2e28"/>
+<rect x="500.8" y="52.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<rect x="50.9" y="582.9" width="8" height="8" fill="#3a2e28"/>
+<rect x="52.4" y="584.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<rect x="499.3" y="582.9" width="8" height="8" fill="#3a2e28"/>
+<rect x="500.8" y="584.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<text x="83.4" y="64.4" font-size="9" fill="#7a6a5e" text-anchor="middle">转角加粗方柱·方形阶梯柱帽</text>
+<rect x="294.1" y="582.9" width="8" height="8" fill="#c65d7b"/>
+<rect x="339.7" y="582.9" width="8" height="8" fill="#c65d7b"/>
+<rect x="295.6" y="584.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<rect x="341.2" y="584.4" width="5" height="5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1"/>
+<text x="320.9" y="600.2" font-size="10.5" fill="#c65d7b" text-anchor="middle">院门·双开栅栏门</text>
+<text x="320.9" y="571.7" font-size="9" fill="#7a6a5e" text-anchor="middle">门柱加高·阶梯柱帽＋复古门柱灯／右柱外挂粉信箱</text>
+<text x="320.9" y="556.5" font-size="9.5" fill="#3d7a4a" text-anchor="middle">院门与主大门同轴 x=0.55</text>
+<circle cx="172.7" cy="526.1" r="38.0" fill="#dcd1c1" stroke="#b8a88e" stroke-width="2.5"/>
+<circle cx="172.7" cy="526.1" r="32.3" fill="#9ec4d1" stroke="none" opacity="0.75"/>
+<circle cx="172.7" cy="526.1" r="9.5" fill="#f5efe6" stroke="#8a7a6a" stroke-width="1.5"/>
+<circle cx="172.7" cy="526.1" r="3" fill="#5a8ab0"/>
+<text x="172.7" y="579.3" font-size="9" fill="#3a6a8a" text-anchor="middle">喷泉水塘 Ø2.0H·法式双层石雕叠水喷泉·四面敞开</text>
+<rect x="290.5" y="486.6" width="60.8" height="100.3" fill="#efe6d6" stroke="#d5c9b8" stroke-width="1"/>
+<rect x="287.5" y="486.6" width="3.0" height="20.5" fill="#d5c9b8" stroke="#b8a88e" stroke-width="0.8"/>
+<rect x="287.5" y="526.1" width="3.0" height="60.8" fill="#d5c9b8" stroke="#b8a88e" stroke-width="0.8"/>
+<rect x="351.3" y="486.6" width="3.0" height="30.0" fill="#d5c9b8" stroke="#b8a88e" stroke-width="0.8"/>
+<rect x="351.3" y="535.6" width="3.0" height="51.3" fill="#d5c9b8" stroke="#b8a88e" stroke-width="0.8"/>
+<text x="320.9" y="539.4" font-size="8.5" fill="#7a6a5e" text-anchor="middle">入户主道·宽 1.6</text>
+<polyline points="125.8,354.0 126.1,362.1 126.9,370.1 128.3,377.9 130.3,385.7 132.9,393.4 136.1,400.9 139.8,408.3 144.1,415.6 148.9,422.8 154.4,429.9 160.4,436.8 167.0,443.6 174.1,450.4 181.8,457.0 190.1,463.4 199.0,469.8 208.4,476.1 218.4,482.2 229.0,488.2 240.2,494.1 251.9,499.9 264.2,505.6 277.1,511.2 290.5,516.6" fill="none" stroke="#d5c9b8" stroke-width="21.3" stroke-linecap="round"/>
+<polyline points="125.8,354.0 126.1,362.1 126.9,370.1 128.3,377.9 130.3,385.7 132.9,393.4 136.1,400.9 139.8,408.3 144.1,415.6 148.9,422.8 154.4,429.9 160.4,436.8 167.0,443.6 174.1,450.4 181.8,457.0 190.1,463.4 199.0,469.8 208.4,476.1 218.4,482.2 229.0,488.2 240.2,494.1 251.9,499.9 264.2,505.6 277.1,511.2 290.5,516.6" fill="none" stroke="#efe6d6" stroke-width="19.0" stroke-linecap="round"/>
+<text x="250.6" y="528.0" font-size="8.5" fill="#7a6a5e" text-anchor="middle">弧形步道</text>
+<rect x="383.6" y="493.8" width="87.4" height="64.6" rx="11.4" ry="11.4" fill="#efe6d6" stroke="#d5c9b8" stroke-width="1"/>
+<rect x="351.3" y="516.6" width="32.3" height="19.0" fill="#efe6d6" stroke="#d5c9b8" stroke-width="1"/>
+<text x="427.3" y="526.1" font-size="8.5" fill="#7a6a5e" text-anchor="middle">右侧活动平台</text>
+<rect x="292.4" y="425.4" width="57.0" height="36.1" fill="#fdf8f0" opacity="0.85" stroke="#d8c8b8" stroke-width="1" stroke-dasharray="4,2"/>
+<circle cx="298.1" cy="457.7" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<circle cx="343.7" cy="457.7" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="320.9" y="440.6" font-size="8.5" fill="#7a6a5e" text-anchor="middle">门廊圆柱＋微拱挑檐·顶 y=2.90</text>
+<rect x="290.5" y="428.2" width="60.8" height="37.0" fill="#f5efe6" stroke="#b8a88e" stroke-width="1.2"/>
+<line x1="296.2" y1="475.9" x2="345.6" y2="475.9" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="296.2" y1="486.6" x2="345.6" y2="486.6" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="296.2" y1="465.3" x2="296.2" y2="486.6" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="345.6" y1="465.3" x2="345.6" y2="486.6" stroke="#8a7a6a" stroke-width="1.5"/>
+<text x="320.9" y="495.7" font-size="8.5" fill="#7a6a5e" text-anchor="middle">主门平台·3 级台阶</text>
+<polyline points="149.5,334.2 149.8,342.4 150.8,350.6 152.4,358.7 154.7,366.6 157.5,374.3 161.0,381.8 165.0,389.0 169.6,395.8 174.6,402.3 180.2,408.4 186.3,414.0 192.8,419.0 199.6,423.6 206.8,427.6 214.3,431.1 222.0,433.9 229.9,436.2 238.0,437.8 246.2,438.8 254.4,439.1" fill="none" stroke="#d8c8b8" stroke-width="10.6" stroke-linecap="round" opacity="0.95"/>
+<circle cx="149.5" cy="334.2" r="2.7" fill="#e8a8b8" stroke="#8a7a6a" stroke-width="0.8"/>
+<circle cx="157.5" cy="374.3" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="0.8"/>
+<circle cx="180.2" cy="408.4" r="2.7" fill="#e8a8b8" stroke="#8a7a6a" stroke-width="0.8"/>
+<circle cx="214.3" cy="431.1" r="2.7" fill="#ffffff" stroke="#8a7a6a" stroke-width="0.8"/>
+<circle cx="254.4" cy="439.1" r="2.7" fill="#e8a8b8" stroke="#8a7a6a" stroke-width="0.8"/>
+<text x="134.7" y="387.4" font-size="8.5" fill="#b05a7a" text-anchor="middle">石砌弧形花池·粉蔷薇＋白雏菊</text>
+<rect x="108.1" y="203.1" width="52.2" height="129.2" fill="#dec5a5" stroke="#c9b896" stroke-width="1"/>
+<rect x="108.1" y="203.1" width="52.2" height="129.2" fill="none" stroke="#f5efe6" stroke-width="3"/>
+<line x1="108.1" y1="342.9" x2="143.4" y2="342.9" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="108.1" y1="353.6" x2="143.4" y2="353.6" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="108.1" y1="192.5" x2="157.5" y2="192.5" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="108.1" y1="181.8" x2="157.5" y2="181.8" stroke="#8a7a6a" stroke-width="1.5"/>
+<text x="135.8" y="222.1" font-size="8.5" fill="#7a6a5e" text-anchor="middle">高架原木侧廊·y=0.45</text>
+<rect x="105.4" y="205.0" width="54.9" height="125.4" fill="#fdfbf7" opacity="0.8" stroke="#c9b896" stroke-width="1.2" stroke-dasharray="5,3"/>
+<line x1="105.4" y1="206.9" x2="160.4" y2="206.9" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="212.6" x2="160.4" y2="212.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="218.3" x2="160.4" y2="218.3" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="224.0" x2="160.4" y2="224.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="229.7" x2="160.4" y2="229.7" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="235.4" x2="160.4" y2="235.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="241.1" x2="160.4" y2="241.1" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="246.8" x2="160.4" y2="246.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="252.5" x2="160.4" y2="252.5" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="258.2" x2="160.4" y2="258.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="263.9" x2="160.4" y2="263.9" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="269.6" x2="160.4" y2="269.6" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="275.3" x2="160.4" y2="275.3" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="281.0" x2="160.4" y2="281.0" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="286.7" x2="160.4" y2="286.7" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="292.4" x2="160.4" y2="292.4" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="298.1" x2="160.4" y2="298.1" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="303.8" x2="160.4" y2="303.8" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="309.5" x2="160.4" y2="309.5" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="315.2" x2="160.4" y2="315.2" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="320.9" x2="160.4" y2="320.9" stroke="#d8c8a8" stroke-width="1"/>
+<line x1="105.4" y1="326.6" x2="160.4" y2="326.6" stroke="#d8c8a8" stroke-width="1"/>
+<rect x="110.0" y="205.0" width="3.8" height="3.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="108.5" y1="203.5" x2="115.3" y2="210.3" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="110.0" y="265.8" width="3.8" height="3.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="108.5" y1="264.3" x2="115.3" y2="271.1" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="110.0" y="326.6" width="3.8" height="3.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="108.5" y1="325.1" x2="115.3" y2="331.9" stroke="#8a7a6a" stroke-width="1.2"/>
+<rect x="158.6" y="328.5" width="3.8" height="3.8" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="135.1" y="309.5" font-size="8.5" fill="#7a6a5e" text-anchor="middle">格栅平棚·顶 y=2.85·木条0.15H·梁挑0.12H</text>
+<rect x="343.7" y="89.7" width="49.4" height="27.0" fill="#f5efe6" stroke="#b8a88e" stroke-width="1.2"/>
+<line x1="343.7" y1="111.0" x2="393.1" y2="111.0" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="343.7" y1="100.3" x2="393.1" y2="100.3" stroke="#8a7a6a" stroke-width="1.5"/>
+<line x1="343.7" y1="89.7" x2="393.1" y2="89.7" stroke="#8a7a6a" stroke-width="1.5"/>
+<text x="368.4" y="85.3" font-size="8.5" fill="#7a6a5e" text-anchor="middle">茶室北门·3 级台阶</text>
+<circle cx="91.0" cy="391.2" r="28.5" fill="#f7e8e0" stroke="#b98a7a" stroke-width="1.5"/>
+<circle cx="91.0" cy="391.2" r="3.5" fill="#5a4a3a"/>
+<text x="91.0" y="355.1" font-size="8.5" fill="#8a5a4a" text-anchor="middle">奶白微粉大乔木·3.4~3.8H</text>
+<text x="91.0" y="343.7" font-size="8.5" fill="#8a5a4a" text-anchor="middle">枝下高≥2.20H·入土无圆盘</text>
+<circle cx="110.0" cy="94.8" r="17.1" fill="#b8d4a8" stroke="#5a8a4a" stroke-width="1.5"/>
+<circle cx="110.0" cy="94.8" r="3" fill="#5a4a3a"/>
+<text x="110.0" y="118.4" font-size="9" fill="#5a8a4a" text-anchor="middle">大树·入土无圆盘</text>
+<circle cx="491.9" cy="246.8" r="10.6" fill="#e8b4c8" stroke="#5a8a4a" stroke-width="1.5"/>
+<circle cx="491.9" cy="246.8" r="3" fill="#5a4a3a"/>
+<text x="491.9" y="270.4" font-size="9" fill="#5a8a4a" text-anchor="middle">瘦冠开花小乔木·入土无圆盘</text>
+<circle cx="79.6" cy="277.2" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="79.6" cy="201.2" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="491.9" cy="391.2" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="482.4" cy="94.8" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="144.2" cy="73.9" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="174.6" cy="81.5" r="10.6" fill="#c9d6a8" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="491.9" cy="178.4" r="8.4" fill="#d8e2c0" stroke="#7a9a5a" stroke-width="1.2"/>
+<circle cx="491.9" cy="326.6" r="8.4" fill="#d8e2c0" stroke="#7a9a5a" stroke-width="1.2"/>
+<text x="79.6" y="277.2" font-size="9" fill="#8a5a6a" text-anchor="middle"></text>
+<circle cx="73.9" cy="421.6" r="7.6" fill="#f2d7e0" stroke="#b98a7a" stroke-width="1"/>
+<circle cx="70.1" cy="442.5" r="7.6" fill="#f2d7e0" stroke="#b98a7a" stroke-width="1"/>
+<circle cx="79.6" cy="453.9" r="7.6" fill="#f2d7e0" stroke="#b98a7a" stroke-width="1"/>
+<text x="75.0" y="436.0" font-size="8" fill="#b05a7a" text-anchor="middle">树脚花境</text>
+<rect x="60.6" y="216.4" width="19.0" height="121.6" fill="#f2d7e0" stroke="#c9a8b8" stroke-width="1" opacity="0.85"/>
+<text x="70.1" y="246.8" font-size="8" fill="#b05a7a" text-anchor="middle">花带</text>
+<circle cx="480.5" cy="81.5" r="15.2" fill="#c8b8e0" stroke="#7a6a9a" stroke-width="1.2"/>
+<text x="480.5" y="104.3" font-size="8.5" fill="#6a5a8a" text-anchor="middle">蓝粉绣球</text>
+<rect x="170.8" y="187.9" width="117.8" height="11.4" fill="#f2d7e0" stroke="#c9a8b8" stroke-width="1" opacity="0.85"/>
+<text x="229.7" y="193.6" font-size="8" fill="#b05a7a" text-anchor="middle">墙脚花境</text>
+<circle cx="450.1" cy="419.7" r="4.6" fill="#e8a8b8" stroke="#5a8a4a" stroke-width="1.2"/>
+<text x="450.1" y="404.5" font-size="8.5" fill="#b05a7a" text-anchor="middle">爬藤粉蔷薇·花瀑</text>
+<rect x="201.2" y="67.2" width="60.8" height="17.1" fill="#fdfbf7" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="212.6" y1="67.2" x2="212.6" y2="84.4" stroke="#c9b896" stroke-width="1"/>
+<line x1="231.6" y1="67.2" x2="231.6" y2="84.4" stroke="#c9b896" stroke-width="1"/>
+<line x1="250.6" y1="67.2" x2="250.6" y2="84.4" stroke="#c9b896" stroke-width="1"/>
+<rect x="210.7" y="84.4" width="41.8" height="16.0" fill="#f6ead6" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="231.6" y="75.8" font-size="8.5" fill="#7a6a5e" text-anchor="middle">玫瑰花架</text>
+<text x="231.6" y="92.9" font-size="8" fill="#7a6a5e" text-anchor="middle">双人长椅</text>
+<circle cx="298.1" cy="586.9" r="2.5" fill="#ffd98a" stroke="#8a7a6a" stroke-width="0.8"/>
+<circle cx="343.7" cy="586.9" r="2.5" fill="#ffd98a" stroke="#8a7a6a" stroke-width="0.8"/>
+<rect x="341.4" y="590.3" width="4.6" height="3.0" fill="#e8a8b8" stroke="#8a7a6a" stroke-width="1"/>
+<polyline points="320.9,586.9 320.9,486.6 320.9,465.3 320.9,425.4" fill="none" stroke="#d16a8a" stroke-width="2" stroke-dasharray="7,4" marker-end="url(#arrP)"/>
+<text x="320.9" y="485.0" font-size="10" fill="#d16a8a" font-weight="bold" text-anchor="middle">入户主轴</text>
+<line x1="41.6" y1="605.9" x2="516.6" y2="605.9" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="41.6" y1="601.9" x2="41.6" y2="609.9" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="516.6" y1="601.9" x2="516.6" y2="609.9" stroke="#7a6a5e" stroke-width="1"/>
+<text x="279.1" y="600.9" font-size="10" fill="#7a6a5e" text-anchor="middle">场地宽 12.50</text>
+<line x1="528.0" y1="41.6" x2="528.0" y2="600.2" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="524.0" y1="41.6" x2="532.0" y2="41.6" stroke="#7a6a5e" stroke-width="1"/>
+<line x1="524.0" y1="600.2" x2="532.0" y2="600.2" stroke="#7a6a5e" stroke-width="1"/>
+<text x="534.0" y="320.9" font-size="10" fill="#7a6a5e" text-anchor="start" dominant-baseline="middle">场地深 14.70</text></svg></div>
+<ul class="notes"><li>围栏四面闭环：框式白竖栏杆（上下横梁＋细密白方竖条；四面平地高度统一 0.72H，仅四角柱与院门双柱加高；西围栏中南段 0.95H 实心密拼板已取消，改统一框式白竖栏杆），从深棕木底板托盘外沿略向内缩 0.35H；四角加粗白方柱＋方形阶梯柱帽；前院院门在南围栏 x=0.55，与主大门同轴，配加高门柱＋方形阶梯柱帽＋双开栅栏门；木底板托盘外沿为两级倒角核桃木框（外阶宽 0.15H、内阶宽 0.20H）。全院 y=0.00 平地，围栏四面统一坐落在 y=0.00；木底板托盘 x -6.80~5.70 × z -7.20~7.50（厚 0.30H，y -0.30~0.00），零镂空。</li><li>入户 3 处台阶（v10：整屋抬高 +0.45H，1F 完成面 y=0.45）：主大门前门廊平台 x -0.25~1.35 × z 2.975~3.95（y=0.45），南下 3 级至 z=4.51，台阶外宽 1.60H、两侧 0.15H 边坎、踏步净宽 1.30H、门廊柱间净宽 1.06H；厨房侧门走西侧高架原木侧廊（x -5.05~-3.675 × z -2.95~+0.45，y=0.45），南北两端各 3 级（南端 x -5.05~-4.12，净宽 0.93H；北端 x -5.05~-3.75，净宽 1.30H），两端台阶加奶油石三角颊板；茶室北门（中心 x=+1.80）双开内开（总宽 1.00，每扇 0.50，内摆至 z=-4.575），门外 3 级北下至 z=-5.935（门槛平段 z -5.225~-5.375、第 1 踏 z -5.375~-5.655、第 2 踏 z -5.655~-5.935，宽 1.30H），北侧留 0.915H 平地过道至围栏；花房为封闭玻璃弧，0 级、室内与客厅平通；喷泉水塘圆形 Ø2.0H（中心 (-3.35,5.55)，左草坪正中，池沿暖石灰岩圆角压顶 0.15H，中央微缩法式双层石雕叠水花盆喷泉，奶油白石灰岩，高 0.85~1.0H），四面敞开无墙无栏；弧形步道改走左草坪北边让开水池。</li><li>入户主轴：院门 (0.55,7.15) → 入户主道（宽 1.6，x -0.25~1.35，暖米白 #efe6d6）→ 主门南台阶脚 (0.55,4.51) → 上 3 级 → 主大门，全程 x=0.55 直线；游园环线（v18 硬质闭环，无汀步）：院门→主道北上→主门平台→弧形步道（自西侧廊南端台阶落脚处 (-4.585,1.02)，二次贝塞尔控制点 (-4.585,3.6)，汇入主道西缘 (-0.25,5.3)，宽 0.5）→西棚下高架原木侧廊（x -5.05~-3.675 × z -2.95~+0.45，浅暖原木地板 #dec5a5，行走主轴 x=-4.35，两端接点 (-4.35,1.30)/(-4.35,-3.80)）→茶室北门→沿北侧草坪向东→东草坪南下→右侧活动平台（x 2.2~4.5 × z 4.7~6.4，短通道 x 1.35~2.2 × z 5.3~5.8 接主道）→院门；主道两侧浅色路缘石（0.08 宽、顶 0.08）在弧形步道汇入处（西 z 5.05~5.55）与平台通道处（东 z 5.3~5.8）断开；前院草坪做底，硬地只剩主道＋弧形步道＋右侧平台。</li><li>绿化落地：西南主树 (-5.5,2.0) 奶白微粉开花大乔木（高 3.4~3.8H、枝下高≥2.20H、冠幅 r=0.75），树脚花境 (-5.80, 2.60~3.75) 粉白绣球＋鼠尾草；其余 2 棵大树在草坪内、直接入土（无悬浮深棕圆盘），东树瘦冠开花小乔木 (5.05,-1.80)，冠幅 r=0.28、东树通道 1.020H（基座东沿 x=3.75 至树冠西沿 x=4.77）；北侧留 0.915H 平地过道（茶室北门台阶北沿 z=-5.935 至北围栏 z=-6.85），北灌木移至 (-4.10,-6.35)；西北后院 x -3.65~0.00 / z -5.15~-2.90 铺草坪 8.21㎡，东北角蓝粉绣球丛 (4.75,-6.15) r=0.40H、西完整墙脚贴墙花境 x -3.40~-0.30 × z -3.35~-3.05（旧茶室东墙花境已删）；西南弧外三角 x -3.6~-1.2 / z 0.5~2.9 补草坪 1.24㎡，不露白；灌木全部不在铺装上（东南灌木在东草坪 (5.05,2.0)，西南灌木在西草坪 (-5.8,-1.0)，东围栏新增瘦身灌木 (5.05,-3.60)/(5.05,0.30) r=0.22H）；西围栏花带 x -6.30~-5.80 × z -2.60~+0.60（粉白月季/薰衣草）；花房前为贴弧石砌花池（R=2.62~2.90，高 0.25H，暖石灰岩，粉蔷薇＋白雏菊），不挡主轴；东南墙角爬藤粉蔷薇 (3.95,2.75) 爬上 2F 东南小阳台成花瀑；西北后院白木玫瑰花架 (-1.80,-6.30) 配双人长椅；旧东北灌木 (+3.30,-6.15) 镜像迁至 (-3.30,-6.15)，不挡北侧通道；院门柱顶复古门柱灯＋右柱外挂粉色小信箱。</li><li>外墙爬藤粉蔷薇（v6，v12 改缠西棚中柱 -1.25 与南柱 +0.35＋顶西梁；v14 延至北柱 -2.85，三柱＋顶西梁，深灰绿叶 #7d966b）：绕南门廊、西格栅棚、2F 露台栏杆攀爬（阶段二立面实施，平面不另占地；暖可可褐瓦 #7d5d52~#8b6a5e＋奶油白墙强对比、室内暖黄透光窗效同步进阶段二清单）。</li><li>门廊柱与西棚：主门廊两侧 (-0.05,3.75) 与 (1.15,3.75) 立一对白细圆柱（径 0.14H），承托奶油白微拱挑檐（x -0.20~1.30 × z 2.90~3.85，顶 y=2.90）；花房弧外沿 5 根白细圆柱（R=2.47，径 0.14H，沿玻璃分格）；2F 露台两椅为碎花布艺椅（位置与数量不动）；西侧 1F 白木格栅平棚过道（x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85，顶面横向白木条 22 根间距 0.15H、纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板、柱顶法式柔弧托架、柱脚白迷你方柱础、南端过渡柱（z 0.35~0.45）接花房弧柱，外侧 3 根 0.10×0.10 白方柱 x=-4.95（z -2.85/-1.25/+0.35，等跨 1.60），罩住厨房侧门、南接花房弧起点；西南主树奶白微粉大乔木（高 3.4~3.8H）。</li><li>占地比例：建筑基底 = 主楼 7.2×5.8=41.76㎡ − 西南内凹角 2.4×2.4=5.76㎡ + 花房 1/4 圆(R2.4)=4.52㎡ + 茶室 3.6×2.25=8.10㎡ = 48.62㎡；场地 12.50×14.70=183.75㎡（含外扩 0.35H 深棕木底板托盘），建筑覆盖率 26.5%；茶室+花房 12.62㎡ 占建筑足迹 26.0%，与主楼共存不超载。</li></ul>
+</section>
+
+<section class="plan">
+<h2>白盒体块图（等轴测）</h2>
+<p class="sub">体块关系：主楼 2.5 层（东块＋主坡屋顶）｜西翼 2 层（低坡屋顶）｜茶室单坡玻璃顶 B6（东北）｜花房玻璃＋2F 露台（西南）</p>
+<div class="svgwrap"><svg viewBox="0 0 640 460" width="100%" style="max-width:640px;height:auto;background:#fffdf9;border:1px solid #e0d5c8;border-radius:10px" xmlns="http://www.w3.org/2000/svg"><g transform="translate(320,310)"><polygon points="-18.2,-111.0 168.9,-3.0 80.5,48.0 -106.5,-60.0" fill="#dcd1c1" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,-60.0 80.5,48.0 80.5,61.5 -106.5,-46.5" fill="#c9b8a2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="168.9,-3.0 80.5,48.0 80.5,61.5 168.9,10.5" fill="#bfae96" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-44.2,-24.0 80.5,48.0 18.2,84.0 -106.5,12.0" fill="#dcd1c1" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,12.0 18.2,84.0 18.2,97.5 -106.5,25.5" fill="#c9b8a2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="80.5,48.0 18.2,84.0 18.2,97.5 80.5,61.5" fill="#bfae96" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="133.8,-90.8 227.3,-36.8 168.9,-3.0 75.3,-57.0" fill="#dcd1c1" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="75.3,-57.0 168.9,-3.0 168.9,10.5 75.3,-43.5" fill="#c9b8a2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="227.3,-36.8 168.9,-3.0 168.9,10.5 227.3,-23.3" fill="#bfae96" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-112.2,-63.3 -120.5,-57.8 -127.5,-51.8 -133.1,-45.3 -137.2,-38.4 -139.6,-31.3 -140.4,-24.0 -139.6,-16.7 -137.2,-9.6 -133.1,-2.7 -127.5,3.8 -120.5,9.8 -112.2,15.3 -44.2,-24.0" fill="#dcd1c1" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-112.2,-63.3 -120.5,-57.8 -127.5,-51.8 -133.1,-45.3 -137.2,-38.4 -139.6,-31.3 -140.4,-24.0 -139.6,-16.7 -137.2,-9.6 -133.1,-2.7 -127.5,3.8 -120.5,9.8 -112.2,15.3 -112.2,28.8 -120.5,23.3 -127.5,17.3 -133.1,10.8 -137.2,3.9 -139.6,-3.2 -140.4,-10.5 -139.6,-17.8 -137.2,-24.9 -133.1,-31.8 -127.5,-38.3 -120.5,-44.3 -112.2,-49.8" fill="#c9b8a2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="133.8,-167.2 227.3,-113.3 168.9,-79.5 75.3,-133.5" fill="#cfe4ef" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="75.3,-133.5 168.9,-79.5 168.9,-3.0 75.3,-57.0" fill="#dcebf2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="227.3,-113.3 168.9,-79.5 168.9,-3.0 227.3,-36.8" fill="#c2d8e4" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="75.3,-141.0 168.9,-87.0 227.3,-113.3 133.8,-167.2" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="1.5"/>
+<polygon points="75.3,-133.5 168.9,-79.5 168.9,-87.0 75.3,-141.0" fill="#dcebf2" stroke="#2e7fa8" stroke-width="1"/>
+<text x="150.7" y="-134.5" font-size="11" fill="#2b211c" text-anchor="middle">茶室·单坡玻璃顶 B6</text>
+<polygon points="-18.2,-187.5 79.2,-131.2 -9.1,-80.2 -106.5,-136.5" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,-136.5 -9.1,-80.2 -9.1,-3.8 -106.5,-60.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="79.2,-131.2 -9.1,-80.2 -9.1,-3.8 79.2,-54.8" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-44.2,-100.5 -9.1,-80.2 -71.4,-44.2 -106.5,-64.5" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,-64.5 -71.4,-44.2 -71.4,32.2 -106.5,12.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-9.1,-80.2 -71.4,-44.2 -71.4,32.2 -9.1,-3.8" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-18.2,-264.0 79.2,-207.8 -6.5,-158.2 -103.9,-214.5" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-103.9,-214.5 -6.5,-158.2 -6.5,-81.8 -103.9,-138.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="79.2,-207.8 -6.5,-158.2 -6.5,-81.8 79.2,-131.2" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="-12.3" y="-217.1" font-size="12" font-weight="bold" fill="#2b211c" text-anchor="middle">西翼·2层</text>
+<polygon points="79.2,-228.8 168.9,-177.0 18.2,-90.0 -71.4,-141.8" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-71.4,-141.8 18.2,-90.0 18.2,84.0 -71.4,32.2" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="168.9,-177.0 18.2,-90.0 18.2,84.0 168.9,-3.0" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="48.7" y="-165.4" font-size="12" font-weight="bold" fill="#2b211c" text-anchor="middle">主楼·2.5层</text>
+<polygon points="79.2,-228.8 124.1,-254.8 -26.6,-167.8 -71.4,-141.8" fill="#8b6a5e" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="124.1,-254.8 168.9,-177.0 18.2,-90.0 -26.6,-167.8" fill="#7d5d52" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-71.4,-141.8 -26.6,-167.8 18.2,-90.0" fill="#f6e8d8" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="124.1" y1="-254.8" x2="-26.6" y2="-167.8" stroke="#a8765e" stroke-width="3"/>
+<circle cx="-71.4" cy="-141.8" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-61.5" cy="-136.0" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-51.5" cy="-130.2" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-41.6" cy="-124.5" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-31.6" cy="-118.8" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-21.7" cy="-113.0" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-11.7" cy="-107.2" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="-1.7" cy="-101.5" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="8.2" cy="-95.8" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<circle cx="18.2" cy="-90.0" r="2.2" fill="#fff" stroke="#c9a184" stroke-width="0.8"/>
+<polygon points="79.2,-263.2 109.1,-246.0 74.0,-225.8 44.2,-243.0" fill="#cfe4ef" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="44.2,-243.0 74.0,-225.8 74.0,-183.8 44.2,-201.0" fill="#dcebf2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="109.1,-246.0 74.0,-225.8 74.0,-183.8 109.1,-204.0" fill="#c2d8e4" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="76.6" y="-248.5" font-size="12" font-weight="bold" fill="#2b211c" text-anchor="middle">法式人字顶老虎窗·窗台 6.60</text>
+<polygon points="-18.2,-264.0 -61.1,-260.2 36.4,-204.0 79.2,-207.8" fill="#8b6a5e" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-61.1,-260.2 -103.9,-214.5 -6.5,-158.2 36.4,-204.0" fill="#7d5d52" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-41.6,-177.9 -6.5,-157.7 -71.4,-120.2 -106.5,-140.4" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,-140.4 -71.4,-120.2 -71.4,-44.2 -106.5,-64.5" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-6.5,-157.7 -71.4,-120.2 -71.4,-44.2 -6.5,-81.8" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-45.5,-186.4 -8.4,-165.0 -76.0,-126.0 -113.0,-147.4" fill="#cfe4ef" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-113.0,-147.4 -76.0,-126.0 -76.0,-119.8 -113.0,-141.2" fill="#dcebf2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-8.4,-165.0 -76.0,-126.0 -76.0,-119.8 -8.4,-158.8" fill="#c2d8e4" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="-60.7" y="-160.2" font-size="12" font-weight="bold" fill="#2b211c" text-anchor="middle">法式花房采光顶</text>
+<polygon points="-41.6,-178.5 -8.4,-165.0 -8.4,-159.4" fill="#cfe4ef" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="6.5,0.8 0.4,3.4 -6.7,5.1 -14.3,5.7 -21.9,5.1 -29.0,3.4 -35.1,0.8 -39.7,-2.8 -42.7,-6.9 -43.7,-11.2 -42.7,-15.6 -39.7,-19.7 -35.1,-23.2 -14.3,-11.2" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="6.5,0.8 0.4,3.4 -6.7,5.1 -14.3,5.7 -21.9,5.1 -29.0,3.4 -35.1,0.8 -39.7,-2.8 -42.7,-6.9 -43.7,-11.2 -42.7,-15.6 -39.7,-19.7 -35.1,-23.2 -35.1,-20.8 -39.7,-17.3 -42.7,-13.2 -43.7,-8.8 -42.7,-4.5 -39.7,-0.4 -35.1,3.2 -29.0,5.8 -21.9,7.5 -14.3,8.1 -6.7,7.5 0.4,5.8 6.5,3.2" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<line x1="6.5" y1="-27.7" x2="0.4" y2="-25.1" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="0.4" y1="-25.1" x2="-6.7" y2="-23.4" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-6.7" y1="-23.4" x2="-14.3" y2="-22.8" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-14.3" y1="-22.8" x2="-21.9" y2="-23.4" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-21.9" y1="-23.4" x2="-29.0" y2="-25.1" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-29.0" y1="-25.1" x2="-35.1" y2="-27.7" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-35.1" y1="-27.7" x2="-39.7" y2="-31.3" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-39.7" y1="-31.3" x2="-42.7" y2="-35.4" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-42.7" y1="-35.4" x2="-43.7" y2="-39.8" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-43.7" y1="-39.8" x2="-42.7" y2="-44.1" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-42.7" y1="-44.1" x2="-39.7" y2="-48.2" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-39.7" y1="-48.2" x2="-35.1" y2="-51.8" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<text x="-35.1" y="-31.7" font-size="11" fill="#2b211c" text-anchor="middle">2F 东南小阳台</text>
+<polygon points="-106.5,-136.5 -114.1,-131.5 -120.5,-126.0 -125.6,-120.0 -129.3,-113.7 -131.6,-107.1 -132.3,-100.5 -131.6,-93.9 -129.3,-87.3 -125.6,-81.0 -120.5,-75.0 -114.1,-69.5 -106.5,-64.5 -44.2,-100.5" fill="#dcead9" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-106.5,-136.5 -114.1,-131.5 -120.5,-126.0 -125.6,-120.0 -129.3,-113.7 -131.6,-107.1 -132.3,-100.5 -131.6,-93.9 -129.3,-87.3 -125.6,-81.0 -120.5,-75.0 -114.1,-69.5 -106.5,-64.5 -106.5,12.0 -114.1,7.0 -120.5,1.5 -125.6,-4.5 -129.3,-10.8 -131.6,-17.4 -132.3,-24.0 -131.6,-30.6 -129.3,-37.2 -125.6,-43.5 -120.5,-49.5 -114.1,-55.0 -106.5,-60.0" fill="#cfe4ef" stroke="#8a7a6a" stroke-width="1.2"/>
+<text x="-111.7" y="-101.5" font-size="11" fill="#2b211c" text-anchor="middle">花房·玻璃</text>
+<line x1="-106.5" y1="-160.5" x2="-114.1" y2="-155.5" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-114.1" y1="-155.5" x2="-120.5" y2="-150.0" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-120.5" y1="-150.0" x2="-125.6" y2="-144.0" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-125.6" y1="-144.0" x2="-129.3" y2="-137.7" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-129.3" y1="-137.7" x2="-131.6" y2="-131.1" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-131.6" y1="-131.1" x2="-132.3" y2="-124.5" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-132.3" y1="-124.5" x2="-131.6" y2="-117.9" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-131.6" y1="-117.9" x2="-129.3" y2="-111.3" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-129.3" y1="-111.3" x2="-125.6" y2="-105.0" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-125.6" y1="-105.0" x2="-120.5" y2="-99.0" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-120.5" y1="-99.0" x2="-114.1" y2="-93.5" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<line x1="-114.1" y1="-93.5" x2="-106.5" y2="-88.5" stroke="#8a7a6a" stroke-width="1.5" stroke-dasharray="4,2"/>
+<text x="-111.7" y="-125.5" font-size="11" fill="#2b211c" text-anchor="middle">2F 露台</text>
+<polygon points="-98.7,-33.6 -95.1,-31.5 -98.7,-29.4 -102.4,-31.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-102.4,-31.5 -98.7,-29.4 -98.7,44.1 -102.4,42.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-95.1,-31.5 -98.7,-29.4 -98.7,44.1 -95.1,42.0" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-67.5,-15.6 -63.9,-13.5 -67.5,-11.4 -71.2,-13.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-71.2,-13.5 -67.5,-11.4 -67.5,62.1 -71.2,60.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-63.9,-13.5 -67.5,-11.4 -67.5,62.1 -63.9,60.0" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-80.5,-46.5 -41.6,-24.0 -66.3,-9.7 -105.2,-32.2" fill="#fdf8f0" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-105.2,-32.2 -66.3,-9.7 -66.3,-8.2 -105.2,-30.8" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-41.6,-24.0 -66.3,-9.7 -66.3,-8.2 -41.6,-22.5" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-108.3,-139.6 -104.7,-137.6 -108.3,-135.4 -112.0,-137.6" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-112.0,-137.6 -108.3,-135.4 -108.3,-58.9 -112.0,-61.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-104.7,-137.6 -108.3,-135.4 -108.3,-58.9 -104.7,-61.1" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-128.0,-122.7 -124.4,-120.6 -128.0,-118.5 -131.6,-120.6" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-131.6,-120.6 -128.0,-118.5 -128.0,-42.0 -131.6,-44.1" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-124.4,-120.6 -128.0,-118.5 -128.0,-42.0 -124.4,-44.1" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-134.9,-102.6 -131.3,-100.5 -134.9,-98.4 -138.6,-100.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-138.6,-100.5 -134.9,-98.4 -134.9,-21.9 -138.6,-24.0" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-131.3,-100.5 -134.9,-98.4 -134.9,-21.9 -131.3,-24.0" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-128.0,-82.5 -124.4,-80.4 -128.0,-78.3 -131.6,-80.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-131.6,-80.4 -128.0,-78.3 -128.0,-1.8 -131.6,-3.9" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-124.4,-80.4 -128.0,-78.3 -128.0,-1.8 -124.4,-3.9" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-108.3,-65.5 -104.7,-63.4 -108.3,-61.3 -112.0,-63.4" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-112.0,-63.4 -108.3,-61.3 -108.3,15.2 -112.0,13.1" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-104.7,-63.4 -108.3,-61.3 -108.3,15.2 -104.7,13.1" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-57.7,-205.8 -20.1,-184.1 -105.9,-134.6 -143.4,-156.3" fill="#fdfbf7" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-143.4,-156.3 -105.9,-134.6 -105.9,-133.1 -143.4,-154.8" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-20.1,-184.1 -105.9,-134.6 -105.9,-133.1 -20.1,-182.6" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-54.6,-204.0 -52.0,-202.5 -54.6,-201.0 -57.2,-202.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-57.2,-202.5 -54.6,-201.0 -54.6,-129.0 -57.2,-130.5" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-52.0,-202.5 -54.6,-201.0 -54.6,-129.0 -52.0,-130.5" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-96.1,-180.0 -93.5,-178.5 -96.1,-177.0 -98.7,-178.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-98.7,-178.5 -96.1,-177.0 -96.1,-105.0 -98.7,-106.5" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-93.5,-178.5 -96.1,-177.0 -96.1,-105.0 -93.5,-106.5" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-137.7,-156.0 -135.1,-154.5 -137.7,-153.0 -140.3,-154.5" fill="#ffffff" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-140.3,-154.5 -137.7,-153.0 -137.7,-81.0 -140.3,-82.5" fill="#f2e3d3" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-135.1,-154.5 -137.7,-153.0 -137.7,-81.0 -135.1,-82.5" fill="#e8d5c2" stroke="#8a7a6a" stroke-width="1.2"/>
+<polygon points="-10.4,-228.9 31.2,-204.9 -7.8,-163.2 -49.4,-187.2" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="1.5"/>
+<text x="124.1" y="-264.8" font-size="11" font-weight="bold" fill="#3d7a4a" text-anchor="middle">主脊 x=1.875 · 白圆珠边 · 无烟囱</text>
+<text x="-65.0" y="-2.5" font-size="10" fill="#b05a7a" text-anchor="middle">爬藤粉蔷薇（南立面）</text></g></svg></div>
+<ul class="notes">
+<li>主楼东块 2.5 层，屋脊南北向 x=1.875，脊高 7.98，檐口 y=6.25，膝墙 0.70（y 5.55~6.25）已补画；西翼 2 层，低坡脊东西向 z=-1.25，脊高 6.25，两脊垂直交汇；西翼 2F 只到 z=0.4，2F 露台开敞无顶。主屋顶西檐止于 x=0.075（3F 西膝墙外皮），檐口 y=6.175，严禁向西外挑（阶段二建模红线；挑到 x≤0.00 会插穿西低坡脊与天窗东北角）。整屋抬高 +0.45H：1F 完成面 y=0.45、2F y=3.00、3F y=5.55，基座贴建筑轮廓异形（裙边石色 #dcd1c1，顶沿压顶石 #f5efe6、底沿暖灰暗槽 #bdb1a0；全院石材统一暖石灰岩色系，禁冷灰水泥色），基座主体顶压到 y=0.33 承托 1F 楼板，基座底面 y=0.00（西南角按花房弧 R=2.62 切掉）；瓦色 #7d5d52~#8b6a5e。</li>
+<li>茶室单坡玻璃顶（B6）在东北面，南 y=3.25→北 y=3.00，不设 2F 后阳台与白栏杆；花房在西南，1/4 圆弧玻璃房，上方 2F 露台开敞；2F 东南小阳台（r=0.80 半圆，x 1.55~3.15，与法式门同心 x=2.35，板面 y=3.00）与 3F 西坡法式人字顶老虎窗（x 0.40~1.55 × z -2.65~-1.30，西立面并列双联小拱窗，人字顶两斜檐与脊补缩小版白圆珠边，侧壁 #f3ede6）已补画；门廊柱/挑檐、花房弧柱、西侧格栅平棚与西翼南坡天窗（x -1.60~0.00 × z -1.20~0.30，框内奶油白细法式六格窗棂，外框 #f5efe6）亦已补画；2F 室内过道法式花房采光顶东沿收至 x=0.075 / y=5.739；外墙爬藤粉蔷薇绕南门廊、西格栅棚、2F 露台栏杆（阶段二立面实施）。</li>
+<li>等轴测投影为标准西南/东南前视（北在后、南在前，花房在西南象限）；南檐口一串白圆珠为屋脊/檐口装饰示意（全屋统一白色圆珠装饰边）。</li>
+</ul>
+</section>
+
+<h2>阶段一验收清单（逐项核对）</h2>
+<table>
+<tr><th style="width:170px">验收项</th><th style="width:80px">结果</th><th>依据 / 坐标</th></tr>
+<tr><td>1. 主大门玄关缓冲</td><td class="ok">✓ 通过</td><td>门扇扫过区 x 0.025~1.075 / z 2.375~2.90（双开每扇 0.525）内无家具（撞上的：无）；玄关凳在主大门东侧南墙 x 1.45~1.85 / z 2.35~2.82，原客厅南窗已删改实墙（v18）、不侵玄关净空；沙发在客厅东侧 x 0.80~1.40（3 座，1.85H，面西），沙发南沿 z=1.45 距门扇尖端 z=2.375 实测 0.925</td></tr><tr><td>1b. 客厅沙发与花房沙发分开</td><td class="ok">✓ 通过</td><td>客厅沙发 x 0.80~1.40（3 座，1.85H，面西）与花房沙发 x -3.05~-1.75（花房弧线内）无重叠；两张沙发各计各的座位，不共用</td></tr><tr><td>2. 各房间通道顺畅</td><td class="ok">✓ 通过</td><td>最小净宽 餐厅→茶室 1.0、花房柱廊 2.2、厨房东口 1.0、卧室A门 0.9、露台玻璃门 1.6（均 ≥0.9，小人碰撞直径 0.55）；餐厅去茶室经 d_tea_dining（宽 1.00），不穿厨房；花房入口前无家具</td></tr><tr><td>2b. 花房入口净宽</td><td class="ok">✓ 通过</td><td>花房入口 x=-1.20、z 1.50~2.75 净宽 1.0 通道（门洞线以东）内无家具（挡住的：无）；玄关凳在主大门东侧南墙，客厅南侧 z 1.50~2.82 为 1.32 宽通道直通花房；软凳在花房南侧、落地灯在花房北柱廊东侧</td></tr><tr><td>2c. 花房家具不穿玻璃弧</td><td class="ok">✓ 通过</td><td>软凳最大角距 2.25 ≤ 2.25；盆栽最大角距 2.24 ≤ 2.325（玻璃内壁），均不穿出花房玻璃弧</td></tr><tr><td>2d. 花房三件不重叠</td><td class="ok">✓ 通过</td><td>小桌 x -2.45~-1.85 / z 1.50~2.05、盆栽 x -3.00~-2.55 / z 1.38~1.83、软凳 x -2.00~-1.50 / z 2.15~2.60 两两不重叠（重叠：无）；小桌最大角距 1.99 ≤ 2.25；盆栽距小桌 0.10、距沙发 0.155，软凳距小桌 0.10、距花房入口 0.30</td></tr><tr><td>3. 鸟笼电梯三层对齐</td><td class="ok">✓ 通过</td><td>井道三层统一 x 0.45~1.35 × z -2.6~-1.35（1.125㎡），上下对齐无错位；1F 南开（z=-1.35，x 0.55~1.25）、2F 南开（z=-1.35，x 0.55~1.25），法式菱格手风琴门净宽 0.70H（零外摆）；3F 东开（x=1.35，z -2.35~-1.60），层门净宽 0.75H；2F/3F 楼板洞口同尺寸，原井道洞口（z -0.98~+0.27）以 0.12H 实板回填；北侧 0.23H 导轨背板贴北墙；井道四面封闭玻璃＋奶油白/香槟金菱格栅细框层门，无需井口护栏；轿厢内净 0.80×1.15H，2 人；井道西壁与 3F 老虎窗玻璃脱缝 0.05H；轿厢顶 7.10H &lt; 老虎窗檐口 7.20；2F 书房入口恢复 1.05H（净 1.00H ≥ 0.90H 红线）</td></tr><tr><td>3b. 滑梯</td><td class="ok">✓ 通过</td><td>无滑梯；鸟笼电梯连续升降（透明可见，不算传送），无中间休息平台</td></tr><tr><td>3c. 2F 书房入口与钢琴</td><td class="ok">✓ 通过</td><td>井道北移后 2F 书房入口瓶颈为井道南壁 z=-1.35 至卧室 A 北墙 z=-0.30，中心距 1.05H、扣墙半厚净 1.00H ≥ 0.90H 红线（P0-2 已解决）；x=1.50 半高隔断已拆，以井道东壁 x=1.35 作书房西界，书架西移至 x 1.37~1.87 × z -2.80~-1.80（留 0.02H 缝）；立式小钢琴 x 0.825~1.275 × z 0.50~1.50（面东，背距卧室 A 西隔断西皮 0.025H）、琴凳 x 0.40~0.70 × z 0.77~1.23；出梯南门到钢琴北沿净距 1.85H、琴凳西沿距露台门全开尖端 0.80H；钢琴不撞卧室 A 推拉门扇</td></tr><tr><td>4. 壁炉与烟囱</td><td class="ok">✓ 通过</td><td>无烟囱；壁炉为装饰壁炉，无竖井</td></tr><tr><td>5. 庭院闭环</td><td class="ok">✓ 通过</td><td>入户主轴：院门 (0.55,7.15) → 入户主道 x -0.25~1.35（宽 1.60，中心 x=0.55 与院门/主大门同轴）→ 主门南台阶脚 (0.55,4.51) → 上 3 级 → 主大门，全程 x=0.55 直线；游园环线（v18 硬质闭环，无汀步）：主道→弧形步道（自西侧廊南端台阶落脚处 (-4.585,1.02)，二次贝塞尔控制点 (-4.585,3.6) 走左草坪北边，汇入主道西缘 (-0.25,5.3)，宽 0.5，边沿距水池边沿 0.37 ≥ 0.30）→西棚侧廊→茶室北门→北侧草坪→东草坪→右侧活动平台（x 2.2~4.5 × z 4.7~6.4，四周草坪边距主道/右围栏/前围栏/北缘 0.85/0.85/0.75/0.75，短通道 x 1.35~2.2 × z 5.3~5.8 接主道）→院门；全院 y=0.00 平地，整屋抬高 +0.45H：主大门平台 3 级（x -0.25~1.35 × z 2.975~3.95，南下至 z=4.51，台阶外宽 1.60H、两侧 0.15H 边坎、踏步净宽 1.30H、门廊柱间净宽 1.06H）＋西侧廊南北两端各 3 级（南端 x -5.05~-4.12，净宽 0.93H；北端 x -5.05~-3.75，净宽 1.30H）＋茶室北门 3 级（北下至 z=-5.935，门槛平段 z -5.225~-5.375，北过道 0.915H），花房 0 级平通</td></tr><tr><td>5b. 喷泉水塘与前院平地</td><td class="ok">✓ 通过</td><td>喷泉水塘圆形 Ø2.0H（中心 (-3.35,5.55)，左草坪正中 x=-3.35 / z=5.55，池沿暖石灰岩圆角压顶 0.15H，水面法式灰调淡青水蓝 #9ec4d1，中央微缩法式双层石雕叠水花盆喷泉，奶油白石灰岩，高 0.85~1.0H），四面敞开无墙无栏；水池到左草坪四边（西/主道/北/南）2.10/2.10/0.60/0.60 均 ≥ 0.60；主门平台 x -0.25~1.35 × z 2.975~3.95（y=0.45），南下 3 级至 z=4.51（台阶外宽 1.60H、踏步净宽 1.30H）；东南藕粉用餐区与遮阳伞餐桌已删，前院为连续草坪；主道在其东侧不挡门</td></tr><tr><td>5c. 北侧通道</td><td class="ok">✓ 通过</td><td>茶室北门台阶（中心 x=+1.80，宽 1.30H）北沿 -5.935，北侧通道 0.92 ≥ 0.90（至北围栏 z=-6.85）；北侧汀步已随 50 块汀步全删（v18），北侧为连续草坪过道；北灌木 (-4.10,-6.35)，旧东北灌木已迁至 (-3.30,-6.15)，均不在通道上</td></tr><tr><td>附加. 座位池</td><td class="ok">✓ 通过</td><td>客厅沙发 3（3 座，1.85H）+ 花房沙发 2 + 软凳 1（花房南侧）+ 茶室坐垫 2 = 8 座；客厅+花房联席池 6 座 ≥ 4 人</td></tr><tr><td>附加. 床位 1:1 锁</td><td class="ok">✓ 通过</td><td>4 张床：2F 卧室 A ×2 + 3F 阁楼 ×2，统一 1.50×0.85，头均朝东；四人 1:1 锁不变</td></tr><tr><td>附加. 四张床与床头柜</td><td class="ok">✓ 通过</td><td>2F 两床 x 2.00~3.50 不穿东墙；3F 两床 x 2.02~3.52 不穿东西墙、不掉电梯井；卧室A推拉门零扫过区（门扇全开贴墙 x 1.35~1.45 / z 0.95~1.85），不撞床、不撞电梯井、不撞法式门；床尾到西墙内皮净通道 0.60 ≥ 0.60；床头柜不掉井（问题：无）</td></tr><tr><td>附加. 室内家具</td><td class="ok">✓ 通过</td><td>工作长桌 x -2.70~-1.10 / z -1.70~-1.00 不压西书架；白板贴南外墙内皮 z 0.15~0.40；中床头柜 x 3.02~3.52 / z 0.60~0.88 不压床 A2、不嵌东墙；书房为阅读角（无书桌），入口带 x 1.35~2.0 / z -1.35~-0.3 内无家具；书架西移至 x 1.37~1.87 × z -2.80~-1.80（贴井道东壁，留 0.02H 缝）；3F 绿植西南角 x 0.225~0.575 / z 1.55~1.90（0.35×0.35 矮盆栽，高 ≤0.65H），离书桌 3.25 ≥ 0.20、不压地毯（南沿与地毯北沿齐平）、北沿距电梯井南壁 2.90；沙发明标 3 座，茶几距沙发 0.35 ≥ 0.30；1F 西半墙在 z=0.50，与花房北玻璃对齐；靠墙家具已退到墙内皮（北柜/咖啡机/餐边柜北沿 -2.825，西柜/冰箱/书架西沿 -3.525，矮茶柜东沿 +3.50，距东墙内皮 +3.525 留 0.025）</td></tr><tr><td>v12→v15. 阶段三家具调整（冰箱擦窗已消除）</td><td class="ok">✓ 通过</td><td>v12 新开厨房窗带出的冰箱擦窗 0.05 已由 v14 删窗彻底消除（冰箱 z -1.625~-1.025 原位摆，不再收窄或南移）；剩余 1 处登记：2F 工作室西墙高书架（x -3.525~-2.925 × z -2.10~-0.90）挡 v15 合一主窗 0.850（窗 z -1.75~-0.75），两窗间墙垛已随合一消失，阶段三只剩改窗下通长矮柜（高 ≤0.60，顶 y≤3.60）一途；另床 A2 床头板顶高 ≤0.60（绝对 y≤3.60），避让 3.65 的东窗窗台（v19：东窗已改回小拱窗）</td></tr><tr><td>v13. 阶段三家具登记</td><td class="ok">✓ 通过</td><td>v13 新增阶段三家具登记（均不改洞口，位置按 v13 图、v19 微调，阶段三执行）：① 茶室矮茶柜 x +3.00~+3.50 × z -4.45~-3.55（0.50×0.90，高 ≤0.85H；v14：东窗已删，顶 y≤1.30 &lt; 窗台 1.35 的旧限高解除，柜子原位原尺寸不动），东沿距东墙内皮 +3.525 留 0.025 不嵌墙；② 茶室低茶桌 x +0.55~+1.35 × z -4.30~-3.70（0.80×0.60，v19 收窄 0.10 并西移）＋东西坐垫 x +0.12~+0.47 / +1.43~+1.78（各 0.35×0.50，v19 西移让出 x≥1.80 南北通廊），摆西侧玻璃景位；③ 南北通廊 x +2.00~+3.00（精确 1.025H 至柜西沿 +3.025），低茶桌/坐垫/矮茶柜均不侵通廊；④ 餐厅餐边柜缩宽至 0.90H（x +2.60~+3.50 × z -2.825~-2.225），西沿东退 0.10 避让 d_tea_dining 门框 +2.50；⑤ 盆景放茶室东北角 (+3.30,-4.80)，不挡北门；v12 的冰箱擦窗登记已由 v14 消除，2F 高书架挡窗登记仍保留执行</td></tr><tr><td>v14. 删 #5/#6 封洞口（无冲突）</td><td class="ok">✓ 通过</td><td>删 #5 w1f_tea_e（茶室东墙 x=+3.60 改 z -5.15~-2.90 整段实心奶油墙，洞口 z -4.35~-3.65 封实，小花箱 0.86×0.15×0.18 一并撤下；图面无“B 茶室东窗”符号（True））＋删 #6 w1f_w_kitchen（厨房西墙 x=-3.60 只留法式侧门＋实墙，洞口 z -2.325~-1.575 封实；图面无“B 厨房”窗符号（True））；全屋独立窗洞 17→15 扇（13 拱窗＋2 圆窗）；其余 6 扇窗、全部房门、电梯井道（x 0.45~1.35 × z -2.60~-1.35）、层高、屋顶、动线、家具位置一律不动，2F/3F/庭院/屋顶 SVG 不动；冰箱擦窗 0.05 彻底清零（冰箱原位 z -1.625~-1.025，不再南移），矮茶柜窗台限高解除；茶室采光靠西/北落地玻璃＋玻璃顶＋双开玻璃门零损失，厨房采光靠侧门 58% 六格玻璃＋东侧敞开零硬伤；东立面恢复纯粹 2×2，西立面 1F 回归法式侧门＋北段实墙；收口（阶段二实施）：茶室东墙石膏线框浮雕（中心 z=-4.00，0.95×1.45，y 1.00~2.45）＋暖光壁灯（中心 y=2.70），厨房西墙北段石膏线框浮雕（中心 z=-1.95，0.95×1.45，y 1.00~2.45），西棚玫瑰藤延至北柱 -2.85；2F 西墙 #7/#8 下方 2 只小花箱只记阶段二待做，不进 v14 图</td></tr><tr><td>v18. 童话甜品店拱窗体系＋前院地面重构（14 窗）</td><td class="ok">✓ 通过</td><td>① 窗子：删正面 1F 左窗 w1f_s_living 改实心外墙＋墙边小绿植（客厅窗已删：True）；2F 7 扇方窗全改圆拱窗（无方窗：True，工作室主窗收窄至 1.00：True），阳台门改拱顶法式双开门（True）；招牌缩小约 25%（0.75 倍：True）；花箱只留 3 处（正面大厅窗＋东面北窗＋背面书房窗：True），窗下托架全删；雨棚只留 3 处（东面两窗＋背面厨房西窗 w1f_n_kitchen1，抬高至前沿 2.65 不切拱顶）；窗帘改轻薄纱帘（opacity 0.55，束起后中间最窄开口 72.6%）；1F 其余 5 拱不变（True）；全屋 14 扇独立窗洞（13 拱＋1 圆）；东 1F 北窗 w1f_e_a1 维持现状（存废待定）。② 前院：草坪做底，入户主道（宽 1.6，院门→主门台阶）＋弧形步道改走北边（控制点 (-4.585,3.6)，让开水池）＋右侧圆角活动平台，水池放回左草坪正中 (-3.35,5.55) Ø2.0，50 块汀步与东南藕粉用餐区全删（庭院图面已验：True）；外墙奶油白 0xf5efe6；不动电梯/屋顶/花房/茶室等主体结构（朱丽叶阳台已由 v19 取消）</td></tr><tr><td>v19. 清洗定稿（方案 A＋收窄吊柜＋锁死净缝＋补北门）</td><td class="ok">✓ 通过</td><td>① P0-1 方案 A：东 2F 南窗 w2f_e_a2 改回与北窗对称的小拱窗（1.00×1.22，sillY 3.65，顶 4.87），取消朱丽叶阳台（2F 图面无“朱丽叶”：True）；床 A2 床头板限高 ≤0.60（绝对 y≤3.60），避让 3.65 窗台。② P0-2：油烟机/北墙吊柜限 x -3.40~-2.70（罩灶台，距 w1f_n_kitchen1 窗洞西沿 -2.65 留 0.05H 净缝），x -2.65 以东仅台面下柜、不设吊柜（1F SVG 已标：True）。③ P0-3：老虎窗侧壁（#f3ede6）与西窗框厚度只能向外长，或外轮廓外扩 0.05H 至 x 0.35~1.55 × z -2.70~-1.25，三面与电梯井玻璃均有 ≥0.03H 真实净缝，严禁共面（3F/屋顶注释、验收清单与速查表已写死）。④ P1：北墙三窗统一 v18 口径（-2.20/-0.95/+2.50，B 小拱窗，sillY 3.65，顶 4.87）；窗下矮柜限高 ≤0.60（顶 y≤3.60）；删窗 v14／方案 B v15 两段历史决议已从速查表删除；1F 餐厅南窗顶 2.62、微拱挑檐避让 2F 招牌底沿及实墙装饰。⑤ P2：1F SVG 补画茶室北门 d_tea_north（中心 x=+1.80，双开内开，每扇 0.50，向南开至 z=-4.575，图面已画：True）；低茶桌收窄西移至 x +0.55~+1.35 × z -4.30~-3.70（0.80×0.60），西坐垫 x +0.12~+0.47、东坐垫 x +1.43~+1.78，北门内摆尖端距桌北沿 0.275、d_tea_dining 扫至 z=-3.40 距桌南沿 0.30，东坐垫让出 x≥1.80 通道（True），粉色虚线动线从 d_tea_dining 连贯画通至 d_tea_north；全屋仍 14 扇独立窗洞（13 拱＋1 圆）。</td></tr><tr><td>附加. 2F 工作室南外墙</td><td class="ok">✓ 通过</td><td>工作室南沿全高实心外墙 z=0.40（x -3.60~-1.20，与西墙南端/西低坡屋顶边对齐），室内外以墙分隔；栏杆仅沿露台圆弧外沿；白板贴南外墙内皮 z 0.15~0.40，不压长桌、不撞南椅；南外墙外立面做奶油白法式石膏线框浮雕＋一对暖光复古壁灯＋爬藤粉蔷薇，消化大白墙，不另开窗；露台门墙段自 z=0.40 起，接角无断口</td></tr><tr><td>附加. 南墙垛/西墙/厨房柜</td><td class="ok">✓ 通过</td><td>1F/2F 南墙补 0.15 墙垛 (-1.20,2.90)→(-1.05,2.90)；1F/2F 西墙南端延至 z=0.50（1F 接花房北玻璃，2F 接露台弧栏杆西点 (-3.6,0.5)，与 2F 工作室南外墙 z=0.40 交角无断口）；北柜 x -3.400~-2.200 与西柜 z -2.225~-1.625 不重叠，冰箱 z -1.625~-1.025 距侧门北沿 0.075（True）；灶台仍在北柜居中 x=-2.8</td></tr><tr><td>附加. 窗型统一</td><td class="ok">✓ 通过</td><td>全屋 2 种在用：B 圆拱次窗（白拱框＋透明玻璃＋厚窗台，不配百叶）13 扇＋C 装饰圆窗（纯白圆框，严禁百叶）1 扇；矩形窗型已取消（v18），A 型主窗本轮未用；零假窗；1F 大拱窗 5 扇（头高 2.62）：南面只留餐厅 w1f_s_dining（x=2.35，1.00×1.60，sillY 1.02），客厅窗 w1f_s_living 已删改实墙（v18）；东面南北对称 w1f_e_a1/a2（z=±1.45，1.00×1.60，sillY 1.02）；北面厨房两窗 w1f_n_kitchen1/2（x=-2.20/-0.95，0.90/0.86×1.27，sillY 1.35）。2F 小拱窗 7 扇（头高 4.87，标准窗台 3.65，高 1.22）：南面大厅 w2f_s_hall（x=-0.70，0.80×1.22）＋卧室 A 拱顶法式双开门（x=2.35，1.00×1.87）；东面两窗 w2f_e_a1（z=-1.45，1.00×1.22）＋w2f_e_a2（z=+1.45，1.00×1.22，v19 改回与北窗对称，取消朱丽叶阳台）；北面三窗 w2f_n_tea（x=-2.20，1.00×1.22）、w2f_n_studio（x=-0.95，0.96×1.22）、w2f_n_study（x=+2.50，1.06×1.22）；西面工作室主窗 w2f_w_studio（z=-1.25，收窄至 1.00×1.22）。3F 正面圆窗 c3f_s（x=1.875，y=6.75，r=0.45）＋北山墙小拱窗 w3f_n_gable（x=1.875，0.80×0.90，sillY 6.30）；花箱只留 3 处（w2f_s_hall、w2f_e_a1、w2f_n_study），雨棚只留 3 处（w1f_e_a1、w1f_e_a2、w1f_n_kitchen1）；西墙 1F 无窗（v14：厨房窗 w1f_w_kitchen 已删，只留法式侧门＋实墙）；茶室东窗 w1f_tea_e 已删（v14），东墙 x=+3.60 整段实心奶油墙；东墙 1F 北窗 w1f_e_a1 维持现状（存废待定，v18 未动）；南立面 1F 拱＋2F 拱＋中轴圆；小阳台托架底 ≥2.75 &gt; 1F 餐厅南窗顶 2.62，不压窗顶；窗帘轻薄纱（opacity 0.55），束起后中间最窄开口 72.6%（≥70%）。</td></tr><tr><td>附加. 门扇扫过区</td><td class="ok">✓ 通过</td><td>主大门双开内开 / 侧门内开 / 露台双开每扇 0.80 东开（开至 x=-0.40，距电梯井 0.85 ≥ 0.85）/ 卧室A门奶油白法式线脚隐轨移门（零扫过区，门扇全开贴墙 x 1.35~1.45 / z 0.95~1.85，不撞法式门左扇） / 法式门双开内开：扫过区均不撞家具（无）；餐厅→茶室门 d_tea_dining 双开向茶室内开（每扇 0.50，扫至 z=-3.40），距低茶桌南沿 -3.70 留 0.30、距东坐垫南沿 -3.75 留 0.35，不撞矮茶柜；茶室北门 d_tea_north 双开内开（每扇 0.50，内摆至 z=-4.575），距低茶桌北沿 -4.30 留 0.28，不撞矮茶柜</td></tr><tr><td>附加. 侧门与茶室北门</td><td class="ok">✓ 通过</td><td>整屋抬高 +0.45H：厨房侧门走西侧高架原木侧廊（x -5.05~-3.675 × z -2.95~+0.45，y=0.45，南北两端各 3 级，南端 x -5.05~-4.12 净宽 0.93H、北端 x -5.05~-3.75 净宽 1.30H）；茶室北门 d_tea_north（中心 x=+1.80）双开内开（总宽 1.00，每扇 0.50，内摆至 z=-4.575），距低茶桌北沿 -4.30 留 0.28（True）；门外 3 级北下至 z=-5.935（门槛平段 z -5.225~-5.375、第 1 踏 z -5.375~-5.655、第 2 踏 z -5.655~-5.935，宽 1.30H），北侧过道 0.92 ≥ 0.90；茶室坐垫东西对坐，不在南北通廊（x +2.00~+3.00）上（True）</td></tr><tr><td>附加. 茶室单坡玻璃顶 B6</td><td class="ok">✓ 通过</td><td>茶室单坡细格栅玻璃顶（B6）x 0.00~+3.60 × z -5.15~-2.90，南 y=3.25→北 y=3.00；2F 后阳台与三面白栏杆已拆，不设 2F 后阳台；2F 北墙三窗（-2.20/-0.95/+2.50，B 小拱窗，1.00/0.96/1.06×1.22，sillY 3.65，顶 4.87）原地保留；茶室与花房共存：建筑占地 48.62㎡，场地 183.75㎡，覆盖率 26.5%，茶室+花房占建筑占地 26.0%，不超载</td></tr><tr><td>附加. 庭院底图与面积统计</td><td class="ok">✓ 通过</td><td>铺装/草坪裁在围栏 x -6.45~5.35 / z -6.85~7.15 内，东西草坪北至 z=-5.15、南侧 z 2.90~3.95 为绿地、前院整块连续草坪 x -6.45~5.35 × z 3.95~7.15、西北后院 x -3.65~0.00 / z -5.15~-2.90 铺草坪 8.21㎡、西南弧外三角 x -3.6~-1.2 / z 0.5~2.9 补草坪 1.24㎡；东树通道 1.020H ≥ 0.90H（东树瘦冠 r=0.28）；主门平台 x -0.25~1.35 × z 2.975~3.95（y=0.45），南下 3 级至 z=4.51、中心对齐主门 x=0.55；米白路缘石 z=3.95 已删（前院不再分界）；贴弧低植带 R=2.62~2.90；9 丛灌木均不在硬地上（无）；建筑基底 48.62㎡，场地 183.75㎡，覆盖率 26.5%，茶室+花房占 26.0%；深棕木底板托盘 x -6.80~5.70 / z -7.20~7.50（厚 0.30H）在围栏外圈，前院草坪做底，硬地只剩入户主道＋弧形步道＋右侧平台（暖米白 #efe6d6）＋西棚原木侧廊 #dec5a5</td></tr><tr><td>附加. 屋顶统一</td><td class="ok">✓ 通过</td><td>主脊南北向 x=1.875（脊高 7.98）+ 西低坡脊东西向 z=-1.25（脊高 6.25，与主屋顶檐口 6.25 平齐交汇）垂直交汇；全屋白圆珠装饰边；同一瓦片贴图与缩放，瓦色 #7d5d52~#8b6a5e；玻璃天窗在西翼南坡（x -1.60~0.00、z -1.20~0.30），玻璃面与南坡齐平共面，框内奶油白细法式六格窗棂（3 列 × 2 行），外框 #f5efe6；2F 室内过道上方为法式花房采光顶（x -1.20~0.075 西挑至 -1.35 × z 0.40~2.90 南挑至 3.00，东沿 y=5.739 → 西沿 y=5.55，坡 8.4°），奶油白细格栅分格，南沿 z=3.00 与西沿 x=-1.35 包奶油白檐口压条＋缩小版白圆珠花边，北沿 z=0.40 加奶油白框三角形封头玻璃（x -1.20~0.075，y 5.55~5.739）密封至西低坡南檐 y=5.55，西低坡不再直线前延，2F 露台开敞无顶</td></tr><tr><td>附加. 法式花房采光顶净高</td><td class="ok">✓ 通过</td><td>2F 室内过道法式花房采光顶 x -1.35~0.07（西挑至 -1.35）× z 0.40~3.00（南挑至 3.00），东沿 y=5.74 → 西沿 y=5.55（坡 8.4°），奶油白细格栅分格透明玻璃，南沿与西沿包奶油白檐口压条＋缩小版白圆珠花边；西沿最低净高 2.55H、东沿最高净高 2.74H ≥ 1.60H（西低东高）；北沿 z=0.40 加奶油白框三角形封头玻璃（x -1.20~0.075，y 5.55~5.739，垂直密封落到西低坡南檐 y=5.55，不压天窗），北沿零漏天；采光顶底沿 y≥5.53 &gt; 南窗顶与露台门顶 5.10，不再削穿；西低坡主体（脊 z=-1.25、高 6.25H）与天窗、老虎窗、2F 露台（开敞无顶）均未动</td></tr><tr><td>附加. 门廊柱/花房柱/露台椅/西棚</td><td class="ok">✓ 通过</td><td>主门廊白细圆柱 (-0.05,3.75) 与 (1.15,3.75)（径 0.14H）在门廊平台内，不撞主大门扫过区（True）、距水塘边沿 2.76 ≥ 0.50、距入户主轴 0.60（柱心，内皮 0.53）≥ 0.48、平台南沿接 3 级台阶无遮挡（True）；微拱挑檐 x -0.20~1.30 × z 2.90~3.85、顶 y=2.90（避让 2F 招牌底沿及实墙装饰，2F 正中圆窗已在 v17 删改为实墙＋甜品招牌；避开 2F 东南小阳台）；花房弧外沿 5 根白细圆柱 R=2.47（玻璃 2.40 &lt; 柱 &lt; 低植带 2.90），距花房入口中心 0.85 ≥ 0.60、轴线上柱在开口南端之外（True）；2F 露台两椅换碎花布艺椅（位置不动）；西侧白木格栅平棚 x -5.12~-3.675 × z -2.90~+0.40、顶 y=2.85（顶面横向白木条 22 根间距 0.15H、纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板、柱顶法式柔弧托架、柱脚白迷你方柱础、南端过渡柱（z 0.35~0.45）接花房弧柱），外侧 3 根白方柱 x=-4.95（z -2.85/-1.25/+0.35，等跨 1.60；v12 中柱锚定山墙中轴 z=-1.25，避开侧门门套；玫瑰藤缠三柱＋顶西梁，v14 北柱不再留白），东沿贴西墙不压墙（True）、罩住厨房侧门侧廊（True）、北沿 z=-2.90 距茶室北门（z=-5.15）2.25H；西南主树 (-5.5,2.0) 奶白微粉开花大乔木（高 3.4~3.8H、枝下高≥2.20H、冠幅 r=0.75）</td></tr><tr><td>附加. 树木绿化/花架院门</td><td class="ok">✓ 通过</td><td>西南主树 (-5.5,2.0) 奶白微粉大乔木（高 3.4~3.8H、枝下高≥2.20H、冠幅 r=0.75），冠幅西沿距西围栏 0.20 ≥ 0.15；树脚花境 (-5.80, 2.60~3.75)、西围栏花带 x -6.30~-5.80 × z -2.60~+0.60、花房贴弧石砌花池 R=2.62~2.90 高 0.25H、东南爬藤蔷薇 (3.95,2.75) 均不挡动线；东围栏新灌木 (5.05,-3.60)/(5.05,0.30) r=0.22H 与东北绣球 (4.75,-6.15) r=0.40H 均在草坪内；玫瑰花架 (-1.80,-6.30)＋双人长椅在西北后院草坪，不挡北侧通道；院门柱顶复古门柱灯＋右柱外挂粉信箱（在围栏线外，不挡院门开合）；西棚格栅木条 22 根间距 0.15H、纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板、柱顶法式柔弧托架、南端过渡柱接花房弧柱</td></tr><tr><td>7. 3F 老虎窗与电梯净高</td><td class="ok">✓ 通过</td><td>西坡仅一扇法式人字顶老虎窗 x 0.40~1.55（深 1.15）× z -2.65~-1.30（宽 1.35，中心 z=-1.975），北沿距北墙中线退让 0.25H，不撞北山墙，人字顶檐口 y=7.20、中脊 y=7.65，西立面居中开并列双联小拱窗（2 扇 0.38×0.55H 白拱框，B 类变体），人字顶两斜檐与脊补缩小版白圆珠边，侧壁 #f3ede6（窗台 y=6.60，窗高 0.55H）；窗台 6.60 高于 x=0.40 处主坡瓦面 6.501（留 0.099H 泛水），窗顶 7.15 距檐口 7.20 留 0.05H 过梁；投影在屋顶图西坡上；东坡全瓦无窗；三层电梯井道统一 x 0.45~1.35 无错位；无老虎窗时井道上方中心屋坡仅 7.00、净高 1.45H &lt; 1.60H，合并后檐口最低边缘净高 1.65H ≥ 1.60H；轿厢顶 7.10H &lt; 檐口 7.20，老虎窗人字坡面在井道南北沿高 7.23H、留 0.13H 顶隙；井道西壁 x=0.45 与老虎窗西沿 x=0.40 脱缝 0.05H；电梯井东壁 x=1.35 到床 B1 床尾 0.671H ≥ 0.55H，床 B2 与地毯区可达；v19 锁死：老虎窗侧壁（#f3ede6）与西窗框厚度只能向外长，或外轮廓外扩 0.05H 至 x 0.35~1.55 × z -2.70~-1.25，三面与电梯井玻璃均有 ≥0.03H 真实净缝，严禁共面</td></tr><tr><td>附加. 天窗与老虎窗位置</td><td class="ok">✓ 通过</td><td>玻璃天窗 x -1.60~0.00 × z -1.20~0.30（沿坡 1.60×1.60），完整落在西翼南坡单一坡面内，不跨西翼屋脊 z=-1.25、不碰主屋顶西檐口 x=0.075，玻璃面与南坡齐平共面，框内奶油白细法式六格窗棂（3 列 × 2 行），外框 #f5efe6；天窗东沿与法式人字顶老虎窗无重叠；法式人字顶老虎窗 x 0.40~1.55 × z -2.65~-1.30 在主屋顶西坡面内，东沿距床 B1 西沿留 0.47，不碰 3F 两床；东坡全瓦无窗</td></tr><tr><td>附加. 主屋顶西檐收口</td><td class="ok">✓ 通过</td><td>主屋顶西檐止于 x=0.075（3F 西膝墙外皮），檐口 y=6.175；z -2.90~+0.40 段严禁向西挑过 x=0.075（泛水线紧贴西低坡与 3F 膝墙收口），仅 z +0.40~+2.90 段平齐止于 x=0.075、y=6.175，高于法式花房采光顶东沿 y=5.739 达 0.436H；天窗东沿 x=0.00 距檐 0.075、老虎窗西沿 x=0.40 距檐 0.325，西檐与西低坡、天窗接缝严丝合缝、不切穿</td></tr><tr><td>8. 白盒投影</td><td class="ok">✓ 通过</td><td>等轴测 px=(x-z)cos30、py=(x+z)sin30-y：茶室北沿屏 y -140 &lt; 主楼南立面 -46（北在后、南在前，不再倒置）；全部角点屏坐标 x 177~547、y 45~394 ∈ 640×460；主屋顶檐口 y=6.25（膝墙 0.70 已补画）；西翼 2F 只到 z=0.4（露台开敞）；西翼 1F 西南角已按花房弧切掉（北块 z -2.9~0.5 + 东南块 x -1.2~0.15），露台栏杆末段不再超 90°；2F 东南小阳台已改 r=0.80 半圆（与 2F 平面图一致，板面 y=3.00）、3F 西坡法式人字顶老虎窗（中脊 y=7.65）已补画；门廊柱/挑檐、花房弧柱、西棚平棚、西翼南坡天窗已补画</td></tr><tr><td>附加. 围栏/托盘/铺装/东树/蔷薇/小阳台</td><td class="ok">✓ 通过</td><td>围栏四面闭环（北整段、西/东整段、南段院门 x -0.05~1.15 断开、院门中心 0.55 与主大门同轴）；框式白竖栏杆（四面平地高度统一 0.72H，仅四角柱与院门双柱加高；西围栏 0.95H 密拼板已取消），四角＋院门双柱共 6 处方形阶梯柱帽；深棕木底板托盘 x -6.80~5.70 × z -7.20~7.50（厚 0.30H，外沿两级倒角核桃木框：外阶 0.15H、内阶 0.20H），围栏外圈各向外扩 0.35H；2F 细密方竖栏 0.72H；场地 183.75㎡，覆盖率 26.5%；前院草坪做底（图例已标），硬地只剩入户主道＋弧形步道＋右侧平台（暖米白 #efe6d6）与西棚原木侧廊 #dec5a5；东树瘦冠开花小乔木 (5.05,-1.80) r=0.28，东树通道 1.020H ≥ 0.90H；外墙爬藤粉蔷薇已在庭院说明与白盒南立面标注；2F 东南小阳台 r=0.80 半圆（圆心 2.35,2.90，板面 y=3.00），弧点屏坐标在画布内</td></tr><tr><td>附加. 全院平地与木底板托盘</td><td class="ok">✓ 通过</td><td>全院 y=0.00 平地，整屋抬高 +0.45H：1F 完成面 y=0.45、2F y=3.00、3F y=5.55、主屋脊 y=7.98；3 处室外台阶入口（主大门平台南下 3 级至 z=4.51，外宽 1.60H、踏步净宽 1.30H；西侧廊南北两端各 3 级，南端净宽 0.93H、北端净宽 1.30H；茶室北门北下 3 级至 z=-5.935，门槛平段 z -5.225~-5.375），花房 0 级平通；木底板托盘 x -6.80~5.70 × z -7.20~7.50（厚 0.30H，y -0.30~0.00），外沿两级倒角核桃木框；围栏四面均坐落在 y=0.00，仍四面闭环、院门 x=0.55 不动</td></tr>
+</table>
+
+<div class="callout">
+<h3>📐 关键坐标速查</h3>
+<ul>
+<li>主楼外框：x -3.6~+3.6（宽 7.2）× z -2.9~+2.9（深 5.8）；楼层高 2.55（1F y=0.45，2F y=3.00，3F y=5.55，均为完成面顶；楼板厚 0.12H 向下长）；整屋抬高 +0.45H（houseRoot.position.y=0.45，内部沿用 v9 相对坐标）；基座贴建筑轮廓异形，外轮廓 x -3.75~+3.75 / z -5.30 / -3.05 / +3.05 / x=+0.15 / 花房弧 R=2.62（自墙中线外扩 0.15H，即出外墙外皮净挑 0.075H），裙边石色 #dcd1c1，底沿暗槽 #bdb1a0；墙高 2.4，墙厚 0.15。</li>
+<li>主门与正面 2F 装饰：主大门在南墙 x=0.55（宽 1.05，奶油玫瑰粉 #dfa4b4 双开，法式线脚门板＋上半拱形玻璃格栅＋黄铜门把），与院门同轴；v17 删去正面 2F 正中窗改为平整实心墙，门廊拱顶正上方居中装饰奶油白花边圆形甜品招牌（v18 缩小约 25%，0.75 倍），门廊拱顶边缘点缀柔和暖黄小串灯；3F 南山墙圆窗（全屋唯一圆窗）在主脊中轴 x=1.875；其余门均为侧门（厨房侧门、茶室门/北门、卧室 A 门、露台玻璃门）。</li>
+<li>鸟笼电梯：巴黎奶油法式鸟笼观光梯，井道三层统一 x 0.45~1.35 × z -2.60~-1.35（1.125㎡）；1F 南开、2F 南开（法式菱格手风琴门，净宽 0.70H，零外摆）、3F 东开（净宽 0.75H，z -2.35~-1.60），层门为奶油白/香槟金菱格栅细框层门；轿厢内净 0.80×1.15H，2 人，透明连续升降（不算传送）；北侧 0.23H 导轨背板贴北墙；2F/3F 楼板洞口同尺寸，原井道洞口（z -0.98~+0.27）以 0.12H 实板回填；井道西壁与 3F 老虎窗玻璃脱缝 0.05H；轿厢顶 7.10H < 老虎窗檐口 7.20；老虎窗（x 0.40~1.55、z -2.65~-1.30，窗台 y=6.60、窗高 0.55H，檐口 y=7.20、中脊 y=7.65，西立面并列双联小拱窗，人字顶两斜檐与脊补缩小版白圆珠边，侧壁 #f3ede6）。（v19 锁死：老虎窗侧壁（#f3ede6）与西窗框厚度只能向外长，或将老虎窗西／北／南外轮廓统一外扩 0.05H 至 x 0.35~1.55 × z -2.70~-1.25（北沿距北墙中线仍退让 0.20H、距内皮 0.125H），强制保证老虎窗内壁／窗框与电梯井玻璃在三面均有 ≥0.03H 真实净缝，严禁共面。）</li>
+<li>2F 腰线与北墙三窗（v13）：沿 2F 楼板外皮加一圈 0.06H 微凸奶油白水平腰线（y=3.00，v12 中心 x=±3.695，精确外凸 0.05，解除埋墙 bug）；另补 3F 东檐底线脚（0.08×0.08，y≈5.90~5.98）；2F 北墙三窗（v18 唯一口径）：w2f_n_tea x=-2.20（B 小拱窗，1.00×1.22）、w2f_n_studio x=-0.95（B 小拱窗，0.96×1.22）、w2f_n_study x=+2.50（B 小拱窗，1.06×1.22，配花箱），sillY 3.65，顶 4.87；2F 后阳台与后阳台门已拆（B6）；2F 北腰线若外拉建议止于 x=0.00（x -3.725~0.00）。</li>
+<li>厨房侧门（v12）：门洞 z=-0.50 不动（挪至 -1.50 已否决），原地法式化：外凸奶油门套 #fbf8f2＋石门槛，门扇上 58% 2×3 格栅玻璃／下 42% 立体线脚门板，北侧浅香槟金门把，门顶扁平奶油门楣＋暖光壁灯（y=2.50，灯高 ≤0.14），不加拱形亮子；西棚改 3 柱等跨（z -2.85/-1.25/+0.35），玫瑰藤缠三柱＋顶西梁（v14：厨房窗已删，北柱不再留白）。</li>
+<li>窗台标高与全屋窗型（v18 童话甜品店拱窗体系＋v19 清洗定稿）：全屋 14 扇独立窗洞（13 拱＋1 圆）；全屋窗框提亮鲜奶油白 #FFFDF8、高透清玻璃（opacity 0.14，极轻浅天蓝反光）、内墙香草奶白＋增强室内暖黄橱窗照明，外墙奶油白 0xf5efe6。1F 统一大拱形窗（头高 2.62，法式双开内框＋室内束起轻薄纱帘 opacity 0.55、中间最窄开口 72.6%）：南面只留餐厅 w1f_s_dining（x=2.35，1.00×1.60，sillY 1.02），客厅窗 w1f_s_living 已删改实墙＋墙边小绿植；东面南北对称 w1f_e_a1/a2（z=±1.45，1.00×1.60，sillY 1.02）、北面厨房两窗 w1f_n_kitchen1/2（x=-2.20/-0.95，0.90/0.86×1.27，sillY 1.35）。2F 统一秀气小拱窗（头高 4.87，标准窗台 3.65，高 1.22）：南面大厅 w2f_s_hall（x=-0.70，0.80×1.22，配花箱）＋卧室 A 拱顶法式双开门（x=2.35，1.00×1.87）；东面两窗 w2f_e_a1（z=-1.45，1.00×1.22，配花箱）＋w2f_e_a2（z=+1.45，1.00×1.22）（v19：南窗改回与北窗对称的小拱窗，sillY 3.65，取消朱丽叶阳台）；北面三窗 w2f_n_tea（x=-2.20，1.00×1.22）、w2f_n_studio（x=-0.95，0.96×1.22）、w2f_n_study（x=+2.50，1.06×1.22，配花箱）；西面工作室主窗 w2f_w_studio（z=-1.25，收窄至 1.00×1.22）。花箱全屋只留 3 处（正面大厅窗、东面北窗、背面书房窗），窗下托架全删；雨棚只留 3 处（东面两窗＋背面厨房西窗 w1f_n_kitchen1，抬高至前沿 2.65 不切拱顶）。3F 正面南山墙唯一圆窗 c3f_s（x=1.875，y=6.75，r=0.45）与北山墙小拱窗 w3f_n_gable（x=1.875，0.80×0.90，sillY 6.30）均加回奶油白细十字窗格；东 1F 北窗 w1f_e_a1 维持现状（存废待定）。（v19：北墙油烟机/吊柜限 x -3.40~-2.70，距 w1f_n_kitchen1 窗洞西沿 -2.65 留 0.05H 净缝；x -2.65 以东仅台面下柜、不设吊柜。）</li>
+<li>庭院前院重构 v18（2026-12-11）：前院草坪做底（x -6.45~5.35 × z 3.95~7.15，与南侧绿地＋东西草坪连成一片，z=3.95 米白路缘石已删）；入户主道笔直硬质宽 1.6（x -0.25~1.35，院门 (0.55,7.15)→主门南台阶脚 (0.55,4.51)，暖米白 #efe6d6，两侧浅色路缘石 0.08 宽、弧形步道汇入处与平台通道处断开）；弧形窄步道宽 0.5，自西侧廊南端台阶落脚处 (-4.585,1.02) 起二次贝塞尔（控制点 (-4.585,3.6)，改走左草坪北边让开水池）汇入主道西缘 (-0.25,5.3)；右侧圆角活动平台 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3，短通道 x 1.35~2.2 × z 5.3~5.8 接主道）；喷泉水塘放回左草坪正中（中心 (-3.35,5.55)，Ø2.0H 缩小 20%，中央法式双层石雕叠水喷泉）；50 块汀步与东南藕粉用餐区＋遮阳伞餐桌全删。</li>
+<li>茶室（v13 东移，v14 删东窗）：x 0.00~+3.60 × z -5.15~-2.9（宽 3.6×深 2.25），单坡细格栅玻璃顶 B6（南 y=3.25→北 y=3.00）；东墙 x=+3.60 整段实心奶油墙（v14：B 窗 w1f_tea_e 已删，洞口封实，小花箱撤下；收口补石膏线框浮雕＋暖光壁灯，阶段二实施），西墙 x=0.00 护墙裙＋落地玻璃，北墙两段 1.30H 玻璃（中心 x=+0.65/+2.95）＋北门 d_tea_north（中心 x=+1.80，双开内开，拱形亮子＋金拱框＋两侧壁灯 x=+1.08/+2.52）；餐厅→茶室门 d_tea_dining（中心 x=+2.00，洞口 +1.50~+2.50，双开玻璃门向茶室内开）；北墙西段保留厨房两扇大拱窗 w1f_n_kitchen1/2（x=-2.20/-0.95，西窗 w1f_n_kitchen1 配雨棚）；墙脚花境（x -3.40~-0.30 × z -3.35~-3.05）保留。</li>
+<li>花房：1/4 圆弧，中心 (-1.2, 0.5)，R=2.4，西南象限；2F 露台同弧；弧四件套同心：玻璃 2.40 < 弧柱 2.47 < 基座 2.62 < 花池 2.90。</li>
+<li>围栏闭环：框式白竖栏杆（四面平地高度统一 0.72H，仅四角柱与院门双柱加高；西围栏 0.95H 密拼板已取消），四角与院门柱方形阶梯柱帽，x -6.45~+5.35 × z -6.85~+7.15；院门在南围栏 x=0.55；深棕木底板托盘 x -6.80~5.70 × z -7.20~7.50（厚 0.30H，外沿两级倒角核桃木框），场地 12.50×14.70=183.75㎡，覆盖率 26.5%。全院 y=0.00 平地，围栏统一坐落在 y=0.00；整屋抬高 +0.45H，3 处室外台阶入口（主大门南下 3 级至 z=4.51，外宽 1.60H、踏步净宽 1.30H；西侧廊南北两端各 3 级，南端净宽 0.93H、北端净宽 1.30H；茶室北门北下 3 级至 z=-5.935，门槛平段 z -5.225~-5.375），花房 0 级平通；木底板托盘 y -0.30~0.00。</li>
+<li>床：2F 卧室 A ×2（头朝东）＋3F 阁楼 ×2（头朝东），4 张 1:1 锁；床统一 1.50×0.85。</li>
+<li>座位：客厅沙发 3（3 座，1.85H）＋花房沙发 2＋软凳 1（花房南侧）＋茶室坐垫 2＝8 座；联席池（客厅＋花房）6 座 ≥4 人。</li>
+</ul>
+</div>
+</main>
+<footer>粉色别墅重构 · 阶段一平面图 v19</footer>
+</body></html>
