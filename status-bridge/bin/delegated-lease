@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// delegated-lease — 派子线程时的委派租约助手：start 发一条 source=subagent 的
+// 租约（挂在主 lease 下面，蓝灯的输入），end 结束它。主 agent 派活时调用。
+//   bin/delegated-lease start --parent <主 lease id> --title "任务标题"
+//     → 成功时 stdout 只输出 lease_id（调用方记下它，子线程结束时用来 end）。
+//   bin/delegated-lease end --lease <id> [--reason <原因>]
+// 环境变量亦可：AI_PARENT_LEASE_ID / DELEGATED_LEASE_ID。
+// Bridge 挂了也不阻塞派活：start 失败时 stderr 报一声、exit 1、stdout 为空，
+// 调用方直接派活即可（`LEASE_ID=$(bin/delegated-lease start ... || true)`）。
+
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const BRIDGE_URL = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// Bridge 挂了（ECONNREFUSED）时顺手拉起：flock 锁防双开，异步不阻塞派活。
+// 锁文件放 /tmp（新 VM 会重置），避免换机后误判。一次调用最多尝试一次。
+let restartAttempted = false;
+function maybeRestartBridge(err) {
+  const msg = String(err?.message || "") + " " + String(err?.cause?.message || "");
+  const code = err?.cause?.code || err?.code || "";
+  if (code !== "ECONNREFUSED" && !/ECONNREFUSED/.test(msg)) return;
+  if (restartAttempted) return;
+  restartAttempted = true;
+  try {
+    const child = spawn("flock", ["-n", "/tmp/status-bridge.lock", "bash", join(ROOT, "scripts", "supervise.sh"), "start"], { detached: true, stdio: "ignore" });
+    child.unref?.();
+  } catch { /* ignore */ }
+}
+
+function postEvent(payload, timeoutMs = 200) {
+  return fetch(`${BRIDGE_URL}/event`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+    .then((r) => r.json().catch(() => ({})))
+    .catch((e) => { maybeRestartBridge(e); return null; });
+}
+
+function parseArgs(argv) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--parent" && argv[i + 1]) opts.parent = argv[++i];
+    else if (a.startsWith("--parent=")) opts.parent = a.slice(9);
+    else if (a === "--title" && argv[i + 1]) opts.title = argv[++i];
+    else if (a.startsWith("--title=")) opts.title = a.slice(8);
+    else if (a === "--lease" && argv[i + 1]) opts.lease = argv[++i];
+    else if (a.startsWith("--lease=")) opts.lease = a.slice(8);
+    else if (a === "--reason" && argv[i + 1]) opts.reason = argv[++i];
+    else if (a.startsWith("--reason=")) opts.reason = a.slice(9);
+  }
+  return opts;
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const opts = parseArgs(rest);
+  if (cmd === "start") {
+    const parent = opts.parent || process.env.AI_PARENT_LEASE_ID || null;
+    if (!parent) {
+      console.error("delegated-lease: start 需要 --parent <主 lease id>（或 AI_PARENT_LEASE_ID）");
+      process.exit(2);
+    }
+    const resp = await postEvent({
+      type: "lease.start",
+      member: "chii",
+      source: "subagent",
+      parent_lease_id: parent,
+      title: opts.title || "",
+    });
+    if (!resp || !resp.ok || !resp.lease_id) {
+      console.error("delegated-lease: bridge 未响应，委派租约没发上（不阻塞派活）");
+      process.exit(1);
+    }
+    console.log(resp.lease_id);
+    return;
+  }
+  if (cmd === "end") {
+    const leaseId = opts.lease || process.env.DELEGATED_LEASE_ID || null;
+    if (!leaseId) {
+      console.error("delegated-lease: end 需要 --lease <id>（或 DELEGATED_LEASE_ID）");
+      process.exit(2);
+    }
+    const resp = await postEvent({ type: "lease.end", lease_id: leaseId, reason: opts.reason || "ended" }, 500);
+    if (!resp || !resp.ok) {
+      console.error("delegated-lease: bridge 未响应，委派租约没结束（租约 180 秒后自动过期）");
+      process.exit(1);
+    }
+    return;
+  }
+  console.error("usage: delegated-lease start --parent <主 lease id> --title \"...\" | delegated-lease end --lease <id> [--reason ...]");
+  process.exit(2);
+}
+
+main();

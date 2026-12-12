@@ -1,0 +1,5 @@
+# 运行时状态不进仓库
+state/
+*.log
+config/member-routing.json
+config/ignore-patterns.json

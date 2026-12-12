@@ -1,0 +1,112 @@
+// server.js — Status Bridge HTTP 服务。只监听 127.0.0.1:18790（本机）。
+//   POST /event            收租约事件（lease.start / heartbeat / end / waiting）
+//   GET  /health           存活与概要
+//   GET  /debug/leases     当前全部租约 + 成员聚合状态（本地排错）
+//   GET  /publish-queue    待中继发布的意图（?since=<seq>）
+//   POST /publish-queue/ack {seq}  中继确认已发布到的 seq
+// 无外部依赖，纯 Node 标准库。事件处理全是内存操作，响应 < 5ms。
+
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Bridge, loadJson } from "./bridge.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(__dirname, "..");
+const PORT = Number(process.env.STATUS_BRIDGE_PORT || 18790);
+const HOST = "127.0.0.1";
+
+const config = loadJson(join(ROOT, "config", "member-routing.json"), { members: ["chii", "gemini", "grok", "codex"], defaults: {} });
+const ignore = loadJson(join(ROOT, "config", "ignore-patterns.json"), { patterns: [] });
+
+const paths = {
+  state: join(ROOT, "state", "state.json"),
+  outbox: join(ROOT, "state", "publish-queue.jsonl"),
+  relayOffset: join(ROOT, "state", "relay-offset.json"),
+  alerts: join(ROOT, "state", "alerts.jsonl"),
+};
+
+const log = {
+  info: (...a) => console.log(new Date().toISOString(), ...a),
+  warn: (...a) => console.warn(new Date().toISOString(), ...a),
+  error: (...a) => console.error(new Date().toISOString(), ...a),
+};
+
+const bridge = new Bridge({ config, ignorePatterns: ignore.patterns || [], paths, log });
+
+function send(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (c) => { chunks.push(c); if (Buffer.concat(chunks).length > 256 * 1024) { req.destroy(); reject(new Error("body too large")); } });
+    req.on("end", () => {
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); }
+      catch (e) { reject(e); }
+    });
+    req.on("error", reject);
+  });
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
+  try {
+    if (req.method === "POST" && url.pathname === "/event") {
+      const ev = await readBody(req);
+      const out = bridge.handleEvent(ev);
+      if (out.ok) {
+        // 顺手附带待中继数与合并后的待发清单（≤4 条），让调用方一眼看到还攒了多少。
+        const pu = bridge.publisher.pendingUpdates();
+        out.pending_relay_count = pu.updates.length;
+        out.pending_updates = pu.updates.slice(0, 4);
+      }
+      return send(res, out.ok ? 200 : 400, out);
+    }
+    if (req.method === "GET" && url.pathname === "/health") {
+      const snap = bridge.snapshot();
+      return send(res, 200, { ok: true, uptime: process.uptime(), leases: bridge.aggregator.leases.size, members: snap });
+    }
+    // 轻量探针：只返回待中继数，不列整条队列。供 drain Hook 先确认真有
+    // 新条目再拉起 Node 脚本，避免每 30 秒冷启动一次 Node。
+    if (req.method === "GET" && url.pathname === "/pending") {
+      const { maxSeq, updates } = bridge.publisher.pendingUpdates();
+      return send(res, 200, { relayOffset: bridge.publisher.relayOffset, maxSeq, pendingCount: updates.length, hasPending: updates.length > 0 });
+    }
+    if (req.method === "GET" && url.pathname === "/debug/leases") {
+      return send(res, 200, { leases: bridge.aggregator.debugLeases(), members: bridge.snapshot() });
+    }
+    if (req.method === "GET" && url.pathname === "/publish-queue") {
+      const since = Number(url.searchParams.get("since") || 0);
+      const items = bridge.publisher.pendingIntents().filter((x) => x.seq > since);
+      const { maxSeq, updates } = bridge.publisher.pendingUpdates();
+      return send(res, 200, { items, relayOffset: bridge.publisher.relayOffset, maxSeq, updates, lastRelayedByMember: bridge.publisher.lastRelayedByMember });
+    }
+    if (req.method === "POST" && url.pathname === "/publish-queue/ack") {
+      const body = await readBody(req);
+      const ok = bridge.publisher.ack(Number(body.seq), body.relayed);
+      return send(res, 200, { ok, relayOffset: bridge.publisher.relayOffset, lastRelayedByMember: bridge.publisher.lastRelayedByMember });
+    }
+    return send(res, 404, { ok: false, error: "not found" });
+  } catch (e) {
+    return send(res, 500, { ok: false, error: e.message });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  log.info(`[status-bridge] listening on http://${HOST}:${PORT} (pid ${process.pid})`);
+  bridge.start();
+});
+
+function shutdown(signal) {
+  log.info(`[status-bridge] ${signal}, shutting down`);
+  bridge.stop();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));

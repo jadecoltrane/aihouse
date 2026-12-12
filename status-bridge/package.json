@@ -1,0 +1,1 @@
+{"description":"AI 小团队真实工作状态桥：主机常驻服务，聚合 CLI/子线程/Cron/空间派活的租约，按成员路由，唯一入口计算并发布 setmemberstatus 意图（Step 1 MVP）。","engines":{"node":">=18"},"name":"status-bridge","private":true,"scripts":{"start":"node src/server.js","supervise":"bash scripts/supervise.sh"},"type":"module","version":"1.0.0"}

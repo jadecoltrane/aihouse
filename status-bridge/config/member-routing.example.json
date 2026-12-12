@@ -1,0 +1,121 @@
+{
+  "claude_via_agy_member": "gemini",
+  "cli_model_routing": {
+    "agy": {
+      "claude": "gemini",
+      "codex": "codex",
+      "default": "gemini",
+      "gemini": "gemini",
+      "gpt": "codex",
+      "o3": "codex",
+      "opus": "gemini",
+      "sonnet": "gemini"
+    },
+    "codex": "codex",
+    "grok": "grok"
+  },
+  "cron_routing": {
+    "avatar-outfit-change": "chii",
+    "evening-plan-check": "chii",
+    "gc-adjudication": "gemini",
+    "growth-retrospective": "chii",
+    "health-daily-card-refresh": "chii",
+    "memory-slim-monthly": "gemini",
+    "monthly-retrospective": "chii",
+    "morning-sync": "chii",
+    "weekly-gc": "gemini",
+    "weekly-life": "chii",
+    "weekly-training-plan-review": "chii"
+  },
+  "defaults": {
+    "debounce_seconds": 30,
+    "heartbeat_seconds": 60,
+    "outbox_heartbeat_enabled": false,
+    "heavy_stall_minutes": 20,
+    "main_agent_keepalive_window_seconds": 240,
+    "delegated_silence_threshold_seconds": 75,
+    "main_agent_max_renew_minutes": 180,
+    "main_agent_max_renew_delegated_minutes": 45,
+    "delegated_child_max_age_minutes": 30,
+    "copy_throttle_seconds": 90,
+    "main_agent_sessions_dir": "/path/to/agents",
+    "member": "chii",
+    "stall_force_minutes": 30,
+    "stall_minutes": 10,
+    "ttl_seconds": 180,
+    "turn_ttl_seconds": 60
+  },
+  "domain_routing": {
+    "aistudio.google.com": "gemini",
+    "chatgpt.com": "codex",
+    "gemini.google.com": "gemini",
+    "grok.com": "grok"
+  },
+  "heavy_commands": [
+    "blender",
+    "render",
+    "ffmpeg",
+    "build",
+    "vite build"
+  ],
+  "members": [
+    "chii",
+    "gemini",
+    "grok",
+    "codex"
+  ],
+  "note": "路由映射：决定一条工作归谁。按“实际算力与职能执行者”归属，不按发起者。优先级 P0 显式标记 → P1 CLI／模型参数 → P2 角色／cron 名 → P3 浏览器域名 → P4 默认归 chii。Jade 2026-12-09 已定：Claude 跑 agy 归 gemini。",
+  "role_keywords": [
+    {
+      "match": [
+        "评审",
+        "架构",
+        "分析",
+        "对外",
+        "review",
+        "GC",
+        "记忆",
+        "整理",
+        "去重",
+        "裁决"
+      ],
+      "member": "gemini"
+    },
+    {
+      "match": [
+        "抓取",
+        "调研",
+        "市场"
+      ],
+      "member": "grok"
+    },
+    {
+      "match": [
+        "代码",
+        "实现",
+        "构建",
+        "修bug",
+        "修 Bug",
+        "3d",
+        "3D",
+        "空间"
+      ],
+      "member": "codex"
+    },
+    {
+      "match": [
+        "杂物",
+        "派活",
+        "验收",
+        "日程",
+        "同步",
+        "模型",
+        "成长",
+        "回望",
+        "轨迹"
+      ],
+      "member": "chii"
+    }
+  ],
+  "version": 1
+}

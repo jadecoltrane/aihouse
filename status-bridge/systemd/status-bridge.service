@@ -1,0 +1,17 @@
+# systemd user unit（备用：本机 systemd --user 目前不可用，见 README）。
+# 若以后用户 bus 可用：systemctl --user enable --now status-bridge
+[Unit]
+Description=AI Team Status Bridge (ai-xiao-tuan-dui)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node %h/workspace/goals/ai/status-bridge/src/server.js
+WorkingDirectory=%h/workspace/goals/ai/status-bridge
+Restart=on-failure
+RestartSec=2
+Environment=STATUS_BRIDGE_PORT=18790
+
+[Install]
+WantedBy=default.target

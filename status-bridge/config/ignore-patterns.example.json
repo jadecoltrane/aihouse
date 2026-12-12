@@ -1,0 +1,16 @@
+{
+  "note": "忽略名单：命中这些命令的调用不建租约、不亮灯。防止 status-bridge 自己、巡检命令、纯只读命令自嗨误报。按正则匹配完整 argv（join 后）。",
+  "patterns": [
+    "status-bridge",
+    "bridge-exec",
+    "^agy\\s+usage\\b",
+    "^agy\\s+models\\b",
+    "^ps\\b",
+    "^ls\\b",
+    "^pwd\\b",
+    "^git status\\b",
+    "^git diff --stat\\b",
+    "^node\\s+.*status-bridge",
+    "drain-queue"
+  ]
+}

@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+// bridge-exec — CLI 透明包装器：包 agy / codex / grok / cron 命令，调用前后往 Status Bridge 丢事件。
+//   bridge-exec [--as <member>] [--title "..."] [--role "..."] [--cron <name>] [--model <m>] [--parent <leaseId>] -- <command> [args...]
+//   环境变量亦可：AI_TEAM_MEMBER / AI_TASK_TITLE / AI_TASK_ROLE / AI_TASK_CRON / AI_PARENT_LEASE_ID
+// 行为：
+//   • 启动瞬间发 lease.start（带真实 pid）→ < 1 秒亮灯；子进程退出（正常/报错/中断）发 lease.end。
+//   • 运行期间每 60 秒发 lease.heartbeat（续租）；Bridge 挂了也不阻塞干活（200ms 超时、失败静默）。
+//   • stdin 是管道且命令是 codex/agy/grok 时，流式分流前 2KB 给摘要提取（L2），原始 stdin 原封不动透传。
+//   • 子进程继承 AI_PARENT_LEASE_ID=<本次 lease>，嵌套调用自动形成父子委派链。
+
+import { spawn } from "node:child_process";
+import { PassThrough } from "node:stream";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const BRIDGE_URL = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const STDIN_PROMPT_CLIS = new Set(["codex", "agy", "grok"]);
+
+// Bridge 挂了（ECONNREFUSED）时顺手拉起：flock 锁防双开，异步不阻塞干活。
+// 锁文件放 /tmp（新 VM 会重置），避免换机后误判。一次调用最多尝试一次。
+let restartAttempted = false;
+function maybeRestartBridge(err) {
+  const msg = String(err?.message || "") + " " + String(err?.cause?.message || "");
+  const code = err?.cause?.code || err?.code || "";
+  if (code !== "ECONNREFUSED" && !/ECONNREFUSED/.test(msg)) return;
+  if (restartAttempted) return;
+  restartAttempted = true;
+  try {
+    const child = spawn("flock", ["-n", "/tmp/status-bridge.lock", "bash", join(ROOT, "scripts", "supervise.sh"), "start"], { detached: true, stdio: "ignore" });
+    child.unref?.();
+  } catch { /* ignore */ }
+}
+
+function postEvent(payload, timeoutMs = 200) {
+  return fetch(`${BRIDGE_URL}/event`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+    .then((r) => r.json().catch(() => ({})))
+    .catch((e) => { maybeRestartBridge(e); return {}; });
+}
+
+function basename(p) {
+  return String(p || "").split("/").pop().split("\\").pop();
+}
+
+function parseArgs(argv) {
+  const opts = { as: null, title: null, role: null, cron: null, model: null, parent: null };
+  const rest = [];
+  let i = 0;
+  for (; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--") { i++; break; }
+    if (a === "--as" && argv[i + 1]) opts.as = argv[++i];
+    else if (a.startsWith("--as=")) opts.as = a.slice(5);
+    else if (a === "--title" && argv[i + 1]) opts.title = argv[++i];
+    else if (a.startsWith("--title=")) opts.title = a.slice(8);
+    else if (a === "--role" && argv[i + 1]) opts.role = argv[++i];
+    else if (a.startsWith("--role=")) opts.role = a.slice(7);
+    else if (a === "--cron" && argv[i + 1]) opts.cron = argv[++i];
+    else if (a.startsWith("--cron=")) opts.cron = a.slice(7);
+    else if (a === "--model" && argv[i + 1]) opts.model = argv[++i];
+    else if (a.startsWith("--model=")) opts.model = a.slice(8);
+    else if (a === "--parent" && argv[i + 1]) opts.parent = argv[++i];
+    else if (a.startsWith("--parent=")) opts.parent = a.slice(9);
+    else rest.push(a);
+  }
+  for (; i < argv.length; i++) rest.push(argv[i]);
+  return { opts, command: rest };
+}
+
+async function main() {
+  const { opts, command } = parseArgs(process.argv.slice(2));
+  if (command.length === 0) {
+    console.error("usage: bridge-exec [--as <member>] [--title \"...\"] [--role \"...\"] [--cron <name>] [--model <m>] [--parent <leaseId>] -- <command> [args...]");
+    process.exit(2);
+  }
+  const cmdName = basename(command[0]);
+  if (cmdName === "bridge-exec") {
+    console.error("bridge-exec: refusing to wrap itself (recursion guard)");
+    process.exit(2);
+  }
+
+  const leaseId = randomUUID();
+  const member = opts.as || process.env.AI_TEAM_MEMBER || null;
+  const title = opts.title || process.env.AI_TASK_TITLE || "";
+  const role = opts.role || process.env.AI_TASK_ROLE || "";
+  const cron = opts.cron || process.env.AI_TASK_CRON || "";
+  const parentLeaseId = opts.parent || process.env.AI_PARENT_LEASE_ID || null;
+  const model = opts.model || null;
+
+  // stdin 分流：仅当 stdin 不是 TTY 且命令是已知的 stdin 提示词 CLI
+  const useStdinTee = !process.stdin.isTTY && STDIN_PROMPT_CLIS.has(cmdName);
+  let snippet = "";
+  let snippetSent = false;
+
+  const childEnv = { ...process.env, AI_PARENT_LEASE_ID: leaseId };
+  if (member) childEnv.AI_TEAM_MEMBER = member;
+
+  const child = spawn(command[0], command.slice(1), {
+    stdio: useStdinTee ? ["pipe", "inherit", "inherit"] : "inherit",
+    env: childEnv,
+  });
+
+  let tee = null;
+  if (useStdinTee) {
+    tee = new PassThrough();
+    let captured = Buffer.alloc(0);
+    tee.on("data", (chunk) => {
+      if (captured.length < 2048) captured = Buffer.concat([captured, chunk]).subarray(0, 2048);
+    });
+    tee.on("end", () => {
+      snippet = captured.toString("utf8");
+      // stdin 读完后把摘要补发一次心跳，文案可从 L3/L4 升级到 L2
+      if (snippet && !snippetSent) {
+        snippetSent = true;
+        postEvent({ type: "lease.heartbeat", lease_id: leaseId, prompt_snippet: snippet });
+      }
+    });
+    process.stdin.pipe(tee);
+    tee.pipe(child.stdin);
+  }
+
+  // lease.start（带真实 pid）→ 亮灯
+  const startPayload = {
+    type: "lease.start",
+    lease_id: leaseId,
+    member,
+    parent_lease_id: parentLeaseId,
+    title,
+    role,
+    cron,
+    model,
+    command: command.join(" "),
+    argv: command,
+    pid: child.pid,
+    cwd: process.cwd(),
+    source: cron ? "cron" : "cli",
+    prompt_snippet: snippet,
+  };
+  await postEvent(startPayload);
+
+  let heartbeatTimer = setInterval(() => {
+    postEvent({ type: "lease.heartbeat", lease_id: leaseId });
+  }, 60 * 1000);
+  heartbeatTimer.unref();
+
+  let ended = false;
+  const finish = async (code, signal) => {
+    if (ended) return;
+    ended = true;
+    clearInterval(heartbeatTimer);
+    try { process.stdin.unpipe?.(tee); } catch { /* ignore */ }
+    const endResp = await postEvent({ type: "lease.end", lease_id: leaseId, reason: signal ? `signal:${signal}` : `exit:${code}` }, 500);
+    // 顺手提醒：队列里还攒着没中继的，印到 stderr（不污染子进程 stdout），让调用方一眼看到。
+    if (endResp && typeof endResp.pending_relay_count === "number" && endResp.pending_relay_count > 0) {
+      const parts = (Array.isArray(endResp.pending_updates) ? endResp.pending_updates : []).map((u) => `${u.memberId}->${u.status}`);
+      console.error(`[status-bridge] pending relay: ${endResp.pending_relay_count} pending${parts.length ? ` (${parts.join(", ")})` : ""}`);
+    }
+    process.exit(code ?? 1);
+  };
+
+  child.on("error", (err) => {
+    console.error(`bridge-exec: failed to start ${command[0]}: ${err.message}`);
+    finish(127);
+  });
+  child.on("exit", (code, signal) => finish(code, signal));
+
+  const forward = (sig) => { try { child.kill(sig); } catch { /* ignore */ } };
+  process.on("SIGINT", () => forward("SIGINT"));
+  process.on("SIGTERM", () => forward("SIGTERM"));
+}
+
+main();
