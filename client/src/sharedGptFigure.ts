@@ -5,9 +5,10 @@ import { seatsOf,seatRotation } from "./house/furnitureConfig";
 // The SDK's GLB asset bundling contract is not present in this repo.
 // Pin the existing public release instead of duplicating a 2.8 MB asset.
 const MODEL="https://raw.githubusercontent.com/jadecoltrane/aihouse/632552a82e1e3e51a6ddb85b52a3786298726a17/assets/models/gpt.glb";
-function disposeModel(root:THREE.Object3D){
+export function disposeModel(root:THREE.Object3D){
   const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
   root.traverse(o=>{
+    if(o instanceof THREE.SkinnedMesh)o.skeleton.dispose();
     if(!(o instanceof THREE.Mesh))return;
     geometries.add(o.geometry);
     for(const m of Array.isArray(o.material)?o.material:[o.material]){
@@ -23,6 +24,7 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
   let root:THREE.Group|undefined,mixer:THREE.AnimationMixer|undefined,clips:THREE.AnimationClip[]=[],last:boolean|undefined,disposed=false;
   const desk=seatsOf("studio_work_table").find(s=>s.id==="desk_s2")!;
   const idle=seatsOf("study_armchair")[0]!;
+  let loading=false, retryAfter=0;
   function update(){
     if(!root||!floor)return;
     const next=working();if(next===last)return;last=next;
@@ -34,14 +36,27 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
     mixer?.stopAllAction();
     const desired=next?["Typing","Sit","Idle"]:["Rest","Sit","Idle"];
     const clip=desired.map(name=>clips.find(c=>c.name.toLowerCase()===name.toLowerCase())).find(Boolean);
-    if(clip)mixer?.clipAction(clip).reset().play();
+    if(clip){mixer?.clipAction(clip).reset().play();mixer?.update(0);}
     shadowRefresh();
   }
-  if(floor)new GLTFLoader().load(MODEL,gltf=>{
-    if(disposed){disposeModel(gltf.scene);return;}
-    root=gltf.scene;clips=gltf.animations;mixer=new THREE.AnimationMixer(root);
-    // Attach to existing floor visibility group. Do not change furniture.
-    floor.add(root);update();
-  },undefined,()=>{ /* Leave scene intact on network/CSP failure. */ });
-  return {tick(dt:number){update();mixer?.update(dt);},dispose(){disposed=true;if(root){mixer?.stopAllAction();mixer?.uncacheRoot(root);root.removeFromParent();disposeModel(root);root=undefined;} }};
+  function tick(dt:number,allow:boolean){
+    if(!floor||disposed)return;
+    const visible=allow&&floor.visible;
+    if(root){
+      if(root.visible!==visible){root.visible=visible;shadowRefresh();}
+      if(visible){update();if(dt>0)mixer?.update(dt);}
+      return;
+    }
+    if(!visible||loading||performance.now()<retryAfter)return;
+    loading=true;
+    new GLTFLoader().load(MODEL,gltf=>{
+      if(disposed){disposeModel(gltf.scene);return;}
+      root=gltf.scene;clips=gltf.animations;mixer=new THREE.AnimationMixer(root);
+      // Visibility is decided with the dining actor on the next paint, not
+      // against the status at the start of this asynchronous request.
+      root.visible=false;
+      floor.add(root);
+    },undefined,()=>{loading=false;retryAfter=performance.now()+60_000;});
+  }
+  return {tick,dispose(){disposed=true;if(root){mixer?.stopAllAction();mixer?.uncacheRoot(root);root.removeFromParent();disposeModel(root);root=undefined;} }};
 }

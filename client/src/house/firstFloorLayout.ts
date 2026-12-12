@@ -8,14 +8,18 @@ const d=FIRST_FLOOR_PLAN.dining;
 export const DINING_SHIFT={x:d.x-d.originalX,z:d.z-d.originalZ} as const;
 
 /** Smaller round dining option, aligned diagonally to leave the center aisle open. */
+// The round setting is permanently staged at the verified seated frame.
+// An empty chair stays out too: there is no entry/exit animation yet.
+export const SEATED_PULL = .09;
+const diagonal = .435 + SEATED_PULL / Math.SQRT2;
 export const ROUND_DINING={
   diameter:.90,
-  offset:.435,
+  offset:diagonal,
   seats:[
-    {member:"chii",id:"dining_seat_w1",dx:-.435,dz:-.435,face:135},
-    {member:"gpt",id:"dining_seat_w2",dx:-.435,dz:.435,face:45},
-    {member:"gemini",id:"dining_seat_e1",dx:.435,dz:-.435,face:225},
-    {member:"grok",id:"dining_seat_e2",dx:.435,dz:.435,face:315},
+    {member:"chii",id:"dining_seat_w1",dx:-diagonal,dz:-diagonal,face:135},
+    {member:"gpt",id:"dining_seat_w2",dx:-diagonal,dz:diagonal,face:45},
+    {member:"gemini",id:"dining_seat_e1",dx:diagonal,dz:-diagonal,face:225},
+    {member:"grok",id:"dining_seat_e2",dx:diagonal,dz:diagonal,face:315},
   ],
 } as const;
 

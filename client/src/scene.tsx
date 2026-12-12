@@ -4,6 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { sharedGptFigure } from "../../server/src/figure-state";
+import { mountDiningCast } from "./diningCast";
 import { mountSharedGptFigure } from "./sharedGptFigure";
 import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
@@ -162,6 +163,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickBayFire = bindBayFire(house.group);
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
+    const diningCast=mountDiningCast(house.groups.furn_1f);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
@@ -551,7 +553,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion);
-        sharedGpt.tick(dt);
+        diningCast.tick(camera, propsRef.current.floorView, gptWorking.current, moving, reduceMotion, dt);
+        const interior=propsRef.current.floorView!=="show"&&propsRef.current.floorView!=="coast";
+        sharedGpt.tick(reduceMotion ? 0 : dt, interior&&(gptWorking.current||!diningCast.claimsGpt()));
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;
@@ -593,6 +597,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       picker.dispose();
       controls.dispose();
+      diningCast.dispose();
       sharedGpt.dispose();
       house.dispose();
       sun.shadow.dispose();

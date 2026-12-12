@@ -4,7 +4,7 @@ import * as T from "three";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
 import {LIVING_JOURNAL_POINT,LIVING_SALON,seatsOf,seatRotation} from "../client/src/house/furnitureConfig.ts";
-import {FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS} from "../client/src/house/firstFloorLayout.ts";
+import {FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS,SEATED_PULL} from "../client/src/house/firstFloorLayout.ts";
 import {buildShell} from "../client/src/house/shell.ts";
 import {buildElevator} from "../client/src/house/elevator.ts";
 import {FLOOR_Y,LAYOUT} from "../client/src/house/villaConfig.ts";
@@ -89,7 +89,9 @@ for(const [i,seat] of ROUND_DINING.seats.entries()){
  const axis=new T.Vector3(0,0,1).transformDirection(chair.matrixWorld);
  const tableCenter=new T.Vector3(FIRST_FLOOR_PLAN.dining.x,y0,FIRST_FLOOR_PLAN.dining.z);
  assert(axis.dot(tableCenter.sub(origin).normalize())>.9999,"chair faces radial table center");
- const placed=box(chair),pulled=placed.clone().translate(axis.multiplyScalar(-.12));
+ // Measure the same full pull from parked, not another .12 beyond seated.
+ const placed=box(chair).translate(axis.clone().multiplyScalar(SEATED_PULL));
+ const pulled=placed.clone().translate(axis.multiplyScalar(-.12));
  const sweep=placed.clone().union(pulled);
  assert(!sweep.intersectsBox(island)&&!sweep.intersectsBox(liftBounds)&&!sweep.intersectsBox(oldBacking),seat.id);
  const dish=box(find("salon_plate_"+seat.member));
