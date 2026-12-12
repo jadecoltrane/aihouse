@@ -75,6 +75,7 @@ export function applyProject(p,actor,args){
       m.participants=participants(args.participants??(m.requested.length?m.requested:defaults));
       if(m.requested.length===0&&difficulty!=="none"&&!m.participants.includes(m.executor))fail("code question requires the selected GPT");
       if(m.requested.length&&m.requested.some(a=>!m.participants.includes(a)))fail("respect Jade's named participants");
+      const namedGpts=m.requested.filter(isGPT);if(namedGpts.length===1)m.executor=namedGpts[0];
       if(m.privacy==="private"&&m.participants.some(isGPT))m.gptBrief=text(args.gptBrief,300,"sanitized GPT brief");
       m.state="OPINIONS";event(p,"planned",{participants:m.participants});break;
     }

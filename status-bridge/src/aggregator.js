@@ -357,7 +357,7 @@ return delegated.children.some(
 memberState(memberId) {
 const leases = [...(this._memberSet(memberId) || [])]
 .map((id) => this.leases.get(id))
-.filter((l) => l && (l.state === "ACTIVE" || l.state === "WAITING_USER" || l.state === "STALLED" || l.state === "DELEGATED"));
+.filter((l) => l && (l.source!=="web-dispatch"||l.expiresAt>this.now()) && (l.state === "ACTIVE" || l.state === "WAITING_USER" || l.state === "STALLED" || l.state === "DELEGATED"));
 const pendingIdle = this.pendingIdle.get(memberId);
 // 先算委派：有活跃委派时亲手出活的判定用更短的静默阈值（绿转蓝），
 // 无委派时用更长的保活窗口（防慢思考误灭）。

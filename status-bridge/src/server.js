@@ -14,6 +14,7 @@ import { Bridge, loadJson } from "./bridge.js";
 import { createRoomService } from "../../server/src/room.mjs";
 import { projectBridgeCall } from "./project-bridge.mjs";
 const room = createRoomService();
+let webJournalTimer;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -117,10 +118,16 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   log.info(`[status-bridge] listening on http://${HOST}:${PORT} (pid ${process.pid})`);
   bridge.start();
+  if(process.env.ROOM_GITHUB_TOKEN){
+    // Mechanical conditional Git polling only, never an AI wakeup or lease.
+    const drain=()=>room.drainWebChat().catch(e=>log.warn("[room-web] request drain failed:",e.message));
+    void drain();webJournalTimer=setInterval(drain,60000);webJournalTimer.unref();
+  }
 });
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
+  clearInterval(webJournalTimer);
   bridge.stop();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();

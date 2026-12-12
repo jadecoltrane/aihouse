@@ -30,7 +30,7 @@ function validateContext(value) {
 
 export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetcher = fetch, now = Date.now } = {}) {
   const api = "https://api.github.com/repos/" + REPO;
-  let cache = null, tail = Promise.resolve();
+  let cache = null, tail = Promise.resolve(), lastWebSha=null, webDrain=null;
   async function github(path, { method = "GET", body, etag } = {}) {
     const headers = { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
     if (token) headers.authorization = "Bearer " + token;
@@ -70,17 +70,28 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   }
   // Serialize locally; non-fast-forward writes from other instances are
   // rejected by GitHub, then re-read and re-validate against their new head.
-  function mutate(fn, message) {
+  function mutate(fn, message, webId) {
     const task = tail.then(async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const s = await snapshot(true);
-        const draft = structuredClone(s);
-        const { result, archives = {} } = await fn(draft);
+        let draft = structuredClone(s);
+        if(webId){
+          const [req,receipt]=await Promise.all([file("web-chat/request.json",s.sha),file("web-chat/result.json",s.sha)]);
+          if(receipt.id===webId)return receipt;
+          if(req.id!==webId)fail("web request replaced before processing",409);
+        }
+        let result,archives={};
+        try{({result,archives={}}=await fn(draft));}
+        catch(e){
+          if(!webId||![400,409,429].includes(e.status))throw e;
+          draft=structuredClone(s);result={error:e.message,status:e.status};
+        }
         const changes = { ...archives };
+        if(webId)changes["web-chat/result.json"]={id:webId,ok:!result.error,...result};
         for (const [key, name] of [["context", PATHS[0]], ["room", PATHS[1]], ["cursors", PATHS[2]]]) {
           if (compact(s[key]) !== compact(draft[key])) changes[name] = draft[key];
         }
-        try { await commit(s, changes, message); return result; }
+        try { await commit(s, changes, message); return webId?changes["web-chat/result.json"]:result; }
         catch (e) { if (e.status !== 409 || attempt === 2) throw e; cache = null; }
       }
     });
@@ -98,7 +109,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   function activeVisit(entry) {
     return entry.visit && now() - entry.visit.startedAt < VISIT_TTL ? entry.visit : null;
   }
-  async function getContext({ author } = {}) {
+  async function getContext({ author } = {},webId) {
     if (!author) return contextResult(await snapshot());
     return mutate(s => {
       const result = contextResult(s);
@@ -107,9 +118,9 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       entry.contextTokens = result.tokenUpperBound;
       entry.visit = { startedAt: now(), contextEnvelopeTokens: tokenUpperBound(result), readDelivered: false };
       return { result };
-    }, "room: record context read");
+    }, "room: record context read",webId);
   }
-  async function read({ author, limit = 12 }) {
+  async function read({ author, limit = 12 },webId) {
     member(author);
     if (!Number.isInteger(limit) || limit < 1) fail("invalid read limit");
     return mutate(s => {
@@ -147,9 +158,9 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       entry.readTokens = result.tokenUpperBound;
       visit.readDelivered = true;
       return { result };
-    }, "room: advance reader");
+    }, "room: advance reader",webId);
   }
-  async function post(args) {
+  async function post(args,webId) {
     const author = member(args.author);
     const summary = line(args.summary, 18, "summary");
     const body = line(args.body, 220, "body");
@@ -181,16 +192,42 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
         }
       }
       return { result: { message }, archives };
-    }, "room: leave journal note");
+    }, "room: leave journal note",webId);
   }
-  async function pass({ author }) {
+  async function pass({ author },webId) {
     member(author);
     return mutate(s => {
       const entry = reader(s, author);
       if (entry.visit || !entry.lastPass || now() - Date.parse(entry.lastPass) >= VISIT_TTL) entry.lastPass = new Date(now()).toISOString();
       delete entry.visit;
       return { result: { passed: true } };
-    }, "room: silent visit");
+    }, "room: silent visit",webId);
+  }
+  // The web resident can commit one public request at a time via the GitHub
+  // connector. Only this service changes canonical data, with atomic receipt.
+  // The branch is public: never submit secrets or private project opinions here.
+  async function drainWebChat(){
+    if(!token)return;
+    if(webDrain)return webDrain;
+    webDrain=(async()=>{
+      const s=await snapshot(true);
+      if(s.sha===lastWebSha)return;
+      const [req,receipt]=await Promise.all([file("web-chat/request.json",s.sha),file("web-chat/result.json",s.sha)]);
+      if(req.id===null||req.id===receipt.id){lastWebSha=s.sha;return;}
+      if(typeof req.id!=="string"||!/^[a-f0-9-]{36}$/.test(req.id))return;
+      const ops={room_context:getContext,room_read:read,room_post:post,room_pass:pass};
+      const op=Object.hasOwn(ops,req.op)?ops[req.op]:null;
+      const args={...(req.args&&typeof req.args==="object"&&!Array.isArray(req.args)?req.args:{}),author:"gpt-chat"};
+      try{
+        if(!op)fail("unsupported web journal operation");
+        await op(args,req.id);
+      }catch(e){
+        if(![400,409,429].includes(e.status))throw e;
+        await mutate(()=>({result:{error:e.message,status:e.status}}),"room: reject web journal request",req.id);
+      }
+      lastWebSha=s.sha;
+    })();
+    try{return await webDrain;}finally{webDrain=null;}
   }
   async function view() {
     const s = await snapshot();
@@ -205,5 +242,5 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       return { result: contextResult(s) };
     }, "room: edit house rules");
   }
-  return { room_context: getContext, room_read: read, room_post: post, room_pass: pass, view, editRules };
+  return { room_context: getContext, room_read: read, room_post: post, room_pass: pass, view, editRules, drainWebChat };
 }
