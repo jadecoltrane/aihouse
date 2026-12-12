@@ -74,7 +74,7 @@ export function buildSalonDining() {
   const compote=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.05,0],[.048,.018],[.024,.036],
     [.045,.058],[.088,.075],[.102,.096],[.095,.098],[.064,.080],[0,.071]].map(([r,y])=>new THREE.Vector2(r,y)),24),glazed);
   compote.name="salon_compote";compote.position.set(x,top+.005,z);group.add(compote);
-  for(const [i,dx,dz] of [[0,-.029,.003],[1,.023,.011],[2,.004,-.028]]) {
+  for(const [i,dx,dz] of [[0,-.029,.003],[1,.023,.011],[2,.004,-.028]] as const) {
     const cookie=knob(x+dx,top+.095,z+dz,.021,i===1?linen:edge);cookie.scale.y=.72;group.add(cookie);
   }
   for(const c of SALON_DINING.chairs) {

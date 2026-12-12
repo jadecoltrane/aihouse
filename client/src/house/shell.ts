@@ -784,7 +784,7 @@ export function buildShell(m: Materials): GroupMap {
       const span = Math.abs(outer - inner) - 0.04;
       gNW.add(glassPlane(span + 0.012, DOOR_H - 0.115, m.glass, cx, (DOOR_H + 0.042) / 2, -5.15));
       for (const x of [outer, inner]) gNW.add(box(0.04, DOOR_H - 0.02, 0.048, m.windowTrim, x, (DOOR_H + 0.02)/2, -5.15, false));
-      for (const [y,h] of [[DOOR_H - 0.025, 0.05], [0.85, 0.036], [0.05, 0.06]]) {
+      for (const [y,h] of [[DOOR_H - 0.025, 0.05], [0.85, 0.036], [0.05, 0.06]] as const) {
         gNW.add(box(span, h, 0.048, m.windowTrim, cx, y, -5.15, false));
       }
       gNW.add(box(0.02, 0.14, 0.024, m.gold, inner + side * 0.018, 0.94, -5.185, false));
@@ -895,7 +895,7 @@ export function buildShell(m: Materials): GroupMap {
     for (const x of [1.88, 2.82]) {
       g.add(box(0.024, doorSideStileH, 0.018, m.windowTrim, x, 0.028 + doorSideStileH / 2, 2.904, false));
     }
-    for (const [y0, y1] of [[0.05, doorSpringY - 0.012], [doorSpringY + 0.012, 1.82]]) {
+    for (const [y0, y1] of [[0.05, doorSpringY - 0.012], [doorSpringY + 0.012, 1.82]] as const) {
       g.add(box(0.024, y1 - y0, 0.018, m.windowTrim, 2.35, (y0 + y1) / 2, 2.904, false));
     }
     for (const y of [0.038, doorSpringY]) {

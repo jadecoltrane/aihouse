@@ -439,7 +439,7 @@ export function buildVilla(opts?: {
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
   /** 开发离线预览；正式场景调用不传。 */
-  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean };
+  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
 }): Villa {
@@ -463,14 +463,14 @@ export function buildVilla(opts?: {
   merge(buildShell(mats));
   merge(buildRoof(mats));
   merge(buildElevator(mats));
-  const courtyard = buildCourtyard(mats);
+  const courtyard = buildCourtyard(mats, opts?.furniturePreview?.fullCollection);
   if (opts?.architecturePreview) {
     merge({ plinth_base: courtyard.plinth_base! });
     for (const [name, g] of Object.entries(courtyard)) {
       if (name !== "plinth_base") g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     }
   } else merge(courtyard);
-  const cDecor = buildCourtyardDecor(mats);
+  const cDecor = buildCourtyardDecor(mats, opts?.furniturePreview?.fullCollection);
   if (!opts?.architecturePreview) {
     merge(cDecor.groups);
     merge(buildExterior(mats));
