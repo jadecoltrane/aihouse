@@ -1,3 +1,4 @@
+import { climberLight } from "./sunroomCanopy";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
@@ -45,7 +46,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     const a=Math.PI/2+u*Math.PI/8;
     return [cx+r*Math.cos(a),y,cz+r*Math.sin(a)];
   };
-  const bead=(pt:Pt,r:number,tint:number)=>geo(new T.IcosahedronGeometry(r,0).translate(...pt),tint);
+  const bead=(pt:Pt,r:number,tint:number)=>geo(new T.OctahedronGeometry(r*1.1,0).translate(...pt),tint);
   const cord=(u:number)=>arc(u,2.797-.068*Math.abs(Math.sin(Math.PI*u)),rGlass+.094);
   for(let i=0;i<=24;i++){
     const a=cord(i/6);
@@ -59,7 +60,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84);
   }
   for(let i=0;i<=4;i++)for(let j=1;j<=6;j++){
-    bead(arc(i,2.78-j*.317,rGlass+.105),.022,j%2?0xffd892:milk);
+    bead(climberLight(i,2.78-j*.317),.022,j%2?0xffd892:milk);
   }
 
   // Six low spun-brass path lamps beside (not through) the planting.

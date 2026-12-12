@@ -248,14 +248,26 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking:true,footprint:SALON_ACCENTS.posy.footprint,slots:[]},
   {
     id: "sunroom_armchair",
-    name: "花房亚麻翼背休闲椅",
+    name: "花房西侧藤编椅",
     room: "花房",
     floor: 1,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: -2.67, x1: -1.83, z0: 1.23, z1: 2.07 },
+    footprint: { x0: -2.83, x1: -2.38, z0: 1.26, z1: 1.73 },
     slots: [
-      { id: "sunroom_chair_slot", x: -1.6, y: f1, z: 1.55, facingDeg: 135, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "sunroom_chair_slot", x: -2.43, y: f1, z: 1.94, facingDeg: 111, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+    ],
+  },
+  {
+    id: "sunroom_north_armchair",
+    name: "花房北侧藤编椅",
+    room: "花房",
+    floor: 1,
+    tags: ["Life_Fun"],
+    blocking: true,
+    footprint: { x0: -1.98, x1: -1.51, z0: .86, z1: 1.32 },
+    slots: [
+      { id: "sunroom_north_slot", x: -1.32, y: f1, z: 1.36, facingDeg: 202, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -283,7 +295,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     slots: [],
   },
 
-  obstacle("sunroom_table", "花房圆茶几", "花房", 1, -1.81, -1.33, 1.84, 2.32),
+  obstacle("sunroom_table", "花房圆茶几", "花房", 1, -2.28, -1.70, 1.425, 2.005),
 
   /* ===================== 2F ===================== */
   {

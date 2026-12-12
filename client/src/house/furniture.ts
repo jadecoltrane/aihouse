@@ -1,3 +1,5 @@
+import { addSunroomCanopy } from "./sunroomCanopy";
+import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
 import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
@@ -10,6 +12,7 @@ import { buildMalibuTerraceParty } from "./malibuTerraceParty";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
+import { sunroomPlanters } from "./sunroomPlanters";
 import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
 import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
@@ -859,6 +862,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const slabPendants = wallLinked(g, "slab_2f");
     slabPendants.name = "slab_2f_pendants";
     const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
+    addSunroomCanopy(slabPendants,m,ceilingY);
     addRoomPendant(slabPendants, m, "macaron-kitchen", -1.8, ceilingY, -1.05, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
@@ -1056,11 +1060,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addRoomPendant(slabPendants,m,"rose-bouquet",diningCenter.x,ceilingY,diningCenter.z,.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
-    if(!suite)addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true); // expose the flagstones
-    if(suite) g.add(collectionLounge(suite,-2.25,1.65,Math.PI*.25,"gemini"));
-    else addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
-    // 花房圆茶几（不挡入口）
-    if(suite) g.add(collectionTable(suite,"sunroom",-1.57,2.08,.48,.48,.436,"petal",tabletop)); else {
+    if (suite) addSunroomTea(g,suite,tabletop);
+    else {
+      addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true);
+      addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
       const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.57, 0.418, 2.08, 14);
       sTblTop.castShadow = false;
       g.add(sTblTop);
@@ -1068,11 +1071,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       sTblLeg.castShadow = false;
       g.add(sTblLeg);
     }
-    // 弧形玻璃内侧错落盆栽群（绝不挡住东口 x=-1.2）
-    addPottedPlant(g, fm, m, -3.05, 0, 0.98, 1.18, "fern");
-    addPottedPlant(g, fm, m, -2.85, 0, 1.88, 1.0, "iris");
-    addPottedPlant(g, fm, m, -1.98, 0, 2.52, 0.95, "olive");
-    addPottedPlant(g, fm, m, -2.55, 0, 0.82, 0.78, "rose");
+    g.add(sunroomPlanters(extraMaterials));
 
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。

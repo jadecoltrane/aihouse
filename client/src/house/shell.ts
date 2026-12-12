@@ -1,3 +1,5 @@
+import { addSunroomClimbers } from "./sunroomCanopy";
+import { addSunroomSheers } from "./sunroomSheers";
 import { eastFacadeFlowerBox, frontRightBelt } from "./facadeAccents";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import * as THREE from "three";
@@ -797,6 +799,8 @@ export function buildShell(m: Materials): GroupMap {
       const a = Math.PI / 2 + (i / 4) * (Math.PI / 2);
       g.add(cyl(0.07, 0.07, H + 0.036, m.trim, cx + rColumn * Math.cos(a), H / 2, cz + rColumn * Math.sin(a), 10));
     }
+    addSunroomSheers(g,m,H);
+    addSunroomClimbers(g,m);
     // 低植带环扇 R 2.62~2.90：落地（y=0 为底、高 0.25H），圆弧严格位于圆心 (-1.2,0.5) 西南象限
     const bedShape = new THREE.Shape();
     bedShape.moveTo(cx, -cz - 2.9);
