@@ -822,9 +822,9 @@ export function addDessertSignboard(
   }
 
   const edge=new THREE.Shape();
-  const n=72;
+  const n=60;
   for(let i=0;i<n;i++){
-    const a=i*Math.PI*2/n,r=.471+.013*Math.cos(a*18);
+    const a=i*Math.PI*2/n,r=.468+.009*Math.cos(a*15);
     const x=Math.cos(a)*r,y=Math.sin(a)*r;
     if(i===0)edge.moveTo(x,y);else edge.lineTo(x,y);
   }
@@ -859,19 +859,20 @@ export function addDessertSignboard(
   icing.setAttribute("position",new THREE.Float32BufferAttribute(v,3));
   icing.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
   icing.setIndex(ix);icing.computeVertexNormals();
-  layer("dessert_strawberry_glaze",icing,mat.awningPink);
+  const strawberry = mat.awningPink.clone();
+  strawberry.color.setHex(0xd66e91);
+  layer("dessert_strawberry_glaze",icing,strawberry);
 
+  // A few bold sugar strokes read as a mark rather than fine visual noise.
   const sprinkles=[
-    [18,.77,.035,.10],[55,1.82,.021,.67],[96,1.13,.039,-.28],
-    [129,1.85,.030,.37],[161,.87,.028,-.88],
-    [214,1.14,.041,.43],[252,1.81,.026,-.47],
-    [296,.87,.032,.45],[329,1.53,.023,-.51],
+    [65,.90,.049,.24],[96,1.22,.043,-.32],[148,1.39,.037,.66],
+    [235,1.07,.046,.35],[284,.87,.038,-.43],
   ] as const;
   for(const [i,[deg,b,length,roll]] of sprinkles.entries()){
     const a=deg*Math.PI/180,r=ringR+(ringTube+.004)*Math.cos(b);
-    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.009;
-    const stick=layer("dessert_sugar_press",new THREE.BoxGeometry(length,.010,.006),
-      i%3===0?mat.brassMatte:i%3===1?mat.windowTrim:mat.shutterPink,z);
+    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.0095;
+    const stick=layer("dessert_sugar_press",new THREE.BoxGeometry(length,.015,.008),
+      i===3?mat.shutterPink:mat.windowTrim,z);
     stick.position.set(Math.cos(a)*r,Math.sin(a)*r,z);
     stick.rotation.set(.10*Math.sin(a),.34*Math.cos(a),a+Math.PI/2+roll);
   }

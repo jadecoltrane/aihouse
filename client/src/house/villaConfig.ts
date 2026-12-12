@@ -85,7 +85,7 @@ export const WINDOWS: {
 
   // ---------- 2F（秀气小拱窗，头高统一 y=4.87，标准窗台 y=3.65） ----------
   // 2F 南墙：删除正中窗 w2f_s_center 改回实心外墙与甜品招牌，只保留左侧大厅拱窗 x=-0.70 与右侧卧室 A 拱顶法式阳台门
-  { id: "w2f_s_hall", wall: "s2", center: -0.7, width: 0.8, type: "B", sillY: 3.65, height: 1.22 },
+  { id: "w2f_s_hall", wall: "s2", center: -0.47, width: 0.8, type: "B", sillY: 3.65, height: 1.22 },
   // 2F 北墙：工作室西/东两窗对齐 1F 厨房北窗（x=-2.20 / -0.95），书房窗 x=+2.50
   { id: "w2f_n_tea", wall: "n2", center: -2.2, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
   { id: "w2f_n_studio", wall: "n2", center: -0.95, width: 0.96, type: "B", sillY: 3.65, height: 1.22 },
