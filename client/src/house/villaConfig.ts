@@ -27,8 +27,8 @@ export const VILLA_COLORS = {
   wallInnerVanilla: 0xfffbf2, // 柔和明亮的香草奶白色房间内墙（微缩甜品橱窗感）
   plaster: 0xf3ede6,
   windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏
-  tileRoof: 0xe49ea3, // 草莓粉瓦暖调
-  tileRoofLight: 0xedaebd, // 瓦片描边浅粉
+  tileRoof: 0xbf878e, // 柔和旧玫瑰粉瓦
+  tileRoofLight: 0xd29fa3, // 低对比瓦片边缘
   awningPink: 0xe78ca2, // 遮阳篷与甜品招牌草莓粉（与屋顶、大门呼应）
   doorPink: 0xdfa4b4, // 主门奶油玫瑰粉
   shutterPink: 0xe8a8b8, // 粉蔷薇花色
@@ -65,10 +65,12 @@ export type WallId =
 export const WINDOWS: {
   id: string; wall: WallId; center: number; width: number; type: WindowType;
   sillY: number; height: number;
+  /** Fixed, unobstructed picture sash. Zero rise = straight head. */
+  picture?: { rise: number };
 }[] = [
   // ---------- 1F（宽大舒展观景大拱窗，头高统一 y=2.62） ----------
-  // 1F 南墙：只留餐厅大拱窗 x=+2.35（与 2F 卧室 A 法式门同轴）；客厅大拱窗 w1f_s_living 已删改回实心外墙
-  { id: "w1f_s_dining", wall: "s1", center: 2.35, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
+  // 1F 南墙：只留餐厅低弧顶观景窗 x=+2.35（与 2F 卧室 A 法式门同轴）；客厅大拱窗 w1f_s_living 已删改回实心外墙
+  { id: "w1f_s_dining", wall: "s1", center: 2.35, width: 1.64, type: "B", sillY: 0.78, height: 1.84, picture: { rise: 0.25 } },
   // 1F 东墙：南北对称双大拱窗（维持 v16 原样，上下对齐 2F 东两窗 z=±1.45）
   { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
   { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
@@ -92,7 +94,7 @@ export const WINDOWS: {
   { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
   { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
   // 2F 西墙：工作室主活动区秀气小拱窗（居中 z=-1.25，宽 1.0 收窄成秀气比例）
-  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
+  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.74, type: "B", sillY: 3.46, height: 1.41, picture: { rise: 0 } },
 
   // ---------- 3F 阁楼 ----------
   // 3F 北山墙小拱窗（勘误 B5：sillY=6.30、窗高 0.90H、窗顶 7.20，加回细十字窗格）

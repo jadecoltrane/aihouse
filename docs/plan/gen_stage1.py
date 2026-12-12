@@ -27,8 +27,11 @@
 """
 import math, os
 
-OUT_DIR = os.path.expanduser("~/workspace/goals/ai/hidden_files/stage1-plan")
-HTML_OUT = os.path.expanduser("~/workspace/goals/ai/files/fen-se-bie-shu-stage1-ping-mian-tu.html")
+# Default to the committed file; AIHOUSE_PLAN_HTML can redirect a test run.
+HTML_OUT = os.environ.get(
+    "AIHOUSE_PLAN_HTML",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "fen-se-bie-shu-stage1-ping-mian-tu.html"),
+)
 
 # ---------------------------------------------------------------- 样式
 C = dict(
@@ -302,7 +305,7 @@ class Plan:
                 '</defs>' + inner + '</svg>')
 
 # ================================================================ 1F 平面
-def build_1f():
+def build_1f(picture_preview=False):
     p = Plan("一楼平面图 1F", "y=0.45 · 主楼 x -3.6~+3.6 / z -2.9~+2.9 · 茶室北面东侧 x 0~+3.6 / z -5.15~-2.9 · 花房西南 1/4 圆弧 R=2.4 · 北门外留空至围栏 z -6.85",
              -5.2, 4.0, -6.85, 4.0, scale=48)  # v7 P1-4: 视口西扩至 x=-5.2、南扩至 z=4.0，容纳门廊柱 (z=3.75) 与西侧格栅平棚 (x -5.00~-3.675)
     p.grid()
@@ -358,7 +361,7 @@ def build_1f():
     p.door(0.55, 2.9, 1.05, "N", "主门·粉色双开", handle=True, double=True, ldy=-10)    # 主门: 双开内开, 每扇 0.525, 门把在中缝, 标签留室内
     p.window(-2.20, -2.9, 0.90, "N", "B", " 厨房西·拱窗")  # v16: 替换原北 1F 假窗浮雕 #1, 0.90×1.27 sillY 1.35 顶 2.62, 与 2F 同轴
     p.window(-0.95, -2.9, 0.86, "N", "B", " 厨房东·拱窗")  # v16: 替换原北 1F 假窗浮雕 #2, 0.86×1.27 sillY 1.35 顶 2.62, 与 2F 同轴
-    p.window(2.35, 2.9, 1.00, "S", "B", " 餐厅·大拱窗")  # v16: 对齐 2F 卧室 A 法式门 x=2.35, 放大至 1.00×1.60 sillY 1.02 顶 2.62
+    p.window(2.35, 2.9, 1.64 if picture_preview else 1.00, "S", "B", " 餐厅·低弧观景窗" if picture_preview else " 餐厅·大拱窗")  # v16: 对齐 2F 卧室 A 法式门 x=2.35, 放大至 1.00×1.60 sillY 1.02 顶 2.62
     # v18: 正面 1F 左窗 w1f_s_living 已删 (洞口 x -1.07~-0.33 封实改奶油墙), 墙边小绿植 (奶油白陶盆＋薄荷绿叶丛, x=-0.70, z=3.25, 落南侧绿地)
     p.add(f'<circle cx="{p.X(-0.70):.1f}" cy="{p.Y(3.25):.1f}" r="{0.09*p.s:.1f}" fill="#f5efe6" stroke="#8a7a6a" stroke-width="1.2"/>')
     p.add(f'<circle cx="{p.X(-0.70):.1f}" cy="{p.Y(3.25):.1f}" r="{0.06*p.s:.1f}" fill="#8fd1a6" stroke="#5a8a4a" stroke-width="0.8"/>')
@@ -467,7 +470,7 @@ def build_1f():
     return p
 
 # ================================================================ 2F 平面
-def build_2f():
+def build_2f(picture_preview=False):
     p = Plan("二楼平面图 2F", "y=3.00 · 主楼同 1F 外墙基准线 · 东北茶室单坡玻璃顶（B6）· 东北书房",
              -4.4, 4.0, -5.6, 3.4, scale=48)
     p.grid()
@@ -494,7 +497,7 @@ def build_2f():
     p.window(-0.70, 2.9, 0.80, "S", "B", " 大厅·拱窗＋花箱")  # v18: 0.80×1.22 sillY 3.65 顶 4.87, 正面 2F 左窗配花箱, 与 1F 餐厅窗同轴
     p.window(3.6, -1.45, 1.00, "E", "B", "·拱窗＋花箱")  # v18: 1.00×1.22 sillY 3.65 顶 4.87, 东面 2F 北窗配花箱
     p.window(3.6, 1.45, 1.00, "E", "B", "·拱窗")  # v19: 改回与北窗对称的小拱窗 1.00×1.22 sillY 3.65 顶 4.87, 取消朱丽叶阳台
-    p.window(-3.6, -1.25, 1.00, "W", "B", " 工作室主窗·拱窗")  # v18: 收窄至 1.00×1.22 sillY 3.65 顶 4.87, 只留薄窗台
+    p.window(-3.6, -1.25, 1.74 if picture_preview else 1.00, "W", "B", " 工作室·直顶观景窗" if picture_preview else " 工作室主窗·拱窗")  # v18: 收窄至 1.00×1.22 sillY 3.65 顶 4.87, 只留薄窗台
     # ---- 内隔断
     # 卧室 A: 北墙 z=-0.3 (x 1.35~3.6) + 西墙 x=1.35 (z -0.3~2.9, 紧贴电梯井东边与 1F 旧东界半高墙同轴, 门开在南端 z 1.85~2.75, 推拉门 (沿西墙向北推拉, 零扫过区)) 全高
     p.wall(1.35, -0.3, 3.6, -0.3, kind="int")
@@ -657,13 +660,13 @@ def build_roof():
     p.note(-0.8, -0.6, "玻璃天窗", fs=10, col="#2e7fa8")
     p.note(-0.8, -0.25, "与南坡齐平共面", fs=9, col="#2e7fa8")
     # 2F 室内过道法式花房采光顶 (v10 按风格 S0-3: 向西微坡透明玻璃采光顶, 奶油白细格栅分格, 南沿 z=3.00 与西沿 x=-1.35 包奶油白檐口压条＋缩小版白圆珠花边; x -1.20~0.075 西挑至 -1.35 × z 0.40~2.90 南挑至 3.00, 东沿 y=5.739 → 西沿 y=5.55 坡 8.4°, 室内净高西沿 2.55H、东沿 2.74H (西低东高); v7 P0-2: 北沿 z=0.40 加奶油白框三角形封头玻璃 (x -1.20~0.075, y 5.55~5.739) 密封至西低坡南檐 y=5.55, 不压天窗; 西低坡不再直线前延, 前延至 z=2.90 会削穿 2F 大厅南窗顶与露台门顶; 露台本身开敞无顶)
-    p.add(f'<rect x="{p.X(-1.35):.1f}" y="{p.Y(0.4):.1f}" width="{1.425*p.s:.1f}" height="{2.6*p.s:.1f}" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>')  # v11 P1-6: 东沿收至 x=0.075 (y=5.739, 与 3F 膝墙外皮密封)
+    p.add(f'<rect x="{p.X(-1.35):.1f}" y="{p.Y(0.585):.1f}" width="{1.425*p.s:.1f}" height="{2.415*p.s:.1f}" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>')  # v11 P1-6: 东沿收至 x=0.075 (y=5.739, 与 3F 膝墙外皮密封)
     # v7 P0-2: 北沿三角形封头玻璃 (z=0.40, x -1.20~0.15, y 5.55~5.75 奶油白框, 垂直密封落到西低坡南檐 y=5.55; 北沿止于 z=0.40 不压天窗 z≤0.30)
-    p.add(f'<line x1="{p.X(-1.2):.1f}" y1="{p.Y(0.4):.1f}" x2="{p.X(0.075):.1f}" y2="{p.Y(0.4):.1f}" stroke="#2e7fa8" stroke-width="3"/>')  # v11 P1-6: 封头东沿收至 x=0.075
+    p.add(f'<line x1="{p.X(-1.35):.1f}" y1="{p.Y(0.585):.1f}" x2="{p.X(0.075):.1f}" y2="{p.Y(0.585):.1f}" stroke="#2e7fa8" stroke-width="3"/>')  # v11 P1-6: 封头东沿收至 x=0.075
     p.note(-0.6, 1.65, "法式花房采光顶", fs=9.5, col="#2e7fa8")
-    p.note(-0.6, 2.05, "东 y=5.739→西 y=5.55", fs=8, col="#2e7fa8")
-    p.note(-0.5, 0.78, "北沿三角形封头玻璃", fs=8, col="#2e7fa8")
-    p.note(-0.5, 1.06, "y 5.55~5.739 密封至西低坡南檐", fs=8, col="#2e7fa8")
+    p.note(-0.6, 2.05, "现模型：水平玻璃顶", fs=8, col="#2e7fa8")
+    p.note(-0.5, 0.78, "玻璃框北沿 z=0.585", fs=8, col="#2e7fa8")
+    p.note(-0.5, 1.06, "瓦檐止于 z≈0.572，不压玻璃", fs=8, col="#2e7fa8")
     # 茶室单坡细格栅玻璃顶 B6 (v13: x 0.00~+3.60 × z -5.15~-2.90, 南 y=3.25→北 y=3.00; 不设 2F 后阳台与白栏杆)
     p.add(f'<rect x="{p.X(0.0):.1f}" y="{p.Y(-5.15):.1f}" width="{3.6*p.s:.1f}" height="{2.25*p.s:.1f}" fill="#cfe4ef" stroke="#2e7fa8" stroke-width="2"/>')
     for _gx in (0.45, 0.90, 1.35, 1.80, 2.25, 2.70, 3.15):  # 顺坡细格栅 7 根
@@ -1480,12 +1483,97 @@ def section(title, subtitle, svg, notes):
 <ul class="notes">{lis}</ul>
 </section>"""
 
+def build_dining_chair_preview():
+    """Independent diagram for the opt-in V2 dining preview; locks the v19 sheet."""
+    p = Plan("餐厅低椅样板 · 后移校对", "现模型选装预览，不覆盖 v19 底图。+x 东（向右），+z 南（向下）。", 1.36, 3.26, -1.02, 0.83, scale=214, margin=46)
+    p.grid()
+    p.furn(2.505, -0.15, 0.85, 1.40, "", fill="#ead6b9")
+    p.note(2.70, 0.37, "桌面 0.56H（未移）", fs=11, col=C["wall_ext"])
+    p.furn(1.805, -0.45, 0.30, 0.35, "", fill="#9CB29D")
+    p.furn(1.805, -0.45, 0.245, 0.30, "", fill="#E1E6D5")
+    p.note(1.803, -0.21, "样板低椅", fs=11, col=C["wall_ext"])
+    p.note(1.803, -0.12, "座高 0.28H", fs=9, col=C["text"])
+    for x,z,r,fill in [(1.62,-0.77,0.029,"#767aab"),(1.805,-0.45,0.021,"#526C51"),(2.182,-0.45,0.095,"#fff8ef"),(2.182,-0.45,0.023,"#AF674D")]:
+        p.add(f'<circle cx="{p.X(x):.1f}" cy="{p.Y(z):.1f}" r="{r*p.s:.1f}" fill="{fill}" stroke="#63545A" stroke-width="1"/>')
+    p.note(1.61, -0.87, "A 走近参考点", fs=10, col="#545888")
+    p.note(1.80, -0.66, "B 落座原点", fs=10, col="#526C51")
+    p.note(2.29, -0.32, "C 盘心／伸手参照", fs=10, col="#955D49")
+    p.dim_h(1.805, 2.08, 0.10, "至桌边 0.275H", off=0.07)
+    p.dim_h(1.805, 2.182, 0.23, "至盘心 0.377H", off=0.07)
+    p.notes = [
+        "站立 A=(1.620,0.450,-0.770)，朝南；落座 B=(1.805,0.450,-0.450)，朝东。坐点相对第一轮低椅试配后移 0.15H，不能拿 A 直接播放固定在椅子上的坐姿。",
+        "餐桌不动，桌沿 x=2.08，桌面相对本层地面 0.56H。盘心 C=(2.182,1.032,-0.450)，作为手部重定向参考，不等于已经够到盘子。",
+        "座面 0.28H，坐垫有效宽 0.30H、前后深 0.245H。这张图只记录西侧雾粉软包低椅样板。对面鼠尾草藤编椅保留原占地与 0.34H 座高，桌高和脚印不改；两种椅子为外观试样，不代表全屋已改，也不宣称已接通转身或开饭动作。",
+    ]
+    return p
+
+def build_salon_dining_preview():
+    p = Plan("法式低餐桌 · 四位成员的餐椅", "家具预览，非角色动作坐标。单位 H = 小人身高。", 1.24, 3.59, -2.95, 1.44, scale=121, margin=44)
+    p.grid()
+    p.wall(3.6, -2.9, 3.6, 1.43, "ext")
+    p.wall(1.27, -2.9, 3.6, -2.9, "ext")
+    p.door(2.0, -2.9, 1.0, "S", "茶室", double=True)
+    p.furn(3.045, -2.5075, .89, .565, "餐边柜", fill="#e5d7c2")
+    p.furn(2.505, -.15, .85, 1.40, "低餐桌 · 0.50H", fill="#edc8ad")
+    for x,z,label,color,west in [
+            (1.805,-.45,"小叽","#d99aaa",True),
+            (1.805,.15,"GPT","#f3e5d0",True),
+            (3.17,-.45,"Gemini","#bdcdd0",False),
+            (3.17,.15,"Grok","#a97579",False)]:
+        p.furn(x+(-.06 if west else .06),z,.439,.336,"", fill="#eeebe3")
+        p.furn(x,z,.297,.336,label,fill=color)
+    p.note(2.16, .93, "淡灰范围：后拉 0.12H 的占位", fs=9, col=C["text"])
+    p.notes = [
+        "餐桌中心 (2.505, -0.15) 不变，沿用原 0.85×1.40H 占位，桌面由 0.56H 降至 0.50H。四椅座高统一 0.28H，椅背和面料按成员区分；本图四个名字是设计灵感，不是固定席位。",
+        "逐椅验证 0.12H 后拉不碰墙或邻近家具；东侧最小余量约 0.077H。平面简化占位中通往茶室可通过 0.26H 的圆形测试轮廓。该数值不是角色宽度，也不是已上线的寻路结果。",
+        "仅餐厅家具预览；选装标记 salonDining。未改已认可的白模墙线、大窗、其他房间或角色动作。"
+    ]
+    return p
+
+def build_studio_furniture_preview():
+    p = Plan("工作室家具预览 · 四人长桌", "仅家具试样，沿用已获认可的西向直顶大窗、房间墙线和书柜位置。", -3.66, .10, -2.94, .56, scale=157, margin=59)
+    p.grid()
+    p.wall(-3.6,-2.90,-3.6,.40,"ext")
+    p.wall(-3.6,-2.90,.10,-2.90,"ext")
+    p.wall(-3.6,.40,-1.20,.40,"ext")
+    p.window(-3.6,-1.25,1.74,"W","", "西向观景窗")
+    p.furn(-1.60,-2.63,2.25,.28,"原矮书柜",fill="#e0c7af")
+    p.furn(-1.65,-1.10,1.80,.90,"",fill="#e5c4a7")
+    p.note(-1.65,-1.10,"工作长桌 0.52H",fs=10,col=C["text"])
+    for x,z,label,color,north in [
+            (-2.10,-1.79,"小叽","#d599b0",True),
+            (-1.20,-1.79,"Gemini","#aabfd0",True),
+            (-2.10,-.41,"GPT","#ebddc0",False),
+            (-1.20,-.41,"Grok","#a37478",False)]:
+        p.furn(x,z+(-.06 if north else .06),.332,.432,"",fill="#eeebe3")
+        p.furn(x,z,.332,.296,label,fill=color)
+        p.furn(x,-1.39 if north else -.81,.355,.250,"",fill=color)
+    p.furn(-2.42,.14,.36,.36,"脚凳",fill="#e6decd")
+    p.notes=[
+        "桌面 0.56→0.52H，座面 0.34→0.28H；抽屉只做短边，长边留腿位。",
+        "笔记本中心距座位在南北方向的距离从 0.52H 缩短到 0.40H；通过设备落在桌垫上的测试，不等于小人已能触到键盘。",
+        "脚凳朝南移 0.10H，四把椅子检查了后拉 0.12H 的平面占位。颜色为成员风格参照，不代表已绑定永久工位。",
+    ]
+    return p
+
 def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
-    os.makedirs(os.path.dirname(HTML_OUT), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(HTML_OUT)), exist_ok=True)
     p1, p2, p3, pr, py = build_1f(), build_2f(), build_3f(), build_roof(), build_yard()
     mass = build_massing()
+    dining_preview = build_dining_chair_preview()
+    salon_preview = build_salon_dining_preview()
+    studio_preview = build_studio_furniture_preview()
     checks = validate(p1.svg(), p2.svg(), py.svg())
+    # The historical checks above run against v19. Only the two window symbols
+    # use the wider spans below; the rest of the plans remain the v19 baseline.
+    p1, p2 = build_1f(picture_preview=True), build_2f(picture_preview=True)
+    p1.notes.insert(0, "现模型同步：南面餐厅观景窗中心 x=2.35 不动，洞宽 1.64H、窗台 y=0.78、顶 y=2.62（低弧矢高 0.25H）；无窗格与窗帘。北面厨房双窗、东面双窗去百叶和拱顶碎格；茶室墙角改为顶接，门框拼接留实；花房弧柱与玻璃搭接，不再分离；移除非入口窗雨棚，保留主入口挑檐。茶室两张坐垫 X/Z 不动，底 y=0.45 贴完成地面，面 y=0.56（地面上 0.11H）。")
+    p2.notes.insert(0, "现模型同步：北、东两面仍为素拱窗。西面工作室观景窗中心 z=-1.25 不动，直顶洞宽 1.74H、窗台 y=3.46、顶 y=4.87；无窗格、百叶与窗帘。南面大厅花箱保留，露台藤蔓撤掉。剖切藏起楼板、墙或屋顶时，相应的吊灯与支撑一起隐藏。")
+    p1.notes.insert(0, "全屋家具预览：客厅双座沙发仍为 0.30H，椭圆茶几 0.30H；厨房岛台 0.58H、灶台与水槽保留原位。花房边几 0.436H、茶桌 0.28H、茶室落地坐垫 0.11H，均不挪中心。")
+    p2.notes.insert(0, "全屋家具预览：保留已认可的工作桌 0.52H 和四把 0.28H 的椅；书柜、休闲椅、小斗柜更新形制。二楼两床分别用雾粉蝴蝶结、雾蓝细竖格，床面 0.36H，临窗床头最高 0.61H。露台椅座面 0.30H。")
+    p3.notes.insert(0, "全屋家具预览：阁楼两床是奶油白珍珠和深莓斜线款；床面 0.36H，床头最高 0.61H，低于膝墙。床位、入口和走道不变。配色是成员设计灵感，不是绑定席位。")
+    py.notes.insert(0, "全屋家具预览：庭院茶桌 0.52H，桌面为遮阳伞杆开实孔；四把露天椅座面 0.30H。后花架长椅在原位置更新为弧背。")
+    pr.notes.insert(0, "现模型同步：主坡、西低坡、老虎窗和原有不透明瓦面统一瓦纹尺寸、从屋脊至檐口的朝向与低饱和玫瑰粉；拆掉多余的檐口、屋谷与老虎窗凸条，西翼露出瓦面的两段墙顶向下收 0.075H，玻璃顶只留 0.04H 必要细框。粉瓦保留独立白圆珠。西南水平采光顶外框北界 z=0.585、玻璃北界 z=0.605，西翼瓦檐止于 z≈0.572，两者平面投影不重叠。仅在瓦下暗藏封口。主西坡与老虎窗交接做成整片带开口的瓦板，消除同平面拼缝；脊线、坡高及主要屋顶范围不变。茶室 B6 玻璃顶是原底图的锁定标注，现模型已是粉瓦单坡，这不是本轮新增的改动。")
     rows = "".join(
         f'<tr><td>{esc(name)}</td><td class="{"ok" if ok else "bad"}">{"✓ 通过" if ok else "✗ 未通过"}</td><td>{esc(ev)}</td></tr>'
         for name, ok, ev in checks)
@@ -1539,8 +1627,24 @@ footer{{text-align:center;color:#9a8a7e;font-size:12px;padding:18px}}
 <br>门分主门 / 侧门：主门＝正门（南墙 x=0.55，粉色双开，带门把）；侧门＝厨房侧门、茶室门 / 北门、卧室 A 门、露台 / 后阳台玻璃门等
 </div>
 
+<div class="callout" id="scene-sync-2026-12-12">
+<h3>2026-12-12 · 三维场景同步（手机尺寸预览）</h3>
+<ul>
+<li><b>锁定底图：</b>沿用 v19 墙线、门窗中心、屋顶坡度和家具位置；1F、2F 平面分别画出本轮加宽的两扇观景窗。下面的旧造型、材料注记以及 39 项原校验属于历史底图。新设计信息以本同步栏及各张图的“现模型同步”批注为准。</li>
+<li><b>窗与立面：</b>餐厅低弧窗 1.64×1.84H，工作室直顶窗 1.74×1.41H；两扇都用细框整片玻璃，不加百叶或窗帘。其他窗洞不动。撤去南门廊、东墙、露台及西侧附棚的攀藤，只在院中独立后花架留少量。花箱和主入口挑檐保留。</li>
+<li><b>屋顶与夜景：</b>原有瓦面统一旧玫瑰粉、瓦纹大小与朝向，所有屋顶取消外露的连续装饰条。必要接缝藏在瓦面下；粉瓦保留独立的白圆珠，玻璃顶保留必要的细结构框；夜里压低环境光与墙地自发光，保留窗内局部暖光。夜景不改变平面尺寸。</li>
+<li><b>全屋家具预览：</b>本轮按原占位和开洞做全屋主要家具，已认可的餐厅组与工作室桌椅原样保留。分层同步栏记录桌面、床面、椅面以上实际高度。这里是家具预览，不修改运行时的角色动作或动线。</li>
+<li><b>落地与吊挂：</b>茶室坐垫底面修正为 y=0.45、顶面仍为 y=0.56；不改水平占地与坐点。失去可见屋顶、楼板或墙面支撑的吊灯在剖切视角同步隐藏。</li>
+<li><b>玻璃顶接缝：</b>保留原有斜天窗；相邻水平玻璃框收至 z=0.585，玻璃本身收至 z=0.605，不再跨过 z≈0.572 的西翼瓦檐。下方用内收封口承接，未移动房间、墙线或门窗。</li>
+<li><b>原有图模差异：</b>v19 标注茶室为玻璃单坡，当前模型已采用同范围的粉瓦单坡；茶室北面有两扇 0.70H 拱窗（x=0.55、3.05，z=-5.15），西面有一扇 1.20H 拱窗（x=0，z=-4.00），与 v19 的玻璃墙画法有别。这里记录既有实况，不把它当成本轮移动或新增开洞；本轮未改动茶室屋顶类型。</li>
+</ul>
+</div>
+
 {section("一楼平面图 1F", p1.subtitle, p1.svg(), p1.notes)}
+{section("低餐桌与四种法式椅（现家具预览）", salon_preview.subtitle, salon_preview.svg(), salon_preview.notes)}
+{section("餐厅低椅旧样板（对照）", dining_preview.subtitle, dining_preview.svg(), dining_preview.notes)}
 {section("二楼平面图 2F", p2.subtitle, p2.svg(), p2.notes)}
+{section("工作室家具与电脑位置（样板）", studio_preview.subtitle, studio_preview.svg(), studio_preview.notes)}
 {section("三楼阁楼平面图 3F", p3.subtitle, p3.svg(), p3.notes)}
 {section("屋顶平面图（俯视）", pr.subtitle, pr.svg(), pr.notes)}
 {section("庭院平面图", py.subtitle, py.svg(), py.notes)}

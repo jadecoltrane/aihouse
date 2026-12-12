@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildVilla } from "../client/src/house/index.ts";
 import { ROOM_FOCUS, FLOOR_VIEW_ORDER } from "../client/src/houseConfig.ts";
-import { wallWithHoles } from "../client/src/house/materials.ts";
+import { buildRoof } from "../client/src/house/roof.ts";
+import { buildShell } from "../client/src/house/shell.ts";
+import { createMaterials, projectRoofTiles, wallWithHoles } from "../client/src/house/materials.ts";
 import { projectedOverlap, nearbyPairs } from "./triangle-overlap.mjs";
 
 const v = (x,y,z=0) => new THREE.Vector3(x,y,z);
@@ -27,6 +29,97 @@ for (const roundTop of [true,false]) {
   wall.geometry.dispose();
   wall.material.dispose();
 }
+
+// Opaque roof segments use the same metric/phase even when manufactured in
+// separate pieces. U runs along the eave and V falls 1/1.44 per downhill metre.
+const tileCross = v(0,0,1), tileDown = v(-Math.SQRT1_2,-Math.SQRT1_2,0);
+const tileGeo = () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([
+    0,0,0, ...tileDown.toArray(), ...tileCross.toArray(),
+  ], 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0,0,0,0,0,0], 2));
+  return g;
+};
+const tileA = new THREE.Mesh(tileGeo()), tileB = new THREE.Mesh(tileGeo());
+tileB.position.copy(tileDown);
+projectRoofTiles(tileA, tileCross, tileDown);
+projectRoofTiles(tileB, tileCross, tileDown);
+const uvA = tileA.geometry.attributes.uv, uvB = tileB.geometry.attributes.uv;
+assert(Math.abs(uvA.getX(2) - 1 / 1.2) < 1e-6);
+assert(Math.abs(uvA.getY(1) + 1 / 1.44) < 1e-6);
+assert.equal(uvA.getY(1), uvB.getY(0));
+tileA.geometry.dispose(); tileB.geometry.dispose();
+// Ray probes along both west-wing eaves: roof surface, not a protruding wall cap.
+// Raw geometry preserves material identity, unlike the shared render batches.
+const roofMats = createMaterials(2);
+const rawRoofs = buildRoof(roofMats);
+const rawShell = buildShell(roofMats);
+for (const o of [rawRoofs.roof_main, rawRoofs.roof_west_low, rawRoofs.roof_orangerie, rawShell.roof_tea, rawShell.wall_2f_n, rawShell.wall_2f_s]) {
+  o.updateMatrixWorld(true);
+}
+for (const [wall, x0, x1, z0, z1] of [
+  ["wall_2f_n", -3.60, -0.12, -2.973, -2.828],
+  ["wall_2f_s", -3.51, -1.23, 0.327, 0.473],
+]) {
+  for (let xi = 0; xi <= 12; xi++) {
+    for (let zi = 0; zi <= 4; zi++) {
+      const x = x0 + (x1 - x0) * xi / 12, z = z0 + (z1 - z0) * zi / 4;
+      const top = new THREE.Raycaster(v(x, 10, z), v(0, -1, 0)).intersectObjects(
+        [rawRoofs.roof_main, rawRoofs.roof_west_low, rawShell[wall]], true,
+      ).find(hit => !hit.object.isInstancedMesh);
+      assert(top?.object.material === roofMats.roof,
+        `opaque tile covers full ${wall} wall thickness at (${x},${z})`);
+    }
+  }
+}
+for (const [x, z, material] of [
+  [-0.80, -0.48, roofMats.glass], [-0.66, 1.84, roofMats.glass],
+  [1.80, -4.15, roofMats.roof],
+]) {
+  const top = new THREE.Raycaster(v(x, 10, z), v(0, -1, 0)).intersectObjects(
+    [rawRoofs.roof_main, rawRoofs.roof_west_low, rawRoofs.roof_orangerie, rawShell.roof_tea], true,
+  )[0];
+  assert(top?.object.material === material, `retain both glazed roofs and opaque tea roof at ${x},${z}`);
+}
+// Flat orangerie must not cover the low tiled overhang in plan, even at a
+// different Y. Check the actual rotated tile mesh bounds (including thickness).
+const patioRoof = rawRoofs.roof_orangerie;
+const tileEaveZ = Math.max(...rawRoofs.roof_west_low_s.children
+  .filter(mesh => mesh.isMesh && mesh.material.map === roofMats.roof.map)
+  .map(mesh => new THREE.Box3().setFromObject(mesh, true).max.z));
+for (const mesh of patioRoof.children.filter(mesh => mesh.material === roofMats.glass || mesh.material === roofMats.trim)) {
+  const b = new THREE.Box3().setFromObject(mesh, true);
+  assert(b.min.z > tileEaveZ + 0.01, `glazing/rails are clear of the tiled eave: ${b.min.z} vs ${tileEaveZ}`);
+  assert(b.min.x >= -1.35001 && b.max.x <= 0.07501 && b.max.z <= 3.00001,
+    "no piece of canopy glazing or framing escapes the rest of its aperture");
+}
+for (const x of [-1.25, -1.2, -1.15]) {
+  for (const z of [0.483, 0.515, 0.542, 0.55]) {
+    const hit = new THREE.Raycaster(v(x, 8, z), v(0, -1, 0)).intersectObjects(
+      [rawRoofs.roof_west_low_s, rawShell.wall_2f_s], true,
+    ).find(hit => !hit.object.isInstancedMesh);
+    assert(hit?.object.material.map === roofMats.roof.map,
+      `opaque tile stays above the tucked portico beam tip at (${x},${z})`);
+  }
+}
+for (const x of [-1.29, -0.9, -0.56, -0.3]) {
+  for (const z of [0.543, 0.562, 0.576, 0.582, 0.588]) {
+    const hits = new THREE.Raycaster(v(x, 8, z), v(0, -1, 0)).intersectObject(patioRoof, true);
+    assert(hits.some(hit => hit.object.material === roofMats.wall),
+      `solid underlapping closure seals junction beneath the glazing at (${x},${z})`);
+  }
+  const light = new THREE.Raycaster(v(x, 8, 0.65), v(0, -1, 0)).intersectObject(patioRoof, true);
+  assert(light[0]?.object.material === roofMats.glass, "daylight survives immediately inside the relocated glazing");
+}
+const disposedRoofGeometry = new Set();
+for (const o of new Set([...Object.values(rawRoofs), ...Object.values(rawShell)])) {
+  o.traverse(mesh => { if (mesh.isMesh) disposedRoofGeometry.add(mesh.geometry); });
+}
+for (const geometry of disposedRoofGeometry) geometry.dispose();
+for (const mat of Object.values(roofMats)) if (mat?.isMaterial) mat.dispose();
+for (const texture of roofMats.textures) texture.dispose();
+
 
 let now = 0, id = 0, shadows = 0;
 const queue = new Map();
@@ -75,6 +168,34 @@ villa.setAzimuth(0);
 step();
 assert(!groups.wall_3f_n_gable.visible);
 assert.equal(shadows, 1);
+const mounted = [];
+villa.group.traverse(o => { if (o.userData.mountRanges) mounted.push(o); });
+assert(mounted.length > 0);
+function mountVisible(support) {
+  for (const mesh of mounted) {
+    const geo = mesh.geometry;
+    for (const part of mesh.userData.mountRanges) {
+      if (part.support !== support) continue;
+      for (let i = 0; i < geo.drawRange.count; i++) {
+        const source = geo.index.getX(i);
+        if (source >= part.start && source < part.start + part.count) return true;
+      }
+    }
+  }
+  return false;
+}
+villa.setView("show"); step();
+for (const support of ["roof_tea","roof_main","slab_2f","slab_3f","part_2f_int"]) {
+  assert(mountVisible(support), support + " support active in show");
+}
+villa.setView("open"); step();
+for (const support of ["roof_tea","roof_main","part_2f_int"]) {
+  assert(!mountVisible(support), support + " hidden/reduced in open");
+}
+assert(mountVisible("slab_2f"));
+villa.setView("f1"); step();
+assert(!mountVisible("slab_2f"), "1F lamps hide when actual ceiling slab is absent");
+villa.setView("daily"); step();
 for (const view of FLOOR_VIEW_ORDER) {
   villa.setView(view);
   step(80);
@@ -123,7 +244,18 @@ villa.group.traverse(o => {
 });
 assert.deepEqual([...layers].sort(), [10,11,12]);
 for (const phase of ["day", "dusk", "night"]) villa.setPhase(phase);
+const whiteModel = buildVilla({architecturePreview:true});
+whiteModel.setView("show"); step();
+for (const name of ["slab_1f", "slab_2f", "slab_3f", "roof_main", "wall_1f_e", "plinth_base", "elevator_f1"]) {
+  assert(whiteModel.groups[name]?.visible, "white model should preserve " + name);
+}
+assert(!Object.keys(whiteModel.groups).some(name => /^(furn_|courtyard|exterior_)/.test(name)));
+whiteModel.dispose();
+const diningDesign = buildVilla({furniturePreview:{lowDiningChair:true,diningDesign:true}});
+const designStats = diningDesign.stats();
+assert(designStats.drawCalls <= 150 && designStats.triangles <= 300000,"dining material study exceeds the scene budget");
+diningDesign.dispose();
 villa.setView("open");
 villa.dispose();
 assert.equal(queue.size, 0);
-console.log("Scene OK", stats, "9 views, 9 rooms, 3 glass layers");
+console.log("Scene OK", stats, "9 views, 9 rooms, 3 glass layers; dining review:", designStats);

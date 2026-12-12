@@ -121,15 +121,11 @@ function classifyMaterial(
   const std = mat as THREE.MeshStandardMaterial;
   if (mat.transparent) return { key: `tr:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
   if (noShadowMaterial(mat)) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
-  // 压降：瓦片（roofMat 克隆／老虎窗带 m.roof／老虎窗斜瓦）原先每坡一张
-  // repeat 不同的克隆贴图、各占一次绘制；现 repeat 烘进几何 UV，共用
-  // roofShared 一张贴图同桶合并。材质参数（roughness 0.85／自发光 0.06）
-  // 各克隆本就一致，合并零外观变化。单 Mesh 桶（如茶室瓦顶独占一组）
-  // 仍原样保留克隆材质，不烘不换。
+  // One tile bucket; UV points already follow the slope in scene metres.
   if (mat.userData?.roofTile && std.map) {
     return {
       key: "tex-roof", material: vc.roofShared, bakeColor: null,
-      uvRepeat: [std.map.repeat.x, std.map.repeat.y],
+      uvRepeat: null,
     };
   }
   if (std.map && std.map !== vc.wallMap) return { key: `tex:${std.map.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
@@ -183,7 +179,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
   // 任一 Mesh 投影就把整组合并体翻回 castShadow=true，手动关掉的薄片/贴面全被污染。
   const byMat = new Map<string, { mat: THREE.Material; meshes: THREE.Mesh[] }>();
   for (const child of [...group.children]) {
-    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh) continue;
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.mountSupport) continue;
     const mats = Array.isArray(child.material) ? child.material : [child.material];
     if (mats.length !== 1) continue;
     const mat = mats[0]!;
@@ -293,8 +289,12 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // 其余墙的纯色顶点色（roughness 0.85）不一致；烘进顶点色桶后
     // 与其它墙统一，仍是 1 次绘制，DC 不变。
     const isVc = b.material === vc.single || b.material === vc.double;
-    if (b.meshes.length === 1 && !(b.meshes[0] instanceof THREE.InstancedMesh) && !isVc) continue;
+    const mounted = b.meshes.some((mesh) => !!mesh.userData.mountSupport);
+    if (b.meshes.length === 1 && !(b.meshes[0] instanceof THREE.InstancedMesh) && !isVc && !mounted) continue;
+    const ranges: MountRange[] = [];
+    let offset = 0;
     for (const child of b.meshes) {
+      const first = b.geos.length;
       const c = classifyMaterial(child.material as THREE.Material, vc);
       if (child instanceof THREE.InstancedMesh) {
         child.updateMatrix();
@@ -312,6 +312,15 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
         child.updateMatrix();
         b.geos.push(bakeGeometry(child.geometry, child.matrix, c.bakeColor, c.uvRepeat));
       }
+      if (mounted) {
+        let count = 0;
+        for (let i = first; i < b.geos.length; i++) count += b.geos[i]!.attributes.position!.count;
+        const support = child.userData.mountSupport as string | undefined;
+        const previous = ranges[ranges.length - 1];
+        if (previous && previous.support === support) previous.count += count;
+        else ranges.push({ start: offset, count, support });
+        offset += count;
+      }
     }
     const merged = mergeGeometries(b.geos, false);
     if (!merged) {
@@ -322,6 +331,12 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     mesh.castShadow = b.castShadow;
     mesh.receiveShadow = b.receiveShadow;
     mesh.renderOrder = b.renderOrder;
+    if (mounted) {
+      const indices = new (offset > 65535 ? Uint32Array : Uint16Array)(offset);
+      for (let i = 0; i < offset; i++) indices[i] = i;
+      merged.setIndex(new THREE.BufferAttribute(indices, 1).setUsage(THREE.DynamicDrawUsage));
+      mesh.userData.mountRanges = ranges;
+    }
     group.add(mesh);
     for (const mm of b.meshes) {
       group.remove(mm);
@@ -329,6 +344,38 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     }
     for (const g of b.geos) g.dispose();
   }
+}
+
+type MountRange = { start: number; count: number; support?: string };
+
+function createMountSync(root: THREE.Group, groups: GroupMap) {
+  const batches: { mesh: THREE.Mesh; ranges: MountRange[]; state: string }[] = [];
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.userData.mountRanges) {
+      batches.push({ mesh: o, ranges: o.userData.mountRanges as MountRange[], state: "" });
+    }
+  });
+  return () => {
+    for (const batch of batches) {
+      const visible = batch.ranges.map(({ support }) => {
+        if (!support) return true;
+        const g = groups[support];
+        return !!g && g.visible && g.scale.y >= 0.85;
+      });
+      const state = visible.map((flag) => flag ? "1" : "0").join("");
+      if (batch.state === state) continue;
+      batch.state = state;
+      const geo = batch.mesh.geometry, index = geo.index!;
+      let offset = 0;
+      for (const [i, { start, count }] of batch.ranges.entries()) {
+        if (!visible[i]) continue;
+        for (let k = 0; k < count; k++) index.setX(offset++, start + k);
+      }
+      index.needsUpdate = true;
+      geo.setDrawRange(0, offset);
+      batch.mesh.visible = offset > 0;
+    }
+  };
 }
 
 export type Villa = {
@@ -389,6 +436,10 @@ function mergeGroupsInto(
 export function buildVilla(opts?: {
   /** 渲染器最大各向异性（scene.tsx 传 renderer.capabilities.getMaxAnisotropy()），P0-6 */
   maxAniso?: number;
+  /** Review the real shell alone, without furniture, garden, sky, or character models. */
+  architecturePreview?: boolean;
+  /** 开发离线预览；正式场景调用不传。 */
+  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
 }): Villa {
@@ -412,22 +463,49 @@ export function buildVilla(opts?: {
   merge(buildShell(mats));
   merge(buildRoof(mats));
   merge(buildElevator(mats));
-  merge(buildCourtyard(mats));
-  const cDecor = buildCourtyardDecor(mats);
-  merge(cDecor.groups);
-  merge(buildExterior(mats));
-  const furn = buildFurniture(mats);
+  const courtyard = buildCourtyard(mats, opts?.furniturePreview?.fullCollection);
+  if (opts?.architecturePreview) {
+    merge({ plinth_base: courtyard.plinth_base! });
+    for (const [name, g] of Object.entries(courtyard)) {
+      if (name !== "plinth_base") g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    }
+  } else merge(courtyard);
+  const cDecor = buildCourtyardDecor(mats, opts?.furniturePreview?.fullCollection);
+  if (!opts?.architecturePreview) {
+    merge(cDecor.groups);
+    merge(buildExterior(mats));
+  } else {
+    for (const g of Object.values(cDecor.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  }
+  const furn = buildFurniture(mats,opts?.furniturePreview);
   for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
-  // 茶室吊灯属于一楼，不能随东墙压矮或消失。合到同层家具，保留世界坐标。
+  // Keep cutaway-dependent lights in the floor's material batches; mark their
+  // triangles separately. This avoids another draw call per fixture/material.
   const pendant = groups.tea_pendant;
   if (pendant) {
     furn.groups.furn_1f!.add(pendant);
-    pendant.position.y = 0;
+    pendant.position.y = 0; // Both groups originate at the same floor height.
     delete groups.tea_pendant;
   }
-  merge(furn.groups);
-  // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
-  // attach 要用 matrixWorld，先全量更新一次（各组均为单位变换，保世界变换）。
+  if (!opts?.architecturePreview) merge(furn.groups);
+  else for (const g of Object.values(furn.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  root.updateMatrixWorld(true);
+  for (const name of [
+    "slab_2f_pendants", "slab_3f_pendant", "west_roof_pendant",
+    "tea_pendant", "studio_wall_frame", "bedroom_wall_frame",
+  ]) {
+    const mount = root.getObjectByName(name);
+    if (!(mount?.parent instanceof THREE.Group)) continue;
+    const floor = mount.parent;
+    const support = mount.userData.hideWithWall as string;
+    const parts: THREE.Mesh[] = [];
+    mount.traverse((o) => { if (o instanceof THREE.Mesh) parts.push(o); });
+    for (const part of parts) {
+      part.userData.mountSupport = support;
+      floor.attach(part);
+    }
+    floor.remove(mount);
+  }
   root.updateMatrixWorld(true);
   mergeGroupsInto(groups, "roof_main", [
     "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
@@ -452,16 +530,8 @@ export function buildVilla(opts?: {
     metal: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.33, metalness: 0.35,
     }),
-    // 压降：瓦片共用材质——克隆 m.roof（参数一致），贴图克隆后 repeat 归 1，
-    // 各坡 repeat 已烘进几何 UV。自发光 0.06 全相位恒定，无需相位同步。
-    roofShared: (() => {
-      const tex = mats.roof.map!.clone();
-      tex.repeat.set(1, 1);
-      tex.needsUpdate = true;
-      const shared = mats.roof.clone();
-      shared.map = tex;
-      return shared;
-    })(),
+    // All opaque roof pitches already carry a common metre-based UV projection.
+    roofShared: mats.roof,
     wallMap: mats.wall.map ?? null,
     wallColor: new THREE.Color(VILLA_COLORS.wallCream),
     wallMat: mats.wall,
@@ -490,7 +560,9 @@ export function buildVilla(opts?: {
   });
 
   const syncWalls = batchWalls(root, groups);
-  const { setView, setAzimuth, cancel } = createViewController(groups, syncWalls, (opacity) => {
+  const syncMounts = createMountSync(root, groups);
+  const syncVisibility = () => { syncWalls(); syncMounts(); };
+  const { setView, setAzimuth, cancel } = createViewController(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
   }, opts?.onShadowRefresh);
 
@@ -538,8 +610,6 @@ export function buildVilla(opts?: {
     for (const t of furn.extraTextures) t.dispose();
     for (const mm of furn.extraMaterials) mm.dispose();
     for (const mm of cDecor.extraMaterials) mm.dispose();
-    // v15 屋顶修：按坡克隆的瓦片材质（贴图已随 textures 释放，材质本身单独释放）
-    for (const mm of mats.roofClones) mm.dispose();
     for (const mm of Object.values(mats)) {
       if (mm instanceof THREE.Material) mm.dispose();
     }
@@ -550,8 +620,6 @@ export function buildVilla(opts?: {
     vcBatch.warm.dispose();
     vcBatch.frame.dispose();
     vcBatch.metal.dispose();
-    vcBatch.roofShared.map?.dispose();
-    vcBatch.roofShared.dispose();
   };
 
   setView("daily");

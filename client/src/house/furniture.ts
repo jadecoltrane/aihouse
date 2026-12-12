@@ -1,8 +1,13 @@
+import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
+import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
+import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
-import { FLOOR_Y, RIDGE_Y } from "./villaConfig";
-import { FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
+import { FLOOR_Y, westLowRoofY } from "./villaConfig";
+import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
+import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
+  easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish } from "./diningDesign";
 
 /* ---------- 程序化家具贴图（温暖木纹 / 编织地毯 / 法式厨房花砖垫 / 碎花被面） ---------- */
 
@@ -137,6 +142,7 @@ type FurnMats = {
   quilt: THREE.MeshStandardMaterial;
   lampGlow: THREE.MeshStandardMaterial;
   books: THREE.MeshStandardMaterial[];
+  collection?: ReturnType<typeof createCollection>;
 };
 
 function createFurnMats(m: Materials) {
@@ -187,6 +193,43 @@ function createFurnMats(m: Materials) {
   return { fm, extraMaterials, extraTextures };
 }
 
+/** Opt-in dining finish samples; allocations and appearance off the preview are unchanged. */
+function makeDiningFinish(materials: THREE.Material[], textures: THREE.Texture[]): DiningFinish {
+  const cane = makeCanvasTex(128,(g,size)=>{
+    g.fillStyle = "#c0a98c"; g.fillRect(0,0,size,size);
+    const step=8;
+    for(let y=0;y<size;y+=step) for(let x=0;x<size;x+=step) {
+      const over=((x+y)/step)%2===0;
+      g.fillStyle=over?"#d9c4a5":"#a18a6d";
+      if(over){g.fillRect(x,y+2,step,3);g.fillStyle="#e1ceb0";g.fillRect(x,y+2,step,1)}
+      else{g.fillRect(x+2,y,3,step);g.fillStyle="#ccba9e";g.fillRect(x+2,y,1,step)}
+    }
+  }, 3.4, 3.4);
+  const agedOak = makeCanvasTex(256,(g,size)=>{
+    g.fillStyle="#b2967a";g.fillRect(0,0,size,size);
+    for(let i=0;i<74;i++) {
+      const x=(i+.5)*size/74;
+      g.strokeStyle=i%3===0?"rgba(84,63,49,.12)":"rgba(239,221,199,.13)";
+      g.lineWidth=i%9===0?2:1;
+      g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+Math.sin(i)*4,size*.3,x+Math.cos(i)*3,size*.72,x,size);g.stroke();
+    }
+    for(const x of [62,149,214]) {
+      g.fillStyle="rgba(89,66,47,.09)";g.fillRect(x,0,1,size);
+      g.fillStyle="rgba(246,229,205,.08)";g.fillRect(x+1,0,1,size);
+    }
+  });
+  textures.push(cane,agedOak);
+  const matte = (color:number, map?:THREE.Texture | null, roughness=.81) => {
+    const m=new THREE.MeshStandardMaterial({color,map:map ?? null,roughness});
+    materials.push(m);return m;
+  };
+  return {
+    tableWood:matte(D.oakPatina,agedOak,.78), oak:matte(D.smokedOak), oakEdge:matte(D.wornOakEdge),
+    rose:matte(D.roseVelvet,null,.93), roseEdge:matte(D.rosePiping,null,.92),
+    sage:matte(D.sagePaint), sageEdge:matte(D.sageWear), cane:matte(D.caneBase,cane,.88),
+  };
+}
+
 /* ---------- 精细法式家具构件助手（全件严守 ≥0.026 防共面） ---------- */
 
 /** 随指定外墙或屋顶自动同步隐藏的子组（如贴墙高书架、3F 橡木屋架与吊灯）。 */
@@ -211,14 +254,14 @@ function makeFloorGroup(map: GroupMap, name: string, baseY: number): THREE.Group
 /** 编织地毯（矩形或圆形）：只保留可见顶面，避免底面和大量家具脚底重叠。 */
 function addRug(
   g: THREE.Group, mat: THREE.Material,
-  x: number, z: number, w: number, d: number, round = false,
+  x: number, z: number, w: number, d: number, round = false, height = 0.03,
 ) {
   const geometry = round
     ? new THREE.CircleGeometry(Math.min(w, d) / 2, 20)
     : new THREE.PlaneGeometry(w, d);
   const rug = new THREE.Mesh(geometry, mat);
   rug.rotation.x = -Math.PI / 2;
-  rug.position.set(x, 0.03, z);
+  rug.position.set(x, mat.userData.collectionLowPile ? Math.min(height,.004) : height, z);
   rug.receiveShadow = true;
   g.add(rug);
 }
@@ -257,6 +300,45 @@ function addMedallionChair(
   backPad.scale.set(1.0, 1.0, 1.18);
   backPad.castShadow = false;
   g.add(backPad);
+  parent.add(g);
+}
+
+/** One lower chair for contact testing. Local +Z is forward, Y=0 is the floor. */
+function addPrototypeLowDiningChair(parent: THREE.Group, fm: FurnMats) {
+  const config = DINING_LOW_CHAIR_PROTOTYPE;
+  const { seatedOrigin, seat, frame } = config;
+  const g = new THREE.Group();
+  g.name = "dining_low_chair_prototype";
+  g.position.set(seatedOrigin.x, 0, seatedOrigin.z);
+  g.rotation.y = seatRotation(seatedOrigin);
+  const addPart = (name: string, part: THREE.Mesh) => {
+    part.name = name;
+    part.castShadow = false;
+    g.add(part);
+  };
+  const frameTop = seat.top - seat.thickness;
+  const legTop = frameTop - frame.thickness;
+  for (const [i, [x, z]] of [[-0.139,-0.116],[0.139,-0.116],[-0.139,0.116],[0.139,0.116]].entries()) {
+    addPart(`leg_${i+1}`, cyl(0.017, 0.013, legTop, fm.creamWood, x!, legTop / 2, z!, 7));
+  }
+  addPart("seat_frame", box(frame.width, frame.thickness, frame.depth, fm.creamWood,
+    0, frameTop - frame.thickness/2, 0, false));
+  addPart("usable_seat", box(seat.width, seat.thickness, seat.depth, fm.oat,
+    0, seat.top - seat.thickness/2, 0, false));
+  const backZ = -0.155;
+  const ringY = seat.top + 0.24;
+  // Posts enter the seat frame from behind, with no broad arms or ledges.
+  for (const [i, x] of [-0.118, 0.118].entries()) {
+    addPart(`back_post_${i+1}`, cyl(0.012, 0.012, 0.28, fm.creamWood, x, frameTop + 0.13, -0.147, 6));
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.016, 8, 18), fm.creamWood);
+  ring.scale.y = 1.22;
+  ring.position.set(0, ringY, backZ);
+  addPart("oval_back_frame", ring);
+  const pad = cyl(0.101, 0.101, 0.022, fm.oat, 0, ringY, backZ, 16);
+  pad.rotation.x = Math.PI/2;
+  pad.scale.set(1, 1, 1.22);
+  addPart("oval_back_pad", pad);
   parent.add(g);
 }
 
@@ -330,7 +412,14 @@ function addBookcase(
     g.add(box(0.036, h - 0.11, d, fm.creamWood, s * (w / 2 - 0.018), h / 2 + 0.005, 0, false));
   }
   g.add(box(w, 0.06, d, fm.creamWood, 0, 0.03, 0, false));
-  g.add(box(w + 0.04, 0.05, d + 0.03, fm.oak, 0, h - 0.025, 0.015, false));
+  if(fm.collection) {
+    const p=fm.collection;
+    g.add(easedSlab(w+.04,d+.03,.045,.025,.004,p.ash,0,h,.015));
+    g.add(box(w+.012,.009,d+.015,p.oak,0,h-.049,.009,false));
+    for(const side of [-1,1]) {
+      g.add(box(.012,h-.105,.013,p.cream,side*(w/2-.018),h/2+.004,d/2-.004,false));
+    }
+  } else g.add(box(w + 0.04, 0.05, d + 0.03, fm.oak, 0, h - 0.025, 0.015, false));
 
   // 层板与彩色微缩书本
   const shelfCount = Math.max(2, Math.round((h - 0.14) / 0.34));
@@ -491,6 +580,7 @@ function addLaptop(
   lid.add(box(0.186, 0.106, 0.028, fm.screen, 0, 0.08, 0.028, false));
   g.add(lid);
   parent.add(g);
+  return g;
 }
 
 /** 室内奶油白陶盆绿植（可选淡粉小花）。 */
@@ -547,12 +637,23 @@ function addWallFrame(
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean }): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
 } {
+  if (preview?.fullCollection) preview = {...preview, salonDining:true, studioDesign:true};
   const { fm, extraMaterials, extraTextures } = createFurnMats(m);
+  const diningFinish = preview?.diningDesign ? makeDiningFinish(extraMaterials, extraTextures) : undefined;
+  const suite = preview?.fullCollection ? createCollection(extraMaterials) : undefined;
+  if (suite) {
+    for (const rug of [fm.rug,fm.kitchenMat]) {
+      rug.polygonOffset=true; rug.polygonOffsetFactor=-1; rug.polygonOffsetUnits=-1;
+      rug.userData.noShadow=true;
+      rug.userData.collectionLowPile=true;
+    }
+  }
+  fm.collection = suite;
   const G: GroupMap = {};
 
   /* ========================================================================
@@ -602,6 +703,21 @@ export function buildFurniture(m: Materials): {
     kitchenNorth.add(box(0.66, 0.56, 0.3, fm.creamWood, STOVE_X, 1.82, -2.64, false));
     kitchenNorth.add(box(0.68, 0.036, 0.32, fm.oak, STOVE_X, 2.118, -2.64, false));
 
+    if(suite){
+      for(const [x,w] of [[-3.08,.53],[-2.41,.49],[-1.85,.49],[-1.28,.50],[-.78,.37]] as const){
+        g.add(box(w,.38,.013,suite.sage,x,.319,-2.248,false));
+        for(const side of [-1,1]){
+          g.add(box(w-.048,.006,.003,suite.cream,x,.319+side*.159,-2.240,false));
+          g.add(box(.006,.315,.003,suite.cream,x+side*(w/2-.025),.319,-2.240,false));
+        }
+        for(const dx of [-.055,.055])g.add(box(.018,.018,.014,suite.brass,x+dx,.460,-2.231,false));
+        g.add(box(.11,.014,.012,suite.brass,x,.46,-2.222,false));
+      }
+      kitchenNorth.add(box(.548,.39,.011,suite.sage,STOVE_X,1.821,-2.484,false));
+      kitchenNorth.add(box(.48,.335,.004,suite.cream,STOVE_X,1.821,-2.477,false));
+      kitchenNorth.add(box(.16,.018,.014,suite.brass,STOVE_X,1.708,-2.465,false));
+    }
+
     // 2. 冰箱收至 v14 的 z=-1.625~-1.025，灶前留出站位，南端不压侧门。
     const kitchenWest = wallLinked(g, "wall_1f_w");
     kitchenWest.add(box(0.56, 1.46, 0.6, fm.ceramic, -3.21, 0.73, -1.325, true));
@@ -610,13 +726,15 @@ export function buildFurniture(m: Materials): {
     kitchenWest.add(box(0.03, 0.18, 0.03, m.gold, -2.915, 0.76, -1.12, false));
 
     // 3. 中央原木法式岛台（IMG_0316.JPG 灵魂！x -2.25~-1.35, z -1.35~-0.75, 高 0.58）
-    g.add(box(0.9, 0.06, 0.6, fm.oak, -1.8, 0.55, -1.05, true)); // 厚实蜂蜜木台面
-    for (const dx of [-0.4, 0.4]) {
-      for (const dz of [-0.25, 0.25]) {
-        g.add(box(0.06, 0.52, 0.06, fm.oak, -1.8 + dx, 0.26, -1.05 + dz, false));
+    if(suite) g.add(collectionTable(suite,"island",-1.8,-1.05,.9,.6,.58,"island")); else {
+      g.add(box(0.9, 0.06, 0.6, fm.oak, -1.8, 0.55, -1.05, true)); // 厚实蜂蜜木台面
+      for (const dx of [-0.4, 0.4]) {
+        for (const dz of [-0.25, 0.25]) {
+          g.add(box(0.06, 0.52, 0.06, fm.oak, -1.8 + dx, 0.26, -1.05 + dz, false));
+        }
       }
+      g.add(box(0.74, 0.036, 0.5, fm.oak, -1.8, 0.16, -1.05, false)); // 下层置物格
     }
-    g.add(box(0.74, 0.036, 0.5, fm.oak, -1.8, 0.16, -1.05, false)); // 下层置物格
     // 下层藤编收纳篮 ×2
     g.add(box(0.28, 0.15, 0.34, fm.oat, -2.02, 0.253, -1.05, false));
     g.add(box(0.28, 0.15, 0.34, fm.oat, -1.58, 0.253, -1.05, false));
@@ -657,61 +775,76 @@ export function buildFurniture(m: Materials): {
     }
     // 厨房暖色地毯＋顶挂黄铜小吊灯
     addRug(g, fm.kitchenMat, -1.8, -1.75, 1.5, 0.72, false);
-    addPendantLantern(g, m, -1.8, 2.43, -1.05, 0.36);
+    const slabPendants = wallLinked(g, "slab_2f");
+    slabPendants.name = "slab_2f_pendants";
+    const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
+    addPendantLantern(slabPendants, m, -1.8, ceilingY, -1.05, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     // 1. 客厅暖米色编织大地毯（铺在沙发与茶几下）
-    addRug(g, fm.rug, 0.85, 0.55, 1.72, 1.75, false);
+    if (diningFinish || suite) {
+      // Keep the adjacent rug footprint, but lay the textile almost flush:
+      // the old 0.03H overlay visibly sliced through a nearby chair foot.
+      const rug = suite ? fm.rug : fm.rug.clone();
+      rug.polygonOffset = true; rug.polygonOffsetFactor = -1; rug.polygonOffsetUnits = -1;
+      rug.userData.noShadow = true; // retain the dedicated offset when batching
+      if(!suite)extraMaterials.push(rug);
+      addRug(g, rug, 0.85, 0.55, 1.72, 1.75, false, 0.003);
+    } else addRug(g, fm.rug, 0.85, 0.55, 1.72, 1.75, false);
     // 2. 法式奶油亚麻双人沙发（x 0.25~1.55, z 0.72~1.32，面向北侧壁炉，不顶撞主门！）
-    {
-      const sf = new THREE.Group();
-      sf.position.set(0.9, 0, 1.02);
-      // 4 条矮木腿
-      for (const dx of [-0.56, 0.56]) {
-        for (const dz of [-0.24, 0.24]) {
-          const leg = cyl(0.024, 0.018, 0.09, fm.oakDark, dx, 0.045, dz, 7);
-          leg.castShadow = false;
-          sf.add(leg);
+    if(suite) g.add(collectionLounge(suite,.90,1.02,Math.PI,"shared",true)); else {
+      {
+        const sf = new THREE.Group();
+        sf.position.set(0.9, 0, 1.02);
+        // 4 条矮木腿
+        for (const dx of [-0.56, 0.56]) {
+          for (const dz of [-0.24, 0.24]) {
+            const leg = cyl(0.024, 0.018, 0.09, fm.oakDark, dx, 0.045, dz, 7);
+            leg.castShadow = false;
+            sf.add(leg);
+          }
         }
+        // 底座＋双座软垫（顶面 y = SEAT_HEIGHTS.sofa = 0.30）
+        sf.add(box(1.26, 0.13, 0.56, fm.linen, 0, 0.155, 0, true));
+        for (const dx of [-0.27, 0.27]) {
+          sf.add(box(0.52, 0.08, 0.42, fm.creamWood, dx, 0.26, -0.065, false));
+        }
+        // 南侧靠背（背对主门，留出 1.58H 完整玄关）＋两侧圆润扶手
+        sf.add(box(1.07, 0.46, 0.13, fm.linen, 0, 0.45, 0.23, false));
+        for (const s of [-1, 1]) {
+          sf.add(box(0.11, 0.215, 0.56, fm.linen, s * 0.59, 0.3275, 0, false));
+          const roll = cyl(0.055, 0.055, 0.56, fm.linen, s * 0.59, 0.435, 0, 10);
+          roll.rotation.x = Math.PI / 2;
+          roll.castShadow = false;
+          sf.add(roll);
+        }
+        // 3 个淡粉、燕麦与奶油黄抱枕
+        const c1 = box(0.22, 0.18, 0.08, fm.blush, -0.36, 0.39, 0.1, false);
+        c1.rotation.x = 0.2;
+        c1.rotation.y = 0.2;
+        sf.add(c1);
+        const c2 = box(0.22, 0.18, 0.08, fm.oat, 0.36, 0.39, 0.1, false);
+        c2.rotation.x = 0.2;
+        c2.rotation.y = -0.2;
+        sf.add(c2);
+        const c3 = box(0.2, 0.16, 0.075, fm.butter, 0, 0.38, 0.11, false);
+        c3.rotation.x = 0.22;
+        sf.add(c3);
+        g.add(sf);
       }
-      // 底座＋双座软垫（顶面 y = SEAT_HEIGHTS.sofa = 0.30）
-      sf.add(box(1.26, 0.13, 0.56, fm.linen, 0, 0.155, 0, true));
-      for (const dx of [-0.27, 0.27]) {
-        sf.add(box(0.52, 0.08, 0.42, fm.creamWood, dx, 0.26, -0.065, false));
-      }
-      // 南侧靠背（背对主门，留出 1.58H 完整玄关）＋两侧圆润扶手
-      sf.add(box(1.07, 0.46, 0.13, fm.linen, 0, 0.45, 0.23, false));
-      for (const s of [-1, 1]) {
-        sf.add(box(0.11, 0.215, 0.56, fm.linen, s * 0.59, 0.3275, 0, false));
-        const roll = cyl(0.055, 0.055, 0.56, fm.linen, s * 0.59, 0.435, 0, 10);
-        roll.rotation.x = Math.PI / 2;
-        roll.castShadow = false;
-        sf.add(roll);
-      }
-      // 3 个淡粉、燕麦与奶油黄抱枕
-      const c1 = box(0.22, 0.18, 0.08, fm.blush, -0.36, 0.39, 0.1, false);
-      c1.rotation.x = 0.2;
-      c1.rotation.y = 0.2;
-      sf.add(c1);
-      const c2 = box(0.22, 0.18, 0.08, fm.oat, 0.36, 0.39, 0.1, false);
-      c2.rotation.x = 0.2;
-      c2.rotation.y = -0.2;
-      sf.add(c2);
-      const c3 = box(0.2, 0.16, 0.075, fm.butter, 0, 0.38, 0.11, false);
-      c3.rotation.x = 0.22;
-      sf.add(c3);
-      g.add(sf);
     }
     // 3. 客厅蜂蜜橡木茶几（x 0.45~1.35, z -0.2~0.3, 高 0.30）
-    const coffeeTop = cyl(0.44, 0.44, 0.045, fm.oak, 0.9, 0.2775, 0.05, 18);
-    coffeeTop.scale.z = 0.24 / 0.44;
-    g.add(coffeeTop);
-    // 椭圆桌面沿用原造型的桌腿比例。
-    for (const dx of [-0.36, 0.36]) {
-      for (const dz of [-0.2, 0.2]) {
-        const leg = cyl(0.018, 0.014, 0.255, fm.creamWood, 0.9 + dx * 0.44 / 0.575, 0.1275, 0.05 + dz * 0.24 / (0.46 * 0.82), 7);
-        leg.castShadow = false;
-        g.add(leg);
+    if(suite) g.add(collectionTable(suite,"living_coffee",.90,.05,.88,.48,.30,"oval")); else {
+      const coffeeTop = cyl(0.44, 0.44, 0.045, fm.oak, 0.9, 0.2775, 0.05, 18);
+      coffeeTop.scale.z = 0.24 / 0.44;
+      g.add(coffeeTop);
+      // 椭圆桌面沿用原造型的桌腿比例。
+      for (const dx of [-0.36, 0.36]) {
+        for (const dz of [-0.2, 0.2]) {
+          const leg = cyl(0.018, 0.014, 0.255, fm.creamWood, 0.9 + dx * 0.44 / 0.575, 0.1275, 0.05 + dz * 0.24 / (0.46 * 0.82), 7);
+          leg.castShadow = false;
+          g.add(leg);
+        }
       }
     }
     // 茶几托盘、茶壶、小花瓶与翻开的书
@@ -748,56 +881,96 @@ export function buildFurniture(m: Materials): {
 
     // 5. 玄关小圆地毯＋南墙东侧窄边柜（留出主门 x 0.025~1.075 完整进门缓冲）
     addRug(g, fm.rug, 0.55, 2.28, 0.82, 0.58, true);
-    g.add(box(0.5, 0.56, 0.26, fm.creamWood, 1.53, 0.28, 2.65, false));
-    g.add(box(0.54, 0.034, 0.29, fm.oak, 1.53, 0.577, 2.65, false));
+    if(suite) g.add(collectionCabinet(suite,"entry",1.53,2.65,.50,.26,.594,suite.cream,Math.PI)); else {
+      g.add(box(0.5, 0.56, 0.26, fm.creamWood, 1.53, 0.28, 2.65, false));
+      g.add(box(0.54, 0.034, 0.29, fm.oak, 1.53, 0.577, 2.65, false));
+    }
     addDeskLamp(g, m, 1.53, 0.594, 2.65);
-    addPendantLantern(g, m, 0.85, 2.43, 0.45, 0.38);
+    addPendantLantern(slabPendants, m, 0.85, ceilingY, 0.45, 0.38);
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
-    // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
-    g.add(box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true));
-    for (const dx of [-0.35, 0.35]) {
-      for (const dz of [-0.62, 0.62]) {
-        const leg = cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
-        leg.castShadow = false;
-        g.add(leg);
+    if (preview?.salonDining) {
+      const salon = buildSalonDining();
+      g.add(salon.group);
+      extraMaterials.push(...salon.materials);
+    } else {
+      // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
+      const tableTop = diningFinish ? makeVintageDiningTop(diningFinish.tableWood)
+        : box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
+      if (preview) tableTop.name = "dining_prototype_reference_tabletop";
+      g.add(tableTop);
+      for (const dx of [-0.35, 0.35]) {
+        for (const dz of [-0.62, 0.62]) {
+          const leg = diningFinish ? makeVintageDiningLeg(diningFinish.oak, 2.505 + dx, -.15 + dz)
+            : cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
+          if (preview) leg.name = "dining_prototype_reference_tableleg";
+          leg.castShadow = false;
+          g.add(leg);
+        }
+      }
+      // 桌旗＋双层法式点心架。打样把厚粉色板换成薄织物，点心架底仍贴桌旗顶。
+      const fixtureRaise = diningFinish ? -.022 : 0;
+      if(diningFinish) {
+        g.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.566,-.15));
+        for(const dx of [-.103,.103]) g.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5665,-.15,false));
+      } else g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
+      const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694+fixtureRaise, -0.15, 8);
+      standStem.castShadow = false;
+      g.add(standStem);
+      const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64+fixtureRaise, -0.15, 12);
+      tier1.castShadow = false;
+      g.add(tier1);
+      const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74+fixtureRaise, -0.15, 12);
+      tier2.castShadow = false;
+      g.add(tier2);
+      // 东西椅背均留出拉开净空。
+      for (const slot of seatsOf("dining_table")) {
+        const isPrototype = (preview?.lowDiningChair || diningFinish) && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
+        const setup = DINING_LOW_CHAIR_PROTOTYPE.plate;
+        const x = isPrototype ? setup.worldX : 2.505 + (slot.x < 2.505 ? -0.24 : 0.24);
+        const plate = diningFinish ? makeVintageSaucer(fm.ceramic,x,slot.z)
+          : cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
+          isPrototype ? setup.tabletop + setup.thickness / 2 : 0.571, slot.z, 12);
+        if (preview) plate.name = `dining_plate_${slot.id}`;
+        plate.castShadow = false;
+        g.add(plate);
+        if (diningFinish && (slot.id === DINING_DESIGN_IDS.rose || slot.id === DINING_DESIGN_IDS.sage)) {
+          const rose = slot.id === DINING_DESIGN_IDS.rose;
+          const { seat, frame, seatedOrigin } = DINING_LOW_CHAIR_PROTOTYPE;
+          const chair = makeVintageDiningChair(rose ? "rose" : "sage", {
+            worldX:rose ? seatedOrigin.x : slot.x, worldZ:slot.z, angle:seatRotation(slot),
+            top:rose ? seat.top : SEAT_HEIGHTS.chair,
+            padWidth:rose ? seat.width : .27, padDepth:rose ? seat.depth : .27,
+            frameWidth:rose ? frame.width : .36, frameDepth:rose ? frame.depth : .36,
+          }, diningFinish);
+          chair.name = rose ? "dining_low_chair_prototype" : "dining_sage_bistro_chair";
+          g.add(chair);
+        } else if (isPrototype) addPrototypeLowDiningChair(g, fm);
+        else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
       }
     }
-    // 桌旗＋双层法式点心架
-    g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
-    const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694, -0.15, 8);
-    standStem.castShadow = false;
-    g.add(standStem);
-    const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64, -0.15, 12);
-    tier1.castShadow = false;
-    g.add(tier1);
-    const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74, -0.15, 12);
-    tier2.castShadow = false;
-    g.add(tier2);
-    // 东西椅背均留出拉开净空。
-    for (const slot of seatsOf("dining_table")) {
-      const plate = cyl(0.095, 0.08, 0.022, fm.ceramic, 2.505 + (slot.x < 2.505 ? -0.24 : 0.24), 0.571, slot.z, 12);
-      plate.castShadow = false;
-      g.add(plate);
-      addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
-    }
     // 餐边柜落东北角，不压东窗、茶室门和电梯通道。
-    g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));
-    g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
+    if (suite) g.add(collectionCabinet(suite,"dining_sideboard",3.045,-2.51,.87,.55,.576,suite.cream)); else {
+      g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));
+      g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
+    }
     addPottedPlant(g, fm, m, 3.31, 0.576, -2.51, 0.72, true);
     addDeskLamp(g, m, 2.8, 0.576, -2.51);
-    addPendantLantern(g, m, 2.505, 2.43, -0.15, 0.36);
+    addPendantLantern(slabPendants, m, 2.505, ceilingY, -0.15, 0.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
     addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true);
-    addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
+    if(suite) g.add(collectionLounge(suite,-2.25,1.65,Math.PI*.25,"gemini"));
+    else addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
     // 花房圆茶几（不挡入口）
-    const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.57, 0.418, 2.08, 14);
-    sTblTop.castShadow = false;
-    g.add(sTblTop);
-    const sTblLeg = cyl(0.03, 0.045, 0.4, fm.creamWood, -1.57, 0.2, 2.08, 8);
-    sTblLeg.castShadow = false;
-    g.add(sTblLeg);
+    if(suite) g.add(collectionTable(suite,"sunroom",-1.57,2.08,.48,.48,.436,"petal")); else {
+      const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.57, 0.418, 2.08, 14);
+      sTblTop.castShadow = false;
+      g.add(sTblTop);
+      const sTblLeg = cyl(0.03, 0.045, 0.4, fm.creamWood, -1.57, 0.2, 2.08, 8);
+      sTblLeg.castShadow = false;
+      g.add(sTblLeg);
+    }
     // 弧形玻璃内侧错落盆栽群（绝不挡住东口 x=-1.2）
     addPottedPlant(g, fm, m, -3.05, 0, 0.98, 1.18, true);
     addPottedPlant(g, fm, m, -2.85, 0, 1.88, 1.0, true);
@@ -807,10 +980,12 @@ export function buildFurniture(m: Materials): {
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
     addRug(g, fm.rug, 1.1, -4, 1.8, 1.18);
-    g.add(box(0.9, 0.045, 0.6, fm.oak, 1.1, 0.2575, -4, true));
-    for (const dx of [-0.39, 0.39]) {
-      for (const dz of [-0.24, 0.24]) {
-        g.add(box(0.055, 0.235, 0.055, fm.oak, 1.1 + dx, 0.1175, -4 + dz, false));
+    if(suite) g.add(collectionTable(suite,"tea",1.1,-4,.90,.60,.28,"oval")); else {
+      g.add(box(0.9, 0.045, 0.6, fm.oak, 1.1, 0.2575, -4, true));
+      for (const dx of [-0.39, 0.39]) {
+        for (const dz of [-0.24, 0.24]) {
+          g.add(box(0.055, 0.235, 0.055, fm.oak, 1.1 + dx, 0.1175, -4 + dz, false));
+        }
       }
     }
     // 瓷茶壶＋茶杯
@@ -825,10 +1000,18 @@ export function buildFurniture(m: Materials): {
     }
     for (const slot of seatsOf("tea_low_table")) {
       const mat = slot.facingDeg === 90 ? fm.blush : fm.sage;
-      g.add(box(0.35, 0.08, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion - 0.04, slot.z, false));
+      // Keep the 0.11m seat action height, but seat the cushion base on the floor.
+      if(suite){
+        const tone=slot.facingDeg===90?suite.member.chii:suite.member.gpt;
+        const cushion=easedSlab(.35,.50,SEAT_HEIGHTS.cushion,.075,.007,tone.textile,slot.x,SEAT_HEIGHTS.cushion,slot.z);
+        cushion.name="collection_tea_cushion";g.add(cushion);
+        g.add(easedSlab(.35,.50,.005,.075,.0008,tone.edge,slot.x,.057,slot.z));
+      } else g.add(box(0.35, SEAT_HEIGHTS.cushion, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion / 2, slot.z, false));
     }
-    g.add(box(0.43, 0.6, 0.86, fm.creamWood, 3.26, 0.3, -4, false));
-    g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
+    if(suite) g.add(collectionCabinet(suite,"tea",3.26,-4,.89,.46,.636,suite.sage, -Math.PI/2)); else {
+      g.add(box(0.43, 0.6, 0.86, fm.creamWood, 3.26, 0.3, -4, false));
+      g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
+    }
     addPottedPlant(g, fm, m, 3.3, 0, -4.8, 1, true);
     const teaCaddy = cyl(0.055, 0.055, 0.13, fm.sage, 3.26, 0.701, -3.78, 8);
     teaCaddy.castShadow = false;
@@ -843,32 +1026,44 @@ export function buildFurniture(m: Materials): {
 
     /* ---------- 2F 西侧 4 人工作室（IMG_0316.JPG 核心房间！） ---------- */
     // 1. 面对面 2+2 法式工作长桌（x -2.55~-0.75, z -1.55~-0.65, 高 0.56）
-    g.add(box(1.8, 0.055, 0.9, fm.oak, -1.65, 0.5325, -1.1, true));
-    g.add(box(1.7, 0.07, 0.82, fm.creamWood, -1.65, 0.47, -1.1, false)); // 法式桌围裙边
-    for (const dx of [-0.82, 0.82]) {
-      for (const dz of [-0.38, 0.38]) {
-        const leg = cyl(0.028, 0.02, 0.48, fm.creamWood, -1.65 + dx, 0.24, -1.1 + dz, 8);
-        leg.castShadow = false;
-        g.add(leg);
+    if (preview?.studioDesign) {
+      const studio=buildStudioStudy();
+      g.add(studio.group);
+      extraMaterials.push(...studio.materials);
+      for (const station of STUDIO_STUDY.stations) {
+        const device=addLaptop(studio.group,fm,station.x,STUDIO_STUDY.table.top+STUDIO_STUDY.matH,
+          station.laptopZ,station.face===180?Math.PI:0);
+        device.name="studio_laptop_"+station.id;
       }
-    }
-    // 4 把法式圆背雕花书椅（Work_Desk 4 座）
-    for (const slot of seatsOf("studio_work_table")) {
-      addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
-    }
+    } else {
+      g.add(box(1.8, 0.055, 0.9, fm.oak, -1.65, 0.5325, -1.1, true));
+      g.add(box(1.7, 0.07, 0.82, fm.creamWood, -1.65, 0.47, -1.1, false)); // 法式桌围裙边
+      for (const dx of [-0.82, 0.82]) {
+        for (const dz of [-0.38, 0.38]) {
+          const leg = cyl(0.028, 0.02, 0.48, fm.creamWood, -1.65 + dx, 0.24, -1.1 + dz, 8);
+          leg.castShadow = false;
+          g.add(leg);
+        }
+      }
+      // 4 把法式圆背雕花书椅（Work_Desk 4 座）
+      for (const slot of seatsOf("studio_work_table")) {
+        addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
+      }
 
-    // 桌面 4 台笔记本电脑＋2 盏暖黄铜台灯＋笔筒/笔记本（IMG_0316.JPG 办公氛围！）
-    addLaptop(g, fm, -2.1, 0.56, -1.32, Math.PI);
-    addLaptop(g, fm, -1.2, 0.56, -1.32, Math.PI);
-    addLaptop(g, fm, -2.1, 0.56, -0.88, 0);
-    addLaptop(g, fm, -1.2, 0.56, -0.88, 0);
-    addDeskLamp(g, m, -2.42, 0.56, -1.1);
-    addDeskLamp(g, m, -0.88, 0.56, -1.1);
-    // 中央笔筒与文具
-    const cup1 = cyl(0.032, 0.028, 0.09, fm.blush, -1.65, 0.605, -1.1, 8);
-    cup1.castShadow = false;
-    g.add(cup1);
-    g.add(box(0.14, 0.028, 0.18, fm.linen, -1.65, 0.574, -0.88, false));
+      // 桌面 4 台笔记本电脑＋2 盏暖黄铜台灯＋笔筒/笔记本（IMG_0316.JPG 办公氛围！）
+      addLaptop(g, fm, -2.1, 0.56, -1.32, Math.PI);
+      addLaptop(g, fm, -1.2, 0.56, -1.32, Math.PI);
+      addLaptop(g, fm, -2.1, 0.56, -0.88, 0);
+      addLaptop(g, fm, -1.2, 0.56, -0.88, 0);
+      addDeskLamp(g, m, -2.42, 0.56, -1.1);
+      addDeskLamp(g, m, -0.88, 0.56, -1.1);
+      // 中央笔筒与文具
+      const cup1 = cyl(0.032, 0.028, 0.09, fm.blush, -1.65, 0.605, -1.1, 8);
+      cup1.castShadow = false;
+      g.add(cup1);
+      g.add(box(0.14, 0.028, 0.18, fm.linen, -1.65, 0.574, -0.88, false));
+
+    }
 
     // 2. 北墙满墙蜂蜜木色书架（避开两扇北窗 w2f_n_tea / w2f_n_studio，窗下配矮书柜）
     const studioNorth = wallLinked(g, "wall_2f_n");
@@ -878,56 +1073,82 @@ export function buildFurniture(m: Materials): {
 
     // 3. 西南角阅读休闲单椅＋针织圆脚凳＋编织圆地毯（还原 IMG_0316.JPG 右下角！）
     addRug(g, fm.rug, -2.85, -0.22, 1.01, 1.01, true);
-    addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
-    addPouf(g, fm, -2.42, 0.04, fm.linen);
+    if(suite) g.add(collectionLounge(suite,-3.05,-.20,Math.PI*.3,"chii"));
+    else addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
+    addPouf(g, fm, -2.42, preview?.studioDesign ? STUDIO_STUDY.poufZ : 0.04, fm.linen);
+    if(suite) g.add(easedSlab(.319,.319,.009,.08,.002,suite.rose,-2.42,.253,preview?.studioDesign?STUDIO_STUDY.poufZ:.04));
 
     // 4. 工作室南墙软木灵感板（IMG_0316.JPG 同款！）＋编织收纳篮
-    addWallFrame(wallLinked(g, "wall_2f_s"), fm, -1.65, 1.38, 0.29, 0.76, 0.52, Math.PI, fm.cork);
+    const studioFrame = wallLinked(g, "wall_2f_s");
+    studioFrame.name = "studio_wall_frame";
+    addWallFrame(studioFrame, fm, -1.65, 1.38, 0.326, 0.76, 0.52, Math.PI, fm.cork);
     g.add(box(0.28, 0.24, 0.28, fm.oat, -0.92, 0.12, 0.14, false));
     addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, false);
-    addPendantLantern(g, m, -1.65, 2.43, -1.1, 0.38);
+    const studioPendant = wallLinked(g, "roof_main");
+    studioPendant.name = "west_roof_pendant";
+    // The west studio has no 3F slab. Extend the rod into the roof lining;
+    // keep the lantern itself near its former height.
+    const studioMountY = westLowRoofY(-1.1) - 0.10 - FLOOR_Y.f2;
+    addPendantLantern(studioPendant, m, -1.65, studioMountY, -1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
     addBookcase(wallLinked(g, "wall_2f_e"), fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51); // 留出东墙室内壁灯下方的净空
     addBookcase(g, fm, 3.33, -1.45, 0.96, 0.56, 0.28, -Math.PI / 2, 67); // 东窗下矮书柜
     addRug(g, fm.rug, 2.45, -1.55, 1.15, 1.15, true);
-    addWingbackChair(g, fm, 2.48, -1.55, -Math.PI * 0.72, fm.linen, fm.sage);
+    if(suite) g.add(collectionLounge(suite,2.48,-1.55,-Math.PI*.72,"gpt"));
+    else addWingbackChair(g, fm, 2.48, -1.55, -Math.PI * 0.72, fm.linen, fm.sage);
     // 阅读小圆边几＋暖台灯
-    const rSide = cyl(0.18, 0.18, 0.034, fm.oak, 2.52, 0.44, -2.25, 12);
-    rSide.castShadow = false;
-    g.add(rSide);
-    const rLeg = cyl(0.025, 0.035, 0.423, fm.creamWood, 2.52, 0.2115, -2.25, 8);
-    rLeg.castShadow = false;
-    g.add(rLeg);
+    if(suite) g.add(collectionTable(suite,"study",2.52,-2.25,.36,.36,.457,"petal")); else {
+      const rSide = cyl(0.18, 0.18, 0.034, fm.oak, 2.52, 0.44, -2.25, 12);
+      rSide.castShadow = false;
+      g.add(rSide);
+      const rLeg = cyl(0.025, 0.035, 0.423, fm.creamWood, 2.52, 0.2115, -2.25, 8);
+      rLeg.castShadow = false;
+      g.add(rLeg);
+    }
     addDeskLamp(g, m, 2.52, 0.457, -2.25);
 
     /* ---------- 2F 东南卧室 A（2 张普通单人床 Life_Sleep，避开移门与南阳台门） ---------- */
     addRug(g, fm.rug, 2.15, 0.96, 0.85, 1.6, false);
     // 床头朝东（rotY = -Math.PI / 2 使 local -Z 指向 +X 东墙）
-    addFrenchBed(g, fm, 2.93, 0.4, -Math.PI / 2, fm.quilt, fm.blush, false);
-    addFrenchBed(g, fm, 2.93, 1.53, -Math.PI / 2, fm.quilt, fm.sage, true); // 东南窗下用低床头，含圆珠高 0.63 < 窗台 0.65
-    addNightstand(g, fm, m, 3.3, 0.96, true);
-    addWallFrame(g, fm, 1.47, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, fm.blush);
-    addPendantLantern(g, m, 2.45, 2.43, 0.96, 0.38);
+    if(suite) g.add(collectionBed(suite,2.93,.40,-Math.PI/2,"chii",false));
+    else addFrenchBed(g, fm, 2.93, 0.4, -Math.PI / 2, fm.quilt, fm.blush, false);
+    if(suite) g.add(collectionBed(suite,2.93,1.53,-Math.PI/2,"gemini",true));
+    else addFrenchBed(g, fm, 2.93, 1.53, -Math.PI / 2, fm.quilt, fm.sage, true); // 东南窗下用低床头，含圆珠高 0.63 < 窗台 0.65
+    if(suite){
+      g.add(collectionCabinet(suite,"nightstand_a",3.3,0.96,.34,.325,.412,suite.member.chii.wood));
+      addDeskLamp(g,m,3.3,.412,0.96);
+    }else addNightstand(g, fm, m, 3.3, 0.96, true);
+    const bedroomFrame = wallLinked(g, "part_2f_int");
+    bedroomFrame.name = "bedroom_wall_frame";
+    addWallFrame(bedroomFrame, fm, 1.424, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, fm.blush);
+    const bedroomPendant = wallLinked(g, "slab_3f");
+    bedroomPendant.name = "slab_3f_pendant";
+    addPendantLantern(bedroomPendant, m, 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
     /* ---------- 2F 走廊大厅（南墙奶油白小斗柜，避开露台门与卧室移门） ---------- */
-    g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
-    g.add(box(0.82, 0.036, 0.33, fm.oak, 0.35, 0.578, 2.64, false));
+    if(suite) g.add(collectionCabinet(suite,"landing",.35,2.64,.82,.325,.596,suite.cream,Math.PI)); else {
+      g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
+      g.add(box(0.82, 0.036, 0.33, fm.oak, 0.35, 0.578, 2.64, false));
+    }
     addPottedPlant(g, fm, m, 0.12, 0.596, 2.64, 0.7, true);
     addDeskLamp(g, m, 0.58, 0.596, 2.64);
 
     /* ---------- 2F 西南弧形露台（户外法式咖啡桌椅，避开 x=-1.2 双开玻璃门） ---------- */
-    const bTop = cyl(0.28, 0.28, 0.036, fm.creamWood, -2.25, 0.52, 1.65, 14);
-    bTop.castShadow = false;
-    g.add(bTop);
-    const bStem = cyl(0.025, 0.04, 0.47, fm.creamWood, -2.25, 0.267, 1.65, 8);
-    bStem.castShadow = false;
-    g.add(bStem);
-    const bBase = cyl(0.18, 0.2, 0.032, fm.creamWood, -2.25, 0.016, 1.65, 10);
-    bBase.castShadow = false;
-    g.add(bBase);
+    if(suite) g.add(collectionTable(suite,"terrace",-2.25,1.65,.56,.56,.538,"metal")); else {
+      const bTop = cyl(0.28, 0.28, 0.036, fm.creamWood, -2.25, 0.52, 1.65, 14);
+      bTop.castShadow = false;
+      g.add(bTop);
+      const bStem = cyl(0.025, 0.04, 0.47, fm.creamWood, -2.25, 0.267, 1.65, 8);
+      bStem.castShadow = false;
+      g.add(bStem);
+      const bBase = cyl(0.18, 0.2, 0.032, fm.creamWood, -2.25, 0.016, 1.65, 10);
+      bBase.castShadow = false;
+      g.add(bBase);
+    }
     for (const slot of seatsOf("terrace_bistro_table")) {
-      addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot), fm.blush);
+      if(suite) g.add(collectionOutdoorChair(suite,"terrace_"+slot.id,slot.x,slot.z,seatRotation(slot),slot.facingDeg===90?"chii":"gemini"));
+      else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot), fm.blush);
     }
     addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, true);
     addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, true);
@@ -938,28 +1159,41 @@ export function buildFurniture(m: Materials): {
    * ======================================================================== */
   {
     const g = makeFloorGroup(G, "furn_3f", FLOOR_Y.f3);
-    const ridgeRelY = RIDGE_Y - FLOOR_Y.f3; // 2.43
 
     // 中央编织长地毯（脊下走廊 x 1.48~2.28）
     addRug(g, fm.rug, 1.875, 0.35, 0.86, 2.55, false);
 
     // 对称双单人床（床头贴东西膝墙，lowHeadboard=true 保证高 0.58 < 0.67H 膝墙不穿坡顶！）
-    addFrenchBed(g, fm, 0.87, 0.6, Math.PI / 2, fm.quilt, fm.blush, true); // 西床（床头朝西）
-    addFrenchBed(g, fm, 2.93, 0.6, -Math.PI / 2, fm.quilt, fm.rose, true); // 东床（床头朝东）
+    if(suite) g.add(collectionBed(suite,.87,.60,Math.PI/2,"gpt",true));
+    else addFrenchBed(g, fm, 0.87, 0.6, Math.PI / 2, fm.quilt, fm.blush, true); // 西床（床头朝西）
+    if(suite) g.add(collectionBed(suite,2.93,.60,-Math.PI/2,"grok",true));
+    else addFrenchBed(g, fm, 2.93, 0.6, -Math.PI / 2, fm.quilt, fm.rose, true); // 东床（床头朝东）
 
     // 两张床头小柜＋暖黄铜床头灯
-    addNightstand(g, fm, m, 0.52, 1.24, true);
-    addNightstand(g, fm, m, 3.28, 1.24, true);
+    if(suite){
+      g.add(collectionCabinet(suite,"nightstand_b1",0.52,1.24,.34,.325,.412,suite.member.gpt.wood));
+      addDeskLamp(g,m,0.52,.412,1.24);
+    }else addNightstand(g, fm, m, 0.52, 1.24, true);
+    if(suite){
+      g.add(collectionCabinet(suite,"nightstand_b2",3.28,1.24,.34,.325,.412,suite.member.grok.wood));
+      addDeskLamp(g,m,3.28,.412,1.24);
+    }else addNightstand(g, fm, m, 3.28, 1.24, true);
 
     // 东北角低矮书柜＋舒适亚麻阅读单椅（完全避开电梯井道 x 0.43~1.37, z -2.62~-1.33）
     addBookcase(g, fm, 3.3, -1.95, 1.15, 0.6, 0.28, -Math.PI / 2, 83);
     addRug(g, fm.rug, 2.45, -1.85, 0.92, 0.92, true);
-    addWingbackChair(g, fm, 2.48, -1.85, -Math.PI * 0.78, fm.linen, fm.blush);
+    if(suite) g.add(collectionLounge(suite,2.48,-1.85,-Math.PI*.78,"grok"));
+    else addWingbackChair(g, fm, 2.48, -1.85, -Math.PI * 0.78, fm.linen, fm.blush);
 
     // 南山墙圆窗下奶油白小储物长凳（x 1.45~2.30, z 2.42~2.76）
     const atticSouth = wallLinked(g, "wall_3f_s_gable");
-    atticSouth.add(box(0.84, 0.34, 0.34, fm.creamWood, 1.875, 0.17, 2.58, false));
-    atticSouth.add(box(0.8, 0.045, 0.3, fm.blush, 1.875, 0.3625, 2.58, false));
+    if(suite){
+      atticSouth.add(collectionCabinet(suite,"attic_bench",1.875,2.58,.84,.34,.34,suite.cream,Math.PI));
+      atticSouth.add(easedSlab(.78,.298,.044,.043,.004,suite.rose,1.875,.384,2.58));
+    }else{
+      atticSouth.add(box(0.84, 0.34, 0.34, fm.creamWood, 1.875, 0.17, 2.58, false));
+      atticSouth.add(box(0.8, 0.045, 0.3, fm.blush, 1.875, 0.3625, 2.58, false));
+    }
 
     // 3F 阁楼橡木人字屋架＋两盏暖黄铜吊灯（参考 IMG_0316 2.JPG；绑定 roof_main，藏屋顶时同步隐藏绝不悬空！）
     const roofLinked = wallLinked(g, "roof_main");
@@ -972,8 +1206,8 @@ export function buildFurniture(m: Materials): {
     // 纵向脊梁
     roofLinked.add(box(0.09, 0.09, 4.6, fm.oakDark, 1.875, 2.28, 0, false));
     // IMG_0316.JPG 3F 标志性屋脊双暖光吊灯（沿屋脊 x=1.875 悬垂）
-    addPendantLantern(roofLinked, m, 1.875, ridgeRelY - 0.08, -0.75, 0.52);
-    addPendantLantern(roofLinked, m, 1.875, ridgeRelY - 0.08, 1.15, 0.52);
+    addPendantLantern(roofLinked, m, 1.875, 2.24, -0.75, 0.52);
+    addPendantLantern(roofLinked, m, 1.875, 2.24, 1.15, 0.52);
   }
 
   return { groups: G, extraMaterials, extraTextures };

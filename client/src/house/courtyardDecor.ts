@@ -1,3 +1,4 @@
+import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
 import * as THREE from "three";
 import { cyl, type Materials } from "./materials";
 import { FURNITURE_COLORS, SEAT_HEIGHTS, seatsOf, seatRotation } from "./furnitureConfig";
@@ -12,7 +13,7 @@ import type { GroupMap } from "./shell";
  * - 庭院草坪边缘点缀低矮绣球花丛
  * 全件植物与小装饰 castShadow = false，平行面间距 ≥ 0.028 严守防闪门禁。
  */
-export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMaterials: THREE.Material[] } {
+export function buildCourtyardDecor(m: Materials, fullCollection = false): { groups: GroupMap; extraMaterials: THREE.Material[] } {
   const G: GroupMap = {};
   const g = new THREE.Group();
   g.name = "furn_courtyard";
@@ -20,6 +21,7 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
   G.furn_courtyard = g;
 
   const extraMaterials: THREE.Material[] = [];
+  const collection = fullCollection ? createCollection(extraMaterials) : undefined;
   const mkMat = (color: number, roughness = 0.82, metalness = 0.0) => {
     const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness });
     extraMaterials.push(mat);
@@ -127,19 +129,38 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
     const uBase = cyl(0.22, 0.25, 0.07, urnStone, cx, yFloor + 0.035, cz, 12);
     uBase.castShadow = false;
     g.add(uBase);
-    // 圆餐桌（高 0.56，顶面 y = 0.61，半径 0.56）
-    const tblTop = cyl(0.56, 0.56, 0.048, m.windowTrim, cx, yFloor + 0.536, cz, 20);
-    tblTop.castShadow = true;
-    g.add(tblTop);
-    const tblApron = cyl(0.46, 0.46, 0.045, m.windowTrim, cx, yFloor + 0.49, cz, 16);
-    tblApron.castShadow = false;
-    g.add(tblApron);
-    // 4 条法式桌腿（略内缩，避开中心伞杆）
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const leg = cyl(0.024, 0.018, 0.4675, m.windowTrim, cx + 0.36 * Math.cos(a), yFloor + 0.23375, cz + 0.36 * Math.sin(a), 8);
-      leg.castShadow = false;
-      g.add(leg);
+    if(collection){
+      // Pierced metal tabletop seats the existing umbrella through a real aperture.
+      const shape=new THREE.Shape();shape.absarc(0,0,.56,0,Math.PI*2);
+      const hole=new THREE.Path();hole.absarc(0,0,.038,0,Math.PI*2,true);shape.holes.push(hole);
+      const top=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.036,curveSegments:24,bevelEnabled:false}),collection.sage);
+      top.rotation.x=-Math.PI/2;top.position.set(cx,yFloor+.484,cz);top.name="collection_garden_table";g.add(top);
+      const lip=new THREE.Mesh(new THREE.TorusGeometry(.540,.014,7,32),collection.sageDark);
+      lip.rotation.x=Math.PI/2;lip.position.set(cx,yFloor+.480,cz);g.add(lip);
+      for(let i=0;i<4;i++){
+        const a=(i+.5)*Math.PI/2,x=Math.cos(a),z=Math.sin(a);
+        const path=new THREE.CatmullRomCurve3([new THREE.Vector3(cx+.364*x,yFloor+.017,cz+.364*z),
+          new THREE.Vector3(cx+.337*x,yFloor+.12,cz+.337*z),new THREE.Vector3(cx+.268*x,yFloor+.32,cz+.268*z),
+          new THREE.Vector3(cx+.369*x,yFloor+.494,cz+.369*z)]);
+        const leg=new THREE.Mesh(new THREE.TubeGeometry(path,14,.018,8,false),collection.sageDark);g.add(leg);
+        g.add(cyl(.021,.022,.018,collection.brass,cx+x*.364,yFloor+.009,cz+z*.364,9));
+      }
+    }else{
+      // 圆餐桌（高 0.56，顶面 y = 0.61，半径 0.56）
+      const tblTop = cyl(0.56, 0.56, 0.048, m.windowTrim, cx, yFloor + 0.536, cz, 20);
+      tblTop.castShadow = true;
+      g.add(tblTop);
+      const tblApron = cyl(0.46, 0.46, 0.045, m.windowTrim, cx, yFloor + 0.49, cz, 16);
+      tblApron.castShadow = false;
+      g.add(tblApron);
+      // 4 条法式桌腿（略内缩，避开中心伞杆）
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const leg = cyl(0.024, 0.018, 0.4675, m.windowTrim, cx + 0.36 * Math.cos(a), yFloor + 0.23375, cz + 0.36 * Math.sin(a), 8);
+        leg.castShadow = false;
+        g.add(leg);
+      }
+
     }
 
     // 遮阳伞杆：垂直居中穿过餐桌中心 (cx, cz)（y 0.12 → 2.38）
@@ -179,7 +200,7 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
     g.add(finial);
 
     // 桌上双层点心架＋茶壶＋两只茶杯
-    const tY = yFloor + 0.56;
+    const tY = yFloor + (collection ? .52 : .56);
     g.add(cyl(0.14, 0.14, 0.018, urnStone, cx + 0.14, tY + 0.04, cz - 0.1, 14));
     g.add(cyl(0.09, 0.09, 0.016, urnStone, cx + 0.14, tY + 0.13, cz - 0.1, 14));
     g.add(cyl(0.012, 0.016, 0.16, cakeGold, cx + 0.14, tY + 0.085, cz - 0.1, 8));
@@ -195,7 +216,12 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
     g.add(teapot);
 
     // 4 把法式圆背餐椅（环绕圆桌）
-    for (const slot of seatsOf("courtyard_meeting_table")) {
+    for (const [i, slot] of seatsOf("courtyard_meeting_table").entries()) {
+      if(collection){
+        const tint=(["chii","gemini","gpt","grok"] as MemberFinish[])[i]!;
+        const chair=collectionOutdoorChair(collection,"garden_"+tint,slot.x,slot.z,seatRotation(slot),tint);
+        chair.position.y=slot.y;g.add(chair);continue;
+      }
       const chair = new THREE.Group();
       chair.position.set(slot.x, slot.y, slot.z);
       chair.rotation.y = seatRotation(slot);
