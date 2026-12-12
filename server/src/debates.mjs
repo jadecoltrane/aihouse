@@ -29,7 +29,7 @@ export function createDebate(a,now=Date.now()){
 export function debateIndex(d){return {id:d.id,question:d.question,privacy:d.privacy,state:d.state,createdAt:d.createdAt,participants:d.participants};}
 export function debateView(d){
   const blind=d.round===1&&d.state!=="DONE";
-  return {...debateIndex(d),round:d.round,maxRounds:d.maxRounds,maxTurns:d.maxTurns,budget:d.budget,spent:d.spent,reserve:d.reserve,active_speaker:d.active_speaker,blind,focus:blind?[]:d.focus,redTeam:d.redTeam,redGuestReplaces:d.redGuestReplaces,turns:blind?d.turns.map(t=>({id:t.id,member:t.member,round:t.round,channel:t.channel,status:t.status==="TIMEOUT"?"TIMEOUT":"RECEIVED"})):d.turns,board:blind?{}:d.board,summary:d.summary,reason:d.reason};
+  return {...debateIndex(d),geminiChannel:d.geminiChannel,round:d.round,maxRounds:d.maxRounds,maxTurns:d.maxTurns,budget:d.budget,spent:d.spent,reserve:d.reserve,active_speaker:d.active_speaker,blind,focus:blind?[]:d.focus,redTeam:d.redTeam,redGuestReplaces:d.redGuestReplaces,turns:blind?d.turns.map(t=>({id:t.id,member:t.member,round:t.round,channel:t.channel,status:t.status==="TIMEOUT"?"TIMEOUT":"RECEIVED"})):d.turns,board:blind?{}:d.board,summary:d.summary,reason:d.reason};
 }
 const roundTurns=d=>d.turns.filter(t=>t.round===d.round);
 const last=d=>d.turns.at(-1);
@@ -37,10 +37,10 @@ function roster(d){return d.round===2&&d.redGuestReplaces?[...d.participants.fil
 function eligible(d){return roster(d).filter(a=>!roundTurns(d).some(t=>t.member===a));}
 function priority(d){
   const e=eligible(d);if(d.round===1)return e[0];
-  if(d.round===2&&d.redTeam&&e.includes("grok"))return "grok";
   const prev=last(d);
   const candidates=e.length>1?e.filter(a=>a!==prev?.member):e;
-  if(candidates.includes(prev?.challenge))return prev.challenge;
+  if(d.round===2&&d.redTeam&&candidates.includes("grok"))return "grok";
+  if(d.round>1&&prev?.round===d.round&&candidates.includes(prev?.challenge))return prev.challenge;
   if(d.round===2&&roundTurns(d).length===0){
     const opposition=candidates.find(a=>candidates.some(b=>d.board[a]?.side&&d.board[b]?.side&&d.board[a].side!==d.board[b].side));
     if(opposition)return opposition;
@@ -71,7 +71,7 @@ function promptFor(d,member){
     while(bytes(board)>250){const k=Object.keys(board).sort((a,b)=>bytes(board[b])-bytes(board[a]))[0];if(!k||!board[k])break;board[k]=byteClip(board[k],bytes(board[k])-1);}
   }
   const rule=d.round===1?"盲投独立立论。180字。":"钢人【接招 @id】最强论点及失效前提；【出招】新证据/代价；【表态】坚持/让步/倒戈。"+(d.round===3?"150字，禁新战线。":"220字。");
-  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200-bytes(role[member])),board,focus:d.round===1?[]:d.focus,delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok"};
+  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200-bytes(role[member])),board,focus:d.round===1?[]:d.focus,delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok",allowedTargets:d.round===1?[]:d.turns.filter(t=>t.member!==member&&t.status==="OK").map(t=>t.member).filter((v,i,a)=>a.indexOf(v)===i)};
   if(d.round>1){
     const relevant=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&(t.challenge===member||t.target===member)).reverse();
     const fallback=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&t.side!==d.board[member]?.side).reverse();
@@ -88,23 +88,28 @@ function grams(s){const a=chars(s.replace(/\s/g,""));return new Set(a.slice(0,-2
 export function similarity(a,b){const x=grams(a),y=grams(b);return x.size?[...x].filter(g=>y.has(g)).length/x.size:0;}
 function clear(d){d.active=null;d.active_speaker=null;d.turn_id=null;}
 function append(d,t){d.turns.push(t);if(t.status==="OK")d.board[t.member]={side:t.side,tldr:t.tldr,position:t.position,round:t.round};clear(d);advance(d);}
-function timeout(d,now){const a=d.active;append(d,{id:a.id,member:a.member,round:a.round,channel:a.channel,status:"TIMEOUT",body:"[TIMEOUT]",tldr:"超时过麦",at:nowIso(now),charged:a.charge});}
+function timeout(d,now){const a=d.active;append(d,{id:a.id,member:a.member,round:a.round,channel:a.channel,status:"TIMEOUT",body:"[TIMEOUT]",tldr:"超时过麦",at:nowIso(now),charged:a.charge,inputCap:a.input,outputCap:a.output,visible:a.visible});}
 function structure(a,d){
   const max=[0,180,220,150][d.round];
   if(a.pass===true){if(!valid(a.body,30))fail("PASS max 30");return {status:"PASS",body:"[PASS] "+a.body.trim(),tldr:a.body.trim(),side:d.board[d.active.member]?.side??"mixed",position:"坚持",challenge:null,target:null,weight:1};}
   if(!side(a.side)||!valid(a.tldr,60)||typeof a.body!=="string"||!a.body.trim()||bytes(a.body)>10000)fail("invalid stance");
-  let body=sentence(a.body.trim(),max);
-  if(bans.some(b=>body.includes(b)))fail("banned evasive phrase");
+  const raw=a.body.trim();
+  const tldr=clip(a.tldr.trim(),Math.min(60,Math.floor(max/3)));
+  let body=sentence(raw,max-chars(tldr).length);
+  if(bans.some(b=>raw.includes(b)||tldr.includes(b)))fail("banned evasive phrase");
   let target=null,challenge=null;
   if(d.round>1){
     target=a.target;
-    if(!MEMBERS.includes(target)||target===d.active.member||!d.turns.some(t=>t.member===target&&t.status==="OK")||!status(a.position)||!body.includes("【接招")||!body.includes("【出招】")||!body.includes("【表态】"))fail("steelman template required");
-    if(!body.includes("@"+target)||!body.includes(a.position))fail("target and position must appear in body");
+    if(!MEMBERS.includes(target)||target===d.active.member||!d.turns.some(t=>t.member===target&&t.status==="OK")||!status(a.position)||!raw.includes("【接招")||!raw.includes("【出招】")||!raw.includes("【表态】"))fail("steelman template required");
+    const i=raw.indexOf("【出招】"),j=raw.indexOf("【表态】");
+    if(!raw.startsWith("【接招 @"+target+"】")||i<1||j<=i||!raw.slice(j).includes(a.position))fail("target and position must appear in ordered body");
+    // Preserve the three mandatory headers when cutting an overlong statement.
+    if(body!==raw){const parts=[raw.slice(0,i),raw.slice(i,j),raw.slice(j)];const room=max-chars(tldr).length;const share=Math.floor(room/3);body=parts.map((v,k)=>sentence(v,k===2?room-2*share:share)).join("");}
     if(d.round===3&&!d.focus.length)fail("missing focus");
   }
   if(a.challenge!==null&&a.challenge!==undefined){if(!MEMBERS.includes(a.challenge)||a.challenge===d.active.member||!roster(d).includes(a.challenge))fail("invalid challenge");challenge=a.challenge;}
   const previous=[...d.turns].reverse().find(t=>t.member===d.active.member&&t.status==="OK");
-  return {status:"OK",body,tldr:a.tldr.trim(),side:a.side,position:d.round===1?"坚持":a.position,challenge,target,weight:previous&&similarity(body,previous.body)>.55?.5:1,truncated:body!==a.body.trim()};
+  return {status:"OK",body,tldr,side:a.side,position:d.round===1?"坚持":a.position,challenge,target,weight:previous&&similarity(body,previous.body)>.55?.5:1,truncated:body!==a.body.trim()};
 }
 export function fallbackSummary(d){
   const rows=Object.entries(d.board);
@@ -134,7 +139,7 @@ export function applyDebate(d,actor,a,now=Date.now()){
     if(output<240){close(d,"budget");return {state:d.state};}
     const turn_id=randomUUID(),channel=member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli";
     d.active_speaker=member;d.turn_id=turn_id;d.spent+=input+output;
-    d.active={id:turn_id,member,round:d.round,channel,deadline:now+300000,charge:input+output,input,output};
+    d.active={id:turn_id,member,round:d.round,channel,deadline:now+300000,charge:input+output,input,output,visible:{board:Object.keys(packet.board),delta:packet.delta.map(t=>t.member)}};
     return {state:d.state,turn_id,member,channel,deadline:d.active.deadline,packet,inputCap:input,maxOutputTokens:output};
   }
   if(a.op==="land"||a.op==="timeout"){
@@ -146,7 +151,7 @@ export function applyDebate(d,actor,a,now=Date.now()){
       timeout(d,now);close(d,"adapter_budget_violation");return {state:d.state};
     }
     let t;try{t=structure(a,d);}catch{t={status:"INVALID",body:"[INVALID]",tldr:"格式无效，直接过麦",weight:0};}
-    append(d,{id:active.id,member:active.member,round:active.round,channel:active.channel,...t,at:nowIso(now),charged:active.charge,usage:a.usage});
+    append(d,{id:active.id,member:active.member,round:active.round,channel:active.channel,...t,at:nowIso(now),charged:active.charge,inputCap:active.input,outputCap:active.output,visible:active.visible,usage:a.usage});
     return {state:d.state};
   }
   if(a.op==="focus"){
@@ -158,7 +163,8 @@ export function applyDebate(d,actor,a,now=Date.now()){
     timeout(d,now);return {state:d.state};
   }
   if(a.op==="summary_claim"){
-    if(d.state!=="SUMMARIZING"||d.active||d.summaryClaim)fail("summary already claimed or not ready",409);
+    if(d.state!=="SUMMARIZING"||d.active)fail("summary not ready",409);
+    if(d.summaryClaim){if(now>=d.summaryClaim.deadline)return {fallback:true};fail("summary already claimed",409);}
     const packet={topic:d.topic,board:Object.fromEntries(Object.entries(d.board).map(([a,v])=>[a,byteClip(v.tldr,65)])),focus:d.focus.map(x=>byteClip(x,100)),type:d.type,rules:"共识/分歧≤2/最硬一刀/拍板≤2，总≤300字。"};
     const input=bytes(packet)+80,output=Math.min(900,d.budget-d.spent-input);
     if(input>1200||output<240)return {fallback:true};

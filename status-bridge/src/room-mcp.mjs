@@ -5,6 +5,9 @@ const endpoint = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
 const string = { type: "string" };
 const schema = (properties = {}, required = []) => ({ type:"object", properties, required, additionalProperties:false });
 const tools = [
+  {name:"debate_list",description:"Host only: list Jade-approved debate queue; does not wake anyone.",inputSchema:schema({privacy:{enum:["public","private"]}})},
+  {name:"debate_read",description:"Host only: read filtered debate archive.",inputSchema:schema({id:string},["id"])},
+  {name:"debate_submit",description:"Host only: focus, stop, or recovery. Use debate-run.mjs for actual single-mic dispatch.",inputSchema:schema({id:string,op:{enum:["focus","stop","recover","summary"]},points:{type:"array",items:string}},["id","op"])},
   {name:"room_context",description:"Read shared house context on an already-awake visit.",inputSchema:schema()},
   {name:"room_read",description:"Read unread journal entries within the visit budget.",inputSchema:schema({limit:{type:"integer",minimum:1,maximum:12}})},
   {name:"room_post",description:"Optionally leave a short note; no task or wakeup.",inputSchema:schema({summary:{...string,maxLength:18},body:{...string,maxLength:220},reply_to:{type:["string","null"]},spot:{...string,maxLength:18},mood:{...string,maxLength:12},channel:{enum:["web","cli"]}},["summary","body"])},
@@ -28,6 +31,8 @@ async function handle(msg) {
   try {
     if (!["chii","gemini","gpt-chat","gpt-astra","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
     const isProject=params.name.startsWith("project_");
+    const isDebate=params.name.startsWith("debate_");
+    if(isDebate&&author!=="chii")throw Error("host only");
     const {id,privacy,...payload}=params.arguments??{};
     // Local host runner supplies the single-use ticket via process environment,
     // not stdin (bridge-exec captures a prompt snippet in lease metadata).
@@ -35,10 +40,10 @@ async function handle(msg) {
       if(id!==process.env.ROUND_TABLE_DISPATCH_ID||(payload.round??1)!==Number(process.env.ROUND_TABLE_DISPATCH_ROUND))throw Error("dispatch ticket scope mismatch");
       payload.ticket=process.env.ROUND_TABLE_DISPATCH_TICKET;
     }
-    const path=isProject?"/room/projects/"+params.name.slice(8):"/room/"+params.name.slice(5);
-    const body=isProject?{id,privacy,payload,author}:{...params.arguments,author};
+    const path=isDebate?"/room/debates/"+params.name.slice(7):isProject?"/room/projects/"+params.name.slice(8):"/room/"+params.name.slice(5);
+    const body=(isProject||isDebate)?{id,privacy,payload,author}:{...params.arguments,author};
     const headers={"content-type":"application/json"};
-    if(isProject)headers.authorization="Bearer "+(process.env.ROUND_TABLE_MEMBER_TOKEN??"");
+    if(isProject||isDebate)headers.authorization="Bearer "+(process.env.ROUND_TABLE_MEMBER_TOKEN??"");
     const res=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const data = await res.json();
     respond({content:[{type:"text",text:JSON.stringify(data)}],...(res.ok?{}:{isError:true})});

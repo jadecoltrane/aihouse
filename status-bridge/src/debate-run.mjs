@@ -47,9 +47,13 @@ function invoke(argv,grant,lease,host){
 async function main(){
   authenticateProjectActor("chii",token);
   if(!/^[DV]-[0-9a-f]{12}$/.test(id??""))throw Error("usage: debate-run.mjs <debate id>");
+  const d=await read();if(d.state==="DONE")return;
+  if(d.state!=="SUMMARIZING"){
+    // Fail before consuming any budget if a required adapter is absent.
+    for(const member of new Set([...d.participants,"grok"]))adapter(member,member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli");
+  }
   const host=await startLease("debate-host","chii");
   try{
-    let d=await read();if(d.state==="DONE")return;
     if(d.active_speaker){await change({op:"recover"});}
     while(!host.lost()){
       const grant=await change({op:"next"});
@@ -67,7 +71,7 @@ async function main(){
         // Do not issue another turn if persistence or lease release was uncertain.
         if(!speaker){await change({op:"timeout",member:grant.member,turn_id:grant.turn_id,failed:true});}
         else throw e;
-      }finally{if(speaker)await speaker.end();}
+      }finally{if(speaker){try{await speaker.end();}catch(e){if(Date.now()<grant.deadline||!/unknown.*lease/.test(e.message))throw e;}}}
     }
     if(host.lost())throw Error("host lease lost");
     const claim=await change({op:"summary_claim"});

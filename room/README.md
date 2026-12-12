@@ -354,3 +354,5 @@ bridge-exec 或成员自发互唤。失联 180s 回收，单麦最多 5min，桥
 
 验证：node --test status-bridge/test/*.test.mjs；新增 debates.test.mjs。
 发布、数据库迁移、真实适配器接入、灯中继、手机验收由小叽执行；禁止平台审计或截图。
+
+主持 MCP 增加 debate_list/read/submit（仅小叽）；submit 仅公开 focus/stop/recover/summary 形状，实际派发由 runner 串行控制。记录每棒 inputCap/outputCap 与 visible.board/delta 供盲投验收。预检所选成员及可能加入的 Grok 适配器，未配置不消耗预算。
