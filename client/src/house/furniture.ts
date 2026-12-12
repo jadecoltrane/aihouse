@@ -1,3 +1,4 @@
+import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
 import { FLOOR_Y, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
@@ -625,7 +626,7 @@ function addWallFrame(
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean }): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean }): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
@@ -844,59 +845,65 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addPendantLantern(slabPendants, m, 0.85, ceilingY, 0.45, 0.38);
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
-    // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
-    const tableTop = diningFinish ? makeVintageDiningTop(diningFinish.tableWood)
-      : box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
-    if (preview) tableTop.name = "dining_prototype_reference_tabletop";
-    g.add(tableTop);
-    for (const dx of [-0.35, 0.35]) {
-      for (const dz of [-0.62, 0.62]) {
-        const leg = diningFinish ? makeVintageDiningLeg(diningFinish.oak, 2.505 + dx, -.15 + dz)
-          : cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
-        if (preview) leg.name = "dining_prototype_reference_tableleg";
-        leg.castShadow = false;
-        g.add(leg);
+    if (preview?.salonDining) {
+      const salon = buildSalonDining();
+      g.add(salon.group);
+      extraMaterials.push(...salon.materials);
+    } else {
+      // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
+      const tableTop = diningFinish ? makeVintageDiningTop(diningFinish.tableWood)
+        : box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
+      if (preview) tableTop.name = "dining_prototype_reference_tabletop";
+      g.add(tableTop);
+      for (const dx of [-0.35, 0.35]) {
+        for (const dz of [-0.62, 0.62]) {
+          const leg = diningFinish ? makeVintageDiningLeg(diningFinish.oak, 2.505 + dx, -.15 + dz)
+            : cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
+          if (preview) leg.name = "dining_prototype_reference_tableleg";
+          leg.castShadow = false;
+          g.add(leg);
+        }
       }
-    }
-    // 桌旗＋双层法式点心架。打样把厚粉色板换成薄织物，点心架底仍贴桌旗顶。
-    const fixtureRaise = diningFinish ? -.022 : 0;
-    if(diningFinish) {
-      g.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.566,-.15));
-      for(const dx of [-.103,.103]) g.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5665,-.15,false));
-    } else g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
-    const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694+fixtureRaise, -0.15, 8);
-    standStem.castShadow = false;
-    g.add(standStem);
-    const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64+fixtureRaise, -0.15, 12);
-    tier1.castShadow = false;
-    g.add(tier1);
-    const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74+fixtureRaise, -0.15, 12);
-    tier2.castShadow = false;
-    g.add(tier2);
-    // 东西椅背均留出拉开净空。
-    for (const slot of seatsOf("dining_table")) {
-      const isPrototype = (preview?.lowDiningChair || diningFinish) && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
-      const setup = DINING_LOW_CHAIR_PROTOTYPE.plate;
-      const x = isPrototype ? setup.worldX : 2.505 + (slot.x < 2.505 ? -0.24 : 0.24);
-      const plate = diningFinish ? makeVintageSaucer(fm.ceramic,x,slot.z)
-        : cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
-        isPrototype ? setup.tabletop + setup.thickness / 2 : 0.571, slot.z, 12);
-      if (preview) plate.name = `dining_plate_${slot.id}`;
-      plate.castShadow = false;
-      g.add(plate);
-      if (diningFinish && (slot.id === DINING_DESIGN_IDS.rose || slot.id === DINING_DESIGN_IDS.sage)) {
-        const rose = slot.id === DINING_DESIGN_IDS.rose;
-        const { seat, frame, seatedOrigin } = DINING_LOW_CHAIR_PROTOTYPE;
-        const chair = makeVintageDiningChair(rose ? "rose" : "sage", {
-          worldX:rose ? seatedOrigin.x : slot.x, worldZ:slot.z, angle:seatRotation(slot),
-          top:rose ? seat.top : SEAT_HEIGHTS.chair,
-          padWidth:rose ? seat.width : .27, padDepth:rose ? seat.depth : .27,
-          frameWidth:rose ? frame.width : .36, frameDepth:rose ? frame.depth : .36,
-        }, diningFinish);
-        chair.name = rose ? "dining_low_chair_prototype" : "dining_sage_bistro_chair";
-        g.add(chair);
-      } else if (isPrototype) addPrototypeLowDiningChair(g, fm);
-      else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
+      // 桌旗＋双层法式点心架。打样把厚粉色板换成薄织物，点心架底仍贴桌旗顶。
+      const fixtureRaise = diningFinish ? -.022 : 0;
+      if(diningFinish) {
+        g.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.566,-.15));
+        for(const dx of [-.103,.103]) g.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5665,-.15,false));
+      } else g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
+      const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694+fixtureRaise, -0.15, 8);
+      standStem.castShadow = false;
+      g.add(standStem);
+      const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64+fixtureRaise, -0.15, 12);
+      tier1.castShadow = false;
+      g.add(tier1);
+      const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74+fixtureRaise, -0.15, 12);
+      tier2.castShadow = false;
+      g.add(tier2);
+      // 东西椅背均留出拉开净空。
+      for (const slot of seatsOf("dining_table")) {
+        const isPrototype = (preview?.lowDiningChair || diningFinish) && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
+        const setup = DINING_LOW_CHAIR_PROTOTYPE.plate;
+        const x = isPrototype ? setup.worldX : 2.505 + (slot.x < 2.505 ? -0.24 : 0.24);
+        const plate = diningFinish ? makeVintageSaucer(fm.ceramic,x,slot.z)
+          : cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
+          isPrototype ? setup.tabletop + setup.thickness / 2 : 0.571, slot.z, 12);
+        if (preview) plate.name = `dining_plate_${slot.id}`;
+        plate.castShadow = false;
+        g.add(plate);
+        if (diningFinish && (slot.id === DINING_DESIGN_IDS.rose || slot.id === DINING_DESIGN_IDS.sage)) {
+          const rose = slot.id === DINING_DESIGN_IDS.rose;
+          const { seat, frame, seatedOrigin } = DINING_LOW_CHAIR_PROTOTYPE;
+          const chair = makeVintageDiningChair(rose ? "rose" : "sage", {
+            worldX:rose ? seatedOrigin.x : slot.x, worldZ:slot.z, angle:seatRotation(slot),
+            top:rose ? seat.top : SEAT_HEIGHTS.chair,
+            padWidth:rose ? seat.width : .27, padDepth:rose ? seat.depth : .27,
+            frameWidth:rose ? frame.width : .36, frameDepth:rose ? frame.depth : .36,
+          }, diningFinish);
+          chair.name = rose ? "dining_low_chair_prototype" : "dining_sage_bistro_chair";
+          g.add(chair);
+        } else if (isPrototype) addPrototypeLowDiningChair(g, fm);
+        else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
+      }
     }
     // 餐边柜落东北角，不压东窗、茶室门和电梯通道。
     g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));

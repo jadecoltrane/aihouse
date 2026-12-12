@@ -1507,11 +1507,35 @@ def build_dining_chair_preview():
     ]
     return p
 
+def build_salon_dining_preview():
+    p = Plan("法式低餐桌 · 四位成员的餐椅", "家具预览，非角色动作坐标。单位 H = 小人身高。", 1.24, 3.59, -2.95, 1.44, scale=121, margin=44)
+    p.grid()
+    p.wall(3.6, -2.9, 3.6, 1.43, "ext")
+    p.wall(1.27, -2.9, 3.6, -2.9, "ext")
+    p.door(2.0, -2.9, 1.0, "S", "茶室", double=True)
+    p.furn(3.045, -2.5075, .89, .565, "餐边柜", fill="#e5d7c2")
+    p.furn(2.505, -.15, .85, 1.40, "低餐桌 · 0.50H", fill="#edc8ad")
+    for x,z,label,color,west in [
+            (1.805,-.45,"小叽","#d99aaa",True),
+            (1.805,.15,"GPT","#f3e5d0",True),
+            (3.17,-.45,"Gemini","#bdcdd0",False),
+            (3.17,.15,"Grok","#a97579",False)]:
+        p.furn(x+(-.06 if west else .06),z,.439,.336,"", fill="#eeebe3")
+        p.furn(x,z,.297,.336,label,fill=color)
+    p.note(2.16, .93, "淡灰范围：后拉 0.12H 的占位", fs=9, col=C["text"])
+    p.notes = [
+        "餐桌中心 (2.505, -0.15) 不变，沿用原 0.85×1.40H 占位，桌面由 0.56H 降至 0.50H。四椅座高统一 0.28H，椅背和面料按成员区分；本图四个名字是设计灵感，不是固定席位。",
+        "逐椅验证 0.12H 后拉不碰墙或邻近家具；东侧最小余量约 0.077H。平面简化占位中通往茶室可通过 0.26H 的圆形测试轮廓。该数值不是角色宽度，也不是已上线的寻路结果。",
+        "仅餐厅家具预览；选装标记 salonDining。未改已认可的白模墙线、大窗、其他房间或角色动作。"
+    ]
+    return p
+
 def main():
     os.makedirs(os.path.dirname(os.path.abspath(HTML_OUT)), exist_ok=True)
     p1, p2, p3, pr, py = build_1f(), build_2f(), build_3f(), build_roof(), build_yard()
     mass = build_massing()
     dining_preview = build_dining_chair_preview()
+    salon_preview = build_salon_dining_preview()
     checks = validate(p1.svg(), p2.svg(), py.svg())
     # The historical checks above run against v19. Only the two window symbols
     # use the wider spans below; the rest of the plans remain the v19 baseline.
@@ -1585,7 +1609,8 @@ footer{{text-align:center;color:#9a8a7e;font-size:12px;padding:18px}}
 </div>
 
 {section("一楼平面图 1F", p1.subtitle, p1.svg(), p1.notes)}
-{section("餐厅低椅样板（不改锁定布局）", dining_preview.subtitle, dining_preview.svg(), dining_preview.notes)}
+{section("低餐桌与四种法式椅（现家具预览）", salon_preview.subtitle, salon_preview.svg(), salon_preview.notes)}
+{section("餐厅低椅旧样板（对照）", dining_preview.subtitle, dining_preview.svg(), dining_preview.notes)}
 {section("二楼平面图 2F", p2.subtitle, p2.svg(), p2.notes)}
 {section("三楼阁楼平面图 3F", p3.subtitle, p3.svg(), p3.notes)}
 {section("屋顶平面图（俯视）", pr.subtitle, pr.svg(), pr.notes)}
