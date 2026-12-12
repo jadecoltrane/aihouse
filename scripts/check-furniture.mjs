@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildFurniture } from "../client/src/house/furniture.ts";
 import { buildCourtyardDecor } from "../client/src/house/courtyardDecor.ts";
-import { FURNITURE_CATALOG, SEAT_HEIGHTS, seatsOf, STOVE_X } from "../client/src/house/furnitureConfig.ts";
+import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_CATALOG, SEAT_HEIGHTS, seatsOf, STOVE_X } from "../client/src/house/furnitureConfig.ts";
 import { FLOOR_Y, LAYOUT } from "../client/src/house/villaConfig.ts";
 
 const levels = [0.05, FLOOR_Y.f1, FLOOR_Y.f2, FLOOR_Y.f3];
@@ -109,4 +109,42 @@ for (const tree of trees) {
 const pole = boxes[0].find(b => b.max.y - b.min.y > 2 && b.max.x - b.min.x < 0.06);
 assert(pole && covers(pole, 3.35, 5.55), "umbrella center");
 assert(boxes[0].some(b => covers(b, 3.35, 5.55) && near(b.max.y, pole.min.y)), "umbrella base");
+// Prototype opt-in must not change the regular room or approach slot.
+assert.equal(groups.furn_1f.getObjectByName("dining_low_chair_prototype"), undefined);
+const prototype = DINING_LOW_CHAIR_PROTOTYPE;
+const sample = buildFurniture(palette, {lowDiningChair: true}).groups.furn_1f;
+sample.updateMatrixWorld(true);
+const sampleChair = sample.getObjectByName("dining_low_chair_prototype");
+const tableTop = sample.getObjectByName("dining_prototype_reference_tabletop");
+const plate = sample.getObjectByName("dining_plate_" + prototype.slotId);
+assert(sampleChair && tableTop && plate);
+assert.equal(sample.children.filter(o => o.name === "dining_low_chair_prototype").length, 1);
+assert(near(sampleChair.position.x, prototype.seatedOrigin.x));
+assert(near(sampleChair.position.z, prototype.seatedOrigin.z));
+const direction = new THREE.Vector3(0,0,1).transformDirection(sampleChair.matrixWorld);
+assert(near(direction.x,1) && near(direction.z,0));
+const seatBox = new THREE.Box3().setFromObject(sampleChair.getObjectByName("usable_seat"), true);
+const seatSize = seatBox.getSize(new THREE.Vector3());
+assert(near(seatBox.max.y - FLOOR_Y.f1, 0.28));
+assert(near(seatSize.z, 0.30) && near(seatSize.x, 0.245));
+const frameBox = new THREE.Box3().setFromObject(sampleChair.getObjectByName("seat_frame"), true);
+const frameSize = frameBox.getSize(new THREE.Vector3());
+assert(near(frameSize.z, 0.35) && near(frameSize.x, 0.30));
+const plateBox = new THREE.Box3().setFromObject(plate, true), tabletopBox = new THREE.Box3().setFromObject(tableTop, true);
+assert(plateBox.min.x > tabletopBox.min.x && plateBox.max.x < tabletopBox.max.x);
+assert(plateBox.min.z > tabletopBox.min.z && plateBox.max.z < tabletopBox.max.z);
+assert(near(plateBox.min.y, tabletopBox.max.y) && near(tabletopBox.max.y - FLOOR_Y.f1, 0.56));
+assert(near(plate.getWorldPosition(new THREE.Vector3()).x - sampleChair.position.x, 0.377));
+assert(near(tabletopBox.min.x - sampleChair.position.x, 0.275));
+const target = prototype.tableReachAnchor;
+assert(covers(plateBox,target.x,target.z) && near(target.y,plateBox.max.y));
+assert(near(tabletopBox.min.x - frameBox.max.x, 0.125) && frameBox.max.y < tabletopBox.min.y);
+const approach = prototype.standingApproach;
+const chairBox = new THREE.Box3().setFromObject(sampleChair,true);
+assert(!covers(chairBox, approach.x, approach.z));
+assert(approach.z < chairBox.min.z && approach.x < tabletopBox.min.x);
+assert(!blockers.some(item => item.floor === 1 && contains(item.footprint,approach)));
+for (const part of sample.children.filter(o => o.name === "dining_prototype_reference_tableleg")) {
+  assert(!chairBox.intersectsBox(new THREE.Box3().setFromObject(part,true)));
+}
 console.log(`Furniture OK: ${blockers.length} footprints, ${slots.length} slots`);

@@ -1483,10 +1483,35 @@ def section(title, subtitle, svg, notes):
 <ul class="notes">{lis}</ul>
 </section>"""
 
+def build_dining_chair_preview():
+    """Independent diagram for the opt-in V2 dining preview; locks the v19 sheet."""
+    p = Plan("餐厅低椅样板 · 后移校对", "现模型选装预览，不覆盖 v19 底图。+x 东（向右），+z 南（向下）。", 1.36, 3.26, -1.02, 0.83, scale=214, margin=46)
+    p.grid()
+    p.furn(2.505, -0.15, 0.85, 1.40, "", fill="#ead6b9")
+    p.note(2.70, 0.37, "桌面 0.56H（未移）", fs=11, col=C["wall_ext"])
+    p.furn(1.805, -0.45, 0.30, 0.35, "", fill="#9CB29D")
+    p.furn(1.805, -0.45, 0.245, 0.30, "", fill="#E1E6D5")
+    p.note(1.803, -0.21, "样板低椅", fs=11, col=C["wall_ext"])
+    p.note(1.803, -0.12, "座高 0.28H", fs=9, col=C["text"])
+    for x,z,r,fill in [(1.62,-0.77,0.029,"#767aab"),(1.805,-0.45,0.021,"#526C51"),(2.182,-0.45,0.095,"#fff8ef"),(2.182,-0.45,0.023,"#AF674D")]:
+        p.add(f'<circle cx="{p.X(x):.1f}" cy="{p.Y(z):.1f}" r="{r*p.s:.1f}" fill="{fill}" stroke="#63545A" stroke-width="1"/>')
+    p.note(1.61, -0.87, "A 走近参考点", fs=10, col="#545888")
+    p.note(1.80, -0.66, "B 落座原点", fs=10, col="#526C51")
+    p.note(2.29, -0.32, "C 盘心／伸手参照", fs=10, col="#955D49")
+    p.dim_h(1.805, 2.08, 0.10, "至桌边 0.275H", off=0.07)
+    p.dim_h(1.805, 2.182, 0.23, "至盘心 0.377H", off=0.07)
+    p.notes = [
+        "站立 A=(1.620,0.450,-0.770)，朝南；落座 B=(1.805,0.450,-0.450)，朝东。坐点相对第一轮低椅试配后移 0.15H，不能拿 A 直接播放固定在椅子上的坐姿。",
+        "餐桌不动，桌沿 x=2.08，桌面相对本层地面 0.56H。盘心 C=(2.182,1.032,-0.450)，作为手部重定向参考，不等于已经够到盘子。",
+        "座面 0.28H，坐垫有效宽 0.30H、前后深 0.245H。这张图只记录西侧一把餐椅的样板，不代表其他椅子或家具已改，也不宣称已接通转身或开饭动作。",
+    ]
+    return p
+
 def main():
     os.makedirs(os.path.dirname(os.path.abspath(HTML_OUT)), exist_ok=True)
     p1, p2, p3, pr, py = build_1f(), build_2f(), build_3f(), build_roof(), build_yard()
     mass = build_massing()
+    dining_preview = build_dining_chair_preview()
     checks = validate(p1.svg(), p2.svg(), py.svg())
     # These coordination notes are not changes to the locked design geometry.
     p1.notes.insert(0, "现模型同步：窗洞坐标与 v19 本轮均不重画。北墙相邻厨房双窗去两片内侧百叶；移除非入口窗雨棚，保留主入口挑檐。茶室两张坐垫 X/Z 不动，底 y=0.45 贴完成地面，面 y=0.56（地面上 0.11H）。")
@@ -1557,6 +1582,7 @@ footer{{text-align:center;color:#9a8a7e;font-size:12px;padding:18px}}
 </div>
 
 {section("一楼平面图 1F", p1.subtitle, p1.svg(), p1.notes)}
+{section("餐厅低椅样板（不改锁定布局）", dining_preview.subtitle, dining_preview.svg(), dining_preview.notes)}
 {section("二楼平面图 2F", p2.subtitle, p2.svg(), p2.notes)}
 {section("三楼阁楼平面图 3F", p3.subtitle, p3.svg(), p3.notes)}
 {section("屋顶平面图（俯视）", pr.subtitle, pr.svg(), pr.notes)}

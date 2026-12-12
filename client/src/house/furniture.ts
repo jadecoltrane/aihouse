@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FLOOR_Y, westLowRoofY } from "./villaConfig";
-import { FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
+import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
@@ -257,6 +257,45 @@ function addMedallionChair(
   backPad.scale.set(1.0, 1.0, 1.18);
   backPad.castShadow = false;
   g.add(backPad);
+  parent.add(g);
+}
+
+/** One lower chair for contact testing. Local +Z is forward, Y=0 is the floor. */
+function addPrototypeLowDiningChair(parent: THREE.Group, fm: FurnMats) {
+  const config = DINING_LOW_CHAIR_PROTOTYPE;
+  const { seatedOrigin, seat, frame } = config;
+  const g = new THREE.Group();
+  g.name = "dining_low_chair_prototype";
+  g.position.set(seatedOrigin.x, 0, seatedOrigin.z);
+  g.rotation.y = seatRotation(seatedOrigin);
+  const addPart = (name: string, part: THREE.Mesh) => {
+    part.name = name;
+    part.castShadow = false;
+    g.add(part);
+  };
+  const frameTop = seat.top - seat.thickness;
+  const legTop = frameTop - frame.thickness;
+  for (const [i, [x, z]] of [[-0.139,-0.116],[0.139,-0.116],[-0.139,0.116],[0.139,0.116]].entries()) {
+    addPart(`leg_${i+1}`, cyl(0.017, 0.013, legTop, fm.creamWood, x!, legTop / 2, z!, 7));
+  }
+  addPart("seat_frame", box(frame.width, frame.thickness, frame.depth, fm.creamWood,
+    0, frameTop - frame.thickness/2, 0, false));
+  addPart("usable_seat", box(seat.width, seat.thickness, seat.depth, fm.oat,
+    0, seat.top - seat.thickness/2, 0, false));
+  const backZ = -0.155;
+  const ringY = seat.top + 0.24;
+  // Posts enter the seat frame from behind, with no broad arms or ledges.
+  for (const [i, x] of [-0.118, 0.118].entries()) {
+    addPart(`back_post_${i+1}`, cyl(0.012, 0.012, 0.28, fm.creamWood, x, frameTop + 0.13, -0.147, 6));
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.016, 8, 18), fm.creamWood);
+  ring.scale.y = 1.22;
+  ring.position.set(0, ringY, backZ);
+  addPart("oval_back_frame", ring);
+  const pad = cyl(0.101, 0.101, 0.022, fm.oat, 0, ringY, backZ, 16);
+  pad.rotation.x = Math.PI/2;
+  pad.scale.set(1, 1, 1.22);
+  addPart("oval_back_pad", pad);
   parent.add(g);
 }
 
@@ -547,7 +586,7 @@ function addWallFrame(
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean }): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
@@ -758,10 +797,13 @@ export function buildFurniture(m: Materials): {
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
     // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
-    g.add(box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true));
+    const tableTop = box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
+    if (preview) tableTop.name = "dining_prototype_reference_tabletop";
+    g.add(tableTop);
     for (const dx of [-0.35, 0.35]) {
       for (const dz of [-0.62, 0.62]) {
         const leg = cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
+        if (preview) leg.name = "dining_prototype_reference_tableleg";
         leg.castShadow = false;
         g.add(leg);
       }
@@ -779,10 +821,16 @@ export function buildFurniture(m: Materials): {
     g.add(tier2);
     // 东西椅背均留出拉开净空。
     for (const slot of seatsOf("dining_table")) {
-      const plate = cyl(0.095, 0.08, 0.022, fm.ceramic, 2.505 + (slot.x < 2.505 ? -0.24 : 0.24), 0.571, slot.z, 12);
+      const isPrototype = preview?.lowDiningChair && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
+      const setup = DINING_LOW_CHAIR_PROTOTYPE.plate;
+      const x = isPrototype ? setup.worldX : 2.505 + (slot.x < 2.505 ? -0.24 : 0.24);
+      const plate = cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
+        isPrototype ? setup.tabletop + setup.thickness / 2 : 0.571, slot.z, 12);
+      if (preview) plate.name = `dining_plate_${slot.id}`;
       plate.castShadow = false;
       g.add(plate);
-      addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
+      if (isPrototype) addPrototypeLowDiningChair(g, fm);
+      else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
     }
     // 餐边柜落东北角，不压东窗、茶室门和电梯通道。
     g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));

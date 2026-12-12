@@ -56,6 +56,21 @@ export const SEAT_HEIGHTS = {
   bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
 } as const;
 
+/** Isolated geometry prototype, not yet used by runtime slots or room layout. */
+export const DINING_LOW_CHAIR_PROTOTYPE = {
+  slotId: "dining_seat_w1",
+  // Measured seated clearance from the table: back the seat origin off by 0.15H.
+  seatedOrigin: { x: 1.805, y: FLOOR_Y.f1, z: -0.45, facingDeg: 90 },
+  // North-west side, outside both chair and table. Route not implemented.
+  standingApproach: { x: 1.62, y: FLOOR_Y.f1, z: -0.77, facingDeg: 180 },
+  seat: { width: 0.30, depth: 0.245, top: 0.28, thickness: 0.03 },
+  frame: { width: 0.35, depth: 0.30, thickness: 0.04 },
+  // Plate remains fully on the existing 0.56H table, with 0.007H rim clearance.
+  plate: { worldX: 2.182, tabletop: 0.56, maxRadius: 0.095, thickness: 0.022 },
+  // Point above the actual supported plate. This is not a measured wrist target.
+  tableReachAnchor: { x: 2.182, y: FLOOR_Y.f1 + 0.56 + 0.022, z: -0.45 },
+} as const;
+
 export const FURNITURE_COLORS = {
   // 温暖木色系
   oakHoney: 0xd8ab74,
@@ -438,6 +453,6 @@ export function seatsOf(id: string): FurnitureSlot[] {
 }
 
 /** 椅子局部正面为 +Z，配置表 0° 为 -Z，90° 为 +X。 */
-export function seatRotation(slot: FurnitureSlot): number {
+export function seatRotation(slot: Pick<FurnitureSlot, "facingDeg">): number {
   return (180 - slot.facingDeg) * Math.PI / 180;
 }
