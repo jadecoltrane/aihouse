@@ -1,3 +1,4 @@
+import { applyTopFinish } from "./tabletopFinishes";
 import * as T from "three";
 import { easedSlab } from "./diningDesign";
 
@@ -15,7 +16,7 @@ export const STUDIO_STUDY = {
   ],
 } as const;
 
-export function buildStudioStudy() {
+export function buildStudioStudy(surface?:T.MeshStandardMaterial) {
   const g=new T.Group();g.name="studio_study_design";
   const materials:T.Material[]=[];
   function mat(color:number,roughness=.80){
@@ -31,6 +32,7 @@ export function buildStudioStudy() {
   }
   const {x,z,width,depth,top}=STUDIO_STUDY.table;
   const slab=easedSlab(width,depth,.044,.09,.007,topMat,x,top,z);slab.name="studio_writing_surface";slab.castShadow=true;g.add(slab);
+  if(surface)applyTopFinish(slab,surface,"satin-ash");
   g.add(easedSlab(1.758,.858,.012,.083,.003,pearl,x,top-.044,z));
   for(const side of [-1,1]){
     // Drawers are in the short ends only, leaving both seated long edges open.

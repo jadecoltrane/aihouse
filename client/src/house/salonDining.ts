@@ -1,3 +1,4 @@
+import { applyTopFinish } from "./tabletopFinishes";
 import * as THREE from "three";
 import { easedSlab, makeVintageSaucer } from "./diningDesign";
 
@@ -13,7 +14,7 @@ export const SALON_DINING = {
   ],
 } as const;
 
-export function buildSalonDining() {
+export function buildSalonDining(surface?:THREE.MeshStandardMaterial) {
   const group = new THREE.Group();
   group.name = "salon_dining_review";
   const materials: THREE.Material[] = [];
@@ -49,6 +50,7 @@ export function buildSalonDining() {
       {depth:h-2*bevel,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2,curveSegments:6}),m);
     mesh.name=name;mesh.scale.set(k,k,1);mesh.rotation.x=-Math.PI/2;
     mesh.position.set(x,y-h+bevel,z);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
+    if(surface&&name==="salon_tabletop")applyTopFinish(mesh,surface,"marquetry");
   };
   tableBoard("salon_tabletop",topMat,top,.031,.985,.006);
   tableBoard("salon_rosewood_bead",edge,top-.031,.010,.962,.002);

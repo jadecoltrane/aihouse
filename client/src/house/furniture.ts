@@ -1,3 +1,4 @@
+import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
@@ -712,6 +713,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
   const { fm, extraMaterials, extraTextures } = createFurnMats(m);
   const diningFinish = preview?.diningDesign ? makeDiningFinish(extraMaterials, extraTextures) : undefined;
   const suite = preview?.fullCollection ? createCollection(extraMaterials,extraTextures) : undefined;
+  const tabletop=preview?.salonDining||preview?.studioDesign ? createTabletopFinishes(extraMaterials,extraTextures) : undefined;
   const designedRug=suite ? new THREE.MeshStandardMaterial({map:createRugAtlas(),roughness:.97}) : undefined;
   if (designedRug) {
     extraMaterials.push(designedRug);extraTextures.push(designedRug.map!);
@@ -738,9 +740,12 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 1. 北墙法式奶油白橱柜（x -3.45~-0.55, z -2.79~-2.25, 高 0.62）
     g.add(box(2.9, 0.56, 0.54, fm.creamWood, -2.0, 0.28, -2.52, true));
     // 沿灶台与水槽边缘分段。v19 两扇北窗下只留低柜和水槽。
-    g.add(box(0.17, 0.06, 0.56, fm.oak, -3.365, 0.59, -2.51, false));
-    g.add(box(0.26, 0.06, 0.56, fm.oak, -2.69, 0.59, -2.51, false));
-    g.add(box(1.31, 0.06, 0.56, fm.oak, -1.205, 0.59, -2.51, false));
+    for(const [x,w] of [[-3.365,.17],[-2.69,.26],[-1.205,1.31]] as const){
+      const board=box(w,.06,.56,fm.oak,x,.59,-2.51,false);
+      board.name="kitchen_honed_worktop";
+      if(suite&&tabletop)applyTopFinish(board,tabletop,"honed-cream",{x0:-3.45,x1:-.55,z0:-2.79,z1:-2.23});
+      g.add(board);
+    }
     // 农舍白色陶瓷水槽（x -2.56~-1.86，居中 x=-2.21 正对厨房北窗 w1f_n_kitchen1）
     g.add(box(0.7, 0.08, 0.56, fm.ceramic, -2.21, 0.6, -2.51, false));
     g.add(box(0.58, 0.03, 0.42, fm.oat, -2.21, 0.655, -2.51, false)); // 槽底微凹视觉
@@ -798,7 +803,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     kitchenWest.add(box(0.03, 0.18, 0.03, m.gold, -2.915, 0.76, -1.12, false));
 
     // 3. 中央原木法式岛台（IMG_0316.JPG 灵魂！x -2.25~-1.35, z -1.35~-0.75, 高 0.58）
-    if(suite) g.add(collectionTable(suite,"island",-1.8,-1.05,.9,.6,.58,"island")); else {
+    if(suite) g.add(collectionTable(suite,"island",-1.8,-1.05,.9,.6,.58,"island",tabletop)); else {
       g.add(box(0.9, 0.06, 0.6, fm.oak, -1.8, 0.55, -1.05, true)); // 厚实蜂蜜木台面
       for (const dx of [-0.4, 0.4]) {
         for (const dz of [-0.25, 0.25]) {
@@ -906,7 +911,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       }
     }
     // 3. 客厅蜂蜜橡木茶几（x 0.45~1.35, z -0.2~0.3, 高 0.30）
-    if(suite) g.add(collectionTable(suite,"living_coffee",.90,.05,.88,.48,.30,"oval")); else {
+    if(suite) g.add(collectionTable(suite,"living_coffee",.90,.05,.88,.48,.30,"oval",tabletop)); else {
       const coffeeTop = cyl(0.44, 0.44, 0.045, fm.oak, 0.9, 0.2775, 0.05, 18);
       coffeeTop.scale.z = 0.24 / 0.44;
       g.add(coffeeTop);
@@ -959,7 +964,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 5. 玄关小圆地毯＋南墙东侧窄边柜（留出主门 x 0.025~1.075 完整进门缓冲）
     if(designedRug)addRug(g,designedRug,.55,2.28,.65,.47,false,.003,"entry");
     else addRug(g, fm.rug, 0.55, 2.28, 0.82, 0.58, true);
-    if(suite) g.add(collectionCabinet(suite,"entry",1.53,2.65,.50,.26,.594,suite.cream,Math.PI)); else {
+    if(suite) g.add(collectionCabinet(suite,"entry",1.53,2.65,.50,.26,.594,suite.cream,Math.PI,tabletop)); else {
       g.add(box(0.5, 0.56, 0.26, fm.creamWood, 1.53, 0.28, 2.65, false));
       g.add(box(0.54, 0.034, 0.29, fm.oak, 1.53, 0.577, 2.65, false));
     }
@@ -968,7 +973,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
     if (preview?.salonDining) {
-      const salon = buildSalonDining();
+      const salon = buildSalonDining(tabletop);
       g.add(salon.group);
       extraMaterials.push(...salon.materials);
     } else {
@@ -1028,7 +1033,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       }
     }
     // 餐边柜落东北角，不压东窗、茶室门和电梯通道。
-    if (suite) g.add(collectionCabinet(suite,"dining_sideboard",3.045,-2.51,.87,.55,.576,suite.cream)); else {
+    if (suite) g.add(collectionCabinet(suite,"dining_sideboard",3.045,-2.51,.87,.55,.576,suite.cream,0,tabletop,"satin-ash")); else {
       g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));
       g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
     }
@@ -1041,7 +1046,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(suite) g.add(collectionLounge(suite,-2.25,1.65,Math.PI*.25,"gemini"));
     else addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
     // 花房圆茶几（不挡入口）
-    if(suite) g.add(collectionTable(suite,"sunroom",-1.57,2.08,.48,.48,.436,"petal")); else {
+    if(suite) g.add(collectionTable(suite,"sunroom",-1.57,2.08,.48,.48,.436,"petal",tabletop)); else {
       const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.57, 0.418, 2.08, 14);
       sTblTop.castShadow = false;
       g.add(sTblTop);
@@ -1059,7 +1064,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
     if(designedRug)addRug(g,designedRug,1.1,-4,1.46,1.01,false,.003,"tea");
     else addRug(g, fm.rug, 1.1, -4, 1.8, 1.18);
-    if(suite) g.add(collectionTable(suite,"tea",1.1,-4,.90,.60,.28,"oval")); else {
+    if(suite) g.add(collectionTable(suite,"tea",1.1,-4,.90,.60,.28,"oval",tabletop)); else {
       g.add(box(0.9, 0.045, 0.6, fm.oak, 1.1, 0.2575, -4, true));
       for (const dx of [-0.39, 0.39]) {
         for (const dz of [-0.24, 0.24]) {
@@ -1087,7 +1092,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         g.add(easedSlab(.35,.50,.005,.075,.0008,tone.edge,slot.x,.057,slot.z));
       } else g.add(box(0.35, SEAT_HEIGHTS.cushion, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion / 2, slot.z, false));
     }
-    if(suite) g.add(collectionCabinet(suite,"tea",3.26,-4,.89,.46,.636,suite.sage, -Math.PI/2)); else {
+    if(suite) g.add(collectionCabinet(suite,"tea",3.26,-4,.89,.46,.636,suite.sage,-Math.PI/2,tabletop,"honed-cream")); else {
       g.add(box(0.43, 0.6, 0.86, fm.creamWood, 3.26, 0.3, -4, false));
       g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
     }
@@ -1106,7 +1111,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     /* ---------- 2F 西侧 4 人工作室（IMG_0316.JPG 核心房间！） ---------- */
     // 1. 面对面 2+2 法式工作长桌（x -2.55~-0.75, z -1.55~-0.65, 高 0.56）
     if (preview?.studioDesign) {
-      const studio=buildStudioStudy();
+      const studio=buildStudioStudy(tabletop);
       g.add(studio.group);
       extraMaterials.push(...studio.materials);
       for (const station of STUDIO_STUDY.stations) {
@@ -1179,7 +1184,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(suite) g.add(collectionLounge(suite,2.48,-1.55,-Math.PI*.72,"gpt"));
     else addWingbackChair(g, fm, 2.48, -1.55, -Math.PI * 0.72, fm.linen, fm.sage);
     // 阅读小圆边几＋暖台灯
-    if(suite) g.add(collectionTable(suite,"study",2.52,-2.25,.36,.36,.457,"petal")); else {
+    if(suite) g.add(collectionTable(suite,"study",2.52,-2.25,.36,.36,.457,"petal",tabletop)); else {
       const rSide = cyl(0.18, 0.18, 0.034, fm.oak, 2.52, 0.44, -2.25, 12);
       rSide.castShadow = false;
       g.add(rSide);
