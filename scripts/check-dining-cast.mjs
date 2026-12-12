@@ -190,8 +190,35 @@ for(const reduced of [false,true]){
   }
   cast.dispose();
 }
+// Grok can start the disjoint south approach while Gemini uses the other
+// aisle. Neither hides while waiting for the other chair to settle.
+{
+  const grokChair=f1.getObjectByName("salon_chair_grok");
+  assert(grokChair?.children.length);
+  const grokPark=grokChair.position.clone();
+  let grokMoved=0, simultaneous=false, held=false, stopped=false;
+  cast=mountDiningCast(f1);
+  const drive=(reduced=false)=>cast.tick(camera,"f1",false,false,reduced,1/50);
+  for(let i=0;i<900;i++){
+    drive();
+    const g=grokChair.position.distanceTo(grokPark);
+    grokMoved=Math.max(grokMoved,g);
+    if(g>.005&&chair.position.distanceTo(parked)>.005)simultaneous=true;
+    const body=f1.getObjectByName("dining_grok");
+    if(body&&!held){
+      assert(body.visible,"Grok renders on the first frame after decode");
+      held=true;
+    }
+    if(grokMoved>.06&&g<1e-6&&chair.position.distanceTo(parked)<1e-6){stopped=true;break;}
+    if(!held||!f1.getObjectByName("dining_gpt"))await Bun.sleep(3);
+  }
+  assert(held&&simultaneous&&stopped&&grokMoved<=.070001);
+  assert(f1.getObjectByName("dining_grok").getObjectByName("Promenade").position.length()<1e-6);
+  drive(true);cast.dispose();
+  assert(grokChair.position.distanceTo(grokPark)<1e-6&&chair.position.distanceTo(parked)<1e-6);
+}
 villa.dispose();
-console.log("Gemini arrival and one post-tea departure/return OK: aisle, turns, foot plants, fixed cup, moving chair, parked seat and reduced motion");
+console.log("Gemini departure and two grounded arrivals OK: independent chairs, fixed cups, park and reduced motion.");
 
 
 // The visible desk gets priority over the waiting dining downloads. Disposing
