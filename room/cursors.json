@@ -1,0 +1,36 @@
+{
+  "readers": {
+    "chii": {
+      "lastRead": null,
+      "lastPost": null,
+      "lastPass": null,
+      "contextTokens": null,
+      "readTokens": null
+    },
+    "gemini": {
+      "lastRead": null,
+      "lastPost": null,
+      "lastPass": null,
+      "contextTokens": null,
+      "readTokens": null
+    },
+    "codex": {
+      "lastRead": null,
+      "lastPost": null,
+      "lastPass": null,
+      "contextTokens": null,
+      "readTokens": null
+    },
+    "grok": {
+      "lastRead": null,
+      "lastPost": null,
+      "lastPass": null,
+      "contextTokens": null,
+      "readTokens": null
+    }
+  },
+  "daily": {
+    "day": null,
+    "count": 0
+  }
+}
