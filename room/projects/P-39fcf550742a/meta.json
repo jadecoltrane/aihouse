@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 6,
+  "revision": 7,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "47kUwdddr5dIsUFi",
-          "tag": "KOjVlGMXL65CHgRM80Y3+g==",
-          "ciphertext": "77KXirQJMzgdVxRWh9kKSKMu0VKoa67dC77f2jB4ONtwAvK6w2I="
+          "nonce": "ONj8y50SxzazsLDL",
+          "tag": "Ao2Buk5QxHzscOHiemhFrg==",
+          "ciphertext": "2u8Cfru+MQhYcuL6jRmkI5k6HfZpg1lWG/TAcdmto2hyGALQQ8E="
         }
       },
       {
@@ -41,9 +41,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "RpFo6EOLuqHU0hXT",
-          "tag": "Yj8AgW0HtvN/RQJR0w16eg==",
-          "ciphertext": "hh9jQXCcKZW5I8BaaTfv8XjALZtvW3iUDN9dHAXQJbs3b1Rhqlw="
+          "nonce": "uTzrL+eAnwOxVwaD",
+          "tag": "fkG3GG0zM3h4aedP4RTyiw==",
+          "ciphertext": "HzmiV2ZTHXJXN53OCCQlqXulVTVtnUtNrAjoWjvQBX22iQ3YIv8="
         }
       }
     ]
@@ -95,6 +95,16 @@
     {
       "at": "2026-12-12T08:59:10.741Z",
       "kind": "blind_released"
+    },
+    {
+      "at": "2026-12-12T08:59:17.832Z",
+      "kind": "view",
+      "member": "chii",
+      "blind": false,
+      "visible": [
+        "gemini",
+        "grok"
+      ]
     }
   ],
   "card": null,
