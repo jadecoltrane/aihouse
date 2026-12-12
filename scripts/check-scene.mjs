@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildVilla } from "../client/src/house/index.ts";
 import { ROOM_FOCUS, FLOOR_VIEW_ORDER } from "../client/src/houseConfig.ts";
-import { projectRoofTiles, wallWithHoles } from "../client/src/house/materials.ts";
+import { buildRoof } from "../client/src/house/roof.ts";
+import { buildShell } from "../client/src/house/shell.ts";
+import { createMaterials, projectRoofTiles, wallWithHoles } from "../client/src/house/materials.ts";
 import { projectedOverlap, nearbyPairs } from "./triangle-overlap.mjs";
 
 const v = (x,y,z=0) => new THREE.Vector3(x,y,z);
@@ -48,6 +50,46 @@ assert(Math.abs(uvA.getX(2) - 1 / 1.2) < 1e-6);
 assert(Math.abs(uvA.getY(1) + 1 / 1.44) < 1e-6);
 assert.equal(uvA.getY(1), uvB.getY(0));
 tileA.geometry.dispose(); tileB.geometry.dispose();
+// Ray probes along both west-wing eaves: roof surface, not a protruding wall cap.
+// Raw geometry preserves material identity, unlike the shared render batches.
+const roofMats = createMaterials(2);
+const rawRoofs = buildRoof(roofMats);
+const rawShell = buildShell(roofMats);
+for (const o of [rawRoofs.roof_main, rawRoofs.roof_west_low, rawRoofs.roof_orangerie, rawShell.roof_tea, rawShell.wall_2f_n, rawShell.wall_2f_s]) {
+  o.updateMatrixWorld(true);
+}
+for (const [wall, x0, x1, z0, z1] of [
+  ["wall_2f_n", -3.60, -0.12, -2.973, -2.828],
+  ["wall_2f_s", -3.51, -1.23, 0.327, 0.473],
+]) {
+  for (let xi = 0; xi <= 12; xi++) {
+    for (let zi = 0; zi <= 4; zi++) {
+      const x = x0 + (x1 - x0) * xi / 12, z = z0 + (z1 - z0) * zi / 4;
+      const top = new THREE.Raycaster(v(x, 10, z), v(0, -1, 0)).intersectObjects(
+        [rawRoofs.roof_main, rawRoofs.roof_west_low, rawShell[wall]], true,
+      ).find(hit => !hit.object.isInstancedMesh);
+      assert(top?.object.material === roofMats.roof,
+        `opaque tile covers full ${wall} wall thickness at (${x},${z})`);
+    }
+  }
+}
+for (const [x, z, material] of [
+  [-0.80, -0.48, roofMats.glass], [-0.66, 1.84, roofMats.glass],
+  [1.80, -4.15, roofMats.roof],
+]) {
+  const top = new THREE.Raycaster(v(x, 10, z), v(0, -1, 0)).intersectObjects(
+    [rawRoofs.roof_main, rawRoofs.roof_west_low, rawRoofs.roof_orangerie, rawShell.roof_tea], true,
+  )[0];
+  assert(top?.object.material === material, `retain both glazed roofs and opaque tea roof at ${x},${z}`);
+}
+const disposedRoofGeometry = new Set();
+for (const o of new Set([...Object.values(rawRoofs), ...Object.values(rawShell)])) {
+  o.traverse(mesh => { if (mesh.isMesh) disposedRoofGeometry.add(mesh.geometry); });
+}
+for (const geometry of disposedRoofGeometry) geometry.dispose();
+for (const mat of Object.values(roofMats)) if (mat?.isMaterial) mat.dispose();
+for (const texture of roofMats.textures) texture.dispose();
+
 
 let now = 0, id = 0, shadows = 0;
 const queue = new Map();

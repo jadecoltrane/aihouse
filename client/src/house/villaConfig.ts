@@ -29,7 +29,6 @@ export const VILLA_COLORS = {
   windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏
   tileRoof: 0xbf878e, // 柔和旧玫瑰粉瓦
   tileRoofLight: 0xd29fa3, // 低对比瓦片边缘
-  tileRoofEdge: 0xb77e86, // 同瓦系的低对比旧玫瑰色泛水／封檐，不再用白色宽条
   awningPink: 0xe78ca2, // 遮阳篷与甜品招牌草莓粉（与屋顶、大门呼应）
   doorPink: 0xdfa4b4, // 主门奶油玫瑰粉
   shutterPink: 0xe8a8b8, // 粉蔷薇花色

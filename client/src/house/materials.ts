@@ -237,7 +237,6 @@ export interface Materials {
   /** 电梯独立奶油白：夜景微暖自发光，不动全屋 trim（Gemini 电梯方案）。 */
   elevatorTrim: THREE.MeshStandardMaterial;
   roof: THREE.MeshStandardMaterial;
-  roofEdge: THREE.MeshStandardMaterial;
   roofInner: THREE.MeshStandardMaterial;
   floor: THREE.MeshStandardMaterial;
   /** 室外露台面层：浅奶油大方砖（白模 terrace 配色），只用于露台/阳台地面。 */
@@ -351,7 +350,6 @@ export function createMaterials(maxAniso = 8): Materials {
     // 2026-12-11 屋顶返修 P1：共用瓦片材质同样带极轻微暖粉漫反射（白天 0.06），
     // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
     roof,
-    roofEdge: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.tileRoofEdge, roughness: 0.85 }),
     roofInner,
     floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85 }),
     terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85 }),

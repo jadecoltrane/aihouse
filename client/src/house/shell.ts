@@ -899,7 +899,15 @@ export function buildShell(m: Materials): GroupMap {
   {
     const g = makeGroup(G, "wall_2f_n", f2, H);
     // v19 P1-2：东西延至 ±3.675 齐平 3F 山墙外皮，消除东北/西北外转角竖向凹槽
-    nsWall(g, -3.675, 7.35, -2.9, H, m.wall, winHoles("n2", f2), m.wallInner, 1);
+    // 西低坡北檐的瓦面压到 y≈5.50；原全高 5.55 墙头穿出瓦面成为白带。
+    // 只收进屋面下方的西侧墙头，不推墙、不改窗：交界 x=0.075 已被主屋西坡覆盖。
+    const wingCeilingY = 5.475;
+    const junctionX = 0.075;
+    const northWindows = winHoles("n2", f2);
+    nsWall(g, -3.675, junctionX + 3.675, -2.9, wingCeilingY - f2, m.wall,
+      northWindows.filter(w => w.c1 < junctionX), m.wallInner, 1);
+    nsWall(g, junctionX, 3.675 - junctionX, -2.9, H, m.wall,
+      northWindows.filter(w => w.c0 > junctionX), m.wallInner, 1);
     dressWallWindows(g, m, "n2", f2, "n", -2.9);
   }
 
@@ -952,7 +960,9 @@ export function buildShell(m: Materials): GroupMap {
     // 工作室南外墙 z=0.40（x -3.60~-1.20）：全高实心外墙＋石膏线框浮雕（北侧室内面分拆香草奶白）
     // P1-5：线框关投影；P2-1：内衬板外移至距 trim 框面 0.025H（中心 z 0.545，背面 0.535，与框面 0.51 拉开 0.025）
     // v19 P1-2：西端收至 -3.525 紧顶 2F 西墙内皮，与 wall_2f_w(z 至 0.475) 齐平交角零重叠
-    const studioSouthWall = box(2.325, H, 0.15, m.wall, -2.3625, H / 2, 0.4);
+    // 和北檐同一规则：工作室南墙头收进现有西低坡，不冒出连续白条。
+    const studioSouthH = 5.475 - f2;
+    const studioSouthWall = box(2.325, studioSouthH, 0.15, m.wall, -2.3625, studioSouthH / 2, 0.4);
     g.add(studioSouthWall);
     const studioSouthInner = splitFaceByLocalNormal(studioSouthWall, 0, 0, -1, m.wallInner);
     if (studioSouthInner) g.add(studioSouthInner);

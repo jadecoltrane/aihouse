@@ -4,7 +4,7 @@
 
 ## 文件
 
-- `fen-se-bie-shu-stage1-ping-mian-tu.html` — 平面图成品，单文件 HTML（内嵌 SVG），含 1F / 2F / 3F 平面、屋顶、庭院和白盒体量图，附 39 项校验结果。锁定底图原始 MD5：`63404adca42f8230e7e0a9d3503af12a`；视觉同步版 MD5：`b74a812df181902aa199bda4ae90f068`
+- `fen-se-bie-shu-stage1-ping-mian-tu.html` — 平面图成品，单文件 HTML（内嵌 SVG），含 1F / 2F / 3F 平面、屋顶、庭院和白盒体量图，附 39 项校验结果。锁定底图原始 MD5：`63404adca42f8230e7e0a9d3503af12a`；视觉同步版 MD5：`37eccfc1f5228e7ad865b73744977098`
 - `gen_stage1.py` — 生成器，平面图的全部坐标、门窗表和校验逻辑都在里面，文件头注释记录了 v13→v19 每一版改了什么。
 
 ## 怎么看
