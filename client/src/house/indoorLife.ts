@@ -3,7 +3,8 @@ import {HEARTH_FLAME_NAME} from "./livingHearth";
 
 export const TEA_STEAM_NAME = "ambient_tea_steam";
 const CURTAIN_MOTION_ATTR = "curtainMotion";
-const CURTAIN_MAX_BILLOW = .019;
+// Combined bound: 7.2 cm lateral, 4.5 cm inward, 1.2 cm lift.
+const CURTAIN_MAX_BILLOW = .086;
 
 /**
  * Attach deformation data before the real villa batches geometry. The wall-facing normal
@@ -11,18 +12,20 @@ const CURTAIN_MAX_BILLOW = .019;
  * during materials batching. This is not the surface normal (which varies at edges).
  */
 export function markBreathingCurtain(
-  geometry:T.BufferGeometry,facing:"n"|"s"|"w"|"e",top:number,tie:number,bottom:number,phase:number,
+  geometry:T.BufferGeometry,facing:"n"|"s"|"w"|"e"|readonly [number,number],top:number,tie:number,bottom:number,phase:number,
 ){
   const p=geometry.getAttribute("position");
   const data=new Float32Array(p.count*4);
-  const xx=facing==="e"?1:facing==="w"?-1:0, zz=facing==="s"?1:facing==="n"?-1:0;
+  const [xx,zz]=typeof facing==="string"
+    ? [facing==="e"?1:facing==="w"?-1:0, facing==="s"?1:facing==="n"?-1:0] as const
+    : facing; // Outward unit vector (XZ) for non-axis-aligned bays.
   for(let i=0;i<p.count;i++){
     const y=p.getY(i);
     // Top rail and tie stay still, with the greatest billow along the hanging hem.
     const above=y>=tie;
     const f=above?(top-y)/(top-tie):(tie-y)/(tie-bottom);
     const u=Math.min(1,Math.max(0,f));
-    const strength=above?.67*Math.sin(Math.PI*u):u*u;
+    const strength=above ? .33*Math.sin(Math.PI*u) : u*u;
     data[i*4]=strength;
     data[i*4+1]=phase;
     data[i*4+2]=xx;
@@ -127,11 +130,19 @@ export function bindIndoorLife(root:T.Object3D){
         uniform float uCurtainAmount;
       `+shader.vertexShader.replace("#include <begin_vertex>",`
         #include <begin_vertex>
-        float drift=.5 + .5*sin(uCurtainClock*.92 + curtainMotion.y - position.y*.82);
-        transformed.xz -= curtainMotion.zw * curtainMotion.x * drift * uCurtainAmount;
+        vec2 outward=curtainMotion.zw;
+        vec2 along=vec2(outward.y,-outward.x);
+        float angle=uCurtainClock*1.60 + curtainMotion.y - position.y*1.52;
+        float swing=.82*sin(angle) + .18*sin(angle*1.82+.54);
+        float puff=.5+.5*sin(angle+.84);
+        float weight=curtainMotion.x * uCurtainAmount;
+        // Lateral motion stays visible even looking straight at the window.
+        // Normal displacement always points into the room, away from glass.
+        transformed.xz += weight*(along*(.83*swing) - outward*(.52*puff));
+        transformed.y += weight*.13*swing*swing;
       `);
     };
-    m.customProgramCacheKey=()=>beforeKey+"|villa-curtain-billow-v1";
+    m.customProgramCacheKey=()=>beforeKey+"|villa-curtain-billow-v2";
     m.needsUpdate=true;
   }
   const steamUniform=(steam?.material as T.ShaderMaterial|undefined)?.uniforms.uTeaTime;

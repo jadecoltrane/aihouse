@@ -322,8 +322,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
     }),
     awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xef80aa : VILLA_COLORS.awningPink, roughness: 0.78 }),
     porchCanopy: new THREE.MeshStandardMaterial({ map: porchStripeTex, roughness: 0.78 }),
-    curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
-    curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+    curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+    curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
     brassMatte: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.62 }),
     elevatorTrim: new THREE.MeshStandardMaterial({
@@ -750,8 +750,8 @@ function addWindowSill(
 
 /**
  * 室内侧束起轻薄纱帘：挂于 1F/2F 主要窗户室内侧（out -0.125~-0.100，距墙内皮 -0.075 严格留 0.025 零共面），
- * 轻薄半透明鲜奶油白／极浅樱花粉纱（opacity 0.55），收窄贴紧窗框左右边缘、腰部束起，
- * 窗洞中央至少留 74% 开阔视野不挡室内小人，束腰处配立体粉蝴蝶结小圆扣。
+ * 轻薄半透明鲜奶油白／极浅樱花粉纱（单层 opacity 0.78），收窄贴紧窗框左右边缘、腰部束起，
+ * 静止时窗洞中央至少留 74% 开阔视野不挡室内小人，束腰处配立体粉蝴蝶结小圆扣。
  */
 export function addTieBackCurtains(
   parent: THREE.Group, mat: Materials,
@@ -776,17 +776,31 @@ export function addTieBackCurtains(
   const xBotIn = w / 2 - Math.min(0.10, w * 0.10);
 
   for (const s of [-1, 1] as const) {
-    const shape = new THREE.Shape();
-    shape.moveTo(s * xOuter, yTop);
-    shape.lineTo(s * xTopIn, yTop);
-    shape.quadraticCurveTo(s * (w / 2 - w * 0.16), yWaist + h * 0.24, s * xWaistIn, yWaist);
-    shape.quadraticCurveTo(s * (w / 2 - w * 0.1), yWaist - h * 0.16, s * xBotIn, yBot);
-    shape.lineTo(s * xOuter, yBot);
-    shape.closePath();
-    const mesh = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: false, curveSegments: 8 }),
-      curtainMat,
-    );
+    // One sheer sheet instead of a solid extrusion. Crosswise rows pin both
+    // edges at the tie and keep each fold intact as the hem moves. 72 triangles.
+    const cloth = new THREE.PlaneGeometry(1, 1, 4, 9);
+    const pos = cloth.getAttribute("position");
+    const folds = [0.012, 0, 0.021, 0.004, 0.025];
+    // A little reflected light on the pleat ridges separates pale cloth
+    // from the pink wallpaper without adding a lamp or texture.
+    const sheen = [1.12, 1.48, .94, 1.42, 1.05];
+    const colors = new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+    cloth.setAttribute("color",colors);
+    for (let row=0; row<=9; row++) {
+      const upper = row <= 5;
+      const t = upper ? row/5 : (row-5)/4;
+      const y = upper ? THREE.MathUtils.lerp(yTop,yWaist,t) : THREE.MathUtils.lerp(yWaist,yBot,t);
+      const inner = upper ? THREE.MathUtils.lerp(xTopIn,xWaistIn,t)-0.018*Math.sin(t*Math.PI)
+        : THREE.MathUtils.lerp(xWaistIn,xBotIn,t);
+      for (let col=0; col<=4; col++) {
+        const u = s>0 ? col/4 : 1-col/4;
+        const v=sheen[col]!;
+        colors.setXYZ(row*5+col,v,v,v);
+        pos.setXYZ(row*5+col, s*THREE.MathUtils.lerp(inner,xOuter,u), y, folds[col]!);
+      }
+    }
+    cloth.computeVertexNormals();
+    const mesh = new THREE.Mesh(cloth, curtainMat);
     markBreathingCurtain(mesh.geometry,facing,yTop,yWaist,yBot,cx*.87+cz*.46+cy*.53+(s>0?.47:0));
     mesh.position.z = -0.125; // out -0.125 ~ -0.100，离墙内皮 -0.075 精确 0.025
     mesh.renderOrder = 11; // 轻薄纱帘与内玻璃同层渲染，半透明不挡视线
