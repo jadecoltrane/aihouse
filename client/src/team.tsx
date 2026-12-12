@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { ApiResponse } from "./api";
 import type { api } from "./api";
 import chiiAvatar from "./assets/chii-white-dress.jpg";
@@ -51,8 +52,11 @@ const AVATARS: Record<
   codex: { image: codexAvatar, tile: "#dfe4f3", scale: 2.1, shiftX: "-43%", shiftY: "-11%" },
 };
 
-/** Round clay-face avatar, for the widget. */
-export function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
+/** Round clay-face avatar, for the widget. Memoized: status
+ *  refreshes re-render the member bar, and the avatar <img>
+ *  must not be touched (no re-decode/repaint) when only the
+ *  status dot changed. */
+export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
   const avatar = AVATARS[figure];
   return (
     <span
@@ -73,4 +77,4 @@ export function MemberHead({ figure, size = 44 }: { figure: Figure; status: Stat
       />
     </span>
   );
-}
+});

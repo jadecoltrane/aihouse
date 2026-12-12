@@ -8,9 +8,11 @@ import { TEAM_POLL_MS } from "./houseConfig";
  * 底部成员栏（状态灯隔离层）。
  *
  * 状态一变只刷新这里：它自己管轻量查询 ["memberStatus"]
- * （4 人状态＋最新动态一句），不经过顶层 App 的全量
- * getTeam。状态推送只让这个组件重渲染，3D 场景
- * （Scene3D 经 React.memo 隔离）不受影响。
+ * （4 人状态＋最新动态一句），不经过顶层 App（App 本体
+ * 不订阅任何状态查询，派活卡／抽屉打开才挂载订阅）。
+ * 状态推送只让这个组件重渲染，3D 场景（Scene3D 经
+ * React.memo 隔离）不受影响；底部栏自己一个合成层，
+ * 重绘不牵连画布层（防整屏闪，见 App.tsx 文件头）。
  * 上滑打开详情抽屉的手势也收在这里。
  */
 export const TeamBar = memo(function TeamBar({
@@ -30,6 +32,10 @@ export const TeamBar = memo(function TeamBar({
     // 不一定如实反映前台。
     refetchInterval: TEAM_POLL_MS,
     refetchIntervalInBackground: true,
+    // 推送失效＋30 秒轮询已覆盖更新；窗口聚焦/重连再刷
+    // 一次只会多一次无谓重绘（壳内 webview 聚焦事件频繁）。
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const members = memberStatus.data?.members ?? [];
@@ -61,7 +67,7 @@ export const TeamBar = memo(function TeamBar({
       {/* 底部成员栏 + 状态胶囊 + 最新动态 */}
       {members.length > 0 && (
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-3 pb-[calc(84px+env(safe-area-inset-bottom))] pt-2 md:pb-5"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center px-3 pb-[calc(84px+env(safe-area-inset-bottom))] pt-2 [transform:translateZ(0)] md:pb-5"
           onPointerDown={(e) => {
             swipeStartRef.current = e.clientY;
           }}

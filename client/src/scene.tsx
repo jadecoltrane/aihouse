@@ -442,5 +442,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
   }, []);
 
-  return <div ref={wrapRef} className="absolute inset-0" aria-hidden="true" />;
+  // 画布自己一个合成层：底部成员栏状态刷新重绘时不牵连
+  // 画布层合成，避免整屏闪一帧（防整屏闪，见 App.tsx 文件头）。
+  return (
+    <div
+      ref={wrapRef}
+      className="absolute inset-0 [contain:strict] [transform:translateZ(0)]"
+      aria-hidden="true"
+    />
+  );
 });
