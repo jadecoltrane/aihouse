@@ -8,6 +8,7 @@ const ROOT = "room/";
 const MEMBERS = ["chii", "gemini", "codex", "grok"];
 const PATHS = ["house_context.json", "room.json", "cursors.json"];
 const HOUR = 3600000;
+const VISIT_TTL = 30 * 60000;
 const compact = value => JSON.stringify(value);
 const pretty = value => JSON.stringify(value, null, 2) + "\n";
 // A UTF-8 byte ceiling is conservative for byte-based tokenizers. It is
@@ -94,11 +95,17 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   function contextResult(s) {
     return { context: s.context, tokenUpperBound: tokenUpperBound(s.context), countKind: "utf8-upper-bound" };
   }
+  function activeVisit(entry) {
+    return entry.visit && now() - entry.visit.startedAt < VISIT_TTL ? entry.visit : null;
+  }
   async function getContext({ author } = {}) {
     if (!author) return contextResult(await snapshot());
     return mutate(s => {
       const result = contextResult(s);
-      reader(s, author).contextTokens = result.tokenUpperBound;
+      const entry = reader(s, author);
+      if (activeVisit(entry)) fail("visit already open; read once then post or pass", 409);
+      entry.contextTokens = result.tokenUpperBound;
+      entry.visit = { startedAt: now(), contextEnvelopeTokens: tokenUpperBound(result), readDelivered: false };
       return { result };
     }, "room: record context read");
   }
@@ -107,8 +114,11 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
     if (!Number.isInteger(limit) || limit < 1) fail("invalid read limit");
     return mutate(s => {
       const entry = reader(s, author);
+      const visit = activeVisit(entry);
+      if (!visit) fail("open a visit with room_context first", 409);
+      if (visit.readDelivered) fail("room_read already delivered for this visit; post or pass", 409);
       const messages = [];
-      const contextTokens = tokenUpperBound(contextResult(s));
+      const contextTokens = visit.contextEnvelopeTokens;
       const result = { messages, contextTokens, tokenUpperBound: 0, countKind: "utf8-upper-bound", more: false };
       const unread = s.room.messages.filter(m => m.seq > (entry.lastRead ?? 0));
       for (const m of unread.slice(0, Math.min(limit, 12))) {
@@ -135,6 +145,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       if (result.tokenUpperBound > 1500) fail("visit exceeds ceiling", 503);
       if (messages.length) entry.lastRead = messages.at(-1).seq;
       entry.readTokens = result.tokenUpperBound;
+      visit.readDelivered = true;
       return { result };
     }, "room: advance reader");
   }
@@ -155,6 +166,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       const message = { id: "m" + seq, seq, author, time: new Date(time).toISOString(), summary, body, reply_to, spot, mood };
       s.room.messages.push(message);
       entry.lastPost = message.time;
+      delete entry.visit;
       s.cursors.daily = { day, count: count + 1 };
       const archives = {};
       const overflow = s.room.messages.splice(0, Math.max(0, s.room.messages.length - 30));
@@ -175,7 +187,8 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
     member(author);
     return mutate(s => {
       const entry = reader(s, author);
-      entry.lastPass = new Date(now()).toISOString();
+      if (entry.visit || !entry.lastPass || now() - Date.parse(entry.lastPass) >= VISIT_TTL) entry.lastPass = new Date(now()).toISOString();
+      delete entry.visit;
       return { result: { passed: true } };
     }, "room: silent visit");
   }
