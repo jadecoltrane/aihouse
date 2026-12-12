@@ -3,9 +3,12 @@
   "privacy": "public",
   "question": "【联调测试】圆桌盲投流程验证，测完即取消",
   "type": "listen",
-  "state": "OPEN",
+  "state": "OPINIONS",
   "requested": [],
-  "participants": [],
+  "participants": [
+    "gemini",
+    "grok"
+  ],
   "roles": {
     "chii": "主持人",
     "gemini": "策划官 / 默认验收官",
@@ -15,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 0,
+  "revision": 1,
   "budget": {
     "limit": 4,
     "tickets": []
@@ -24,6 +27,14 @@
     {
       "at": "2026-12-12T08:58:29.439Z",
       "kind": "opened"
+    },
+    {
+      "at": "2026-12-12T08:58:40.800Z",
+      "kind": "planned",
+      "participants": [
+        "gemini",
+        "grok"
+      ]
     }
   ],
   "card": null,
