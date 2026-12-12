@@ -296,7 +296,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if(propsRef.current.pure){if(kind==="hold")propsRef.current.onSceneAction("restore");return;}
       if(kind!=="tap"){doubleFloor(null,s.x,s.y,s.time);return;}
       const action=picker.pick(s.x,s.y,propsRef.current.floorView);
-      if(action==="journal"||action==="projects"||action==="meeting"){doubleFloor(null,s.x,s.y,s.time);propsRef.current.onSceneAction(action);return;}
+      if(action==="journal"||action==="projects"){doubleFloor(null,s.x,s.y,s.time);propsRef.current.onSceneAction(action);return;}
       if(action==="f1"||action==="f2"||action==="f3"){if(doubleFloor(action,s.x,s.y,s.time))propsRef.current.onSceneAction(action);}
       else doubleFloor(null,s.x,s.y,s.time);
     };

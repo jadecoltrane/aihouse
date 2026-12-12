@@ -26,3 +26,14 @@ test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
  assert.equal(newActivity(null,1),false);assert.equal(newActivity(1,1),false);assert.equal(newActivity(2,1),false);assert.equal(newActivity(1,2),true);
  assert.equal(dockRing("idle"),"idle");assert.equal(dockRing("idle",true),"review");assert.equal(dockRing("working",true),"working");
 });
+
+test("courtyard remains scenery; only journal and dining entries are interactive",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const source=await readFile(new URL("../client/src/villaPicking.ts",import.meta.url),"utf8");
+ assert.deepEqual([...source.matchAll(/\{action:"([^"]+)",label:/g)].map(m=>m[1]),["journal","projects"]);
+ assert.doesNotMatch(source,/inYard|action:"meeting"|return "meeting"/);
+ for(const name of ["villaInteraction.ts","App.tsx","scene.tsx"]){
+   const code=await readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
+   assert.doesNotMatch(code,/"meeting"/);
+ }
+});

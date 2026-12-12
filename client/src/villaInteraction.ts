@@ -1,5 +1,5 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
-export type SceneAction = "journal" | "projects" | "meeting" | "f1" | "f2" | "f3" | "restore";
+export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "restore";
 export type SheetKind = "dispatch" | "journal" | "projects" | "detail";
 export type SheetHeight = 40 | 65 | 88;
 export const TAP_SLOP = 9;

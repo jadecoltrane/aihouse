@@ -4,11 +4,10 @@ import type {FloorView} from "./houseConfig";
 import {FLOOR_Y} from "./house/villaConfig";
 import {SALON_DINING} from "./house/salonDining";
 
-type Entry = {action:"journal"|"projects"|"meeting";label:string;point:THREE.Vector3;group:string;radius:number};
+type Entry = {action:"journal"|"projects";label:string;point:THREE.Vector3;group:string;radius:number};
 const entries:Entry[]=[
   {action:"journal",label:"别墅手账",point:new THREE.Vector3(.931,FLOOR_Y.f1+.326,-.039),group:"furn_1f",radius:24},
   {action:"projects",label:"餐桌议事",point:new THREE.Vector3(SALON_DINING.table.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,SALON_DINING.table.z),group:"furn_1f",radius:25},
-  {action:"meeting",label:"庭院开会",point:new THREE.Vector3(1.9,.07,5.4),group:"courtyard",radius:23},
 ];
 const visible=(o:THREE.Object3D)=>{for(let p:THREE.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
 const floorName=(o:THREE.Object3D):"f1"|"f2"|"f3"|null=>{
@@ -19,8 +18,6 @@ const floorName=(o:THREE.Object3D):"f1"|"f2"|"f3"|null=>{
   }
   return null;
 };
-const inYard=(p:THREE.Vector3)=>p.y<1.25&&p.x>=-6.45&&p.x<=5.35&&p.z>=-6.85&&p.z<=7.15&&
-  (p.x< -3.75||p.x>3.75||p.z>3.05||p.z< -5.3||(p.x<-.15&&p.z< -3.05));
 export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wrap:HTMLElement;canvas:HTMLCanvasElement;root:THREE.Group;groups:Record<string,THREE.Group>;camera:THREE.PerspectiveCamera;onAction:(action:SceneAction)=>void}){
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),projected=new THREE.Vector3();
   const meshes:THREE.Mesh[]=[];
@@ -53,7 +50,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     for(const m of markers){
       const {entry,node}=m;
       const group=groups[entry.group];
-      let shown=!pure&&!!group&&visible(group)&&(entry.action==="meeting"||view!=="show");
+      let shown=!pure&&!!group&&visible(group)&&view!=="show";
       projected.copy(entry.point).project(camera);
       m.x=(projected.x+1)*rect.width/2;m.y=(1-projected.y)*rect.height/2;
       m.depth=camera.position.distanceTo(entry.point);
@@ -61,7 +58,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
       if(shown){
         const hit=hitAt(m.x,m.y);
         // Hide behind roofs/walls/floors; tolerate the tabletop and its props.
-        shown=!!hit&&hit.distance>=m.depth-(entry.action==="meeting"?.38:.30);
+        shown=!!hit&&hit.distance>=m.depth-.30;
       }
       m.shown=shown;node.hidden=!shown;
       if(shown)node.style.transform="translate("+m.x+"px,"+m.y+"px) translate(-50%,-50%)";
@@ -72,7 +69,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     if(x<0||y<0||x>rect.width||y>rect.height)return null;
     update(view,false);
     const hit=hitAt(x,y);
-    // Priority is small book > dining table > courtyard > floor, not nearest
+    // Priority is small book > dining table > floor, not nearest
     // arbitrary mesh. A nearer wall/floor still blocks an expanded target.
     for(const m of markers){
       if(m.shown&&Math.hypot(x-m.x,y-m.y)<=m.entry.radius&&(!hit||hit.distance>=m.depth-.65))return m.entry.action;
@@ -83,7 +80,6 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
       if(Math.abs(p.x-.931)<.22&&Math.abs(p.z+.039)<.18&&Math.abs(p.y-(FLOOR_Y.f1+.32))<.16)return "journal";
       if(Math.abs(p.x-SALON_DINING.table.x)<.53&&Math.abs(p.z-SALON_DINING.table.z)<.80&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
     }
-    if(groups.courtyard&&visible(groups.courtyard)&&inYard(p))return "meeting";
     return floorName(hit.object);
   }
   function hide(){for(const m of markers){m.node.hidden=true;m.shown=false;}}

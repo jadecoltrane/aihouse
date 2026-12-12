@@ -85,7 +85,6 @@ export function App() {
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
     if(action==="journal"||action==="projects"){open({kind:action});return;}
-    if(action==="meeting"){goFloorView("show");return;}
     goFloorView(action);
   },[open,goFloorView]);
   const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);

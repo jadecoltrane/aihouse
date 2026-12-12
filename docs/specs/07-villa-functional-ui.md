@@ -2,8 +2,8 @@
 
 不改原房屋/家具模型、布局、灯协议、状态机。默认 fullCollection 已有 living coffee
 上的 interior_open_book（.931, .300, -.039，楼面 0.45），直接作为手账入口。
-餐桌沿用 SALON_DINING.table，庭院沿用既有 goMeeting（观赏完整外壳，不伪造开会或唤醒）。
-拾取采用实际可见合批 mesh raycast + 屏幕热区，优先手账、餐桌、庭院、楼层；
+餐桌沿用 SALON_DINING.table。按 Jade 确认，取消庭院开会入口及微光；庭院仅供观赏和旋转缩放，完整外壳观赏仍由镜头菜单控制。未来真实聚会功能另议。
+拾取采用实际可见合批 mesh raycast + 屏幕热区，优先手账、餐桌、楼层；
 遮挡/隐藏对象不显示提示。微光提示为 DOM 元素，不添加场景 mesh 或 draw call。
 视角移动时隐藏提示，停稳或尺寸变化后一次更新，不在静止状态周期性 raycast。正常 pointerup 优先于 OrbitControls 释放 capture；正常 lostpointercapture 不撤销双击候选。OrbitControls 不被接管；9px / 300ms 短按，
 双指、移出阈值、取消均不点击；楼层双击 340ms / 28px，长按 600ms。
