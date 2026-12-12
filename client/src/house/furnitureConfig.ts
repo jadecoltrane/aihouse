@@ -47,7 +47,6 @@ export const FURNITURE_GROUPS = [
   "furniture_1f",
   "furniture_2f",
   "furniture_3f",
-  "courtyard_decor",
 ] as const;
 
 export type FurnitureGroupName = (typeof FURNITURE_GROUPS)[number];

@@ -49,6 +49,9 @@ type VertexColorBatch = {
   /** 压降：金／铜／笔记本银等小金属件共用顶点色金属桶（metalness 0.35／roughness 0.33，颜色烘进顶点色），
    * 替代每种金属各占一个 spec 桶；强自发光灯罩/屏幕仍留 spec 桶。 */
   metal: THREE.MeshStandardMaterial;
+  /** 压降：全屋瓦片共用材质（repeat(1,1) 贴图）；各坡 repeat 烘进几何 UV，
+   * 扇贝 0.30×0.24 尺寸与朝向（含北坡 flipV 负 repeat）原样保留。 */
+  roofShared: THREE.MeshStandardMaterial;
   wallMap: THREE.Texture | null;
   wallColor: THREE.Color;
   wallMat: THREE.Material;
@@ -61,9 +64,18 @@ function bakeGeometry(
   geo: THREE.BufferGeometry,
   matrix: THREE.Matrix4,
   color: THREE.Color | null,
+  uvRepeat: readonly [number, number] | null = null,
 ): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.applyMatrix4(matrix);
+  // 压降：瓦片 repeat 烘进 UV（贴图 offset 恒 0、rotation 恒 0，只需乘 repeat），
+  // 共用 repeat(1,1) 贴图后每坡扇贝尺寸/朝向与克隆材质时逐像素一致。
+  if (uvRepeat && g.attributes.uv) {
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * uvRepeat[0], uv.getY(i) * uvRepeat[1]);
+    }
+  }
   const count = g.attributes.position!.count;
   if (!g.attributes.normal) {
     g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -101,20 +113,34 @@ const noShadowMaterial = (mat: THREE.Material): boolean =>
 function classifyMaterial(
   mat: THREE.Material,
   vc: VertexColorBatch,
-): { key: string; material: THREE.Material; bakeColor: THREE.Color | null } {
+): {
+  key: string; material: THREE.Material; bakeColor: THREE.Color | null;
+  uvRepeat: readonly [number, number] | null;
+} {
   const std = mat as THREE.MeshStandardMaterial;
-  if (mat.transparent) return { key: `tr:${mat.uuid}`, material: mat, bakeColor: null };
-  if (noShadowMaterial(mat)) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null };
-  if (std.map && std.map !== vc.wallMap) return { key: `tex:${std.map.uuid}`, material: mat, bakeColor: null };
-  if (mat.type !== "MeshStandardMaterial") return { key: `other:${mat.uuid}`, material: mat, bakeColor: null };
+  if (mat.transparent) return { key: `tr:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
+  if (noShadowMaterial(mat)) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
+  // 压降：瓦片（roofMat 克隆／老虎窗带 m.roof／老虎窗斜瓦）原先每坡一张
+  // repeat 不同的克隆贴图、各占一次绘制；现 repeat 烘进几何 UV，共用
+  // roofShared 一张贴图同桶合并。材质参数（roughness 0.85／自发光 0.06）
+  // 各克隆本就一致，合并零外观变化。单 Mesh 桶（如茶室瓦顶独占一组）
+  // 仍原样保留克隆材质，不烘不换。
+  if (mat.userData?.roofTile && std.map) {
+    return {
+      key: "tex-roof", material: vc.roofShared, bakeColor: null,
+      uvRepeat: [std.map.repeat.x, std.map.repeat.y],
+    };
+  }
+  if (std.map && std.map !== vc.wallMap) return { key: `tex:${std.map.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
+  if (mat.type !== "MeshStandardMaterial") return { key: `other:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
   // 压降：墙（wall，带墙贴图）与饰条（trim）同色 f5efe6、同系自发光，进 warm 桶；
   // 窗框（windowTrim）单走 frame 桶（粗糙／自发光原值保留）。颜色由逐顶点色承载。
   // 单 Mesh 桶不强制烘（isVc 只认 single/double），1 个件时留原材质、0 外观变化。
   if (mat === vc.wallMat || mat === vc.trimMat) {
-    return { key: "vc-warm", material: vc.warm, bakeColor: std.map ? vc.wallColor : std.color };
+    return { key: "vc-warm", material: vc.warm, bakeColor: std.map ? vc.wallColor : std.color, uvRepeat: null };
   }
   if (mat === vc.frameMat) {
-    return { key: "vc-frame", material: vc.frame, bakeColor: std.color };
+    return { key: "vc-frame", material: vc.frame, bakeColor: std.color, uvRepeat: null };
   }
   const emissive = std.emissive ? std.emissive.getHex() : 0;
   const emissiveIntensity = std.emissiveIntensity ?? 0;
@@ -124,20 +150,20 @@ function classifyMaterial(
   if (!std.map && (std.metalness ?? 0) >= 0.15 && (std.metalness ?? 0) <= 0.5
     && (std.roughness ?? 1) >= 0.25 && (std.roughness ?? 1) <= 0.45
     && (emissive === 0 || emissiveIntensity <= 0.1)) {
-    return { key: "vc-metal", material: vc.metal, bakeColor: std.color };
+    return { key: "vc-metal", material: vc.metal, bakeColor: std.color, uvRepeat: null };
   }
   // 压降：极微自发光（强度 ≤0.1，如家具布料 0.04–0.05 的暖调）肉眼几不可辨，
   // 不再单独占一个 spec 桶，进顶点色桶共用一次绘制；强自发光（灯罩/屏幕 0.55–0.65）
   // 仍留 spec 桶保发光。粗糙度阈值同步放宽到 <0.3：陶瓷 0.35/0.4 进顶点色桶，
   // 金属（metalness）与真低粗糙（<0.3）仍留 spec 桶保质感。
   if ((std.metalness ?? 0) > 0.05 || (emissive !== 0 && emissiveIntensity > 0.1) || (std.roughness ?? 1) < 0.3) {
-    return { key: `spec:${mat.uuid}`, material: mat, bakeColor: null };
+    return { key: `spec:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
   }
   const double = std.side === THREE.DoubleSide;
   return {
     key: double ? "vc-d" : "vc-s",
     material: double ? vc.double : vc.single,
-    bakeColor: std.map ? vc.wallColor : std.color,
+    bakeColor: std.map ? vc.wallColor : std.color, uvRepeat: null,
   };
 }
 
@@ -271,7 +297,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
       const c = classifyMaterial(child.material as THREE.Material, vc);
       if (child instanceof THREE.InstancedMesh) {
         child.updateMatrix();
-        const base = bakeGeometry(child.geometry, new THREE.Matrix4(), c.bakeColor);
+        const base = bakeGeometry(child.geometry, new THREE.Matrix4(), c.bakeColor, c.uvRepeat);
         const m4 = new THREE.Matrix4();
         for (let i = 0; i < child.count; i++) {
           child.getMatrixAt(i, m4);
@@ -283,7 +309,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
         base.dispose();
       } else {
         child.updateMatrix();
-        b.geos.push(bakeGeometry(child.geometry, child.matrix, c.bakeColor));
+        b.geos.push(bakeGeometry(child.geometry, child.matrix, c.bakeColor, c.uvRepeat));
       }
     }
     const merged = mergeGeometries(b.geos, false);
@@ -323,7 +349,8 @@ export type Villa = {
  *   studio 原先只藏子坡 roof_main_e/w，现整组藏）＋子坡 roof_main_e/w、
  *   roof_west_low_n/s（studio 里两坡同藏，无独立规则）→ 并入 roof_main；
  * - 室外三组 wall_1f_sunroom / courtyard / plinth_base（只在 f2/f3/studio 藏，
- *   从不压矮）→ 并入 courtyard。
+ *   从不压矮）→ 并入 courtyard；courtyard_decor 与 courtyard 九视角显隐
+ *   完全一致（同为 f2/f3/studio 藏、其余全显），一并并入 courtyard。
  * 用 attach 上提 Mesh 保世界变换；并入后源组从 groups 字典与父节点移除，
  * views.ts 对应规则同步收敛。外观、位置、颜色、动线一律不动。
  */
@@ -397,7 +424,7 @@ export function buildVilla(opts?: {
     "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
     "roof_west_low_n", "roof_west_low_s",
   ]);
-  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base"]);
+  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "courtyard_decor"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
     single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
@@ -416,6 +443,16 @@ export function buildVilla(opts?: {
     metal: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.33, metalness: 0.35,
     }),
+    // 压降：瓦片共用材质——克隆 m.roof（参数一致），贴图克隆后 repeat 归 1，
+    // 各坡 repeat 已烘进几何 UV。自发光 0.06 全相位恒定，无需相位同步。
+    roofShared: (() => {
+      const tex = mats.roof.map!.clone();
+      tex.repeat.set(1, 1);
+      tex.needsUpdate = true;
+      const shared = mats.roof.clone();
+      shared.map = tex;
+      return shared;
+    })(),
     wallMap: mats.wall.map ?? null,
     wallColor: new THREE.Color(VILLA_COLORS.wallCream),
     wallMat: mats.wall,
@@ -509,6 +546,8 @@ export function buildVilla(opts?: {
     vcBatch.warm.dispose();
     vcBatch.frame.dispose();
     vcBatch.metal.dispose();
+    vcBatch.roofShared.map?.dispose();
+    vcBatch.roofShared.dispose();
   };
 
   setView(currentView);

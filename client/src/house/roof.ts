@@ -310,6 +310,7 @@ export function buildRoof(m: Materials): GroupMap {
       map: dormerRoofTex, roughness: 0.85,
       emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
     });
+    dormerRoof.userData.roofTile = true; // 压降：合批共用瓦片贴图（UV 烘 repeat）
     m.roofClones.push(dormerRoof);
     dormer.add(new THREE.Mesh(pNGeo, dormerRoof));
     dormer.add(new THREE.Mesh(pSGeo, dormerRoof));

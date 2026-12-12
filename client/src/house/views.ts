@@ -75,8 +75,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 5 单看二楼（2F 外墙面向镜头 2 面动态压矮；庭院/基座隐藏，2F 不悬浮）
   f2: {
-    courtyard: "hide", // 压降：花房＋基座已并入 courtyard（wall_1f_sunroom/plinth_base 不再单列）
-    courtyard_decor: "hide",
+    courtyard: "hide", // 压降：花房＋基座＋庭院装饰已并入 courtyard（不再单列）
     slab_1f: "hide",
     slab_3f: "hide",
     roof_main: "hide", // 压降：屋顶三组已并入 roof_main
@@ -100,7 +99,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   // 6 单看三楼（山墙/膝墙面向镜头动态压矮；庭院/基座隐藏）
   f3: {
     courtyard: "hide", // 压降：花房＋基座已并入 courtyard
-    courtyard_decor: "hide",
     slab_1f: "hide",
     slab_2f: "hide",
     roof_main: "hide", // 压降：屋顶三组已并入 roof_main
@@ -146,7 +144,6 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   // 8 工作室大景（舞台剖面；庭院/基座/主东坡隐藏，电梯只留 2F 段）
   studio: {
     courtyard: "hide", // 压降：花房＋基座已并入 courtyard
-    courtyard_decor: "hide",
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
     wall_1f_s: "hide",

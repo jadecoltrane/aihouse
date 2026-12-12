@@ -76,6 +76,9 @@ export function roofMat(m: Materials, faceU: number, faceV: number, flipV = fals
     map: tex, roughness: 0.85,
     emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
   });
+  // 压降：瓦片材质打标，合批时把 repeat 烘进几何 UV、共用一张 repeat(1,1)
+  // 贴图（见 index.ts classifyMaterial 的 tex-roof 桶），扇贝尺寸原样保留。
+  mat.userData.roofTile = true;
   m.roofClones.push(mat);
   return mat;
 }
@@ -303,6 +306,12 @@ export function createMaterials(maxAniso = 8): Materials {
     polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   roofInner.userData.noShadow = true;
+  // 共用瓦片材质（老虎窗带）：同打 roofTile 标，合批时 repeat(3,3) 烘进 UV。
+  const roof = new THREE.MeshStandardMaterial({
+    map: textures[1], roughness: 0.85,
+    emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
+  });
+  roof.userData.roofTile = true;
   return {
     wall: new THREE.MeshStandardMaterial({
       map: textures[0], roughness: 0.82,
@@ -331,11 +340,8 @@ export function createMaterials(maxAniso = 8): Materials {
       emissive: 0xfff0d8, emissiveIntensity: 0,
     }),
     // 2026-12-11 屋顶返修 P1：共用瓦片材质同样带极轻微暖粉漫反射（白天 0.06），
-    // applyPhaseToMaterials 按相位同步更新（老虎窗两片斜瓦用它）
-    roof: new THREE.MeshStandardMaterial({
-      map: textures[1], roughness: 0.85,
-      emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
-    }),
+    // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
+    roof,
     roofInner,
     floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85 }),
     terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85 }),
