@@ -147,7 +147,7 @@ function checkWalls() {
     let used = 0;
     for (const [j,r] of ranges.entries()) {
       const wall = groups[r.name.replace(/_cutdecor$/, "")];
-      if (!wall.visible || (r.name.endsWith("_cutdecor") && wall.scale.y < 0.5)) continue;
+      if (!wall.visible || (r.name.endsWith("_cutdecor") && !wall.getObjectByName(r.name).visible)) continue;
       const end = ranges[j+1]?.start ?? geo.attributes.position.count;
       assert.equal(geo.index.getX(used), r.start);
       for (let k = r.start; k < end; k+=31) {
