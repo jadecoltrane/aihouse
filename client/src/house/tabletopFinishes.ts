@@ -1,14 +1,14 @@
 import * as T from "three";
 
-export type TopFinish = "marquetry" | "honed-cream" | "satin-ash" | "porcelain" | "limestone" | "opal";
+export type TopFinish = "round-marquetry" | "marquetry" | "honed-cream" | "satin-ash" | "porcelain" | "limestone" | "opal";
 const ATLAS = 1024, CELL = 320, PAD = 12;
 const CELLS: Record<TopFinish, readonly [number,number]> = {
   marquetry:[0,0], "honed-cream":[1,0], "satin-ash":[2,0],
-  porcelain:[0,1], limestone:[1,1], opal:[2,1],
+  porcelain:[0,1], limestone:[1,1], opal:[2,1], "round-marquetry":[0,2],
 };
 const EDGE: Record<TopFinish,string> = {
   marquetry:"#b9907d", "honed-cream":"#dbd0bd", "satin-ash":"#d0b49c",
-  porcelain:"#dbc9bd", limestone:"#d7c7b6", opal:"#c4c9bb",
+  porcelain:"#dbc9bd", limestone:"#d7c7b6", opal:"#c4c9bb", "round-marquetry":"#b9907d",
 };
 
 const fract=(seed:number)=>{
@@ -20,7 +20,7 @@ function wash(g:CanvasRenderingContext2D,n:number,from:string,to:string){
   g.fillStyle=d;g.fillRect(0,0,n,n);
 }
 
-function wood(g:CanvasRenderingContext2D,n:number,marquetry:boolean){
+function wood(g:CanvasRenderingContext2D,n:number,marquetry:boolean,round=false){
   if(marquetry){
     // Book-matched veneer fans towards the center seam; the runner remains a
     // separate existing mesh, and the angled grain is still visible beside it.
@@ -41,9 +41,11 @@ function wood(g:CanvasRenderingContext2D,n:number,marquetry:boolean){
     g.beginPath();g.moveTo(n*.5,0);g.lineTo(n*.5,n);g.stroke();
     // Two fine muted borders, not a decorative gilded frame.
     g.strokeStyle="rgba(116,74,60,.21)";g.lineWidth=n*.022;
-    g.strokeRect(n*.040,n*.032,n*.920,n*.936);
+    if(round){g.beginPath();g.arc(n/2,n/2,n*.46,0,2*Math.PI);g.stroke();}
+    else g.strokeRect(n*.040,n*.032,n*.920,n*.936);
     g.strokeStyle="rgba(246,228,215,.50)";g.lineWidth=1.2;
-    g.strokeRect(n*.059,n*.046,n*.882,n*.908);
+    if(round){g.beginPath();g.arc(n/2,n/2,n*.44,0,2*Math.PI);g.stroke();}
+    else g.strokeRect(n*.059,n*.046,n*.882,n*.908);
   }else{
     wash(g,n,"#e2cbb7","#d4b69e");
     for(let i=0;i<79;i++){
@@ -93,7 +95,7 @@ export function createTabletopFinishes(materials:T.Material[],textures:T.Texture
     g.save();g.translate(x+PAD,y+PAD);
     const n=CELL-PAD*2;
     g.beginPath();g.moveTo(0,0);g.lineTo(n,0);g.lineTo(n,n);g.lineTo(0,n);g.closePath();g.clip?.();
-    if(kind==="marquetry"||kind==="satin-ash")wood(g,n,kind==="marquetry");
+    if(kind==="marquetry"||kind==="round-marquetry"||kind==="satin-ash")wood(g,n,kind!=="satin-ash",kind==="round-marquetry");
     else if(kind==="honed-cream"||kind==="limestone")stone(g,n,kind==="limestone");
     else ceramics(g,n,kind==="opal");
     g.restore();

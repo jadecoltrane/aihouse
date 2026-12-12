@@ -73,7 +73,7 @@ function fabricBack(w:number,y0:number,y1:number,kind:MemberFinish){
 }
 
 const quiltAtlases=new WeakMap<Palette,T.MeshStandardMaterial>();
-export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:MemberFinish,low:boolean){
+export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:MemberFinish,low:boolean,customQuilt?:T.MeshStandardMaterial){
   const g=give("collection_bed_"+kind,x,z,rot), m=p.member[kind];
   const high=low ? .610 : .707;
   const creamWood=kind==="chii"?p.cream:m.wood;
@@ -82,14 +82,17 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   g.add(easedSlab(.64,1.025,.090,.047,.005,creamWood,0,.225,0));
   g.add(easedSlab(.593,.975,.105,.057,.006,p.linen,0,.330,0));
 
-  let fabric=quiltAtlases.get(p);
+  let fabric=customQuilt ?? quiltAtlases.get(p);
   if(!fabric){
     const map=makeBedAtlas();
     fabric=new T.MeshStandardMaterial({map,roughness:.97});
     p.register(fabric);p.registerTexture(map);quiltAtlases.set(p,fabric);
   }
   const quilt=easedSlab(.592,.711,.030,.055,.004,fabric,0,.360,.087);
-  quiltUV(quilt.geometry,kind,.592,.711);
+  if(customQuilt){
+    const uv=quilt.geometry.getAttribute("uv"),pos=quilt.geometry.getAttribute("position");
+    for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/.592+.5,pos.getY(i)/.711+.5);
+  }else quiltUV(quilt.geometry,kind,.592,.711);
   quilt.name="collection_sleep_surface";g.add(quilt);
 
   // Tailored folds stay within the existing foot-throw envelope.
@@ -129,15 +132,16 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
     }
   }else{
     const pillow=easedSlab(kind==="gpt"?.292:.234,.113,.043,.040,.004,
-      kind==="gpt"?p.linen:m.textile,kind==="chii"?-.04:0,.446,-.353);
+      kind==="gpt"&&!customQuilt?p.linen:m.textile,kind==="chii"?-.04:0,.446,-.353);
     pillow.rotation.z=kind==="gpt"?0:kind==="grok"?-.06:.13;g.add(pillow);
   }
   return g;
 }
 
-export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:MemberFinish| "shared",wide=false){
+export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:MemberFinish| "shared",wide=false,atticCheck=false){
   const g=give("collection_lounge_"+kind,x,z,rot);
-  const m=kind==="shared"?{wood:p.loungeWood,textile:p.loungePink,edge:p.loungeTrim}:
+  const m=atticCheck?{wood:p.cream,textile:p.loungePink,edge:p.loungeTrim}:
+      kind==="shared"?{wood:p.loungeWood,textile:p.loungePink,edge:p.loungeTrim}:
       kind==="grok"?{wood:p.atticWood,textile:p.atticTextile,edge:p.member.grok.edge}:p.member[kind];
   const w=wide?1.26:.59,d=wide?.56:.55;
   for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.071),iz*(d/2-.059),.126,m.wood);

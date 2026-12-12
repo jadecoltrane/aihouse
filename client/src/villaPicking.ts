@@ -1,3 +1,4 @@
+import { FIRST_FLOOR_PLAN } from "./house/firstFloorLayout";
 import { LIVING_JOURNAL_POINT as journal } from "./house/furnitureConfig";
 import * as THREE from "three";
 import type {SceneAction} from "./villaInteraction";
@@ -5,10 +6,11 @@ import type {FloorView} from "./houseConfig";
 import {FLOOR_Y} from "./house/villaConfig";
 import {SALON_DINING} from "./house/salonDining";
 
+const dining=FIRST_FLOOR_PLAN.dining;
 type Entry = {action:"journal"|"projects";label:string;point:THREE.Vector3;group:string;radius:number};
 const entries:Entry[]=[
   {action:"journal",label:"别墅手账",point:new THREE.Vector3(journal.x,journal.y,journal.z),group:"furn_1f",radius:24},
-  {action:"projects",label:"餐桌议事",point:new THREE.Vector3(SALON_DINING.table.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,SALON_DINING.table.z),group:"furn_1f",radius:25},
+  {action:"projects",label:"餐桌议事",point:new THREE.Vector3(dining.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,dining.z),group:"furn_1f",radius:25},
 ];
 const visible=(o:THREE.Object3D)=>{for(let p:THREE.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
 const floorName=(o:THREE.Object3D):"f1"|"f2"|"f3"|null=>{
@@ -79,7 +81,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     const p=hit.point;
     if(groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"){
       if(Math.abs(p.x-journal.x)<.22&&Math.abs(p.z-journal.z)<.18&&Math.abs(p.y-journal.y)<.16)return "journal";
-      if(Math.abs(p.x-SALON_DINING.table.x)<.53&&Math.abs(p.z-SALON_DINING.table.z)<.80&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
+      if(Math.hypot(p.x-dining.x,p.z-dining.z)<.51&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
     }
     return floorName(hit.object);
   }

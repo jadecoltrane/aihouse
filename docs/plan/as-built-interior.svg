@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 680" role="img" aria-labelledby="t d">
+<title id="t">粉色别墅当前三层布局</title><desc id="d">左为一楼，中为二楼，右为三楼，北向上；绿色虚线标注室内近门动线。</desc><g font-family="Noto Sans CJK SC, PingFang SC, sans-serif">
+<rect x="0.00" y="0.00" width="1100.00" height="680.00" rx="0" fill="#fcf8f5" stroke="none" stroke-width="1.5"/>
+<text x="32.00" y="49.00" font-size="27" fill="#5a404b" text-anchor="start">粉色别墅 · 当前家具与通道</text>
+<text x="33.00" y="80.00" font-size="15" fill="#81696e" text-anchor="start">北朝上｜楼层局部俯视示意，不代替建筑锁定底图</text>
+<rect x="16.00" y="103.00" width="328.00" height="510.00" rx="13" fill="#fffdfa" stroke="#eee0d6" stroke-width="1.5"/>
+<text x="32.00" y="135.00" font-size="20" fill="#5a404b" text-anchor="start">1F｜会客与餐区</text>
+<text x="32.00" y="579.00" font-size="14" fill="#7b6266" text-anchor="start">圆桌靠厨房，窗边展示点心。</text>
+<g transform="translate(180.00,316.00) rotate(0)">
+<rect x="-144.32" y="-115.83" width="288.64" height="231.65" rx="4" fill="#f1e3d4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(216.90,235.02) rotate(0)">
+<rect x="-18.45" y="-25.62" width="36.90" height="51.25" rx="4" fill="#deebe4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="216.90" y="238.72" font-size="11" fill="#604754" text-anchor="middle">电梯</text>
+<g transform="translate(90.62,243.84) rotate(0)">
+<rect x="-54.73" y="-27.27" width="109.47" height="54.53" rx="4" fill="#f4dddd" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="90.62" y="247.54" font-size="11" fill="#604754" text-anchor="middle">厨房</text>
+<g transform="translate(163.60,307.39) rotate(0)">
+<rect x="-18.45" y="-18.45" width="36.90" height="36.90" rx="4" fill="#e4b6a0" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="163.60" y="311.09" font-size="11" fill="#604754" text-anchor="middle">圆桌</text>
+<circle cx="145.97" cy="289.56" r="4.30" fill="#d9b0b2" stroke="#b29194" stroke-width="1.3"/>
+<circle cx="145.97" cy="325.23" r="4.30" fill="#d9b0b2" stroke="#b29194" stroke-width="1.3"/>
+<circle cx="181.84" cy="289.56" r="4.30" fill="#d9b0b2" stroke="#b29194" stroke-width="1.3"/>
+<circle cx="181.84" cy="325.23" r="4.30" fill="#d9b0b2" stroke="#b29194" stroke-width="1.3"/>
+<g transform="translate(297.67,204.07) rotate(0)">
+<rect x="-13.53" y="-3.69" width="27.06" height="7.38" rx="4" fill="#f3cbb2" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="297.67" y="212.27" font-size="11" fill="#604754" text-anchor="middle">壁炉</text>
+<g transform="translate(297.67,304.11) rotate(0)">
+<rect x="-25.83" y="-11.48" width="51.66" height="22.96" rx="4" fill="#dfb7c1" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="297.67" y="307.81" font-size="11" fill="#604754" text-anchor="middle">沙发</text>
+<g transform="translate(297.67,267.21) rotate(0)">
+<rect x="-17.43" y="-9.43" width="34.85" height="18.86" rx="4" fill="#edc9aa" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="297.67" y="270.91" font-size="11" fill="#604754" text-anchor="middle">茶几</text>
+<g transform="translate(255.24,307.60) rotate(40)">
+<rect x="-8.00" y="-7.79" width="15.99" height="15.58" rx="4" fill="#d8a4ad" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(313.25,409.48) rotate(25)">
+<rect x="-10.04" y="-6.35" width="20.09" height="12.71" rx="4" fill="#faf0d6" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="301.36" y="391.03" font-size="11" fill="#604754" text-anchor="middle">点心柜</text>
+<g transform="translate(249.70,419.32) rotate(0)">
+<rect x="-17.84" y="-11.28" width="35.67" height="22.55" rx="4" fill="#e5c6a4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<polyline points="202.55,430.80 202.96,404.56 207.06,379.14 216.08,360.28 222.23,340.19 223.05,321.74 222.64,303.70 216.90,277.87" fill="none" stroke="#588476" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<polyline points="222.64,304.11 222.64,286.48 235.76,279.51 255.44,270.90 258.31,217.60" fill="none" stroke="#588476" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<text x="202.55" y="446.38" font-size="13" fill="#604754" text-anchor="middle">正门</text>
+<rect x="383.00" y="103.00" width="328.00" height="510.00" rx="13" fill="#fffdfa" stroke="#eee0d6" stroke-width="1.5"/>
+<text x="399.00" y="135.00" font-size="20" fill="#5a404b" text-anchor="start">2F｜学习、阅读与卧室</text>
+<text x="399.00" y="579.00" font-size="14" fill="#7b6266" text-anchor="start">椅背靠卧室条纹墙，露台门前留空。</text>
+<g transform="translate(547.00,316.00) rotate(0)">
+<rect x="-144.32" y="-115.83" width="288.64" height="231.65" rx="4" fill="#f1e3d4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(583.90,235.02) rotate(0)">
+<rect x="-18.45" y="-25.62" width="36.90" height="51.25" rx="4" fill="#deebe4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="583.90" y="238.72" font-size="11" fill="#604754" text-anchor="middle">电梯</text>
+<g transform="translate(474.43,269.59) rotate(0)">
+<rect x="-36.90" y="-18.45" width="73.80" height="36.90" rx="4" fill="#e7c1a5" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="474.43" y="273.29" font-size="11" fill="#604754" text-anchor="middle">学习桌</text>
+<g transform="translate(677.38,251.22) rotate(0)">
+<rect x="-8.40" y="-20.09" width="16.81" height="40.18" rx="4" fill="#efe0c8" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="660.57" y="252.45" font-size="11" fill="#604754" text-anchor="middle">钢琴</text>
+<g transform="translate(602.35,347.57) rotate(0)">
+<rect x="-2.25" y="-43.87" width="4.51" height="87.74" rx="4" fill="#e8c9c6" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(584.31,356.18) rotate(0)">
+<rect x="-12.50" y="-30.75" width="25.01" height="61.50" rx="4" fill="#dce3c9" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(581.85,338.14) rotate(0)">
+<rect x="-7.58" y="-8.20" width="15.17" height="16.40" rx="4" fill="#f1dfc2" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(584.51,374.63) rotate(0)">
+<rect x="-7.58" y="-8.20" width="15.17" height="16.40" rx="4" fill="#dfb1bc" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(667.13,332.40) rotate(0)">
+<rect x="-21.32" y="-13.12" width="42.64" height="26.24" rx="4" fill="#e3b4bf" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="667.13" y="336.10" font-size="11" fill="#604754" text-anchor="middle">床</text>
+<g transform="translate(667.13,378.73) rotate(0)">
+<rect x="-21.32" y="-13.12" width="42.64" height="26.24" rx="4" fill="#adbec0" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="667.13" y="382.43" font-size="11" fill="#604754" text-anchor="middle">床</text>
+<polyline points="584.31,282.38 578.98,296.32 551.92,314.77 539.21,336.91 537.16,357.00 521.17,375.86 500.26,375.86" fill="none" stroke="#588476" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<polyline points="537.16,357.00 537.16,372.17 540.85,393.08 557.25,409.48 604.40,409.48 626.13,409.48" fill="none" stroke="#588476" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<text x="477.30" y="378.73" font-size="11" fill="#604754" text-anchor="middle">露台门</text>
+<rect x="750.00" y="103.00" width="328.00" height="510.00" rx="13" fill="#fffdfa" stroke="#eee0d6" stroke-width="1.5"/>
+<text x="766.00" y="135.00" font-size="20" fill="#5a404b" text-anchor="start">3F｜阁楼</text>
+<text x="766.00" y="579.00" font-size="14" fill="#7b6266" text-anchor="start">两床、圆窗和电梯保留。</text>
+<g transform="translate(922.38,316.00) rotate(0)">
+<rect x="-74.25" y="-127.13" width="148.50" height="254.25" rx="4" fill="#f1e3d4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(878.50,227.12) rotate(0)">
+<rect x="-20.25" y="-28.12" width="40.50" height="56.25" rx="4" fill="#deebe4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="878.50" y="230.82" font-size="11" fill="#604754" text-anchor="middle">电梯</text>
+<g transform="translate(922.38,353.80) rotate(0)">
+<rect x="-34.65" y="-45.22" width="69.30" height="90.45" rx="4" fill="#faf0d7" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(877.15,343.00) rotate(0)">
+<rect x="-23.40" y="-14.40" width="46.80" height="28.80" rx="4" fill="#e6b7c4" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="877.15" y="346.70" font-size="11" fill="#604754" text-anchor="middle">床</text>
+<g transform="translate(969.85,343.00) rotate(0)">
+<rect x="-23.40" y="-14.40" width="46.80" height="28.80" rx="4" fill="#efcf8d" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="969.85" y="346.70" font-size="11" fill="#604754" text-anchor="middle">床</text>
+<g transform="translate(949.60,232.75) rotate(0)">
+<rect x="-12.38" y="-13.95" width="24.75" height="27.90" rx="4" fill="#d6acc0" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<text x="949.60" y="236.45" font-size="11" fill="#604754" text-anchor="middle">阅读椅</text>
+<g transform="translate(984.70,227.35) rotate(0)">
+<rect x="-6.52" y="-25.65" width="13.05" height="51.30" rx="4" fill="#e6d2ad" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<g transform="translate(922.38,432.10) rotate(0)">
+<rect x="-18.90" y="-7.65" width="37.80" height="15.30" rx="4" fill="#eee1ca" stroke="#cfb9ad" stroke-width="1.5"/>
+</g>
+<circle cx="898.30" cy="391.15" r="6.30" fill="#e4aebb" stroke="#b29194" stroke-width="1.3"/>
+<circle cx="946.00" cy="392.50" r="6.30" fill="#ebce90" stroke="#b29194" stroke-width="1.3"/>
+<circle cx="985.60" cy="268.75" r="5.85" fill="#91aa75" stroke="#b29194" stroke-width="1.3"/>
+<polyline points="918.10,227.35 918.10,243.10 919.45,258.85 922.15,278.20 922.15,299.80 922.60,325.00 921.70,358.30 921.70,384.40 921.70,407.35" fill="none" stroke="#588476" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<text x="922.38" y="458.20" font-size="12" fill="#604754" text-anchor="middle">圆窗</text>
+<text x="33.00" y="647.00" font-size="15" fill="#5e786f" text-anchor="start">绿色虚线：已检查的室内门前路线。未表示运行时开关门或自动寻路。</text>
+</g></svg>

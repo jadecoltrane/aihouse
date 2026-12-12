@@ -28,7 +28,8 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
     const next=working();if(next===last)return;last=next;
     const slot=next?desk:idle;
     // Furniture floor group has a world Y offset; slot.y is already world Y.
-    root.position.set(slot.x,slot.y-floor.position.y,slot.z);
+    // The reading slot is an approach point, not the chair cushion.
+    root.position.set(next?slot.x:.850,slot.y-floor.position.y+.003,next?slot.z:.540);
     root.rotation.y=seatRotation(slot);
     mixer?.stopAllAction();
     const desired=next?["Typing","Sit","Idle"]:["Rest","Sit","Idle"];

@@ -1,4 +1,6 @@
 import * as T from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { addRiverfront, clipRiverBank, curveRiverPoint, RIVER, RIVER_BENDS } from "./riverfront";
 
 type Point = [number,number,number];
 const cos=Math.cos,sin=Math.sin,tau=Math.PI*2;
@@ -10,16 +12,39 @@ function roadX(z:number) {
   return gate-.18*ease((z-8.10)/2.51);
 }
 function roadHalf(z:number){return .80+.052*ease((z-7.3)/3.3);}
+const crests=[
+  [22.4,-12.5,10.6,9.5,1.76],[28.2,-4.5,12.0,11.6,2.77],
+  [30.8,4.4,10.1,10.43,2.24],[35.7,13.1,13.3,11.75,3.12],
+  [36.2,-10.4,11.47,12.61,2.68],[40.4,23.4,13.5,12.2,2.06],
+  [12.4,-25.6,10.0,8.75,1.69],[5.4,-37.6,11.12,11.4,2.56],
+] as const;
+function meadowHill(x:number,z:number){
+  // Compact patches blend at their bases, keeping the existing houses,
+  // courtyard and stream approach level.
+  let result=0;
+  for(const [cx,cz,rx,rz,h] of crests){
+    const d=((x-cx)/rx)**2+((z-cz)/rz)**2;
+    if(d<1)result+=h*(1-d)**2;
+  }
+  const street=ease((x-22.6)/3.2)+ease((Math.abs(z-11.46)-.98)/1.4);
+  const ridgeOnBend=((x+21.3)/7.3)**2+((z+41.0)/9.3)**2;
+  const bendHill=ridgeOnBend<1?2.72*(1-ridgeOnBend)**2*ease((RIVER.west-x-.48)/2):0;
+  return result*sat(street)*ease((x-RIVER.east-.8)/2)+bendHill;
+}
 function terrainY(x:number,z:number){
   const r=Math.hypot(x,z);
-  return .016+ease((r-20)/28)*(.16+.08*sin(x*.39+z*.15)*cos(z*.28));
+  return .016+ease((r-20)/28)*(.16+.08*sin(x*.39+z*.15)*cos(z*.28))+meadowHill(x,z);
 }
 function fieldColor(x:number,z:number){
   const c=new T.Color(0xc9d4aa), distant=new T.Color(0xe9ddca), patch=new T.Color(0xd7d5ad);
   const broad=.5+.5*sin(x*.24+cos(z*.29));
   c.lerp(patch,broad*.54);
   const nearTown=ease((z-7.3)/7.7)*.56+ease((x-5.3)/6.8)*.24;
-  return c.lerp(distant,sat(ease((Math.hypot(x,z)-10)/30)*.84+nearTown));
+  const wash=c.lerp(distant,sat(ease((Math.hypot(x,z)-10)/30)*.84+nearTown));
+  const banks=ease((-x-6.98)/2.7)*.51*Math.max(0,1-ease((Math.hypot(x,z)-24)/43));
+  const hill=meadowHill(x,z),fresh=wash.lerp(new T.Color(0xb2bd97),banks);
+  return fresh.lerp(new T.Color(0x9dad7c).lerp(new T.Color(0xb8c296),.30+.27*sin(x*.21+z*.25)),
+    sat(.91*hill+.46*ease((x-12)/12)*ease((52-x)/17)));
 }
 
 export function buildNeighborhood(): T.Group {
@@ -61,13 +86,43 @@ export function buildNeighborhood(): T.Group {
   }
 
   // A soft continuous field covers the miniature's cut wooden edge; nothing inside the fence moves.
-  const radii=[0,7,10,13,17,22,29,37,52,69,94];
+  const radii=[0,7,10,13,17,22,29,34,39,46,52,69,94];
   const steps=48;
   const field=(radius:number,a:number):Point=>{
     const x=radius*cos(a),z=radius*sin(a);return [x,terrainY(x,z),z];
   };
   function earthTri(a:Point,b:Point,c:Point) {
-    tri(a,b,c,...[a,b,c].map(p=>fieldColor(p[0],p[2])) as [T.Color,T.Color,T.Color]);
+    const shade=(...p:[Point,Point,Point])=>tri(...p.map(curveRiverPoint) as [Point,Point,Point],
+      ...p.map(q=>fieldColor(q[0],q[2])) as [T.Color,T.Color,T.Color]);
+    const lo=Math.min(a[0],b[0],c[0]),hi=Math.max(a[0],b[0],c[0]);
+    const banks:Point[][]=lo>=RIVER.east||hi<=RIVER.west?[[a,b,c]]:
+      [clipRiverBank([a,b,c],RIVER.west,-1),clipRiverBank([a,b,c],RIVER.east,1)];
+    for(const bank of banks){
+      if(bank.length<3)continue;
+      const zMin=Math.min(...bank.map(p=>p[2])),zMax=Math.max(...bank.map(p=>p[2]));
+      // Split exactly along each straight interval so long land triangles
+      // cannot cut into the visible water at the elbows.
+      for(let i=1;i<RIVER_BENDS.length;i++){
+        const near=RIVER_BENDS[i-1]![0],far=RIVER_BENDS[i]![0];
+        if(far<=zMin||near>=zMax)continue;
+        const band=clipRiverBank(clipRiverBank(bank,near,1,2),far,-1,2);
+        for(let j=1;j<band.length-1;j++)shade(band[0]!,band[j]!,band[j+1]!);
+        if((far<=-20||near>=20)&&band.length>2){
+          // At each far bank, use the actual cut triangle edge, not the
+          // analytical height function: on sloped low-poly banks they differ.
+          for(let j=0;j<band.length;j++){
+            const a=band[j]!,b=band[(j+1)%band.length]!;
+            const edge=a[0];
+            if(edge!==b[0]||(edge!==RIVER.west&&edge!==RIVER.east)||Math.abs(a[2]-b[2])<.00001)continue;
+            const [p,q,r,s]=([a,[edge,-.25,a[2]],[edge,-.25,b[2]],b] as Point[]).map(curveRiverPoint) as [Point,Point,Point,Point];
+            // Consistent outward bank normals. Vertex tint softens the vertical cut at water.
+            const up=0xacb18b,down=0x8caeaa, facesWater=(b[2]>a[2])===(edge===RIVER.east);
+            if(facesWater){tri(p,q,r,up,down,down);tri(p,r,s,up,down,up);}
+            else{tri(p,r,q,up,down,down);tri(p,s,r,up,up,down);}
+          }
+        }
+      }
+    }
   }
   for(let j=0;j<radii.length-1;j++)for(let i=0;i<steps;i++){
     const a=i/steps*tau,b=(i+1)/steps*tau;
@@ -112,11 +167,15 @@ export function buildNeighborhood(): T.Group {
       }
     }
   }
-  ashlar(-24,23,crossNear,crossFar,49,3,paving,.034);
-  ashlar(-24,roadX(crossNear)-roadHalf(crossNear),9.97,crossNear,24,1,sidewalk,.058);
+  ashlar(-24,RIVER.west-.89,crossNear,crossFar,10,3,paving,.034);
+  ashlar(RIVER.east+.89,23,crossNear,crossFar,35,3,paving,.034);
+  ashlar(-24,RIVER.west-.89,9.97,crossNear,10,1,sidewalk,.058);
+  ashlar(RIVER.east+.89,-7.0,9.97,crossNear,2,1,sidewalk,.058);
+  ashlar(-7.0,roadX(crossNear)-roadHalf(crossNear),9.97,crossNear,9,1,sidewalk,.058);
   ashlar(roadX(crossNear)+roadHalf(crossNear),6.45,9.97,crossNear,8,1,sidewalk,.058);
   ashlar(9.40,23,9.97,crossNear,15,1,sidewalk,.058);
-  ashlar(-24,23,crossFar,13.10,44,1,sidewalk,.058);
+  ashlar(-24,RIVER.west-.89,crossFar,13.10,10,1,sidewalk,.058);
+  ashlar(RIVER.east+.89,23,crossFar,13.10,32,1,sidewalk,.058);
   ashlar(7.03,8.80,-11.52,crossNear,4,29,paving,.034);
   ashlar(6.45,7.03,-11.52,-10.19,1,2,sidewalk,.058);
   ashlar(6.45,7.03,-9.03,crossNear,1,25,sidewalk,.058);
@@ -262,8 +321,8 @@ export function buildNeighborhood(): T.Group {
     {x:4.39,z:14.91,w:2.22,d:1.38,h:1.61,turn:Math.PI,plaster:0xf6e5ca,tile:0xc19586,accent:fadedRose,kind:"cafe"},
     {x:6.71,z:14.97,w:1.99,d:1.37,h:1.52,turn:Math.PI,plaster:0xefe0c5,tile:0xc7a389,accent:sage,kind:"flowers"},
     {x:8.80,z:15.12,w:1.91,d:1.39,h:1.39,turn:Math.PI,plaster:0xf3e3cb,tile:0xc39587,accent:0xc5a496,kind:"home"},
-    {x:-9.78,z:14.88,w:1.94,d:1.38,h:1.28,turn:Math.PI,plaster:0xf2e0c5,tile:0xbe9c86,accent:0xaeb59a,kind:"home"},
-    {x:-11.93,z:15.04,w:1.89,d:1.34,h:1.29,turn:Math.PI,plaster:0xf4e2c8,tile:0xc69c8c,accent:0xcaab9f,kind:"home"},
+    {x:-17.68,z:14.88,w:1.94,d:1.38,h:1.28,turn:Math.PI,plaster:0xf2e0c5,tile:0xbe9c86,accent:0xaeb59a,kind:"home"},
+    {x:-19.83,z:15.04,w:1.89,d:1.34,h:1.29,turn:Math.PI,plaster:0xf4e2c8,tile:0xc69c8c,accent:0xcaab9f,kind:"home"},
     {x:11.08,z:4.10,w:2.17,d:1.58,h:1.61,turn:-Math.PI/2,plaster:0xf3e3c6,tile:0xc59d8b,accent:0xd5969c,kind:"cafe"},
     {x:11.08,z:1.75,w:1.98,d:1.56,h:1.47,turn:-Math.PI/2,plaster:0xf1e2c7,tile:0xc39887,accent:sage,kind:"flowers"},
     {x:11.15,z:-.46,w:1.96,d:1.55,h:1.48,turn:-Math.PI/2,plaster:0xefe3d0,tile:0xc9a48d,accent:0xb4a68e,kind:"home"},
@@ -316,13 +375,15 @@ export function buildNeighborhood(): T.Group {
     }
   }
   sideTree(3.03,12.99,1.71,2);
-  sideTree(-8.16,-9.24,1.87,4);
+  sideTree(-6.39,-8.34,1.87,4);
   // Broken rear garden fence keeps the approach into town open.
   for(let i=0;i<7;i++){
     const x=-7.11+i*.30,z=-8.03,y=terrainY(x,z);
     slab(x,y+.168,z,.044,.324,.045,0xd3b79a);
   }
   for(const yy of [.117,.246])slab(-6.22,terrainY(-6.22,-8.03)+yy,-8.03,1.80,.037,.035,0xdbbea6);
+
+  addRiverfront({tri,quad,geometry,slab,tapered,limb},terrainY);
 
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));
@@ -331,7 +392,11 @@ export function buildNeighborhood(): T.Group {
   const mat=new T.MeshLambertMaterial({color:0xffffff,vertexColors:true});
   // Keep the authored gradient rather than re-baking a uniform material tint.
   mat.userData.noShadow=true;
-  const mesh=new T.Mesh(geo,mat);
+  // Only join truly equivalent vertices (including face normal and tint), so
+  // seams remain crisp while the expanded stone/foliage batch costs less GPU memory.
+  const indexed=mergeVertices(geo,.000025);
+  geo.dispose();
+  const mesh=new T.Mesh(indexed,mat);
   mesh.name="neighborhood_static_batch";mesh.userData.skipVillaPicking=true;mesh.castShadow=false;mesh.receiveShadow=true;
   G.add(mesh);
   return G;

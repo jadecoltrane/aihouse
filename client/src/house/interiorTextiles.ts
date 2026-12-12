@@ -11,6 +11,8 @@ const textiles = {
   sunroom: { ground:"#a6ac93", line:"#8d9981", hues:["#bec2ac","#b59c97","#d0bca2"], pattern:"floral" },
   tea:     { ground:"#c5b9a4", line:"#a1988c", hues:["#d5c9b5","#aca493"], pattern:"diamond" },
   attic:   { ground:"#b5a5aa", line:"#9a828b", hues:["#a28f9d","#ccbcc1"], pattern:"checked" },
+  workroom: { ground:"#f0e7d9", line:"#c9b4a2", hues:["#d5c0b1","#a7b4a7"], pattern:"gingham" },
+  twin: { ground:"#f1e6d9", line:"#cfb6aa", hues:["#d59fac","#96a99e","#c7ad8e"], pattern:"floral" },
 } as const;
 
 export type RugPattern = keyof typeof textiles;
@@ -30,7 +32,14 @@ export function createRugAtlas(){
       const s=textiles[key], random=rng(i+8952);
       g.save();g.translate((i%across)*size,Math.floor(i/across)*size);
       g.fillStyle=s.ground;g.fillRect(0,0,size,size);
-      if(s.pattern==="floral"){
+      if(s.pattern==="gingham"){
+        g.save();g.globalAlpha=.40;
+        for(let a=20;a<230;a+=24){
+          g.fillStyle=s.hues[0];g.fillRect(a,20,10,216);g.fillRect(20,a,216,10);
+          g.fillStyle=s.hues[1];g.fillRect(a+14,20,1.5,216);g.fillRect(20,a+14,216,1.5);
+        }
+        g.restore();g.strokeStyle=s.line;g.lineWidth=2;g.strokeRect(16,16,224,224);
+      }else if(s.pattern==="floral"){
         // Time-softened sprigs rather than one high-contrast pink border in every room.
         for(let row=0;row<5;row++)for(let col=0;col<5;col++){
           if((row+col)%2===1)continue;

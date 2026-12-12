@@ -29,14 +29,22 @@ for(const b of [outer,lows[0]])for(const w of northWindows){
 }
 assert(outer.max.y<FLOOR_Y.f2+1.24 && lows.every(b=>b.max.y<FLOOR_Y.f2+.48));
 assert(named(studio,"interior_french_upright"));assert(named(studio,"interior_piano_bench"));
-const bench=named(attic,"collection_cabinet_attic_bench"), cushion=named(attic,"attic_window_seat_cushions");
-assert.equal(bench.parent,attic,"the window seat can't vanish with a cutaway wall");
-const b=box(bench),c=box(cushion);
-assert(Math.abs(b.max.y-c.min.y)<.0001);
-assert(c.min.x>=b.min.x && c.max.x<=b.max.x && c.min.z>=b.min.z && c.max.z<=b.max.z);
+const bench=named(attic,"collection_cabinet_attic_bench");
+assert.equal(bench.parent,attic,"the window cabinet can't vanish with a cutaway wall");
+const b=box(bench);
 assert(b.min.z>=2.40 && b.max.z<2.79 && b.min.x>=1.44 && b.max.x<=2.31);
-const rug=named(attic,"interior_rug_tea"),r=box(rug);
-assert(rug.position.y<=.004 && r.max.z<b.min.z && r.min.z>1.78);
+for(const id of ["attic_sakura_bouquet","attic_ceramic_rabbit","attic_window_lamp"]){
+ const prop=box(named(attic,id));
+ assert(Math.abs(b.max.y-prop.min.y)<.0001,id+" must sit on cabinet top");
+ assert(prop.min.x>=b.min.x && prop.max.x<=b.max.x && prop.min.z>=b.min.z && prop.max.z<=b.max.z);
+}
+const rug=named(attic,"attic_single_pile_rug"),r=box(rug);
+assert(r.min.y>=FLOOR_Y.f3 && r.max.y<=FLOOR_Y.f3+.016 && r.max.z<b.min.z);
+assert(r.min.x>1.0 && r.max.x<2.70 && r.max.z-r.min.z>1.99);
+for(const i of [0,1]){
+ const p=box(named(attic,"attic_floor_cushion_"+i));
+ assert(Math.abs(p.min.y-r.max.y)<.002 && p.min.x>=r.min.x && p.max.x<=r.max.x && p.min.z>=r.min.z && p.max.z<=r.max.z);
+}
 for(const who of ["gpt","grok"]){
  const lamp=named(attic,"attic_bedside_lamp_"+who),b=box(lamp);
  lamp.traverse(o=>{
@@ -50,4 +58,4 @@ for(const who of ["gpt","grok"]){
  assert(Math.abs(box(named(bed,"collection_sleep_surface")).max.y-FLOOR_Y.f3-.36)<1e-5);
 }
 const scene=buildVilla();assert(scene.stats().drawCalls<=150);scene.dispose();
-console.log("Cozy rooms OK: airy 2F shelf groups, no blocked windows, warm unlit 3F shades, grounded seat/rug and unchanged beds.");
+console.log("Cozy rooms OK: airy 2F shelf groups, no blocked windows, warm unlit 3F shades, supported round-window vignettes and recessed rug and unchanged beds.");

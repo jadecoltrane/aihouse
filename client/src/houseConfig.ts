@@ -53,8 +53,8 @@ export const ROOM_FOCUS: Record<
     elevationDeg: number;
   }
 > = {
-  客厅: { floor: 1, target: { x: 1.0, y: 1.7, z: 1.0 }, azimuthDeg: 62, elevationDeg: 30 },
-  餐厅: { floor: 1, target: { x: 1.95, y: 1.7, z: -1.2 }, azimuthDeg: 55, elevationDeg: 35 },
+  客厅: { floor: 1, target: { x: 2.32, y: 1.45, z: -0.54 }, azimuthDeg: 145, elevationDeg: 34 },
+  餐厅: { floor: 1, target: { x: -.45, y: 1.20, z: -.22 }, azimuthDeg: 147, elevationDeg: 40 },
   厨房: { floor: 1, target: { x: -2.0, y: 1.7, z: -1.2 }, azimuthDeg: 320, elevationDeg: 35 },
   花房: { floor: 1, target: { x: -2.4, y: 1.7, z: 1.7 }, azimuthDeg: 225, elevationDeg: 30 },
   茶室: { floor: 1, target: { x: 1.8, y: 1.7, z: -4.0 }, azimuthDeg: 45, elevationDeg: 32 },

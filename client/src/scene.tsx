@@ -7,7 +7,7 @@ import { sharedGptFigure } from "../../server/src/figure-state";
 import { mountSharedGptFigure } from "./sharedGptFigure";
 import { TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
-import { scenePixelRatio, shouldPaintScene } from "./sceneBudget";
+import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindIndoorLife } from "./house/indoorLife";
 import { cameraAzimuthDeg } from "./house/views";
@@ -148,15 +148,17 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     // P0-6：把渲染器最大各向异性传进 buildVilla→createMaterials；
     // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
+    let shadowRefreshQueued = false;
+    const requestShadowRefresh = () => { shadowRefreshQueued = true; };
     const house = buildVilla({
       maxAniso: renderer.capabilities.getMaxAnisotropy(),
       manualViewAnimation:true,
-      onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
+      onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
     const indoorLife = bindIndoorLife(house.group);
-    const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,()=>{renderer.shadowMap.needsUpdate=true;});
+    const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
@@ -502,6 +504,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
       const cuttingWalls=house.advanceView(now);
       const moving = cameraAnimating || pointerMoving || orbitMoving || now < coastUntil || cuttingWalls;
+      if (shouldRefreshVillaShadow(shadowRefreshQueued, mobileBudget, moving)) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowRefreshQueued = false;
+      }
       if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
       else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
       // Resize at most once entering the gesture and once after inertia settles.

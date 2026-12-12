@@ -1,0 +1,29 @@
+/** Private first-floor furniture trial; world +x east, +z south. */
+export const FIRST_FLOOR_PLAN={
+  dining:{x:-.39,z:-.21,originalX:2.505,originalZ:-.15},
+  living:{x:2.87,fireplaceZ:-2.902,sofaZ:-.29,coffeeZ:-1.19},
+  entry:{x:1.695,z:2.52,w:.87,d:.55,h:.576},
+} as const;
+const d=FIRST_FLOOR_PLAN.dining;
+export const DINING_SHIFT={x:d.x-d.originalX,z:d.z-d.originalZ} as const;
+
+/** Smaller round dining option, aligned diagonally to leave the center aisle open. */
+export const ROUND_DINING={
+  diameter:.90,
+  offset:.435,
+  seats:[
+    {member:"chii",id:"dining_seat_w1",dx:-.435,dz:-.435,face:135},
+    {member:"gpt",id:"dining_seat_w2",dx:-.435,dz:.435,face:45},
+    {member:"gemini",id:"dining_seat_e1",dx:.435,dz:-.435,face:225},
+    {member:"grok",id:"dining_seat_e2",dx:.435,dz:.435,face:315},
+  ],
+} as const;
+
+/** Presentation furniture has physical footprints but no new character slots. */
+export const SALON_ACCENTS={
+  plant:{x:3.318,z:-2.399,footprint:{x0:3.105,x1:3.522,z0:-2.592,z1:-2.183}},
+  chair:{x:1.835,z:-.205,yaw:2.33,footprint:{x0:1.570,x1:2.100,z0:-.472,z1:.059}},
+  lamp:{x:2.14,z:.46,footprint:{x0:2.020,x1:2.260,z0:.340,z1:.580}},
+  cabinet:{x:3.253,z:2.276,yaw:-1.19,footprint:{x0:3.021,x1:3.472,z0:1.977,z1:2.582}},
+  posy:{x:2.831,z:2.383,footprint:{x0:2.725,x1:2.950,z0:2.274,z1:2.474}},
+} as const;

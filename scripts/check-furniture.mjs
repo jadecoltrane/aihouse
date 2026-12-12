@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import "./canvas-stub.mjs";
+import {createMaterials} from "../client/src/house/materials.ts";
 // 阶段三离线检查。只创建家具几何，不连数据库、不依赖浏览器或宿主 SDK。
 import assert from "node:assert/strict";
 import * as THREE from "three";
@@ -11,7 +13,9 @@ const levels = [0.05, FLOOR_Y.f1, FLOOR_Y.f2, FLOOR_Y.f3];
 const ids = new Set();
 const slots = [];
 const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
-const contains = (b, s) => b.x0 <= s.x && s.x <= b.x1 && b.z0 <= s.z && s.z <= b.z1;
+const contains = (b, s) => b.radius!==undefined
+  ? Math.hypot(s.x-(b.x0+b.x1)/2,s.z-(b.z0+b.z1)/2)<=b.radius
+  : b.x0 <= s.x && s.x <= b.x1 && b.z0 <= s.z && s.z <= b.z1;
 const blockers = FURNITURE_CATALOG.filter(item => item.blocking);
 for (const item of FURNITURE_CATALOG) {
   const { footprint: b, floor, id } = item;
@@ -44,14 +48,18 @@ const palette = new Proxy({}, { get: () => material });
 const { groups } = buildFurniture(palette);
 const { groups: yard } = buildCourtyardDecor(palette);
 const floors = [yard.furn_courtyard, groups.furn_1f, groups.furn_2f, groups.furn_3f];
-const boxes = floors.map(group => {
+const asBoxes = group => {
   group.updateMatrixWorld(true);
   const list = [];
   group.traverse(mesh => {
     if (mesh.isMesh) list.push(new THREE.Box3().setFromObject(mesh, true));
   });
   return list;
-});
+};
+const boxes=floors.map(asBoxes);
+const activeFloors=buildFurniture(createMaterials(2),{fullCollection:true}).groups;
+const diningBoxes=asBoxes(activeFloors.furn_1f);
+const studioBoxes=asBoxes(activeFloors.furn_2f);
 const near = (a, b) => Math.abs(a - b) < 1e-5;
 const covers = (box, x, z) => box.min.x < x && x < box.max.x && box.min.z < z && z < box.max.z;
 for (const item of FURNITURE_CATALOG) {
@@ -61,7 +69,7 @@ for (const item of FURNITURE_CATALOG) {
       assert(boxes[item.floor].some(b => covers(b, (x0+x1)/2, (z0+z1)/2)
         && near(b.max.y, slot.y + slot.bedHeight)), slot.id);
     } else if (slot.seatHeight && item.id.endsWith("table")) {
-      assert(boxes[item.floor].some(b => covers(b, slot.x, slot.z)
+      assert((item.id==="dining_table"?diningBoxes:item.id==="studio_work_table"?studioBoxes:boxes[item.floor]).some(b => covers(b, slot.x, slot.z)
         && near(b.max.y, slot.y + slot.seatHeight)), slot.id);
     }
   }
@@ -118,7 +126,7 @@ const sampleChair = sample.getObjectByName("dining_low_chair_prototype");
 const tableTop = sample.getObjectByName("dining_prototype_reference_tabletop");
 const plate = sample.getObjectByName("dining_plate_" + prototype.slotId);
 assert(sampleChair && tableTop && plate);
-assert.equal(sample.children.filter(o => o.name === "dining_low_chair_prototype").length, 1);
+assert.equal(sample.getObjectByName("f1_adjacent_kitchen_dining").children.filter(o => o.name === "dining_low_chair_prototype").length, 1);
 assert(near(sampleChair.position.x, prototype.seatedOrigin.x));
 assert(near(sampleChair.position.z, prototype.seatedOrigin.z));
 const direction = new THREE.Vector3(0,0,1).transformDirection(sampleChair.matrixWorld);
@@ -134,8 +142,8 @@ const plateBox = new THREE.Box3().setFromObject(plate, true), tabletopBox = new 
 assert(plateBox.min.x > tabletopBox.min.x && plateBox.max.x < tabletopBox.max.x);
 assert(plateBox.min.z > tabletopBox.min.z && plateBox.max.z < tabletopBox.max.z);
 assert(near(plateBox.min.y, tabletopBox.max.y) && near(tabletopBox.max.y - FLOOR_Y.f1, 0.56));
-assert(near(plate.getWorldPosition(new THREE.Vector3()).x - sampleChair.position.x, 0.377));
-assert(near(tabletopBox.min.x - sampleChair.position.x, 0.275));
+assert(near(plate.getWorldPosition(new THREE.Vector3()).x - sampleChair.getWorldPosition(new THREE.Vector3()).x, 0.377));
+assert(near(tabletopBox.min.x - sampleChair.getWorldPosition(new THREE.Vector3()).x, 0.275));
 const target = prototype.tableReachAnchor;
 assert(covers(plateBox,target.x,target.z) && near(target.y,plateBox.max.y));
 assert(near(tabletopBox.min.x - frameBox.max.x, 0.125) && frameBox.max.y < tabletopBox.min.y);
@@ -144,7 +152,7 @@ const chairBox = new THREE.Box3().setFromObject(sampleChair,true);
 assert(!covers(chairBox, approach.x, approach.z));
 assert(approach.z < chairBox.min.z && approach.x < tabletopBox.min.x);
 assert(!blockers.some(item => item.floor === 1 && contains(item.footprint,approach)));
-for (const part of sample.children.filter(o => o.name === "dining_prototype_reference_tableleg")) {
+for (const part of sample.getObjectByName("f1_adjacent_kitchen_dining").children.filter(o => o.name === "dining_prototype_reference_tableleg")) {
   assert(!chairBox.intersectsBox(new THREE.Box3().setFromObject(part,true)));
 }
 // Review-only antiques: same furniture centers/heights and table footprint.
@@ -155,7 +163,7 @@ const sage = study.getObjectByName("dining_sage_bistro_chair");
 const studyTable = study.getObjectByName("dining_prototype_reference_tabletop");
 assert(rose && sage && studyTable);
 assert(near(rose.position.x,prototype.seatedOrigin.x) && near(rose.position.z,prototype.seatedOrigin.z));
-const eastSlot = seatsOf("dining_table").find(s=>s.id==="dining_seat_e1");
+const eastSlot = {x:3.17,z:-.45}; // historic optional long-table fixture
 assert(near(sage.position.x,eastSlot.x) && near(sage.position.z,eastSlot.z));
 const mins = new THREE.Box3().setFromObject(studyTable,true);
 assert(mins.min.distanceTo(tabletopBox.min)<1e-5 && mins.max.distanceTo(tabletopBox.max)<1e-5);
@@ -184,7 +192,7 @@ const roseSeat = new THREE.Box3().setFromObject(rose.getObjectByName("usable_sea
 assert(near(roseSeat.max.x-roseSeat.min.x,.245) && near(roseSeat.max.z-roseSeat.min.z,.3));
 // World X/Z bounding boxes are no larger than their approved prototype counterparts.
 const referenceRose = sampleChair;
-const referenceSage = sample.children.find(o=>o.isGroup && near(o.position.x,eastSlot.x)
+const referenceSage = sample.getObjectByName("f1_adjacent_kitchen_dining").children.find(o=>o.isGroup && near(o.position.x,eastSlot.x)
     && near(o.position.z,eastSlot.z));
 assert(referenceSage);
 for(const [next, prev] of [[rose,referenceRose],[sage,referenceSage]]) {

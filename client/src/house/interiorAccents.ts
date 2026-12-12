@@ -5,10 +5,10 @@ type Palette={
   brass:T.Material; sage:T.Material; sageDark:T.Material; plum:T.Material;
 };
 export const PIANO_NOOK = {
-  // v19 reserved upright and matching seat; +local Z faces the existing bench.
-  x:1.05,z:1,benchX:.55,angle:-Math.PI/2,
-  bodyBounds:{x0:.825,x1:1.275,z0:.5,z1:1.5},
-  benchBounds:{x0:.4,x1:.7,z0:.77,z1:1.23},
+  // East study bay, set clear of the window sill; +local Z faces the existing bench.
+  x:3.17,z:-1.58,benchX:2.67,angle:-Math.PI/2,
+  bodyBounds:{x0:2.965,x1:3.39,z0:-2.08,z1:-1.08},
+  benchBounds:{x0:2.52,x1:2.82,z0:-1.81,z1:-1.35},
 } as const;
 
 // Small props use a single bevel ring rather than the larger furniture tessellation.
@@ -131,8 +131,8 @@ function placement(name:string,x:number,y:number,z:number){
 }
 
 /** A porcelain key dish stays on the already occupied console, not in the entry lane. */
-export function addEntryKeyDish(parent:T.Group,m:Palette){
-  const g=placement("interior_entry_key_dish",1.691,.594,2.648);
+export function addEntryKeyDish(parent:T.Group,m:Palette,x=1.691,y=.594,z=2.648){
+  const g=placement("interior_entry_key_dish",x,y,z);
   const body=new T.Mesh(new T.LatheGeometry([
     new T.Vector2(.018,0),new T.Vector2(.041,.005),new T.Vector2(.055,.020),
     new T.Vector2(.051,.022),new T.Vector2(.037,.011),new T.Vector2(0,.010),

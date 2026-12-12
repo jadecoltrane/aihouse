@@ -146,7 +146,7 @@ export const VIEW_CAMERA = {
   f1: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 1.7, z: 0 } },
   f2: { azimuthDeg: 35, elevationDeg: 48, fov: 44, target: { x: 0, y: 4.2, z: 0 } },
   f3: { azimuthDeg: 35, elevationDeg: 46, fov: 44, target: { x: 1.8, y: 6.4, z: 0 } },
-  living: { azimuthDeg: 62, elevationDeg: 23, fov: 47, target: { x: 0.4, y: 1.7, z: 0.5 } },
+  living: { azimuthDeg: 148, elevationDeg: 34, fov: 46, target: { x: 2.15, y: 1.33, z: -0.64 } },
   studio: { azimuthDeg: 10, elevationDeg: 23, fov: 47, target: { x: -2.0, y: 4.2, z: -1.2 } },
   focus: { azimuthDeg: 35, elevationDeg: 32, fov: 45, target: { x: 0, y: 3.4, z: 0 } },
 } as const;

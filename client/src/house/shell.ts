@@ -37,6 +37,65 @@ function makeCutDecor(parent: THREE.Group): THREE.Group {
   return dg;
 }
 
+/** Split the physical lintel off a door-opening mesh for the cutaway only.
+ * Clip original triangles instead of making new slabs: same texture UVs,
+ * opening height and exterior surfaces, no two new coplanar end caps. */
+function splitOpeningLintel(mesh: THREE.Mesh, x: number, decor: THREE.Group) {
+  const original = mesh.geometry;
+  const src = original.index ? original.toNonIndexed() : original;
+  const keys = ["position", "normal", "uv"] as const;
+  type Vertex = number[][];
+  const posX = (v: Vertex) => v[0]![0]!;
+  const clip = (tri: Vertex[], side: -1 | 1) => {
+    const out: Vertex[] = [];
+    for (let i = 0; i < tri.length; i++) {
+      const a = tri[(i + tri.length - 1) % tri.length]!, b = tri[i]!;
+      const ia = (posX(a)-x)*side >= 0, ib = (posX(b)-x)*side >= 0;
+      if (ia !== ib) {
+        const k = (x-posX(a))/(posX(b)-posX(a));
+        out.push(a.map((t,j)=>t.map((n,h)=>n+(b[j]![h]!-n)*k)));
+      }
+      if (ib) out.push(b);
+    }
+    return out;
+  };
+  const size = keys.map(k=>src.getAttribute(k).itemSize);
+  const buffers = [[[],[],[]],[[],[],[]]] as number[][][];
+  const v=(i:number):Vertex=>keys.map((k,h)=>{
+    const a=src.getAttribute(k);
+    const vx=a.getX(i);
+    const first=k==="position"&&Math.abs(vx-x)<1e-6 ? x : vx;
+    return size[h]===2 ? [first,a.getY(i)] : [first,a.getY(i),a.getZ(i)];
+  });
+  function save(tri:Vertex[], buffer:number[][]) {
+    for(let j=1;j+1<tri.length;j++) {
+      const pts=[tri[0]!,tri[j]!,tri[j+1]!];
+      const [a,b,c]=pts.map(t=>new THREE.Vector3(t[0]![0],t[0]![1],t[0]![2]));
+      if(b!.sub(a!).cross(c!.sub(a!)).lengthSq()<1e-17)continue;
+      for(const t of pts)t.forEach((a,k)=>buffer[k]!.push(...a));
+    }
+  }
+  for(let i=0;i<src.getAttribute("position").count;i+=3) {
+    const t=[v(i),v(i+1),v(i+2)];
+    if(t.every(p=>Math.abs(posX(p)-x)<1e-7)){save(t,buffers[1]!);continue;}
+    save(clip(t,-1),buffers[0]!);
+    save(clip(t,1),buffers[1]!);
+  }
+  const geometry=(buf:number[][])=>{
+    const g=new THREE.BufferGeometry();
+    keys.forEach((k,i)=>g.setAttribute(k,new THREE.Float32BufferAttribute(buf[i]!,size[i]!)));
+    g.computeBoundingBox();
+    return g;
+  };
+  const top=mesh.clone();
+  top.geometry=geometry(buffers[0]!);
+  top.name="bedroom_doorway_lintel";
+  mesh.geometry=geometry(buffers[1]!);
+  if(src!==original)src.dispose();
+  original.dispose();
+  decor.add(top);
+}
+
 /** 单面门扇玻璃：PlaneGeometry 取代 0.03~0.04 厚盒体，消 4 层自叠闪烁；
  *  rotY=±π/2 时宽沿 z（东西向门）；默认外玻璃 renderOrder=10、不投/不受影。 */
 function glassPlane(
@@ -835,12 +894,7 @@ export function buildShell(m: Materials): GroupMap {
   /* ---------- 1F 内隔断（part_1f_int） ---------- */
   {
     const g = makeGroup(G, "part_1f_int", f1, H);
-    // 壁炉胸墙 x -1.05~-0.15，z=-0.75（装饰壁炉，无竖井无烟囱；净高 WALL_NET_H 止于上层楼板底面）
-    g.add(box(0.9, WALL_NET_H, 0.15, m.wallInner, -0.6, WALL_NET_H / 2, -0.75));
-    g.add(box(0.7, 0.9, 0.06, m.stoneDark, -0.6, 0.45, -0.645));
-    g.add(box(1.0, 0.08, 0.2, m.trim, -0.6, 1.15, -0.75));
-    // 西段半高墙 z=0.50（与花房北玻璃对齐），高 1.10H
-    g.add(box(0.9, 1.1, 0.12, m.wallInner, -0.6, 0.55, 0.5));
+    // 壁炉已独立靠北墙。拆除旧炉背墙及花房入口矮墙；保留厨房柜边的隔断。
     // 厨房东半高墙略缩至 z=-1.75（勘误附带）：x=-0.4 处半高隔断
     g.add(box(0.12, 1.1, 1.075, m.wallInner, -0.4, 0.55, -2.2875));
   }
@@ -991,9 +1045,12 @@ export function buildShell(m: Materials): GroupMap {
   {
     const g = makeGroup(G, "part_2f_int", f2, H);
     // v16 穿帮修：卧室 A 西隔断起于 z=-0.30（与平面图一致，原 -1.33 堵死书房入口且从正中横切西 2F 工作室主窗）
-    ewWall(g, 1.35, -0.3, 2.75, WALL_NET_H, m.wallInner, [
+    const bedroomWall=ewWall(g, 1.35, -0.3, 2.75, WALL_NET_H, m.wallInner, [
       { c: 2.3, w: 0.9, y0: 0, y1: DOOR_H }, // 卧室 A 移门 z 1.85~2.75
     ]);
+    const bedroomLintel=makeCutDecor(g);
+    bedroomLintel.userData.minCutScale=.87; // never lower the lintel into the doorway in cutaway
+    splitOpeningLintel(bedroomWall,.90,bedroomLintel);
     // 隐轨移门板（全开贴墙：墙东面 x=1.425，移门西面 1.455 离墙 0.030 ≥ 0.025 消共面闪烁）
     g.add(box(0.08, DOOR_H, 0.9, m.trim, 1.495, DOOR_H / 2, 1.4, false));
     // 书房南侧半高墙：x 1.35~2.0 / z=-0.36，高 1.10H

@@ -1,4 +1,5 @@
 import * as T from "three";
+import {HEARTH_FLAME_NAME} from "./livingHearth";
 
 export const TEA_STEAM_NAME = "ambient_tea_steam";
 const CURTAIN_MOTION_ATTR = "curtainMotion";
@@ -100,10 +101,11 @@ export function makeTeaSteam(x:number,y:number,z:number){
 export function bindIndoorLife(root:T.Object3D){
   const curtainClock={value:0}, curtainAmount={value:0};
   const curtainMaterials=new Set<T.Material>();
-  let steam:T.Mesh|undefined, curtainBatches=0;
+  let steam:T.Mesh|undefined, flame:T.ShaderMaterial|undefined, curtainBatches=0;
   root.traverse(o=>{
     if(!(o instanceof T.Mesh)||Array.isArray(o.material))return;
     if(o.name===TEA_STEAM_NAME){steam=o;return;}
+    if(o.name===HEARTH_FLAME_NAME&&o.material instanceof T.ShaderMaterial){flame=o.material;return;}
     if(!o.geometry.getAttribute(CURTAIN_MOTION_ATTR))return;
     curtainMaterials.add(o.material);
     curtainBatches++;
@@ -133,12 +135,14 @@ export function bindIndoorLife(root:T.Object3D){
     m.needsUpdate=true;
   }
   const steamUniform=(steam?.material as T.ShaderMaterial|undefined)?.uniforms.uTeaTime;
+  const flameTime=flame?.uniforms.uHearthTime;
   return {
     curtainBatches,
     teaSteam:!!steam,
     update(elapsedSeconds:number,reducedMotion:boolean){
       const t=Number.isFinite(elapsedSeconds)?elapsedSeconds:0;
       curtainClock.value=t;
+      if(flameTime)flameTime.value=reducedMotion?.42:t;
       curtainAmount.value=reducedMotion?0:CURTAIN_MAX_BILLOW;
       if(steam&&steamUniform){
         steam.visible=!reducedMotion;

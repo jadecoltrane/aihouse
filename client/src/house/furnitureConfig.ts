@@ -1,3 +1,4 @@
+import { FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y } from "./villaConfig";
 
@@ -44,7 +45,7 @@ export interface FurnitureItemConfig {
   floor: 0 | 1 | 2 | 3;
   tags: FurnitureTag[];
   blocking: boolean;
-  footprint: { x0: number; x1: number; z0: number; z1: number };
+  footprint: { x0: number; x1: number; z0: number; z1: number; radius?:number };
   slots: FurnitureSlot[];
 }
 
@@ -56,11 +57,15 @@ export const SEAT_HEIGHTS = {
   bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
 } as const;
 
-/** Long edge runs north–south; the sofa faces the table to the west, not away from the entry. */
+const {living,entry}=FIRST_FLOOR_PLAN;
+const rectangle=(o:{x:number;z:number;w:number;d:number}) =>
+  ({x0:o.x-o.w/2,x1:o.x+o.w/2,z0:o.z-o.d/2,z1:o.z+o.d/2});
+
+/** Keep the entire lounge pointed at the wall-mounted north-east mantel. */
 export const LIVING_SALON = {
-  sofa: { x:1.21, z:.41, facingDeg:270, footprint:{ x0:.90, x1:1.52, z0:-.24, z1:1.06 } },
-  coffee: { x:.18, z:.12, rotation:-Math.PI/2, footprint:{ x0:-.07, x1:.43, z0:-.33, z1:.57 } },
-  rug: { x:.67, z:.40, w:1.60, d:1.64 },
+  sofa: { x:living.x, z:living.sofaZ, facingDeg:0, footprint:rectangle({x:living.x,z:living.sofaZ,w:1.30,d:.60}) },
+  coffee: { x:living.x, z:living.coffeeZ, rotation:0, footprint:rectangle({x:living.x,z:living.coffeeZ,w:.90,d:.50}) },
+  rug: { x:2.78, z:living.coffeeZ+.43, w:1.43, d:1.62 },
   journal: { x:.031, y:.300, z:-.089, rotation:-.23 },
 } as const;
 
@@ -196,8 +201,8 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking: true,
     footprint: LIVING_SALON.sofa.footprint,
     slots: [
-      { id: "living_sofa_l", x: .70, y: f1, z: .14, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
-      { id: "living_sofa_r", x: .70, y: f1, z: .68, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_l", x: LIVING_SALON.sofa.x-.27, y: f1, z: LIVING_SALON.sofa.z-.51, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_r", x: LIVING_SALON.sofa.x+.27, y: f1, z: LIVING_SALON.sofa.z-.51, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -217,7 +222,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: 1.28, x1: 1.78, z0: 2.52, z1: 2.79 },
+    footprint: rectangle(entry),
     slots: [],
   },
   {
@@ -227,24 +232,20 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: 2.08, x1: 2.93, z0: -0.85, z1: 0.55 },
-    slots: [
-      { id: "dining_seat_w1", x: 1.84, y: f1, z: -0.45, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_w2", x: 1.84, y: f1, z: 0.15, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_e1", x: 3.17, y: f1, z: -0.45, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_e2", x: 3.17, y: f1, z: 0.15, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-    ],
+    footprint: {...rectangle({...FIRST_FLOOR_PLAN.dining,w:ROUND_DINING.diameter,d:ROUND_DINING.diameter}),radius:ROUND_DINING.diameter/2},
+    slots: ROUND_DINING.seats.map(s=>({id:s.id,x:FIRST_FLOOR_PLAN.dining.x+s.dx,y:f1,
+      z:FIRST_FLOOR_PLAN.dining.z+s.dz,facingDeg:s.face,action:"Eat",seatHeight:.28})),
   },
-  {
-    id: "dining_sideboard",
-    name: "餐厅法式餐边柜",
-    room: "餐厅",
-    floor: 1,
-    tags: ["Decor"],
-    blocking: true,
-    footprint: { x0: 2.6, x1: 3.49, z0: -2.79, z1: -2.225 },
-    slots: [],
-  },
+  {id:"dining_sideboard",name:"法式玻璃点心柜",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:SALON_ACCENTS.cabinet.footprint,slots:[]},
+  {id:"salon_tall_lush_plant",name:"壁炉旁高盆栽",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:SALON_ACCENTS.plant.footprint,slots:[]},
+  {id:"salon_rose_armchair",name:"豆沙色扶手单椅",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:SALON_ACCENTS.chair.footprint,slots:[]},
+  {id:"salon_warm_shaded_floor_lamp",name:"奶油布罩落地灯",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:SALON_ACCENTS.lamp.footprint,slots:[]},
+  {id:"salon_display_posy",name:"玻璃柜旁花瓶",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:SALON_ACCENTS.posy.footprint,slots:[]},
   {
     id: "sunroom_armchair",
     name: "花房亚麻翼背休闲椅",
@@ -286,74 +287,28 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
 
   /* ===================== 2F ===================== */
   {
-    id: "studio_work_table",
-    name: "工作室4人法式办公长桌",
-    room: "工作室",
-    floor: 2,
-    tags: ["Work_Desk"],
-    blocking: true,
-    footprint: { x0: -2.55, x1: -0.75, z0: -1.55, z1: -0.65 },
+    id: "studio_work_table",name:"工作室4人法式办公长桌",room:"工作室",floor:2,tags:["Work_Desk"],blocking:true,
+    footprint:{x0:-2.67,x1:-.87,z0:-1.582,z1:-.682},
     slots: [
-      { id: "desk_n1", x: -2.1, y: f2, z: -1.84, facingDeg: 180, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "desk_n2", x: -1.2, y: f2, z: -1.84, facingDeg: 180, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "desk_s1", x: -2.1, y: f2, z: -0.36, facingDeg: 0, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "desk_s2", x: -1.2, y: f2, z: -0.36, facingDeg: 0, action: "Typing", seatHeight: SEAT_HEIGHTS.chair },
+      { id:"desk_n1",x:-2.22,y:f2,z:-1.822,facingDeg:180,action:"Typing",seatHeight:.283 },
+      { id:"desk_n2",x:-1.32,y:f2,z:-1.822,facingDeg:180,action:"Typing",seatHeight:.283 },
+      { id:"desk_s1",x:-2.22,y:f2,z:-.442,facingDeg:0,action:"Typing",seatHeight:.283 },
+      { id:"desk_s2",x:-1.32,y:f2,z:-.442,facingDeg:0,action:"Typing",seatHeight:.283 },
     ],
   },
+  obstacle("studio_bookcase_nw","西北拱形陈列柜","工作室",2,-3.481,-2.799,-2.744,-2.461),
+  obstacle("studio_bookcase_ne","窗下书柜","工作室",2,-2.166,-1.174,-2.748,-2.46),
   {
-    id: "studio_bookcase_nw",
-    name: "工作室西北满墙书柜",
-    room: "工作室",
-    floor: 2,
-    tags: ["Decor"],
-    blocking: true,
-    footprint: { x0: -3.48, x1: -2.8, z0: -2.79, z1: -2.48 },
-    slots: [],
+    id:"studio_reading_chair",name:"露台旁粉色阅读椅",room:"走廊",floor:2,tags:["Life_Fun"],blocking:true,
+    footprint:{x0:.603,x1:1.227,z0:1.097,z1:1.753},
+    slots:[{id:"studio_lounge_slot",x:.41,y:f2,z:1.62,facingDeg:281,action:"Rest",seatHeight:.303}],
   },
   {
-    id: "studio_bookcase_ne",
-    name: "工作室东北满墙书柜",
-    room: "工作室",
-    floor: 2,
-    tags: ["Decor"],
-    blocking: true,
-    footprint: { x0: -0.38, x1: 0.32, z0: -2.79, z1: -2.48 },
-    slots: [],
+    id:"study_armchair",name:"露台旁亚麻阅读椅",room:"走廊",floor:2,tags:["Life_Fun"],blocking:true,
+    footprint:{x0:.544,x1:1.156,z0:.217,z1:.863},
+    slots:[{id:"study_chair_slot",x:.34,y:f2,z:.615,facingDeg:261,action:"Rest",seatHeight:.303}],
   },
-  {
-    id: "studio_reading_chair",
-    name: "工作室角落翼背休闲椅",
-    room: "工作室",
-    floor: 2,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: -3.45, x1: -2.65, z0: -0.62, z1: 0.22 },
-    slots: [
-      { id: "studio_lounge_slot", x: -2.42, y: f2, z: -0.36, facingDeg: 126, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
-  },
-  {
-    id: "study_armchair",
-    name: "书房亚麻阅读单椅",
-    room: "书房",
-    floor: 2,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: 2.06, x1: 2.9, z0: -1.97, z1: -1.13 },
-    slots: [
-      { id: "study_chair_slot", x: 1.78, y: f2, z: -1.55, facingDeg: 310, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
-  },
-  {
-    id: "study_bookcase",
-    name: "书房蜂蜜木满墙书柜",
-    room: "书房",
-    floor: 2,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: 3.16, x1: 3.49, z0: -2.78, z1: -2.02 },
-    slots: [],
-  },
+  obstacle("study_bookcase","北窗下矮书柜","书房",2,1.874,2.866,-2.748,-2.46),
   {
     id: "bed_a1",
     name: "卧室A法式单人床1",
@@ -392,13 +347,14 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     ],
   },
 
-  obstacle("studio_low_shelf", "工作室窗下矮柜", "工作室", 2, -2.745, -0.455, -2.77, -2.46),
-  obstacle("studio_pouf", "工作室脚凳", "工作室", 2, -2.6, -2.24, -0.14, 0.22),
-  obstacle("studio_basket", "工作室收纳篮", "工作室", 2, -1.06, -0.78, 0, 0.28),
-  obstacle("study_low_shelf", "书房窗下矮柜", "书房", 2, 3.16, 3.47, -1.95, -0.95),
-  obstacle("study_side_table", "书房边几", "书房", 2, 2.34, 2.7, -2.43, -2.07),
+  obstacle("studio_pouf","阅读脚凳","走廊",2,.209,.561,1.135,1.497),
+  obstacle("studio_basket","工作室收纳篮","工作室",2,-3.34,-3.06,-.31,-.03),
+  // Tight post + foot footprint: the 0.36H circular top fits between the angled chair backs.
+  obstacle("study_side_table","阅读圆几","走廊",2,.923,1.127,.866,1.094),
+  obstacle("study_upright","立式钢琴","书房",2,2.965,3.39,-2.08,-1.08),
+  obstacle("study_bench","琴凳","书房",2,2.52,2.82,-1.81,-1.35),
   obstacle("nightstand_a", "卧室 A 床头柜", "卧室A", 2, 3.12, 3.48, 0.79, 1.13),
-  obstacle("hall_chest", "走廊斗柜", "走廊", 2, -0.06, 0.76, 2.475, 2.805),
+  obstacle("hall_chest","西北窗下花灯斗柜","工作室",2,-1.041,-.219,-2.773,-2.439),
 
   /* ===================== 3F 阁楼 ===================== */
   {
@@ -439,6 +395,12 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
 
   obstacle("attic_low_shelf", "阁楼矮书柜", "卧室B", 3, 3.13, 3.44, -2.545, -1.355),
+  obstacle("attic_plant_lift", "阁楼电梯旁绿植", "卧室B", 3, .385,.555,-1.035,-.865),
+  obstacle("attic_plant_shelf", "阁楼书柜旁绿植", "卧室B", 3, 3.205,3.375,-1.135,-.965),
+  obstacle("attic_side_table", "阁楼阅读小边几", "卧室B", 3, 2.43,2.69,-1.32,-1.06),
+  obstacle("attic_floor_lamp", "阁楼落地灯", "卧室B", 3, 2.74,2.92,-2.54,-2.36),
+  obstacle("attic_cushion_w", "阁楼粉色坐垫", "卧室B", 3, 1.195,1.485,1.525,1.815),
+  obstacle("attic_cushion_e", "阁楼鹅黄坐垫", "卧室B", 3, 2.255,2.545,1.555,1.845),
   obstacle("attic_bench", "阁楼长凳", "卧室B", 3, 1.455, 2.295, 2.41, 2.75),
   obstacle("nightstand_b1", "阁楼西床头柜", "卧室B", 3, 0.34, 0.70, 1.07, 1.41),
   obstacle("nightstand_b2", "阁楼东床头柜", "卧室B", 3, 3.10, 3.46, 1.07, 1.41),

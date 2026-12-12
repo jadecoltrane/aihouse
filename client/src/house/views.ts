@@ -122,7 +122,8 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   // 7 客厅大景（舞台剖面）
   living: {
     wall_1f_e: "hide",
-    wall_1f_n_e: "hide", // P1-R2：只藏北墙东段（x > 0.3），西段满高保留
+    wall_1f_n_e: "full", // 背景保留东北壁炉的实体墙
+    wall_1f_s: "cut35", // 从南入镜保留浅窗墙，不遮住右侧座位
     wall_1f_tea: "hide", // 改法一：藏茶室两组，不挡 az=62° 客餐厅大景
     wall_1f_tea_nw: "hide",
     slab_2f: "hide",
@@ -346,7 +347,7 @@ export function createViewController(
         transitions.delete(g);
       }
       const decor=cutDecor.get(g);
-      if(decor)for(const child of decor)child.visible=g.scale.y>=.5;
+      if(decor)for(const child of decor)child.visible=g.scale.y>=(child.userData.minCutScale??.5);
     }
     for(const [child,wall] of linkedFurniture)child.visible=wall.visible&&wall.scale.y>=.85;
     syncWalls();

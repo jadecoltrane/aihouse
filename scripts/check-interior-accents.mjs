@@ -23,13 +23,13 @@ const floorPlan=(box,r)=>supports({min:{x:r.x0,z:r.z0},max:{x:r.x1,z:r.z1}},box)
 const before=(a,b)=>a.max.x < b.min.x - 1e-6;
 const piano=find(2,"interior_french_upright"), bench=find(2,"interior_piano_bench");
 const p=box(piano), s=box(bench);
-assert(floorPlan(p,PIANO_NOOK.bodyBounds),"the upright stays in the reserved v19 footprint");
-assert(floorPlan(s,PIANO_NOOK.benchBounds),"the bench stays in the reserved v19 footprint");
+assert(floorPlan(p,PIANO_NOOK.bodyBounds),"the upright stays in the east study footprint");
+assert(floorPlan(s,PIANO_NOOK.benchBounds),"the bench stays in the east study footprint");
 assert(Math.abs(p.min.y-FLOOR_Y.f2)<1e-5 && Math.abs(s.min.y-FLOOR_Y.f2)<1e-4,"both grounded on the second story floor");
-assert(1.30-p.max.x>=.025,"back of piano outside bedroom wall and sliding panel");
+assert(3.525-p.max.x>=.12,"piano clears the east window sill");
 assert(s.min.x-(-.40)>=.80,"keep original 0.80H access at terrace door");
-assert(p.min.z-(-1.35)>=1.85,"preserve original arrival space in front of lift");
-assert(before(s,p) && p.max.z<1.85 && s.max.z<1.85,"playable bench gap and clear bedroom entrance");
+assert(s.min.x-1.38>=1.10 && s.max.z<=-1.35,"preserve original arrival space in front of lift");
+assert(before(s,p) && p.max.z<-.98 && s.max.z< -1.30,"playable bench gap and clear bedroom entrance");
 assert(piano.children.filter(o=>o.name==="piano_ivory_key").length===37);
 assert(piano.children.some(o=>o.name==="piano_dark_key"));
 assert(piano.children.some(o=>o.name==="piano_score"));
@@ -45,4 +45,4 @@ assert(Math.abs(reading.min.y-(FLOOR_Y.f3+.600))<.002 && reading.min.x>=3.14 && 
 const scene=buildVilla();
 assert(scene.stats().drawCalls<=150,"default scene draw budget not exceeded");
 scene.dispose();
-console.log("Interior accents OK: v19 piano/bench envelope, clear doors/aisles, supported props and static drawing budget.");
+console.log("Interior accents OK: east study piano/bench envelope, clear doors/aisles, supported props and static drawing budget.");

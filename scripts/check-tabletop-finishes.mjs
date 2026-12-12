@@ -32,7 +32,7 @@ const furniture=buildFurniture(createMaterials(2),{fullCollection:true});
 const {furn_1f:f1,furn_2f:f2}=furniture.groups;
 f1.updateMatrixWorld(true);f2.updateMatrixWorld(true);
 const tops=[
- [f1,"salon_tabletop",null,"marquetry"],
+ [f1,"salon_tabletop",null,"round-marquetry"],
  [f1,"collection_table_island","collection_tabletop","honed-cream"],
  [f1,"collection_table_living_coffee","collection_tabletop","limestone"],
  [f1,"collection_table_sunroom","collection_tabletop","opal"],
