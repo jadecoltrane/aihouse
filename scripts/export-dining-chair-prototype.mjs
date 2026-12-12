@@ -9,7 +9,8 @@ import { DINING_LOW_CHAIR_PROTOTYPE as config } from "../client/src/house/furnit
 const dst = resolve(process.argv[2] ?? "dining-chair-fixture");
 mkdirSync(dst, { recursive: true });
 const material = new THREE.MeshStandardMaterial();
-const { groups } = buildFurniture(new Proxy({}, {get:()=>material}), { lowDiningChair: true });
+const diningDesign = process.argv.includes("--airy");
+const { groups } = buildFurniture(new Proxy({}, {get:()=>material}), { lowDiningChair: true, diningDesign });
 const floor = groups.furn_1f;
 floor.updateMatrixWorld(true);
 const chair = floor.getObjectByName("dining_low_chair_prototype");
@@ -53,7 +54,7 @@ const chairParts = chair.children.filter(x=>x.isMesh);
 const components = dump("dining-low-chair-chair-local",chairParts);
 const fitted = dump("dining-low-chair-and-table-chair-local",[...chairParts,...table]);
 writeFileSync(resolve(dst,"dining-low-chair-components.json"),JSON.stringify({
-  configuration:config, localAxes: {x:"+right",y:"+up",z:"+forward towards dining table"},
+  configuration:config, style:diningDesign ? "airy split-back rose" : "original oval-back", localAxes: {x:"+right",y:"+up",z:"+forward towards dining table"},
   chairLocalToWorldColumnMajor:chair.matrixWorld.toArray(),
   collisionModel:"Triangles from live buildFurniture preview; seat is rigid; floor plane Y=0 is implicit; remaining room furniture excluded.",
   localContacts: {

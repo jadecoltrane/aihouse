@@ -459,10 +459,18 @@ export function buildRoof(m: Materials): GroupMap {
     g.userData = { fullH: 1, baseY: 0 };
     G.roof_orangerie = g;
     const o = LAYOUT.orangerie;
-    const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
-    const w = o.x1 - o.x0, d = o.z1 - o.z0;
-    // 平铺玻璃 y=5.58：改为单面 PlaneGeometry 替代 0.03 厚盒体，彻底消除透明顶 4 层自叠闪烁
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.035, d - 0.035), m.glass);
+    // 粉瓦南檐的实际瓦板外沿 z≈0.572（含斜板厚度与出檐）。
+    // 花房墙位仍为 z=0.40；仅将长方形玻璃、细框、格栅收至外檐后的独立洞口，
+    // 从屋顶俯看也不会让白框/玻璃跨在粉瓦上。
+    const x0 = o.x0, x1 = o.x1, z0 = o.z0 + 0.185, z1 = o.z1;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const w = x1 - x0, d = z1 - z0, frameW = 0.04, frameY = 5.577;
+    // 瓦下接水/封缝件跨过接缝，顶面压低到瓦底；短托坎立在洞口内侧，
+    // 只从下方托住北框，不在瓦面上额外叠白色泛水条。
+    g.add(box(w, 0.124, 0.077, m.wall, cx, 5.372, 0.5765, false));
+    g.add(box(w, 0.161, frameW, m.wall, cx, 5.4765, z0 + frameW / 2, false));
+    // 单面玻璃四边嵌进细框内半宽；格栅则止于细框内侧。
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - frameW, d - frameW), m.glass);
     glass.rotation.x = -Math.PI / 2;
     glass.position.set(cx, 5.58, cz);
     glass.renderOrder = 10;
@@ -470,30 +478,25 @@ export function buildRoof(m: Materials): GroupMap {
     glass.castShadow = false;
     glass.receiveShadow = false;
     g.add(glass);
-    // 格栅减为 2×3 根细条：沿 z 2 根＋沿 x 3 根，贴玻璃面；
-    // 2026-12-11 系统性防闪：格栅各缩短 0.2（收在玻璃框口内，不伸到压条上、也不探出玻璃边，
-    // 避开与压条顶面 5.615 共面；只缩 0.1 时条端会探出玻璃边 0.01、与玻璃边面近共面），
-    // 抬到 y=5.61（底面正好落在玻璃顶面 5.595 上，不再嵌进玻璃 0.01）
-    for (let i = 1; i <= 2; i++) {
-      const bar = box(0.03, 0.03, d - 0.07, m.trim, o.x0 + (w * i) / 3, 5.598, cz);
-      bar.castShadow = false;
-      g.add(bar);
+    const xBar1 = x0 + w / 3, xBar2 = x1 - w / 3;
+    for (const x of [xBar1, xBar2]) {
+      g.add(box(0.03, 0.03, d - 2 * frameW, m.trim, x, 5.598, cz, false));
     }
     // 横条止于纵条侧面，避免十字交点重复绘制顶面。
-    const x1 = o.x0 + w / 3, x2 = o.x1 - w / 3;
     for (let i = 1; i <= 3; i++) {
-      for (const [left, right] of [[o.x0+0.035, x1-0.015], [x1+0.015, x2-0.015], [x2+0.015, o.x1-0.035]] as const) {
-        g.add(box(right-left, 0.03, 0.03, m.trim, (left+right)/2, 5.598, o.z0 + (d*i)/4, false));
+      for (const [left, right] of [
+        [x0 + frameW, xBar1 - 0.015],
+        [xBar1 + 0.015, xBar2 - 0.015],
+        [xBar2 + 0.015, x1 - frameW],
+      ] as const) {
+        g.add(box(right - left, 0.03, 0.03, m.trim, (left + right) / 2, 5.598, z0 + (d * i) / 4, false));
       }
     }
-    // 玻璃同瓦顶一样没有额外檐线。四边只有压住玻璃的 0.04H 结构细框，
-    // 不再向西伸至另一处天窗，也不在采光顶外沿加圆珠。
-    const frameW = 0.04, frameY = 5.577;
-    for (const z of [o.z0, o.z1]) {
-      g.add(box(w + frameW, frameW, frameW, m.trim, cx, frameY, z, false));
+    for (const z of [z0 + frameW / 2, z1 - frameW / 2]) {
+      g.add(box(w, frameW, frameW, m.trim, cx, frameY, z, false));
     }
-    for (const x of [o.x0, o.x1]) {
-      g.add(box(frameW, frameW, d - frameW, m.trim, x, frameY, cz, false));
+    for (const x of [x0 + frameW / 2, x1 - frameW / 2]) {
+      g.add(box(frameW, frameW, d - 2 * frameW, m.trim, x, frameY, cz, false));
     }
   }
 

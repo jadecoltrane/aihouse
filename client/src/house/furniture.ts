@@ -3,6 +3,8 @@ import { FLOOR_Y, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
+import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
+  easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish } from "./diningDesign";
 
 /* ---------- 程序化家具贴图（温暖木纹 / 编织地毯 / 法式厨房花砖垫 / 碎花被面） ---------- */
 
@@ -187,6 +189,43 @@ function createFurnMats(m: Materials) {
   return { fm, extraMaterials, extraTextures };
 }
 
+/** Opt-in dining finish samples; allocations and appearance off the preview are unchanged. */
+function makeDiningFinish(materials: THREE.Material[], textures: THREE.Texture[]): DiningFinish {
+  const cane = makeCanvasTex(128,(g,size)=>{
+    g.fillStyle = "#c0a98c"; g.fillRect(0,0,size,size);
+    const step=8;
+    for(let y=0;y<size;y+=step) for(let x=0;x<size;x+=step) {
+      const over=((x+y)/step)%2===0;
+      g.fillStyle=over?"#d9c4a5":"#a18a6d";
+      if(over){g.fillRect(x,y+2,step,3);g.fillStyle="#e1ceb0";g.fillRect(x,y+2,step,1)}
+      else{g.fillRect(x+2,y,3,step);g.fillStyle="#ccba9e";g.fillRect(x+2,y,1,step)}
+    }
+  }, 3.4, 3.4);
+  const agedOak = makeCanvasTex(256,(g,size)=>{
+    g.fillStyle="#b2967a";g.fillRect(0,0,size,size);
+    for(let i=0;i<74;i++) {
+      const x=(i+.5)*size/74;
+      g.strokeStyle=i%3===0?"rgba(84,63,49,.12)":"rgba(239,221,199,.13)";
+      g.lineWidth=i%9===0?2:1;
+      g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+Math.sin(i)*4,size*.3,x+Math.cos(i)*3,size*.72,x,size);g.stroke();
+    }
+    for(const x of [62,149,214]) {
+      g.fillStyle="rgba(89,66,47,.09)";g.fillRect(x,0,1,size);
+      g.fillStyle="rgba(246,229,205,.08)";g.fillRect(x+1,0,1,size);
+    }
+  });
+  textures.push(cane,agedOak);
+  const matte = (color:number, map?:THREE.Texture | null, roughness=.81) => {
+    const m=new THREE.MeshStandardMaterial({color,map:map ?? null,roughness});
+    materials.push(m);return m;
+  };
+  return {
+    tableWood:matte(D.oakPatina,agedOak,.78), oak:matte(D.smokedOak), oakEdge:matte(D.wornOakEdge),
+    rose:matte(D.roseVelvet,null,.93), roseEdge:matte(D.rosePiping,null,.92),
+    sage:matte(D.sagePaint), sageEdge:matte(D.sageWear), cane:matte(D.caneBase,cane,.88),
+  };
+}
+
 /* ---------- 精细法式家具构件助手（全件严守 ≥0.026 防共面） ---------- */
 
 /** 随指定外墙或屋顶自动同步隐藏的子组（如贴墙高书架、3F 橡木屋架与吊灯）。 */
@@ -211,14 +250,14 @@ function makeFloorGroup(map: GroupMap, name: string, baseY: number): THREE.Group
 /** 编织地毯（矩形或圆形）：只保留可见顶面，避免底面和大量家具脚底重叠。 */
 function addRug(
   g: THREE.Group, mat: THREE.Material,
-  x: number, z: number, w: number, d: number, round = false,
+  x: number, z: number, w: number, d: number, round = false, height = 0.03,
 ) {
   const geometry = round
     ? new THREE.CircleGeometry(Math.min(w, d) / 2, 20)
     : new THREE.PlaneGeometry(w, d);
   const rug = new THREE.Mesh(geometry, mat);
   rug.rotation.x = -Math.PI / 2;
-  rug.position.set(x, 0.03, z);
+  rug.position.set(x, height, z);
   rug.receiveShadow = true;
   g.add(rug);
 }
@@ -586,12 +625,13 @@ function addWallFrame(
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean }): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean }): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
 } {
   const { fm, extraMaterials, extraTextures } = createFurnMats(m);
+  const diningFinish = preview?.diningDesign ? makeDiningFinish(extraMaterials, extraTextures) : undefined;
   const G: GroupMap = {};
 
   /* ========================================================================
@@ -703,7 +743,15 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     // 1. 客厅暖米色编织大地毯（铺在沙发与茶几下）
-    addRug(g, fm.rug, 0.85, 0.55, 1.72, 1.75, false);
+    if (diningFinish) {
+      // Keep the adjacent rug footprint, but lay the textile almost flush:
+      // the old 0.03H overlay visibly sliced through a nearby chair foot.
+      const rug = fm.rug.clone();
+      rug.polygonOffset = true; rug.polygonOffsetFactor = -1; rug.polygonOffsetUnits = -1;
+      rug.userData.noShadow = true; // retain the dedicated offset when batching
+      extraMaterials.push(rug);
+      addRug(g, rug, 0.85, 0.55, 1.72, 1.75, false, 0.003);
+    } else addRug(g, fm.rug, 0.85, 0.55, 1.72, 1.75, false);
     // 2. 法式奶油亚麻双人沙发（x 0.25~1.55, z 0.72~1.32，面向北侧壁炉，不顶撞主门！）
     {
       const sf = new THREE.Group();
@@ -797,39 +845,57 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
     // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
-    const tableTop = box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
+    const tableTop = diningFinish ? makeVintageDiningTop(diningFinish.tableWood)
+      : box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true);
     if (preview) tableTop.name = "dining_prototype_reference_tabletop";
     g.add(tableTop);
     for (const dx of [-0.35, 0.35]) {
       for (const dz of [-0.62, 0.62]) {
-        const leg = cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
+        const leg = diningFinish ? makeVintageDiningLeg(diningFinish.oak, 2.505 + dx, -.15 + dz)
+          : cyl(0.024, 0.018, 0.51, fm.creamWood, 2.505 + dx, 0.255, -0.15 + dz, 8);
         if (preview) leg.name = "dining_prototype_reference_tableleg";
         leg.castShadow = false;
         g.add(leg);
       }
     }
-    // 桌旗＋双层法式点心架
-    g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
-    const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694, -0.15, 8);
+    // 桌旗＋双层法式点心架。打样把厚粉色板换成薄织物，点心架底仍贴桌旗顶。
+    const fixtureRaise = diningFinish ? -.022 : 0;
+    if(diningFinish) {
+      g.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.566,-.15));
+      for(const dx of [-.103,.103]) g.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5665,-.15,false));
+    } else g.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
+    const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694+fixtureRaise, -0.15, 8);
     standStem.castShadow = false;
     g.add(standStem);
-    const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64, -0.15, 12);
+    const tier1 = cyl(0.11, 0.11, 0.028, fm.ceramic, 2.505, 0.64+fixtureRaise, -0.15, 12);
     tier1.castShadow = false;
     g.add(tier1);
-    const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74, -0.15, 12);
+    const tier2 = cyl(0.075, 0.075, 0.028, fm.ceramic, 2.505, 0.74+fixtureRaise, -0.15, 12);
     tier2.castShadow = false;
     g.add(tier2);
     // 东西椅背均留出拉开净空。
     for (const slot of seatsOf("dining_table")) {
-      const isPrototype = preview?.lowDiningChair && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
+      const isPrototype = (preview?.lowDiningChair || diningFinish) && slot.id === DINING_LOW_CHAIR_PROTOTYPE.slotId;
       const setup = DINING_LOW_CHAIR_PROTOTYPE.plate;
       const x = isPrototype ? setup.worldX : 2.505 + (slot.x < 2.505 ? -0.24 : 0.24);
-      const plate = cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
+      const plate = diningFinish ? makeVintageSaucer(fm.ceramic,x,slot.z)
+        : cyl(setup.maxRadius, 0.08, setup.thickness, fm.ceramic, x,
         isPrototype ? setup.tabletop + setup.thickness / 2 : 0.571, slot.z, 12);
       if (preview) plate.name = `dining_plate_${slot.id}`;
       plate.castShadow = false;
       g.add(plate);
-      if (isPrototype) addPrototypeLowDiningChair(g, fm);
+      if (diningFinish && (slot.id === DINING_DESIGN_IDS.rose || slot.id === DINING_DESIGN_IDS.sage)) {
+        const rose = slot.id === DINING_DESIGN_IDS.rose;
+        const { seat, frame, seatedOrigin } = DINING_LOW_CHAIR_PROTOTYPE;
+        const chair = makeVintageDiningChair(rose ? "rose" : "sage", {
+          worldX:rose ? seatedOrigin.x : slot.x, worldZ:slot.z, angle:seatRotation(slot),
+          top:rose ? seat.top : SEAT_HEIGHTS.chair,
+          padWidth:rose ? seat.width : .27, padDepth:rose ? seat.depth : .27,
+          frameWidth:rose ? frame.width : .36, frameDepth:rose ? frame.depth : .36,
+        }, diningFinish);
+        chair.name = rose ? "dining_low_chair_prototype" : "dining_sage_bistro_chair";
+        g.add(chair);
+      } else if (isPrototype) addPrototypeLowDiningChair(g, fm);
       else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
     }
     // 餐边柜落东北角，不压东窗、茶室门和电梯通道。

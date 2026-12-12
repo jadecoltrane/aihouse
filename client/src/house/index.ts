@@ -436,6 +436,8 @@ function mergeGroupsInto(
 export function buildVilla(opts?: {
   /** 渲染器最大各向异性（scene.tsx 传 renderer.capabilities.getMaxAnisotropy()），P0-6 */
   maxAniso?: number;
+  /** 开发离线预览；正式场景调用不传。 */
+  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
 }): Villa {
@@ -463,7 +465,7 @@ export function buildVilla(opts?: {
   const cDecor = buildCourtyardDecor(mats);
   merge(cDecor.groups);
   merge(buildExterior(mats));
-  const furn = buildFurniture(mats);
+  const furn = buildFurniture(mats,opts?.furniturePreview);
   for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
   // Keep cutaway-dependent lights in the floor's material batches; mark their
   // triangles separately. This avoids another draw call per fixture/material.

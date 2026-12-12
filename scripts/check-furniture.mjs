@@ -147,4 +147,58 @@ assert(!blockers.some(item => item.floor === 1 && contains(item.footprint,approa
 for (const part of sample.children.filter(o => o.name === "dining_prototype_reference_tableleg")) {
   assert(!chairBox.intersectsBox(new THREE.Box3().setFromObject(part,true)));
 }
+// Review-only antiques: same furniture centers/heights and table footprint.
+const study = buildFurniture(palette, {lowDiningChair:true,diningDesign:true}).groups.furn_1f;
+study.updateMatrixWorld(true);
+const rose = study.getObjectByName("dining_low_chair_prototype");
+const sage = study.getObjectByName("dining_sage_bistro_chair");
+const studyTable = study.getObjectByName("dining_prototype_reference_tabletop");
+assert(rose && sage && studyTable);
+assert(near(rose.position.x,prototype.seatedOrigin.x) && near(rose.position.z,prototype.seatedOrigin.z));
+const eastSlot = seatsOf("dining_table").find(s=>s.id==="dining_seat_e1");
+assert(near(sage.position.x,eastSlot.x) && near(sage.position.z,eastSlot.z));
+const mins = new THREE.Box3().setFromObject(studyTable,true);
+assert(mins.min.distanceTo(tabletopBox.min)<1e-5 && mins.max.distanceTo(tabletopBox.max)<1e-5);
+const airyPlate=study.getObjectByName("dining_plate_"+prototype.slotId);
+assert(airyPlate);
+const airyPlateBox = new THREE.Box3().setFromObject(airyPlate,true);
+assert(near(airyPlateBox.min.y,mins.max.y),"glazed saucer physically rests on the tabletop");
+assert(near(airyPlateBox.max.y,prototype.tableReachAnchor.y),"rim is at the recorded marker height");
+assert(airyPlateBox.min.x>mins.min.x && near(airyPlate.position.x,prototype.plate.worldX));
+
+for(const [chair,height] of [[rose, .28],[sage,.34]]) {
+  const seat = new THREE.Box3().setFromObject(chair.getObjectByName("usable_seat"),true);
+  assert(near(seat.max.y-FLOOR_Y.f1,height));
+  let feet=0;
+  for(const part of chair.children) {
+    if(part.name.startsWith("leg_")) {
+      const geo = new THREE.Box3().setFromObject(part,true);
+      assert(near(geo.min.y,FLOOR_Y.f1));
+      feet++;
+    }
+  }
+  assert.equal(feet,4);
+  assert(!chair.getObjectByName("oval_back_frame"));
+}
+const roseSeat = new THREE.Box3().setFromObject(rose.getObjectByName("usable_seat"),true);
+assert(near(roseSeat.max.x-roseSeat.min.x,.245) && near(roseSeat.max.z-roseSeat.min.z,.3));
+// World X/Z bounding boxes are no larger than their approved prototype counterparts.
+const referenceRose = sampleChair;
+const referenceSage = sample.children.find(o=>o.isGroup && near(o.position.x,eastSlot.x)
+    && near(o.position.z,eastSlot.z));
+assert(referenceSage);
+for(const [next, prev] of [[rose,referenceRose],[sage,referenceSage]]) {
+  const a = new THREE.Box3().setFromObject(next,true), b = new THREE.Box3().setFromObject(prev,true);
+  assert(a.min.x >= b.min.x-1e-6 && a.max.x <= b.max.x+1e-6);
+  assert(a.min.z >= b.min.z-1e-6 && a.max.z <= b.max.z+1e-6);
+}
+
+const back = rose.children.filter(p=>p.name.startsWith("back_stile") || p.name.startsWith("worn_cap"));
+assert.equal(back.length,4);
+for(const part of back) {
+  const extent=new THREE.Box3().setFromObject(part,true);
+  assert(extent.max.y-FLOOR_Y.f1<.445,"no tall structure behind the rose sitter's head");
+  assert(extent.min.z > rose.position.z+.075 || extent.max.z < rose.position.z-.075,
+    "keep continuous middle air gap in the low split back");
+}
 console.log(`Furniture OK: ${blockers.length} footprints, ${slots.length} slots`);
