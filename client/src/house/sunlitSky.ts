@@ -88,33 +88,48 @@ export function createSunlitSky() {
   return map;
 }
 
-/** Baked coastal evening sky, no particles or post-processing. */
+/** Baked coastal evening sky: one static texture, no light, halo mesh,
+ * post-processing or particles. Position uses the renderer's world azimuth. */
 export function createCoastalEveningSky() {
   const canvas = document.createElement("canvas");
-  const w=canvas.width=768,h=canvas.height=384;
+  const w=canvas.width=1280,h=canvas.height=640;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#111c47"],[.38,"#23356d"],[.49,"#4d467d"],[.57,"#966184"],
-    [.63,"#ad758a"],[.72,"#5e4a75"],[1,"#29284e"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#111938"],[.31,"#192952"],[.46,"#273761"],[.52,"#2d365d"],
+    [.55,"#554565"],[.565,"#5c476d"],[.61,"#775674"],[.65,"#76516b"],[.74,"#4e4167"],[1,"#252744"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  for(let i=0;i<105;i++){
-    const x=rand(i)*w,y=(.09+rand(i+300)*.478)*h;
-    const r=i%13===0?1.16:i%4===0?.76:.48;
-    ctx.fillStyle=i%9===0?"rgba(255,222,211,.76)":"rgba(228,238,255,.64)";
+  // The cut-down dollhouse view looks slightly down toward the painted skyline.
+  // A fixed moon sits over the mobile panorama's left water gap and the full
+  // desktop panorama's central sky rather than turning into a camera-locked sticker.
+  const moonX=(.5-52.5/360)*w,moonY=(.5+6.72/180)*h;
+  for(let i=0;i<350;i++){
+    // The second, equally sparse band follows the visible low sky around the
+    // whole orbit: after projection/terrain cropping it still leaves pinpoints.
+    const horizonStar=i>=170;
+    const x=rand(i)*w,y=(horizonStar?.500+rand(i+300)*.057:.082+rand(i+300)*.448)*h;
+    if((x-moonX)**2+(y-moonY)**2<49)continue;
+    const bright=i%21===0, r=bright?.85:i%4===0?.68:horizonStar?.56:.48;
+    const opacity=(bright?.88:i%4===0?.72:horizonStar?.60:.54)*(y>h*.542?.86:1);
+    ctx.fillStyle=i%11===0?`rgba(255,222,208,${opacity})`:`rgba(226,234,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    if(i%15===0){ctx.fillRect(x-.28,y-1.8,.56,3.6);ctx.fillRect(x-1.8,y-.28,3.6,.56);}
   }
-  const moon=(.066*w),my=.498*h;
-  const halo=ctx.createRadialGradient(moon,my,1,moon,my,20);
-  halo.addColorStop(0,"rgba(255,230,211,.45)");
-  halo.addColorStop(1,"rgba(255,218,221,0)");
-  ctx.fillStyle=halo;ctx.fillRect(moon-20,my-20,40,40);
-  ctx.fillStyle="#fff1d9";ctx.beginPath();ctx.arc(moon,my,4.6,0,Math.PI*2);ctx.fill();
+  // Two intersecting arcs: warm lit edge, transparent sky on the unlit
+  // side. No halo drawn into the surrounding pixels.
+  const radius=2.84,offset=1.69,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
+  ctx.save();ctx.translate(moonX,moonY);ctx.rotate(.34);
+  ctx.beginPath();
+  ctx.arc(0,0,radius,-outer,outer,false);
+  ctx.arc(-offset,0,radius,inner,-inner,true);
+  ctx.closePath();
+  ctx.fillStyle="#ffe0b8";ctx.fill();
+  ctx.restore();
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
   tex.colorSpace=T.SRGBColorSpace;
+  tex.generateMipmaps=false;
+  tex.minFilter=T.LinearFilter;
   return tex;
 }

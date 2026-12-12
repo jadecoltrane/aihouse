@@ -91,7 +91,7 @@ const tileEaveZ = Math.max(...rawRoofs.roof_west_low_s.children
 for (const mesh of patioRoof.children.filter(mesh => mesh.material === roofMats.glass || mesh.material === roofMats.trim)) {
   const b = new THREE.Box3().setFromObject(mesh, true);
   assert(b.min.z > tileEaveZ + 0.01, `glazing/rails are clear of the tiled eave: ${b.min.z} vs ${tileEaveZ}`);
-  assert(b.min.x >= -1.35001 && b.max.x <= 0.07501 && b.max.z <= 3.00001,
+  assert(b.min.x >= -1.22001 && b.max.x <= 0.07501 && b.max.z <= 2.92001,
     "no piece of canopy glazing or framing escapes the rest of its aperture");
 }
 for (const x of [-1.25, -1.2, -1.15]) {
@@ -103,7 +103,7 @@ for (const x of [-1.25, -1.2, -1.15]) {
       `opaque tile stays above the tucked portico beam tip at (${x},${z})`);
   }
 }
-for (const x of [-1.29, -0.9, -0.56, -0.3]) {
+for (const x of [-1.16, -0.9, -0.56, -0.3]) {
   for (const z of [0.543, 0.562, 0.576, 0.582, 0.588]) {
     const hits = new THREE.Raycaster(v(x, 8, z), v(0, -1, 0)).intersectObject(patioRoof, true);
     assert(hits.some(hit => hit.object.material === roofMats.wall),

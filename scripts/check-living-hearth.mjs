@@ -33,6 +33,10 @@ assert(kitchenRay.intersectObject(wall,true).length>0,"retain the separate parti
 assert(a.min.x>2.53 && a.max.x<3.525 && a.min.z>-2.84,"hearth fits east of tea doorway against original north wall");
 assert((flame.geometry.index?.count??0)===6&&!flame.material.depthWrite);
 assert(flame.material.transparent&&flame.material.depthTest);
+assert(flame.material.vertexShader.includes("#include <logdepthbuf_vertex>"));
+assert(flame.material.fragmentShader.includes("#include <logdepthbuf_fragment>"));
+assert(hearth.getObjectByName("hearth_recess_back").material.color.r>.45,"firebox is warm stone, not soot-black");
+assert(hearth.children.filter(o=>o.name==="hearth_stone_joint").length===4,"warm stone detail inside the recess");
 hearth.traverse(o=>{
  if(o.isMesh){assert(!o.castShadow);}
  assert(!o.isLight);

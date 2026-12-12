@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { applyPhaseToMaterials, createMaterials, type Materials } from "./materials";
-import { VILLA_COLORS } from "./villaConfig";
+import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } from "./materials";
+
 import { buildShell, type GroupMap } from "./shell";
 import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
@@ -288,7 +288,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // Mesh，跳过会留原 wallTexture（带淡圆点、roughness 0.9），与
     // 其余墙的纯色顶点色（roughness 0.85）不一致；烘进顶点色桶后
     // 与其它墙统一，仍是 1 次绘制，DC 不变。
-    const isVc = b.material === vc.single || b.material === vc.double;
+    const isVc = b.material === vc.single || b.material === vc.double || b.material === vc.warm;
     const mounted = b.meshes.some((mesh) => !!mesh.userData.mountSupport);
     if (b.meshes.length === 1 && !(b.meshes[0] instanceof THREE.InstancedMesh) && !isVc && !mounted) continue;
     const ranges: MountRange[] = [];
@@ -522,8 +522,8 @@ export function buildVilla(opts?: {
     double: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
     // 压降：warm（墙＋饰条，r0.8/e#f5efe6@0.11）、frame（窗框，r0.5/e#fffdf8@0.1）
     warm: new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.8,
-      emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.11,
+      color: 0xffffff, vertexColors: true, roughness: 0.82,
+      emissive: facadePaint(mats.sunlitLook), emissiveIntensity: 0.11,
     }),
     frame: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.5,
@@ -537,7 +537,7 @@ export function buildVilla(opts?: {
     // All opaque roof pitches already carry a common metre-based UV projection.
     roofShared: mats.roof,
     wallMap: mats.wall.map ?? null,
-    wallColor: new THREE.Color(VILLA_COLORS.wallCream),
+    wallColor: new THREE.Color(facadePaint(mats.sunlitLook)),
     wallMat: mats.wall,
     trimMat: mats.trim,
     frameMat: mats.windowTrim,
@@ -563,7 +563,8 @@ export function buildVilla(opts?: {
     }
   });
 
-  const syncWalls = batchWalls(root, groups);
+  const dessertGlow={value:0};
+  const syncWalls = batchWalls(root, groups, dessertGlow);
   const syncMounts = createMountSync(root, groups);
   const syncVisibility = () => { syncWalls(); syncMounts(); };
   const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
@@ -574,12 +575,15 @@ export function buildVilla(opts?: {
   const coastalWaterMaterial = coastalWater instanceof THREE.Mesh &&
     coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
   const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
+  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase)=>void) | undefined;
   const setPhase = (phase: DayPhase) => {
     if(coastalNightAccents)coastalNightAccents.visible=phase!=="day";
+    setRidgePhase?.(phase);
     // Baked foam and pool glints share one daylight batch; dim it with the
     // sky rather than leaving a luminous blue ocean at night.
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
     applyPhaseToMaterials(mats, phase);
+    dessertGlow.value=phase==="night"?.27:phase==="dusk"?.115:0;
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };

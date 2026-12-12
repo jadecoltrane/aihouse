@@ -1,0 +1,68 @@
+import * as T from "three";
+import type {DayPhase} from "../houseConfig";
+import type {PaintBatch} from "./malibu";
+
+/** A per-vertex mask keeps distant hills readable without brightening the
+ * villa, ocean, paths, or nearer foliage. The batched terrain gets no new draw. */
+export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>){
+  const strength={value:0};
+  const lilac={value:new T.Color(0x56688e)};
+  land.material.customProgramCacheKey=()=>"malibu-ridge-haze-v1";
+  land.material.onBeforeCompile=shader=>{
+    shader.uniforms.bayHazeStrength=strength;
+    shader.uniforms.bayHazeColor=lilac;
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>","#include <common>\nattribute float bayRidge; varying float vBayRidge;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvBayRidge=bayRidge;");
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>","#include <common>\nvarying float vBayRidge; uniform float bayHazeStrength; uniform vec3 bayHazeColor;")
+      .replace("#include <opaque_fragment>",
+        `if(vBayRidge > 0.001 && bayHazeStrength > 0.0){
+          float relief=0.86;
+          #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+            relief += vColor.g * 0.27;
+          #endif
+          // Lift shadows instead of flattening the ridge to a solid silhouette.
+          outgoingLight = mix(outgoingLight,bayHazeColor * relief + outgoingLight * 0.33,bayHazeStrength*vBayRidge);
+        }
+        #include <opaque_fragment>`);
+  };
+  return (phase:DayPhase)=>{strength.value=phase==="day"?0:phase==="dusk"?.28:.57;};
+}
+
+// Sparse coastal village lights share the already-existing night-only batch.
+export const MALIBU_FAR_LIGHTS=[
+  [-43,-8],[-35,-22],[-33,-26],[-29,-50],[26.6,-42.2],[29.35,-41.3],
+  [32.1,-40.5],[35.2,-40.5],[48,-15],[48.8,-12],[50.8,0],[51.5,20],
+] as const;
+export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>number){
+  for(const [i,[x,z]] of MALIBU_FAR_LIGHTS.entries()){
+    const y=height(x,z);
+    if(!Number.isFinite(y)||y<-.025)continue;
+    const r=.177+(i%3)*.035;
+    night.geo(new T.OctahedronGeometry(1).scale(r,.53*r,.75*r).translate(x,y+.110,z),
+      [0xffd7a2,0xf7bd8c,0xffe0b7][i%3]!);
+  }
+}
+
+/** Distant tiny amber points survive haze; pool and nearby lights retain
+ * their normal fog contribution. No additional blend, shadow or light pass. */
+export function installFarLightsFog(material:T.MeshBasicMaterial){
+  material.customProgramCacheKey=()=>"malibu-far-lamp-fog-v1";
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>","#include <common>\nattribute float bayRidge; varying float vBayLamp;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvBayLamp=bayRidge;");
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>","#include <common>\nvarying float vBayLamp;")
+      .replace("#include <fog_fragment>",`
+      #ifdef USE_FOG
+        #ifdef FOG_EXP2
+          float fogFactor=1.0-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+        #else
+          float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
+        #endif
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor*(1.0-vBayLamp*0.68));
+      #endif`);
+  };
+}

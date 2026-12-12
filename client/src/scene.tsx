@@ -168,7 +168,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     const applyHorizon = (phase: DayPhase,view: FloorView) => {
       const look=phaseLook(phase), wide=view==="coast";
-      horizonFog.color.set(look.bg);
+      // Match the far fog to the horizon instead of drawing a dark cutoff.
+      horizonFog.color.set(wide && phase==="night" ? "#564967" : look.bg);
       horizonFog.near=wide ? look.fogNear+19 : look.fogNear;
       horizonFog.far=wide ? look.fogFar+35 : look.fogFar;
       camera.far=wide ? 142 : CAMERA_CONFIG.far;

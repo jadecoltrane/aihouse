@@ -6,7 +6,7 @@ import type { GroupMap } from "./shell";
  * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset；
  * 遮挡索引仅在可见性确实变化时重排。透明墙仍由原 Group 正常控制。
  */
-export function batchWalls(root: THREE.Group, groups: GroupMap): () => void {
+export function batchWalls(root: THREE.Group, groups: GroupMap, dessertGlow?:{value:number}): () => void {
   type Part = {
     mesh: THREE.Mesh;
     wall: THREE.Group;
@@ -20,7 +20,7 @@ export function batchWalls(root: THREE.Group, groups: GroupMap): () => void {
   const transforms = new Float32Array(walls.length * 2);
   for (let i = 0; i < walls.length; i++) transforms[i * 2] = 1;
   const uniform = { value: transforms };
-  const install = (material: THREE.Material) => {
+  const install = (material: THREE.Material, localIcing = false) => {
     material.onBeforeCompile = shader => {
       shader.uniforms.villaWallTransform = uniform;
       shader.vertexShader = `attribute float villaWallSlot;
@@ -35,8 +35,17 @@ uniform vec2 villaWallTransform[${walls.length}];
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           vec2 wallShift = villaWallTransform[int(villaWallSlot)];
           transformed.y = transformed.y * wallShift.x + wallShift.y;`);
+      if(localIcing&&dessertGlow){
+        shader.uniforms.dessertGlow=dessertGlow;
+        shader.vertexShader="varying float vDessertIcing;\n"+shader.vertexShader;
+        shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`#include <uv_vertex>
+          vDessertIcing = uv.x < -98.0 ? 0.44 + 0.56 * sin(3.14159265 * clamp(uv.y, 0.0, 1.0)) : 0.0;`);
+        shader.fragmentShader="varying float vDessertIcing;\nuniform float dessertGlow;\n"+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+          totalEmissiveRadiance += vec3(0.95, 0.15, 0.29) * (dessertGlow * vDessertIcing);`);
+      }
     };
-    material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}`;
+    material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}${localIcing?"-icing":""}`;
     return material;
   };
   const buckets = new Map<string, Part[]>();
@@ -78,7 +87,16 @@ uniform vec2 villaWallTransform[${walls.length}];
     for (const p of parts) p.geometry.dispose();
     if (!geometry) continue;
     const baseMaterial = first.mesh.material as THREE.Material;
-    const drawMaterial = install(baseMaterial.clone());
+    // Only the one already batched, opaque wall material containing the
+    // icing needs this tiny shader extension; all other wall programs stay.
+    const uv=geometry.getAttribute("uv");
+    let localIcing=false;
+    if(dessertGlow&&uv&&baseMaterial instanceof THREE.MeshStandardMaterial){
+      for(let i=0;i<uv.count;i++){
+        if(uv.getX(i)<-98){localIcing=true;break;}
+      }
+    }
+    const drawMaterial = install(baseMaterial.clone(),localIcing);
     const batch = new THREE.Mesh(geometry, drawMaterial);
     batch.name = "wall_batch";
     batch.castShadow = first.mesh.castShadow;

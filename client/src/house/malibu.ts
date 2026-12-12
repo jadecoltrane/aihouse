@@ -5,6 +5,7 @@ import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addMalibuPeninsula } from "./malibuPeninsula";
+import { addFarShoreLights, installFarLightsFog, installRidgeHaze } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addMalibuFlankHomes } from "./malibuSceneryFlankHomes";
@@ -45,11 +46,19 @@ export class PaintBatch {
     const center=A.lerp(B,.5);
     this.geo(new T.CylinderGeometry(rb,ra,length,n,1,open).applyQuaternion(q).translate(center.x,center.y,center.z),c);
   }
-  mesh(name:string,lit:boolean){
+  mesh(name:string,lit:boolean,ridgeVertices?:readonly [number,number],farMainland?:readonly [number,number]){
     const g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
     g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
     g.computeVertexNormals();
+    if(ridgeVertices){
+      const membership=new Float32Array(this.p.length/3);
+      membership.fill(1,ridgeVertices[0],ridgeVertices[1]);
+      if(farMainland)for(let i=farMainland[0];i<farMainland[1];i++){
+        membership[i]=smooth((-this.p[i*3+2]!-37)/39)*.66;
+      }
+      g.setAttribute("bayRidge",new T.BufferAttribute(membership,1));
+    }
     const indexed=mergeVertices(g,.00002);g.dispose();
     const mat=lit?new T.MeshLambertMaterial({vertexColors:true}):new T.MeshBasicMaterial({vertexColors:true});
     mat.userData.noShadow=true;
@@ -65,12 +74,13 @@ export function malibuShore(a:number){
   return 21.1+3.9*cos(a-.21)+2.3*cos(2*a+.55)+1.18*sin(3*a+.25)+.64*cos(5*a);
 }
 const HILLS=[
-  [52,-15,15,11,7.2],[56,1,16,16,9.5],[54,17,16,14,7.7],[49,29,15,11,6.2],
-  [31,45,12,13,4.0],[57,-36,18,11,4.9]
+  // Far shore rises gently, with open water visible before every foot.
+  [62,-18,18,15,3.80],[67,1,19,19,4.60],[65,22,17,17,3.55],[61,39,16,15,2.65],
+  [48,53,17,17,2.12],[67,-45,18,15,2.50],
 ] as const;
 const hill=(x:number,z:number)=>{
   let y=-.20;
-  for(const [cx,cz,rx,rz,h] of HILLS){const r=((x-cx)/rx)**2+((z-cz)/rz)**2;if(r<1)y+=h*(1-r)**1.7;}
+  for(const [cx,cz,rx,rz,h] of HILLS){const r=((x-cx)/rx)**2+((z-cz)/rz)**2;if(r<1)y+=h*(1-r)**1.93;}
   return y;
 };
 
@@ -114,11 +124,13 @@ export function buildMalibuNeighborhood():T.Group {
     water.quad([x-w,y,z],[x-w*.5,y,z+d],[x+w,y,z+d*.55],[x+w*.45,y,z],i%3?0x62c6e4:0x83d4e8);
   }
 
+  const ridgeStart=earth.p.length;
   // Hills form an irregular low green backdrop behind the turquoise bay.
   // Source contours overlap under the ocean plane, so no hard island seams.
-  const sx=23,sz=25,step=2.25;
-  const hp=(i:number,j:number):P=>{const x=25+i*step,z=-52+j*step*1.92;return [x,hill(x,z),z];};
-  const hc=(p:P)=>new T.Color(0x89c67c).lerp(new T.Color(0x9dc987),.28+.32*sin(p[0]*.18+p[2]*.17)).lerp(new T.Color(0x9dc5a7),.35*smooth((p[0]-44)/28));
+  const sx=26,sz=33;
+  const hp=(i:number,j:number):P=>{const x=29+i*2.72,z=-70+j*4.44;return [x,hill(x,z),z];};
+  const hc=(p:P)=>new T.Color(0x8fc48a).lerp(new T.Color(0xa0c994),.27+.17*sin(p[0]*.15+p[2]*.14))
+    .lerp(new T.Color(0x99c4ab),.37*smooth((p[0]-47)/31));
   for(let i=0;i<sx-1;i++)for(let j=0;j<sz-1;j++){
     const a=hp(i,j),b=hp(i,j+1),c=hp(i+1,j+1),d=hp(i+1,j);
     if(Math.max(a[1],b[1],c[1],d[1])<waterY+.005)continue;
@@ -129,18 +141,18 @@ export function buildMalibuNeighborhood():T.Group {
   // pool sides. Break up the open-water horizon, without walling the villa
   // in with an identical circular tree line.
   const headlands=[
-    [-38,-22,14,11,5.1,.36],[-43,-9,11,9,3.9,-.20],[-37,-34,12,9,3.2,.49],
-    [-15,-45,16,10,5.8,.24],[19,-46,14,12,4.4,.40],
+    [-45,-26,17,13,2.38,.32],[-51,-12,15,11,1.80,-.24],[-46,-39,16,12,1.58,.41],
+    [-36,-55,17,12,2.38,.21],[34,-55,20,17.5,2.56,.23],
   ] as const;
   for(const [cx,cz,rx,rz,height,turn] of headlands){
-    const seg=19,rings=[0,.48,.77,1];
+    const seg=20,rings=[0,.37,.65,.84,1];
     const c=T.MathUtils.degToRad(turn*110);
     const P=(q:number,i:number):P=>{
-      const a=tau*(i%seg)/seg,r=q*(1+.065*sin(a*3+turn)+.042*cos(a*5));
+      const a=tau*(i%seg)/seg,r=q*(1+.035*sin(a*3+turn)+.022*cos(a*5));
       const x=rx*r*cos(a),z=rz*r*sin(a);
-      return [cx+x*cos(c)-z*sin(c),-.21+height*Math.max(0,1-r*r)**1.7,cz+z*cos(c)+x*sin(c)];
+      return [cx+x*cos(c)-z*sin(c),-.21+height*Math.max(0,1-r*r)**1.95,cz+z*cos(c)+x*sin(c)];
     };
-    const shade=(r:number,i:number)=>new T.Color(0x73b777).lerp(new T.Color(0xa0c990),clamp(.31+.26*sin(i/seg*tau*3+turn)+r*.21,0,1));
+    const shade=(r:number,i:number)=>new T.Color(0x83bc85).lerp(new T.Color(0xa0c797),clamp(.29+.15*sin(i/seg*tau*3+turn)+r*.23,0,1));
     for(let j=1;j<rings.length;j++)for(let i=0;i<seg;i++){
       const r=rings[j-1]!,s=rings[j]!;
       const A=P(r,i),B=P(r,i+1),C=P(s,i+1),D=P(s,i);
@@ -354,15 +366,25 @@ export function buildMalibuNeighborhood():T.Group {
   }
   const PALMS=[
     [6.50,-6.4,3.32,1],[8.97,-6.62,4.21,1.9],[8.05,-9.94,3.17,3.2],
-    [1.2,-10.12,3.45,0],[-3.42,-10.55,3.87,4.1],[-6.76,-10.18,3.02,1.7],
+    [10.03,-10.15,3.45,0],[-7.83,-7.76,3.87,4.1],[-6.76,-10.18,3.02,1.7],
     [-10.11,-6.50,3.53,2.2],[-11.8,-3.47,4.06,2.4],[15.97,-1.2,3.79,.2],
     [14.75,7.14,3.45,1.80],[16.16,9.60,3.98,2.6],
-    [4.4,14.99,3.23,2.3],[7.10,15.9,4.08,1.2],[-2.36,15.72,3.51,3.2],
+    [4.4,14.99,3.23,2.3],[7.10,15.9,4.08,1.2],[-10.92,8.78,3.51,3.2],
     [-10.21,-10.89,2.51,.4],[-9.5,10.92,2.42,6.01],
     [7.8,19.62,2.70,5.2],[20.32,7.92,3.20,.9],[19.01,9.59,2.71,.6],
     [21.12,-2.14,3.04,3.1],[20.56,-4.6,2.42,2.8],
   ] as const;
-  PALMS.forEach(([a,b,h,c],i)=>palm(a,b,h,c,i<14));
+  // Midline crowns formerly covered the low cutaway view from north and
+  // southwest. The same palms now frame the scene from the flanks.
+  PALMS.forEach(([a,b,h,c],i)=>palm(a,b,h,c,i<14&&i!==3&&i!==4&&i!==13));
+  for(const [x,z] of [[.83,-10.20],[-2.38,15.72]] as const){
+    for(let i=0;i<4;i++){
+      const u=(i-1.5)*.18,v=Math.sin(i*2.5)*.13;
+      earth.geo(new T.OctahedronGeometry(1).scale(.21,.095,.15).translate(x+u,.065,z+v),0x62a45d);
+      earth.geo(new T.OctahedronGeometry(1).scale(.125,.075,.09).rotateY(i)
+        .translate(x+u,.147,z+v),[0xf58cb6,0xffacc9,0xf17dab,0xffd4d8][i]!);
+    }
+  }
 
   function bougainvillea(x:number,z:number,size:number,a:number){
     const leaves=[0x35935b,0x51a95a,0x63ac65], petals=[0xf34596,0xff67b3,0xfe80bd,0xf6499a,0xffa2cc];
@@ -386,13 +408,6 @@ export function buildMalibuNeighborhood():T.Group {
     [14.70,6.41,.94,2.5],[14.69,5.42,.76,3.15],[14.75,1.18,1.01,1],
     [15.78,8.69,1.07,0],[-3.5,11.9,.81,3.6],[2.79,12.36,1.12,3],
   ] as const)bougainvillea(a,b,h,c);
-  // Distant flowers and scrub form broken bands across the hills without any shader loops.
-  for(let i=0;i<53;i++){
-    const k=(i*23)%77,x=42+(k%11)*1.88,z=((i*13)%67)-34;
-    const y=hill(x,z);if(y<.47)continue;
-    earth.geo(new T.OctahedronGeometry(1).scale(.58+(i%5)*.13,.28+(i%4)*.12,.43+(i%6)*.12)
-      .rotateY(i).translate(x,y+.19,z),[0x5aa867,0x7fb775,0xc3869f,0x6caa64,0x9dbe80][i%5]!);
-  }
   // A single optional night-only opaque batch: decorative glow, not lights,
   // shadows, transparent billboards or a second water renderer.
   const glowHalo=(u:number,a:number)=>{
@@ -452,15 +467,24 @@ export function buildMalibuNeighborhood():T.Group {
   addVillagePier(earth,water,night,malibuShore);
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
+  const mainlandStart=earth.p.length;
   addMalibuPeninsula(earth,night);
+  const mainlandEnd=earth.p.length;
+  const lightsStart=night.p.length;
+  addFarShoreLights(night,ridgeHeight);
+  const lightsEnd=night.p.length;
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade);
   addMalibuFlankHomes(earth,night,islandGrade);
-  const nightMesh=night.mesh("malibu_night_accents",false);
+  const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
+  if(nightMesh.material instanceof T.MeshBasicMaterial)installFarLightsFog(nightMesh.material);
   nightMesh.visible=false;
-  g.add(earth.mesh("malibu_coastal_static_batch",true),water.mesh("malibu_sea_and_pool_batch",false),nightMesh);
+  const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3],[mainlandStart/3,mainlandEnd/3]);
+  if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");
+  g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
+  g.add(land,water.mesh("malibu_sea_and_pool_batch",false),nightMesh);
   return g;
 }

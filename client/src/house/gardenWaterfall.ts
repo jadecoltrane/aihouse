@@ -6,7 +6,11 @@ const POOL_Y = .20;
 const STOPS = 8;
 const TAU = Math.PI * 2;
 
+// Match the villa renderer's logarithmic depth. Linear window depth made
+// the transparent sheets fail their depth test against the stone and lawn.
 const vertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   attribute vec2 waterKind;
   attribute vec2 waterDirection;
   uniform float waterTime;
@@ -23,10 +27,12 @@ const vertex = /* glsl */ `
       p.xz+=waterDirection*.012*span*sway;
     }
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+    #include <logdepthbuf_vertex>
   }
 `;
 
 const fragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform float waterTime;
   uniform vec3 paleAqua;
   uniform vec3 softFoam;
@@ -61,6 +67,7 @@ const fragment = /* glsl */ `
       opacity=.38*crest+.64*foam;
     }
     if(opacity<.008)discard;
+    #include <logdepthbuf_fragment>
     gl_FragColor=vec4(color,opacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

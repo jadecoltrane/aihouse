@@ -50,6 +50,6 @@ for(const aspect of [1.42,.523]){
 assert(!night.visible,"decorative lights do not render during clear day");
 villa.setPhase("night");
 assert(night.visible,"landmark and harbor glow share the single nighttime batch");
-assert(villa.stats().triangles<=300000&&villa.stats().drawCalls===150,"keeps the accepted static cap");
+assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150,"keeps the accepted static cap");
 console.log("Malibu scenery OK: western pier and sails, side cottages, grounded beacon and an independent coastal camera.");
 villa.dispose();

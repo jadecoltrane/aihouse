@@ -1,3 +1,4 @@
+import { addRoomPendant } from "./roomPendants";
 import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { buildSalonAccents } from "./salonAccents";
@@ -555,27 +556,6 @@ function addDeskLamp(parent: THREE.Group, m: Materials, x: number, ySurface: num
   parent.add(shade);
 }
 
-/** 复古黄铜玻璃暖光吊灯（参考 IMG_0316.JPG 2F/3F 垂挂吊灯）。 */
-function addPendantLantern(
-  parent: THREE.Group, m: Materials,
-  x: number, yCeiling: number, z: number, dropLen = 0.42,
-) {
-  const rod = cyl(0.01, 0.01, dropLen, m.gold, x, yCeiling - dropLen / 2, z, 6);
-  rod.castShadow = false;
-  parent.add(rod);
-  const lanternY = yCeiling - dropLen - 0.08;
-  const cap = cyl(0.025, 0.075, 0.045, m.gold, x, lanternY + 0.095, z, 8);
-  cap.castShadow = false;
-  parent.add(cap);
-  const bulb = cyl(0.062, 0.052, 0.15, m.lampWarm, x, lanternY, z, 8);
-  bulb.castShadow = false;
-  parent.add(bulb);
-  const bot = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 4), m.gold);
-  bot.position.set(x, lanternY - 0.09, z);
-  bot.castShadow = false;
-  parent.add(bot);
-}
-
 /** 打开的微缩笔记本电脑（桌面高 ySurface，机身厚 0.028 零共面）。 */
 function addLaptop(
   parent: THREE.Group, fm: FurnMats,
@@ -863,7 +843,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const slabPendants = wallLinked(g, "slab_2f");
     slabPendants.name = "slab_2f_pendants";
     const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
-    addPendantLantern(slabPendants, m, -1.8, ceilingY, -1.05, 0.36);
+    addRoomPendant(slabPendants, m, "macaron-kitchen", -1.8, ceilingY, -1.05, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     const setting=LIVING_SALON;
@@ -965,7 +945,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     };
     g.add(buildLivingHearth({cream:m.trim,trim:m.windowTrim,creamShadow:fm.creamWood,
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
-      inner:hearthFinish(0x483436),gilt:m.gold}));
+      inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold}));
 
     // 5. 玄关小圆地毯＋南墙东侧窄边柜（留出主门 x 0.025~1.075 完整进门缓冲）
     if(designedRug)addRug(g,designedRug,.55,2.28,.65,.47,false,.003,"entry");
@@ -979,7 +959,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addDeskLamp(g,m,entry.x-.245,entry.h,entry.z);
     addPottedPlant(g,fm,m,entry.x+.265,entry.h,entry.z,.72,"olive");
     if(suite)addEntryKeyDish(g,suite,entry.x+.04,entry.h,entry.z+.02);
-    addPendantLantern(slabPendants,m,setting.coffee.x,ceilingY,setting.coffee.z,.38);
+    addRoomPendant(slabPendants,m,"rose-crystal",setting.coffee.x,ceilingY,setting.coffee.z,.38);
 
     // Keep furniture models, plates, chairs and fitting geometry in one
     // rigid translation from the approved dining fixture.
@@ -1057,7 +1037,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     g.add(...roomAccents.objects);
     extraMaterials.push(...roomAccents.materials);
     const diningCenter=FIRST_FLOOR_PLAN.dining;
-    addPendantLantern(slabPendants,m,diningCenter.x,ceilingY,diningCenter.z,.36);
+    addRoomPendant(slabPendants,m,"macaron-dining",diningCenter.x,ceilingY,diningCenter.z,.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
     if(!suite)addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true); // expose the flagstones
@@ -1213,7 +1193,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // The west studio has no 3F slab. Extend the rod into the roof lining;
     // keep the lantern itself near its former height.
     const studioMountY = westLowRoofY(suite?-1.132:-1.1) - 0.10 - FLOOR_Y.f2;
-    addPendantLantern(studioPendant, m, suite?-1.77:-1.65, studioMountY, suite?-1.132:-1.1, studioMountY - 2.05);
+    addRoomPendant(studioPendant, m, "pleated-linen", suite?-1.77:-1.65, studioMountY, suite?-1.132:-1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
     if(suite)g.add(quietBookcase(suite,"study_low_cream_storage",2.37,-2.61,0,false));
@@ -1251,7 +1231,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addWallFrame(bedroomFrame, fm, 1.424, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, art?.[1]??fm.blush);
     const bedroomPendant = wallLinked(g, "slab_3f");
     bedroomPendant.name = "slab_3f_pendant";
-    addPendantLantern(bedroomPendant, m, 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
+    addRoomPendant(bedroomPendant, m, "petalled-blossom", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
     // The upright now faces west from the former low-cabinet bay; no new interaction slot.
     if(suite){
@@ -1348,8 +1328,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 纵向脊梁
     roofLinked.add(box(0.09, 0.09, 4.6, fm.oakDark, 1.875, 2.28, 0, false));
     // IMG_0316.JPG 3F 标志性屋脊双暖光吊灯（沿屋脊 x=1.875 悬垂）
-    addPendantLantern(roofLinked, m, 1.875, 2.24, -0.75, 0.52);
-    addPendantLantern(roofLinked, m, 1.875, 2.24, 1.15, 0.52);
+    addRoomPendant(roofLinked, m, "crescent", 1.875, 2.24, -0.75, 0.52);
+    addRoomPendant(roofLinked, m, "star", 1.875, 2.24, 1.15, 0.52);
   }
 
   return { groups: G, extraMaterials, extraTextures };

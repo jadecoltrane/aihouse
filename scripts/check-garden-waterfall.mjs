@@ -17,6 +17,8 @@ assert.equal(mesh.castShadow,false);
 assert.equal(mesh.receiveShadow,false);
 assert.equal(mesh.material.forceSinglePass,true);
 assert.equal(mesh.material.depthWrite,false);
+for(const part of ["logdepthbuf_pars_vertex","logdepthbuf_vertex"])assert(mesh.material.vertexShader.includes("#include <"+part+">"));
+for(const part of ["logdepthbuf_pars_fragment","logdepthbuf_fragment"])assert(mesh.material.fragmentShader.includes("#include <"+part+">"));
 const {position,waterKind}=mesh.geometry.attributes;
 let max=.0,upper=0,foam=0;
 for(let i=0;i<position.count;i++){

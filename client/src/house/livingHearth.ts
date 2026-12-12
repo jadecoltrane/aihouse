@@ -7,7 +7,7 @@ export const HEARTH_FLAME_NAME="living_hearth_flame";
 
 type Finishes={
   cream:T.Material; trim:T.Material; creamShadow:T.Material; clay:T.Material;
-  wood:T.Material; soot:T.Material; inner:T.Material; gilt:T.Material;
+  wood:T.Material; soot:T.Material; inner:T.Material; lining:T.Material; mortar:T.Material; gilt:T.Material;
 };
 const block=(m:T.Material,w:number,h:number,d:number,x:number,y:number,z:number,name="")=>{
   const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.name=name;o.receiveShadow=true;return o;
@@ -37,13 +37,17 @@ function makeFlame(){
     transparent:true,depthTest:true,depthWrite:false,toneMapped:true,forceSinglePass:true,
     uniforms:{uHearthTime:{value:.42}},
     vertexShader:`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
       varying vec2 vFire;
       void main(){
         vFire=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <logdepthbuf_vertex>
       }
     `,
     fragmentShader:`
+      #include <logdepthbuf_pars_fragment>
       varying vec2 vFire;
       uniform float uHearthTime;
       float tongue(vec2 p,float base,float h,float width,float phase,float amp){
@@ -63,6 +67,7 @@ function makeFlame(){
         float c=tongue(p,.42,.47,.245,4.1,-.18);
         float mask=max(a,max(b,.92*c));
         if(mask<.013) discard;
+        #include <logdepthbuf_fragment>
         float core=clamp(tongue(vec2(p.x,p.y*.98),-.12,.41,.32,1.22,.18)*1.15,0.,1.);
         float base=(1.-smoothstep(.18,.72,p.y))*.76;
         vec3 outer=mix(vec3(.53,.052,.012),vec3(.93,.216,.030),base+.16);
@@ -103,10 +108,14 @@ export function buildLivingHearth(m:Finishes){
   // Project no farther than the existing ember. Backing remains at the shared
   // chimney breast and the attached depth is visible in both full and cutaway views.
   g.add(block(m.creamShadow,.864,.035,.169,0,.0175,.164,"hearth_floor_stone"));
-  const cavity=solid(m.soot,arch(.283,.277,.042),.078,.012,"hearth_recess_back");
+  const cavity=solid(m.lining,arch(.283,.277,.042),.078,.012,"hearth_recess_back");
   g.add(cavity);
+  // Pale, warm stonework reads behind the flame, without eliminating depth.
+  for(const [y,w,x] of [[.118,.425,-.019],[.200,.454,-.008],[.285,.462,.002],[.362,.404,.006]] as const){
+    g.add(block(m.mortar,w,.005,.004,x,y,.094,"hearth_stone_joint"));
+  }
   for(const s of [-1,1]){
-    g.add(block(m.inner,.029,.291,.105,s*.265,.181,.134,"hearth_lined_jamb"));
+    g.add(block(m.lining,.029,.291,.105,s*.265,.181,.134,"hearth_lined_jamb"));
     g.add(block(m.trim,.132,.667,.116,s*.336,.386,.143,"mantel_pier"));
     g.add(block(m.cream,.085,.566,.022,s*.337,.400,.212,"mantel_flute_face"));
     for(const fl of [-.026,0,.026]){
@@ -142,7 +151,7 @@ export function buildLivingHearth(m:Finishes){
   g.add(block(m.inner,.005,.029,.002,0,.915,.171));
   const minute=block(m.inner,.004,.021,.002,.007,.901,.171);minute.rotation.z=.92;g.add(minute);
 
-  g.add(block(m.inner,.411,.032,.111,0,.049,.142,"hearth_recess_floor"));
+  g.add(block(m.lining,.411,.032,.111,0,.049,.142,"hearth_recess_floor"));
   g.add(log(m,.304,-.155,-.043,.161),log(m,.265,.19,.091,.188));
   g.add(makeFlame());
   return g;

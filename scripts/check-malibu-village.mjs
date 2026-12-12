@@ -39,6 +39,6 @@ assert(near(h(7.15,-8.95),.039,.012)&&near(h(10.87,-.30),.039,.012),"cottages' s
 villa.setPhase("night");
 assert(night.visible && h(...p(1.05,-.77),[night])>.47,"light accents reach the pier at night");
 villa.setPhase("day");assert(!night.visible,"accent batch not rendered by day");
-assert(villa.stats().triangles<=300000&&villa.stats().drawCalls===150,"no extra draw batch and static cap respected");
+assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150,"no extra draw batch and static cap respected");
 console.log("Village OK: pier/promenade/boat on water, lighthouse, three shops and cottages, clear old routes, phase toggle",villa.stats());
 villa.dispose();

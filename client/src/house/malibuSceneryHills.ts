@@ -3,21 +3,19 @@ import type { PaintBatch } from "./malibu";
 type P=[number,number,number];
 const TAU=Math.PI*2;
 const CREAM=0xfff0dd, ROSE=0xef7b9e, CORAL=0xef6495, DARK=0x58847e, STONE=0xe4c3a7;
-export const MALIBU_LIGHTHOUSE={x:27.45,z:-40.05,height:3.68} as const;
+export const MALIBU_LIGHTHOUSE={x:27.8,z:-43.8,height:3.68} as const;
 const BELTS=[
-  // West/island faces: gaps between the groves leave the hill contours legible.
-  [-36.4,-20.8,4.0,2.0,5,.10],[-42.2,-11.2,3.7,2.5,4,.57],
-  [-37.5,-33.8,4.2,2.1,4,1.12],[-15.1,-44.7,4.2,2.5,5,1.60],
-  // Cove headland: deliberately leave the lighthouse shoulder open.
-  [17.6,-43.4,3.8,2.5,6,.42],[24.3,-47.6,3.3,2.9,5,2.3],
-  // The mainland ridges are not a second identical ring of trees.
-  [51.3,-13.3,3.8,2.3,4,.47],[54.7,16.0,4.8,2.8,4,2.16],
+  // Broken bands follow the lower shoulders; no isolated trees on the crowns.
+  [-36.1,-24.4,3.1,1.75,4,.10],[-44.7,-7.4,2.5,1.6,3,.57],
+  [-38.9,-38.4,3.1,1.85,3,1.12],[-28.5,-51.1,3.1,1.75,4,1.60],
+  [26.3,-50.2,3.2,1.65,4,.42],[40.3,-48.8,2.6,1.65,3,2.3],
+  [53.1,-15.3,3.25,2.0,4,.47],[56.1,21.6,2.8,1.8,3,2.16],
 ] as const;
-const greens=[0x5fae79,0x65b67f,0x73bf88,0x54a97b,0x84bf7a] as const;
+const greens=[0x70ab84,0x74af87,0x80b88b,0x69ab86,0x8cb982] as const;
 
 export function addMalibuSceneryHills(earth:PaintBatch,night:PaintBatch,height:(x:number,z:number)=>number):void {
   const tree=(x:number,z:number,y:number,h:number,i:number,phase:number)=>{
-    const dx=Math.sin(phase)*h*.09,dz=Math.cos(phase)*h*.065,w=h*(.34+.058*(i%3));
+    const dx=Math.sin(phase)*h*.09,dz=Math.cos(phase)*h*.065,w=h*(.60+.069*(i%3));
     const turn=phase*.65+i*1.12;
     const A:P=[x+dx,y+h,z+dz];
     const ring=(j:number,l:number,r:number,shift:number):P=>{
@@ -48,19 +46,19 @@ export function addMalibuSceneryHills(earth:PaintBatch,night:PaintBatch,height:(
       const a=turn+i*2.39996,f=i===0?.12:.42+.48*((i*7%11)/10);
       const x=cx+Math.cos(a)*rx*f+(i%2)*.21,z=cz+Math.sin(a)*rz*f;
       const y=height(x,z);
-      if(!Number.isFinite(y)||y<.20)continue;
-      const h=1.08+.17*(i%3)+.28*(Math.sin(turn+i*.97)+1)+.17*(n===6?1:0);
+      if(!Number.isFinite(y)||y<.16||y>2.02)continue;
+      const h=.43+.09*(i%3)+.15*(Math.sin(turn+i*.97)+1);
       tree(x,z,y,h,i+Math.floor(turn*3),a);
     }
   }
 
   // Low clustered undergrowth on the visible shoulders joins the silhouettes
   // into groves. These four-face wedges are almost free at this distance.
-  for(const [cx,cz,a] of [[-37,-18, .6],[-40,-9,2.9],[-16,-42,1.0],[21,-42,2.2],[54,17,2.8]] as const){
+  for(const [cx,cz,a] of [[-35.5,-23.3,.6],[-44.5,-7.1,2.9],[-27.8,-50.8,1.0],[26.5,-50.8,2.2],[54.8,22.0,2.8]] as const){
     for(let i=0;i<6;i++){
       const q=a+i*2.39996,r=.50+i*.31,x=cx+Math.cos(q)*r,z=cz+Math.sin(q)*r;
-      const y=height(x,z);if(!Number.isFinite(y)||y<.32)continue;
-      const w=.30+i%3*.055,c=greens[(i+2)%greens.length]!,top:P=[x+.11,y+.55+(i%3)*.13,z-.15];
+      const y=height(x,z);if(!Number.isFinite(y)||y<.19||y>2.02)continue;
+      const w=.38+i%3*.049,c=greens[(i+2)%greens.length]!,top:P=[x+.11,y+.27+(i%3)*.065,z-.15];
       const ring=(j:number):P=>[x+w*Math.cos(q+j*TAU/4),y-.14,z+w*Math.sin(q+j*TAU/4)];
       for(let j=0;j<4;j++)earth.tri(ring(j),top,ring(j+1),c);
     }

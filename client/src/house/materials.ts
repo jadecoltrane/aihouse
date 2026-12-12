@@ -28,10 +28,11 @@ function canvasTexture(
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
 const SUNNY = { wall:0xfffcf8, roof:0xeb6b9e, tile:0xffa2c5, shade:0x72bf54, lawn:0x8bd75d } as const;
+export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
   return canvasTexture(256, (g, s) => {
-    g.fillStyle = hex(sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream);
+    g.fillStyle = hex(facadePaint(sunlitLook));
     g.fillRect(0, 0, s, s);
     g.fillStyle = "rgba(235,222,202,0.16)";
     for (let y = 0; y < 4; y++)
@@ -311,7 +312,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
       emissive: 0xffe4be, emissiveIntensity: 0.04,
     }),
     trim: new THREE.MeshStandardMaterial({
-      color: sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream, roughness: 0.72,
+      color: facadePaint(sunlitLook), roughness: 0.72,
       emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.1,
     }),
     windowTrim: new THREE.MeshStandardMaterial({
@@ -375,11 +376,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.glassDark.emissive.setHex(0xffd8a8);
   m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
   // 夜晚不要让整片墙和装饰边发亮；暖色主要来自局部灯光。
-  m.wall.emissive.setHex(VILLA_COLORS.wallCream);
+  m.wall.emissive.setHex(facadePaint(m.sunlitLook));
   m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.015;
   m.wallInner.emissive.setHex(0xffece1);
   m.wallInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.025 : 0.035;
-  m.trim.emissive.setHex(VILLA_COLORS.wallCream);
+  m.trim.emissive.setHex(facadePaint(m.sunlitLook));
   m.trim.emissiveIntensity = phase === "day" ? 0.012 : phase === "dusk" ? 0.025 : 0.018;
   m.windowTrim.emissive.setHex(0xfffdf8);
   m.windowTrim.emissiveIntensity = phase === "day" ? 0.014 : phase === "dusk" ? 0.027 : 0.02;
@@ -838,7 +839,7 @@ export function addDessertSignboard(
   }),mat.windowTrim,.102);
 
   const ringR=.337, ringTube=.096, ringDepth=.050, centerZ=.151;
-  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,9,44),mat.wood,centerZ);
+  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,8,44),mat.wood,centerZ);
   dough.scale.z=ringDepth/ringTube;
   // Vary both icing edges gently, with thicker icing toward the lower edge.
   const v:number[]=[],uv:number[]=[],ix:number[]=[];
@@ -852,7 +853,9 @@ export function addDessertSignboard(
       const b=lo+(hi-lo)*(j/across);
       const r=ringR+(ringTube+.004)*Math.cos(b);
       v.push(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.004);
-      uv.push(i/around,j/across);
+      // Reserved UV tag for the existing wall batch’s local strawberry
+      // luminance mask. This solid, textureless icing uses no UV sampler.
+      uv.push(-100+i/around,j/across);
       if(i<around&&j<across){
         const k=i*(across+1)+j,l=k+across+1;
         ix.push(k,l,l+1,k,l+1,k+1);
@@ -870,17 +873,31 @@ export function addDessertSignboard(
   // A few bold sugar strokes read as a mark rather than fine visual noise.
   const sprinkles=[
     [65,.90,.049,.24],[96,1.22,.043,-.32],[148,1.39,.037,.66],
-    [235,1.07,.046,.35],[284,.87,.038,-.43],
+    [197,1.37,.032,-.54],[235,1.07,.046,.35],[284,.87,.038,-.43],[327,1.57,.031,.56],
   ] as const;
   for(const [i,[deg,b,length,roll]] of sprinkles.entries()){
     const a=deg*Math.PI/180,r=ringR+(ringTube+.004)*Math.cos(b);
     const z=centerZ+(ringDepth+.005)*Math.sin(b)+.0095;
     const stick=layer("dessert_sugar_press",new THREE.BoxGeometry(length,.015,.008),
-      i===3?mat.shutterPink:mat.windowTrim,z);
+      i===3?mat.mintLeaf:i===4?mat.shutterPink:i===6?mat.stoneCap:mat.windowTrim,z);
     stick.position.set(Math.cos(a)*r,Math.sin(a)*r,z);
     stick.rotation.set(.10*Math.sin(a),.34*Math.cos(a),a+Math.PI/2+roll);
   }
 
+  // One tiny heart-shaped piece of sugar, physically nested into the icing
+  // at the right shoulder; the original cupcake emblem stays in the middle.
+  const sugarHeart=new THREE.Shape();
+  const heartPoints=[[-.027,.007],[-.022,.017],[-.011,.020],[0,.011],[.011,.020],
+    [.022,.017],[.027,.007],[.023,-.004],[0,-.025],[-.023,-.004]] as const;
+  sugarHeart.moveTo(...heartPoints[0]);
+  for(const [x,y] of heartPoints.slice(1))sugarHeart.lineTo(x,y);
+  sugarHeart.closePath();
+  const candy=layer("dessert_sugar_heart",new THREE.ExtrudeGeometry(sugarHeart,{
+    depth:.008,bevelEnabled:false,curveSegments:1,
+  }),mat.windowTrim);
+  const a=.306,b=1.46,r=ringR+(ringTube+.004)*Math.cos(b);
+  candy.position.set(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.005);
+  candy.rotation.z=-.24;
   // Keep the cupcake motif, now stamped into the quiet centre rather than
   // competing with the ring. The pastry's hole is surrounded by relief.
   const cup=new THREE.Shape();

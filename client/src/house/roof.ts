@@ -435,17 +435,19 @@ export function buildRoof(m: Materials): GroupMap {
     // 粉瓦南檐的实际瓦板外沿 z≈0.572（含斜板厚度与出檐）。
     // 花房墙位仍为 z=0.40；仅将长方形玻璃、细框、格栅收至外檐后的独立洞口，
     // 从屋顶俯看也不会让白框/玻璃跨在粉瓦上。
-    const x0 = o.x0, x1 = o.x1, z0 = o.z0 + 0.185, z1 = o.z1;
+    // 西、南框中心落在露台顶梁 x=-1.20 与正墙 z=2.90；外缘不再挑出墙面。
+    const frameW = 0.04, frameY = o.y + frameW / 2;
+    const x0 = LAYOUT.sunroom.cx - frameW / 2, x1 = o.x1, z0 = o.z0 + 0.185, z1 = 2.90 + frameW / 2;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const w = x1 - x0, d = z1 - z0, frameW = 0.04, frameY = 5.577;
+    const w = x1 - x0, d = z1 - z0;
     // 瓦下接水/封缝件跨过接缝，顶面压低到瓦底；短托坎立在洞口内侧，
     // 只从下方托住北框，不在瓦面上额外叠白色泛水条。
     g.add(box(w, 0.124, 0.077, m.wall, cx, 5.372, 0.5765, false));
-    g.add(box(w - 0.004, 0.161, frameW, m.wall, cx, 5.4765, z0 + frameW / 2, false));
+    g.add(box(w - 0.082, 0.154, frameW, m.wall, cx + 0.039, 5.473, z0 + frameW / 2, false));
     // 单面玻璃四边嵌进细框内半宽；格栅则止于细框内侧。
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - frameW, d - frameW), m.glass);
     glass.rotation.x = -Math.PI / 2;
-    glass.position.set(cx, 5.58, cz);
+    glass.position.set(cx, frameY + 0.007, cz);
     glass.renderOrder = 10;
     glass.userData.glassLayer = "outer";
     glass.castShadow = false;
@@ -453,7 +455,7 @@ export function buildRoof(m: Materials): GroupMap {
     g.add(glass);
     const xBar1 = x0 + w / 3, xBar2 = x1 - w / 3;
     for (const x of [xBar1, xBar2]) {
-      g.add(box(0.03, 0.03, d - 2 * frameW, m.trim, x, 5.598, cz, false));
+      g.add(box(0.03, 0.03, d - 2 * frameW, m.trim, x, frameY + 0.022, cz, false));
     }
     // 横条止于纵条侧面，避免十字交点重复绘制顶面。
     for (let i = 1; i <= 3; i++) {
@@ -462,7 +464,7 @@ export function buildRoof(m: Materials): GroupMap {
         [xBar1 + 0.015, xBar2 - 0.015],
         [xBar2 + 0.015, x1 - frameW],
       ] as const) {
-        g.add(box(right - left, 0.03, 0.03, m.trim, (left + right) / 2, 5.598, z0 + (d * i) / 4, false));
+        g.add(box(right - left, 0.03, 0.03, m.trim, (left + right) / 2, frameY + 0.022, z0 + (d * i) / 4, false));
       }
     }
     for (const z of [z0 + frameW / 2, z1 - frameW / 2]) {

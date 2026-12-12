@@ -636,8 +636,8 @@ export function buildShell(m: Materials): GroupMap {
   {
     const g = makeGroup(G, "wall_1f_n_e", f1, H);
     // v13：餐厅北窗拆除，改开茶室门 d_tea_dining（x +1.50~+2.50，双开玻璃门向茶室内开）
-    // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东北角竖向凹槽
-    nsWall(g, 0.3, 3.375, -2.9, H, m.wall, [
+    // The east wall owns the final corner strip so daily cutaway cannot open a slit.
+    nsWall(g, 0.3, 3.225, -2.9, H, m.wall, [
       ...winHoles("n1", f1),
       { c0: 1.5, c1: 2.5, y0: 0, y1: DOOR_H },
     ], m.wallInner, 1);
@@ -715,7 +715,7 @@ export function buildShell(m: Materials): GroupMap {
   {
     const g = makeGroup(G, "wall_1f_e", f1, H);
     // v19 P1-2：z 收至 ±2.825 紧顶南北外墙内皮，外转角完全齐平无凹槽、零共面重叠
-    ewWall(g, 3.6, -2.825, 2.825, H, m.wall, winHolesEW("e1", f1), m.wallInner, -1);
+    ewWall(g, 3.6, -2.975, 2.825, H, m.wall, winHolesEW("e1", f1), m.wallInner, -1);
     dressWallWindows(g, m, "e1", f1, "e", 0, 3.6);
     const dgE1 = makeCutDecor(g);
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
