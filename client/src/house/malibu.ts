@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { addFenceBorders } from "./formalGarden";
 import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
@@ -312,23 +313,30 @@ export function buildMalibuNeighborhood():T.Group {
     }
     for(const t of [-.30,.30])earth.tube(point(t,.23,.17),point(t,.509,.68),.024,.020,CREAM,5);
   }
-  function parasol(x:number,z:number,a:number){
-    earth.tube([x,deck,z],[x,1.70,z],.044,.035,CREAM,7);
-    earth.ball(x,1.71,z,.058,.067,.058,ROSE);
-    const n=12;
+  // Keep the footing and lower pole upright; only the hinged sun shade tips.
+  function parasol(x:number,z:number,a:number,tilt:number){
+    const pivot=1.26,c=cos(a),s=sin(a),ct=cos(tilt),st=sin(tilt);
+    const p=(r:number,y:number,u:number):P=>{
+      const along=r*cos(u),v=r*sin(u),d=y-pivot;
+      const tipped=along*ct+d*st;
+      return [x+tipped*c-v*s,pivot+d*ct-along*st,z+tipped*s+v*c];
+    };
+    earth.tube([x,deck,z],[x,pivot,z],.044,.035,CREAM,7);
+    earth.ball(x,pivot,z,.049,.052,.049,0xe5af83);
+    earth.tube([x,pivot,z],p(0,1.70,0),.032,.028,0xfffcf6,6);
+    earth.ball(...p(0,1.72,0),.048,.055,.048,0x7bcfc6);
+    const n=8;
     for(let i=0;i<n;i++){
-      const t=a+i/n*tau,b=a+(i+1)/n*tau;
-      const P=(r:number,y:number,u:number):P=>[x+r*cos(u),y,z+r*sin(u)];
-      const c=i%2?CREAM:PINK;
-      earth.tri([x,1.69,z],P(.38,1.61,b),P(.38,1.61,t),c);
-      earth.quad(P(.38,1.61,t),P(.38,1.61,b),P(.86,1.45,b),P(.86,1.45,t),c);
-      earth.quad(P(.86,1.45,b),P(.86,1.45,t),P(.86,1.36,t),P(.86,1.36,b),c);
-      earth.tri([x,1.682,z],P(.86,1.443,t),P(.86,1.443,b),c);
+      const t=i/n*tau,b=(i+1)/n*tau,shade=i%2?0xfffcf6:0x77d9cd;
+      earth.tri(p(0,1.69,0),p(.41,1.61,b),p(.41,1.61,t),shade);
+      earth.quad(p(.41,1.61,t),p(.41,1.61,b),p(.86,1.47,b),p(.86,1.47,t),shade);
+      earth.quad(p(.86,1.47,b),p(.86,1.47,t),p(.86,1.36,t),p(.86,1.36,b),shade);
+      earth.tri(p(0,1.683,0),p(.86,1.462,t),p(.86,1.462,b),shade);
     }
   }
   lounger(8.45,6.78,-.16);lounger(9.26,6.76,-.16);
   lounger(12.63,6.85,.24);lounger(13.43,6.72,.24);
-  parasol(8.84,7.12,.52);parasol(13.14,7.16,-.4);
+  parasol(8.84,7.12,.52,.16);parasol(13.14,7.16,-.4,-.14);
 
   function palm(x:number,z:number,h:number,azimuth:number,near:boolean){
     const P=(u:number):P=>[x+cos(azimuth)*h*.104*u**1.38,.015+h*u,z+sin(azimuth)*h*.104*u**1.38];
@@ -380,37 +388,7 @@ export function buildMalibuNeighborhood():T.Group {
   // Midline crowns formerly covered the low cutaway view from north and
   // southwest. The same palms now frame the scene from the flanks.
   PALMS.forEach(([a,b,h,c],i)=>palm(a,b,h,c,i<14&&i!==3&&i!==4&&i!==13));
-  for(const [x,z] of [[.83,-10.20],[-2.38,15.72]] as const){
-    for(let i=0;i<4;i++){
-      const u=(i-1.5)*.18,v=Math.sin(i*2.5)*.13;
-      earth.geo(new T.OctahedronGeometry(1).scale(.21,.095,.15).translate(x+u,.065,z+v),0x62a45d);
-      earth.geo(new T.OctahedronGeometry(1).scale(.125,.075,.09).rotateY(i)
-        .translate(x+u,.147,z+v),[0xf58cb6,0xffacc9,0xf17dab,0xffd4d8][i]!);
-    }
-  }
-
-  function bougainvillea(x:number,z:number,size:number,a:number){
-    const leaves=[0x35935b,0x51a95a,0x63ac65], petals=[0xf34596,0xff67b3,0xfe80bd,0xf6499a,0xffa2cc];
-    for(let i=0;i<5;i++){
-      const t=a+i*2.4,d=i===0?0:size*(.20+i*.053),r=size*(.32+(i%3)*.046),Y=.12+r*.68;
-      const x1=x+cos(t)*d,z1=z+sin(t)*d;
-      earth.ball(x1,Y,z1,r,.68*r,r*.87,leaves[i%3]!,0,t);
-      for(let j=0;j<(Math.hypot(x,z)>9?4:5);j++){
-        const u=t+j*2.5,w=r*(.33+j*.134),h=Y+r*(.42+(j%3)*.135);
-        earth.geo(new T.OctahedronGeometry(1).scale(r*.43,r*.29,r*.41).rotateY(u)
-          .translate(x1+cos(u)*w,h,z1+sin(u)*w),petals[(i+j)%petals.length]!);
-      }
-    }
-  }
-  for(const [a,b,h,c] of [
-    [-6.9,-6.52,1.06,1.2],[-7.65,-5.02,.79,4.6],[-6.92,-2.76,.69,.2],[-8.24,-9.09,1.45,1.2],
-    [-5.64,-8.26,1.50,6.2],[-3.81,-8.86,1.07,4.2],[-1.52,-8.93,1.18,1.4],
-    [1.96,-8.81,1.57,3.1],[3.91,-8.71,1.1,2.1],[7.94,-6.49,1.57,2.2],
-    [8.13,-5.21,1.09,4.7],[6.73,-4.24,1.16,3.3],[6.65,-1.91,.82,2.1],
-    [6.57,.24,.66,1.4],[6.45,5.31,.64,4.2],[7.01,7.41,.72,1.1],
-    [14.70,6.41,.94,2.5],[14.69,5.42,.76,3.15],[14.75,1.18,1.01,1],
-    [15.78,8.69,1.07,0],[-3.5,11.9,.81,3.6],[2.79,12.36,1.12,3],
-  ] as const)bougainvillea(a,b,h,c);
+  addFenceBorders(earth);
   // A single optional night-only opaque batch: decorative glow, not lights,
   // shadows, transparent billboards or a second water renderer.
   const glowHalo=(u:number,a:number)=>{

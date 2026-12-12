@@ -1,3 +1,5 @@
+import { teaParasolFabric } from "./patioParasol";
+import { gardenRibbons } from "./formalGarden";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
 import * as THREE from "three";
@@ -9,7 +11,7 @@ import type { GroupMap } from "./shell";
  * 庭院精装与法式花园（furn_courtyard）：
  * 参考 IMG_0316 2.JPG 的轻盈繁花庭院——
  * - 4 棵纤细枝干繁花树（InstancedMesh 微缩花簇＋橄榄小叶，告别臃肿大圆球）
- * - 右侧硬质平台法式粉白条纹遮阳伞＋雕花茶桌＋4 把蝴蝶结软垫餐椅＋双层甜品架
+ * - 右侧硬质平台法式奶油荷叶边遮阳伞＋雕花茶桌＋4 把蝴蝶结软垫餐椅＋双层甜品架
  * - 门廊保留少量法式圆冠；院门与草坪用叶形和高度不同的植物
  * 全件植物与小装饰 castShadow = false，平行面间距 ≥ 0.028 严守防闪门禁。
  */
@@ -33,7 +35,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
   const blossomPink = mkMat(0xf4becb, 0.85);
   const leafOlive = mkMat(FURNITURE_COLORS.oliveLeaf, 0.88);
   const leafMint = mkMat(FURNITURE_COLORS.mintFoliage, 0.88);
-  const lavenderBloom = mkMat(0x9376ae), irisBloom = mkMat(0x788bb6);
+  const lavenderBloom = mkMat(0xbba7db), irisBloom = mkMat(0xb5abde);
   const urnStone = mkMat(0xf3eadc, 0.8);
   const cushionPink = mkMat(FURNITURE_COLORS.blushPink, 0.85);
   const cakeGold = mkMat(FURNITURE_COLORS.brassAntique, 0.4, 0.25);
@@ -141,7 +143,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  /* ---------- 2. 右侧硬质平台：粉白条纹遮阳伞＋法式下午茶桌椅 ---------- */
+  /* ---------- 2. 右侧硬质平台：奶油荷叶边遮阳伞＋法式下午茶桌椅 ---------- */
   {
     const cx = 3.35, cz = 5.55, yFloor = 0.05;
     // 遮阳伞石底座（y 0.05~0.12）
@@ -187,32 +189,9 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     pole.castShadow = true;
     g.add(pole);
 
-    // 10 瓣粉白交替遮阳伞顶（带轻微弧垂与顶部圆珠）
-    const panels = 10;
-    const umbrellaR = 1.12;
     const apexY = yFloor + 2.36;
-    const eaveY = yFloor + 1.94;
-    for (let i = 0; i < panels; i++) {
-      const a0 = (i / panels) * Math.PI * 2;
-      const a1 = ((i + 1) / panels) * Math.PI * 2;
-      const geo = new THREE.BufferGeometry();
-      const verts = new Float32Array([
-        cx, apexY, cz,
-        cx + Math.cos(a0) * umbrellaR, eaveY, cz + Math.sin(a0) * umbrellaR,
-        cx + Math.cos(a1) * umbrellaR, eaveY, cz + Math.sin(a1) * umbrellaR,
-      ]);
-      geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
-      geo.computeVertexNormals();
-      const mat = i % 2 === 0 ? m.awningPink : m.windowTrim;
-      // DoubleSide 伞瓣从下往上看也有暖色面
-      const panelMat = mat.clone();
-      panelMat.side = THREE.DoubleSide;
-      extraMaterials.push(panelMat);
-      const tri = new THREE.Mesh(geo, panelMat);
-      tri.castShadow = false;
-      tri.receiveShadow = true;
-      g.add(tri);
-    }
+    const fabric = teaParasolFabric(m,cx,cz,yFloor);
+    g.add(fabric.group);extraMaterials.push(...fabric.materials);
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), cakeGold);
     finial.position.set(cx, apexY + 0.04, cz);
     finial.castShadow = false;
@@ -294,15 +273,15 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  const borders: [number,number,PlantForm,number,number][] = [
-    [-5.8,2.6,"lavender",.68,.43],[-5.8,3.5,"hydrangea",.75,.37],
-    [4.75,3.4,"iris",.62,.51],[4.75,4.1,"fern",.67,.32],
-    [-2.0,6.6,"rose",.72,.36],[2.4,6.75,"lavender",.67,.44],
-    [-4.8,6.65,"fern",.62,.30],
+  g.add(gardenRibbons(extraMaterials));
+  // Three taller specimens rise from the low borders, never as isolated
+  // dots on the grass. Existing gate vases and specimen trees stay intact.
+  const accents: [number,number,PlantForm,number,number][]=[
+    [-6.07,2.43,"hydrangea",.49,.408],[-3.64,6.82,"rose",.52,.385],[3.51,6.80,"fern",.38,.32],
   ];
-  for(const [i,[x,z,form,w,h]] of borders.entries()){
-    const bloom=form==="lavender"?lavenderBloom:form==="iris"?irisBloom:blossomPink;
-    g.add(plant(form,x,.009,z,w,h,19+i*41,{leaf:leafOlive,tip:leafMint,bloom,heart:blossomCream}));
+  for(const [i,[x,z,form,w,h]] of accents.entries()){
+    const bloom=form==="hydrangea"?blossomCream:blossomPink;
+    g.add(plant(form,x,.082,z,w,h,19+i*41,{leaf:leafOlive,tip:leafMint,bloom,heart:blossomCream},.36));
   }
 
   return { groups: G, extraMaterials };

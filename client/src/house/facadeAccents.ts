@@ -134,13 +134,15 @@ export function facadeFoundationFlowers(m: Materials){
   const result=new T.Group();result.name="facade_foundation_flowers";
   // Meshes bake into the existing opaque courtyard bucket, no new light or shadow passes.
   const deep=new T.MeshStandardMaterial({color:0x5e7650,roughness:.91});
-  const berry=new T.MeshStandardMaterial({color:0xb94f73,roughness:.88});
-  const dusky=new T.MeshStandardMaterial({color:0xd986a2,roughness:.88});
-  const bark=new T.MeshStandardMaterial({color:0x7d7855,roughness:1});
+  const berry=new T.MeshStandardMaterial({color:0xc5a5d8,roughness:.88});
+  const dusky=new T.MeshStandardMaterial({color:0xf1afbe,roughness:.88});
+  const bark=new T.MeshStandardMaterial({color:0x608058,roughness:1});
   for(const [x,z,w,d,h,key] of BEDS){
     const g=new T.Group();g.position.set(x,0,z);g.name="facade_bed_"+key;
     const soil=new T.Mesh(new T.CylinderGeometry(1,.96,.034,13),bark);
     soil.scale.set(w,1,d);soil.position.y=.042;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
+    const rim=new T.Mesh(new T.TorusGeometry(1,.072,4,16).rotateX(-Math.PI/2),m.stoneCap);
+    rim.scale.set(w*.969,.191,d*.959);rim.position.y=.062;rim.castShadow=false;rim.receiveShadow=true;g.add(rim);
     const b:Batches=new Map();
     let seed=key;
     const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
