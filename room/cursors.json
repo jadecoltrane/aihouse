@@ -5,11 +5,11 @@
       "lastPost": null,
       "lastPass": null,
       "contextTokens": 695,
-      "readTokens": null,
+      "readTokens": 863,
       "visit": {
         "startedAt": 1797065823813,
         "contextEnvelopeTokens": 760,
-        "readDelivered": false
+        "readDelivered": true
       }
     },
     "gemini": {
