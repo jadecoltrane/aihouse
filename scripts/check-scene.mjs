@@ -82,6 +82,36 @@ for (const [x, z, material] of [
   )[0];
   assert(top?.object.material === material, `retain both glazed roofs and opaque tea roof at ${x},${z}`);
 }
+// Flat orangerie must not cover the low tiled overhang in plan, even at a
+// different Y. Check the actual rotated tile mesh bounds (including thickness).
+const patioRoof = rawRoofs.roof_orangerie;
+const tileEaveZ = Math.max(...rawRoofs.roof_west_low_s.children
+  .filter(mesh => mesh.isMesh && mesh.material.map === roofMats.roof.map)
+  .map(mesh => new THREE.Box3().setFromObject(mesh, true).max.z));
+for (const mesh of patioRoof.children.filter(mesh => mesh.material === roofMats.glass || mesh.material === roofMats.trim)) {
+  const b = new THREE.Box3().setFromObject(mesh, true);
+  assert(b.min.z > tileEaveZ + 0.01, `glazing/rails are clear of the tiled eave: ${b.min.z} vs ${tileEaveZ}`);
+  assert(b.min.x >= -1.35001 && b.max.x <= 0.07501 && b.max.z <= 3.00001,
+    "no piece of canopy glazing or framing escapes the rest of its aperture");
+}
+for (const x of [-1.25, -1.2, -1.15]) {
+  for (const z of [0.483, 0.515, 0.542, 0.55]) {
+    const hit = new THREE.Raycaster(v(x, 8, z), v(0, -1, 0)).intersectObjects(
+      [rawRoofs.roof_west_low_s, rawShell.wall_2f_s], true,
+    ).find(hit => !hit.object.isInstancedMesh);
+    assert(hit?.object.material.map === roofMats.roof.map,
+      `opaque tile stays above the tucked portico beam tip at (${x},${z})`);
+  }
+}
+for (const x of [-1.29, -0.9, -0.56, -0.3]) {
+  for (const z of [0.543, 0.562, 0.576, 0.582, 0.588]) {
+    const hits = new THREE.Raycaster(v(x, 8, z), v(0, -1, 0)).intersectObject(patioRoof, true);
+    assert(hits.some(hit => hit.object.material === roofMats.wall),
+      `solid underlapping closure seals junction beneath the glazing at (${x},${z})`);
+  }
+  const light = new THREE.Raycaster(v(x, 8, 0.65), v(0, -1, 0)).intersectObject(patioRoof, true);
+  assert(light[0]?.object.material === roofMats.glass, "daylight survives immediately inside the relocated glazing");
+}
 const disposedRoofGeometry = new Set();
 for (const o of new Set([...Object.values(rawRoofs), ...Object.values(rawShell)])) {
   o.traverse(mesh => { if (mesh.isMesh) disposedRoofGeometry.add(mesh.geometry); });
