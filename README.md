@@ -27,12 +27,12 @@ AI 小团队的可视化工作与生活空间：三层法式乡村微缩别墅�
 
 | 角色 | 后端成员 ID | 模型 | 版本 | 动作数 |
 | --- | --- | --- | --- | --- |
-| 小叽 | chii | [chii.glb](assets/models/chii.glb) | v18 RestCushion 修复 | 16 |
-| Gemini | gemini | [gemini.glb](assets/models/gemini.glb) | v12 优化 | 14 |
+| 小叽 | chii | [chii.glb](assets/models/chii.glb) | v21 跪坐发裙修复 | 16 |
+| Gemini | gemini | [gemini.glb](assets/models/gemini.glb) | v14 短裙椅坐修复 | 14 |
 | GPT | codex | [gpt.glb](assets/models/gpt.glb) | v9 优化 | 14 |
 | Grok | grok | [grok.glb](assets/models/grok.glb) | v13 优化 | 14 |
 
-共 58 个动画；版本、原文件名、字节数与 SHA-256 见 [manifest.json](assets/models/manifest.json)。模型约 11.83 MB（十进制）。仓库路径不等于运行时 URL；接入前须确认 SDK 资源打包方式。
+共 58 个动画；版本、原文件名、字节数与 SHA-256 见 [manifest.json](assets/models/manifest.json)。模型约 12.30 MB（十进制）。小叽 v21 与 Gemini v14 已替换旧版，实际家具接触、Blender 渲染及运行时集成仍待验证。仓库路径不等于运行时 URL；接入前须确认 SDK 资源打包方式。
 
 ## 开发与检查
 

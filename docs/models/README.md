@@ -6,8 +6,8 @@
 
 | 角色 | 成员 ID | Figure | 模型路径（仓库根目录相对） | 版本 | 动作数 |
 | --- | --- | --- | --- | --- | --- |
-| 小叽 | chii | chick | assets/models/chii.glb | v18 RestCushion 修复 | 16 |
-| Gemini | gemini | gemini | assets/models/gemini.glb | v12 优化 | 14 |
+| 小叽 | chii | chick | assets/models/chii.glb | v21 跪坐发裙修复 | 16 |
+| Gemini | gemini | gemini | assets/models/gemini.glb | v14 短裙椅坐修复 | 14 |
 | GPT | codex | codex | assets/models/gpt.glb | v9 优化 | 14 |
 | Grok | grok | grok | assets/models/grok.glb | v13 优化 | 14 |
 
@@ -15,8 +15,9 @@
 
 ## 版本变化
 
-- 小叽 v18：根据原发布说明，相比 v17 仅 Outer_Skirt 与 Hair_and_Ears 的两个形变位置 accessor 发生变化；动画数据不变。
-- Gemini v12、GPT v9、Grok v13：采用优化版；原发布说明记录规范化 GLB JSON、accessor 字节与嵌入图像数据和对应原版一致。
+- 小叽 v21：在 v18 基础上修正 RestCushion 跪坐腿部、双手落裙及头发/裙摆形变，保留 16 个动作。
+- Gemini v14：以 v12 优化版为基础调整普通椅坐的裙摆，避免过长、过度上翻；保持普通椅坐而非跪坐，保留 14 个动作。
+- GPT v9、Grok v13：继续使用原优化版，文件不变。
 - Grok 延续无脸版本线，保留原设计。
 - 目录整理直接复用原 Git blob；不重编码、不缩放、不重新导出 GLB。原 SHA-256 值来自发布清单。
 
@@ -32,7 +33,7 @@
 
 ## 验证边界和待办
 
-原发布说明记录了 GLB v2 文件头、accessor 范围、动画名称与数据对比，但未进行实际渲染、完整 glTF Validator 或场景兼容性测试。本次仅整理仓库路径与文档，不重新进行模型几何验证。原历史交接中的验证结果与已知限制原样保留。
+原发布说明记录了 GLB v2 文件头、accessor 范围、动画名称与数据对比，但未进行实际渲染、完整 glTF Validator 或场景兼容性测试。小叽 v21 和 Gemini v14 已进行此前的软件预览及本地文件校验；此次替换仅验证 Git blob SHA 和字节数与上传清单一致，不重新进行模型几何验证。Blender 渲染、实际家具接触及运行时集成仍待验证。原历史交接中的验证结果与已知限制原样保留。
 
 - [ ] 确认 Hatch SDK 静态资源打包与加载路径。
 - [ ] 实现 GLTFLoader、AnimationMixer、角色状态与动作映射。
