@@ -41,7 +41,7 @@ export function projectView(p,actor) {
   const m=p.meta;
   if(actor!=="jade"&&actor!==HOST&&!m.participants.includes(actor))fail("not a participant",403);
   if(actor==="codex"&&m.privacy==="private"&&!m.gptBrief)fail("private GPT brief not approved",403);
-  const locked=blind(p)&&m.state==="OPINIONS";
+  const locked=blind(p);
   if(actor==="codex"&&m.privacy==="private"){
     // GPT gets the explicit sanitized brief only, never raw question, peers, card or review.
     return {meta:{id:m.id,state:m.state,privacy:m.privacy,type:m.type,question:m.gptBrief,roles:ROLES,participants:[actor],budget:{limit:4,tickets:m.budget.tickets.filter(t=>t.member===actor).map(({member,round})=>({member,round}))},timeline:[],card:null,frozen_spec:null,revision:m.revision},opinions:p.opinions[actor]?{[actor]:clone(p.opinions[actor])}:{},review:{reviewer:"gemini",evidence:[],status:"reserved"},blind:locked};

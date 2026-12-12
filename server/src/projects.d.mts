@@ -1,0 +1,12 @@
+export type Actor = "jade"|"chii"|"gemini"|"grok"|"codex";
+export type ProjectState = "OPEN"|"OPINIONS"|"DECISION"|"EXECUTING"|"REVIEWING"|"SIGN_OFF"|"ARCHIVED"|"PAUSED"|"CANCELLED";
+export type ProjectIndex = {id:string;question:string;type:"listen"|"execute";privacy:"public"|"private";state:ProjectState;createdAt:string;participants:string[];waitingForJade:boolean};
+export type ProjectCreate = {question:string;type:"listen"|"execute";privacy:"public"|"private";participants?:string[]};
+export type Opinion = {stance:string;evidence:string;risk:string;at:string};
+export type DecisionCard = {summary:string;questions:{id:string;label:string;options:{id:string;label:string;spec:string}[]}[];acceptance:string};
+export type FrozenSpec = {question:string;type:string;clauses:{question:string;choice:string;spec:string}[];acceptance:string;executor:string;reviewer:string;frozenAt:string};
+export type Project = {meta:ProjectIndex & {requested:string[];roles:Record<string,string>;revision:number;budget:{limit:number;tickets:{member:string;round:number;at?:string;prompt?:string|null;id?:string}[]};timeline:{at:string;kind:string;member?:string;round?:number;blind?:boolean;visible?:string[]}[];card:DecisionCard|null;frozen_spec:FrozenSpec|null;gptBrief?:string|null};opinions:Record<string,{first?:Opinion;challenge?:Opinion}>;review:{reviewer:string;evidence:unknown[];status:string}};
+export type ProjectStore = {list():Promise<ProjectIndex[]>;read(id:string):Promise<Project>;create(p:Project):Promise<void>;mutate<T>(id:string,fn:(p:Project)=>T):Promise<T>};
+export function validId(id:unknown):boolean;
+export function projectIndex(p:Project):ProjectIndex;
+export function createProjectService(store:ProjectStore):{create(args:ProjectCreate):Promise<ProjectIndex>;list(actor:Actor):Promise<ProjectIndex[]>;read(id:string,actor:Actor):Promise<Project&{blind:boolean}>;change(id:string,actor:Actor,args:Record<string,unknown>):Promise<unknown>};

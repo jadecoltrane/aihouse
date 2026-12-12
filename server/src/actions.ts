@@ -7,6 +7,7 @@ import {
 } from "./eventBus";
 import * as schema from "./schema";
 import { createRoomService } from "./room.mjs";
+import { indexShape,createShape,detailShape,agentShape,listForJade,createForJade,readForJade,chooseForJade,stopForJade,agentCall } from "./projects-space";
 const journal = createRoomService();
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
 const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
@@ -115,6 +116,12 @@ const memberShape = z.object({
 });
 
 export const Actions = {
+  listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),handler:listForJade}),
+  createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,handler:createForJade}),
+  readRoundTable: defineAction({description:"Owner project view; blind votes filtered until reveal.",request:z.object({id:z.string()}),response:detailShape,async handler(ctx,args){return readForJade(ctx,args.id);}}),
+  chooseRoundTable: defineAction({description:"Owner confirms all decision-card choices and freezes the contract.",request:z.object({id:z.string(),revision:z.number(),choices:z.record(z.string(),z.string())}),response:z.object({ok:z.literal(true)}),handler:chooseForJade}),
+  stopRoundTable: defineAction({description:"Pause or cancel an unfinished project.",request:z.object({id:z.string(),op:z.enum(["pause","cancel"])}),response:z.object({ok:z.literal(true)}),handler:stopForJade}),
+  projectAgent: defineAction({description:"Credentialed round-table agent relay; no wakeup or direct owner actions.",request:agentShape,response:z.object({data:z.unknown()}),handler:agentCall}),
   getRoomJournal: defineAction({
     description: "Read the journal for display only; never dispatches or changes member activity.",
     request: z.object({}),

@@ -60,3 +60,10 @@ export const activity = sqliteTable("activity", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+// Private round-table archives never leave app.db. Atomic compare-and-swap by revision.
+export const privateProjects = sqliteTable("private_projects", {
+  id: text("id").primaryKey(),
+  revision: integer("revision").notNull(),
+  payload: text("payload").notNull(),
+});
