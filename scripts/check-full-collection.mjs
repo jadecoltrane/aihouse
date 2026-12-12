@@ -46,7 +46,18 @@ for(const member of ["chii","gemini","gpt","grok"]){
 }
 assert(Object.values(buildCourtyard(m,true)).some(g=>g.getObjectByName("collection_garden_bench")));
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
-const all=buildVilla({furniturePreview:{fullCollection:true}});
+// The app calls buildVilla without a furniture override.
+const all=buildVilla();
+const reference=buildVilla({furniturePreview:{fullCollection:true}});
+const legacy=buildVilla({furniturePreview:{}});
 const stats=all.stats();assert(stats.drawCalls<=150&&stats.triangles<=300000);
-all.dispose();
+assert.deepEqual(stats,reference.stats(),"default scene must match the approved full collection");
+assert.notDeepEqual(stats,legacy.stats(),"default scene must not silently fall back to legacy furniture");
+for(const key of ["furn_1f","furn_2f","furn_3f"]){
+ for(const prop of ["min","max"]){
+  const actual=box(all.groups[key])[prop], expected=box(reference.groups[key])[prop];
+  assert(actual.distanceTo(expected)<.00001,key+" default furniture bounds");
+ }
+}
+all.dispose();reference.dispose();legacy.dispose();
 console.log("Full collection OK: bed and seat levels, kitchen/tea clearances, fixed table anchors, umbrella opening and scene budget.",stats);

@@ -438,11 +438,12 @@ export function buildVilla(opts?: {
   maxAniso?: number;
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
-  /** 开发离线预览；正式场景调用不传。 */
+  /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
   furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
 }): Villa {
+  const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
   const mats: Materials = createMaterials(opts?.maxAniso);
   const root = new THREE.Group();
   root.name = "houseRoot";
@@ -463,21 +464,21 @@ export function buildVilla(opts?: {
   merge(buildShell(mats));
   merge(buildRoof(mats));
   merge(buildElevator(mats));
-  const courtyard = buildCourtyard(mats, opts?.furniturePreview?.fullCollection);
+  const courtyard = buildCourtyard(mats, furniture.fullCollection);
   if (opts?.architecturePreview) {
     merge({ plinth_base: courtyard.plinth_base! });
     for (const [name, g] of Object.entries(courtyard)) {
       if (name !== "plinth_base") g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     }
   } else merge(courtyard);
-  const cDecor = buildCourtyardDecor(mats, opts?.furniturePreview?.fullCollection);
+  const cDecor = buildCourtyardDecor(mats, furniture.fullCollection);
   if (!opts?.architecturePreview) {
     merge(cDecor.groups);
     merge(buildExterior(mats));
   } else {
     for (const g of Object.values(cDecor.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   }
-  const furn = buildFurniture(mats,opts?.furniturePreview);
+  const furn = buildFurniture(mats,furniture);
   for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
   // Keep cutaway-dependent lights in the floor's material batches; mark their
   // triangles separately. This avoids another draw call per fixture/material.
