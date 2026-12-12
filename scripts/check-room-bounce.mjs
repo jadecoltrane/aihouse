@@ -20,6 +20,7 @@ for(const tag of ["kitchen_pier_light_0","kitchen_pier_light_3","stove_hood_ligh
 assert.equal(ROOM_POINTS.length,6);
 const v=buildVilla({manualViewAnimation:true}), prior=v.stats();
 const update=bindRoomBounce(v.group);
+const segments=new Set();
 const modes=new Set(), masks=new Set();
 let shade;
 v.group.traverse(o=>{
@@ -33,9 +34,15 @@ v.group.traverse(o=>{
   assert(shader.fragmentShader.includes("roomBounceGain * spill * diffuseColor.rgb"));
   if(o.name==="wall_batch")assert(shader.vertexShader.includes("villaWallTransform"),"cutaway still composed");
   if(variant==="furniture")assert.match(o.parent.name,/^furn_[123]f$/);
+  if(variant==="lift"){
+    assert(!o.material.transparent && shader.vertexShader.includes("float strip="));
+    segments.add(o.parent.name);
+  }
+  if(variant==="garden")assert.equal(o.parent.name,"courtyard");
   masks.add(shader.uniforms.roomBounceGain);
 });
-assert.deepEqual(modes,new Set(["paper","floors","furniture"]));
+assert.deepEqual(modes,new Set(["paper","floors","furniture","lift","garden"]));
+assert.deepEqual(segments,new Set(["elevator_f1","elevator_f2","elevator_f3"]));
 assert.equal(masks.size,1);const gain=[...masks][0];
 const original=shade.emissiveIntensity;
 for(const phase of ["day","night","dusk","night","day"]){

@@ -94,6 +94,54 @@ export function createSunlitSky() {
   return map;
 }
 
+const moonU=.5-52.5/360,moonV=.5+6.72/180;
+function paintCrescent(ctx:CanvasRenderingContext2D,w:number,h:number,dusk=false){
+  const radius=w*.00241,offset=radius*.597;
+  const outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
+  ctx.save();ctx.translate(moonU*w,moonV*h);ctx.rotate(.34);
+  ctx.beginPath();
+  ctx.arc(0,0,radius,-outer,outer,false);
+  ctx.arc(-offset,0,radius,inner,-inner,true);
+  ctx.closePath();
+  ctx.fillStyle=dusk?"#fff0bf":"#ffe8bc";
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Dusk has its own sunset, not the night star map over pale daytime fog.
+ * Its baked vertical gradient has no light source, glow pass or texture
+ * animation; the lower horizon colours meet the mauve distance fog.
+ */
+export function createCoastalDuskSky(){
+  const canvas=document.createElement("canvas");
+  const w=canvas.width=1024,h=canvas.height=512,ctx=canvas.getContext("2d");
+  if(!ctx)return null;
+  const gradient=ctx.createLinearGradient(0,0,0,h);
+  for(const [stop,tint] of [[0,"#202949"],[.26,"#414670"],[.42,"#57537e"],[.503,"#575585"],[.521,"#7a6389"],
+    [.543,PHASE_LOOK.dusk.bg],[.569,PHASE_LOOK.dusk.bg],[.590,"#b98888"],[.633,"#d49884"],[.698,"#b67f81"],[.84,"#615373"],[1,"#3b4668"]] as const){
+    gradient.addColorStop(stop,tint);
+  }
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+  // Broken warm streaks near the horizon, not a horizontal white fog strip.
+  for(const [u,v,rx,ry] of [[.08,.555,89,7],[.29,.531,118,7],[.52,.552,104,9],[.73,.514,74,6],[.92,.550,84,6]] as const){
+    for(const offset of [-w,0,w]){
+      ctx.save();ctx.translate(u*w+offset,v*h);ctx.scale(rx,ry);
+      const g=ctx.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,"rgba(220,146,135,.18)");
+      g.addColorStop(.57,"rgba(218,147,140,.10)");
+      g.addColorStop(1,"rgba(232,155,150,0)");
+      ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+  }
+  paintCrescent(ctx,w,h,true);
+  const sky=new T.CanvasTexture(canvas);
+  sky.mapping=T.EquirectangularReflectionMapping;
+  sky.colorSpace=T.SRGBColorSpace;
+  sky.generateMipmaps=false;sky.minFilter=T.LinearFilter;
+  return sky;
+}
+
 /** Baked coastal evening sky: one static texture, no light, halo mesh,
  * post-processing or particles. Position uses the renderer's world azimuth. */
 export function createCoastalEveningSky() {
@@ -110,7 +158,7 @@ export function createCoastalEveningSky() {
   // The cut-down dollhouse view looks slightly down toward the painted skyline.
   // A fixed moon sits over the mobile panorama's left water gap and the full
   // desktop panorama's central sky rather than turning into a camera-locked sticker.
-  const moonX=(.5-52.5/360)*w,moonY=(.5+6.72/180)*h;
+  const moonX=moonU*w,moonY=moonV*h;
   for(let i=0;i<515;i++){
     // The second, equally sparse band follows the visible low sky around the
     // whole orbit: after projection/terrain cropping it still leaves pinpoints.
@@ -122,16 +170,8 @@ export function createCoastalEveningSky() {
     ctx.fillStyle=i%11===0?`rgba(255,222,208,${opacity})`:`rgba(226,234,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
   }
-  // Two intersecting arcs: warm lit edge, transparent sky on the unlit
-  // side. No halo drawn into the surrounding pixels.
-  const radius=3.85,offset=2.30,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
-  ctx.save();ctx.translate(moonX,moonY);ctx.rotate(.34);
-  ctx.beginPath();
-  ctx.arc(0,0,radius,-outer,outer,false);
-  ctx.arc(-offset,0,radius,inner,-inner,true);
-  ctx.closePath();
-  ctx.fillStyle="#ffe8bc";ctx.fill();
-  ctx.restore();
+  // Keep the crescent sharp and small: no background halo or 3D orb.
+  paintCrescent(ctx,w,h);
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
   tex.colorSpace=T.SRGBColorSpace;

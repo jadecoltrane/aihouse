@@ -18,7 +18,7 @@ import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
-import { FLOOR_Y, westLowRoofY } from "./villaConfig";
+import { FLOOR_Y, LAYOUT, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
@@ -246,7 +246,7 @@ function makeDiningFinish(materials: THREE.Material[], textures: THREE.Texture[]
 
 /* ---------- 精细法式家具构件助手（全件严守 ≥0.026 防共面） ---------- */
 
-/** 随指定外墙或屋顶自动同步隐藏的子组（如贴墙高书架、3F 橡木屋架与吊灯）。 */
+/** 随指定外墙或屋顶自动同步隐藏的子组（如贴墙高书架、3F 星月吊灯）。 */
 function wallLinked(parent: THREE.Group, wallName: string): THREE.Group {
   const g = new THREE.Group();
   g.userData.hideWithWall = wallName;
@@ -1334,19 +1334,14 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       addAtticStars(atticSouth,warm);
     }else atticSouth.add(box(.84,.34,.34,fm.creamWood,1.875,.17,2.58,false));
 
-    // 3F 阁楼橡木人字屋架＋两盏暖黄铜吊灯（参考 IMG_0316 2.JPG；绑定 roof_main，藏屋顶时同步隐藏绝不悬空！）
+    // The two pendants hang directly from the ridge. The lining underside
+    // is ~.131 below the ridge: inset the mounts by .011 without lifting
+    // the shades or changing their drop point relative to the floor.
     const roofLinked = wallLinked(g, "roof_main");
-    for (const tz of [-1.65, 0.0, 1.65]) {
-      // 水平拉梁（rel y = 1.68 → world y = 7.23）
-      roofLinked.add(box(1.38, 0.08, 0.08, fm.oakDark, 1.875, 1.68, tz, false));
-      // 脊梁小立柱
-      roofLinked.add(box(0.07, 0.62, 0.07, fm.oakDark, 1.875, 2.02, tz, false));
-    }
-    // 纵向脊梁
-    roofLinked.add(box(0.09, 0.09, 4.6, fm.oakDark, 1.875, 2.28, 0, false));
-    // IMG_0316.JPG 3F 标志性屋脊双暖光吊灯（沿屋脊 x=1.875 悬垂）
-    addRoomPendant(roofLinked, m, "crescent", 1.875, 2.24, -0.75, 0.52);
-    addRoomPendant(roofLinked, m, "star", 1.875, 2.24, 1.15, 0.52);
+    const ridgeMount = LAYOUT.ridgeY - .12 - FLOOR_Y.f3;
+    const drop = ridgeMount - 1.72;
+    addRoomPendant(roofLinked, m, "crescent", LAYOUT.ridgeX, ridgeMount, -.75, drop);
+    addRoomPendant(roofLinked, m, "star", LAYOUT.ridgeX, ridgeMount, 1.15, drop);
   }
 
   return { groups: G, extraMaterials, extraTextures };

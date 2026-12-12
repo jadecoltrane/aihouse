@@ -1,4 +1,5 @@
 import * as T from "three";
+import { LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
 
 /** Two positions per existing point: leave the daytime/dusk lighting untouched.
@@ -21,7 +22,7 @@ const wallWash=`
     wallTop = 7.84 - abs(vRoomP.x-1.875);
   float gap = abs(wallTop-vRoomP.y);
   float cove = 1.0-smoothstep(0.0, .64, gap);
-  float spill = .069 + .25*cove*cove;
+  float spill = .245 + .17*cove*cove;
 `;
 // Two very broad pools tucked under the ground-floor pendants. dot products
 // keep the falloff cheap, even on large floor triangles. Omit the projecting
@@ -32,31 +33,71 @@ const floorWash=`
   float dining = max(0.,1.-.29*dot(diningDelta,diningDelta));
   float salon = max(0.,1.-.28*dot(salonDelta,salonDelta));
   float pool = vRoomP.y<.6 ? .21*dining*dining+.20*salon*salon : 0.;
-  float spill = vRoomP.w > .8 ? .149 + pool : (vRoomP.w < -.8 ? .058 : 0.);
+  vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
+  float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
+  float base = vRoomP.y<.6 ? .36 : .48;
+  float spill = vRoomP.w > .8 ? base + pool + .16*landing*landing : .105;
 `;
 // Only upward-facing furnishings take the full downwash. The side falloff
 // keeps the legs and undersides readable without flattening their forms.
 const fabricWash=`
-  float spill = vRoomP.w;
+  float upward=max(0.,vRoomP.w);
+  float indoor=1.-step(2.825,vRoomP.z);
+  if(vRoomP.y>=3. && vRoomP.x < -1.2 && vRoomP.z>.4) indoor=0.;
+  vec2 d=vRoomP.xz-vec2(2.83,-1.10);
+  float lounge=max(0.,1.-.21*dot(d,d));
+  float kitchen=smoothstep(1.1,2.3,-vRoomP.z)*(1.-smoothstep(-.7,-.45,vRoomP.x));
+  float ground=vRoomP.y<2.9 ? .16*lounge+.16*kitchen : 0.;
+  vRoomP.w=indoor*(.265+.155*upward+ground*(.50+.50*upward));
+`;
+// Light the four existing vertical shaft posts as diffusers. The opaque
+// corner rails follow their storey; glass, openings and moving parts stay clear.
+const el=LAYOUT.elevator;
+const shaftWash=`
+  vec2 corner=min(abs(vRoomP.xz-vec2(${el.x0},${el.z0})),abs(vRoomP.xz-vec2(${el.x1},${el.z1})));
+  float strip=1.-smoothstep(.021,.024,length(corner));
+  vRoomP.w=.265+.98*strip;
+`;
+// Vertex falloff only on the conservatory arc, pergola and front steps.
+// Do not lift the entire garden, sea or sky with a global exposure change.
+const {cx,cz}=LAYOUT.sunroom;
+const gardenWash=`
+  vec2 p=vRoomP.xz;
+  float arc=(1.-smoothstep(${cx},-.75,p.x))*smoothstep(.21,${cz},p.y)
+    *(1.-smoothstep(2.53,3.1,length(p-vec2(${cx},${cz}))));
+  float trellis=(1.-smoothstep(.77,1.,abs(p.x+4.39)))*(1.-smoothstep(1.69,1.95,abs(p.y+1.25)));
+  float porch=(1.-smoothstep(.90,1.25,abs(p.x-.55)))*(1.-smoothstep(.87,1.6,abs(p.y-3.72)));
+  vRoomP.w=.32*arc+.25*trellis+.26*porch;
 `;
 export function bindRoomBounce(root:T.Group){
   const gain={value:0};
   let lace:T.MeshStandardMaterial|undefined;
   const dressed=new Set<T.Material>();
-  const local=new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>();
+  const variants={
+    furniture:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
+    lift:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
+    garden:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
+  };
   root.traverse(o=>{
     if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
     let mat:T.MeshStandardMaterial=o.material;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
     const paper=mat.map?.name==="villa_indoor_wallpaper";
     const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak";
-    if(!paper&&!slab){
-      if(!/^furn_[123]f$/.test(o.parent?.name??"")||mat.emissive.getHex()!==0||mat.metalness>.1)return;
-      // The shared opaque colour bucket is also used outside. Give furniture
-      // its own shader variant; do not alter courtyard or roof materials.
+    const parent=o.parent?.name??"";
+    const pass=paper?"paper":slab?"floors":/^elevator_f[123]$/.test(parent)?"lift":
+      parent==="courtyard"?"garden":/^furn_[123]f$/.test(parent)?"furniture":null;
+    if(!pass)return;
+    if(pass!=="paper"&&pass!=="floors"){
+      if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && mat.vertexColors)))return;
+      // Batches share materials across the house and town. Keep each mask
+      // local and let phase changes still reach the original trim material.
+      const local=variants[pass];
       let variant=local.get(mat);
       if(!variant){
         variant=mat.clone();
+        const source=mat,copy=variant;
+        if(source.emissive.getHex()!==0)copy.onBeforeRender=()=>{copy.emissiveIntensity=source.emissiveIntensity;};
         variant.onBeforeCompile=mat.onBeforeCompile;
         variant.customProgramCacheKey=mat.customProgramCacheKey.bind(mat);
         local.set(mat,variant);
@@ -67,7 +108,7 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const pass=paper?"paper":slab?"floors":"furniture";
+    const vertex=pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:"";
     mat.customProgramCacheKey=()=>key+"-room-bounce-v1-"+pass;
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -75,20 +116,11 @@ export function bindRoomBounce(root:T.Group){
       shader.vertexShader="varying vec4 vRoomP;\n"+shader.vertexShader.replace(
         "#include <project_vertex>",`#include <project_vertex>
           vRoomP=vec4((modelMatrix*vec4(transformed,1.)).xyz,objectNormal.y);
-          ${paper||slab?"":`
-            float upward=max(0.,vRoomP.w);
-            float indoor=1.-step(2.825,vRoomP.z);
-            if(vRoomP.y>=3. && vRoomP.x < -1.2 && vRoomP.z>.4) indoor=0.;
-            vec2 d=vRoomP.xz-vec2(2.83,-1.10);
-            float lounge=max(0.,1.-.21*dot(d,d));
-            float kitchen=smoothstep(1.1,2.3,-vRoomP.z)*(1.-smoothstep(-.7,-.45,vRoomP.x));
-            float ground=vRoomP.y<2.9 ? .16*lounge+.16*kitchen : 0.;
-            vRoomP.w=indoor*(.083+.091*upward+ground*(.50+.50*upward));
-          `}`);
+          ${vertex}`);
       shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",`
-          ${paper?wallWash:slab?floorWash:fabricWash}
-          outgoingLight += roomBounceGain * spill * diffuseColor.rgb * vec3(1.,.726,.457);
+          ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
+          outgoingLight += roomBounceGain * spill * diffuseColor.rgb * vec3(1.,.813,.614);
           #include <opaque_fragment>`);
     };
   });

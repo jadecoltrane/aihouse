@@ -27,7 +27,10 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         }
         #include <opaque_fragment>`);
   };
-  return (phase:DayPhase)=>{strength.value=phase==="day"?0:phase==="dusk"?.28:.57;};
+  return (phase:DayPhase)=>{
+    strength.value=phase==="day"?0:phase==="dusk"?.36:.57;
+    lilac.value.setHex(phase==="dusk"?0x8a687e:0x56688e);
+  };
 }
 
 // Sparse coastal village lights share the already-existing night-only batch.

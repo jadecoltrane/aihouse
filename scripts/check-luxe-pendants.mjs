@@ -1,6 +1,7 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
+import { buildRoof } from "../client/src/house/roof.ts";
 import { buildFurniture } from "../client/src/house/furniture.ts";
 import { createMaterials, applyPhaseToMaterials } from "../client/src/house/materials.ts";
 import { villaRoomLight } from "../client/src/house/sunlitSky.ts";
@@ -33,6 +34,19 @@ for(const [id,support,minWidth,maxWidth,clear] of [
     if(o.isMesh)assert(o.geometry.getAttribute("uv")&&o.geometry.getAttribute("normal"));
   });
   assert(emit>0,id+" phase-linked glow");
+}
+const roof=buildRoof(m).roof_main;
+roof.updateMatrixWorld(true);
+for(const [id,z] of [["crescent",-.75],["star",1.15]]){
+  const g=lamps.get(id);
+  assert.equal(g.position.x,1.875);assert.equal(g.position.z,z);
+  assert(g.parent.children.every(o=>o.name.startsWith("room_pendant_")),"no exposed oak trusses");
+  const top=g.getWorldPosition(new T.Vector3());
+  const hits=new T.Raycaster(new T.Vector3(top.x,7,z),new T.Vector3(0,1,0),0,1.2).intersectObject(roof,true);
+  assert(hits[0].object.material===m.roofInner);
+  assert(top.y>=hits[0].point.y&&top.y<hits.find(h=>h.object.material===m.roof).point.y,id+" stem reaches lining below tiles");
+  const stem=bounds(g.children[0]);
+  assert(Math.abs(stem.max.y-top.y)<.0001&&Math.abs(stem.min.y-7.385)<.0001,id+" fixed lower hanger");
 }
 assert(root.getObjectByName("salon_scalloped_lace"));
 assert.equal(onDesk.length,2);

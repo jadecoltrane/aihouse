@@ -112,7 +112,9 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.045,
   },
   dusk: {
-    bg: "#f8dfd1", fogNear: 39, fogFar: 81,
+    // Dusk fog is a mid-value mauve close to the painted horizon. A pale cream
+    // here used to turn the sea into a white sheet under a purple sky.
+    bg: "#ae7b86", fogNear: 52, fogFar: 91,
     hemiSky: 0xffe6d3, hemiGround: 0xf2cead, hemiIntensity: 1.14,
     sunColor: 0xffd2b0, sunIntensity: 1.27, fillColor: 0xffe1cd, fillIntensity: 0.39,
     glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
@@ -137,6 +139,7 @@ export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolea
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
     {near:near+15,far:far+20,color:"#4c5779"} :
+    phase==="dusk" ? {near:near+10,far:far+23,color:bg} :
     {near:near+19,far:far+35,color:bg};
 }
 

@@ -12,7 +12,7 @@ import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
-import { createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
+import { createCoastalDuskSky, createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
@@ -91,6 +91,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
     const sunlitSky = createSunlitSky();
     const eveningSky = createCoastalEveningSky();
+    let duskSky:THREE.CanvasTexture|null|undefined;
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -169,13 +170,19 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       horizonFog.color.set(fog.color);
       horizonFog.near=fog.near;
       horizonFog.far=fog.far;
+      // Place the painted crescent over the sky gap when jumping to a
+      // composition. It does not track the camera during a manual orbit.
+      const widePose=coastCamera(camera.aspect);
+      scene.backgroundRotation.y=phase==="day"||wide?0:
+        THREE.MathUtils.degToRad((widePose.azimuthDeg-VIEW_CAMERA[view].azimuthDeg+540)%360-180);
       camera.far=wide ? 142 : CAMERA_CONFIG.far;
       camera.updateProjectionMatrix();
     };
     const applyPhase = (phase: DayPhase) => {
       const look = phaseLook(phase);
       renderer.toneMappingExposure = look.exposure;
-      scene.background = (phase === "day" ? sunlitSky : eveningSky) ?? new THREE.Color(look.bg);
+      if(phase==="dusk"&&duskSky===undefined)duskSky=createCoastalDuskSky();
+      scene.background = (phase==="day" ? sunlitSky : phase==="dusk" ? duskSky : eveningSky) ?? new THREE.Color(look.bg);
       applyHorizon(phase,propsRef.current.floorView);
       hemi.color.set(look.hemiSky);
       hemi.groundColor.set(look.hemiGround);
@@ -588,6 +595,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.shadow.dispose();
       sunlitSky?.dispose();
       eveningSky?.dispose();
+      duskSky?.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);
     };
