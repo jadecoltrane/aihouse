@@ -25,7 +25,16 @@ for(const [id,seat] of seats){
   assert(header.extensionsRequired?.includes("EXT_meshopt_compression"));
   assert(header.buffers.every(b=>b.uri==null));
   assert(header.images.every(i=>i.uri==null&&i.bufferView!==undefined));
-  assert.deepEqual(header.animations.map(a=>a.name).sort(),[seat.idleClip,seat.interactionClip].sort());
+  const expected=[seat.idleClip,seat.interactionClip];
+  if(id==="gemini"){
+    expected.push("GeminiArrival");
+    const arrival=header.animations.find(a=>a.name==="GeminiArrival");
+    assert(arrival);
+    const elapsed=Math.max(...arrival.samplers.map(s=>header.accessors[s.input].max?.[0]??0));
+    assert(Math.abs(elapsed-10.35)<.001);
+    assert(header.nodes.some(n=>n.name==="Pull")&&header.nodes.some(n=>n.name==="Promenade"));
+  }
+  assert.deepEqual(header.animations.map(a=>a.name).sort(),expected.sort());
   assert.equal(seat.idleClip,id==="grok"?"RoundSalonSeatedHem":"SalonSeated");
   if(id==="gpt"){
     assert.equal(seat.interactionClip,"SalonDiningObserve");
@@ -43,4 +52,4 @@ for(const [id,seat] of seats){
   assert.equal(prop.times.length,prop.frames.length);
   assert(prop.times.every((t,i)=>Number.isFinite(t)&&(i===0||t>prop.times[i-1])));
 }
-console.log("Dining assets: four fixed seat frames, embedded compressed models and three synchronized cup clocks.");
+console.log("Dining assets: four fixed seat frames, embedded compressed models and three synchronized cup clocks, and Gemini’s arrival.");

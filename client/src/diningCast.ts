@@ -6,7 +6,7 @@ import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { makeSalonProp, type SalonDiningProp } from "./salonProp";
 import { disposeModel } from "./sharedGptFigure";
 
-const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/42f24aab92b7899b26723648f48fe55ae1487392/assets/dining-cast/v1/";
+const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/1e67152da6d00c06f7f52af6da0bd8bebcd2f667/assets/dining-cast/v1/";
 type Seat=typeof ROUND_DINING.seats[number];
 type Member=Seat["member"];
 type Stage={pullH:number; members:Record<Member,{
@@ -22,6 +22,11 @@ export function mountDiningCast(floor:T.Group|undefined){
   const slots=seatsOf("dining_table");
   const seats=ROUND_DINING.seats;
   const actors=new Map<Member,Actor>();
+  const loadOrder=[...seats].sort((a,b)=>Number(b.member==="gemini")-Number(a.member==="gemini"));
+  const chair=floor?.getObjectByName("salon_chair_gemini");
+  const parked=chair?.position.clone();
+  const back=chair&&new T.Vector3(0,0,-1).applyQuaternion(chair.quaternion);
+  let arrival:{actor:Actor;action:T.AnimationAction;pull:T.Object3D}|undefined;
   const table=FIRST_FLOOR_PLAN.dining;
   const center=new T.Vector3(table.x,(floor?.position.y??0)+.55,table.z);
   const bounds=new T.Sphere(center,1.16),frustum=new T.Frustum(),matrix=new T.Matrix4();
@@ -90,6 +95,20 @@ export function mountDiningCast(floor:T.Group|undefined){
       reset(actor);
       root.add(holder);
       actors.set(id,actor);
+      // One authored arrival, not an arbitrary route or an extra actor. The
+      // cup remains in the fixed dining frame while the skeleton approaches.
+      if(id==="gemini"&&chair&&!active){
+        const path=result.animations.find(c=>c.name==="GeminiArrival");
+        const pull=model.getObjectByName("Pull");
+        if(path&&pull&&model.getObjectByName("Promenade")){
+          const action=mixer.clipAction(path).setLoop(T.LoopOnce,1);
+          action.clampWhenFinished=true;
+          actor.idle.stop();
+          action.reset().play();
+          mixer.update(0);
+          arrival={actor,action,pull};
+        }
+      }
       model=undefined;
     }catch{
       // One unavailable model must not block any other seat or the rest of the villa.
@@ -113,20 +132,28 @@ export function mountDiningCast(floor:T.Group|undefined){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     }
+    bounds.radius=arrival?2.25:1.16;
     root.visible=eligible&&frustum.intersectsSphere(bounds);
     for(const [id,actor] of actors)actor.holder.visible=id!=="gpt"||!working;
     if(active&&(!root.visible||!active.holder.visible||reduced)){
       reset(active);active=undefined;pause=1.2;
     }
+    if(arrival&&reduced)finishArrival();
     if(!root.visible||moving){settle=.65;return;}
     // All timing runs on the existing visible-canvas paint clock. One decode at a time.
     if(!pending&&(settle-=dt)<=0){
       const now=performance.now();
-      const candidate=seats.find(({member:id})=>!(id==="gpt"&&working)&&!actors.has(id)&&(retryAfter.get(id)??0)<=now);
+      const candidate=loadOrder.find(({member:id})=>!(id==="gpt"&&working)&&!actors.has(id)&&(retryAfter.get(id)??0)<=now);
       if(candidate)void load(candidate);
       else settle=1;
     }
     if(reduced)return;
+    if(arrival&&chair&&parked&&back){
+      arrival.actor.mixer.update(dt);
+      chair.position.copy(parked).addScaledVector(back,T.MathUtils.clamp(-arrival.pull.position.z,0,.07));
+      if(!arrival.action.isRunning())finishArrival();
+      return;
+    }
     if(active){
       active.mixer.update(dt);
       active.prop?.setTime(active.gesture.time);
@@ -145,6 +172,14 @@ export function mountDiningCast(floor:T.Group|undefined){
       }
     }
   }
+  function finishArrival(){
+    if(!arrival)return;
+    arrival.action.stop();
+    if(chair&&parked)chair.position.copy(parked);
+    reset(arrival.actor);
+    arrival=undefined;
+    pause=1.2;
+  }
   // Reserve the seat during initial loading so the second-floor model
   // doesn't briefly appear and then disappear. Fall back on load failure.
   function claimsGpt(){
@@ -153,6 +188,7 @@ export function mountDiningCast(floor:T.Group|undefined){
   return {tick,claimsGpt,dispose(){
     disposed=true;
     pending?.abort();
+    finishArrival();
     root.removeFromParent();
     for(const {prop,mixer,holder} of actors.values()){
       mixer.stopAllAction();

@@ -9,7 +9,7 @@ export const DINING_SHIFT={x:d.x-d.originalX,z:d.z-d.originalZ} as const;
 
 /** Smaller round dining option, aligned diagonally to leave the center aisle open. */
 // The round setting is permanently staged at the verified seated frame.
-// An empty chair stays out too: there is no entry/exit animation yet.
+// Gemini’s chair temporarily pulls another .07H while she takes her seat.
 export const SEATED_PULL = .09;
 const diagonal = .435 + SEATED_PULL / Math.SQRT2;
 export const ROUND_DINING={
