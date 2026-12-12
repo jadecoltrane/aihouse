@@ -1,3 +1,4 @@
+import { plant } from "./botanical";
 import { easedSlab } from "./diningDesign";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -298,12 +299,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 删正面 1F 左窗后墙边点缀：一盆小绿植（奶油白陶盆＋薄荷绿叶丛，落南侧绿地 y=0，避开 z≥3.6 入户汀步）
     g.add(cyl(0.09, 0.07, 0.14, m.windowTrim, -0.7, 0.07, 3.25, 10));
     g.add(cyl(0.075, 0.075, 0.02, m.walnut, -0.7, 0.145, 3.25, 10));
-    for (const [dx, dy, dz, r] of [[0, 0.24, 0, 0.11], [-0.07, 0.19, 0.03, 0.08], [0.07, 0.2, -0.02, 0.085]] as const) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m.mintLeaf);
-      leaf.position.set(-0.7 + dx, dy, 3.25 + dz);
-      leaf.castShadow = false;
-      g.add(leaf);
-    }
+    g.add(plant("fern",-.7,.152,3.25,.28,.21,33,{leaf:m.leaf,tip:m.mintLeaf}));
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
     const slatGeo = new THREE.BoxGeometry(1.405, 0.05, 0.12);
@@ -404,29 +400,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     {
       g.add(box(3.425, 0.12, 0.06, m.stoneCap, -1.8625, 0.06, -3.44));
       g.add(box(3.425, 0.08, 0.34, m.leaf, -1.8625, 0.04, -3.24));
-      const leafPts: [number, number, number][] = [];
-      const bloomPts: [number, number, number][] = [];
-      for (let i = 0; i < 9; i++) {
-        const x = -3.38 + i * 0.38;
-        leafPts.push([x, 0.16, -3.24]);
-        bloomPts.push([x - 0.1, 0.26, -3.3], [x + 0.12, 0.24, -3.16]);
+      for(let i=0;i<9;i++){
+        const x=-3.38+i*.38;
+        g.add(plant(i%3===0?"rose":i%3===1?"fern":"iris",x,.08,-3.24,.35,.25+(i%3)*.055,37+i*31,
+          {leaf:m.leaf,tip:m.mintLeaf,bloom:i%3===0?m.shutterPink:undefined},.27));
       }
-      const m4 = new THREE.Matrix4();
-      const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 6, 4), m.leaf, leafPts.length);
-      leafPts.forEach((p, i) => {
-        m4.makeScale(1.25, 0.7, 1);
-        m4.setPosition(p[0], p[1], p[2]);
-        leaves.setMatrixAt(i, m4);
-      });
-      leaves.castShadow = false;
-      g.add(leaves);
-      const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), m.shutterPink, bloomPts.length);
-      bloomPts.forEach((p, i) => {
-        m4.makeTranslation(p[0], p[1], p[2]);
-        blooms.setMatrixAt(i, m4);
-      });
-      blooms.castShadow = false;
-      g.add(blooms);
     }
 
     // 茶室改造第 4 步：茶室东墙墙脚花境（北墙花境同款，沿东墙外立面 z -5.0~-3.2）：
@@ -434,29 +412,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     {
       g.add(box(0.06, 0.12, 1.8, m.stoneCap, 4.15, 0.06, -4.1));
       g.add(box(0.34, 0.08, 1.8, m.leaf, 3.95, 0.04, -4.1));
-      const leafPts: [number, number, number][] = [];
-      const bloomPts: [number, number, number][] = [];
-      for (let i = 0; i < 5; i++) {
-        const z = -4.9 + i * 0.4;
-        leafPts.push([3.95, 0.16, z]);
-        bloomPts.push([3.85, 0.26, z - 0.06], [4.05, 0.24, z + 0.08]);
+      for(let i=0;i<5;i++){
+        const z=-4.84+i*.37;
+        g.add(plant(i%2===0?"hydrangea":"fern",3.95,.08,z,.27,.26+(i%2)*.075,53+i*23,
+          {leaf:m.leaf,tip:m.mintLeaf,bloom:m.shutterPink},.36));
       }
-      const m4 = new THREE.Matrix4();
-      const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 6, 4), m.leaf, leafPts.length);
-      leafPts.forEach((p, i) => {
-        m4.makeScale(1, 0.7, 1.25);
-        m4.setPosition(p[0], p[1], p[2]);
-        leaves.setMatrixAt(i, m4);
-      });
-      leaves.castShadow = false;
-      g.add(leaves);
-      const blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), m.shutterPink, bloomPts.length);
-      bloomPts.forEach((p, i) => {
-        m4.makeTranslation(p[0], p[1], p[2]);
-        blooms.setMatrixAt(i, m4);
-      });
-      blooms.castShadow = false;
-      g.add(blooms);
     }
 
     // 茶室改造第 5 步：茶室北墙／西墙护墙裙外侧奶油白矮花箱（薄荷绿枝叶＋粉白小花），把茶室“种”进草坪；

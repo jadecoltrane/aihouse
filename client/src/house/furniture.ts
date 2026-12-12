@@ -1,3 +1,4 @@
+import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
@@ -586,7 +587,7 @@ function addLaptop(
 /** 室内奶油白陶盆绿植（可选淡粉小花）。 */
 function addPottedPlant(
   parent: THREE.Group, fm: FurnMats, m: Materials,
-  x: number, yBase: number, z: number, scale = 1, withFlowers = false,
+  x: number, yBase: number, z: number, scale = 1, form: PlantForm = "fern",
 ) {
   const g = new THREE.Group();
   g.position.set(x, yBase, z);
@@ -597,27 +598,10 @@ function addPottedPlant(
   const soil = cyl(0.095, 0.095, 0.04, fm.oakDark, 0, 0.20, 0, 10);
   soil.castShadow = false;
   g.add(soil);
-  const puffs: [number, number, number, number][] = [
-    [0, 0.34, 0, 0.13],
-    [-0.08, 0.27, 0.05, 0.095],
-    [0.11, 0.28, -0.04, 0.1],
-    [0.02, 0.26, 0.08, 0.085],
-    [-0.08, 0.38, -0.09, 0.09],
-  ];
-  for (const [px, py, pz, r] of puffs) {
-    const lf = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), fm.olive);
-    lf.position.set(px, py, pz);
-    lf.castShadow = false;
-    g.add(lf);
-  }
-  if (withFlowers) {
-    for (const [fx, fy, fz] of [[-0.06, 0.42, 0.06], [0.08, 0.39, 0.04], [0.01, 0.46, -0.03]] as const) {
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 4), m.shutterPink);
-      fl.position.set(fx, fy, fz);
-      fl.castShadow = false;
-      g.add(fl);
-    }
-  }
+  const slender=form==="iris"||form==="olive";
+  g.add(plant(form,0,.218,0,slender?.32:.37,slender?.30:.24,
+    Math.round((x+5)*997+(z+5)*43),
+    {leaf:fm.olive,tip:m.mintLeaf,bloom:form==="iris"?undefined:m.shutterPink,heart:fm.ceramic}));
   parent.add(g);
 }
 
@@ -954,7 +938,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(box(0.85, 0.54, 0.52, fm.creamWood, 3.045, 0.27, -2.51, false));
       g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
     }
-    addPottedPlant(g, fm, m, 3.31, 0.576, -2.51, 0.72, true);
+    addPottedPlant(g, fm, m, 3.31, 0.576, -2.51, 0.72, "olive");
     addDeskLamp(g, m, 2.8, 0.576, -2.51);
     addPendantLantern(slabPendants, m, 2.505, ceilingY, -0.15, 0.36);
 
@@ -972,10 +956,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(sTblLeg);
     }
     // 弧形玻璃内侧错落盆栽群（绝不挡住东口 x=-1.2）
-    addPottedPlant(g, fm, m, -3.05, 0, 0.98, 1.18, true);
-    addPottedPlant(g, fm, m, -2.85, 0, 1.88, 1.0, true);
-    addPottedPlant(g, fm, m, -1.98, 0, 2.52, 0.95, false);
-    addPottedPlant(g, fm, m, -2.55, 0, 0.82, 0.78, true);
+    addPottedPlant(g, fm, m, -3.05, 0, 0.98, 1.18, "fern");
+    addPottedPlant(g, fm, m, -2.85, 0, 1.88, 1.0, "iris");
+    addPottedPlant(g, fm, m, -1.98, 0, 2.52, 0.95, "olive");
+    addPottedPlant(g, fm, m, -2.55, 0, 0.82, 0.78, "rose");
 
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
@@ -1012,7 +996,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(box(0.43, 0.6, 0.86, fm.creamWood, 3.26, 0.3, -4, false));
       g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
     }
-    addPottedPlant(g, fm, m, 3.3, 0, -4.8, 1, true);
+    addPottedPlant(g, fm, m, 3.3, 0, -4.8, 1, "olive");
     const teaCaddy = cyl(0.055, 0.055, 0.13, fm.sage, 3.26, 0.701, -3.78, 8);
     teaCaddy.castShadow = false;
     g.add(teaCaddy);
@@ -1083,7 +1067,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     studioFrame.name = "studio_wall_frame";
     addWallFrame(studioFrame, fm, -1.65, 1.38, 0.326, 0.76, 0.52, Math.PI, fm.cork);
     g.add(box(0.28, 0.24, 0.28, fm.oat, -0.92, 0.12, 0.14, false));
-    addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, false);
+    addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, "iris");
     const studioPendant = wallLinked(g, "roof_main");
     studioPendant.name = "west_roof_pendant";
     // The west studio has no 3F slab. Extend the rod into the roof lining;
@@ -1131,7 +1115,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
       g.add(box(0.82, 0.036, 0.33, fm.oak, 0.35, 0.578, 2.64, false));
     }
-    addPottedPlant(g, fm, m, 0.12, 0.596, 2.64, 0.7, true);
+    addPottedPlant(g, fm, m, 0.12, 0.596, 2.64, 0.7, "rose");
     addDeskLamp(g, m, 0.58, 0.596, 2.64);
 
     /* ---------- 2F 西南弧形露台（户外法式咖啡桌椅，避开 x=-1.2 双开玻璃门） ---------- */
@@ -1150,8 +1134,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       if(suite) g.add(collectionOutdoorChair(suite,"terrace_"+slot.id,slot.x,slot.z,seatRotation(slot),slot.facingDeg===90?"chii":"gemini"));
       else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot), fm.blush);
     }
-    addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, true);
-    addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, true);
+    addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, "iris");
+    addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, "fern");
   }
 
   /* ========================================================================

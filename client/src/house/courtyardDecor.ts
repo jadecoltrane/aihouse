@@ -1,3 +1,4 @@
+import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
 import * as THREE from "three";
 import { cyl, type Materials } from "./materials";
@@ -9,8 +10,7 @@ import type { GroupMap } from "./shell";
  * 参考 IMG_0316 2.JPG 的轻盈繁花庭院——
  * - 4 棵纤细枝干繁花树（InstancedMesh 微缩花簇＋橄榄小叶，告别臃肿大圆球）
  * - 右侧硬质平台法式粉白条纹遮阳伞＋雕花茶桌＋4 把蝴蝶结软垫餐椅＋双层甜品架
- * - 门廊与院门两侧 4 尊法式修剪球形盆景（Topiary Urns）
- * - 庭院草坪边缘点缀低矮绣球花丛
+ * - 门廊保留少量法式圆冠；院门与草坪用叶形和高度不同的植物
  * 全件植物与小装饰 castShadow = false，平行面间距 ≥ 0.028 严守防闪门禁。
  */
 export function buildCourtyardDecor(m: Materials, fullCollection = false): { groups: GroupMap; extraMaterials: THREE.Material[] } {
@@ -33,6 +33,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
   const blossomPink = mkMat(0xf4becb, 0.85);
   const leafOlive = mkMat(FURNITURE_COLORS.oliveLeaf, 0.88);
   const leafMint = mkMat(FURNITURE_COLORS.mintFoliage, 0.88);
+  const lavenderBloom = mkMat(0x9376ae), irisBloom = mkMat(0x788bb6);
   const urnStone = mkMat(0xf3eadc, 0.8);
   const cushionPink = mkMat(FURNITURE_COLORS.blushPink, 0.85);
   const cakeGold = mkMat(FURNITURE_COLORS.brassAntique, 0.4, 0.25);
@@ -66,6 +67,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     const tree = new THREE.Group();
     tree.position.set(t.x, 0, t.z);
     tree.scale.setScalar(t.scale);
+    if (t.seed === 23 || t.seed === 53) { tree.scale.x *= .91; tree.scale.z *= .91; }
     g.add(tree);
     const creamPts: [number, number, number, number][] = [];
     const pinkPts: [number, number, number, number][] = [];
@@ -106,7 +108,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
       for (let i = 0; i < 16; i++) {
         const a = rand() * Math.PI * 2;
         const elev = (rand() - 0.35) * Math.PI * 0.75;
-        const dist = (0.14 + rand() * 0.42) * t.r;
+        const dist = (0.10 + rand() * 0.44) * t.r;
         const px = cx + Math.cos(a) * Math.cos(elev) * dist;
         const py = cy + Math.sin(elev) * dist * 0.72 + 0.12;
         const pz = cz + Math.sin(a) * Math.cos(elev) * dist;
@@ -117,9 +119,26 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
         else leafPts.push([px, py - 0.04, pz, sc * 1.05]);
       }
     }
-    addInstancedSpheres(creamPts, 0.095, blossomCream, tree);
-    addInstancedSpheres(pinkPts, 0.088, blossomPink, tree);
-    addInstancedSpheres(leafPts, 0.092, leafOlive, tree);
+    // Front specimen trees read as flowering branches rather than moss balls.
+    // The two rear trees keep visibly different greener silhouettes.
+    const leafGeometry = new THREE.OctahedronGeometry(1);
+    const leaves = new THREE.InstancedMesh(leafGeometry, leafOlive, leafPts.length);
+    const q=new THREE.Quaternion(), pos=new THREE.Vector3(), size=new THREE.Vector3(), model=new THREE.Matrix4();
+    for(const [i,[x,y,z,sc]] of leafPts.entries()){
+      q.setFromEuler(new THREE.Euler(.28+rand()*.6,rand()*6.28,rand()*.8-.4));
+      pos.set(x,y,z);size.set(.126*sc,.035*sc,.075*sc);
+      leaves.setMatrixAt(i,model.compose(pos,q,size));
+    }
+    leaves.castShadow=false;leaves.receiveShadow=true;tree.add(leaves);
+    if (t.seed === 11 || t.seed === 37){
+      addInstancedSpheres(creamPts,.063,blossomCream,tree);
+      addInstancedSpheres(pinkPts,.057,blossomPink,tree);
+    }
+    else {
+      for(const [i,[cx,cy,cz]] of branchTips.entries()){
+        tree.add(plant("olive",cx*.86,cy-.14,cz*.89,.58,.34,t.seed+i*33,{leaf:leafOlive,tip:leafMint}));
+      }
+    }
   }
 
   /* ---------- 2. 右侧硬质平台：粉白条纹遮阳伞＋法式下午茶桌椅 ---------- */
@@ -251,47 +270,39 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  /* ---------- 3. 4 尊法式修剪球形盆景（门廊＋院门两侧） ---------- */
-  for (const [ux, uz, base] of [
+  /* ---------- 3. 门廊保留圆冠，庭院用立叶、羽状叶和花穗 ---------- */
+  for (const [i,[ux, uz, base]] of ([
     [-0.05, 3.35, 0.45], [1.15, 3.35, 0.45],
     [-0.52, 6.72, 0.025], [1.62, 6.72, 0.025],
-  ] as const) {
+  ] as const).entries()) {
     g.add(cyl(0.16, 0.12, 0.06, urnStone, ux, base + 0.03, uz, 12));
     g.add(cyl(0.08, 0.1, 0.14, urnStone, ux, base + 0.13, uz, 12));
     g.add(cyl(0.2, 0.13, 0.16, urnStone, ux, base + 0.28, uz, 12));
-    const stem = cyl(0.025, 0.03, 0.32, barkMat, ux, base + 0.515, uz, 6);
-    stem.castShadow = false;
-    g.add(stem);
-    const ball1 = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), leafOlive);
-    ball1.position.set(ux, base + 0.655, uz);
-    ball1.castShadow = false;
-    g.add(ball1);
-    const ball2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 7), leafMint);
-    ball2.position.set(ux, base + 0.915, uz);
-    ball2.castShadow = false;
-    g.add(ball2);
-    // 点缀 3 朵小红粉小花
-    for (const [dx, dy, dz] of [[0.14, 0.72, 0.06], [-0.12, 0.66, 0.1], [0.06, 0.96, 0.09]] as const) {
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), blossomPink);
-      fl.position.set(ux + dx, base + dy - 0.025, uz + dz);
-      fl.castShadow = false;
-      g.add(fl);
+    if(i<2){
+      const stem = cyl(0.025,0.03,.25,barkMat,ux,base+.47,uz,6);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(.162,11,8),leafOlive);
+      crown.name="botanical_clipped_accent";
+      crown.scale.set(.96,1.09,.96); crown.position.set(ux,base+.65,uz);
+      stem.castShadow=crown.castShadow=false;g.add(stem,crown);
+    }else{
+      const soil = cyl(.17,.17,.018,barkMat,ux,base+.355,uz,12);
+      soil.castShadow=false;g.add(soil);
+      g.add(i===2 ?
+        plant("lavender",ux,base+.359,uz,.40,.54,23,{leaf:leafOlive,tip:leafMint,bloom:lavenderBloom}) :
+        plant("iris",ux,base+.359,uz,.37,.51,53,{leaf:leafOlive,tip:leafMint,bloom:irisBloom,heart:blossomCream}));
     }
   }
 
-  /* ---------- 4. 前院草坪低矮法式绣球花丛 ---------- */
-  const bushCoords: [number, number][] = [
-    [-5.8, 2.6], [-5.8, 3.5], [4.75, 3.4], [4.75, 4.1],
-    [-2.0, 6.6], [2.4, 6.75], [-4.8, 6.65],
+  const borders: [number,number,PlantForm,number,number][] = [
+    [-5.8,2.6,"lavender",.68,.43],[-5.8,3.5,"hydrangea",.75,.37],
+    [4.75,3.4,"iris",.62,.51],[4.75,4.1,"fern",.67,.32],
+    [-2.0,6.6,"rose",.72,.36],[2.4,6.75,"lavender",.67,.44],
+    [-4.8,6.65,"fern",.62,.30],
   ];
-  const bushLeaves: [number, number, number, number][] = [];
-  const bushBlooms: [number, number, number, number][] = [];
-  for (const [bx, bz] of bushCoords) {
-    bushLeaves.push([bx, 0.14, bz, 1.35], [bx + 0.18, 0.12, bz - 0.1, 1.05], [bx - 0.16, 0.12, bz + 0.12, 1.1]);
-    bushBlooms.push([bx + 0.05, 0.24, bz + 0.06, 0.75], [bx - 0.1, 0.22, bz - 0.04, 0.68]);
+  for(const [i,[x,z,form,w,h]] of borders.entries()){
+    const bloom=form==="lavender"?lavenderBloom:form==="iris"?irisBloom:blossomPink;
+    g.add(plant(form,x,.009,z,w,h,19+i*41,{leaf:leafOlive,tip:leafMint,bloom,heart:blossomCream}));
   }
-  addInstancedSpheres(bushLeaves, 0.16, leafOlive);
-  addInstancedSpheres(bushBlooms, 0.09, blossomPink);
 
   return { groups: G, extraMaterials };
 }
