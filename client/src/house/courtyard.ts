@@ -269,6 +269,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       basin.castShadow = false;
       g.add(basin);
       const water = cyl(fp.r - 0.15, fp.r - 0.15, 0.04, m.water, fp.cx, 0.18, fp.cz, 32); // 水面顶 y=0.20，高出石池顶 0.18 防 z-fighting
+      m.water.name = "manor_fountain_water";
       water.castShadow = false;
       g.add(water);
       const fountainGeos = [

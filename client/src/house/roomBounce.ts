@@ -66,8 +66,27 @@ const gardenWash=`
   float arc=(1.-smoothstep(${cx},-.75,p.x))*smoothstep(.21,${cz},p.y)
     *(1.-smoothstep(2.53,3.1,length(p-vec2(${cx},${cz}))));
   float trellis=(1.-smoothstep(.77,1.,abs(p.x+4.39)))*(1.-smoothstep(1.69,1.95,abs(p.y+1.25)));
-  float porch=(1.-smoothstep(.90,1.25,abs(p.x-.55)))*(1.-smoothstep(.87,1.6,abs(p.y-3.72)));
-  vRoomP.w=.32*arc+.25*trellis+.26*porch;
+  // The new stair treads span 2.56 units. Both outer ends must receive
+  // the wash: the long triangles have no intermediate vertices.
+  float porch=(1.-smoothstep(1.30,1.82,abs(p.x-.55)))*(1.-smoothstep(.87,1.6,abs(p.y-3.72)));
+  float stone=1.-smoothstep(1.01,1.13,length(p-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz})));
+  vRoomP.w=.32*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
+`;
+// Reuse the wall's existing slot so the glow leaves with the portico.
+// Shade the flutes by orientation; soften the falloff from the pendant
+// onto the pediment rather than painting the whole frontage yellow.
+const entryWash=(slot:number)=>`
+  vec3 entryP=vRoomP.xyz-vec3(.55,2.55,3.55);
+  float mask=1.-smoothstep(1.12,1.48,abs(entryP.x));
+  mask*=smoothstep(2.855,2.93,vRoomP.z);
+  float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.01,0.))));
+  float doorDownlight=1.-smoothstep(.04,1.12,abs(entryP.x));
+  vRoomP.w=villaWallSlot==${slot}.0 ? mask*(.21+.13*doorDownlight+.19*towardsLamp+.055*max(0.,objectNormal.z)) : 0.;
+`;
+const basinWash=`
+  vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
+  float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
+  outgoingLight += roomBounceGain*vec3(.074,.304,.44)*(1.-.53*shallow);
 `;
 export function bindRoomBounce(root:T.Group){
   const gain={value:0};
@@ -85,11 +104,16 @@ export function bindRoomBounce(root:T.Group){
     const paper=mat.map?.name==="villa_indoor_wallpaper";
     const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak";
     const parent=o.parent?.name??"";
-    const pass=paper?"paper":slab?"floors":/^elevator_f[123]$/.test(parent)?"lift":
+    // A single unbaked windowTrim mesh can remain in either batch. Keep
+    // the mouldings and landing lit along with the vertex-colour parts.
+    const trim=mat.emissive.getHex()===0xfffdf8;
+    const entrySlot:number|undefined=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
+      ? o.userData.wallRanges?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot : undefined;
+    const pass=entrySlot!==undefined?"entry":mat.name==="manor_fountain_water"?"basin":paper?"paper":slab?"floors":/^elevator_f[123]$/.test(parent)?"lift":
       parent==="courtyard"?"garden":/^furn_[123]f$/.test(parent)?"furniture":null;
     if(!pass)return;
-    if(pass!=="paper"&&pass!=="floors"){
-      if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && mat.vertexColors)))return;
+    if(pass==="garden"||pass==="lift"||pass==="furniture"){
+      if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && (mat.vertexColors||trim))))return;
       // Batches share materials across the house and town. Keep each mask
       // local and let phase changes still reach the original trim material.
       const local=variants[pass];
@@ -108,7 +132,7 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const vertex=pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:"";
+    const vertex=entrySlot!==undefined?entryWash(entrySlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:"";
     mat.customProgramCacheKey=()=>key+"-room-bounce-v1-"+pass;
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -119,8 +143,9 @@ export function bindRoomBounce(root:T.Group){
           ${vertex}`);
       shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",`
-          ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-          outgoingLight += roomBounceGain * spill * diffuseColor.rgb * vec3(1.,.813,.614);
+          ${pass==="basin"?basinWash:`
+            ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
+            outgoingLight += roomBounceGain * spill * diffuseColor.rgb * vec3(1.,.813,.614);`}
           #include <opaque_fragment>`);
     };
   });

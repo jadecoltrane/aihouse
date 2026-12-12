@@ -1,3 +1,5 @@
+import {createBayWheel} from "./bayWheel";
+import {addBayHamlets} from "./bayHamlets";
 import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
@@ -377,21 +379,19 @@ export function buildMalibuNeighborhood():T.Group {
       }
     }
   }
+  // Keep the lit silhouettes and more open sky between the house and sea.
+  // [x,z,height,lean,near-detail,spiral-bulbs,original phase seed]
   const PALMS=[
-    [6.50,-6.4,3.32,1],[8.97,-6.62,4.21,1.9],[8.05,-9.94,3.17,3.2],
-    [10.03,-10.15,3.45,0],[-7.83,-7.76,3.87,4.1],[-6.76,-10.18,3.02,1.7],
-    [-10.11,-6.50,3.53,2.2],[-11.8,-3.47,4.06,2.4],[15.97,-1.2,3.79,.2],
-    [14.75,7.14,3.45,1.80],[16.16,9.60,3.98,2.6],
-    [4.4,14.99,3.23,2.3],[7.10,15.9,4.08,1.2],[-10.92,8.78,3.51,3.2],
-    [-10.21,-10.89,2.51,.4],[-9.5,10.92,2.42,6.01],
-    [7.8,19.62,2.70,5.2],[20.32,7.92,3.20,.9],[19.01,9.59,2.71,.6],
-    [21.12,-2.14,3.04,3.1],[20.56,-4.6,2.42,2.8],
-    // Frame the open beach boardwalk, without a trunk behind the main aisle.
-    [-7.95,-12.41,3.32,3.19],[-4.54,-14.14,3.08,3.42],[6.37,-13.47,3.68,.21],
+    [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
+    [10.03,-10.15,3.45,0,false,15,3],[-7.83,-7.76,3.87,4.1,false,15,4],
+    [-11.8,-3.47,4.06,2.4,true,0,7],[15.97,-1.2,3.79,.2,true,0,8],
+    [14.75,7.14,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
+    [-10.92,8.78,3.51,3.2,false,0,13],[7.8,19.62,2.70,5.2,false,0,16],
+    [20.32,7.92,3.20,.9,false,0,17],[21.12,-2.14,3.04,3.1,false,0,19],
+    [-7.95,-12.41,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
+    [6.37,-13.47,3.68,.21,false,15,23],
   ] as const;
-  // Midline crowns formerly covered the low cutaway view from north and
-  // southwest. The same palms now frame the scene from the flanks.
-  PALMS.forEach(([a,b,h,c],i)=>palm(a,b,h,c,i<14&&i!==3&&i!==4&&i!==13));
+  PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near));
   addFenceBorders(earth);
   // A single optional night-only opaque batch: decorative glow, not lights,
   // shadows, transparent billboards or a second water renderer.
@@ -412,9 +412,7 @@ export function buildMalibuNeighborhood():T.Group {
 
   // A few selected palms carry tiny spiral lights rather than full bright
   // trunks. Match trunk bend and taper exactly so lamps don't hover.
-  for(const index of [0,1,3,4,9,11,21,22,23]){
-    const [a,b,h,turn]=PALMS[index]!;
-    const count=index===9?19:15;
+  for(const [a,b,h,turn,,count,index] of PALMS){
     for(let j=0;j<count;j++){
       const u=.13+.72*j/(count-1),p=turn+j*1.725;
       const cx=a+cos(turn)*h*.104*u**1.38,cz=b+sin(turn)*h*.104*u**1.38;
@@ -439,6 +437,7 @@ export function buildMalibuNeighborhood():T.Group {
   addSeaBridge(earth,night);
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
+  addBayHamlets(earth,night,ridgeHeight);
   addShoreLightReflections(night,malibuShore,waterY,
     MALIBU_FAR_LIGHTS.filter(([x,z])=>(z<-10 || x>0)&&ridgeHeight(x,z)>=-.025));
   const lightsEnd=night.p.length;
@@ -468,6 +467,7 @@ export function buildMalibuNeighborhood():T.Group {
   const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
   sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
   g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{setSea(phase);poolEffect.setPhase(phase);};
+  land.add(createBayWheel(new PaintBatch(),ridgeHeight));
   g.add(land,sea,nightMesh);
   return g;
 }

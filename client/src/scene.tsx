@@ -10,8 +10,10 @@ import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
+import { bindBayWheel } from "./house/bayWheel";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
+import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomLightBudget } from "./house/roomLightBudget";
 import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
@@ -163,8 +165,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickWaterfall = bindGardenWaterfall(house.group);
     const tickPool = bindPoolCaustics(house.group);
     const tickBayFire = bindBayFire(house.group);
+    const tickBayWheel=bindBayWheel(house.group);
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
+    const setTerraceGlow=bindTerraceGlow(house.group);
     bindRoomLightBudget(house.group);
     const diningCast=mountDiningCast(house.groups.furn_1f);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
@@ -208,6 +212,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         point.decay = room.decay;
       }
       setBounce(phase);
+      setTerraceGlow(phase);
       house.setPhase(phase);
     };
     phaseRef.current = applyPhase;
@@ -555,6 +560,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
+        tickBayWheel(dt, reduceMotion, camera);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
         diningCast.tick(camera, propsRef.current.floorView, gptWorking.current, moving, reduceMotion, dt, propsRef.current.dayPhase);
         const interior=propsRef.current.floorView!=="coast";

@@ -27,11 +27,23 @@ v.group.traverse(o=>{
   if(!(o.material instanceof T.MeshStandardMaterial))return;
   if(o.material.name==="salon_lace_glow")shade=o.material;
   const variant=o.material.customProgramCacheKey().split("-room-bounce-v1-")[1];
+  if(o.material.emissive.getHex()===0xfffdf8 && !o.material.transparent){
+    if(o.userData.wallRanges?.some(r=>r.name==="wall_1f_s_cutdecor"))assert.equal(variant,"entry");
+    if(o.parent?.name==="courtyard")assert.equal(variant,"garden");
+  }
   if(!variant)return;
   modes.add(variant);
   const shader={uniforms:{},vertexShader:"#include <begin_vertex>\n#include <project_vertex>",fragmentShader:"#include <opaque_fragment>"};
   o.material.onBeforeCompile(shader);
-  assert(shader.fragmentShader.includes("roomBounceGain * spill * diffuseColor.rgb"));
+  if(variant==="basin"){
+    assert.equal(o.material.name,"manor_fountain_water");
+    assert(shader.fragmentShader.includes("float shallow="));
+  }else assert(shader.fragmentShader.includes("roomBounceGain * spill * diffuseColor.rgb"));
+  if(variant==="entry"){
+    const slot=o.userData.wallRanges.find(r=>r.name==="wall_1f_s_cutdecor").slot;
+    assert(shader.vertexShader.includes(`villaWallSlot==${slot}.0`));
+    assert(!o.material.transparent);
+  }
   if(o.name==="wall_batch")assert(shader.vertexShader.includes("villaWallTransform"),"cutaway still composed");
   if(variant==="furniture")assert.match(o.parent.name,/^furn_[123]f$/);
   if(variant==="lift"){
@@ -41,7 +53,7 @@ v.group.traverse(o=>{
   if(variant==="garden")assert.equal(o.parent.name,"courtyard");
   masks.add(shader.uniforms.roomBounceGain);
 });
-assert.deepEqual(modes,new Set(["paper","floors","furniture","lift","garden"]));
+assert.deepEqual(modes,new Set(["paper","floors","furniture","lift","garden","entry","basin"]));
 assert.deepEqual(segments,new Set(["elevator_f1","elevator_f2","elevator_f3"]));
 assert.equal(masks.size,1);const gain=[...masks][0];
 const original=shade.emissiveIntensity;

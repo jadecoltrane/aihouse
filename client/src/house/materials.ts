@@ -397,9 +397,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   tintGlass(m.glassInner,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassDark,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
-  // 夜晚不要让整片墙和装饰边发亮；暖色主要来自局部灯光。
+  // Low, matte diffuse lift on the exterior pigments only. Interior
+  // wallpaper, trim, glass and every fixture keep their own phase values.
   m.wall.emissive.setHex(facadePaint(m.sunlitLook));
-  m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.015;
+  m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.27;
   m.wallInner.emissive.setHex(0xffece1);
   m.wallInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.025 : 0.035;
   m.trim.emissive.setHex(facadePaint(m.sunlitLook));
@@ -408,7 +409,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.windowTrim.emissiveIntensity = phase === "day" ? 0.014 : phase === "dusk" ? 0.027 : 0.02;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.025;
+  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.135;
   // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合 6 盏室内点光源形成参考图般的温馨金光
   m.floor.emissive.setHex(0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.018 : 0.045;

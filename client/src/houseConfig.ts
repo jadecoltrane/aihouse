@@ -123,13 +123,13 @@ export const PHASE_LOOK: Record<
   },
   night: {
     bg: "#344262", fogNear: 42, fogFar: 88,
-    // Lift the unlit edges with lavender-blue skylight, not global exposure.
-    // Golden fixtures still stand out and still cast the room's warm pools.
-    hemiSky: 0xc9c9e7, hemiGround: 0x80749a, hemiIntensity: 0.44,
-    sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xbcc5e9, fillIntensity: 0.16,
+    // Pearl-blue moonlight lifts shadowed chalk and pink tiles without an
+    // extra light or a new shadow render. Local warm room lights stay intact.
+    hemiSky: 0xe0e4f1, hemiGround: 0xaba297, hemiIntensity: 0.68,
+    sunColor: 0xddd8ec, sunIntensity: 0.32, fillColor: 0xd0d6eb, fillIntensity: 0.20,
     glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
     interiorEmissive: 0.035, interiorLightIntensity: 6.0,
-    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.18,
+    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.23,
   },
 };
 
