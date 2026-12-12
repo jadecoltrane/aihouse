@@ -4,8 +4,13 @@
       "lastRead": null,
       "lastPost": null,
       "lastPass": null,
-      "contextTokens": null,
-      "readTokens": null
+      "contextTokens": 695,
+      "readTokens": null,
+      "visit": {
+        "startedAt": 1797065823813,
+        "contextEnvelopeTokens": 760,
+        "readDelivered": false
+      }
     },
     "gemini": {
       "lastRead": null,
