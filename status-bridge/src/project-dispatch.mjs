@@ -21,7 +21,7 @@ async function dispatch(member,round,challenge){
   // Reserve before spawning. No retries on failed spawn (quota stays charged).
   const result=await call("submit",{op:"dispatch",member,round,prompt:challenge});
   const env={...process.env,ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
-  for(const key of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_CLI_|^ROUND_TABLE_SEAL_KEY$|^ROOM_GITHUB_TOKEN$/.test(key))delete env[key];
+  for(const key of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_CLI_|^ROUND_TABLE_SEAL_KEY$|^ROUND_TABLE_WEB_PRIVATE_KEY$|^ROOM_GITHUB_TOKEN$/.test(key))delete env[key];
   const wrapper=fileURLToPath(new URL("../bin/bridge-exec",import.meta.url));
   return new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
@@ -30,16 +30,28 @@ async function dispatch(member,round,challenge){
     child.on("error",reject);child.on("exit",code=>code===0?resolve():reject(Error(member+" CLI failed; budget charged")));
   });
 }
+async function dispatchWeb(round,challenge){
+  const argv=JSON.parse(process.env.ROUND_TABLE_WEB_GPT_CHAT_ADAPTER||"null");
+  if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a))throw Error("configure blocking ROUND_TABLE_WEB_GPT_CHAT_ADAPTER before reserving web dispatch");
+  const {ticket,task}=await call("submit",{op:"dispatch",member:"gpt-chat",round,prompt:challenge});
+  const wrapper=fileURLToPath(new URL("./web-dispatch.mjs",import.meta.url));
+  // Actual web adapter receives its ticket via stdin; status lease title contains no private prompt.
+  const env={...process.env};
+  const child=spawn(process.execPath,[wrapper,"run","gpt-chat",task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
+  child.stdin.on("error",()=>{});
+  child.stdin.end(JSON.stringify({projectId:id,round,ticket,privacy:id.startsWith("S-")?"private":"public",member:"gpt-chat"}));
+  await new Promise((resolve,reject)=>{child.once("error",reject);child.once("exit",code=>code===0?resolve():reject(Error("web adapter failed; budget charged")));});
+}
 async function main(){
   authenticateProjectActor("chii",token);
-  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok","gpt-astra"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok|gpt-astra] [1|2] [non-sensitive challenge]");
+  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok","gpt-astra","gpt-chat"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok|gpt-astra|gpt-chat] [1|2] [non-sensitive challenge]");
   if(target!=="auto"){
     if(id.startsWith("S-")&&roundText==="2"){
       if(prompt!==undefined)throw Error("private challenge must use stdin, not argv");
       let challenge="";for await(const chunk of process.stdin){challenge+=chunk;if(challenge.length>600)throw Error("challenge too long");}
-      return dispatch(target,2,challenge.trim());
+      return target==="gpt-chat"?dispatchWeb(2,challenge.trim()):dispatch(target,2,challenge.trim());
     }
-    return dispatch(target,Number(roundText),prompt);
+    return target==="gpt-chat"?dispatchWeb(Number(roundText),prompt):dispatch(target,Number(roundText),prompt);
   }
   if(roundText!=="1")throw Error("auto is first round only");
   let p=await call("read");

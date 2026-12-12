@@ -41,7 +41,12 @@
       "animation_count": 14,
       "bytes": 2803632,
       "sha256": "5f342e9c889862f3f1bd14137ccbdc54e7bdaed9cbf831539ae061dddf1bce8c",
-      "git_blob_sha": "e690a3c9c6b7ae1ee8527a1b245592b04696c967"
+      "git_blob_sha": "e690a3c9c6b7ae1ee8527a1b245592b04696c967",
+      "member_ids": [
+        "gpt-chat",
+        "gpt-astra"
+      ],
+      "member_id_kind": "legacy figure alias"
     },
     {
       "member_id": "grok",

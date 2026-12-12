@@ -307,3 +307,9 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 - 配置：把 `config/member-routing.example.json`、`config/ignore-patterns.example.json` 复制为同目录下去掉 `.example` 的文件名后按需改（示例里的 `main_agent_sessions_dir` 是占位路径）；真实配置文件不进仓库。
 - 和空间的关系：桥聚合四个成员的真实工作租约，算出 working/idle 后经发布队列中继到粉色别墅空间，驱动状态灯（绿=亲自干活、蓝=子线程在干活、灰=空闲）。聊天不算干活，只有工具活动才点灯（2026-12-12 修复）；虚拟机重启后旧租约全部失效，灯立刻灭。
 - `state/` 是运行时状态（快照、发布队列、日志），不进仓库，见 `.gitignore`。
+
+## 双 GPT 与网页派活租约
+
+成员现为 chii/gemini/grok/gpt-chat/gpt-astra。旧配置由 normalizeRoutingConfig 兼容；codex CLI 映射 gpt-astra，chatgpt.com 映射 gpt-chat。旧显式 codex 若无网页 URL 按 CLI 兼容处理，历史记录不重新归因。
+
+网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署与圆桌接入详见 ../room/README.md。

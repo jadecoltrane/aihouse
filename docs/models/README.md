@@ -8,10 +8,10 @@
 | --- | --- | --- | --- | --- | --- |
 | 小叽 | chii | chick | assets/models/chii.glb | v21 跪坐发裙修复 | 16 |
 | Gemini | gemini | gemini | assets/models/gemini.glb | v14 短裙椅坐修复 | 14 |
-| GPT | codex | codex | assets/models/gpt.glb | v9 优化 | 14 |
+| GPT（共享模型） | gpt-chat / gpt-astra | codex | assets/models/gpt.glb | v9 优化 | 14 |
 | Grok | grok | grok | assets/models/grok.glb | v13 优化 | 14 |
 
-更新时保持英文文件名和成员 ID 稳定，更新 manifest 中的版本、来源文件名、大小与校验值。GPT 的显示名称是 GPT，后端 ID 仍为 codex；不迁移数据库身份。
+更新时保持英文文件名和成员 ID 稳定，更新 manifest 中的版本、来源文件名、大小与校验值。GPT 的两个后端成员 ID 已拆为 gpt-chat 和 gpt-astra，figure 仍为 codex；共用原 GLB，不复制模型。
 
 ## 版本变化
 
@@ -36,7 +36,7 @@
 原发布说明记录了 GLB v2 文件头、accessor 范围、动画名称与数据对比，但未进行实际渲染、完整 glTF Validator 或场景兼容性测试。小叽 v21 和 Gemini v14 已进行此前的软件预览及本地文件校验；此次替换仅验证 Git blob SHA 和字节数与上传清单一致，不重新进行模型几何验证。Blender 渲染、实际家具接触及运行时集成仍待验证。原历史交接中的验证结果与已知限制原样保留。
 
 - [ ] 确认 Hatch SDK 静态资源打包与加载路径。
-- [ ] 实现 GLTFLoader、AnimationMixer、角色状态与动作映射。
+- [ ] 四人完整角色运行时；GPT 已有最小共享 GLTFLoader/AnimationMixer 接入，仍须实机验证。
 - [ ] 检查 RestCushion、Cooking、Eat、Sleep 的接触、穿模及过渡。
 - [ ] 检查头发/尾巴无物理的限制以及椅子、桌边匹配。
 - [ ] 重新评估整屋与四角色同时渲染的 draw calls、三角面、帧率和移动端表现。

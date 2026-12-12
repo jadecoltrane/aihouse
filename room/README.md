@@ -220,3 +220,5 @@ payload 先 {op:"read",round:1,ticket:"..."}，再 {op:"opinion",round:1,ticket:
 校验作者、票据、轮次和字数后原子写入作者文件+回执。私密 S- 项目拒绝进入该槽；
 私密 GPT 仍经脱敏摘要和已鉴权空间 action。此通道必须配置密钥并做实机联调，
 不能把 GitHub 请求提交本身当作成功投票。GitHub push 不作为工作灯信号。
+
+小叽可显式运行 `node status-bridge/src/project-dispatch.mjs <id> gpt-chat`；须先配置 ROUND_TABLE_WEB_GPT_CHAT_ADAPTER 为真实阻塞网页派发适配器 argv JSON 数组，适配器从 stdin 接收项目 ID/票据/轮次并私下传递给网页 GPT，真实回复后退出。脚本预留预算再自动代持网页租约；未配置适配器先拒绝，不消耗票据，不伪造唤醒。auto 永远不调用网页 GPT。私密项目适配器必须使用受保护的脱敏摘要通道。

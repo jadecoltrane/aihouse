@@ -16,9 +16,9 @@ async function main(){
   // Use only an adapter that returns on actual reply/failure, not one that merely opens a browser.
   const {lease_id}=await event("lease.start",{member:memberOrLease,title});
   const env={...process.env};delete env.ROUND_TABLE_MEMBER_TOKEN;
-  for(const k of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_SEAL_KEY$|^ROOM_GITHUB_TOKEN$/.test(k))delete env[k];
+  for(const k of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_SEAL_KEY$|^ROUND_TABLE_WEB_PRIVATE_KEY$|^ROOM_GITHUB_TOKEN$/.test(k))delete env[k];
   let child, timer, cap, lost=false;
-  const stop=()=>{lost=true;child?.kill("SIGTERM");};
+  const stop=()=>{lost=true;clearInterval(timer);child?.kill("SIGTERM");setTimeout(()=>child?.kill("SIGKILL"),5000).unref();};
   try{
     child=spawn(rest[1],rest.slice(2),{stdio:"inherit",env});
     timer=setInterval(()=>event("lease.heartbeat",{lease_id}).catch(()=>{stop();}),60000);
