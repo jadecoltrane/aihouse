@@ -5,6 +5,7 @@ import { api } from "./api";
 import type { Actions } from "../../server/src/actions";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member, type Status } from "./team";
 import { TeamBar } from "./TeamBar";
+import { displaySeats, defaultGptTarget } from "./teamSeats";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
@@ -293,7 +294,12 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
     refetchOnReconnect: false,
   });
   const members = memberStatus.data?.members ?? [];
-  const member = members.find((m) => m.id === memberId) ?? null;
+  const combined=memberId==="gpt";
+  const gptRows=useMemo(()=> (memberStatus.data?.members??[]).filter(m=>m.id==="gpt-chat"||m.id==="gpt-astra").sort((a,b)=>a.id==="gpt-chat"?-1:b.id==="gpt-chat"?1:0),[memberStatus.data?.members]);
+  const gptSeat=useMemo(()=>displaySeats(memberStatus.data?.members??[]).find(m=>m.id==="gpt"),[memberStatus.data?.members]);
+  const [target,setTarget]=useState<string|null>(null);
+  const defaultTarget=useMemo(()=>defaultGptTarget(gptRows),[gptRows]);
+  const member=combined?(gptRows.find(m=>m.id===target)??defaultTarget):members.find(m=>m.id===memberId)??null;
   const idleCardLine = useIdleCardLines(members);
 
   const [draft, setDraft] = useState("");
@@ -327,6 +333,7 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
       return;
     }
     setDraftError(null);
+    if(combined)setTarget(member.id);
     statusMutation.mutate({
       memberId: member.id as MemberId,
       status: "working",
@@ -336,7 +343,7 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
 
   if (!member) return null;
   return (
-      <div className="absolute inset-0 z-40" role="dialog" aria-label={`给${member.name}派活`}>
+      <div className="absolute inset-0 z-40" role="dialog" aria-label={`给${combined?"GPT":member.name}派活`}>
         <button
           type="button"
           aria-label="收起派活卡"
@@ -345,16 +352,16 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
         />
         <section className="drawer-up absolute inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] mx-auto max-w-[520px] rounded-3xl border border-white/50 bg-[var(--surface)] p-4 shadow-xl md:bottom-6">
           <div className="flex items-center gap-3">
-            <MemberHead figure={member.animal} status={member.status} size={44} />
+            <MemberHead figure={member.animal} status={gptSeat&&combined?gptSeat.status:member.status} size={44} />
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-bold text-[var(--text)]">
-                {member.name}
+                {combined?"GPT":member.name}
                 <span className="ml-2 text-xs font-semibold text-[var(--dim)]">
-                  {member.role}
+                  {combined?"Chat / Astra":member.role}
                 </span>
               </h2>
               <p className="truncate text-[13px] text-[var(--dim)]">
-                {member.status === "working"
+                {combined?(gptSeat?.status==="working"?"工作中":"休息中"):member.status === "working"
                   ? `工作中：${member.task || STATUS_META.working.hint} · ${elapsedText(member.updated_at)}`
                   : `休息中 · ${idleCardLine[member.id] ?? ""}`}
               </p>
@@ -368,6 +375,7 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
               <span aria-hidden="true">×</span>
             </button>
           </div>
+          {combined&&<div className="mt-3 space-y-1" role="group" aria-label="选择 GPT 派活对象">{gptRows.map(m=><button type="button" key={m.id} aria-pressed={member.id===m.id} disabled={statusMutation.isPending} onClick={()=>{setTarget(m.id);setSentTask(null);setDraftError(null);}} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm ${member.id===m.id?"ring-1 ring-[var(--accent)]":"bg-[var(--bg)]/80"}`}><span className="h-2 w-2 shrink-0 rounded-full" style={{background:statusDotColor(m.status,"self")}}/><b className="shrink-0">{m.id==="gpt-chat"?"Chat":"Astra"}</b><span className="min-w-0 flex-1 break-words">{STATUS_META[m.status].label}{m.task?" · "+m.task:""}</span>{member.id===m.id&&<small>已选</small>}</button>)}</div>}
           {sentTask && (
             <p role="status" className="mt-3 rounded-2xl bg-[var(--bg)]/80 px-3 py-2 text-sm text-[var(--text)]">
               已派发 ✓ {sentTask}

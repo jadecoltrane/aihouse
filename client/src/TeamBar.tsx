@@ -1,7 +1,8 @@
-import { memo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Status } from "./team";
+import { displaySeats } from "./teamSeats";
 import { TEAM_POLL_MS } from "./houseConfig";
 
 /**
@@ -38,7 +39,7 @@ export const TeamBar = memo(function TeamBar({
     refetchOnReconnect: false,
   });
 
-  const members = memberStatus.data?.members ?? [];
+  const members = useMemo(()=>displaySeats(memberStatus.data?.members ?? []),[memberStatus.data?.members]);
   const latest = memberStatus.data?.latestActivity ?? null;
   const counts = (s: Status) => members.filter((m) => m.status === s).length;
 
