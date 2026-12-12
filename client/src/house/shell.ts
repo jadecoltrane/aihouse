@@ -1054,7 +1054,16 @@ export function buildShell(m: Materials): GroupMap {
     // 隐轨移门板（全开贴墙：墙东面 x=1.425，移门西面 1.455 离墙 0.030 ≥ 0.025 消共面闪烁）
     g.add(box(0.08, DOOR_H, 0.9, m.trim, 1.495, DOOR_H / 2, 1.4, false));
     // 书房南侧半高墙：x 1.35~2.0 / z=-0.36，高 1.10H
-    g.add(box(0.65, 1.1, 0.12, m.wallInner, 1.675, 0.55, -0.36));
+    const studyDivider = box(0.65, 1.1, 0.12, m.wallInner, 1.675, 0.55, -0.36);
+    if(m.sunlitLook){
+      // Only the short study screen disappears in cutaways. Its original
+      // mesh is still present in full view; the bedroom wall stays intact.
+      const viewingScreen = new THREE.Group();
+      viewingScreen.name = "study_halfwall_cutaway";
+      viewingScreen.userData = {hideWhenCut:true,minCutScale:.87};
+      viewingScreen.add(studyDivider);
+      g.add(viewingScreen);
+    } else g.add(studyDivider);
   }
 
   /* ---------- 茶室单坡粉瓦顶（roof_tea，改法一） ----------

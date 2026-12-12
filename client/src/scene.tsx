@@ -10,6 +10,7 @@ import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindIndoorLife } from "./house/indoorLife";
+import { createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
@@ -85,6 +86,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
+    const sunlitSky = createSunlitSky();
+    const eveningSky = createCoastalEveningSky();
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -107,7 +110,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
     );
 
-    const day = PHASE_LOOK.day;
+    const day = phaseLook("day");
     const hemi = new THREE.HemisphereLight(day.hemiSky, day.hemiGround, day.hemiIntensity);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
@@ -163,9 +166,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     renderer.shadowMap.needsUpdate = true;
 
     const applyPhase = (phase: DayPhase) => {
-      const look = PHASE_LOOK[phase];
+      const look = phaseLook(phase);
       renderer.toneMappingExposure = look.exposure;
-      scene.background = new THREE.Color(look.bg);
+      scene.background = (phase === "day" ? sunlitSky : eveningSky) ?? new THREE.Color(look.bg);
       horizonFog.color.set(look.bg);
       horizonFog.near = look.fogNear;
       horizonFog.far = look.fogFar;
@@ -176,12 +179,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.intensity = look.sunIntensity;
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
-      for (const pt of interiorLights) {
-        pt.color.setHex(phase === "night" ? 0xffd28e : 0xffdfb8);
-        pt.intensity = look.interiorLightIntensity;
+      for (const [index,point] of interiorLights.entries()) {
+        const room = villaRoomLight(phase,index);
+        point.color.setHex(room.color);
+        point.intensity = room.intensity;
         // Keep artificial fill local so it does not wash out neighboring floors.
-        pt.distance = look.interiorLightRange;
-        pt.decay = look.interiorLightDecay;
+        point.distance = room.range;
+        point.decay = room.decay;
       }
       house.setPhase(phase);
     };
@@ -571,6 +575,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sharedGpt.dispose();
       house.dispose();
       sun.shadow.dispose();
+      sunlitSky?.dispose();
+      eveningSky?.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);
     };

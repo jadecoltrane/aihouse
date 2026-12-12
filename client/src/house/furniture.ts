@@ -4,7 +4,8 @@ import { buildSalonAccents } from "./salonAccents";
 import { addAtticCabinetDecor, addAtticDecor, addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
 import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
-import { terraceAccents } from "./nearHouse";
+import { terraceAccents, terraceTeaSetting } from "./nearHouse";
+import { buildMalibuTerraceParty } from "./malibuTerraceParty";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
@@ -176,15 +177,15 @@ function createFurnMats(m: Materials) {
     oakDark: std({ color: C.walnutSoft, roughness: 0.76 }),
     creamWood: std({ color: C.creamWood, roughness: 0.68, emissive: 0xfff5e4, emissiveIntensity: 0.04 }),
     linen: std({ color: C.linenCream, roughness: 0.9, emissive: 0xfff0d8, emissiveIntensity: 0.05 }),
-    oat: std({ color: C.linenOat, roughness: 0.88, emissive: 0xffe8cc, emissiveIntensity: 0.05 }),
+    oat: std({ color: m.sunlitLook ? 0xf1ddc7 : C.linenOat, roughness: 0.88, emissive: 0xffe8cc, emissiveIntensity: 0.05 }),
     blush: std({ color: C.blushPink, roughness: 0.86, emissive: 0xffd8e0, emissiveIntensity: 0.04 }),
-    rose: std({ color: C.dustyRose, roughness: 0.84 }),
-    sage: std({ color: C.sageFabric, roughness: 0.88 }),
-    butter: std({ color: C.butterYellow, roughness: 0.86 }),
+    rose: std({ color: m.sunlitLook ? 0xe39ab2 : C.dustyRose, roughness: 0.84 }),
+    sage: std({ color: m.sunlitLook ? 0x9acdaf : C.sageFabric, roughness: 0.88 }),
+    butter: std({ color: m.sunlitLook ? 0xf8d28d : C.butterYellow, roughness: 0.86 }),
     brass: std({ color: C.brassAntique, roughness: 0.35, metalness: 0.35 }),
     copper: std({ color: C.copperWarm, roughness: 0.32, metalness: 0.4 }),
     ceramic: std({ color: C.ceramicCream, roughness: 0.35 }),
-    ceramicBlue: std({ color: C.ceramicBlue, roughness: 0.4 }),
+    ceramicBlue: std({ color: m.sunlitLook ? 0xb0e1e8 : C.ceramicBlue, roughness: 0.4 }),
     terracotta: std({ color: C.terracotta, roughness: 0.82 }),
     olive: std({ color: C.oliveLeaf, roughness: 0.88 }),
     bread: std({ color: C.breadCrust, roughness: 0.85 }),
@@ -1291,7 +1292,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
     addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, "iris");
     addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, "fern");
-    if (suite) g.add(terraceAccents(m));
+    if (suite) {
+      g.add(terraceAccents(m));
+      if(m.sunlitLook) g.add(terraceTeaSetting(m),buildMalibuTerraceParty(m));
+    }
   }
 
   /* ========================================================================

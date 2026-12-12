@@ -69,10 +69,15 @@ function plank(g: CanvasRenderingContext2D, x: number, z: number, w: number, h: 
   }
 }
 
-function drawFloor(kind: Kind, g: CanvasRenderingContext2D) {
+const sunnyOak: Palette = ["#e5ceb4","#ebd5be","#dec6aa","#e7cfb8","#efdbc5"];
+const sunnyBoards: Palette = ["#ead7c1","#f0deca","#e2cdb8","#ecd8c3","#f2e1cc"];
+const sunnyFlags: Palette = ["#f1e9db","#f2eadf","#ebe4d7","#f6ede2","#f7f0e6"];
+const sunnyTea: Palette = ["#f0dcd4","#f4e1db","#ebd5cd","#f1ded6","#f5e4df"];
+
+function drawFloor(kind: Kind, g: CanvasRenderingContext2D, sunny: boolean) {
   if (kind === "parquet") {
     const cell = .135, rows = 49;
-    g.fillStyle = "#bea18d";
+    g.fillStyle = sunny ? "#d1b69c" : "#bea18d";
     g.fillRect(X0,Z0,SPAN,SPAN);
     g.save();
     g.rotate(Math.PI / 4);
@@ -83,21 +88,21 @@ function drawFloor(kind: Kind, g: CanvasRenderingContext2D) {
       if(step!==0&&step!==4)continue;
       const n=variant(i,j,oak.length);
       plank(g,i*cell,j*cell,cell*(step===0?4:1),cell*(step===0?1:4),
-        step===0?"x":"z",oak[n]!,variant(i+18,j+9,64),.005);
+        step===0?"x":"z",(sunny?sunnyOak:oak)[n]!,variant(i+18,j+9,64),.005);
     }
     g.restore();
   } else if (kind === "boards") {
-    g.fillStyle="#bda89d";g.fillRect(X0,Z0,SPAN,SPAN);
+    g.fillStyle=sunny?"#d3bca9":"#bda89d";g.fillRect(X0,Z0,SPAN,SPAN);
     for(let row=-28;row<=24;row++) for(let col=-5;col<=5;col++) {
       const board = variant(col,row,broadOak.length);
-      plank(g,col*1.44+mod(row,3)*.48,row*.28,1.44,.28,"x",broadOak[board]!,
+      plank(g,col*1.44+mod(row,3)*.48,row*.28,1.44,.28,"x",(sunny?sunnyBoards:broadOak)[board]!,
         variant(col+3,row+5,64),.0045);
     }
   } else if (kind === "check") {
     const d=.285;
-    g.fillStyle="#d5b8af";g.fillRect(X0,Z0,SPAN,SPAN);
-    const chalk=["#f2e4d5","#f4e6db","#f0e2d6"];
-    const rose=["#e4c1c7","#ebc8ca","#e8c4c8"];
+    g.fillStyle=sunny?"#e3c7bd":"#d5b8af";g.fillRect(X0,Z0,SPAN,SPAN);
+    const chalk=sunny?["#faf2e8","#fdf6ee","#f9f0e9"]:["#f2e4d5","#f4e6db","#f0e2d6"];
+    const rose=sunny?["#efb9ca","#f5c5d2","#f2bfce"]:["#e4c1c7","#ebc8ca","#e8c4c8"];
     for(let ix=-17;ix<=16;ix++)for(let iz=-12;iz<=2;iz++){
       const n=variant(ix,iz,3);
       g.fillStyle=(mod(ix+iz,2)===0?chalk:rose)[n]!;
@@ -105,8 +110,8 @@ function drawFloor(kind: Kind, g: CanvasRenderingContext2D) {
     }
   } else {
     const tileW=kind==="flags"?.55:.47, tileH=kind==="flags"?.375:.47;
-    const tone=kind==="flags"?limestone:teaStone;
-    g.fillStyle=kind==="flags"?"#c7b7ab":"#ccb8ac";g.fillRect(X0,Z0,SPAN,SPAN);
+    const tone=kind==="flags"?(sunny?sunnyFlags:limestone):(sunny?sunnyTea:teaStone);
+    g.fillStyle=kind==="flags"?(sunny?"#d9c9b5":"#c7b7ab"):(sunny?"#dfc8bb":"#ccb8ac");g.fillRect(X0,Z0,SPAN,SPAN);
     for(let i=-9;i<=10;i++)for(let j=-14;j<=10;j++){
       const r=variant(i,j,5);
       const x=i*tileW+(kind==="flags"?mod(j,2)*tileW*.5:0);
@@ -127,8 +132,8 @@ function floorMap(m: Materials, upper: boolean) {
   const g=canvas.getContext("2d")!;
   const p=SIZE/SPAN;
   g.setTransform(p,0,0,p,-X0*p,-Z0*p);
-  drawFloor(upper?"boards":"parquet",g);
-  if(!upper)for(const zone of groundZones)paintRegion(g,zone,()=>drawFloor(zone.type,g));
+  drawFloor(upper?"boards":"parquet",g,m.sunlitLook);
+  if(!upper)for(const zone of groundZones)paintRegion(g,zone,()=>drawFloor(zone.type,g,m.sunlitLook));
   g.setTransform(1,0,0,1,0,0);
   // Untextured slab edges and undersides remain quiet cream. The strip is
   // outside all slab XZ footprint UVs, with clearance for texture filtering.

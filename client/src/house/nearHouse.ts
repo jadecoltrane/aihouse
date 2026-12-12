@@ -120,3 +120,27 @@ export function terraceAccents(m:Materials){
   g.add(chair,table);
   return noShadow(g);
 }
+
+/** Tiny supported props: no changes to chairs, bistro layout or routes. */
+export function terraceTeaSetting(m:Materials){
+  const g=floorGroup("viewing_terrace_tea",-2.25,.538,1.65);
+  for(const [x,z] of [[-.116,.053],[.108,.086]]) {
+    g.add(cyl(.053,.046,.006,m.windowTrim,x,.003,z,12));
+    g.add(cyl(.035,.024,.037,m.shutterPink,x,.0245,z,10));
+    g.add(cyl(.028,.028,.003,m.walnut,x,.042,z,10));
+  }
+  g.add(cyl(.080,.073,.009,m.windowTrim,.004,.0045,-.077,14));
+  for(const [x,z] of [[-.034,-.091],[.038,-.101],[.006,-.047]]) {
+    g.add(cyl(.021,.020,.018,m.wood,x,.018,z,8));
+    g.add(cyl(.023,.023,.010,m.pinkDoor,x,.032,z,8));
+  }
+  return noShadow(g);
+}
+
+export function pergolaReadingBook(m:Materials){
+  const book=openBook(m);
+  book.name="viewing_garden_reading_book";
+  book.position.set(.47,.434,.008);
+  book.rotation.y=.18;
+  return noShadow(book);
+}

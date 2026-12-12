@@ -447,7 +447,7 @@ export function buildVilla(opts?: {
   manualViewAnimation?: boolean;
 }): Villa {
   const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
-  const mats: Materials = createMaterials(opts?.maxAniso);
+  const mats: Materials = createMaterials(opts?.maxAniso, true);
   const root = new THREE.Group();
   root.name = "houseRoot";
   const groups: GroupMap = {};
@@ -570,7 +570,15 @@ export function buildVilla(opts?: {
     mats.glassElevator.opacity = opacity;
   }, opts?.onShadowRefresh, opts?.manualViewAnimation);
 
+  const coastalWater = groups.exterior_neighborhood?.getObjectByName("malibu_sea_and_pool_batch");
+  const coastalWaterMaterial = coastalWater instanceof THREE.Mesh &&
+    coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
+  const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
   const setPhase = (phase: DayPhase) => {
+    if(coastalNightAccents)coastalNightAccents.visible=phase!=="day";
+    // Baked foam and pool glints share one daylight batch; dim it with the
+    // sky rather than leaving a luminous blue ocean at night.
+    coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
     applyPhaseToMaterials(mats, phase);
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;

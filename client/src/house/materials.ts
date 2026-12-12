@@ -27,9 +27,11 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-export function wallTexture(rx = 2, ry = 2) {
+const SUNNY = { wall:0xfffcf8, roof:0xeb6b9e, tile:0xffa2c5, shade:0x72bf54, lawn:0x8bd75d } as const;
+
+export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
   return canvasTexture(256, (g, s) => {
-    g.fillStyle = hex(VILLA_COLORS.wallCream);
+    g.fillStyle = hex(sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream);
     g.fillRect(0, 0, s, s);
     g.fillStyle = "rgba(235,222,202,0.16)";
     for (let y = 0; y < 4; y++)
@@ -46,9 +48,9 @@ const ROOF_TILE_ROWS = 6; // even repeat: stagger phase stays continuous at wrap
 const ROOF_TILE_U_PERIOD = ROOF_TILE_COLS * 0.30;
 const ROOF_TILE_V_PERIOD = ROOF_TILE_ROWS * 0.24;
 
-function roofTexture() {
+function roofTexture(sunlitLook = false) {
   return canvasTexture(256, (g, s) => {
-    g.fillStyle = hex(VILLA_COLORS.tileRoof);
+    g.fillStyle = hex(sunlitLook ? SUNNY.roof : VILLA_COLORS.tileRoof);
     g.fillRect(0, 0, s, s);
     const rows = ROOF_TILE_ROWS, rh = s / rows, cw = s / ROOF_TILE_COLS;
     for (let r = 0; r < rows; r++) {
@@ -57,7 +59,7 @@ function roofTexture() {
         const cx = i * cw + off + cw / 2;
         g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.07)" : "rgba(106,50,61,0.10)";
         g.beginPath(); g.arc(cx, y, cw / 2, 0, Math.PI); g.fill();
-        g.strokeStyle = hex(VILLA_COLORS.tileRoofLight);
+        g.strokeStyle = hex(sunlitLook ? SUNNY.tile : VILLA_COLORS.tileRoofLight);
         g.lineWidth = 1.7;
         g.beginPath(); g.arc(cx, y, cw / 2 - 1, 0, Math.PI); g.stroke();
       }
@@ -197,6 +199,7 @@ export function terraceTileTexture(rx = 1, ry = 1) {
 /* ---------- 共享材质工厂：透明玻璃统一一个实例 ---------- */
 
 export interface Materials {
+  sunlitLook: boolean;
   wall: THREE.MeshStandardMaterial;
   wallInner: THREE.MeshStandardMaterial;
   trim: THREE.MeshStandardMaterial;
@@ -251,12 +254,12 @@ export interface Materials {
   textures: THREE.Texture[];
 }
 
-export function createMaterials(maxAniso = 8): Materials {
+export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
   const porchStripeTex = porchStripeTexture();
   const wallInnerTex = wallpaperTexture();
-  const textures = [wallTexture(), roofTexture(), floorTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
+  const textures = [wallTexture(2,2,sunlitLook), roofTexture(sunlitLook), floorTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -298,6 +301,7 @@ export function createMaterials(maxAniso = 8): Materials {
   });
   roof.userData.roofTile = true;
   return {
+    sunlitLook,
     wall: new THREE.MeshStandardMaterial({
       map: textures[0], roughness: 0.82,
       emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.12,
@@ -307,14 +311,14 @@ export function createMaterials(maxAniso = 8): Materials {
       emissive: 0xffe4be, emissiveIntensity: 0.04,
     }),
     trim: new THREE.MeshStandardMaterial({
-      color: VILLA_COLORS.wallCream, roughness: 0.72,
+      color: sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream, roughness: 0.72,
       emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.1,
     }),
     windowTrim: new THREE.MeshStandardMaterial({
       color: VILLA_COLORS.windowWhite, roughness: 0.5,
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
-    awningPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.awningPink, roughness: 0.78 }),
+    awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xef80aa : VILLA_COLORS.awningPink, roughness: 0.78 }),
     porchCanopy: new THREE.MeshStandardMaterial({ map: porchStripeTex, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
@@ -335,8 +339,8 @@ export function createMaterials(maxAniso = 8): Materials {
     glassElevator,
     glassDark,
     halo,
-    lawn: new THREE.MeshStandardMaterial({ color: 0xa9c08a, roughness: 1 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x7d966b, roughness: 0.9 }),
+    lawn: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.lawn : 0xa9c08a, roughness: 1 }),
+    leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x7d966b, roughness: 0.9 }),
     gold: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.35, metalness: 0.25 }), // 浅金低金属度，不抢奶油白骨架
     pinkDoor: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.doorPink, roughness: 0.6 }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),

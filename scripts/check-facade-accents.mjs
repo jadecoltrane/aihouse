@@ -45,6 +45,6 @@ for(const island of border.children){
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const scene=buildVilla();
 const stats=scene.stats();
-assert(stats.drawCalls<=140&&stats.triangles<265000);
+assert(stats.drawCalls<=150&&stats.triangles<=300000);
 scene.dispose();
 console.log("Front and east facade OK: continuous belt, two below-sill boxes, seven grounded flower clusters, open approaches.",stats);

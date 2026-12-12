@@ -1,5 +1,5 @@
 import { facadeFoundationFlowers } from "./facadeAccents";
-import { porchAccents, verandaAccents } from "./nearHouse";
+import { pergolaReadingBook, porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
 import { easedSlab } from "./diningDesign";
 import { makeGardenWaterfall } from "./gardenWaterfall";
@@ -457,6 +457,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
           bench.add(cyl(.012,.012,top-.373,m.trim,x,(top+.373)/2,-.170,8));
         }
         bench.add(easedSlab(1.21,.299,.044,.061,.004,m.shutterPink,0,.434,.007));
+        if(m.sunlitLook) bench.add(pergolaReadingBook(m));
         g.add(bench);
       }else{
         // 长椅：原木座面＋靠背（北侧）＋奶油白椅腿

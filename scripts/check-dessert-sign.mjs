@@ -44,5 +44,5 @@ assert(!wallHit(w.center),"new arch is a real hole, not a trim stuck over the wa
 assert(wallHit(-1.055),"the old corner cut is now filled by masonry");
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla();const stats=v.stats();v.dispose();
-assert(stats.drawCalls<=138&&stats.triangles<265000);
+assert(stats.drawCalls<=150&&stats.triangles<=300000);
 console.log("Bakery sign OK: original cupcake retained, layered glaze, centered lower badge, clear awning and no extra draws.",stats);

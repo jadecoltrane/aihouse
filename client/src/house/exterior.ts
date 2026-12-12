@@ -1,4 +1,4 @@
-import { buildNeighborhood } from "./neighborhood";
+import { buildMalibuNeighborhood } from "./malibu";
 import * as THREE from "three";
 import { box, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
@@ -19,8 +19,7 @@ export function buildExterior(m: Materials): GroupMap {
   trayGroup.add(box(12.65, 0.08, 14.85, m.wood, -0.55, -0.05, 0.15, false)); // P0-1：二级木框下沉 0.03，顶面 +0.02→-0.01，与草坪/铺装顶 +0.025 拉开 0.035H，关投影
   G.exterior_tray = trayGroup;
 
-  const neighborhood = buildNeighborhood();
-  G.exterior_neighborhood = neighborhood;
+  G.exterior_neighborhood = buildMalibuNeighborhood();
 
   // Scene.background supplies the daylight palette; the miniature no longer
   // needs a low-contrast sky dome or an opaque repeating skyline cylinder.

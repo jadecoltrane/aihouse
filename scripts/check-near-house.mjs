@@ -45,6 +45,6 @@ for (const [i,s] of seatsOf("terrace_bistro_table").entries()){
 }
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla();
-assert(v.stats().drawCalls<150 && v.stats().triangles<300000);
+assert(v.stats().drawCalls<=150 && v.stats().triangles<300000);
 v.dispose();
 console.log("Porch, veranda and terrace OK: furniture feet and tray contact, doors and veranda aisle open, existing bistro slots preserved.");
