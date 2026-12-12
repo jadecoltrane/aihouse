@@ -18,10 +18,23 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 1,
+  "revision": 2,
   "budget": {
     "limit": 4,
-    "tickets": []
+    "tickets": [
+      {
+        "member": "gemini",
+        "round": 1,
+        "at": "2026-12-12T08:58:47.091Z",
+        "prompt": null,
+        "secret": {
+          "sealed": true,
+          "nonce": "HdH92F5tIXIEDHIf",
+          "tag": "cMwZgAJrH/pvvQF8XnXjsQ==",
+          "ciphertext": "OYgcxpStddKJ14FesdCWHbNkGA0QZRAaJ5ZU+8sYs1lGAt5GLiI="
+        }
+      }
+    ]
   },
   "timeline": [
     {
@@ -35,6 +48,12 @@
         "gemini",
         "grok"
       ]
+    },
+    {
+      "at": "2026-12-12T08:58:47.091Z",
+      "kind": "dispatch_authorized",
+      "member": "gemini",
+      "round": 1
     }
   ],
   "card": null,
