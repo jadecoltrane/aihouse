@@ -276,6 +276,16 @@ export const Actions = {
       const task = args.status === "idle" ? "" : args.task;
       const activity =
         args.status === "idle" ? null : (args.activity ?? "self");
+      // 同状态同任务重复调用直接早退：不写 updatedAt、不
+      // 插动态行、不发失效，免得无谓刷新让空间闪一下。
+      if (
+        prev &&
+        prev.status === args.status &&
+        (prev.activity ?? null) === activity &&
+        prev.task === task
+      ) {
+        return { ok: true };
+      }
       await db
         .update(schema.members)
         .set({ status: args.status, activity, task, updatedAt: new Date() })

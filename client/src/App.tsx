@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { subscribeSpaceViewer } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import { api } from "./api";
 import type { Actions } from "../../server/src/actions";
@@ -36,42 +35,6 @@ const FIELDS = actionFields<typeof Actions>();
 
 type MemberId = "chii" | "gemini" | "grok" | "codex";
 
-/** 实时刷新诊断：推送链路状态记在 window 与 <html> 属性
- *  上，可在探针/devtools 里查，不打扰人。 */
-type RealtimeDiagnostic = {
-  framed: boolean;
-  viewerSubscribed: boolean;
-  viewerState: "pending" | "available" | "unavailable" | "not-subscribed";
-  visibilityState: string;
-  subscribedAt: string | null;
-  lastViewerEventAt: string | null;
-  lastViewerChangeAt: string | null;
-  pollIntervalMs: number;
-  lastTeamDataAt: string | null;
-};
-
-function updateRealtimeDiagnostic(patch: Partial<RealtimeDiagnostic>) {
-  const host = window as unknown as {
-    __aiTeamRealtime?: RealtimeDiagnostic;
-  };
-  const next: RealtimeDiagnostic = {
-    framed: window.parent !== window,
-    viewerSubscribed: false,
-    viewerState: "pending",
-    visibilityState: document.visibilityState,
-    subscribedAt: null,
-    lastViewerEventAt: null,
-    lastViewerChangeAt: null,
-    pollIntervalMs: TEAM_POLL_MS,
-    lastTeamDataAt: null,
-    ...host.__aiTeamRealtime,
-    ...patch,
-  };
-  host.__aiTeamRealtime = next;
-  document.documentElement.dataset.realtimeFramed = String(next.framed);
-  document.documentElement.dataset.realtimeViewer = next.viewerState;
-}
-
 function elapsedText(iso: string): string {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "刚开始";
@@ -90,17 +53,21 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
 
 export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cardMemberId, setCardMemberId] = useState<string | null>(null);
   const swipeStartRef = useRef<number | null>(null);
   const drawerScrollRef = useRef<HTMLDivElement>(null);
 
-  // 轻量状态：派活卡读成员状态／任务。状态一变只重读它，
-  // 不拉全量，3D 场景不受影响。
+  // 状态隔离：App 只在派活卡／抽屉打开时才订阅成员状态；
+  // 平时状态刷新只重渲染 TeamBar，整树（顶部按钮的
+  // backdrop-blur 层等）不跟着重排，避免整屏闪一下。
+  // 状态推送走服务端定向失效 ["memberStatus"]（SDK 桥
+  // 监听自动安装）＋ TeamBar 30 秒轮询兜底；不订阅
+  // subscribeSpaceViewer——它在外部数据变化时会失效
+  // 全部查询，范围过大，正是闪屏来源之一。
   const memberStatus = useQuery({
     queryKey: ["memberStatus"],
     queryFn: () => api.getMemberStatus({}),
-    // 推送兜底轮询：推送到了即时失效重取，推送不到时
-    // 30 秒内兜底。后台也跑，壳内 webview 的可见性
-    // 不一定如实反映前台。
+    enabled: drawerOpen || cardMemberId !== null,
     refetchInterval: TEAM_POLL_MS,
     refetchIntervalInBackground: true,
   });
@@ -115,45 +82,6 @@ export function App() {
     refetchIntervalInBackground: true,
   });
 
-  // 平台推送订阅：外部聊天派活改了数据时通知已打开的
-  // 页面失效查询。顶层打开且无 viewer 断言时跳过（只会
-  // 403），状态靠轮询兜底。
-  useEffect(() => {
-    const framed = window.parent !== window;
-    const hasViewerAssertion = new URLSearchParams(
-      window.location.search,
-    ).has("viewer_assertion");
-    const shouldSubscribe = framed || hasViewerAssertion;
-    updateRealtimeDiagnostic({
-      framed,
-      viewerSubscribed: shouldSubscribe,
-      viewerState: shouldSubscribe ? "pending" : "not-subscribed",
-      visibilityState: document.visibilityState,
-      subscribedAt: shouldSubscribe ? new Date().toISOString() : null,
-    });
-    if (!shouldSubscribe) return;
-    return subscribeSpaceViewer((viewer, event) => {
-      const now = new Date().toISOString();
-      updateRealtimeDiagnostic({
-        viewerState: viewer ? "available" : "unavailable",
-        visibilityState: document.visibilityState,
-        lastViewerEventAt: now,
-        ...(event?.type === "change"
-          ? { lastViewerChangeAt: now }
-          : {}),
-      });
-    });
-  }, []);
-
-  const statusDataUpdatedAt = memberStatus.dataUpdatedAt;
-  useEffect(() => {
-    if (!statusDataUpdatedAt) return;
-    updateRealtimeDiagnostic({
-      visibilityState: document.visibilityState,
-      lastTeamDataAt: new Date(statusDataUpdatedAt).toISOString(),
-    });
-  }, [statusDataUpdatedAt]);
-
   // 派活卡／抽屉的成员列表读轻量状态；抽屉的动态／完成
   // 记录读重量 team（打开才读）。
   const members = memberStatus.data?.members ?? [];
@@ -161,13 +89,20 @@ export function App() {
   const milestones = team.data?.milestones ?? [];
   const completedTotal = team.data?.completed_total ?? 0;
 
-  const [now, setNow] = useState(() => new Date());
+  // 时钟只存 phase：phase 没变时 setState 同值直接 bail，
+  // 不每分钟整树重渲染。
+  const [autoPhase, setAutoPhase] = useState<DayPhase>(() =>
+    dayPhaseFor(new Date()),
+  );
   useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 60000);
+    const t = window.setInterval(
+      () => setAutoPhase(dayPhaseFor(new Date())),
+      60000,
+    );
     return () => window.clearInterval(t);
   }, []);
   const [dayMode, setDayMode] = useState<"auto" | DayPhase>("auto");
-  const dayPhase: DayPhase = dayMode === "auto" ? dayPhaseFor(now) : dayMode;
+  const dayPhase: DayPhase = dayMode === "auto" ? autoPhase : dayMode;
 
   // 视角持久化：重开后回到刚才看的视角，不丢视角。
   const [floorView, setFloorView] = useState<FloorView>(
@@ -199,7 +134,6 @@ export function App() {
 
   // 点成员打开派活卡：状态/当前任务 + 派活输入，发送走
   // 现有 setMemberStatus；工作中可点「完成，休息」。
-  const [cardMemberId, setCardMemberId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [draftError, setDraftError] = useState<string | null>(null);
   const [sentTask, setSentTask] = useState<string | null>(null);
@@ -223,12 +157,14 @@ export function App() {
       setDraftError(error instanceof Error ? error.message : "没发出去，再试一次");
     },
   });
-  const openCard = (id: string) => {
+  // 回调稳定引用：TeamBar 已 memo，App 重渲染时不连带它。
+  const openCard = useCallback((id: string) => {
     setCardMemberId(id);
     setDraft("");
     setDraftError(null);
     setSentTask(null);
-  };
+  }, []);
+  const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const sendDispatch = () => {
     if (!cardMember) return;
     const task = draft.trim();
@@ -275,7 +211,7 @@ export function App() {
         <TeamBar
           cardMemberId={cardMemberId}
           onOpenCard={openCard}
-          onOpenDrawer={() => setDrawerOpen(true)}
+          onOpenDrawer={openDrawer}
         />
 
         {/* 顶部时间切换：自动/白天/傍晚/夜晚 */}

@@ -317,10 +317,17 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     let cameraPlaced = false;
     let prevAspect = 0;
+    let lastW = 0;
+    let lastH = 0;
     const resize = () => {
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
       if (w === 0 || h === 0) return;
+      // 尺寸没变不重设画布：setSize 会清画布，ResizeObserver
+      // 误触发（dvh 抖动等）时平白闪一帧。
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
       renderer.setPixelRatio(Math.min(
         window.devicePixelRatio || 1, 1.75,
         Math.max(1, Math.sqrt(2400000 / (w * h))),

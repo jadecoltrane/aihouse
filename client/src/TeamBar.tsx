@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Status } from "./team";
@@ -13,7 +13,7 @@ import { TEAM_POLL_MS } from "./houseConfig";
  * （Scene3D 经 React.memo 隔离）不受影响。
  * 上滑打开详情抽屉的手势也收在这里。
  */
-export function TeamBar({
+export const TeamBar = memo(function TeamBar({
   cardMemberId,
   onOpenCard,
   onOpenDrawer,
@@ -134,4 +134,4 @@ export function TeamBar({
       )}
     </>
   );
-}
+});
