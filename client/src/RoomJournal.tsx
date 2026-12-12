@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import "./roomJournal.css";
@@ -35,7 +36,7 @@ export function RoomJournal() {
     <button type="button" className={"room-bookmark"+(!open&&newest&&newest!==seen?" room-bookmark-new":"")} aria-label="打开别墅手账" onClick={()=>{setOpen(true);void query.refetch();}}>
       <svg width="17" height="20" viewBox="0 0 17 20" fill="none" aria-hidden="true"><path d="M3 2h11v16l-5.5-4L3 18z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg>手账
     </button>
-    {open&&<div className="room-overlay" role="dialog" aria-modal="true" aria-label="别墅手账" onKeyDown={e=>{if(e.key==="Escape")close();}}>
+    {open&&createPortal(<div className="room-overlay" role="dialog" aria-modal="true" aria-label="别墅手账" onKeyDown={e=>{if(e.key==="Escape")close();}}>
       <button className="room-backdrop" aria-label="合上手账" onClick={close}/>
       <section className="room-sheet" onTouchStart={e=>{start.current=e.touches[0]?.clientY??null;}} onTouchMove={e=>{const y=e.touches[0]?.clientY;if(y!==undefined&&start.current!==null&&y-start.current>72&&(scroll.current?.scrollTop??0)<=0){start.current=null;close();}}} onTouchEnd={()=>{start.current=null;}}>
         <button className="room-handle" aria-label="下拉或点击合上" onClick={close}><span/></button>
@@ -66,6 +67,6 @@ export function RoomJournal() {
           </>}
         </div>
       </section>
-    </div>}
+    </div>,document.body)}
   </>;
 }

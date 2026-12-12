@@ -45,7 +45,7 @@ export function scanTranscriptTailForToolActivity(text) {
         if (callId) roomCalls.add(callId);
         continue;
       }
-    } else if (callId && roomCalls.has(callId)) continue;
+    } else if (isRoomTool(item.name) || (callId && roomCalls.has(callId))) continue;
     const t = parseTranscriptTime(row.created_at ?? item.created_at ?? row.timestamp);
     if (t != null && (latest == null || t > latest)) latest = t;
   }

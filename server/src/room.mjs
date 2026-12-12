@@ -42,8 +42,8 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   }
   async function file(name, sha) {
     const { data } = await github("/contents/" + ROOT + name + "?ref=" + sha);
-      if (data.encoding !== "base64") fail("unsupported journal file encoding", 503);
-      return JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
+    if (data.encoding !== "base64") fail("unsupported journal file encoding", 503);
+    return JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
   }
   async function snapshot(fresh = false) {
     if (!fresh && cache && now() - cache.checked < 30000) return cache;
@@ -108,7 +108,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
     return mutate(s => {
       const entry = reader(s, author);
       const messages = [];
-      const contextTokens = tokenUpperBound(s.context);
+      const contextTokens = tokenUpperBound(contextResult(s));
       const result = { messages, contextTokens, tokenUpperBound: 0, countKind: "utf8-upper-bound", more: false };
       const unread = s.room.messages.filter(m => m.seq > (entry.lastRead ?? 0));
       for (const m of unread.slice(0, Math.min(limit, 12))) {
