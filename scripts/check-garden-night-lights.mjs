@@ -30,7 +30,7 @@ for(let i=0;i<5;i++){
   assert(has(x,z,.064,2.74,2.85),"only the upper cream cornice carries the garland");
   assert(!has(x,z,.064,.5,2.53),"no bulbs or glowing vines at mid/low level on the posts");
 }
-const lights=[[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[1.68,4.18],[-.61,7.86],[1.70,7.86]];
+const lights=[[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18],[-.61,7.86],[1.70,7.86]];
 for(const [x,z] of lights){
   assert(has(x,z,.05,.32,.45),"stake lamp visible above the grass");
   const grade=z>7.5?.016:.025;

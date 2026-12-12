@@ -71,7 +71,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
     lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
-  for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[1.68,4.18]] as const)stake(x,z,.025);
+  for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
   const outside=positions.length/3;
   stake(-.61,7.86,.016);
   stake(1.70,7.86,.016);
