@@ -5,11 +5,13 @@ import { readFileSync } from "node:fs";
 import { Aggregator } from "./aggregator.js";
 import { Publisher } from "./publisher.js";
 import { Reconciler } from "./reconciler.js";
-import { route, splitArgv } from "./router.js";
+import { route, splitArgv, normalizeRoutingConfig, MEMBERS } from "./router.js";
+import { authenticateProjectActor } from "../../server/src/project-auth.mjs";
 import { isRoomCommand } from "./room-ignore.js";
 
 export class Bridge {
   constructor({ config, ignorePatterns, paths, log }) {
+    config=normalizeRoutingConfig(config);
     this.config = config;
     this.ignorePatterns = ignorePatterns || [];
     this.paths = paths;
@@ -40,10 +42,26 @@ export class Bridge {
   handleEvent(ev) {
     const type = ev?.type;
     if (!type) return { ok: false, error: "missing type" };
+    const existing=this.aggregator.leases.get(ev.lease_id);
+    const web=ev.source==="web-dispatch"||existing?.source==="web-dispatch";
+    if(web){
+      try{authenticateProjectActor("chii",ev.dispatch_token);}catch{return {ok:false,error:"web-dispatch requires host credential"};}
+      if(type==="lease.start"){
+        if(!["gpt-chat","gemini"].includes(ev.member)||typeof ev.title!=="string"||!ev.title.trim()||Array.from(ev.title).length>120||existing)return {ok:false,error:"invalid web-dispatch start"};
+        // Explicit host-held lease; no fake PID/session or implicit parent renewal.
+        ev={type,source:"web-dispatch",member:ev.member,title:ev.title.trim(),ttl:180};
+      }else{
+        if(!existing||existing.source!=="web-dispatch")return {ok:false,error:"unknown web-dispatch lease"};
+        // Never copy credentials, prompt text, session or PID into lease state.
+        ev={type,lease_id:ev.lease_id,reason:ev.reason,waiting:ev.waiting};
+        if(!["lease.heartbeat","lease.end"].includes(type))return {ok:false,error:"unsupported web-dispatch event"};
+      }
+    }
     if (type === "lease.start") {
       if (this.isIgnored(ev.command || "")) return { ok: true, ignored: true };
       const argv = ev.argv && ev.argv.length ? ev.argv : splitArgv(ev.command || "");
-      const routed = ev.member ? { member: ev.member, via: "P0-explicit" } : route({ ...ev, argv }, this.config);
+      const routed = route({ ...ev, argv }, this.config);
+      if(!MEMBERS.has(routed.member))return {ok:false,error:"unknown member"};
       const lease = this.aggregator.startLease({ ...ev, argv, member: routed.member });
       // lease.start 立刻认领 session：短命租约（1 秒内结束）等不到 5 秒 tick 也能注册，
       // 否则修法 B 永远认不到它，防诈尸和真实短任务都会丢认领。

@@ -2,7 +2,25 @@
 // 优先级 P0 显式标记 → P1 CLI／模型参数 → P2 角色／cron 名 → P3 浏览器域名 → P4 默认归 chii。
 // Jade 2026-12-09 已定：Claude 跑 agy 归 gemini（文案标注用 Claude 跑）。
 
-const MEMBERS = new Set(["chii", "gemini", "grok", "codex"]);
+export const MEMBERS = new Set(["chii", "gemini", "grok", "gpt-chat", "gpt-astra"]);
+export function normalizeRoutingConfig(config) {
+  const c=structuredClone(config);
+  const legacy=(id,fallback="gpt-astra")=>id==="codex"?fallback:id;
+  c.members=[...MEMBERS];
+  c.defaults={...c.defaults,member:legacy(c.defaults?.member??"chii")};
+  c.cli_model_routing={...c.cli_model_routing,codex:"gpt-astra",agy:{...c.cli_model_routing?.agy}};
+  for(const k of Object.keys(c.cli_model_routing.agy))c.cli_model_routing.agy[k]=legacy(c.cli_model_routing.agy[k]);
+  c.domain_routing={...c.domain_routing,"chatgpt.com":"gpt-chat","gemini.google.com":"gemini"};
+  for(const k of Object.keys(c.domain_routing))c.domain_routing[k]=legacy(c.domain_routing[k], "gpt-chat");
+  c.cron_routing=Object.fromEntries(Object.entries(c.cron_routing??{}).map(([k,v])=>[k,legacy(v)]));
+  c.role_keywords=(c.role_keywords??[]).map(r=>({...r,member:legacy(r.member,"gpt-chat")}));
+  if(!c.role_keywords.some(r=>r.member==="gpt-astra"))c.role_keywords.unshift({match:["攻坚","特别难","Astra","astra"],member:"gpt-astra"});
+  return c;
+}
+function webDomain(url){
+  try {const h=new URL(url).hostname.toLowerCase();if(h==="chatgpt.com"||h.endsWith(".chatgpt.com"))return "gpt-chat";if(h==="gemini.google.com"||h==="aistudio.google.com")return "gemini";}catch{}
+  return null;
+}
 
 // 基础 shell 风格分词（处理 "a b" 与 --model=x）
 export function splitArgv(command) {
@@ -53,22 +71,27 @@ export function route(event, config) {
   const ev = event || {};
   // P0：显式标记。AI_TEAM_MEMBER / --as / event.member / role 前缀 [gemini]
   const explicit = ev.member || ev.as;
+  if(explicit==="codex")return {member:webDomain(ev.url)||"gpt-astra",via:"P0-legacy"};
   if (explicit && MEMBERS.has(explicit)) return { member: explicit, via: "P0-explicit" };
-  const rolePrefix = /^\s*\[(chii|gemini|grok|codex)\]/i.exec(ev.role || ev.title || "");
-  if (rolePrefix) return { member: rolePrefix[1].toLowerCase(), via: "P0-role-prefix" };
+  const rolePrefix = /^\s*\[(chii|gemini|grok|gpt-chat|gpt-astra|codex)\]/i.exec(ev.role || ev.title || "");
+  if (rolePrefix) return { member: rolePrefix[1].toLowerCase()==="codex"?"gpt-astra":rolePrefix[1].toLowerCase(), via: "P0-role-prefix" };
 
   // P1：CLI 可执行文件 + 模型参数
-  const argv = splitArgv(ev.command || "");
+  const argv = Array.isArray(ev.argv)&&ev.argv.length?ev.argv:splitArgv(ev.command || "");
   const cmd = basename(argv[0] || "").toLowerCase();
   const cliRouting = config.cli_model_routing || {};
-  if (cmd === "codex" || (cliRouting.codex && cmd === "codex")) return { member: "codex", via: "P1-cli-codex" };
+  if (cmd === "codex" || (cliRouting.codex && cmd === "codex")) return { member: "gpt-astra", via: "P1-cli-codex" };
   if (cmd === "grok") return { member: "grok", via: "P1-cli-grok" };
   if (cmd === "agy") {
-    const member = modelToMember(findModel(argv), cliRouting.agy || {});
+    const raw = modelToMember(findModel(argv), cliRouting.agy || {});
+    const member=raw==="codex"?"gpt-astra":raw;
     const model = findModel(argv) || "";
     const via = /claude|opus|sonnet/i.test(model) ? "P1-cli-agy-claude->gemini" : "P1-cli-agy-model";
     return { member, via, model };
   }
+
+  const browser=webDomain(ev.url);
+  if(browser)return {member:browser,via:"P3-domain"};
 
   // P2：子线程角色 / 定时任务名
   const roleText = `${ev.role || ""} ${ev.title || ""}`;

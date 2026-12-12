@@ -127,7 +127,7 @@ export class Publisher {
     let maxSeq = 0;
     for (const item of this.pendingIntents()) {
       if (item.seq > maxSeq) maxSeq = item.seq;
-      if (item.memberId) latest[item.memberId] = item;
+      if (item.memberId && this.config.members.includes(item.memberId)) latest[item.memberId] = item; // discard pending legacy codex entries, keep maxSeq for ack
     }
     const updates = [];
     for (const item of Object.values(latest)) {

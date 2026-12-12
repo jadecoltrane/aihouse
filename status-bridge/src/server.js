@@ -20,7 +20,7 @@ const ROOT = join(__dirname, "..");
 const PORT = Number(process.env.STATUS_BRIDGE_PORT || 18790);
 const HOST = "127.0.0.1";
 
-const config = loadJson(join(ROOT, "config", "member-routing.json"), { members: ["chii", "gemini", "grok", "codex"], defaults: {} });
+const config = loadJson(join(ROOT, "config", "member-routing.json"), loadJson(join(ROOT,"config","member-routing.example.json"),{}));
 const ignore = loadJson(join(ROOT, "config", "ignore-patterns.json"), { patterns: [] });
 
 const paths = {

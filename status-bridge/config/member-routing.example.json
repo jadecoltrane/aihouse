@@ -3,15 +3,15 @@
   "cli_model_routing": {
     "agy": {
       "claude": "gemini",
-      "codex": "codex",
+      "codex": "gpt-astra",
       "default": "gemini",
       "gemini": "gemini",
-      "gpt": "codex",
-      "o3": "codex",
+      "gpt": "gpt-astra",
+      "o3": "gpt-astra",
       "opus": "gemini",
       "sonnet": "gemini"
     },
-    "codex": "codex",
+    "codex": "gpt-astra",
     "grok": "grok"
   },
   "cron_routing": {
@@ -47,7 +47,7 @@
   },
   "domain_routing": {
     "aistudio.google.com": "gemini",
-    "chatgpt.com": "codex",
+    "chatgpt.com": "gpt-chat",
     "gemini.google.com": "gemini",
     "grok.com": "grok"
   },
@@ -62,10 +62,20 @@
     "chii",
     "gemini",
     "grok",
-    "codex"
+    "gpt-chat",
+    "gpt-astra"
   ],
   "note": "路由映射：决定一条工作归谁。按“实际算力与职能执行者”归属，不按发起者。优先级 P0 显式标记 → P1 CLI／模型参数 → P2 角色／cron 名 → P3 浏览器域名 → P4 默认归 chii。Jade 2026-12-09 已定：Claude 跑 agy 归 gemini。",
   "role_keywords": [
+    {
+      "match": [
+        "攻坚",
+        "特别难",
+        "Astra",
+        "astra"
+      ],
+      "member": "gpt-astra"
+    },
     {
       "match": [
         "评审",
@@ -100,7 +110,7 @@
         "3D",
         "空间"
       ],
-      "member": "codex"
+      "member": "gpt-chat"
     },
     {
       "match": [
@@ -117,5 +127,5 @@
       "member": "chii"
     }
   ],
-  "version": 1
+  "version": 2
 }
