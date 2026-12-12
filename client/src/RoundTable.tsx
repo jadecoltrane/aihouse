@@ -12,11 +12,6 @@ const PHASE_BY_STATE:Record<string,number>={OPEN:0,OPINIONS:1,DECISION:2,EXECUTI
 const phaseFor=(s:string)=>PHASE_BY_STATE[s]??0;
 const useProjects=()=>useQuery({queryKey:["roundTable"],queryFn:()=>api.listRoundTable({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false});
 type Detail=ApiResponse<typeof api,"readRoundTable">;
-export function RoundTableTab({active,onClick}:{active:boolean;onClick:()=>void}){
-  const list=useProjects();
-  const waiting=list.data?.projects.some(p=>p.waitingForJade||p.state==="SIGN_OFF");
-  return <button aria-pressed={active} onClick={onClick} className="round-tab">议事{waiting&&<span className="round-dot" aria-label="等你拍板或收尾"/>}</button>;
-}
 function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
   const [type,setType]=useState<"listen"|"execute">("listen");
@@ -90,7 +85,7 @@ function ProjectDetail({id,onBack}:{id:string;onBack:()=>void}){
     {!data.meta.frozen_spec&&["OPEN","OPINIONS","DECISION"].includes(data.meta.state)&&<div className="round-options"><button onClick={()=>void stop("pause")}>暂停</button><button onClick={()=>void stop("cancel")}>取消</button></div>}{stopError&&<p role="alert">{stopError}</p>}
   </>}</>;
 }
-export function RoundTable(){
+export function RoundTable({onLongRead}:{onLongRead:()=>void}){
   const list=useProjects();
   const [selected,setSelected]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
@@ -98,12 +93,12 @@ export function RoundTable(){
   if(selected)return <ProjectDetail key={selected} id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
   return <div className="round-table">
     <nav className="round-options" aria-label="议事分段"><button aria-pressed={section==="projects"} onClick={()=>setSection("projects")}>大项目</button><button aria-pressed={section==="debates"} onClick={()=>setSection("debates")}>自由辩论</button></nav>
-    {section==="debates"?<DebatePanel/>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
+    {section==="debates"?<DebatePanel onLongRead={onLongRead}/>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);onLongRead();}}/></>:<>
       <div className="round-heading"><div><h3>茶室圆桌</h3><p className="round-muted">各抒所见，由 Jade 拍板。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 新议题</button></div>
       {list.isError&&<p role="alert">档案暂不可用。<button onClick={()=>void list.refetch()}>重试</button></p>}
       {list.data?.publicUnavailable&&<p className="round-muted">公开档案暂不可用；私密档案独立保存。</p>}
       {list.data?.projects.length===0&&<p className="room-empty">茶室还没有议题。</p>}
-      {list.data?.projects.map(p=><button key={p.id} className="round-project" onClick={()=>setSelected(p.id)}><span><strong>{p.question}</strong><small>{p.id} · {p.privacy==="private"?"私密":"公开"} · {p.waitingForJade?"等你拍板":p.state==="DECISION"?"已冻结":STATES[p.state]}</small></span>{(p.waitingForJade||p.state==="SIGN_OFF")&&<span className="round-dot" aria-label="待拍板或收尾"/>}<span>›</span></button>)}
+      {list.data?.projects.map(p=><button key={p.id} className="round-project" onClick={()=>{setSelected(p.id);onLongRead();}}><span><strong>{p.question}</strong><small>{p.id} · {p.privacy==="private"?"私密":"公开"} · {p.waitingForJade?"等你拍板":p.state==="DECISION"?"已冻结":STATES[p.state]}</small></span>{(p.waitingForJade||p.state==="SIGN_OFF")&&<span className="round-dot" aria-label="待拍板或收尾"/>}<span>›</span></button>)}
     </>}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import { api } from "./api";
@@ -9,11 +9,12 @@ import { displaySeats, defaultGptTarget } from "./teamSeats";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
+import {VillaHud} from "./VillaHud";
+import {VillaSheet} from "./VillaSheet";
+import {defaultSheetHeight,nextDayMode,type SceneAction,type SheetHeight,type SheetKind,type DayMode} from "./villaInteraction";
+import "./villaUI.css";
 import {
-  FLOOR_VIEW_LABELS,
-  FLOOR_VIEW_ORDER,
   PHASE_LOOK,
-  ROOM_ORDER,
   TEAM_POLL_MS,
   dayPhaseFor,
   type DayPhase,
@@ -78,204 +79,48 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
+type Sheet = {kind:"dispatch";memberId:string}|{kind:"journal"|"projects"|"detail"};
 export function App() {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [cardMemberId, setCardMemberId] = useState<string | null>(null);
-
-  // 时钟只存 phase：phase 没变时 setState 同值直接 bail，
-  // 不每分钟整树重渲染。
-  const [autoPhase, setAutoPhase] = useState<DayPhase>(() =>
-    dayPhaseFor(new Date()),
-  );
-  useEffect(() => {
-    const t = window.setInterval(
-      () => setAutoPhase(dayPhaseFor(new Date())),
-      60000,
-    );
-    return () => window.clearInterval(t);
-  }, []);
-  const [dayMode, setDayMode] = useState<"auto" | DayPhase>("auto");
-  const dayPhase: DayPhase = dayMode === "auto" ? autoPhase : dayMode;
-
-  // 视角持久化：重开后回到刚才看的视角，不丢视角。
-  const [floorView, setFloorView] = useState<FloorView>(
-    () => loadSavedCameraView()?.floorView ?? "daily",
-  );
-  const [floorViewSignal, setFloorViewSignal] = useState(0);
-  const [resetSignal, setResetSignal] = useState(0);
-  // P1-R3：房间聚焦目标（中文房间名）；null 时 focus 回退全敞开。
-  const [focusRoom, setFocusRoom] = useState<RoomName | null>(
-    () => loadSavedCameraView()?.focusRoom ?? null,
-  );
-  const goFloorView = (view: FloorView) => {
-    if (view !== "focus") setFocusRoom(null);
-    setFloorView(view);
-    setFloorViewSignal((n) => n + 1);
-  };
-  /** 点房间：切 focus 并飞向该房间（分层规则＋井段按房间楼层取）。 */
-  const goFocusRoom = (room: RoomName) => {
-    setFocusRoom(room);
-    setFloorView("focus");
-    setFloorViewSignal((n) => n + 1);
-  };
-  /** 室外开会事件：切 show 的完整外壳（暂无后端开会事件，按钮即入口）。 */
-  const goMeeting = () => {
-    setFocusRoom(null);
-    setFloorView("show");
-    setFloorViewSignal((n) => n + 1);
-  };
-
-  // 回调稳定引用：TeamBar 已 memo，App 重渲染时不连带它。
-  // 派活卡／抽屉的查询与输入状态都在各自子组件里，
-  // 打开才挂载订阅，状态刷新传不到 App 本体。
-  const openCard = useCallback((id: string) => setCardMemberId(id), []);
-  const closeCard = useCallback(() => setCardMemberId(null), []);
-  const openDrawer = useCallback(() => setDrawerOpen(true), []);
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-
-  return (
-    <div
-      className="relative h-[100dvh] touch-none overflow-hidden overscroll-none text-[var(--text)]"
-      style={{
-        background: PHASE_LOOK[dayPhase].bg,
-        transition: "background 0.8s ease",
-      }}
-    >
-      <main aria-label="粉色别墅娃娃屋" className="absolute inset-0">
-        <Scene3D
-          dayPhase={dayPhase}
-          floorView={floorView}
-          floorViewSignal={floorViewSignal}
-          focusRoom={focusRoom}
-          resetSignal={resetSignal}
-        />
-        {/* 底部成员栏（状态灯隔离层）：状态只刷新它，3D 场景不受影响 */}
-        <TeamBar
-          cardMemberId={cardMemberId}
-          onOpenCard={openCard}
-          onOpenDrawer={openDrawer}
-        />
-
-        <RoomJournal />
-
-        {/* 顶部时间切换：自动/白天/傍晚/夜晚 */}
-        <div
-          role="group"
-          aria-label="昼夜光影切换"
-          className="absolute left-3 top-[calc(10px+env(safe-area-inset-top))] z-30 flex items-center gap-0.5 rounded-full bg-white/90 p-0.5 shadow-md"
-        >
-          {(
-            [
-              ["auto", "自动"],
-              ["day", "白天"],
-              ["dusk", "傍晚"],
-              ["night", "夜晚"],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setDayMode(mode)}
-              aria-pressed={dayMode === mode}
-              aria-label={`昼夜光影：${label}`}
-              className={`rounded-full px-2 py-1 text-[11px] font-bold leading-none ${dayMode === mode
-                  ? "bg-[#f2c94c] text-[#6a4a1f]"
-                  : "text-[#8a6f52]"
-                }`}
-              style={{ minHeight: 0 }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* 视角切换：日常 / 全敞开 / 观赏 / 1F / 2F / 3F / 客厅大景 / 工作室大景 / 房间聚焦 */}
-        <div className="absolute inset-x-3 top-[calc(44px+env(safe-area-inset-top))] z-30 flex flex-wrap justify-end gap-1">
-          <div
-            role="group"
-            aria-label="视角切换"
-            className="flex max-w-full flex-wrap items-center justify-end gap-0.5 rounded-2xl bg-white/90 p-0.5 shadow-md"
-          >
-            {FLOOR_VIEW_ORDER.map((view) => (
-              <button
-                key={view}
-                type="button"
-                onClick={() => goFloorView(view)}
-                aria-pressed={floorView === view}
-                aria-label={`视角：${FLOOR_VIEW_LABELS[view]}`}
-                className={`rounded-full px-2 py-1.5 text-[11px] font-bold leading-none ${floorView === view
-                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                    : "text-[#8a6f52]"
-                  }`}
-              >
-                {FLOOR_VIEW_LABELS[view]}
-              </button>
-            ))}
-          </div>
-          {/* P1-R3：室外开会事件入口——切 show 的完整外壳 */}
-          <button
-            type="button"
-            onClick={goMeeting}
-            aria-label="室外开会：切到观赏完整外壳"
-            title="室外开会：切到观赏完整外壳"
-            className="rounded-full bg-white/90 px-2.5 py-1.5 text-[11px] font-bold text-[#8a6f52] shadow-md"
-          >
-            室外开会
-          </button>
-          {/* P1-R3：房间聚焦目标——点房间飞向该房间；未选房间时 focus 回退全敞开 */}
-          {floorView === "focus" && (
-            <div
-              role="group"
-              aria-label="房间选择"
-              className="flex max-w-full flex-wrap items-center justify-end gap-0.5 rounded-2xl bg-white/90 p-0.5 shadow-md"
-            >
-              {ROOM_ORDER.map((room) => (
-                <button
-                  key={room}
-                  type="button"
-                  onClick={() => goFocusRoom(room)}
-                  aria-pressed={focusRoom === room}
-                  aria-label={`聚焦房间：${room}`}
-                  className={`rounded-full px-2 py-1.5 text-[11px] font-bold leading-none ${focusRoom === room
-                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                      : "text-[#8a6f52]"
-                    }`}
-                >
-                  {room}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* 复位视角 */}
-        <div className="absolute bottom-[calc(176px+env(safe-area-inset-bottom))] right-4 z-30 md:bottom-28">
-          <button
-            type="button"
-            onClick={() => {
-              setFloorView("daily");
-              setFocusRoom(null); // M-R5：复位清掉残留房间，别下次点「房间聚焦」时复活旧房间
-              setResetSignal((n) => n + 1);
-            }}
-            aria-label="复位视角，回到默认正面全景"
-            title="复位视角"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-[18px] font-bold text-[#8a6f52] shadow-md"
-          >
-            <span aria-hidden="true">⤢</span>
-          </button>
-        </div>
-
-      </main>
-
-      {/* 派活卡：点底部成员打开，打开才挂载订阅 */}
-      {cardMemberId !== null && (
-        <DispatchCard key={cardMemberId} memberId={cardMemberId} onClose={closeCard} />
-      )}
-
-      {/* 详情抽屉：打开才挂载订阅 */}
-      {drawerOpen && <DetailDrawer onClose={closeDrawer} />}
-    </div>
-  );
+  const [sheet,setSheet]=useState<Sheet|null>(null);
+  const [height,setHeight]=useState<SheetHeight>(65);
+  const [pure,setPure]=useState(false);
+  const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseFor(new Date()));
+  useEffect(()=>{const t=window.setInterval(()=>setAutoPhase(dayPhaseFor(new Date())),60000);return()=>window.clearInterval(t);},[]);
+  const [dayMode,setDayMode]=useState<DayMode>("auto");
+  const dayPhase=dayMode==="auto"?autoPhase:dayMode;
+  const [floorView,setFloorView]=useState<FloorView>(()=>loadSavedCameraView()?.floorView??"daily");
+  const [mode,setMode]=useState<"daily"|"open"|"show">(()=>{const v=loadSavedCameraView()?.floorView;return v==="open"||v==="show"?v:"daily";});
+  const [floorViewSignal,setFloorViewSignal]=useState(0);
+  const [focusRoom,setFocusRoom]=useState<RoomName|null>(()=>loadSavedCameraView()?.focusRoom??null);
+  const goFloorView=useCallback((view:FloorView)=>{
+    setFocusRoom(null);setFloorView(view);
+    if(view==="daily"||view==="open"||view==="show")setMode(view);
+    setFloorViewSignal(n=>n+1);
+  },[]);
+  const close=useCallback(()=>setSheet(null),[]);
+  const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
+  const openCard=useCallback((memberId:string)=>open({kind:"dispatch",memberId}),[open]);
+  const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
+  const onSceneAction=useCallback((action:SceneAction)=>{
+    if(action==="restore"){setPure(false);return;}
+    if(action==="journal"||action==="projects"){open({kind:action});return;}
+    if(action==="meeting"){goFloorView("show");return;}
+    goFloorView(action);
+  },[open,goFloorView]);
+  const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
+  useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
+  const longRead=useCallback(()=>setHeight(88),[]);
+  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"?"客厅 · 别墅手账":sheet?.kind==="projects"?"餐桌 · 议事":"成员状态 · 最近动态";
+  return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
+    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0">
+      <Scene3D dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} resetSignal={0} pure={pure} onSceneAction={onSceneAction}/>
+      <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
+      {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
+    </main>
+    {sheet&&<VillaSheet title={title} height={height} onHeight={setHeight} onClose={close}>
+      {sheet.kind==="dispatch"?<DispatchCard key={sheet.memberId} memberId={sheet.memberId}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead}/>}
+    </VillaSheet>}
+  </div>;
 }
 
 /**
@@ -283,7 +128,7 @@ export function App() {
  * 状态刷新不会连带 App 整树重渲染（防整屏闪，见文件头）。
  * key 按成员 id，换人打开时输入草稿自动重置。
  */
-function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => void }) {
+function DispatchCard({ memberId }: { memberId: string }) {
   const memberStatus = useQuery({
     queryKey: ["memberStatus"],
     queryFn: () => api.getMemberStatus({}),
@@ -343,14 +188,7 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
 
   if (!member) return null;
   return (
-      <div className="absolute inset-0 z-40" role="dialog" aria-label={`给${combined?"GPT":member.name}派活`}>
-        <button
-          type="button"
-          aria-label="收起派活卡"
-          className="drawer-fade absolute inset-0 h-full w-full bg-black/10"
-          onClick={() => onClose()}
-        />
-        <section className="drawer-up absolute inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] mx-auto max-w-[520px] rounded-3xl border border-white/50 bg-[var(--surface)] p-4 shadow-xl md:bottom-6">
+      <div className="villa-dispatch-content">
           <div className="flex items-center gap-3">
             <MemberHead figure={member.animal} status={gptSeat&&combined?gptSeat.status:member.status} size={44} />
             <div className="min-w-0 flex-1">
@@ -366,14 +204,6 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
                   : `休息中 · ${idleCardLine[member.id] ?? ""}`}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="关闭派活卡"
-              onClick={() => onClose()}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg)]/80 text-base font-bold text-[var(--dim)]"
-            >
-              <span aria-hidden="true">×</span>
-            </button>
           </div>
           {combined&&<div className="mt-3 space-y-1" role="group" aria-label="选择 GPT 派活对象">{gptRows.map(m=><button type="button" key={m.id} aria-pressed={member.id===m.id} disabled={statusMutation.isPending} onClick={()=>{setTarget(m.id);setSentTask(null);setDraftError(null);}} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm ${member.id===m.id?"ring-1 ring-[var(--accent)]":"bg-[var(--bg)]/80"}`}><span className="h-2 w-2 shrink-0 rounded-full" style={{background:statusDotColor(m.status,"self")}}/><b className="shrink-0">{m.id==="gpt-chat"?"Chat":"Astra"}</b><span className="min-w-0 flex-1 break-words">{STATUS_META[m.status].label}{m.task?" · "+m.task:""}</span>{member.id===m.id&&<small>已选</small>}</button>)}</div>}
           {sentTask && (
@@ -428,7 +258,6 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
               完成，休息一下
             </button>
           )}
-        </section>
       </div>
   );
 }
@@ -438,9 +267,7 @@ function DispatchCard({ memberId, onClose }: { memberId: string; onClose: () => 
  * 重量数据（100 事件＋300 动态＋200 完成记录）只在这里读，
  * 关着时状态刷新传不到 App 本体（防整屏闪，见文件头）。
  */
-function DetailDrawer({ onClose }: { onClose: () => void }) {
-  const swipeStartRef = useRef<number | null>(null);
-  const drawerScrollRef = useRef<HTMLDivElement>(null);
+function DetailDrawer() {
 
   const memberStatus = useQuery({
     queryKey: ["memberStatus"],
@@ -466,51 +293,7 @@ function DetailDrawer({ onClose }: { onClose: () => void }) {
   const idleCardLine = useIdleCardLines(members);
 
   return (
-      <div
-        className="fixed inset-0 z-[200]"
-        role="dialog"
-        aria-modal="true"
-        aria-label="成员状态和最近动态"
-      >
-        <button
-          type="button"
-          aria-label="收起详情"
-          className="drawer-fade absolute inset-0 h-full w-full bg-black/35"
-          onClick={() => onClose()}
-        />
-        <div
-          className="drawer-up absolute inset-x-0 bottom-0 mx-auto flex max-h-[62dvh] w-full max-w-[640px] flex-col rounded-t-3xl bg-[var(--surface)] shadow-xl"
-          onTouchStart={(e) => {
-            swipeStartRef.current = e.touches[0]?.clientY ?? null;
-          }}
-          onTouchMove={(e) => {
-            const y = e.touches[0]?.clientY;
-            if (
-              y !== undefined &&
-              swipeStartRef.current !== null &&
-              y - swipeStartRef.current > 64 &&
-              (drawerScrollRef.current?.scrollTop ?? 0) <= 0
-            ) {
-              swipeStartRef.current = null;
-              onClose();
-            }
-          }}
-        >
-          <button
-            type="button"
-            aria-label="收起详情"
-            onClick={() => onClose()}
-            className="flex shrink-0 flex-col items-center pb-1 pt-2.5"
-          >
-            <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-[var(--border)]" />
-            <span className="mt-1.5 text-[13px] font-bold text-[var(--text)]">
-              成员状态 · 最近动态
-            </span>
-          </button>
-          <div
-            ref={drawerScrollRef}
-            className="min-h-0 touch-pan-y overflow-y-auto px-3 pb-[calc(92px+env(safe-area-inset-bottom))] pt-1 md:pb-6"
-          >
+      <div className="villa-detail-content">
             <section aria-label="团队成员" className="space-y-1.5">
               {members.map((m) => {
                 const meta = STATUS_META[m.status];
@@ -607,8 +390,6 @@ function DetailDrawer({ onClose }: { onClose: () => void }) {
                 </ul>
               )}
             </section>
-          </div>
-        </div>
       </div>
   );
 }

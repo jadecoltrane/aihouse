@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
+const s=(id,x,y,time)=>({id,x,y,time});
+test("short single tap and long press, no drag or double pointer furniture activation",()=>{
+ const t=createTapTracker();
+ t.down(s(1,10,10,0));assert.equal(t.up(s(1,12,12,100)),"tap");
+ t.down(s(1,10,10,0));t.move(s(1,30,10,20));assert.equal(t.up(s(1,10,10,100)),null);
+ t.down(s(1,0,0,0));t.down(s(2,1,1,10));assert.equal(t.up(s(2,1,1,50)),null);assert.equal(t.up(s(1,0,0,100)),null);
+ t.down(s(1,0,0,0));assert.equal(t.up(s(1,0,0,650)),"hold");
+ t.down(s(1,0,0,0));t.cancel(1);assert.equal(t.up(s(1,0,0,100)),null);
+});
+test("floor double tap same floor, nearby and within time window",()=>{
+ const d=createFloorDoubleTap();
+ assert.equal(d("f1",10,10,100),false);assert.equal(d("f1",12,10,300),true);
+ assert.equal(d("f1",10,10,400),false);assert.equal(d("f2",10,10,500),false);
+ assert.equal(d("f2",100,10,600),false);assert.equal(d("f2",100,10,1000),false);
+ d(null,100,10,1050);assert.equal(d("f2",100,10,1100),false);
+});
+test("sheet snaps and dismisses with one gesture policy",()=>{
+ assert.equal(defaultSheetHeight("dispatch"),40);assert.equal(defaultSheetHeight("journal"),65);assert.equal(defaultSheetHeight("projects"),65);
+ assert.equal(dragSheet(40,-70),65);assert.equal(dragSheet(65,-70),88);assert.equal(dragSheet(88,-70),88);assert.equal(dragSheet(88,70),null);assert.equal(dragSheet(65,20),65);
+});
+test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
+ let d="auto";for(const expected of ["day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
+ assert.equal(newActivity(null,1),false);assert.equal(newActivity(1,1),false);assert.equal(newActivity(2,1),false);assert.equal(newActivity(1,2),true);
+ assert.equal(dockRing("idle"),"idle");assert.equal(dockRing("idle",true),"review");assert.equal(dockRing("working",true),"working");
+});

@@ -12,6 +12,8 @@ import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindIndoorLife } from "./house/indoorLife";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
+import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
+import {createVillaPicking} from "./villaPicking";
 import {
   CAMERA_CONFIG,
   PHASE_LOOK,
@@ -42,6 +44,8 @@ type Props = {
   focusRoom?: RoomName | null;
   /** 复位视角信号：递增一次飞回日常默认取景。 */
   resetSignal: number;
+  pure: boolean;
+  onSceneAction: (action: SceneAction) => void;
 };
 
 const DEFAULT_TARGET = new THREE.Vector3(
@@ -287,6 +291,25 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
     };
 
+    const canvas=renderer.domElement;
+    const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
+    const taps=createTapTracker(),doubleFloor=createFloorDoubleTap();
+    const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
+    const down=(e:PointerEvent)=>{if(e.button!==0&&e.pointerType!=="touch")return;taps.down(sample(e));picker.hide();};
+    const move=(e:PointerEvent)=>taps.move(sample(e));
+    const up=(e:PointerEvent)=>{
+      const s=sample(e),kind=taps.up(s);
+      if(propsRef.current.pure){if(kind==="hold")propsRef.current.onSceneAction("restore");return;}
+      if(kind!=="tap"){doubleFloor(null,s.x,s.y,s.time);return;}
+      const action=picker.pick(s.x,s.y,propsRef.current.floorView);
+      if(action==="journal"||action==="projects"||action==="meeting"){doubleFloor(null,s.x,s.y,s.time);propsRef.current.onSceneAction(action);return;}
+      if(action==="f1"||action==="f2"||action==="f3"){if(doubleFloor(action,s.x,s.y,s.time))propsRef.current.onSceneAction(action);}
+      else doubleFloor(null,s.x,s.y,s.time);
+    };
+    const cancel=(e:PointerEvent)=>{taps.cancel(e.pointerId);doubleFloor(null,0,0,0);};
+    const noMenu=(e:MouseEvent)=>e.preventDefault();
+    canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);canvas.addEventListener("lostpointercapture",cancel);canvas.addEventListener("contextmenu",noMenu);
+    let lastHints=-Infinity,hintsHidden=true;
     let lastAz = -1;
     let tween: {
       t0: number;
@@ -456,6 +479,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         house.setAzimuth(az);
       }
       const moving = cameraAnimating || pointerMoving || now < coastUntil;
+      if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
+      else if(hintsHidden||now-lastHints>1000){picker.update(propsRef.current.floorView,false);lastHints=now;hintsHidden=false;}
       if (shouldPaintScene(now, lastPaint, mobileBudget, moving, renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
@@ -501,6 +526,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;
       phaseRef.current = null;
+      canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",cancel);canvas.removeEventListener("lostpointercapture",cancel);canvas.removeEventListener("contextmenu",noMenu);
+      picker.dispose();
       controls.dispose();
       sharedGpt.dispose();
       house.dispose();
@@ -516,7 +543,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     <div
       ref={wrapRef}
       className="absolute inset-0 [contain:strict] [transform:translateZ(0)]"
-      aria-hidden="true"
+      aria-label="别墅场景：短按家具，双击楼层，纯净观赏时长按恢复控件"
     />
   );
 });

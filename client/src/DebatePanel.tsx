@@ -69,10 +69,10 @@ function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
     <div className="round-opinions">{d.turns.map(t=><details className="room-note" key={t.id}><summary><strong>R{t.round} · {names[t.member]??t.member}</strong> · {t.tldr??(t.status==="TIMEOUT"?"超时过麦":"已收件")}</summary>{t.body&&<p className="debate-body">{t.body}</p>}{t.weight===.5&&<small>与上轮高度重合，已降权</small>}{t.truncated&&<small>已硬截断</small>}{t.challenge&&<small>接招：@{names[t.challenge]??t.challenge}</small>}</details>)}</div>
   </>}</>;
 }
-export function DebatePanel(){
+export function DebatePanel({onLongRead}:{onLongRead:()=>void}){
   const qc=useQueryClient(),[selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false);
   const list=useQuery({queryKey,queryFn:()=>api.listDebates({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false});
   if(selected)return <DebateDetail id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
-  if(creating)return <><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回</button><Form onCreated={id=>{setCreating(false);setSelected(id);void qc.invalidateQueries({queryKey});}}/></>;
-  return <><div className="round-heading"><div><h3>自由辩论</h3><p className="round-muted">盲投开局，单麦接棒。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 发起辩论</button></div>{list.isError&&<p role="alert">档案暂不可用 <button onClick={()=>void list.refetch()}>重试</button></p>}{list.data?.publicUnavailable&&<p className="round-muted">公开档案暂不可用。</p>}{list.data?.debates.length===0&&<p className="room-empty">茶室还没有辩论。</p>}{list.data?.debates.map(d=><button className="round-project" key={d.id} onClick={()=>setSelected(d.id)}><span><strong>{d.question}</strong><small>{label[d.state]} · {d.privacy==="private"?"私密":"公开"}</small></span><span>›</span></button>)}</>;
+  if(creating)return <><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回</button><Form onCreated={id=>{setCreating(false);setSelected(id);onLongRead();void qc.invalidateQueries({queryKey});}}/></>;
+  return <><div className="round-heading"><div><h3>自由辩论</h3><p className="round-muted">盲投开局，单麦接棒。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 发起辩论</button></div>{list.isError&&<p role="alert">档案暂不可用 <button onClick={()=>void list.refetch()}>重试</button></p>}{list.data?.publicUnavailable&&<p className="round-muted">公开档案暂不可用。</p>}{list.data?.debates.length===0&&<p className="room-empty">茶室还没有辩论。</p>}{list.data?.debates.map(d=><button className="round-project" key={d.id} onClick={()=>{setSelected(d.id);onLongRead();}}><span><strong>{d.question}</strong><small>{label[d.state]} · {d.privacy==="private"?"私密":"公开"}</small></span><span>›</span></button>)}</>;
 }
