@@ -27,7 +27,10 @@ for(const [id,seat] of seats){
   assert(header.images.every(i=>i.uri==null&&i.bufferView!==undefined));
   const expected=[seat.idleClip,seat.interactionClip];
   if(id==="gemini"){
-    expected.push("GeminiArrival");
+    expected.push("GeminiArrival","GeminiDeparture");
+    const exit=header.animations.find(a=>a.name==="GeminiDeparture");
+    assert(exit);
+    assert(Math.abs(Math.max(...exit.samplers.map(s=>header.accessors[s.input].max?.[0]??0))-14.29)<.001);
     const arrival=header.animations.find(a=>a.name==="GeminiArrival");
     assert(arrival);
     const elapsed=Math.max(...arrival.samplers.map(s=>header.accessors[s.input].max?.[0]??0));
@@ -52,4 +55,4 @@ for(const [id,seat] of seats){
   assert.equal(prop.times.length,prop.frames.length);
   assert(prop.times.every((t,i)=>Number.isFinite(t)&&(i===0||t>prop.times[i-1])));
 }
-console.log("Dining assets: four fixed seat frames, embedded compressed models and three synchronized cup clocks, and Gemini’s arrival.");
+console.log("Dining assets: four fixed seat frames, embedded compressed models and three synchronized cup clocks, and Gemini’s arrival and departure.");

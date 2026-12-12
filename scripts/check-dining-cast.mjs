@@ -146,10 +146,52 @@ for(const reduced of [false,true]){
   }
   assert(walk.position.length()<1e-6&&parked.distanceTo(chair.position)<1e-6);
   assert(world(hip).y<FLOOR_Y.f1+.38,"ends in the original seated pose");
+  for(let i=0;i<250&&f1.getObjectByName("round_dining_cast").children.length<4;i++){frame();await Bun.sleep(5);}
+  assert.equal(f1.getObjectByName("round_dining_cast").children.length,4);
+  const played=[];
+  let current,exitFrames=0,held=false,peak=0,aisle=false;
+  T.AnimationMixer.prototype.update=function(dt){
+    const result=origUpdate.call(this,dt);
+    for(const a of this._actions)if(dt>0&&a.isRunning()&&a!==current){
+      current=a;
+      played.push([this.getRoot().parent.name,a.getClip().name]);
+    }
+    return result;
+  };
+  for(let i=0;i<4900;i++){
+    const last=world(hip);
+    frame("f1");
+    if(reduced){assert(world(hip).distanceTo(last)<1e-6);continue;}
+    assert(world(hip).distanceTo(last)<.026,"no teleport during exit or return");
+    if(current?.getClip().name!=="GeminiDeparture")continue;
+    exitFrames++;
+    assert(world(cup).distanceTo(fixedCup)<1e-6);
+    peak=Math.max(peak,parked.distanceTo(chair.position));
+    if(exitFrames===100){
+      const before=world(hip);
+      for(let j=0;j<12;++j){frame("f2");frame("f1",false,true);}
+      held=world(hip).distanceTo(before)<1e-6;
+    }
+    if(world(hip).x>.85&&world(hip).z>.8){
+      assert(parked.distanceTo(chair.position)<1e-6);
+      aisle=true;
+    }
+  }
+  T.AnimationMixer.prototype.update=origUpdate;
+  if(reduced)assert.equal(played.length,0);
+  else{
+    const index=played.findIndex(([,name])=>name==="GeminiDeparture");
+    assert(index>=4&&played.slice(0,index).some(([owner,name])=>owner==="dining_gemini"&&name==="RoundSalonTeaLift"));
+    assert.equal(played.filter(([,name])=>name==="GeminiDeparture").length,1);
+    assert.equal(played[index+1][1],"GeminiArrival");
+    assert(played.slice(index+2).some(([,name])=>name==="RoundSalonTeaLift"));
+    assert(held&&aisle&&peak>.069&&peak<=.070001&&exitFrames>=710);
+    assert(walk.position.length()<1e-6&&parked.distanceTo(chair.position)<1e-6);
+  }
   cast.dispose();
 }
 villa.dispose();
-console.log("Gemini arrival OK: aisle, turns, foot plants, fixed cup, moving chair, parked seat and reduced motion");
+console.log("Gemini arrival and one post-tea departure/return OK: aisle, turns, foot plants, fixed cup, moving chair, parked seat and reduced motion");
 
 
 // The visible desk gets priority over the waiting dining downloads. Disposing

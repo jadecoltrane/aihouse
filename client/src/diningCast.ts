@@ -9,7 +9,7 @@ import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { makeSalonProp, type SalonDiningProp } from "./salonProp";
 import { disposeModel } from "./sharedGptFigure";
 
-const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/1e67152da6d00c06f7f52af6da0bd8bebcd2f667/assets/dining-cast/v1/";
+const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/17983b59a1a4c776842dad4dfa33ac9676d9662d/assets/dining-cast/v1/";
 type Seat=typeof ROUND_DINING.seats[number];
 type Member=Seat["member"];
 type Actor={
@@ -25,7 +25,9 @@ export function mountDiningCast(floor:T.Group|undefined){
   const chair=floor?.getObjectByName("salon_chair_gemini");
   const parked=chair?.position.clone();
   const back=chair&&new T.Vector3(0,0,-1).applyQuaternion(chair.quaternion);
-  let arrival:{actor:Actor;action:T.AnimationAction;pull:T.Object3D}|undefined;
+  type Path={actor:Actor;action:T.AnimationAction;pull:T.Object3D};
+  let arrival:Path|undefined,departure:Path|undefined,route:Path|undefined;
+  let turns=0,geminiServed=false;
   const table=FIRST_FLOOR_PLAN.dining;
   const center=new T.Vector3(table.x,(floor?.position.y??0)+.55,table.z);
   const bounds=new T.Sphere(center,1.16),frustum=new T.Frustum(),matrix=new T.Matrix4();
@@ -118,16 +120,20 @@ export function mountDiningCast(floor:T.Group|undefined){
       actors.set(id,actor);
       // One authored arrival, not an arbitrary route or an extra actor. The
       // cup remains in the fixed dining frame while the skeleton approaches.
-      if(id==="gemini"&&chair&&!active){
+      if(id==="gemini"&&chair){
         const path=result.animations.find(c=>c.name==="GeminiArrival");
         const pull=model.getObjectByName("Pull");
         if(path&&pull&&model.getObjectByName("Promenade")){
           const action=mixer.clipAction(path).setLoop(T.LoopOnce,1);
           action.clampWhenFinished=true;
-          actor.idle.stop();
-          action.reset().play();
-          mixer.update(0);
           arrival={actor,action,pull};
+          const exit=result.animations.find(c=>c.name==="GeminiDeparture");
+          if(exit){
+            const out=mixer.clipAction(exit).setLoop(T.LoopOnce,1);
+            out.clampWhenFinished=true;
+            departure={actor,action:out,pull};
+          }
+          if(!active)startRoute(arrival);
         }
       }
       model=undefined;
@@ -152,13 +158,13 @@ export function mountDiningCast(floor:T.Group|undefined){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     }
-    bounds.radius=arrival?2.25:1.16;
+    bounds.radius=route?2.25:1.16;
     root.visible=eligible&&frustum.intersectsSphere(bounds);
     for(const [id,actor] of actors)actor.holder.visible=id!=="gpt"||!working;
     if(active&&(!root.visible||!active.holder.visible||reduced)){
       reset(active);active=undefined;pause=1.2;
     }
-    if(arrival&&reduced)finishArrival();
+    if(route&&reduced)finishRoute();
     if(!root.visible||moving){settle=.06;return;}
     // All timing runs on the existing visible-canvas paint clock. One decode at a time.
     if(!decoding&&(settle-=dt)<=0){
@@ -168,19 +174,35 @@ export function mountDiningCast(floor:T.Group|undefined){
       else settle=fetching.size ? .03 : .35;
     }
     if(reduced)return;
-    if(arrival&&chair&&parked&&back){
-      arrival.actor.mixer.update(dt);
-      chair.position.copy(parked).addScaledVector(back,T.MathUtils.clamp(-arrival.pull.position.z,0,.07));
-      if(!arrival.action.isRunning())finishArrival();
+    if(route&&chair&&parked&&back){
+      route.actor.mixer.update(dt);
+      chair.position.copy(parked).addScaledVector(back,T.MathUtils.clamp(-route.pull.position.z,0,.07));
+      if(!route.action.isRunning()){
+        // The departure's last pose equals the arrival's first one, including
+        // the chair. Never insert a seated frame at the aisle turn.
+        if(route!==arrival&&arrival){
+          route.action.stop();
+          startRoute(arrival);
+        }else finishRoute();
+      }
       return;
     }
     if(active){
       active.mixer.update(dt);
       active.prop?.setTime(active.gesture.time);
       if(!active.gesture.isRunning()){
+        ++turns;
+        if(active===departure?.actor)geminiServed=true;
         reset(active);active=undefined;pause=2.6;
       }
     }else if(actors.size&&!fetching.has("gemini")&&decoding!=="gemini"&&(pause-=dt)<=0){
+      // One short stroll after tea, not a repeated walk cycle. The cup stays
+      // behind, and the next tea turn waits until the chair is parked again.
+      if(departure&&geminiServed&&turns>=seats.length){
+        startRoute(departure);
+        departure=undefined;
+        return;
+      }
       for(let i=0;i<seats.length;i++){
         const actor=actors.get(seats[next++%seats.length]!.member);
         if(!actor?.holder.visible)continue;
@@ -192,12 +214,18 @@ export function mountDiningCast(floor:T.Group|undefined){
       }
     }
   }
-  function finishArrival(){
-    if(!arrival)return;
-    arrival.action.stop();
+  function startRoute(path:Path){
+    route=path;
+    path.actor.idle.stop();
+    path.action.reset().play();
+    path.actor.mixer.update(0);
+  }
+  function finishRoute(){
+    if(!route)return;
+    route.action.stop();
     if(chair&&parked)chair.position.copy(parked);
-    reset(arrival.actor);
-    arrival=undefined;
+    reset(route.actor);
+    route=undefined;
     pause=1.2;
   }
   // Reserve the seat during initial loading so the second-floor model
@@ -209,7 +237,7 @@ export function mountDiningCast(floor:T.Group|undefined){
     disposed=true;
     life.abort();
     ready.clear();
-    finishArrival();
+    finishRoute();
     root.removeFromParent();
     for(const {prop,mixer,holder} of actors.values()){
       mixer.stopAllAction();
