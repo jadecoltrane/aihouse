@@ -39,7 +39,10 @@ class BeadSet {
     const arr = small ? this.small : this.pts;
     for (let i = 0; i <= n; i++) {
       const k = i / n;
-      arr.push([x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + 0.02, z0 + (z1 - z0) * k]);
+      const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k + 0.02, z = z0 + (z1 - z0) * k;
+      // 相邻珠线共用端点，不能再实例化一颗完全重叠的球。
+      if ((i === 0 || i === n) && arr.some(p => Math.hypot(p[0]-x, p[1]-y, p[2]-z) < 1e-6)) continue;
+      arr.push([x, y, z]);
     }
   }
   build(m: Materials, parent: THREE.Group) {
@@ -304,7 +307,7 @@ export function buildRoof(m: Materials): GroupMap {
     // 圆珠位置不变）；内衬仍用 m.roofInner。克隆件记入 m.roofClones，吃 P1 背光提亮。
     // P0 的北坡 v 翻转在几何 UV 上，换材质不影响它。
     const dormerRoofTex = roofTexture(1 / 1.2, 1 / 1.2);
-    dormerRoofTex.anisotropy = 8;
+    dormerRoofTex.anisotropy = m.roof.map!.anisotropy;
     m.textures.push(dormerRoofTex);
     const dormerRoof = new THREE.MeshStandardMaterial({
       map: dormerRoofTex, roughness: 0.85,
@@ -426,8 +429,10 @@ export function buildRoof(m: Materials): GroupMap {
     //  框顶离坡面 0.03＞0.025，不触发共面门；竖棂顶 +0.05，离玻璃 0.03＞0.025）
     const skyY = (westLowRoofY(-1.09) + westLowRoofY(0.28)) / 2;
     const skyAng = Math.atan2(westLowRoofY(-1.09) - westLowRoofY(0.28), 0.28 - -1.09);
-    // 天窗玻璃抬到坡面 +0.02 且四边各内收 0.01，防与坡面 z-fighting
-    const skyGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 1.35), m.glass);
+    // 天窗玻璃抬到坡面 +0.02。
+    // 洞口深度是水平投影，玻璃和顺坡压条必须使用斜长，避免天窗南北透天。
+    const skyLength = 1.37 / Math.cos(skyAng);
+    const skyGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.56, skyLength), m.glass);
     skyGlass.rotation.x = -Math.PI / 2 + skyAng;
     skyGlass.position.set(-0.8, skyY + 0.02, -0.405);
     skyGlass.renderOrder = 10;
@@ -435,11 +440,11 @@ export function buildRoof(m: Materials): GroupMap {
     // 空心框：四条细边框（原 1.64×1.50 实心 skyFrame 已删）
     south.add(box(1.64, 0.04, 0.05, m.trim, -0.8, westLowRoofY(-1.11) + 0.01, -1.11));
     south.add(box(1.64, 0.04, 0.05, m.trim, -0.8, westLowRoofY(0.3) + 0.01, 0.3));
-    south.add(slopeZ(m, 0.05, 1.41, skyAng, -1.6, skyY + 0.01, -0.405, m.trim, 0.04));
-    south.add(slopeZ(m, 0.05, 1.41, skyAng, 0.0, skyY + 0.01, -0.405, m.trim, 0.04));
+    south.add(slopeZ(m, 0.05, skyLength, skyAng, -1.6, skyY + 0.01, -0.405, m.trim, 0.04));
+    south.add(slopeZ(m, 0.05, skyLength, skyAng, 0.0, skyY + 0.01, -0.405, m.trim, 0.04));
     // 两条竖棂（3 列）＋一条沿 x 水平中棂（2 行）＝ 3×2 六格
     for (let i = 0; i < 2; i++) {
-      const bar = slopeZ(m, 0.03, 1.35, skyAng, -1.2 + i * 0.8, skyY + 0.03, -0.405, m.trim, 0.04);
+      const bar = slopeZ(m, 0.03, skyLength, skyAng, -1.2 + i * 0.8, skyY + 0.03, -0.405, m.trim, 0.04);
       south.add(bar);
     }
     south.add(box(1.56, 0.03, 0.03, m.trim, -0.8, westLowRoofY(-0.405) + 0.01, -0.405));
@@ -449,9 +454,9 @@ export function buildRoof(m: Materials): GroupMap {
     {
       const wellY = 5.45;
       const wellX0 = -1.58, wellX1 = -0.02, wellZ0 = -1.09, wellZ1 = 0.28;
-      south.add(box(wellX1 - wellX0, westLowRoofY(wellZ0) - wellY, 0.06, m.trim,
+      south.add(box(wellX1 - wellX0 - 0.06, westLowRoofY(wellZ0) - wellY, 0.06, m.trim,
         (wellX0 + wellX1) / 2, (westLowRoofY(wellZ0) + wellY) / 2, wellZ0));
-      south.add(box(wellX1 - wellX0, westLowRoofY(wellZ1) - wellY, 0.06, m.trim,
+      south.add(box(wellX1 - wellX0 - 0.06, westLowRoofY(wellZ1) - wellY, 0.06, m.trim,
         (wellX0 + wellX1) / 2, (westLowRoofY(wellZ1) + wellY) / 2, wellZ1));
       for (const wx of [wellX0, wellX1]) {
         const s = new THREE.Shape();
@@ -464,7 +469,8 @@ export function buildRoof(m: Materials): GroupMap {
           new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }), m.trim,
         );
         wall.rotation.y = -Math.PI / 2;
-        wall.position.set(wx === wellX0 ? wx : wx + 0.06, 0, 0);
+        // 井壁沿洞口各向内压 0.03，瓦片断面与井壁内侧不再同面。
+        wall.position.set(wx + 0.03, 0, 0);
         south.add(wall);
       }
     }
@@ -511,10 +517,12 @@ export function buildRoof(m: Materials): GroupMap {
       bar.castShadow = false;
       g.add(bar);
     }
+    // 横条止于纵条侧面，避免十字交点重复绘制顶面。
+    const x1 = o.x0 + w / 3, x2 = o.x1 - w / 3;
     for (let i = 1; i <= 3; i++) {
-      const bar = box(w - 0.2, 0.03, 0.03, m.trim, cx, 5.61, o.z0 + (d * i) / 4);
-      bar.castShadow = false;
-      g.add(bar);
+      for (const [left, right] of [[o.x0+0.1, x1-0.015], [x1+0.015, x2-0.015], [x2+0.015, o.x1-0.1]] as const) {
+        g.add(box(right-left, 0.03, 0.03, m.trim, (left+right)/2, 5.61, o.z0 + (d*i)/4, false));
+      }
     }
     // 水平檐口线脚：四边奶油白压条收口（南/北沿 x，西/东沿 z）；P1-5：压条关投影
     g.add(box(w + 0.06, 0.07, 0.07, m.trim, cx, 5.58, o.z1, false));
@@ -525,11 +533,11 @@ export function buildRoof(m: Materials): GroupMap {
     // 坐在南檐压条（顶 5.555）上，相交 0.01。注：x=-1.575 处一颗南檐圆珠会被它多埋 0.015，
     // 露出约 0.04（其余圆珠露 0.08~0.10），属同一根圆珠线的自然半嵌，接受。
     g.add(box(0.2, 0.07, 0.07, m.trim, -1.48, 5.58, o.z0, false));
-    g.add(box(0.07, 0.07, d, m.trim, o.x0, 5.58, cz, false));
-    g.add(box(0.07, 0.07, d, m.trim, o.x1, 5.58, cz, false));
+    g.add(box(0.07, 0.07, d - 0.07, m.trim, o.x0, 5.58, cz, false));
+    g.add(box(0.07, 0.07, d - 0.07, m.trim, o.x1, 5.58, cz, false));
     // 白圆珠挂落：西沿＋南沿小圆珠水平排布；北沿不画（2026-12-11 主人~打叉：玻璃顶框上不应该有球），
     // z=0.4 这条边改由西低坡南檐 beadsS 收口（见 roof_west_low）
-    beadsO.line(o.x0, 5.62, o.z0, o.x0, 5.62, o.z1, 0.25, true);
+    beadsO.line(o.x0, 5.62, o.z0 + 0.26, o.x0, 5.62, o.z1, 0.25, true);
     beadsO.line(o.x0, 5.62, o.z1, o.x1, 5.62, o.z1, 0.25, true);
     beadsO.build(m, g);
   }

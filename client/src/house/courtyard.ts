@@ -7,10 +7,10 @@ import { box, cyl, type Materials } from "./materials";
 /**
  * 庭院与室外（A7）：围栏闭环＋院门、木托盘底面、铺装三色分区＋法式草坪、
  * 主门平台＋3 级台阶、西棚格栅平棚＋西侧高架原木侧廊、
- * 茶室北门台阶、喷泉水塘＋石雕喷泉、50 块汀步（InstancedMesh）、
+ * 茶室北门台阶、喷泉水塘＋石雕喷泉、主道与弧形步道、
  * 西翼北墙墙脚花境＋西北后院花架长椅（v13）。
  * 勘误 S3 底座避让已真做：平台/侧廊底座 y 0~0.33 段按 Z_EPS 错开基座，
- * 顶板 y 0.33~0.45 延回搭接墙脚。托盘外框与两级倒角框已移入 exterior_tray。
+ * 顶板含压顶 y 0.33~0.45 延回搭接墙脚。托盘外框与两级倒角框已移入 exterior_tray。
  */
 export function buildCourtyard(m: Materials): GroupMap {
   const G: GroupMap = {};
@@ -36,7 +36,7 @@ export function buildCourtyard(m: Materials): GroupMap {
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.33, bevelEnabled: false });
     const base = new THREE.Mesh(geo, m.stone);
-    base.rotation.x = Math.PI / 2; // shape y → 世界 -z？见下修正
+    base.rotation.x = Math.PI / 2; // shape y → 世界 +z，挤出朝下
     base.position.y = 0.33;
     base.castShadow = true;
     base.receiveShadow = true;
@@ -150,12 +150,12 @@ export function buildCourtyard(m: Materials): GroupMap {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       const alongX = Math.abs(z1 - z0) < 0.01;
-      g.add(box(alongX ? len : 0.06, 0.06, alongX ? 0.06 : len, m.fence, cx, 0.68, cz));
-      g.add(box(alongX ? len : 0.06, 0.06, alongX ? 0.06 : len, m.fence, cx, 0.08, cz));
+      g.add(box(alongX ? len - 0.18 : 0.06, 0.06, alongX ? 0.06 : len - 0.18, m.fence, cx, 0.68, cz));
+      g.add(box(alongX ? len - 0.18 : 0.06, 0.06, alongX ? 0.06 : len - 0.18, m.fence, cx, 0.08, cz));
       const n = Math.floor(len / 0.15);
       for (let i = 1; i < n; i++) {
         const k = i / n;
-        balPos.push([x0 + (x1 - x0) * k, 0.08, z0 + (z1 - z0) * k]);
+        balPos.push([x0 + (x1 - x0) * k, 0.11, z0 + (z1 - z0) * k]);
       }
     };
     rail(f.x0, f.x1, f.z0, f.z0); // 北
@@ -165,7 +165,7 @@ export function buildCourtyard(m: Materials): GroupMap {
     rail(f.x1, f.x1, f.z0, f.z1); // 东
     // 院门断开段 x -0.05~1.15：南栏杆该段竖条移除（门扇替代）
     const gateBal = balPos.filter((p) => !(p[2] > 7.1 && p[0] > -0.05 && p[0] < 1.15));
-    g.add(balusterMesh(gateBal, 0.6, m.fence));
+    g.add(balusterMesh(gateBal, 0.54, m.fence, 0.05, false));
     // 四角加粗白方柱＋方形阶梯柱帽；院门双柱加高
     for (const [x, z] of [[f.x0, f.z0], [f.x1, f.z0], [f.x0, f.z1], [f.x1, f.z1]] as const) {
       g.add(box(0.18, 0.95, 0.18, m.fence, x, 0.475, z));
@@ -195,8 +195,8 @@ export function buildCourtyard(m: Materials): GroupMap {
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段自 z=3.05+Z_EPS 起建，
     // 顶板 y 0.33~0.45 延回 z=2.975 搭接墙脚
     g.add(box(1.6, 0.33, 0.885, m.stone, 0.55, 0.165, 3.5075));
-    g.add(box(1.6, 0.12, 0.975, m.stone, 0.55, 0.39, 3.4625));
-    g.add(box(1.6, 0.04, 0.975, m.stoneCap, 0.55, 0.47, 3.4625));
+    g.add(box(1.6, 0.08, 0.975, m.stone, 0.55, 0.37, 3.4625));
+    g.add(box(1.6, 0.04, 0.975, m.stoneCap, 0.55, 0.43, 3.4625));
     // P1-12 实心台阶：3 级踏面顶 0.3375 / 0.225 / 0.1125，底座整段落底 y=0，
     // 上两级为薄板叠在底座上，侧面无共面重叠；南下 3 级至 z=4.51
     g.add(box(1.6, 0.1125, 0.56, m.stone, 0.55, 0.05625, 4.23));
@@ -305,13 +305,13 @@ export function buildCourtyard(m: Materials): GroupMap {
     }
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
-    const slatGeo = new THREE.BoxGeometry(1.445, 0.05, 0.12);
+    const slatGeo = new THREE.BoxGeometry(1.405, 0.05, 0.12);
     const slats = new THREE.InstancedMesh(slatGeo, m.trim, 22);
     {
       const m4 = new THREE.Matrix4();
       for (let i = 0; i < 22; i++) {
         const z = -2.9 + 0.075 + i * 0.15;
-        m4.makeTranslation(-4.3975, 2.85, z);
+        m4.makeTranslation(-4.4175, 2.85, z);
         slats.setMatrixAt(i, m4);
       }
     }
@@ -319,11 +319,11 @@ export function buildCourtyard(m: Materials): GroupMap {
     g.add(slats);
     // 纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板
     g.add(box(0.08, 0.12, 3.3, m.trim, -5.12, 2.79, -1.25));
-    g.add(box(0.08, 0.12, 3.3, m.trim, -3.675, 2.79, -1.25));
-    // 外侧 3 根 0.10×0.10 白方柱 x=-4.95（v12：4 柱改 3 柱等跨 z -2.85/-1.25/+0.35）
+    g.add(box(0.08, 0.12, 3.3, m.trim, -3.715, 2.79, -1.25));
+    // 外侧 3 根 0.10×0.10 白方柱 x=-4.95（坐于侧廊柱脚顶 y=0.53、止于格栅底 y=2.825，零共面重叠）
     for (const z of [-2.85, -1.25, 0.35]) {
-      g.add(box(0.1, 2.85, 0.1, m.trim, -4.95, 1.425, z));
-      g.add(box(0.16, 0.08, 0.16, m.trim, -4.95, 0.04, z));
+      g.add(box(0.1, 2.295, 0.1, m.trim, -4.95, 1.6775, z));
+      g.add(box(0.16, 0.08, 0.16, m.trim, -4.95, 0.49, z));
       // M5 柱顶简化斜撑：西向撑至封檐梁＋纵向撑至棚内侧（25°，顶端抵 y=2.85 棚面）
       const braceW = box(0.05, 0.4, 0.05, m.trim, -5.035, 2.67, z);
       braceW.rotation.z = 0.44;
@@ -333,8 +333,8 @@ export function buildCourtyard(m: Materials): GroupMap {
       braceZ.rotation.x = leanSouth ? 0.44 : -0.44;
       g.add(braceZ);
     }
-    // 南端过渡柱（柱中心西移 0.054H 贴外皮放 x -3.775~-3.675，勘误 B3 附带）
-    g.add(box(0.1, 2.85, 0.1, m.trim, -3.725, 1.425, 0.4));
+    // 南端过渡柱（贴墙外皮 x -3.775~-3.675，顶止于东纵梁底 y=2.73，消 y=2.85 共面）
+    g.add(box(0.1, 2.28, 0.1, m.trim, -3.725, 1.59, 0.4));
 
     // 西棚玫瑰藤已删（主人~嫌丑）：原 3 根竖杆藤（x=-5.03，缠北／中／南柱）＋18 朵花已整段拿掉，棚柱与顶梁横藤保留。
     // 顶西梁横藤：贴梁西面（x=-5.18），y=2.79，z -2.85~+0.35（v14：延至 3.20），配 6 朵粉蔷薇
@@ -352,18 +352,19 @@ export function buildCourtyard(m: Materials): GroupMap {
       g.add(inst);
     }
 
+    // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
     g.add(box(1.285, 0.33, 3.4, m.wood, -4.4075, 0.165, -1.25));
-    g.add(box(1.375, 0.12, 3.4, m.wood, -4.3625, 0.39, -1.25));
-    g.add(box(1.475, 0.05, 3.5, m.stoneCap, -4.3625, 0.475, -1.25));
+    g.add(box(1.375, 0.07, 3.4, m.wood, -4.3625, 0.365, -1.25));
+    g.add(box(1.425, 0.05, 3.5, m.stoneCap, -4.3875, 0.425, -1.25));
     // P1-12 两端实心台阶：踏面顶 0.3375 / 0.225 / 0.1125，落底 y=0（南端 z 0.45→1.01，北端 z -2.95→-3.51）
     g.add(box(0.93, 0.1125, 0.56, m.stone, -4.585, 0.05625, 0.73));
     g.add(box(0.93, 0.1125, 0.42, m.stone, -4.585, 0.16875, 0.66));
     g.add(box(0.93, 0.1125, 0.28, m.stone, -4.585, 0.28125, 0.59));
-    g.add(box(1.3, 0.1125, 0.56, m.stone, -4.4, 0.05625, -3.23));
-    g.add(box(1.3, 0.1125, 0.42, m.stone, -4.4, 0.16875, -3.16));
-    g.add(box(1.3, 0.1125, 0.28, m.stone, -4.4, 0.28125, -3.09));
+    g.add(box(1.24, 0.1125, 0.56, m.stone, -4.43, 0.05625, -3.23));
+    g.add(box(1.24, 0.1125, 0.42, m.stone, -4.43, 0.16875, -3.16));
+    g.add(box(1.24, 0.1125, 0.28, m.stone, -4.43, 0.28125, -3.09));
     // P1-12 两端两侧三角形奶油石颊板（取代原西侧单边矩形）
     const cheek = (zDeck: number, zToe: number, x: number) => {
       const s = new THREE.Shape();
@@ -374,15 +375,15 @@ export function buildCourtyard(m: Materials): GroupMap {
       const geo = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false });
       const mesh = new THREE.Mesh(geo, m.stoneCap);
       mesh.rotation.y = -Math.PI / 2; // 形 x→世界 z，挤出沿世界 -x
-      mesh.position.x = x + 0.03;
+      mesh.position.x = x + 0.06;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       g.add(mesh);
     };
-    cheek(0.45, 1.01, -5.05); // 南端西侧
+    cheek(0.45, 1.01, -5.11); // 南端西侧
     cheek(0.45, 1.01, -4.12); // 南端东侧
-    cheek(-2.95, -3.51, -5.05); // 北端西侧
-    cheek(-2.95, -3.51, -3.75); // 北端东侧
+    cheek(-2.95, -3.51, -5.11); // 北端西侧
+    cheek(-2.95, -3.51, -3.81); // 北端东侧
 
     // 茶室北门台阶（v13 镜像至 x=+1.80）：门槛平段 z -5.225~-5.375，第 1 踏 z -5.375~-5.655，第 2 踏 z -5.655~-5.935
     // P1-12：踏面顶 0.30 / 0.15，实心落底 y=0（原公式超限 0.14H 且与门槛重叠）
@@ -416,12 +417,12 @@ export function buildCourtyard(m: Materials): GroupMap {
     // 一条低花境，石边收口＋深灰绿叶丛＋粉蔷薇，与墙面石膏线框/
     // 暖光壁灯成套；不挡汀步北段（z≈-4.5 一线）。
     {
-      g.add(box(3.6, 0.12, 0.06, m.stoneCap, -1.8, 0.06, -3.44));
-      g.add(box(3.6, 0.08, 0.34, m.leaf, -1.8, 0.04, -3.24));
+      g.add(box(3.425, 0.12, 0.06, m.stoneCap, -1.8625, 0.06, -3.44));
+      g.add(box(3.425, 0.08, 0.34, m.leaf, -1.8625, 0.04, -3.24));
       const leafPts: [number, number, number][] = [];
       const bloomPts: [number, number, number][] = [];
       for (let i = 0; i < 9; i++) {
-        const x = -3.4 + i * 0.4;
+        const x = -3.38 + i * 0.38;
         leafPts.push([x, 0.16, -3.24]);
         bloomPts.push([x - 0.1, 0.26, -3.3], [x + 0.12, 0.24, -3.16]);
       }
@@ -485,7 +486,8 @@ export function buildCourtyard(m: Materials): GroupMap {
     {
       for (const x of [-2.6, -1.0]) {
         for (const z of [-6.65, -5.95]) {
-          g.add(box(0.09, 1.95, 0.09, m.trim, x, 0.975, z));
+          // 柱身坐于柱脚顶 y=0.08 至主梁底 y=1.95，消柱脚底面 y=0 共面
+          g.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
           g.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
         }
       }

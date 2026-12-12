@@ -44,14 +44,15 @@ export function buildElevator(m: Materials): GroupMap {
       g.add(box(0.11, 0.05, 0.11, m.elevatorTrim, x, 0.03, z));
       g.add(box(0.1, 0.04, 0.1, m.elevatorTrim, x, capitalTop - 0.02, z));
     }
+    // 横档净长止于两侧柱身内缘，不在四角重复绘制水平面。
     // 腰线 0.03（rel 0.35），避让厅门侧：1F/2F 南开只做北/西/东，
     // 3F 东开只做北/西/南；门侧由厅门腰横档同高闭环。
-    g.add(box(w, 0.03, 0.03, m.elevatorTrim, cx, 0.35, el.z0)); // 北
-    g.add(box(0.03, 0.03, d, m.elevatorTrim, el.x0, 0.35, cz)); // 西
+    g.add(box(w - 0.07, 0.03, 0.03, m.elevatorTrim, cx, 0.35, el.z0)); // 北
+    g.add(box(0.03, 0.03, d - 0.07, m.elevatorTrim, el.x0, 0.35, cz)); // 西
     if (isF3) {
-      g.add(box(w, 0.03, 0.03, m.elevatorTrim, cx, 0.35, el.z1)); // 南
+      g.add(box(w - 0.07, 0.03, 0.03, m.elevatorTrim, cx, 0.35, el.z1)); // 南
     } else {
-      g.add(box(0.03, 0.03, d, m.elevatorTrim, el.x1, 0.35, cz)); // 东
+      g.add(box(0.03, 0.03, d - 0.07, m.elevatorTrim, el.x1, 0.35, cz)); // 东
     }
     // 腰上全透玻璃（四面，独立电梯玻璃材质，P1-14）
     const glassS = new THREE.Mesh(new THREE.PlaneGeometry(w, h - 0.35), m.glassElevator);
@@ -79,10 +80,10 @@ export function buildElevator(m: Materials): GroupMap {
     g.add(glassW);
     // 顶框 0.03（3F 由檐冠收口，不再叠一层埋进冠内的框）
     if (!isF3) {
-      g.add(box(w + 0.04, 0.03, 0.03, m.elevatorTrim, cx, h - 0.02, el.z1));
-      g.add(box(w + 0.04, 0.03, 0.03, m.elevatorTrim, cx, h - 0.02, el.z0));
-      g.add(box(0.03, 0.03, d, m.elevatorTrim, el.x0, h - 0.02, cz));
-      g.add(box(0.03, 0.03, d, m.elevatorTrim, el.x1, h - 0.02, cz));
+      g.add(box(w + 0.03, 0.03, 0.03, m.elevatorTrim, cx, h - 0.02, el.z1));
+      g.add(box(w + 0.03, 0.03, 0.03, m.elevatorTrim, cx, h - 0.02, el.z0));
+      g.add(box(0.03, 0.03, d - 0.07, m.elevatorTrim, el.x0, h - 0.02, cz));
+      g.add(box(0.03, 0.03, d - 0.07, m.elevatorTrim, el.x1, h - 0.02, cz));
     }
   }
 
@@ -143,10 +144,10 @@ export function buildElevator(m: Materials): GroupMap {
 
   // 北侧导轨收回井道内：2 根 0.03 浅香槟金细轨 z=-2.55、x=0.70/1.10
   // （距角柱 0.25），落入老虎窗范围及楼板洞口内，不穿楼板；
-  // 无外挂横拉杆，各段完整通到段顶（3F 通到 y=7.15）。
+  // 无外挂横拉杆，3F 止于檐冠底面 y=7.07。
   for (const f of floors) {
     const g = G[f.name]!;
-    const h = f.y1 - f.y0;
+    const h = f.y1 - f.y0 - (f.name === "elevator_f3" ? 0.08 : 0);
     for (const rx of [0.7, 1.1]) {
       g.add(box(0.03, h, 0.03, m.gold, rx, h / 2, -2.55));
     }

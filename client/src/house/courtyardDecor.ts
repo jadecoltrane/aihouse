@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { cyl, type Materials } from "./materials";
-import { FURNITURE_COLORS } from "./furnitureConfig";
+import { FURNITURE_COLORS, SEAT_HEIGHTS, seatsOf, seatRotation } from "./furnitureConfig";
 import type { GroupMap } from "./shell";
 
 /**
- * 庭院精装与法式花园（courtyard_decor）：
+ * 庭院精装与法式花园（furn_courtyard）：
  * 参考 IMG_0316 2.JPG 的轻盈繁花庭院——
  * - 4 棵纤细枝干繁花树（InstancedMesh 微缩花簇＋橄榄小叶，告别臃肿大圆球）
  * - 右侧硬质平台法式粉白条纹遮阳伞＋雕花茶桌＋4 把蝴蝶结软垫餐椅＋双层甜品架
@@ -15,9 +15,9 @@ import type { GroupMap } from "./shell";
 export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMaterials: THREE.Material[] } {
   const G: GroupMap = {};
   const g = new THREE.Group();
-  g.name = "courtyard_decor";
+  g.name = "furn_courtyard";
   g.userData = { fullH: 1, baseY: 0 };
-  G.courtyard_decor = g;
+  G.furn_courtyard = g;
 
   const extraMaterials: THREE.Material[] = [];
   const mkMat = (color: number, roughness = 0.82, metalness = 0.0) => {
@@ -36,41 +36,61 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
   const cakeGold = mkMat(FURNITURE_COLORS.brassAntique, 0.4, 0.25);
 
   /* ---------- 1. 4 棵纤细法式繁花庭院树（InstancedMesh 细腻花枝） ---------- */
-  const treeSpecs: { x: number; z: number; h: number; r: number; seed: number }[] = [
-    { x: -5.45, z: -5.75, h: 2.35, r: 0.95, seed: 11 },
-    { x: 4.55, z: -5.65, h: 2.15, r: 0.85, seed: 23 },
-    { x: -5.45, z: 5.85, h: 2.25, r: 0.9, seed: 37 },
-    { x: 4.65, z: 1.85, h: 2.05, r: 0.8, seed: 53 },
+  const addInstancedSpheres = (
+    pts: [number, number, number, number][],
+    r: number,
+    mat: THREE.Material,
+    parent = g,
+  ) => {
+    if (!pts.length) return;
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 7, 5), mat, pts.length);
+    const m4 = new THREE.Matrix4();
+    pts.forEach(([x, y, z, sc], i) => {
+      m4.makeScale(sc * 1.1, sc * 0.82, sc * 1.05);
+      m4.setPosition(x, y, z);
+      im.setMatrixAt(i, m4);
+    });
+    im.castShadow = false;
+    im.receiveShadow = true;
+    parent.add(im);
+  };
+  const treeSpecs = [
+    { x: -5.15, z: -5.55, scale: 1, h: 2.35, r: 0.95, seed: 11 },
+    { x: 4.55, z: -5.95, scale: 0.86, h: 2.15, r: 0.85, seed: 23 },
+    { x: -5.42, z: 5.95, scale: 1.04, h: 2.25, r: 0.9, seed: 37 },
+    { x: 4.93, z: 6.42, scale: 0.48, h: 2.05, r: 0.8, seed: 53 },
   ];
-
-  const creamPts: [number, number, number, number][] = [];
-  const pinkPts: [number, number, number, number][] = [];
-  const leafPts: [number, number, number, number][] = [];
-
   for (const t of treeSpecs) {
+    const tree = new THREE.Group();
+    tree.position.set(t.x, 0, t.z);
+    tree.scale.setScalar(t.scale);
+    g.add(tree);
+    const creamPts: [number, number, number, number][] = [];
+    const pinkPts: [number, number, number, number][] = [];
+    const leafPts: [number, number, number, number][] = [];
     // 纤细主干（底部略粗，顶部自然收细）
-    const trunk = cyl(0.055, 0.095, t.h * 0.56, barkMat, t.x, t.h * 0.28, t.z, 8);
+    const trunk = cyl(0.055, 0.095, t.h * 0.56, barkMat, 0, t.h * 0.28, 0, 8);
     trunk.castShadow = true;
-    g.add(trunk);
+    tree.add(trunk);
 
     // 3 根分叉斜枝，撑起轻盈舒展树冠（参考 IMG_0316 2.JPG）
     const branchAngles = [0.2, 2.3, 4.35];
-    const branchTips: [number, number, number][] = [[t.x, t.h * 0.88, t.z]];
+    const branchTips: [number, number, number][] = [[0, t.h * 0.88, 0]];
     branchAngles.forEach((ang, idx) => {
       const len = t.h * (0.34 + (idx % 2) * 0.06);
       const tilt = 0.52 + (idx % 2) * 0.1;
-      const bx = t.x + Math.cos(ang) * len * Math.sin(tilt) * 0.5;
-      const bz = t.z + Math.sin(ang) * len * Math.sin(tilt) * 0.5;
+      const bx = Math.cos(ang) * len * Math.sin(tilt) * 0.5;
+      const bz = Math.sin(ang) * len * Math.sin(tilt) * 0.5;
       const by = t.h * 0.48 + len * Math.cos(tilt) * 0.5;
       const br = cyl(0.028, 0.045, len, barkMat, bx, by, bz, 6);
       br.rotation.z = -Math.cos(ang) * tilt;
       br.rotation.x = Math.sin(ang) * tilt;
       br.castShadow = false;
-      g.add(br);
+      tree.add(br);
       branchTips.push([
-        t.x + Math.cos(ang) * len * Math.sin(tilt),
+        Math.cos(ang) * len * Math.sin(tilt),
         t.h * 0.48 + len * Math.cos(tilt),
-        t.z + Math.sin(ang) * len * Math.sin(tilt),
+        Math.sin(ang) * len * Math.sin(tilt),
       ]);
     });
 
@@ -95,51 +115,51 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
         else leafPts.push([px, py - 0.04, pz, sc * 1.05]);
       }
     }
+    addInstancedSpheres(creamPts, 0.095, blossomCream, tree);
+    addInstancedSpheres(pinkPts, 0.088, blossomPink, tree);
+    addInstancedSpheres(leafPts, 0.092, leafOlive, tree);
   }
-
-  const addInstancedSpheres = (
-    pts: [number, number, number, number][],
-    r: number,
-    mat: THREE.Material,
-  ) => {
-    if (!pts.length) return;
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 7, 5), mat, pts.length);
-    const m4 = new THREE.Matrix4();
-    pts.forEach(([x, y, z, sc], i) => {
-      m4.makeScale(sc * 1.1, sc * 0.82, sc * 1.05);
-      m4.setPosition(x, y, z);
-      im.setMatrixAt(i, m4);
-    });
-    im.castShadow = false;
-    im.receiveShadow = true;
-    g.add(im);
-  };
-  addInstancedSpheres(creamPts, 0.095, blossomCream);
-  addInstancedSpheres(pinkPts, 0.088, blossomPink);
-  addInstancedSpheres(leafPts, 0.092, leafOlive);
 
   /* ---------- 2. 右侧硬质平台：粉白条纹遮阳伞＋法式下午茶桌椅 ---------- */
   {
-    const px = 3.35, pz = 5.55, floorY = 0.05;
-    // 遮阳伞立柱＋底座（顶面 0.085 离地坪 0.05 有 0.035 间距）
-    g.add(cyl(0.24, 0.28, 0.04, urnStone, px, floorY + 0.02, pz, 16));
-    const pole = cyl(0.032, 0.036, 2.12, m.windowTrim, px, floorY + 1.1, pz, 10);
-    pole.castShadow = false;
+    const cx = 3.35, cz = 5.55, yFloor = 0.05;
+    // 遮阳伞石底座（y 0.05~0.12）
+    const uBase = cyl(0.22, 0.25, 0.07, urnStone, cx, yFloor + 0.035, cz, 12);
+    uBase.castShadow = false;
+    g.add(uBase);
+    // 圆餐桌（高 0.56，顶面 y = 0.61，半径 0.56）
+    const tblTop = cyl(0.56, 0.56, 0.048, m.windowTrim, cx, yFloor + 0.536, cz, 20);
+    tblTop.castShadow = true;
+    g.add(tblTop);
+    const tblApron = cyl(0.46, 0.46, 0.045, m.windowTrim, cx, yFloor + 0.49, cz, 16);
+    tblApron.castShadow = false;
+    g.add(tblApron);
+    // 4 条法式桌腿（略内缩，避开中心伞杆）
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const leg = cyl(0.024, 0.018, 0.4675, m.windowTrim, cx + 0.36 * Math.cos(a), yFloor + 0.23375, cz + 0.36 * Math.sin(a), 8);
+      leg.castShadow = false;
+      g.add(leg);
+    }
+
+    // 遮阳伞杆：垂直居中穿过餐桌中心 (cx, cz)（y 0.12 → 2.38）
+    const pole = cyl(0.026, 0.028, 2.26, m.windowTrim, cx, yFloor + 1.20, cz, 10);
+    pole.castShadow = true;
     g.add(pole);
 
     // 10 瓣粉白交替遮阳伞顶（带轻微弧垂与顶部圆珠）
     const panels = 10;
-    const umbrellaR = 1.02;
-    const apexY = floorY + 2.24;
-    const eaveY = floorY + 1.88;
+    const umbrellaR = 1.12;
+    const apexY = yFloor + 2.36;
+    const eaveY = yFloor + 1.94;
     for (let i = 0; i < panels; i++) {
       const a0 = (i / panels) * Math.PI * 2;
       const a1 = ((i + 1) / panels) * Math.PI * 2;
       const geo = new THREE.BufferGeometry();
       const verts = new Float32Array([
-        px, apexY, pz,
-        px + Math.cos(a0) * umbrellaR, eaveY, pz + Math.sin(a0) * umbrellaR,
-        px + Math.cos(a1) * umbrellaR, eaveY, pz + Math.sin(a1) * umbrellaR,
+        cx, apexY, cz,
+        cx + Math.cos(a0) * umbrellaR, eaveY, cz + Math.sin(a0) * umbrellaR,
+        cx + Math.cos(a1) * umbrellaR, eaveY, cz + Math.sin(a1) * umbrellaR,
       ]);
       geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
       geo.computeVertexNormals();
@@ -154,55 +174,50 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
       g.add(tri);
     }
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), cakeGold);
-    finial.position.set(px, apexY + 0.04, pz);
+    finial.position.set(cx, apexY + 0.04, cz);
     finial.castShadow = false;
     g.add(finial);
 
-    // 法式圆茶桌（高 0.62，直径 0.96）
-    g.add(cyl(0.48, 0.46, 0.045, m.windowTrim, px, floorY + 0.62, pz, 20));
-    g.add(cyl(0.06, 0.08, 0.56, m.windowTrim, px, floorY + 0.32, pz, 12));
     // 桌上双层点心架＋茶壶＋两只茶杯
-    const tY = floorY + 0.6425;
-    g.add(cyl(0.14, 0.14, 0.018, urnStone, px + 0.14, tY + 0.04, pz - 0.1, 14));
-    g.add(cyl(0.09, 0.09, 0.016, urnStone, px + 0.14, tY + 0.13, pz - 0.1, 14));
-    g.add(cyl(0.012, 0.016, 0.16, cakeGold, px + 0.14, tY + 0.085, pz - 0.1, 8));
+    const tY = yFloor + 0.56;
+    g.add(cyl(0.14, 0.14, 0.018, urnStone, cx + 0.14, tY + 0.04, cz - 0.1, 14));
+    g.add(cyl(0.09, 0.09, 0.016, urnStone, cx + 0.14, tY + 0.13, cz - 0.1, 14));
+    g.add(cyl(0.012, 0.016, 0.16, cakeGold, cx + 0.14, tY + 0.085, cz - 0.1, 8));
     // 马卡龙小圆点
     for (const [dx, dz, col] of [[-0.04, 0.02, blossomPink], [0.05, -0.02, blossomCream], [0.01, 0.04, leafMint]] as const) {
-      const mac = cyl(0.028, 0.028, 0.022, col, px + 0.14 + dx, tY + 0.062, pz - 0.1 + dz, 8);
+      const mac = cyl(0.028, 0.028, 0.022, col, cx + 0.14 + dx, tY + 0.062, cz - 0.1 + dz, 8);
       mac.castShadow = false;
       g.add(mac);
     }
     const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), urnStone);
-    teapot.position.set(px - 0.15, tY + 0.068, pz + 0.08);
+    teapot.position.set(cx - 0.15, tY + 0.068, cz + 0.08);
     teapot.castShadow = false;
     g.add(teapot);
 
     // 4 把法式圆背餐椅（环绕圆桌）
-    for (let i = 0; i < 4; i++) {
-      const ang = Math.PI * 0.25 + (i * Math.PI) / 2;
-      const cx = px + Math.cos(ang) * 0.72;
-      const cz = pz + Math.sin(ang) * 0.72;
+    for (const slot of seatsOf("courtyard_meeting_table")) {
       const chair = new THREE.Group();
-      chair.position.set(cx, floorY, cz);
-      chair.rotation.y = -ang + Math.PI / 2;
+      chair.position.set(slot.x, slot.y, slot.z);
+      chair.rotation.y = seatRotation(slot);
+      const sh = SEAT_HEIGHTS.chair;
       // 座框＋粉软垫
-      chair.add(cyl(0.18, 0.17, 0.035, m.windowTrim, 0, 0.38, 0, 14));
-      const pad = cyl(0.155, 0.16, 0.036, cushionPink, 0, 0.422, 0, 14);
+      chair.add(cyl(0.17, 0.16, 0.036, m.windowTrim, 0, sh - 0.046, 0, 14));
+      const pad = cyl(0.125, 0.125, 0.028, cushionPink, 0, sh - 0.014, 0, 14);
       pad.castShadow = false;
       chair.add(pad);
       // 4 根细腿
       for (const [lx, lz] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]] as const) {
-        const leg = cyl(0.016, 0.012, 0.37, m.windowTrim, lx, 0.185, lz, 6);
+        const leg = cyl(0.016, 0.012, sh - 0.064, m.windowTrim, lx, (sh - 0.064) / 2, lz, 6);
         leg.castShadow = false;
         chair.add(leg);
       }
       // 圆拱镂空椅背
       const backRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.018, 8, 18), m.windowTrim);
-      backRing.position.set(0, 0.63, -0.15);
+      backRing.position.set(0, sh + 0.32, -0.145);
       backRing.castShadow = false;
       chair.add(backRing);
       for (const sx of [-0.12, 0.12]) {
-        const post = cyl(0.014, 0.014, 0.24, m.windowTrim, sx, 0.5, -0.15, 6);
+        const post = cyl(0.014, 0.014, 0.348, m.windowTrim, sx, sh + 0.146, -0.145, 6);
         post.castShadow = false;
         chair.add(post);
       }
@@ -211,28 +226,28 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; extraMate
   }
 
   /* ---------- 3. 4 尊法式修剪球形盆景（门廊＋院门两侧） ---------- */
-  for (const [ux, uz] of [
-    [-0.58, 3.65], [1.68, 3.65],
-    [-0.58, 6.72], [1.68, 6.72],
+  for (const [ux, uz, base] of [
+    [-0.05, 3.35, 0.45], [1.15, 3.35, 0.45],
+    [-0.52, 6.72, 0.025], [1.62, 6.72, 0.025],
   ] as const) {
-    g.add(cyl(0.16, 0.12, 0.06, urnStone, ux, 0.055, uz, 12));
-    g.add(cyl(0.08, 0.1, 0.14, urnStone, ux, 0.155, uz, 12));
-    g.add(cyl(0.2, 0.13, 0.16, urnStone, ux, 0.305, uz, 12));
-    const stem = cyl(0.025, 0.03, 0.32, barkMat, ux, 0.54, uz, 6);
+    g.add(cyl(0.16, 0.12, 0.06, urnStone, ux, base + 0.03, uz, 12));
+    g.add(cyl(0.08, 0.1, 0.14, urnStone, ux, base + 0.13, uz, 12));
+    g.add(cyl(0.2, 0.13, 0.16, urnStone, ux, base + 0.28, uz, 12));
+    const stem = cyl(0.025, 0.03, 0.32, barkMat, ux, base + 0.515, uz, 6);
     stem.castShadow = false;
     g.add(stem);
     const ball1 = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), leafOlive);
-    ball1.position.set(ux, 0.68, uz);
+    ball1.position.set(ux, base + 0.655, uz);
     ball1.castShadow = false;
     g.add(ball1);
     const ball2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 7), leafMint);
-    ball2.position.set(ux, 0.94, uz);
+    ball2.position.set(ux, base + 0.915, uz);
     ball2.castShadow = false;
     g.add(ball2);
     // 点缀 3 朵小红粉小花
     for (const [dx, dy, dz] of [[0.14, 0.72, 0.06], [-0.12, 0.66, 0.1], [0.06, 0.96, 0.09]] as const) {
       const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), blossomPink);
-      fl.position.set(ux + dx, dy, uz + dz);
+      fl.position.set(ux + dx, base + dy - 0.025, uz + dz);
       fl.castShadow = false;
       g.add(fl);
     }

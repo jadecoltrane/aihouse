@@ -6,11 +6,12 @@ import { buildShell, type GroupMap } from "./shell";
 import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
 import { buildCourtyard } from "./courtyard";
-import { buildCourtyardDecor } from "./courtyardDecor";
 import { buildExterior } from "./exterior";
 import { buildFurniture } from "./furniture";
-import { applyAzimuth, applyView } from "./views";
-import type { DayPhase, FloorView } from "../houseConfig";
+import { buildCourtyardDecor } from "./courtyardDecor";
+import { createViewController } from "./views";
+import { batchWalls } from "./wallBatches";
+import type { DayPhase, FloorView, RoomName } from "../houseConfig";
 
 /**
  * 把无名中间 Group 里的 Mesh 上提到最近的受控组（attach 保世界变换），
@@ -335,10 +336,10 @@ export type Villa = {
   groups: GroupMap;
   setPhase: (phase: DayPhase) => void;
   dispose: () => void;
-  setView: (view: FloorView) => void;
+  setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
   setAzimuth: (azimuthDeg: number) => void;
-  /** 自检用：三角面与真实 Draw call（多材质 Mesh 按 geometry.groups 计）。 */
+  /** 全屋三角面与主渲染绘制次数估算，含双面透明材质附加绘制，不含阴影和剔除。 */
   stats: () => { triangles: number; drawCalls: number; meshes: number };
 };
 
@@ -349,7 +350,7 @@ export type Villa = {
  *   studio 原先只藏子坡 roof_main_e/w，现整组藏）＋子坡 roof_main_e/w、
  *   roof_west_low_n/s（studio 里两坡同藏，无独立规则）→ 并入 roof_main；
  * - 室外三组 wall_1f_sunroom / courtyard / plinth_base（只在 f2/f3/studio 藏，
- *   从不压矮）→ 并入 courtyard；courtyard_decor 与 courtyard 九视角显隐
+ *   从不压矮）→ 并入 courtyard；furn_courtyard 与 courtyard 九视角显隐
  *   完全一致（同为 f2/f3/studio 藏、其余全显），一并并入 courtyard。
  * 用 attach 上提 Mesh 保世界变换；并入后源组从 groups 字典与父节点移除，
  * views.ts 对应规则同步收敛。外观、位置、颜色、动线一律不动。
@@ -380,9 +381,9 @@ function mergeGroupsInto(
 }
 
 /**
- * 粉色别墅娃娃屋 3D 空房（阶段二）：墙/板/顶、茶室单坡玻璃顶、
+ * 粉色别墅娃娃屋（阶段三）：墙/板/顶、茶室单坡瓦顶、
  * 基座台阶、四面围栏、门窗真开口＋透明玻璃三类统一、鸟笼电梯井道、
- * 基座 +0.45H 整屋挂 houseRoot。不放家具、花盆、树。
+ * 基座 +0.45H 整屋挂 houseRoot。包含家具与庭院绿化。
  * 返回形与旧 buildDollhouse() 一致，新增 setView。
  */
 export function buildVilla(opts?: {
@@ -416,6 +417,14 @@ export function buildVilla(opts?: {
   merge(cDecor.groups);
   merge(buildExterior(mats));
   const furn = buildFurniture(mats);
+  for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
+  // 茶室吊灯属于一楼，不能随东墙压矮或消失。合到同层家具，保留世界坐标。
+  const pendant = groups.tea_pendant;
+  if (pendant) {
+    furn.groups.furn_1f!.add(pendant);
+    pendant.position.y = 0;
+    delete groups.tea_pendant;
+  }
   merge(furn.groups);
   // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
   // attach 要用 matrixWorld，先全量更新一次（各组均为单位变换，保世界变换）。
@@ -424,7 +433,7 @@ export function buildVilla(opts?: {
     "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
     "roof_west_low_n", "roof_west_low_s",
   ]);
-  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "courtyard_decor"]);
+  mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "furn_courtyard"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
     single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
@@ -480,24 +489,15 @@ export function buildVilla(opts?: {
     }
   });
 
-  let cancelView: (() => void) | null = null;
-  let currentView: FloorView = "daily";
-
-  const setView = (view: FloorView) => {
-    currentView = view;
-    cancelView?.();
-    cancelView = applyView(groups, view, (opacity) => {
-      // P1-14：只调电梯玻璃透明度（日常 0.09 / living 0.08），全屋玻璃不动。
-      mats.glassElevator.opacity = opacity;
-    }, undefined, opts?.onShadowRefresh);
-  };
-
-  const setAzimuth = (azimuthDeg: number) => {
-    applyAzimuth(groups, currentView, azimuthDeg);
-  };
+  const syncWalls = batchWalls(root, groups);
+  const { setView, setAzimuth, cancel } = createViewController(groups, syncWalls, (opacity) => {
+    mats.glassElevator.opacity = opacity;
+  }, opts?.onShadowRefresh);
 
   const setPhase = (phase: DayPhase) => {
     applyPhaseToMaterials(mats, phase);
+    vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
+    vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };
 
   const stats = () => {
@@ -507,9 +507,13 @@ export function buildVilla(opts?: {
     root.traverse((o) => {
       if (o instanceof THREE.Mesh) { // 不论 visible：预算按全部几何算
         meshes += 1;
-        // P1-R4：真实绘制计数——多材质 Mesh 按 geometry.groups.length 计，
-        // 单材质／实例化 Mesh 计 1；旧口径按 Mesh 数计，少报了 69 次调用。
-        drawCalls += Array.isArray(o.material) ? o.geometry.groups.length : 1;
+        // 按材质和分组计算主渲染次数。
+        const passes = (m: THREE.Material) =>
+          m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? 2 : 1;
+        const material = o.material;
+        drawCalls += Array.isArray(material)
+          ? (o.geometry as THREE.BufferGeometry).groups.reduce((n, g) => n + passes(material[g.materialIndex ?? 0]!), 0)
+          : passes(material);
         const geo = o.geometry;
         const count = geo.index ? geo.index.count : geo.attributes.position.count;
         const inst = o instanceof THREE.InstancedMesh ? o.count : 1;
@@ -520,7 +524,7 @@ export function buildVilla(opts?: {
   };
 
   const dispose = () => {
-    cancelView?.();
+    cancel();
     root.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
@@ -550,6 +554,6 @@ export function buildVilla(opts?: {
     vcBatch.roofShared.dispose();
   };
 
-  setView(currentView);
+  setView("daily");
   return { group: root, groups, setPhase, dispose, setView, setAzimuth, stats };
 }
