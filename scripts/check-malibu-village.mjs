@@ -23,6 +23,9 @@ for(const u of [.18,.55,1.25,2.51,3.77,4.99,5.84,6.53,7.01])for(const v of [-.5,
 for(const [x,z] of [[14.88,11.123],[16.89,11.20],[18.3,11.35],p(-.65,0)])
   assert(near(h(x,z),.056),"promenade joins pier");
 assert(h(...p(5.35,2.39))>.70 && h(...p(5.35,2.39))<.85,"moored yacht sits alongside the deck");
+assert(near(h(...p(4.64,2.41)),1.322),"striped canopy shades the aft lounge");
+assert(near(h(...p(6.34,2.55)),.399),"foredeck sun pads stay below the bridge");
+assert(near(h(...p(5.35,1.76)),.28,.014),"pier-side boarding gap remains free of rails");
 assert(near(h(...p(6.92,2.39),[sea]),-.141),"yacht has water under its bow");
 for(const k of ["ice","surf","truck"]){
   const {x,z}=SHOP_PLAZA[k];

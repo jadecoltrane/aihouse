@@ -155,43 +155,126 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
   {
     const {x,z,wheelBase}=SHOP_PLAZA.truck;
     pavement(x,z,2.72,1.34,.048,0xf3d9ac);
-    box(x,.45,z,2.16,.47,.94,MINT);
-    box(x+.77,.776,z,.61,.65,.96,MINT);
-    // Rounded cab shoulders and white roof surface.
-    earth.geo(new T.CylinderGeometry(.26,.26,.976,8,1,false,0,Math.PI)
-      .rotateX(Math.PI/2).translate(x+.79,1.096,z),MINT);
-    box(x-.24,1.02,z,1.77,.81,.96,WHITE);
-    const roofZ=.465;
-    box(x-.25,1.46,z,1.68,.115,roofZ*2,WHITE);
-    for(const s of [-1,1]){
-      box(x-.25,1.396,z+s*.487,1.64,.10,.06,WHITE);
-      box(x+.82,.973,z+s*.486,.393,.289,.028,0x639798);
-      box(x-.952,.694,z+s*.486,.105,.355,.026,0xf1c4a7);
-      if(s>0){
-        box(x-.30,1.054,z+.488,1.12,.408,.022,0xf6c0cc);
-        box(x-.30,.853,z+.505,1.14,.049,.032,WHITE);
-        disc(x-.30,1.086,z+.505,.117,.024,0xffedcc,10);
+    const blush=0xffbed3, rose=0xf66696, glassBlue=0x66abba, gold=0xeeb675;
+    const point=(u:number,h:number,v:number):P=>[x+u,h,z+v];
+    // Horizontally loft rounded rectangles for a rolled roof, moulded
+    // waist and matching cab. No hidden lids between successive sections.
+    type Section=[y:number,left:number,right:number,depth:number,radius:number,colour:number];
+    const coachwork=(sections:Section[])=>{
+      let prev:P[]=[];
+      for(const [y,left,right,d,r,k] of sections){
+        const ring:P[]=[];
+        for(let i=0;i<4;i++)for(let j=0;j<=3;j++){
+          const a=(i+j/3)*Math.PI/2;
+          ring.push(point((i===0||i===3?right-r:left+r)+r*Math.cos(a),y,
+            (i<2?d-r:r-d)+r*Math.sin(a)));
+        }
+        ring.forEach((p,i)=>{
+          const j=(i+1)%ring.length;
+          if(prev.length)earth.quad(prev[i]!,p,ring[j]!,prev[j]!,k);
+          else earth.tri(point((left+right)/2,y,0),p,ring[j]!,k);
+        });
+        prev=ring;
       }
-    }
-    box(x+1.084,.945,z,.036,.242,.69,0x74aaac);
-    box(x-.22,.792,z-.498,1.10,.060,.185,0xffc5bf);
-    glass(x-.22,1.073,z-.489,.97,.37,true);
-    front(earth,x-.22,1.306,z-.506,1.13,.116,0xf3a5b3);
-    box(x-1.092,.300,z,.152,.103,.932,0xf6e2bf);
-    box(x+1.142,.306,z,.16,.094,.917,0xf6e2bf);
+      const [y,l,r]=sections[sections.length-1]!;
+      prev.forEach((p,i)=>earth.tri(point((l+r)/2,y,0),prev[(i+1)%prev.length]!,p,WHITE));
+    };
+    coachwork([
+      [.214,-1.07,1.07,.424,.14,MINT_DARK],[.276,-1.14,1.14,.476,.16,MINT],
+      [.670,-1.14,1.14,.476,.16,MINT],[.702,-1.14,1.14,.478,.16,blush],
+      [.734,-1.13,1.13,.473,.15,WHITE],
+    ]);
+    coachwork([
+      [.733,-1.13,.481,.473,.15,WHITE],[1.375,-1.13,.481,.473,.15,WHITE],
+      [1.417,-1.146,.494,.491,.16,rose],[1.483,-1.124,.474,.469,.16,blush],
+      [1.54,-1.062,.411,.402,.13,blush],[1.556,-.99,.353,.332,.11,WHITE],
+    ]);
+    coachwork([
+      [.733,.37,1.13,.467,.14,WHITE],[.803,.37,1.13,.467,.14,MINT],
+      [1.161,.37,1.075,.467,.14,WHITE],[1.198,.37,1.089,.478,.15,blush],
+      [1.267,.37,1.05,.416,.14,WHITE],[1.30,.37,.986,.33,.12,WHITE],
+    ]);
+    // Raked split windscreen, ivory mullion, chrome grille and bumpers.
     for(const s of [-1,1]){
-      earth.ball(x+1.092,.487,z+s*.330,.069,.073,.079,0xffe5b0,0);
-      night.ball(x+1.135,.488,z+s*.330,.027,.050,.055,0xffd299,0);
+      const a=s*.31,b=s*.012;
+      const pane=(v:number,t:number)=>point(1.133-.047*t,.816+.314*t,v);
+      earth.quad(pane(Math.min(a,b),0),pane(Math.min(a,b),1),pane(Math.max(a,b),1),pane(Math.max(a,b),0),glassBlue,0xa3dfe5,0xa3dfe5,glassBlue);
+      box(x+.719,.971,z+s*.468,.389,.31,.013,glassBlue);
+      box(x+.571,.746,z+s*.485,.117,.024,.028,gold);
+      box(x+.969,1.034,z+s*.505,.035,.035,.124,WHITE);
+      box(x+.973,1.023,z+s*.575,.074,.13,.048,blush);
+      earth.ball(x+1.139,.531,z+s*.321,.059,.081,.081,gold);
+      earth.ball(x+1.169,.531,z+s*.321,.047,.064,.064,WHITE);
+      night.ball(x+1.183,.531,z+s*.321,.040,.056,.056,WARM);
+      box(x-1.141,.475,z+s*.308,.028,.106,.074,rose);
+      box(x+s*1.142,.300,z,.14,.085,.87,WHITE);
       for(const u of [-1,1]){
         const xx=x-.02+u*wheelBase/2;
-        disc(xx,.245,z+s*.456,.204,.103,0x56494a,10);
-        disc(xx,.245,z+s*.512,.116,.021,WHITE,10);
-        disc(xx,.245,z+s*.525,.049,.01,MINT_DARK,8);
+        disc(xx,.249,z+s*.461,.201,.116,0x574751,16);
+        disc(xx,.249,z+s*.519,.145,.022,WHITE,16);
+        disc(xx,.249,z+s*.532,.106,.012,blush,12);
+        earth.ball(xx,.249,z+s*.535,.058,.058,.029,gold);
       }
     }
-    // Tiny sundae icon, carried by its roof mounting plaque.
-    box(x-.357,1.543,z,.37,.112,.16,PINK);
-    earth.tube([x-.357,1.595,z],[x-.357,1.769,z],.062,.106,0xe5ac78,8);
-    earth.ball(x-.357,1.816,z,.151,.137,.145,0xffa7bd,0);
+    for(const h of [.463,.524,.585])box(x+1.143,h,z,.022,.019,.326,WHITE);
+    const cx=x-.32;
+    // A shallow inset display and a matching beach-side souvenir panel.
+    box(cx,1.043,z-.481,1.27,.556,.039,blush);
+    glass(cx,1.057,z-.504,1.198,.459,true);
+    box(cx,.802,z-.598,1.404,.075,.276,WHITE);
+    box(cx,.786,z-.737,1.402,.031,.013,rose);
+    box(cx,1.066,z+.476,1.236,.495,.024,blush);
+    for(const s of [-1,1]){
+      box(cx+s*.662,1.101,z-.488,.045,.590,.056,gold);
+      box(cx+s*.379,1.068,z+.493,.328,.358,.018,glassBlue);
+      box(cx+s*.379,1.225,z+.507,.369,.056,.04,WHITE);
+    }
+    // Sugared cupcakes on fluted cases, a cherry and two soda cups.
+    for(const [i,k] of [rose,WHITE,MINT].entries()){
+      const u=cx-.432+i*.208;
+      earth.tube([u,.84,z-.62],[u,.933,z-.62],.059,.084,0xe6ae77,8);
+      earth.ball(u,.955,z-.62,.084,.070,.084,k);
+      earth.ball(u,1.022,z-.62,.027,.027,.027,0xe94976);
+    }
+    for(const u of [cx+.202,cx+.40]){
+      earth.tube([u,.84,z-.605],[u,1.022,z-.605],.054,.073,u>cx+.30?blush:MINT,8);
+      earth.ball(u,1.02,z-.605,.075,.036,.075,WHITE);
+      earth.tube([u,1.04,z-.605],[u+.033,1.129,z-.605],.011,.011,rose,5,true);
+    }
+    // Slim stripes roll over the edge into individual half-round scallops.
+    for(let i=0;i<13;i++){
+      const w=.111,l=cx-6.5*w+i*w,r=l+w,k=i%2?WHITE:0xff90b4;
+      const p=(u:number,h:number,d:number):P=>[u,h,z-d];
+      const a=p(l,1.411,.478),b=p(r,1.411,.478),c=p(r,1.309,.835),d=p(l,1.309,.835);
+      earth.quad(a,b,c,d,k);earth.quad(d,c,b,a,k);
+      const mid=p(l+w/2,1.309,.835);
+      const hem=(j:number)=>p(l+w*j/4,1.266-.042*Math.sin(Math.PI*j/4),.835);
+      earth.tri(mid,hem(0),d,k);
+      for(let j=0;j<4;j++)earth.tri(mid,hem(j+1),hem(j),k);
+      earth.tri(mid,c,hem(4),k);
+    }
+    // Enamel heart on both sides of the sign, also on the rear panel.
+    const heart=(batch:PaintBatch,y:number,v:number,s:number,size:number,k:number)=>{
+      const rim=[ [0,.51],[.31,.88],[.73,.85],[.97,.54],[.93,.13],[.59,-.37],[0,-.94] ] as const;
+      const o=point(-.32,y,v);
+      for(const dir of [-1,1]){
+        const path=rim.map(([u,h])=>point(-.32+dir*u*size,y+h*size,v));
+        for(let i=1;i<path.length;i++){
+          const a=path[i-1]!,b=path[i]!;
+          if(s===dir)batch.tri(o,b,a,k);else batch.tri(o,a,b,k);
+        }
+      }
+    };
+    box(cx,1.572,z,.37,.064,.16,gold);
+    disc(cx,1.737,z,.214,.091,rose,20);
+    for(const s of [-1,1]){
+      disc(cx,1.737,z+s*.046,.186,.018,WHITE,18);
+      heart(earth,1.737,s*.058,s,.141,rose);
+      heart(night,1.737,s*.061,s,.113,0xffb695);
+    }
+    heart(earth,1.053,.495,1,.156,WHITE);
+    heart(earth,.492,-.481,-1,.117,WHITE);
+    heart(earth,.492,-.484,-1,.088,rose);
+    bulbs(cx,1.233,z-.808,1.31);
   }
 }

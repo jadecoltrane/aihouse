@@ -6,6 +6,7 @@ import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addMalibuPeninsula } from "./malibuPeninsula";
+import { installPoolCaustics } from "./poolCaustics";
 import { addShoreLightReflections, installNightWater } from "./malibuNightWater";
 import { addFarShoreLights, installFarLightsFog, installRidgeHaze, MALIBU_FAR_LIGHTS } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
@@ -262,10 +263,6 @@ export function buildMalibuNeighborhood():T.Group {
     const c=new T.Color(0x5ee3d6).lerp(new T.Color(0x9bf1dd),.52+.29*sin(a+.39));
     water.tri([x,poolY,z],poolP(b,1,poolY),poolP(a,1,poolY),0x31c8d6,c,c);
   }
-  for(let i=0;i<13;i++){
-    const a=i*2.4,r=.32+(i%4)*.13,x1=x+cos(a)*rx*r,z1=z+sin(a)*rz*r,w=.13+(i%4)*.086;
-    water.quad([x1-w,poolY+.002,z1],[x1-w*.5,poolY+.002,z1+.024],[x1+w,poolY+.002,z1+.019],[x1+w*.6,poolY+.002,z1],0x92eee1);
-  }
   // Tiered pool steps, clipped to the contour and above the continuous water.
   for(let i=0;i<3;i++)earth.box(x-rx+.15+i*.16,poolY+.005+i*.016,z+.36,.13,.036,.82,0xd7f4e6);
 
@@ -391,25 +388,6 @@ export function buildMalibuNeighborhood():T.Group {
   addFenceBorders(earth);
   // A single optional night-only opaque batch: decorative glow, not lights,
   // shadows, transparent billboards or a second water renderer.
-  const glowHalo=(u:number,a:number)=>{
-    const edge = 0x165360;
-    const spark=.25+.75*Math.max(0,Math.cos(2*a-.54))**7;
-    const tint=new T.Color(edge).lerp(new T.Color(0x356c87),.42*(1-u));
-    const bloom=Math.exp(-(((u-.80)/.27)**2))*spark;
-    return tint.lerp(new T.Color(0x4bc9c6),bloom*.68);
-  };
-  const nightRings=[0,.48,.80,1], nightY=poolY+.0044, nightSteps=36;
-  for(let row=1;row<nightRings.length;row++)for(let i=0;i<nightSteps;i++){
-    const a=i/nightSteps*tau,b=(i+1)/nightSteps*tau,u=nightRings[row-1]!,v=nightRings[row]!;
-    const A=poolP(a,u,nightY),B=poolP(b,u,nightY),C=poolP(b,v,nightY),D=poolP(a,v,nightY);
-    if(!u)night.tri(A,C,D,glowHalo(u,a),glowHalo(v,b),glowHalo(v,a));
-    else night.quad(A,B,C,D,glowHalo(u,a),glowHalo(u,b),glowHalo(v,b),glowHalo(v,a));
-  }
-  for(let i=0;i<12;i++){
-    const p=i*.628+.22,a=poolP(p,.73+(i%2)*.09,nightY+.003),l=.10+(i%4)*.022;
-    const A:P=[a[0]-l,a[1],a[2]],B:P=[a[0]-.65*l,a[1],a[2]+.012],C:P=[a[0]+l,a[1],a[2]+.006],D:P=[a[0]+.58*l,a[1],a[2]];
-    night.quad(A,B,C,D,i%3===0?0x71c5bc:0x3a999f);
-  }
   const WARM=0xffcca0, soft=0xee9b69;
   const marker=(x:number,z:number,scale=1)=>{
     const y=.028,h=.123*scale;
@@ -470,7 +448,10 @@ export function buildMalibuNeighborhood():T.Group {
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
   const sea=water.mesh("malibu_sea_and_pool_batch",false);
   if(!(sea.material instanceof T.MeshBasicMaterial))throw new Error("Malibu sea must be unlit");
-  g.userData.setSeaPhase=installNightWater(sea.material);
+  const setSea=installNightWater(sea.material);
+  const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
+  sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
+  g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{setSea(phase);poolEffect.setPhase(phase);};
   g.add(land,sea,nightMesh);
   return g;
 }

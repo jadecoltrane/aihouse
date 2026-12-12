@@ -69,7 +69,7 @@ const cb=coast.stats();
 assert.equal(coast.groups.exterior_neighborhood.userData.style,"malibu","coastal neighborhood is the default");
 assert(!coast.group.getObjectByName("neighborhood_static_batch"),"old terrain is not mounted");
 assert(cb.triangles<=300000 && cb.drawCalls<=150 && cb.drawCalls>=147);
-assert(near(h(MALIBU_POOL.x,MALIBU_POOL.z,[night]),MALIBU_POOL.water+.0044),"night pool wash is on its own non-coplanar surface");
+assert.equal(h(MALIBU_POOL.x,MALIBU_POOL.z,[night]),undefined,"no static overlay occludes the animated pool at night");
 coast.dispose();
 for(const m of group.children){m.geometry.dispose();m.material.dispose();}
 console.log("Malibu coast OK:",triangles,"day exterior tris, two daytime opaque batches + optional night;",cb.triangles,"scene tris and",cb.drawCalls,"calls; gate, shoreline, pool and structure checked.");

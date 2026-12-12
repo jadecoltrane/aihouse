@@ -2,8 +2,8 @@ import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
-const TAU=Math.PI*2,C=Math.cos,S=Math.sin,lerp=T.MathUtils.lerp;
-const CREAM=0xfff7ea, PINK=0xf49db5, ROSE=0xdd729e, GOLD=0xffcf9d, WATER_Y=-.141;
+const C=Math.cos,S=Math.sin,lerp=T.MathUtils.lerp;
+const CREAM=0xfff7ea, PINK=0xf49db5, GOLD=0xffcf9d, WATER_Y=-.141;
 export const MALIBU_VILLAGE_PIER={angle:.52,landBack:2.06,len:7.24,deckY:.19,half:.84,extraHead:1.24} as const;
 
 export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
@@ -84,43 +84,126 @@ export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatc
 
   const yacht=P(5.35,2.39,0);
   const local=(u:number,v:number,y:number):P=>[yacht[0]+u*c-v*s,y,yacht[2]+u*s+v*c];
-  const ship=[
-    [-1.6,-.52],[-1.6,.52],[-.34,.62],[.91,.53],[1.42,.29],[1.83,0],[1.42,-.29],[.91,-.53],[-.34,-.62]
-  ] as const;
-  const colors=[0xeba0b7,0xf4afc0,0xffe7ea,0xef9db9,0xf1a6c2];
-  const ring=(i:number,scale:number,y:number):P=>{const [u,v]=ship[i%ship.length]!;return local(u*scale,v*scale,y+(u>1.42?.036:0));};
-  for(let i=0;i<ship.length;i++){
-    const t=i+1;
-    earth.quad(ring(t,1,.28),ring(i,1,.28),ring(i,.91,.012),ring(t,.91,.012),CREAM);
-    earth.quad(ring(t,.91,.012),ring(i,.91,.012),ring(i,.79,-.116),ring(t,.79,-.116),colors[i%colors.length]!);
-    earth.quad(ring(t,.79,-.116),ring(i,.79,-.116),ring(i,.60,-.238),ring(t,.60,-.238),0xc9839d);
-    earth.tri(local(0,0,.28),ring(i,1,.28),ring(t,1,.28),0xffe5db);
-    pipe(ring(i,1,.290),ring(t,1,.290),.022,.022,0xf6c3c7,5);
-  }
-  const cabin=(u:number,v:number,y:number,w:number,h:number,d:number,k:number)=>{
-    const p=local(u,v,y);earth.box(...p,w,h,d,k,-angle);
-  };
-  cabin(-.25,0,.43,1.56,.30,.84,CREAM);
-  cabin(-.21,0,.673,1.56,.101,.83,ROSE);
-  cabin(-.21,0,.741,1.44,.041,.75,PINK);
-  // Dark sea glass is opaque, split by ivory mullions and not all one black panel.
-  for(const side of [-1,1]){
-    for(const u of [-.64,-.21,.24]){
-      cabin(u,side*.425,.51,.31,.115,.013,0x6eabae);
-      cabin(u+.064,side*.434,.534,.162,.010,.012,0xa4d0cc);
+  // The same berth and waterline, with a flared sheer, teak foredeck and
+  // stepped open flybridge. Sections run from the bathing platform to bow.
+  type Stations=readonly (readonly [number,number])[];
+  const hull:Stations=[[-1.60,.43],[-1.54,.537],[-1.34,.59],[-.92,.62],[-.38,.635],
+    [.18,.634],[.69,.602],[1.07,.54],[1.39,.434],[1.63,.275],[1.78,.118],[1.83,0]];
+  const outline=(sections:Stations)=>[
+    ...sections,...sections.filter(p=>p[1]>0).reverse().map(([u,v])=>[u,-v] as const)
+  ];
+  const shell=outline(hull);
+  const blush=0xff96b7,berry=0xe95a91,pearl=0xfff8ef,brass=0xf7bf73;
+  const sheer=(u:number)=>Math.max(0,u-.78)**2*.052;
+  const deck=(u:number,v:number,h=0)=>local(u,v,.28+sheer(u)+h);
+  const band=(low:P[],high:P[],k:number,k2=k)=>{
+    for(let i=0;i<low.length;i++){
+      const j=(i+1)%low.length;
+      earth.quad(low[i]!,low[j]!,high[j]!,high[i]!,k,k,k2,k2);
     }
-    pipe(local(-1.30,side*.37,.295),local(-1.30,side*.37,.466),.017,.017,CREAM,5);
-    pipe(local(-.95,side*.43,.295),local(-.95,side*.43,.46),.017,.017,CREAM,5);
-    pipe(local(-1.30,side*.37,.445),local(-.95,side*.43,.445),.014,.014,CREAM,5);
-    ink(local(.39,side*.435,.51),.055,.059,.019,0xffd2ac);
+  };
+  const ring=(w:number,h:number)=>shell.map(([u,v])=>local(u*w,v*w,h+sheer(u)));
+  for(const [w0,y0,w1,y1,k] of [
+    [.76,-.236,.89,-.096,0xcd6388],[.89,-.096,.91,-.064,berry],
+    [.91,-.064,.978,.157,pearl],[.978,.157,.981,.179,brass],
+    [.981,.179,1,.25,blush],[1,.25,1,.28,pearl]
+  ] as const)band(ring(w0,y0),ring(w1,y1),k);
+  // Slats follow the actual hull stations, including the raised bow.
+  function teak(rows:Stations,point:(u:number,v:number)=>P){
+    for(let j=1;j<rows.length;j++){
+      const [a,b]=rows[j-1]!,[c,d]=rows[j]!;
+      for(let i=0;i<8;i++){
+        const v=i/4-1,w=v+.25,k=[0xecac84,0xffc89c,0xf4be91][i%3]!;
+        const A=point(a,b*v),B=point(a,b*w),D=point(c,d*v);
+        if(d===0)earth.tri(A,B,D,k);
+        else earth.quad(A,B,point(c,d*w),D,k);
+      }
+    }
   }
-  cabin(.636,0,.53,.025,.118,.62,0x7daeb2);
-  cabin(-1.36,0,.340,.23,.097,.69,ROSE);
-  cabin(-1.45,0,.404,.071,.13,.67,PINK);
-  cabin(1.02,0,.311,.46,.068,.55,0xf3a6ba);
-  pipe(P(4.57,half+.03,deckY+.11),local(-1.38,-.52,.287),.011,.011,0xd8b596,4);
-  pipe(P(6.57,half+.03,deckY+.11),local(.98,-.49,.287),.011,.011,0xd8b596,4);
-  ink(local(1.74,0,.334),.037,.029,.040,0xa9e3ca);
+  teak(hull,deck);
+  // Paired pink and gold rails; open the port boarding bay at the pier.
+  for(let i=0;i<shell.length;i++){
+    const [a,b]=shell[i]!,[u,v]=shell[(i+1)%shell.length]!;
+    pipe(deck(a,b),deck(a,b,.151),.011,.011,brass,4);
+    if(b<0&&a>0&&u<0)continue;
+    pipe(deck(a,b,.15),deck(u,v,.15),.014,.014,berry,5);
+    pipe(deck(a,b,.073),deck(u,v,.073),.008,.008,pearl,4);
+  }
+
+  // Glazing rakes aft under the overhang. Gold uprights follow its slope.
+  const bridge=outline([[-.99,.346],[-.882,.452],[.35,.452],[.598,.345],[.693,.201],[.693,0]]);
+  const cabin=(t:number)=>bridge.map(([u,v])=>local(u-t*(u>0?.198:.062),v*(1-.087*t),.28+.432*t));
+  band(cabin(0),cabin(.22),pearl);
+  band(cabin(.22),cabin(.885),0x37748b,0xace3e6);
+  band(cabin(.885),cabin(1),pearl);
+  for(const [u,v] of [...bridge,[-.47,.452] as const,[-.47,-.452] as const,[.05,.452] as const,[.05,-.452] as const]){
+    pipe(local(u,v,.29),local(u-(u>0?.198:.062),v*.913,.714),.023,.018,pearl,5);
+  }
+  const sky:Stations=[[-1.196,.342],[-1.096,.481],[.38,.481],[.615,.356],[.686,.185],[.686,0]];
+  const edge=outline(sky);
+  const rim=(h:number)=>edge.map(([u,v])=>local(u,v,h));
+  band(rim(.698),rim(.738),berry);
+  band(rim(.738),rim(.795),pearl);
+  teak(sky,(u,v)=>local(u,v,.795));
+  for(let i=0;i<edge.length;i++){
+    const [u,v]=edge[i]!,[a,b]=edge[(i+1)%edge.length]!;
+    earth.tri(local(0,0,.698),local(a,b,.698),local(u,v,.698),0xffd7ce);
+    pipe(local(u,v,.795),local(u,v,.914),.01,.01,brass,4);
+    pipe(local(u,v,.914),local(a,b,.914),.013,.013,berry,5);
+  }
+  const box=(u:number,v:number,y:number,w:number,h:number,d:number,k:number)=>
+    earth.box(...local(u,v,y),w,h,d,k,-angle);
+  // Upholstered benches, gold pedestal cafe table and a rose-striped
+  // canvas bimini above the aft lounge, leaving the forward sun deck open.
+  for(const side of [-1,1]){
+    box(-.696,side*.284,.858,.67,.123,.189,blush);
+    box(-.696,side*.386,.935,.708,.184,.072,berry);
+    box(-.696,side*.285,.922,.644,.021,.166,0xffd2da);
+    box(-.696,side*.285,.935,.076,.009,.17,pearl);
+    for(const x of [-1.065,-.324])pipe(local(x,side*.415,.795),local(x,side*.367,1.262),.017,.013,brass,5);
+    // Recessed cabin lighting follows the same rake as the glass.
+    const pane=(u:number,t:number)=>local(u-.065*t,side*(.455-.452*.087*t),.28+.432*t);
+    for(const [a,b] of [[-.858,-.536],[-.446,-.15],[.02,.16]] as const){
+      const left=side===1?a:b,right=side===1?b:a;
+      night.quad(pane(left,.24),pane(right,.24),pane(right,.86),pane(left,.86),
+        0xb46856,0xb46856,0xffdf98,0xffdf98);
+    }
+    for(let j=0;j<5;j++){
+      ink(local(-1.133+.208*j,side*.449,1.217),.018,.018,.018,GOLD);
+    }
+    // Brass-edged portholes let the hull read as a separate lower storey.
+    for(const u of [-.71,-.27,.17]){
+      const p=local(u,side*.6,.053);
+      earth.geo(new T.CylinderGeometry(.068,.068,.021,10).rotateX(Math.PI/2).rotateY(-angle).translate(...p),brass);
+      earth.geo(new T.CylinderGeometry(.050,.050,.011,10).rotateX(Math.PI/2).rotateY(-angle).translate(...local(u,side*.611,.053)),0x48798d);
+    }
+    // Sun pads on the forward deck and fitted cushions under the transom.
+    box(.997,side*.162,.343,.532,.112,.30,blush);
+    box(.823,side*.162,.413,.143,.064,.275,pearl);
+    box(-1.345,side*.357,.347,.302,.13,.178,blush);
+    box(-1.35,side*.462,.409,.302,.185,.065,berry);
+  }
+  pipe(local(.291,0,.795),local(.291,0,.944),.03,.019,brass,6);
+  earth.geo(new T.CylinderGeometry(.16,.153,.035,12).translate(...local(.291,0,.944)),pearl);
+  earth.ball(...local(.291,0,.988),.058,.052,.057,berry);
+  for(let i=0;i<7;i++){
+    const a=-1.212+i*.145,b=a+.145,k=i%2?pearl:blush;
+    for(const sign of [-1,1]){
+      const v=sign*.439;
+      const A=local(a,v,1.248),B=local(b,v,1.248),D=local(a,0,1.326),E=local(b,0,1.326);
+      earth.quad(D,A,B,E,k);
+      earth.quad(E,B,A,D,k);
+      const L=local(a,v,1.202),R=local(b,v,1.202);
+      if(sign===1)earth.quad(L,R,B,A,k);else earth.quad(R,L,A,B,k);
+    }
+  }
+  for(const x of [-1.212,-.197]){
+    const v=x<-.7?.439:-.439;
+    earth.tri(local(x,v,1.248),local(x,0,1.326),local(x,-v,1.248),blush);
+  }
+  pipe(P(4.57,half+.03,deckY+.11),local(-1.34,-.59,.293),.011,.011,0xd8b596,4);
+  pipe(P(6.57,half+.03,deckY+.11),local(1.07,-.54,.293),.011,.011,0xd8b596,4);
+  ink(deck(1.83,0,.155),.037,.029,.040,0xa9e3ca);
 
   // Far sailboats have proper waterline hulls and paired fabric sails. These
   // are static horizon landmarks, not pickable or animated scene objects.

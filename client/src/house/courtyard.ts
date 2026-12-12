@@ -6,7 +6,8 @@ import { makeGardenWaterfall } from "./gardenWaterfall";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
-import { balusterMesh, flowerBox, roseVine, type GroupMap } from "./shell";
+import { parterreFence } from "./parterreFence";
+import { flowerBox, roseVine, type GroupMap } from "./shell";
 import { box, cyl, type Materials } from "./materials";
 
 /**
@@ -149,28 +150,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     }
     pave(1.35, 2.2, 5.3, 5.8, m.paveWarm, 0.04); // 平台→主道短连接通道（中心 0.04、顶 0.05）
 
-    // 围栏：四面框式白竖栏杆（上下横梁＋细密白方竖条 InstancedMesh）
-    const balPos: [number, number, number][] = [];
-    const rail = (x0: number, x1: number, z0: number, z1: number) => {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-      const alongX = Math.abs(z1 - z0) < 0.01;
-      g.add(box(alongX ? len - 0.18 : 0.06, 0.06, alongX ? 0.06 : len - 0.18, m.fence, cx, 0.68, cz));
-      g.add(box(alongX ? len - 0.18 : 0.06, 0.06, alongX ? 0.06 : len - 0.18, m.fence, cx, 0.08, cz));
-      const n = Math.floor(len / 0.15);
-      for (let i = 1; i < n; i++) {
-        const k = i / n;
-        balPos.push([x0 + (x1 - x0) * k, 0.11, z0 + (z1 - z0) * k]);
-      }
-    };
-    rail(f.x0, f.x1, f.z0, f.z0); // 北
-    rail(f.x0, -0.05, f.z1, f.z1); // 南（院门断开段 x -0.05~1.15 不铺横梁）
-    rail(1.15, f.x1, f.z1, f.z1); // 南（院门东段）
-    rail(f.x0, f.x0, f.z0, f.z1); // 西
-    rail(f.x1, f.x1, f.z0, f.z1); // 东
-    // 院门断开段 x -0.05~1.15：南栏杆该段竖条移除（门扇替代）
-    const gateBal = balPos.filter((p) => !(p[2] > 7.1 && p[0] > -0.05 && p[0] < 1.15));
-    g.add(balusterMesh(gateBal, 0.54, m.fence, 0.05, false));
+    g.add(parterreFence(m));
     // 四角加粗白方柱＋方形阶梯柱帽；院门双柱加高
     for (const [x, z] of [[f.x0, f.z0], [f.x1, f.z0], [f.x0, f.z1], [f.x1, f.z1]] as const) {
       g.add(box(0.18, 0.95, 0.18, m.fence, x, 0.475, z));
@@ -192,6 +172,18 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       g.add(box(0.56, 0.6, 0.04, m.fence, mx, 0.38, f.z1));
       g.add(box(0.04, 0.6, 0.05, m.fence, mx - 0.2, 0.38, f.z1));
       g.add(box(0.04, 0.6, 0.05, m.fence, mx + 0.2, 0.38, f.z1));
+      // Shallow moulding within each original leaf; leave the centre seam open.
+      for (const side of [-1, 1]) {
+        g.add(box(.34, .50, .029, m.stone, mx, .38, f.z1 + side*.0345, false));
+        g.add(box(.287, .44, .028, m.fence, mx, .38, f.z1 + side*.063, false));
+        const lozenge = box(.104, .104, .014, m.gold, mx, .39, f.z1 + side*.084, false);
+        lozenge.rotation.z = Math.PI / 4;
+        g.add(lozenge);
+        const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(.052), m.shutterPink);
+        jewel.position.set(mx,.39,f.z1 + side*.091);
+        jewel.scale.z = .55;
+        g.add(jewel);
+      }
     }
     // 右柱外挂粉色小信箱（围栏线外，不挡院门开合）
     g.add(box(0.16, 0.2, 0.12, m.pinkDoor, 1.32, 0.85, f.z1 + 0.1));

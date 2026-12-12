@@ -804,87 +804,118 @@ export function addTieBackCurtains(
   parent.add(local);
 }
 
-/** An open-centred strawberry doughnut with baked edges and soft night glow.
- * Shallow relief, no extra textures, lights or shadow casters. */
-export function addDessertSignboard(
+/** Shallow relief on the cut-away front wall. Only fairy-light beads have
+ * reserved UVs; flowers, foliage and ribbon stay opaque in the wall batch. */
+export function addRoseWreath(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, scale = 1,
 ) {
-  const local=new THREE.Group();
-  local.name="dessert_signboard";
-  local.position.set(cx,cy,cz);
-  local.scale.set(scale,scale,1);
-
-  const layer=(name:string,geo:THREE.BufferGeometry,material:THREE.Material,z=0)=>{
-    const mesh=new THREE.Mesh(geo,material);
-    mesh.name=name;mesh.position.z=z;
-    mesh.castShadow=false;mesh.receiveShadow=true;
-    local.add(mesh);return mesh;
+  const local = new THREE.Group();
+  local.name = "rose_wreath";
+  local.position.set(cx, cy, cz);
+  local.scale.set(scale, scale, 1);
+  const paint = (color: number) => new THREE.MeshStandardMaterial({color, roughness: .78});
+  const ivy = paint(0x33745a), sage = paint(0x62ac74), gold = paint(0xffce72);
+  const ribbon = paint(0xff277b), shade = paint(0xb81457), satin = paint(0xff80ac);
+  const bouquets = [
+    [0xff92b5, 0xf9508d, 0xcd255e],
+    [0xfff8e5, 0xffdebe, 0xf3ac8a],
+    [0xffc7d4, 0xff92ad, 0xf35483],
+  ].map(colors => colors.map(paint));
+  const part = (name: string, geo: THREE.BufferGeometry, material: THREE.Material,
+                x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = name;
+    mesh.position.set(x,y,z);
+    mesh.receiveShadow = true;
+    local.add(mesh);
+    return mesh;
   };
-  // Two recessed fixings behind the pastry ring; nothing fills its hole.
-  for(const side of [-1,1]){
-    const peg=box(.061,.050,.056,mat.trim,side*.319,0,.101,false);
-    peg.name="dessert_sign_mount";local.add(peg);
+  for (const side of [-1,1]) {
+    const peg = box(.061,.050,.056,mat.trim,side*.319,0,.101,false);
+    peg.name = "wreath_fixing";
+    local.add(peg);
   }
-
-  const ringR=.311, ringTube=.113, ringDepth=.050, centerZ=.151;
-  const biscuit=mat.awningPink.clone();
-  biscuit.color.setHex(0xe8ab73);
-  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,8,44),biscuit,centerZ);
-  dough.scale.z=ringDepth/ringTube;
-  // Vary both icing edges gently, with thicker icing toward the lower edge.
-  const v:number[]=[],uv:number[]=[],ix:number[]=[];
-  const around=44, across=7;
-  for(let i=0;i<=around;i++){
-    const a=i*Math.PI*2/around;
-    const low=(1-Math.sin(a))*.5;
-    const lo=.72-.23*low+.24*Math.sin(a*4+.30)+.12*Math.cos(a*7);
-    const hi=Math.PI-.40+.095*Math.sin(a*5+.68);
-    for(let j=0;j<=across;j++){
-      const b=lo+(hi-lo)*(j/across);
-      const r=ringR+(ringTube+.004)*Math.cos(b);
-      v.push(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.004);
-      // Reserved UV tag for the existing wall batch’s local strawberry
-      // luminance mask. This solid, textureless icing uses no UV sampler.
-      uv.push(-100+i/around,j/across);
-      if(i<around&&j<across){
-        const k=i*(across+1)+j,l=k+across+1;
-        ix.push(k,l,l+1,k,l+1,k+1);
+  const ring = part("wreath_vine", new THREE.TorusGeometry(.318,.033,5,40),ivy,0,0,.129);
+  ring.scale.z = .56;
+  const polar = THREE.MathUtils.degToRad;
+  // Three offset whorls per flower. Every petal curls up from a small
+  // central cup and turns back at the lip; no alpha cards or floral atlas.
+  for (let i=0; i<14; i++) {
+    const angle = polar(-65 + i*310/13);
+    const r = .318 + .015*Math.sin(i*2.1);
+    const radius = [.106,.083,.099,.089,.116][i%5]!;
+    const colors = bouquets[i%3]!;
+    part("wreath_rose_bud",new THREE.SphereGeometry(radius*.21,6,4),colors[1]!,
+      r*Math.cos(angle),r*Math.sin(angle),.194);
+    for (let layer=0; layer<3; layer++) {
+      const count = 5-layer, points: number[] = [], indices: number[] = [];
+      const size = radius * [1,.70,.395][layer]!;
+      for (let j=0; j<count; j++) {
+        const center = 2*Math.PI*j/count + layer*.76 + i*1.76;
+        const start = points.length/3;
+        for (let k=-2; k<=2; k++) {
+          const t = k/2, a = center+t*4.25/count;
+          const edge = size*(1-.26*t*t), z = .026+layer*.016+.008*t-.011*t*t;
+          for (const [d,h] of [[size*.09,layer*.008],[edge,z]] as const) {
+            points.push(d*Math.cos(a),d*Math.sin(a),h);
+          }
+          const p = start+2*(k+2);
+          if (k<2) indices.push(p,p+1,p+3,p,p+3,p+2);
+        }
       }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(points,3));
+      geo.setAttribute("uv",new THREE.Float32BufferAttribute(new Float32Array(points.length/3*2),2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      part("wreath_rose_"+layer,geo,colors[layer]!,r*Math.cos(angle),r*Math.sin(angle),.151);
+    }
+    // Paired lanceolate leaves, with a raised midrib.
+    for (const side of [-1,1]) {
+      const a = angle+.134;
+      const leaf = new THREE.BufferGeometry();
+      leaf.setAttribute("position",new THREE.Float32BufferAttribute([
+        0,0,0, .075,-.04,.014, .156,0,.027, .075,.04,.014, .075,0,.033,
+      ],3));
+      leaf.setAttribute("uv",new THREE.Float32BufferAttribute(new Float32Array(10),2));
+      leaf.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);
+      leaf.computeVertexNormals();
+      const blade = part("wreath_leaf",leaf,i%2 ? ivy : sage,.318*Math.cos(a),.318*Math.sin(a),.14);
+      blade.rotation.z = a+(side<0 ? Math.PI : 0)+.42+.28*Math.sin(i);
     }
   }
-  const icing=new THREE.BufferGeometry();
-  icing.setAttribute("position",new THREE.Float32BufferAttribute(v,3));
-  icing.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  icing.setIndex(ix);icing.computeVertexNormals();
-  const strawberry = mat.awningPink.clone();
-  strawberry.color.setHex(0xffa7b7);
-  layer("dessert_strawberry_glaze",icing,strawberry);
-
-  // Large, rounded sprinkles stay readable at the normal phone zoom.
-  const sprinkles=[
-    [74,1.28,.061,-.23],[137,1.45,.052,.42],[203,1.58,.057,-.30],
-    [258,1.28,.050,-.37],[319,1.57,.051,.49],
-  ] as const;
-  for(const [i,[deg,b,length,roll]] of sprinkles.entries()){
-    const a=deg*Math.PI/180,r=ringR+(ringTube+.004)*Math.cos(b);
-    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.009;
-    const stick=layer("dessert_sugar_press",new THREE.CapsuleGeometry(.010,length-.020,2,5),
-      i===2?mat.mintLeaf:mat.windowTrim,z);
-    stick.position.set(Math.cos(a)*r,Math.sin(a)*r,z);
-    stick.scale.z=.63;
-    stick.rotation.z=a+roll;
+  // A fine gilt string weaves between the clusters and dips behind the bow.
+  const beads = Array.from({length:15},(_,i)=>{
+    const a = polar(-65+(i-.5)*310/13), r = .318+.061*Math.cos(i*Math.PI);
+    return new THREE.Vector3(r*Math.cos(a),r*Math.sin(a),.172);
+  });
+  part("wreath_wire",new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beads,true),60,.004,3,true),gold,0,0,0);
+  for (const point of beads) {
+    const bulb = new THREE.IcosahedronGeometry(.019);
+    const uv = bulb.getAttribute("uv");
+    for (let i=0; i<uv.count; i++) uv.setX(i,-100);
+    part("wreath_fairy_light",bulb,gold,point.x,point.y,point.z+.012);
   }
-  const sugarHeart=new THREE.Shape();
-  sugarHeart.moveTo(0,-.036);
-  sugarHeart.bezierCurveTo(-.063,.006,-.034,.048,0,.019);
-  sugarHeart.bezierCurveTo(.034,.048,.063,.006,0,-.036);
-  const candy=layer("dessert_sugar_heart",new THREE.ExtrudeGeometry(sugarHeart,{
-    depth:.008,bevelEnabled:false,curveSegments:5,
-  }),mat.windowTrim);
-  const a=.42,b=1.49,r=ringR+(ringTube+.004)*Math.cos(b);
-  candy.position.set(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.005);
-  candy.rotation.z=-.29;
+  for (const side of [-1,1]) {
+    const loop = new THREE.Shape();
+    loop.moveTo(0,0);
+    loop.bezierCurveTo(side*.087,.066,side*.19,.119,side*.178,.015);
+    loop.bezierCurveTo(side*.17,-.069,side*.105,-.064,0,0);
+    const tail = new THREE.Shape();
+    tail.moveTo(0,0);
+    tail.quadraticCurveTo(side*.028,-.10,side*.126,-.165);
+    tail.lineTo(side*.121,-.112);
+    tail.lineTo(side*.186,-.113);
+    tail.quadraticCurveTo(side*.081,-.08,side*.033,0);
+    const fold = new THREE.Shape();
+    fold.moveTo(side*.035,0);
+    fold.bezierCurveTo(side*.151,-.069,side*.237,.023,side*.035,0);
+    for (const [shape,color,z,depth] of [[loop,ribbon,.191,.026],[tail,ribbon,.175,.014],[fold,shade,.218,.002]] as const) {
+      part("wreath_bow",new THREE.ExtrudeGeometry(shape,{depth,curveSegments:5,bevelEnabled:false}),color,0,-.313,z);
+    }
+  }
+  part("wreath_knot",new THREE.SphereGeometry(.045,9,6),satin,0,-.313,.202).scale.set(.94,1,.49);
   parent.add(local);
 }
 
