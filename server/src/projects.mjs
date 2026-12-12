@@ -28,7 +28,7 @@ export function createProject(args) {
   const privacy=args.privacy;
   if(!["public","private"].includes(privacy))fail("choose archive visibility");
   if(!["listen","execute"].includes(args.type))fail("invalid project type");
-  const requested=args.participants==null||args.participants.length===0?[]:participants(args.participants);
+  const requested=args.participants==null||(Array.isArray(args.participants)&&args.participants.length===0)?[]:participants(args.participants);
   const id=(privacy==="public"?"P-":"S-")+randomUUID().replaceAll("-","").slice(0,12);
   const p={meta:{id,privacy,question:text(args.question,300,"question"),type:args.type,state:"OPEN",requested,participants:[],roles:ROLES,createdAt:stamp(),revision:0,budget:{limit:4,tickets:[]},timeline:[],card:null,frozen_spec:null,gptBrief:null},opinions:{},review:{reviewer:"gemini",evidence:[],status:"reserved"}};
   event(p,"opened");return p;
@@ -41,7 +41,7 @@ export function projectView(p,actor) {
   const m=p.meta;
   if(actor!=="jade"&&actor!==HOST&&!m.participants.includes(actor))fail("not a participant",403);
   if(actor==="codex"&&m.privacy==="private"&&!m.gptBrief)fail("private GPT brief not approved",403);
-  const locked=blind(p);
+  const locked=blind(p)&&m.state!=="OPEN";
   if(actor==="codex"&&m.privacy==="private"){
     // GPT gets the explicit sanitized brief only, never raw question, peers, card or review.
     return {meta:{id:m.id,state:m.state,privacy:m.privacy,type:m.type,question:m.gptBrief,roles:ROLES,participants:[actor],budget:{limit:4,tickets:m.budget.tickets.filter(t=>t.member===actor).map(({member,round})=>({member,round}))},timeline:[],card:null,frozen_spec:null,revision:m.revision},opinions:p.opinions[actor]?{[actor]:clone(p.opinions[actor])}:{},review:{reviewer:"gemini",evidence:[],status:"reserved"},blind:locked};

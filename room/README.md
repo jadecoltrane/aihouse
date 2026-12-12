@@ -135,7 +135,7 @@ project_submit 的 op：
   Jade 在私有空间点选全部问题，服务端按 revision 冻结契约，不能再次修改。
 
 实际唤醒：小叽在已被 Jade 唤醒的主持任务中主动读取 OPEN 项目、plan，
-再运行 `node status-bridge/src/project-dispatch.mjs <id> gemini` 或 grok。
+再运行 `node status-bridge/src/project-dispatch.mjs <id> auto` 批量派发本地 Gemini/Grok，或指定 gemini/grok 单点派发。auto 对未点名 GPT 的 OPEN 议题可使用默认主持计划；涉及 GPT 时须先由小叽显式 plan，再运行 auto 派本地成员。
 ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv JSON 数组，
 须支持 stdin prompt 与预配置 room MCP；脚本先授权消耗预算，再用既有 bridge-exec
 执行，不虚构灯或自动重试。只传项目号、票据和模板，不把私密问题作为命令行参数。

@@ -1,29 +1,51 @@
-// Explicit host-only runner; no cron, polling, auto-reply or agent-to-agent wake.
+// Explicit host-only runner. No polling, auto-reply or agent-to-agent wake.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { authenticateProjectActor } from "../../server/src/project-auth.mjs";
 const url=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
-const [id,member,roundText="1",prompt]=process.argv.slice(2);
+const [id,target="auto",roundText="1",prompt]=process.argv.slice(2);
 const token=process.env.ROUND_TABLE_MEMBER_TOKEN;
-async function main(){
-  authenticateProjectActor("chii",token);
-  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["gemini","grok"].includes(member)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> gemini|grok [1|2] [challenge]");
-  const round=Number(roundText);
-  const name=member.toUpperCase();
-  const argv=JSON.parse(process.env["ROUND_TABLE_CLI_"+name]||"null");
+async function call(operation,payload){
+  const res=await fetch(url+"/room/projects/"+operation,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({author:"chii",id,payload}),signal:AbortSignal.timeout(60000)});
+  const result=await res.json();if(!res.ok)throw Error(result.error||"project operation refused");return result;
+}
+function localConfig(member){
+  const name=member.toUpperCase(),argv=JSON.parse(process.env["ROUND_TABLE_CLI_"+name]||"null");
   const memberToken=process.env["ROUND_TABLE_TOKEN_"+name];
-  if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a)||!memberToken)throw Error("configure local CLI and member token before dispatch");
-  // Reserve before spawning. No retries on failed spawn (budget remains charged).
-  const res=await fetch(url+"/room/projects/submit",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({author:"chii",id,payload:{op:"dispatch",member,round,prompt}}),signal:AbortSignal.timeout(60000)});
-  const result=await res.json();if(!res.ok)throw Error(result.error||"dispatch refused");
+  if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a)||!memberToken)throw Error("configure "+member+" CLI and token before dispatch");
+  authenticateProjectActor(member,memberToken);
+  return {argv,memberToken};
+}
+async function dispatch(member,round,challenge){
+  const {argv,memberToken}=localConfig(member);
+  // Reserve before spawning. No retries on failed spawn (quota stays charged).
+  const result=await call("submit",{op:"dispatch",member,round,prompt:challenge});
   const env={...process.env,ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken};
   for(const key of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_CLI_|^ROUND_TABLE_SEAL_KEY$|^ROOM_GITHUB_TOKEN$/.test(key))delete env[key];
   const wrapper=fileURLToPath(new URL("../bin/bridge-exec",import.meta.url));
-  const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
-  child.stdin.on("error",()=>{});
-  // Only identifiers and ticket on stdin. Read actual question through scoped MCP.
-  child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+", ticket="+result.ticket+"，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。");
-  child.on("error",()=>{console.error("local CLI failed to start; dispatch quota already consumed");process.exitCode=1;});
-  child.on("exit",code=>{process.exitCode=code??1;});
+  return new Promise((resolve,reject)=>{
+    const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
+    child.stdin.on("error",()=>{});
+    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+", ticket="+result.ticket+"，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。");
+    child.on("error",reject);child.on("exit",code=>code===0?resolve():reject(Error(member+" CLI failed; budget charged")));
+  });
+}
+async function main(){
+  authenticateProjectActor("chii",token);
+  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok] [1|2] [non-sensitive challenge]");
+  if(target!=="auto")return dispatch(target,Number(roundText),prompt);
+  if(roundText!=="1")throw Error("auto is first round only");
+  let p=await call("read");
+  if(p.meta.state==="OPEN"){
+    const requested=p.meta.requested;
+    if(requested.includes("codex"))throw Error("host must plan explicitly before dispatch when GPT is named (private brief if needed)");
+    await call("submit",{op:"plan",participants:requested.length?requested:["gemini","grok"]});p=await call("read");
+  }
+  if(p.meta.state!=="OPINIONS")throw Error("project not collecting opinions");
+  const pending=p.meta.participants.filter(a=>["gemini","grok"].includes(a)&&!p.meta.budget.tickets.some(t=>t.member===a&&t.round===1));
+  pending.forEach(localConfig);
+  const results=await Promise.allSettled(pending.map(a=>dispatch(a,1)));
+  if(results.some(x=>x.status==="rejected"))throw Error("one or more local dispatches failed; inspect project budget");
+  if(p.meta.participants.includes("codex"))console.log("GPT requires explicit host dispatch; not automatically launched");
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

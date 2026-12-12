@@ -8,6 +8,7 @@ export function authenticateProjectActor(actor,token,env=process.env){
     !timingSafeEqual(Buffer.from(token,"utf8"),Buffer.from(expected,"utf8"))){
     throw Object.assign(new Error("project credential rejected"),{status:403});
   }
+  if(Object.values(NAMES).some(n=>n!==name&&env["ROUND_TABLE_TOKEN_"+n]===expected))throw Object.assign(new Error("project credentials must be distinct"),{status:503});
   return actor;
 }
 export async function projectAgentCall(service,actor,args){

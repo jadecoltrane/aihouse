@@ -7,7 +7,8 @@ const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["codex",
 const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",codex:"GPT",claude:"Claude"};
 const STATES:Record<string,string>={OPEN:"等小叽主持",OPINIONS:"收集意见",DECISION:"决策",EXECUTING:"执行",REVIEWING:"验收",SIGN_OFF:"等你收尾",ARCHIVED:"已归档",PAUSED:"已暂停",CANCELLED:"已取消"};
 const PHASES=["提问","意见对比","决策卡","执行","验收"];
-const phaseFor=(s:string)=>({OPEN:0,OPINIONS:1,DECISION:2,EXECUTING:3,REVIEWING:4,SIGN_OFF:4,ARCHIVED:4}[s]??0);
+const PHASE_BY_STATE:Record<string,number>={OPEN:0,OPINIONS:1,DECISION:2,EXECUTING:3,REVIEWING:4,SIGN_OFF:4,ARCHIVED:4};
+const phaseFor=(s:string)=>PHASE_BY_STATE[s]??0;
 const useProjects=()=>useQuery({queryKey:["roundTable"],queryFn:()=>api.listRoundTable({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false});
 type Detail=ApiResponse<typeof api,"readRoundTable">;
 export function RoundTableTab({active,onClick}:{active:boolean;onClick:()=>void}){
