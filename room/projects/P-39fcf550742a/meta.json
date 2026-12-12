@@ -1,0 +1,33 @@
+{
+  "id": "P-39fcf550742a",
+  "privacy": "public",
+  "question": "【联调测试】圆桌盲投流程验证，测完即取消",
+  "type": "listen",
+  "state": "OPEN",
+  "requested": [],
+  "participants": [],
+  "roles": {
+    "chii": "主持人",
+    "gemini": "策划官 / 默认验收官",
+    "grok": "外部情报官",
+    "gpt-chat": "日常代码执行官 · 网页 GPT",
+    "gpt-astra": "攻坚执行官 · CLI Astra",
+    "claude": "预留"
+  },
+  "createdAt": "2026-12-12T08:58:29.437Z",
+  "revision": 0,
+  "budget": {
+    "limit": 4,
+    "tickets": []
+  },
+  "timeline": [
+    {
+      "at": "2026-12-12T08:58:29.439Z",
+      "kind": "opened"
+    }
+  ],
+  "card": null,
+  "frozen_spec": null,
+  "codeDifficulty": "none",
+  "executor": "gpt-chat"
+}
