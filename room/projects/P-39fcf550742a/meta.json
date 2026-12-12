@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 4,
+  "revision": 5,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "zrQu4Uo7LNyPSIPn",
-          "tag": "WMRzlAwEB5KINDFxLtxScg==",
-          "ciphertext": "ZikDz5a7urzSrcXEMO9qYM1SqRGAW92m+O2kIPwXVrdflBJNGLg="
+          "nonce": "TF0tUBckKoKFkZLg",
+          "tag": "CmPwiNpX6uMNB/YLEDhx2Q==",
+          "ciphertext": "I9eB0Iq7yFFnp4fKAr4MogN5qYE+CN5lld9lSZQiBaZ8AWAfb9c="
         }
       },
       {
@@ -41,9 +41,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "K9uWBUlYy0txX4aM",
-          "tag": "nMP3Op0iSVkzGzvIIXGMQA==",
-          "ciphertext": "HngQ3v0hVEWmPiHG/1NoCjshrl3pKJ90hE7HjVfVzYGbobDEZIY="
+          "nonce": "61L3VIn1S8zpFXnt",
+          "tag": "Z/0Rh0ZwziTQZyGa26usNQ==",
+          "ciphertext": "5eMCbXQM8yLSikVumstUlNAM6YEI5VuVp99GWtBDHvcrbCxhSNA="
         }
       }
     ]
@@ -78,6 +78,13 @@
       "kind": "opinion_submitted",
       "member": "gemini",
       "round": 1
+    },
+    {
+      "at": "2026-12-12T08:59:04.550Z",
+      "kind": "view",
+      "member": "grok",
+      "blind": true,
+      "visible": []
     }
   ],
   "card": null,
