@@ -38,7 +38,7 @@ assert(h(8.75,6.96,[land])>1,"shade parasol stands above striped lounge area");
 assert(h(6.51,-6.38,[land])>2,"rear planting rises above its grounded trunk");
 assert(h(50.8,0,[land])>4,"green hill closes the opposite horizon");
 assert(h(48,-15,[land])>2,"distant land profile varies naturally");
-assert(h(-38,-22,[land])>4&&h(2,-49,[land])>5,"opposite coast provides green framing from western and rear views");
+assert(h(-38,-22,[land])>4&&h(19,-46,[land])>4,"opposite coast provides green framing from western and rear views");
 
 for(let i=0;i<48;i++){
   const a=i/48*Math.PI*2, c=Math.cos(a),s=Math.sin(a),r=malibuShore(a);

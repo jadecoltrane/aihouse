@@ -4,6 +4,7 @@ import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addMalibuCabriolet } from "./malibuCabriolet";
+import { addMalibuPeninsula } from "./malibuPeninsula";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -89,7 +90,7 @@ export function buildMalibuNeighborhood():T.Group {
     else earth.tri(a,c,d,terrainTint(u,i),terrainTint(v,i+1),terrainTint(v,i));
   }
   const waterY=-.141;
-  const waves=[-1.20,1.20,4.8,12,32,67,105], colors=[0x97efd2,0x56d6d6,0x43bddb,0x37aada,0x328cd5,SEA,0x468fde];
+  const waves=[-1.20,1.20,4.8,12,32,105], colors=[0x97efd2,0x56d6d6,0x43bddb,0x37aada,0x328cd5,SEA];
   const ocean=(o:number,i:number):P=>{const a=az(i),r=malibuShore(a)+o;return [r*cos(a),waterY,r*sin(a)];};
   for(let j=0;j<waves.length-1;j++)for(let i=0;i<N;i++){
     water.quad(ocean(waves[j]!,i),ocean(waves[j]!,i+1),ocean(waves[j+1]!,i+1),ocean(waves[j+1]!,i),
@@ -104,7 +105,7 @@ export function buildMalibuNeighborhood():T.Group {
     water.quad(p,q,r,s,n===0?0xe8fff2:0xaaeee0);
   }
   // Sparse horizon glints; opaque alternate tint, not a reflection framebuffer.
-  for(let i=0;i<84;i++){
+  for(let i=0;i<64;i++){
     const a=(i*2.39996)%tau,r=malibuShore(a)+2.1+((i*13)%53)*.71;
     const x=r*cos(a),z=r*sin(a),y=waterY+.0038,w=.1+((i*7)%19)*.036,d=.014+(i%5)*.008;
     water.quad([x-w,y,z],[x-w*.5,y,z+d],[x+w,y,z+d*.55],[x+w*.45,y,z],i%3?0x62c6e4:0x83d4e8);
@@ -126,7 +127,7 @@ export function buildMalibuNeighborhood():T.Group {
   // in with an identical circular tree line.
   const headlands=[
     [-38,-22,14,11,5.1,.36],[-43,-9,11,9,3.9,-.20],[-37,-34,12,9,3.2,.49],
-    [-15,-45,16,10,5.8,.24],[2,-49,17,11,6.2,-.14],[19,-46,14,12,4.4,.40],
+    [-15,-45,16,10,5.8,.24],[19,-46,14,12,4.4,.40],
   ] as const;
   for(const [cx,cz,rx,rz,height,turn] of headlands){
     const seg=19,rings=[0,.48,.77,1];
@@ -171,7 +172,7 @@ export function buildMalibuNeighborhood():T.Group {
   };
   path(-.25,1.35,7.15,11.45,.050,10,4,0xf5dcad);
   path(-4.9,-.25,10.13,11.45,.049,4,12,0xf6dfb0);
-  path(1.35,12.9,10.13,11.45,.049,3,22,0xf6dfb0);
+  path(1.35,12.9,10.13,11.45,.049,3,17,0xf6dfb0);
   path(10.02,11.15,7.52,10.13,.051,8,4,0xf8e7bd);
   path(-4.9,-3.85,11.45,15.70,.045,12,3,0xf8e2b8);
   // Two small zones have a visible purpose: a seaward bench off the walking
@@ -428,6 +429,7 @@ export function buildMalibuNeighborhood():T.Group {
   addVillagePier(earth,water,night,malibuShore);
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
+  addMalibuPeninsula(earth,night);
   addVillageHomes(earth,night,(x,z)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16));
   const nightMesh=night.mesh("malibu_night_accents",false);
