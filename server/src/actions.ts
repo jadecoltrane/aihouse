@@ -6,6 +6,11 @@ import {
   listRecentTaskEvents,
 } from "./eventBus";
 import * as schema from "./schema";
+import { createRoomService } from "./room.mjs";
+const journal = createRoomService();
+const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
+const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
+const roomContextResult = z.object({context:roomContextShape,tokenUpperBound:z.number(),countKind:z.string()});
 
 // The team as the user set it up: 叽 dispatches as 总执行官, Gemini does
 // complex analysis and outward-facing writing, Grok fetches and tidies
@@ -110,6 +115,18 @@ const memberShape = z.object({
 });
 
 export const Actions = {
+  getRoomJournal: defineAction({
+    description: "Read the journal for display only; never dispatches or changes member activity.",
+    request: z.object({}),
+    response: roomContextResult.extend({messages:z.array(roomMessageShape),readers:z.record(z.string(),z.object({contextTokens:z.number().nullable(),readTokens:z.number().nullable()})),revision:z.string()}),
+    async handler() { return journal.view(); },
+  }),
+  editRoomRules: defineAction({
+    description: "Update the house rules in the journal branch; no member events.",
+    request: z.object({rules:z.array(z.string()),revision:z.string()}),
+    response: roomContextResult,
+    async handler(_ctx,args) { return journal.editRules(args); },
+  }),
   getTeam: defineAction({
     description:
       "Returns the AI team members (叽/Gemini/Grok/Codex) with status and current task, recent P3 task events, recent activity, and completed-task milestones for the yard souvenirs.",

@@ -6,6 +6,7 @@ import { Aggregator } from "./aggregator.js";
 import { Publisher } from "./publisher.js";
 import { Reconciler } from "./reconciler.js";
 import { route, splitArgv } from "./router.js";
+import { isRoomCommand } from "./room-ignore.js";
 
 export class Bridge {
   constructor({ config, ignorePatterns, paths, log }) {
@@ -29,6 +30,7 @@ export class Bridge {
 
   isIgnored(command) {
     const joined = String(command || "");
+    if (isRoomCommand(joined)) return true;
     return (this.ignorePatterns || []).some((p) => {
       try { return new RegExp(p).test(joined); } catch { return joined.includes(p); }
     });

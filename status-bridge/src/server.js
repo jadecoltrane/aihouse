@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
+import { createRoomService } from "../../server/src/room.mjs";
+const room = createRoomService();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -56,6 +58,13 @@ function readBody(req) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
   try {
+    if (url.pathname.startsWith("/room/")) {
+      const name = "room_" + url.pathname.slice(6);
+      if (req.method !== "POST" || !["room_context", "room_read", "room_post", "room_pass"].includes(name)) return send(res, 404, { ok: false, error: "not found" });
+      // Deliberately disjoint from /event: no leases, publisher or wakeups.
+      try { return send(res, 200, await room[name](await readBody(req))); }
+      catch (e) { return send(res, e.status || 400, { ok: false, error: e.message }); }
+    }
     if (req.method === "POST" && url.pathname === "/event") {
       const ev = await readBody(req);
       const out = bridge.handleEvent(ev);

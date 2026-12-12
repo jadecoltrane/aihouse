@@ -5,6 +5,7 @@ import { api } from "./api";
 import type { Actions } from "../../server/src/actions";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member, type Status } from "./team";
 import { TeamBar } from "./TeamBar";
+import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import {
@@ -152,6 +153,8 @@ export function App() {
           onOpenCard={openCard}
           onOpenDrawer={openDrawer}
         />
+
+        <RoomJournal />
 
         {/* 顶部时间切换：自动/白天/傍晚/夜晚 */}
         <div

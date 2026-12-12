@@ -8,6 +8,7 @@
 
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isRoomTool, isRoomCommand } from "./room-ignore.js";
 
 const TOOL_ITEM_TYPES = new Set(["function_call", "function_call_output"]);
 
@@ -29,12 +30,22 @@ export function parseTranscriptTime(value) {
 // 尾读第一行可能被截断，逐行容错 parse，坏行跳过。
 export function scanTranscriptTailForToolActivity(text) {
   let latest = null;
+  const roomCalls = new Set();
   for (const line of String(text || "").split("\n")) {
     if (!line || !line.includes("function_call")) continue; // 快速过滤，省 parse
     let row;
     try { row = JSON.parse(line); } catch { continue; }
     const item = row?.item;
     if (!item || !TOOL_ITEM_TYPES.has(item.type)) continue;
+    const callId = item.call_id ?? item.callId;
+    if (item.type === "function_call") {
+      let args = item.arguments;
+      if (typeof args === "string") { try { args = JSON.parse(args); } catch { args = {}; } }
+      if (isRoomTool(item.name) || (typeof args?.command === "string" && isRoomCommand(args.command))) {
+        if (callId) roomCalls.add(callId);
+        continue;
+      }
+    } else if (callId && roomCalls.has(callId)) continue;
     const t = parseTranscriptTime(row.created_at ?? item.created_at ?? row.timestamp);
     if (t != null && (latest == null || t > latest)) latest = t;
   }
