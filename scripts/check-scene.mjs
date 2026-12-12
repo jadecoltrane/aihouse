@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildVilla } from "../client/src/house/index.ts";
 import { ROOM_FOCUS, FLOOR_VIEW_ORDER } from "../client/src/houseConfig.ts";
-import { wallWithHoles } from "../client/src/house/materials.ts";
+import { projectRoofTiles, wallWithHoles } from "../client/src/house/materials.ts";
 import { projectedOverlap, nearbyPairs } from "./triangle-overlap.mjs";
 
 const v = (x,y,z=0) => new THREE.Vector3(x,y,z);
@@ -27,6 +27,27 @@ for (const roundTop of [true,false]) {
   wall.geometry.dispose();
   wall.material.dispose();
 }
+
+// Opaque roof segments use the same metric/phase even when manufactured in
+// separate pieces. U runs along the eave and V falls 1/1.44 per downhill metre.
+const tileCross = v(0,0,1), tileDown = v(-Math.SQRT1_2,-Math.SQRT1_2,0);
+const tileGeo = () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([
+    0,0,0, ...tileDown.toArray(), ...tileCross.toArray(),
+  ], 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0,0,0,0,0,0], 2));
+  return g;
+};
+const tileA = new THREE.Mesh(tileGeo()), tileB = new THREE.Mesh(tileGeo());
+tileB.position.copy(tileDown);
+projectRoofTiles(tileA, tileCross, tileDown);
+projectRoofTiles(tileB, tileCross, tileDown);
+const uvA = tileA.geometry.attributes.uv, uvB = tileB.geometry.attributes.uv;
+assert(Math.abs(uvA.getX(2) - 1 / 1.2) < 1e-6);
+assert(Math.abs(uvA.getY(1) + 1 / 1.44) < 1e-6);
+assert.equal(uvA.getY(1), uvB.getY(0));
+tileA.geometry.dispose(); tileB.geometry.dispose();
 
 let now = 0, id = 0, shadows = 0;
 const queue = new Map();
@@ -75,6 +96,34 @@ villa.setAzimuth(0);
 step();
 assert(!groups.wall_3f_n_gable.visible);
 assert.equal(shadows, 1);
+const mounted = [];
+villa.group.traverse(o => { if (o.userData.mountRanges) mounted.push(o); });
+assert(mounted.length > 0);
+function mountVisible(support) {
+  for (const mesh of mounted) {
+    const geo = mesh.geometry;
+    for (const part of mesh.userData.mountRanges) {
+      if (part.support !== support) continue;
+      for (let i = 0; i < geo.drawRange.count; i++) {
+        const source = geo.index.getX(i);
+        if (source >= part.start && source < part.start + part.count) return true;
+      }
+    }
+  }
+  return false;
+}
+villa.setView("show"); step();
+for (const support of ["roof_tea","roof_main","slab_2f","slab_3f","part_2f_int"]) {
+  assert(mountVisible(support), support + " support active in show");
+}
+villa.setView("open"); step();
+for (const support of ["roof_tea","roof_main","part_2f_int"]) {
+  assert(!mountVisible(support), support + " hidden/reduced in open");
+}
+assert(mountVisible("slab_2f"));
+villa.setView("f1"); step();
+assert(!mountVisible("slab_2f"), "1F lamps hide when actual ceiling slab is absent");
+villa.setView("daily"); step();
 for (const view of FLOOR_VIEW_ORDER) {
   villa.setView(view);
   step(80);

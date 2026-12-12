@@ -27,8 +27,8 @@ export const VILLA_COLORS = {
   wallInnerVanilla: 0xfffbf2, // 柔和明亮的香草奶白色房间内墙（微缩甜品橱窗感）
   plaster: 0xf3ede6,
   windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏
-  tileRoof: 0xe49ea3, // 草莓粉瓦暖调
-  tileRoofLight: 0xedaebd, // 瓦片描边浅粉
+  tileRoof: 0xbf878e, // 柔和旧玫瑰粉瓦
+  tileRoofLight: 0xd29fa3, // 低对比瓦片边缘
   awningPink: 0xe78ca2, // 遮阳篷与甜品招牌草莓粉（与屋顶、大门呼应）
   doorPink: 0xdfa4b4, // 主门奶油玫瑰粉
   shutterPink: 0xe8a8b8, // 粉蔷薇花色

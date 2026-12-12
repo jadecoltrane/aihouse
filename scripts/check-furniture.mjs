@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { buildFurniture } from "../client/src/house/furniture.ts";
 import { buildCourtyardDecor } from "../client/src/house/courtyardDecor.ts";
-import { FURNITURE_CATALOG, seatsOf, STOVE_X } from "../client/src/house/furnitureConfig.ts";
+import { FURNITURE_CATALOG, SEAT_HEIGHTS, seatsOf, STOVE_X } from "../client/src/house/furnitureConfig.ts";
 import { FLOOR_Y, LAYOUT } from "../client/src/house/villaConfig.ts";
 
 const levels = [0.05, FLOOR_Y.f1, FLOOR_Y.f2, FLOOR_Y.f3];
@@ -65,6 +65,11 @@ for (const item of FURNITURE_CATALOG) {
         && near(b.max.y, slot.y + slot.seatHeight)), slot.id);
     }
   }
+}
+for (const slot of seatsOf("tea_low_table")) {
+  assert(boxes[1].some(b => covers(b, slot.x, slot.z)
+    && near(b.max.y, FLOOR_Y.f1 + SEAT_HEIGHTS.cushion)
+    && near(b.min.y, FLOOR_Y.f1)), "cushion needs full floor contact: " + slot.id);
 }
 for (const { min, max } of boxes[1]) {
   if (min.z < -2.3 && min.x < -0.5 && max.y > FLOOR_Y.f1 + 0.90) {

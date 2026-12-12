@@ -3,7 +3,7 @@ import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  addDessertSignboard, addPinkShutters, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, roofMat, splitFaceByLocalNormal, wallWithHoles,
+  addDessertSignboard, addPinkShutters, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
   type Materials,
 } from "./materials";
 
@@ -121,10 +121,7 @@ function winHolesEW(
   }));
 }
 
-/** 在墙组里给该墙全部窗做童话圆拱窗：鲜奶油白内凹窗框＋极透清玻璃＋拱顶极细十字线＋轻薄纱帘＋窗台板（cy 用相对高度）。
- * 拱窗体系：全屋 1F 观景大拱窗＋2F 秀气小拱窗＋3F 拱窗统一圆拱；花箱只留 3 扇重点 2F 窗（正面 2F 左窗 w2f_s_hall、
- * 东面 2F 北窗 w2f_e_a1、背面 2F 主窗 w2f_n_study），其余 2F 窗只留薄窗台；雨棚只留 3 扇 1F 主拱窗
- * （东面 1F 两窗 w1f_e_a1/w1f_e_a2、背面 1F 厨房窗 w1f_n_kitchen1），抬高至 rel(2.935, f1) 确保波浪底沿高于白拱外框。 */
+/** 珍珠奶油白窄窗套、内凹玻璃、少量百叶和三处花箱；不改已锁定窗洞。 */
 function dressWallWindows(
   g: THREE.Group, m: Materials, wall: string, baseY: number,
   facing: "n" | "s" | "e" | "w", zc: number, xc?: number,
@@ -137,8 +134,11 @@ function dressWallWindows(
   const curtain: "cream" | "pink" = facing === "s" || facing === "e" ? "pink" : "cream";
   // 重点花箱只留 3 扇：正面 2F 左窗、东面 2F 北窗、背面 2F 主窗（其余 2F 窗只留薄窗台）
   const FLOWER_BOX_IDS = new Set(["w2f_s_hall", "w2f_e_a1", "w2f_n_study"]);
-  // 雨棚只留 3 扇最开阔的 1F 主拱窗：东面 1F 两窗＋背面 1F 厨房窗（正面 1F 右窗雨棚已删，避让 2F 阳台底板）
-  const AWNING_IDS = new Set(["w1f_e_a1", "w1f_e_a2", "w1f_n_kitchen1"]);
+  // 仅入口保留条纹雨棚。北面近邻双拱窗各去掉一扇内侧百叶，避免挤占窗间墙。
+  const innerLeaf: Record<string, -1 | 1> = {
+    w2f_n_tea: -1, w2f_n_studio: 1,
+    w1f_n_kitchen1: -1, w1f_n_kitchen2: 1,
+  };
   // 参考图同款法式淡粉双开百叶窗：东/西/南2F/北主立面拱窗，立面不再光秃单调
   const SHUTTER_WALLS = new Set(["e1", "e2", "w2", "s2", "n1w", "n2"]);
 
@@ -150,11 +150,9 @@ function dressWallWindows(
     dressWindow(dg, m, {
       cx, cy, cz, w: w.width, h: w.height, facing, type: w.type,
       curtain,
-      // v19 P0-2：雨棚抬高至 rel(2.935, f1)，波浪最低沿 y≈2.76 完整高于白色圆拱外框顶 2.685，不切拱顶
-      awningTopY: isF1 && AWNING_IDS.has(w.id) ? rel(2.935, baseY) : undefined,
     });
     if ((isF1 || isF2) && SHUTTER_WALLS.has(wall)) {
-      addPinkShutters(dg, m, cx, cy, cz, w.width, w.height, facing);
+      addPinkShutters(dg, m, cx, cy, cz, w.width, w.height, facing, innerLeaf[w.id]);
     }
     // 重点 2F 窗底配饱满奶油白木质花箱（薄荷绿枝叶＋粉白小花，底部平整无托架）
     if (isF2 && sill && FLOWER_BOX_IDS.has(w.id)) {
@@ -856,6 +854,7 @@ export function buildShell(m: Materials): GroupMap {
     // 改法一：改挂到新单坡粉瓦顶下，位置不变；随一楼家具显隐，细金杆顶嵌进瓦顶底面，灯罩用 lampWarm（傍晚自发光）
     {
       const pendant = makeGroup(G, "tea_pendant", f1, H);
+      pendant.userData.hideWithWall = "roof_tea";
       const chX = 1.8, chZ = -4.025;
       const rod = cyl(0.012, 0.012, 0.5, m.gold, chX, rel(2.87, f1), chZ, 6);
       rod.castShadow = false;
@@ -1042,8 +1041,7 @@ export function buildShell(m: Materials): GroupMap {
   /* ---------- 茶室单坡粉瓦顶（roof_tea，改法一） ----------
      改法一重做：拆单坡玻璃顶，换同款草莓粉扇贝瓦单坡顶＋白圆珠边。
      南沿贴 2F 北墙 y=3.25 → 北沿齐茶室北墙顶 y=3.00（北檐微出 0.06），
-     瓦面用 roofMat（flipV=true，北向坡圆弧朝下顺坡流水；扇贝约 0.30×0.24H，
-     与主屋顶一致）。东西两端三角口用实心奶油三角封头（内面香草奶白）封严，
+     瓦面按与主屋顶一致的世界坡面投影（扇贝 0.30×0.24H，朝北檐顺坡）。东西两端三角口用实心奶油三角封头（内面香草奶白）封严，
      底边落墙顶。daily/open/focus 藏顶（show 才露面），俯视看茶室全区。 */
   {
     const g = makeGroup(G, "roof_tea", f2, 0.25);
@@ -1055,8 +1053,9 @@ export function buildShell(m: Materials): GroupMap {
     const cx = (tr.x0 + tr.x1) / 2, cz = (tr.z0 + tr.z1) / 2;
     const cy = rel((tr.ySouth + tr.yNorth) / 2, f2);
     // 瓦面坡板（南北微出檐 0.06、东西各出 0.06，厚 0.08；南沿埋进 2F 北墙，北沿压北墙顶）
-    const slab = box(tr.x1 - tr.x0 + 0.12, 0.08, slopeLen + 0.12, roofMat(m, tr.x1 - tr.x0 + 0.12, slopeLen + 0.12, true), cx, cy, cz);
+    const slab = box(tr.x1 - tr.x0 + 0.12, 0.08, slopeLen + 0.12, m.roof, cx, cy, cz);
     slab.rotation.x = -ang;
+    projectPitchedRoof(slab, "z", -ang);
     g.add(slab);
     // 东西三角封头（实心奶油墙，内面香草奶白；底边落墙顶 y=3.00）
     const zSouthFace = tr.z1 - WALL_T / 2; // -2.975（2F 北墙外皮）

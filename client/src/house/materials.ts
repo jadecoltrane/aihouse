@@ -40,47 +40,54 @@ export function wallTexture(rx = 2, ry = 2) {
   }, rx, ry);
 }
 
-export function roofTexture(rx = 3, ry = 3) {
+const ROOF_TILE_COLS = 4;
+const ROOF_TILE_ROWS = 6; // even repeat: stagger phase stays continuous at wrap
+const ROOF_TILE_U_PERIOD = ROOF_TILE_COLS * 0.30;
+const ROOF_TILE_V_PERIOD = ROOF_TILE_ROWS * 0.24;
+
+function roofTexture() {
   return canvasTexture(256, (g, s) => {
     g.fillStyle = hex(VILLA_COLORS.tileRoof);
     g.fillRect(0, 0, s, s);
-    const rows = 5, rh = s / rows, cw = s / 4;
+    const rows = ROOF_TILE_ROWS, rh = s / rows, cw = s / ROOF_TILE_COLS;
     for (let r = 0; r < rows; r++) {
       const y = r * rh, off = r % 2 ? cw / 2 : 0;
       for (let i = -1; i < 5; i++) {
         const cx = i * cw + off + cw / 2;
-        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.13)" : "rgba(122,52,72,0.14)";
+        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.07)" : "rgba(106,50,61,0.10)";
         g.beginPath(); g.arc(cx, y, cw / 2, 0, Math.PI); g.fill();
         g.strokeStyle = hex(VILLA_COLORS.tileRoofLight);
-        g.lineWidth = 3;
+        g.lineWidth = 1.7;
         g.beginPath(); g.arc(cx, y, cw / 2 - 1, 0, Math.PI); g.stroke();
       }
     }
-  }, rx, ry);
+  }, 1, 1);
 }
 
-/** v15 屋顶修：按坡面世界尺寸克隆瓦片材质——扇贝格统一约 0.30m 宽（u）× 0.24m 高（v），
- *  不再共用一张 repeat (3,3) 贴图。u/v 为坡面顶面的两边长（BoxGeometry 顶面 u 沿局部 x、v 沿局部 z）。
- *  贴图格：256px 画 5 行×4 列扇贝，格宽 64px；u 方向 4 格 = 1.2m → repeat.u = u/1.2；
- *  v 方向 5 行 = 1.2m → repeat.v = v/1.2（长宽比与原贴图一致）。
- *  flipV：面朝北（-z）的坡面把 repeat.y 取负——贴图圆弧凸向 v=0（局部 +z 朝南），
- *  北坡不翻会整片倒贴 180°（圆弧朝上顶屋脊）；取负后圆弧改朝下顺坡流水。
- *  克隆件记入 m.roofClones（贴图记入 m.textures），由 index.ts dispose 统一释放。 */
-export function roofMat(m: Materials, faceU: number, faceV: number, flipV = false): THREE.MeshStandardMaterial {
-  const tex = roofTexture(Math.max(0.05, faceU / 1.2), Math.max(0.05, faceV / 1.2) * (flipV ? -1 : 1));
-  tex.anisotropy = m.roof.map!.anisotropy;
-  m.textures.push(tex);
-  // 2026-12-11 屋顶返修 P1：瓦片克隆件出生即带极轻微暖粉漫反射（白天 0.06），
-  // applyPhaseToMaterials 再按相位同步更新；消除傍晚背光发黑发泥
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex, roughness: 0.85,
-    emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
-  });
-  // 压降：瓦片材质打标，合批时把 repeat 烘进几何 UV、共用一张 repeat(1,1)
-  // 贴图（见 index.ts classifyMaterial 的 tex-roof 桶），扇贝尺寸原样保留。
-  mat.userData.roofTile = true;
-  m.roofClones.push(mat);
-  return mat;
+/** Shared metre-based projection: U runs along the eave, V falls toward
+ * the gutter (the canvas arcs hang in the direction of decreasing V).
+ * Use the same origin/axes for every piece of a cut or segmented slope. */
+export function projectRoofTiles(mesh: THREE.Mesh, cross: THREE.Vector3, down: THREE.Vector3) {
+  mesh.updateMatrix();
+  const pos = mesh.geometry.getAttribute("position");
+  const uv = mesh.geometry.getAttribute("uv");
+  const point = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrix);
+    uv.setXY(i, point.dot(cross) / ROOF_TILE_U_PERIOD, -point.dot(down) / ROOF_TILE_V_PERIOD);
+  }
+  uv.needsUpdate = true;
+}
+
+/** Project a box pitched about X or Z, so its rows follow gravity. */
+export function projectPitchedRoof(mesh: THREE.Mesh, axis: "x" | "z", angle: number) {
+  const c = Math.cos(angle), h = -Math.abs(Math.sin(angle));
+  const sign = Math.sign(angle) || 1;
+  if (axis === "x") {
+    projectRoofTiles(mesh, new THREE.Vector3(0, 0, 1), new THREE.Vector3(-sign * c, h, 0));
+  } else {
+    projectRoofTiles(mesh, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, h, sign * c));
+  }
 }
 
 /** 门廊半圆顶棚粉白条纹贴图：7 道柔和粉白竖条纹，与雨棚条纹呼应。 */
@@ -243,7 +250,6 @@ export interface Materials {
   /** v15 方案 A：壁灯暖光晕（径向渐变贴图，MeshBasic，双面）。 */
   halo: THREE.MeshBasicMaterial;
   /** v15 屋顶修：按坡克隆的瓦片材质（贴图已记入 textures，随场景 dispose）。 */
-  roofClones: THREE.MeshStandardMaterial[];
   /** 法式草坪共享材质（M-R8）：原 courtyard.ts 内联新建，合批后丢弃未 dispose，改用它。 */
   lawn: THREE.MeshStandardMaterial;
   /** 玫瑰藤叶：深灰绿 #7d966b（v12 西棚玫瑰藤统一叶色）。 */
@@ -308,7 +314,7 @@ export function createMaterials(maxAniso = 8): Materials {
     polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   roofInner.userData.noShadow = true;
-  // 共用瓦片材质（老虎窗带）：同打 roofTile 标，合批时 repeat(3,3) 烘进 UV。
+  // Shared opaque roof material; per-slope UVs already use scene metres.
   const roof = new THREE.MeshStandardMaterial({
     map: textures[1], roughness: 0.85,
     emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
@@ -352,7 +358,6 @@ export function createMaterials(maxAniso = 8): Materials {
     glassElevator,
     glassDark,
     halo,
-    roofClones: [],
     lawn: new THREE.MeshStandardMaterial({ color: 0xa9c08a, roughness: 1 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x7d966b, roughness: 0.9 }),
     gold: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.35, metalness: 0.25 }), // 浅金低金属度，不抢奶油白骨架
@@ -383,48 +388,47 @@ export function createMaterials(maxAniso = 8): Materials {
 /** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const k = phase === "day" ? 0.18 : phase === "dusk" ? 0.95 : 1.55;
+  // The distant backdrop is unlit MeshBasicMaterial: dim it explicitly at night.
+  m.sky.color.setHex(phase === "day" ? 0xdfeaf6 : phase === "dusk" ? 0xcca4a5 : 0x27243d);
+  m.skyline.opacity = phase === "day" ? 0.35 : phase === "dusk" ? 0.26 : 0.10;
   // v17：玻璃本身压至极低自发光（不发白发灰糊住视线），室内由香草奶白内墙＋暖黄点光源形成微缩甜品橱窗感
   m.glass.emissive.setHex(0xffd8a8);
-  m.glass.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.02 : 0.04;
+  m.glass.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.018;
   m.glassInner.emissive.setHex(0xffd8a8);
-  m.glassInner.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.015 : 0.03;
+  m.glassInner.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
   m.glassDark.emissive.setHex(0xffd8a8);
-  m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.02 : 0.03;
-  // 外墙与装饰线条：夜间保留温和暖奶白自发光，彻底消除冷蓝灰外墙感
+  m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
+  // 夜晚不要让整片墙和装饰边发亮；暖色主要来自局部灯光。
   m.wall.emissive.setHex(VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "day" ? 0.12 : phase === "dusk" ? 0.09 : 0.08;
+  m.wall.emissiveIntensity = phase === "day" ? 0.12 : phase === "dusk" ? 0.065 : 0.015;
   m.wallInner.emissive.setHex(0xffe0b2);
-  m.wallInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "dusk" ? 0.14 : 0.22;
+  m.wallInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "dusk" ? 0.08 : 0.035;
   m.trim.emissive.setHex(VILLA_COLORS.wallCream);
-  m.trim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.08 : 0.08;
+  m.trim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.055 : 0.018;
   m.windowTrim.emissive.setHex(0xfffdf8);
-  m.windowTrim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.09 : 0.1;
-  // 瓦片背光提亮：夜晚保持柔粉暖感，不发暗紫黑
+  m.windowTrim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.055 : 0.02;
+  // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.06 : 0.06;
-  for (const clone of m.roofClones) {
-    clone.emissive.setHex(VILLA_COLORS.tileRoof);
-    clone.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.06 : 0.06;
-  }
+  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.025;
   // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合 6 盏室内点光源形成参考图般的温馨金光
   m.floor.emissive.setHex(0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.16 : 0.28;
+  m.floor.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.085 : 0.045;
   m.roofInner.emissive.setHex(0xffdda8);
-  m.roofInner.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.15 : 0.26;
-  m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.34 : 0.5;
+  m.roofInner.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.08 : 0.035;
+  m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.24 : 0.30;
   m.glassElevator.emissive.setHex(0xffa860);
   m.glassElevator.emissiveIntensity = Math.min(k * 0.3, 0.05);
   m.gold.emissive.setHex(0xe8b96a);
   m.gold.emissiveIntensity = 0;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
-  m.shutterPink.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.06 : 0.07;
+  m.shutterPink.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.04 : 0.025;
   // 电梯骨架夜景微暖自发光：夜里读作奶油法式柱廊，不再冷灰铁架；
   // 夜里 0.14 太亮（比周围墙亮 30~40%），降到 0.05，黄昏 0.08→0.03
   m.elevatorTrim.emissive.setHex(0xfff0d8);
-  m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.03 : 0.05;
+  m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.025 : 0.025;
   m.lampWarm.emissive.setHex(0xffc062);
-  m.lampWarm.emissiveIntensity = phase === "day" ? 0.65 : phase === "dusk" ? 1.35 : 2.15;
+  m.lampWarm.emissiveIntensity = phase === "day" ? 0.65 : phase === "dusk" ? 1.05 : 1.45;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.55 : phase === "dusk" ? 0.6 : 0.7;
@@ -822,79 +826,6 @@ export function addTieBackCurtains(
 }
 
 /**
- * v19 P0-2 草莓粉×鲜奶油白条纹波浪布艺遮阳篷（1F 拱形观景窗顶部）：
- * 配合 yTop=rel(2.935,f1)，收浅坡降 drop=0.115 与波浪垂片，确保波浪最低沿 y≈2.76
- * 完整高于白色圆拱外窗套顶 y=2.685（且顶挂轨 y=2.961 低于 2F 腰线底 2.9675），绝不切拱顶；
- * 7 道粉白交替条纹＋底边圆弧波浪花边＋两侧三角封颊，全件离墙外皮 ≥0.025、不投阴影。
- */
-export function addStripedAwning(
-  parent: THREE.Group, mat: Materials,
-  cx: number, yTop: number, cz: number, w: number,
-  facing: "n" | "s" | "e" | "w",
-) {
-  const local = new THREE.Group();
-  local.position.set(cx, yTop, cz);
-  if (facing === "n") local.rotation.y = Math.PI;
-  else if (facing === "e") local.rotation.y = Math.PI / 2;
-  else if (facing === "w") local.rotation.y = -Math.PI / 2;
-
-  const aw = w + 0.16;
-  const stripes = 7;
-  const sw = aw / stripes;
-  const proj = 0.3;
-  const drop = 0.115;
-  const zBack = 0.105; // 墙外皮 +0.075，脱开 0.030 零共面
-  const slopeLen = Math.hypot(proj, drop);
-  const ang = Math.atan2(drop, proj);
-
-  // 顶部奶油白挂轨压条（高 0.026，yTop=2.935 时顶 2.961 < 2F 腰线底 2.9675）
-  local.add(box(aw + 0.03, 0.026, 0.03, mat.windowTrim, 0, 0.013, 0.116, false));
-
-  const tabR = sw / 2 - 0.002;
-  const tabShape = new THREE.Shape();
-  tabShape.moveTo(-tabR, 0);
-  tabShape.lineTo(tabR, 0);
-  tabShape.lineTo(tabR, -0.012);
-  tabShape.absarc(0, -0.012, tabR, 0, -Math.PI, true);
-  tabShape.closePath();
-  const tabGeo = new THREE.ExtrudeGeometry(tabShape, { depth: 0.02, bevelEnabled: false, curveSegments: 8 });
-
-  for (let i = 0; i < stripes; i++) {
-    const sx = -aw / 2 + (i + 0.5) * sw;
-    const smat = i % 2 === 0 ? mat.awningPink : mat.windowTrim;
-    // 坡面条纹布（宽微收 0.002 防相邻条纹侧面共面）
-    const strip = box(sw - 0.002, 0.022, slopeLen, smat, sx, -drop / 2, zBack + proj / 2, false);
-    strip.rotation.x = ang;
-    local.add(strip);
-    // 前沿轻巧圆弧波浪花边垂片（纵向压至 0.62，波浪底沿 y≈2.76 高出白拱框顶 2.685 约 0.07H）
-    const tab = new THREE.Mesh(tabGeo, smat);
-    tab.scale.set(1, 0.62, 1);
-    tab.position.set(sx, -drop - 0.004, zBack + proj - 0.01);
-    tab.castShadow = false;
-    tab.receiveShadow = true;
-    local.add(tab);
-  }
-
-  // 两侧草莓粉三角封颊（微内收于外条纹以内，不与条纹外侧面共面）
-  const cheekShape = new THREE.Shape();
-  cheekShape.moveTo(zBack + 0.005, -0.012);
-  cheekShape.lineTo(zBack + proj - 0.005, -drop - 0.006);
-  cheekShape.lineTo(zBack + 0.005, -drop - 0.006);
-  cheekShape.closePath();
-  const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, { depth: 0.014, bevelEnabled: false });
-  for (const s of [-1, 1] as const) {
-    const cheek = new THREE.Mesh(cheekGeo, mat.awningPink);
-    cheek.rotation.y = -Math.PI / 2;
-    cheek.position.x = s * (aw / 2 - 0.02) + 0.007;
-    cheek.castShadow = false;
-    cheek.receiveShadow = true;
-    local.add(cheek);
-  }
-
-  parent.add(local);
-}
-
-/**
  * v17 正面 2F 奶油白花边圆形甜品招牌（scale 整体缩放 x/y，默认 1；拱窗体系用 0.75 缩小约 25%）：
  * 居中装饰于门廊拱顶正上方实心外墙（x=0.55，y=4.42），多层立体结构：
  * 16 瓣鲜奶油白花边外圈＋草莓粉圆底盘＋浅金细圆环＋立体小纸杯蛋糕浮雕＋上下粉白玫瑰薄荷叶花簇；
@@ -1051,11 +982,11 @@ export function dressLantern(
 
 /**
  * 童话甜品店拱窗（1F 观景大拱窗＋2F 秀气小拱窗＋3F 北山墙）：
- * - 极透微蓝清玻璃内凹于墙体（out=-0.030）；
- * - 鲜奶油白 #FFFDF8 内凹窗框（out -0.055~+0.035）＋外窗套（out +0.075~+0.118）；
+ * - 极透微蓝清玻璃内凹于墙体（out=-0.047）；
+ * - 鲜奶油白 #FFFDF8 内凹窗框（out -0.048~+0.012）＋外窗套（out +0.075~+0.104）；
  * - 拱顶装饰只在顶部半圆弧内保留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透、无全高中缝竖挺、无执手；
  * - 3F 北山墙阁楼拱窗（mullionStyle="cross"）保持精致奶油白细十字窗格；
- * - 主窗支持室内侧束起轻薄纱帘与顶部粉白条纹波浪遮阳篷；底部配外凸鲜奶油白窗台板。
+ * - 主窗支持室内侧束起的纱帘；底部配外凸窗台。条纹遮阳保留在入口。
  */
 export function dressWindow(
   parent: THREE.Group, mat: Materials,
@@ -1066,7 +997,6 @@ export function dressWindow(
     renderOrder?: number;
     mullionStyle?: "archTop" | "cross";
     curtain?: "cream" | "pink" | false;
-    awningTopY?: number;
   },
 ) {
   const { cx, cy, cz, w, h, facing } = opts;
@@ -1074,30 +1004,29 @@ export function dressWindow(
   const sign = facing === "s" || facing === "e" ? 1 : -1;
   const style = opts.mullionStyle ?? "archTop";
 
-  // 1. 内凹极透微蓝拱形清玻璃（out=-0.030，单面 ShapeGeometry，renderOrder 10）
-  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
-  placeOnWall(glass, cx, cy, cz, facing, -0.03);
+  // 1. 内凹极透微蓝拱形清玻璃（out=-0.047，单面 ShapeGeometry，renderOrder 10）
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w - 0.062, h - 0.062), 16), mat.glass);
+  placeOnWall(glass, cx, cy, cz, facing, -0.047);
   glass.renderOrder = opts.renderOrder ?? 10;
   glass.userData.glassLayer = "outer";
   glass.castShadow = false;
   glass.receiveShadow = false;
   parent.add(glass);
 
-  // 2. 内凹鲜奶油白外窗框（out -0.05~+0.04，距墙内外皮 ≥0.025、距窗格前 +0.015 留 0.025，零共面；
-  // 2026-12-11 系统性防闪：原 -0.055 时背面距墙内皮仅 0.02、前面距窗格仅 0.02，双双近共面闪）
+  // 2. 把窄内框藏进原开洞，宽薄外圈与内框之间留出清晰的深度。
   const sash = archRingMesh(
-    w + 0.03, -h / 2 - 0.015, h / 2 + 0.015,
-    w - 0.06, -h / 2 + 0.03, h / 2 - 0.03,
-    0.09, mat.windowTrim,
+    w + 0.016, -h / 2 - 0.008, h / 2 + 0.008,
+    w - 0.060, -h / 2 + 0.030, h / 2 - 0.030,
+    0.060, mat.windowTrim,
   );
-  placeOnWall(sash, cx, cy, cz, facing, -0.05);
+  placeOnWall(sash, cx, cy, cz, facing, -0.048);
   parent.add(sash);
 
-  // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.118，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
+  // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.104，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
   const casing = archRingMesh(
-    w + 0.12, -h / 2 + 0.02, h / 2 + 0.065,
-    w - 0.044, -h / 2 + 0.046, h / 2 - 0.022,
-    0.043, mat.windowTrim,
+    w + 0.08, -h / 2 + 0.02, h / 2 + 0.045,
+    w - 0.030, -h / 2 + 0.039, h / 2 - 0.015,
+    0.029, mat.windowTrim,
   );
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
@@ -1107,10 +1036,10 @@ export function dressWindow(
   if (style === "cross") {
     const r = w / 2;
     const springY = h / 2 - r;
-    const barThick = 0.022;
-    const outC = 0.005; // out -0.005~+0.015，距玻璃 -0.030 留 0.025，距 sash 前 +0.035 留 0.020
+    const barThick = 0.016;
+    const outC = -0.010; // inner bars are 0.027m clear of recessed glazing
     const horiz = box(
-      alongX ? w - 0.064 : 0.02, barThick, alongX ? 0.02 : w - 0.064,
+      alongX ? w - 0.060 : 0.02, barThick, alongX ? 0.02 : w - 0.060,
       mat.windowTrim, cx + (alongX ? 0 : sign * outC), cy + springY, cz + (alongX ? sign * outC : 0), false,
     );
     parent.add(horiz);
@@ -1138,10 +1067,10 @@ export function dressWindow(
     // 无阶梯内框、无全高中缝竖挺、无执手，下半部分整洁通透。
     const r = w / 2;
     const springY = h / 2 - r;
-    const barThick = 0.022;
-    const outA = 0.005; // out -0.005~+0.015，距玻璃 -0.030 留 0.025，距 sash 前 +0.035 留 0.020
+    const barThick = 0.016;
+    const outA = -0.010; // inner bars are 0.027m clear of recessed glazing
     parent.add(box(
-      alongX ? w - 0.064 : 0.02, barThick, alongX ? 0.02 : w - 0.064,
+      alongX ? w - 0.060 : 0.02, barThick, alongX ? 0.02 : w - 0.060,
       mat.windowTrim, cx + (alongX ? 0 : sign * outA), cy + springY, cz + (alongX ? sign * outA : 0), false,
     ));
     const topH = (h / 2 - 0.046) - (springY + barThick / 2);
@@ -1163,10 +1092,7 @@ export function dressWindow(
   // 6. 外凸鲜奶油白窗台板
   addWindowSill(parent, mat, cx, cy, cz, w, h, facing);
 
-  // 7. 1F 拱窗顶部粉白条纹波浪布艺遮阳篷
-  if (opts.awningTopY !== undefined) {
-    addStripedAwning(parent, mat, cx, opts.awningTopY, cz, w, facing);
-  }
+
 }
 
 /** v17 唯一圆窗 C（3F 正面尖顶）：内凹极透清玻璃＋鲜奶油白双层圆窗套＋精致细十字窗格。 */
@@ -1281,6 +1207,7 @@ export function addPinkShutters(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
   facing: "n" | "s" | "e" | "w",
+  omitLeaf?: -1 | 1,
 ) {
   const local = new THREE.Group();
   local.position.set(cx, cy, cz);
@@ -1297,6 +1224,7 @@ export function addPinkShutters(
   const leafH = yTop - yBot;
 
   for (const s of [-1, 1] as const) {
+    if (s === omitLeaf) continue;
     const xInner = s * (w / 2 + gap);
     const xOuter = s * (w / 2 + gap + leafW);
     const xMid = (xInner + xOuter) / 2;

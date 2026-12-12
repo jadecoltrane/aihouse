@@ -113,10 +113,10 @@ export const PHASE_LOOK: Record<
   },
   night: {
     bg: "#2a2742",
-    hemiSky: 0xd8c6dc, hemiGround: 0x7d6558, hemiIntensity: 0.68,
-    sunColor: 0xffdfb8, sunIntensity: 0.75, fillColor: 0xffe0c0, fillIntensity: 0.36,
-    glassEmissive: 0.04, lampEmissive: 2.2, glowOpacity: 0.65,
-    interiorEmissive: 0.28, interiorLightIntensity: 11.5,
+    hemiSky: 0xc5bddb, hemiGround: 0x675465, hemiIntensity: 0.32,
+    sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xe3cade, fillIntensity: 0.12,
+    glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
+    interiorEmissive: 0.035, interiorLightIntensity: 6.0,
   },
 };
 

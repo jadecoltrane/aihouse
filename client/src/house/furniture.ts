@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FLOOR_Y, RIDGE_Y } from "./villaConfig";
+import { FLOOR_Y, westLowRoofY } from "./villaConfig";
 import { FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
@@ -657,7 +657,10 @@ export function buildFurniture(m: Materials): {
     }
     // 厨房暖色地毯＋顶挂黄铜小吊灯
     addRug(g, fm.kitchenMat, -1.8, -1.75, 1.5, 0.72, false);
-    addPendantLantern(g, m, -1.8, 2.43, -1.05, 0.36);
+    const slabPendants = wallLinked(g, "slab_2f");
+    slabPendants.name = "slab_2f_pendants";
+    const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
+    addPendantLantern(slabPendants, m, -1.8, ceilingY, -1.05, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     // 1. 客厅暖米色编织大地毯（铺在沙发与茶几下）
@@ -751,7 +754,7 @@ export function buildFurniture(m: Materials): {
     g.add(box(0.5, 0.56, 0.26, fm.creamWood, 1.53, 0.28, 2.65, false));
     g.add(box(0.54, 0.034, 0.29, fm.oak, 1.53, 0.577, 2.65, false));
     addDeskLamp(g, m, 1.53, 0.594, 2.65);
-    addPendantLantern(g, m, 0.85, 2.43, 0.45, 0.38);
+    addPendantLantern(slabPendants, m, 0.85, ceilingY, 0.45, 0.38);
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
     // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
@@ -786,7 +789,7 @@ export function buildFurniture(m: Materials): {
     g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
     addPottedPlant(g, fm, m, 3.31, 0.576, -2.51, 0.72, true);
     addDeskLamp(g, m, 2.8, 0.576, -2.51);
-    addPendantLantern(g, m, 2.505, 2.43, -0.15, 0.36);
+    addPendantLantern(slabPendants, m, 2.505, ceilingY, -0.15, 0.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
     addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true);
@@ -825,7 +828,8 @@ export function buildFurniture(m: Materials): {
     }
     for (const slot of seatsOf("tea_low_table")) {
       const mat = slot.facingDeg === 90 ? fm.blush : fm.sage;
-      g.add(box(0.35, 0.08, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion - 0.04, slot.z, false));
+      // Keep the 0.11m seat action height, but seat the cushion base on the floor.
+      g.add(box(0.35, SEAT_HEIGHTS.cushion, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion / 2, slot.z, false));
     }
     g.add(box(0.43, 0.6, 0.86, fm.creamWood, 3.26, 0.3, -4, false));
     g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
@@ -882,10 +886,17 @@ export function buildFurniture(m: Materials): {
     addPouf(g, fm, -2.42, 0.04, fm.linen);
 
     // 4. 工作室南墙软木灵感板（IMG_0316.JPG 同款！）＋编织收纳篮
-    addWallFrame(wallLinked(g, "wall_2f_s"), fm, -1.65, 1.38, 0.29, 0.76, 0.52, Math.PI, fm.cork);
+    const studioFrame = wallLinked(g, "wall_2f_s");
+    studioFrame.name = "studio_wall_frame";
+    addWallFrame(studioFrame, fm, -1.65, 1.38, 0.326, 0.76, 0.52, Math.PI, fm.cork);
     g.add(box(0.28, 0.24, 0.28, fm.oat, -0.92, 0.12, 0.14, false));
     addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, false);
-    addPendantLantern(g, m, -1.65, 2.43, -1.1, 0.38);
+    const studioPendant = wallLinked(g, "roof_main");
+    studioPendant.name = "west_roof_pendant";
+    // The west studio has no 3F slab. Extend the rod into the roof lining;
+    // keep the lantern itself near its former height.
+    const studioMountY = westLowRoofY(-1.1) - 0.10 - FLOOR_Y.f2;
+    addPendantLantern(studioPendant, m, -1.65, studioMountY, -1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
     addBookcase(wallLinked(g, "wall_2f_e"), fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51); // 留出东墙室内壁灯下方的净空
@@ -907,8 +918,12 @@ export function buildFurniture(m: Materials): {
     addFrenchBed(g, fm, 2.93, 0.4, -Math.PI / 2, fm.quilt, fm.blush, false);
     addFrenchBed(g, fm, 2.93, 1.53, -Math.PI / 2, fm.quilt, fm.sage, true); // 东南窗下用低床头，含圆珠高 0.63 < 窗台 0.65
     addNightstand(g, fm, m, 3.3, 0.96, true);
-    addWallFrame(g, fm, 1.47, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, fm.blush);
-    addPendantLantern(g, m, 2.45, 2.43, 0.96, 0.38);
+    const bedroomFrame = wallLinked(g, "part_2f_int");
+    bedroomFrame.name = "bedroom_wall_frame";
+    addWallFrame(bedroomFrame, fm, 1.424, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, fm.blush);
+    const bedroomPendant = wallLinked(g, "slab_3f");
+    bedroomPendant.name = "slab_3f_pendant";
+    addPendantLantern(bedroomPendant, m, 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
     /* ---------- 2F 走廊大厅（南墙奶油白小斗柜，避开露台门与卧室移门） ---------- */
     g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
@@ -938,7 +953,6 @@ export function buildFurniture(m: Materials): {
    * ======================================================================== */
   {
     const g = makeFloorGroup(G, "furn_3f", FLOOR_Y.f3);
-    const ridgeRelY = RIDGE_Y - FLOOR_Y.f3; // 2.43
 
     // 中央编织长地毯（脊下走廊 x 1.48~2.28）
     addRug(g, fm.rug, 1.875, 0.35, 0.86, 2.55, false);
@@ -972,8 +986,8 @@ export function buildFurniture(m: Materials): {
     // 纵向脊梁
     roofLinked.add(box(0.09, 0.09, 4.6, fm.oakDark, 1.875, 2.28, 0, false));
     // IMG_0316.JPG 3F 标志性屋脊双暖光吊灯（沿屋脊 x=1.875 悬垂）
-    addPendantLantern(roofLinked, m, 1.875, ridgeRelY - 0.08, -0.75, 0.52);
-    addPendantLantern(roofLinked, m, 1.875, ridgeRelY - 0.08, 1.15, 0.52);
+    addPendantLantern(roofLinked, m, 1.875, 2.24, -0.75, 0.52);
+    addPendantLantern(roofLinked, m, 1.875, 2.24, 1.15, 0.52);
   }
 
   return { groups: G, extraMaterials, extraTextures };

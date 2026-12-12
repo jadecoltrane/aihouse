@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { LAYOUT, VILLA_COLORS, mainWestRoofY, westLowRoofY } from "./villaConfig";
-import { box, roofMat, roofTexture, type Materials } from "./materials";
+import { box, projectPitchedRoof, projectRoofTiles, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
 /** 斜坡板：沿 x 方向倾斜的薄盒，中心 (cx, cy, cz)，沿 x 长 lenX，沿 z 宽 lenZ，坡度角 rad（绕 z 轴）。 */
@@ -10,6 +10,7 @@ function slopeX(
 ): THREE.Mesh {
   const mesh = box(lenX, 0.1, lenZ, mat ?? m.roof, cx, cy, cz);
   mesh.rotation.z = angle;
+  if (mesh.material === m.roof) projectPitchedRoof(mesh, "x", angle);
   return mesh;
 }
 
@@ -21,6 +22,7 @@ function slopeZ(
 ): THREE.Mesh {
   const mesh = box(lenX, thick, lenZ, mat ?? m.roof, cx, cy, cz);
   mesh.rotation.x = angle;
+  if (mesh.material === m.roof) projectPitchedRoof(mesh, "z", angle);
   return mesh;
 }
 
@@ -124,7 +126,7 @@ export function buildRoof(m: Materials): GroupMap {
     // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（面宽 6.0m、坡长约 2.90m），扇贝宽约 0.30m
     const eLen = Math.hypot(3.85 - ridgeX, 7.98 - 6.0);
     const eAng = Math.atan2(7.98 - 6.0, 3.85 - ridgeX); // 东坡向下向东
-    const eSlope = slopeX(m, eLen + 0.1, 6.0, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2, 0, roofMat(m, eLen + 0.1, 6.0));
+    const eSlope = slopeX(m, eLen + 0.1, 6.0, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2, 0);
     east.add(eSlope);
     // 东坡内衬（剖面可见面）
     const eInner = slopeX(m, eLen, 5.9, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2 - 0.06, 0, m.roofInner);
@@ -155,7 +157,7 @@ export function buildRoof(m: Materials): GroupMap {
     const mkWest = (z0: number, z1: number, x0: number) => {
       const len = Math.hypot(ridgeX - x0, 7.98 - mainWestRoofY(x0));
       // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（坡长约 2.81m、宽 z1-z0），扇贝宽约 0.30m
-      const seg = slopeX(m, len + 0.08, z1 - z0, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2, (z0 + z1) / 2, roofMat(m, len + 0.08, z1 - z0));
+      const seg = slopeX(m, len + 0.08, z1 - z0, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2, (z0 + z1) / 2);
       west.add(seg);
       // 西坡内衬：收在 3F 山墙内皮（z=±2.80）与老虎窗洞口内侧，既不穿出山墙也不与外坡端面共面
       const iz0 = Math.max(z0 + 0.05, -2.8);
@@ -194,7 +196,9 @@ export function buildRoof(m: Materials): GroupMap {
       );
       basis.setPosition(new THREE.Vector3(ridgeX + 0.05 * sinW, ridgeY - 0.05 * cosW, 0));
       geo.applyMatrix4(basis);
-      west.add(new THREE.Mesh(geo, m.roof));
+      const westBand = new THREE.Mesh(geo, m.roof);
+      projectRoofTiles(westBand, new THREE.Vector3(0, 0, 1), new THREE.Vector3(-cosW, -sinW, 0));
+      west.add(westBand);
       const inner = new THREE.Mesh(geo, m.roofInner);
       inner.position.y = -0.06;
       // 黑圈修（2026-12-11）：内衬 z 向南移 0.025——内衬与外层共用同一几何，
@@ -292,31 +296,12 @@ export function buildRoof(m: Materials): GroupMap {
       return geo;
     };
     const pNGeo = dormerPanel(true);
-    // 北坡扇贝翻转：ExtrudeGeometry 的 UV v 沿形内 y（脊→檐），贴图圆弧凸向 v=0（脊侧），
-    // 与南坡反了 180°；把 v 取负镜像，圆弧改朝檐（下坡），与全屋一致。内衬用同一几何但
-    // 是纯色 m.roofInner、无贴图，翻 UV 对它无影响
-    {
-      const uvAttr = pNGeo.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uvAttr.count; i++) uvAttr.setY(i, -uvAttr.getY(i));
-    }
     const pSGeo = dormerPanel(false);
-    // 老虎窗瓦片单格统一（2026-12-11 屋顶返修 P1 观察项）：两片斜瓦原先共用 m.roof
-    // （repeat 3,3），形内 UV 是米制坐标（x 0.4~1.546、y 0~0.811），扇贝只有约 0.083m，
-    // 比主屋顶 0.30m 密得多。单开一枚 repeat 1/1.2 的瓦片材质（1.2m 一组 → 扇贝
-    // 0.30×0.24H，与全屋一致），只换两片外板的材质，不动几何、不动收口（泛水／
-    // 圆珠位置不变）；内衬仍用 m.roofInner。克隆件记入 m.roofClones，吃 P1 背光提亮。
-    // P0 的北坡 v 翻转在几何 UV 上，换材质不影响它。
-    const dormerRoofTex = roofTexture(1 / 1.2, 1 / 1.2);
-    dormerRoofTex.anisotropy = m.roof.map!.anisotropy;
-    m.textures.push(dormerRoofTex);
-    const dormerRoof = new THREE.MeshStandardMaterial({
-      map: dormerRoofTex, roughness: 0.85,
-      emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
-    });
-    dormerRoof.userData.roofTile = true; // 压降：合批共用瓦片贴图（UV 烘 repeat）
-    m.roofClones.push(dormerRoof);
-    dormer.add(new THREE.Mesh(pNGeo, dormerRoof));
-    dormer.add(new THREE.Mesh(pSGeo, dormerRoof));
+    for (const [geo, north] of [[pNGeo, true], [pSGeo, false]] as const) {
+      const panel = new THREE.Mesh(geo, m.roof);
+      projectRoofTiles(panel, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -sA, north ? -cA : cA));
+      dormer.add(panel);
+    }
     // 人字顶内衬（P1-15）；2026-12-11 系统性防闪：内衬东移 0.025（x+0.025），
     // 西缘面（x=0.475）与外板西缘面（x=0.45）拉开 0.025，不再共面
     const pNInner = new THREE.Mesh(pNGeo, m.roofInner);
@@ -392,7 +377,7 @@ export function buildRoof(m: Materials): GroupMap {
     const wlInNX0 = -3.475, wlInNX1 = 0.025; // 北坡内衬再内收 0.025，与南坡内衬脊端零共面
     const nEaveY = westLowRoofY(-3.025);
     const nLen = Math.hypot(1.775, ridgeY - nEaveY);
-    north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2, roofMat(m, wlX1 - wlX0, nLen + 0.08, true))); // 北坡翻转：圆弧改朝下顺坡流水（原先倒贴 180° 朝上顶屋脊）
+    north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2)); // 北坡翻转：圆弧改朝下顺坡流水（原先倒贴 180° 朝上顶屋脊）
     north.add(slopeZ(m, wlInNX1 - wlInNX0, nLen, -ang, (wlInNX0 + wlInNX1) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 北檐封檐板
     north.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, nEaveY - 0.05, -3.025));
@@ -406,7 +391,7 @@ export function buildRoof(m: Materials): GroupMap {
       const len = Math.hypot(z1 - z0, westLowRoofY(z0) - westLowRoofY(z1));
       const a = Math.atan2(westLowRoofY(z0) - westLowRoofY(z1), z1 - z0);
       // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（宽 x1-x0、坡长约 len），扇贝宽约 0.30m
-      south.add(slopeZ(m, x1 - x0, len + 0.06, a, (x0 + x1) / 2, cy, cz, roofMat(m, x1 - x0, len + 0.06)));
+      south.add(slopeZ(m, x1 - x0, len + 0.06, a, (x0 + x1) / 2, cy, cz));
       // 清闪（2026-12-11）：内衬 x 向两端各内收 0.025——内衬边原先与外坡边同在
       // x=-1.58 / -0.02（天窗洞边），同向边面精确共面闪烁；内收后内衬边面与
       // 外坡边面脱离 0.025，天窗井壁盖住 0.025 缝，阁楼内不可见

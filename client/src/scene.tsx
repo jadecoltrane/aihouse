@@ -153,7 +153,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.intensity = look.sunIntensity;
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
-      for (const pt of interiorLights) pt.intensity = look.interiorLightIntensity;
+      for (const pt of interiorLights) {
+        pt.intensity = look.interiorLightIntensity;
+        // At night, keep the window pools warm without bathing neighboring floors/façades.
+        pt.distance = phase === "night" ? 3.2 : 10.5;
+        pt.decay = phase === "night" ? 1.65 : 1.15;
+      }
       house.setPhase(phase);
     };
     phaseRef.current = applyPhase;
