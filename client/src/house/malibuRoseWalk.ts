@@ -1,0 +1,122 @@
+import * as T from "three";
+import type { BreathingLights } from "./breathingLights";
+import type { PaintBatch } from "./malibu";
+import { BOARDWALK } from "./malibuVillageHomes";
+
+type P=[number,number,number];
+const {sin,cos,PI}=Math;
+const milk=0xfff9ed, honey=0xffdc92, bronze=0x995d44;
+export const ROSE_POINT={x:-1.30,z:-25.60,r:1.55,y:.109} as const;
+const {x:X,z:Z,r:R,y:Y}=ROSE_POINT;
+const rim=(i:number,h:number=Y,r:number=R):P=>[X+r*sin(i*PI/8),h,Z+r*cos(i*PI/8)];
+
+// Project directly from the existing opening between the two railing runs.
+// The first board shares the old deck edge rather than sitting on top of it.
+function joint(t:number):P{
+  function edge(i:number){
+    const [x,z]=BOARDWALK[i]!,a=BOARDWALK[i-1]!,b=BOARDWALK[i+1]!;
+    const dx=b[0]-a[0],dz=b[1]-a[1],w=.535/Math.hypot(dx,dz);
+    return [x+dz*w,z-dx*w] as const;
+  }
+  const a=edge(6),b=edge(7);
+  return [a[0]+(b[0]-a[0])*t,.078,a[1]+(b[1]-a[1])*t];
+}
+
+export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLights){
+  const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
+  const blend=(a:P,b:P,t:number):P=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  const low=([x,,z]:P):P=>[x,-.036,z];
+  const skirt=(a:P,b:P)=>land.quad(a,low(a),low(b),b,0xb27e5b);
+  // Each cross-section follows the gentle rise of the neck. A shallow cut
+  // around the cruiser leaves room for the handlebars beside the junction.
+  const bands:[P,P][]=[[joint(.075),joint(.875)]];
+  for(const [x,z,h,w,slope] of [
+    [.408,-12.50,.055,.59,.047],[.532,-13.10,.031,.54,.096],
+    [.75,-14.12,.026,.542,.17],[1.10,-15.10,.030,.531,.144],
+    [1.21,-16.06,.028,.522,-.012],[1.02,-17.03,.033,.525,-.162],
+    [.51,-18.12,.046,.55,-.20],[-.02,-19.22,.063,.55,-.14],
+    [-.19,-20.22,.071,.54,.044],[.035,-21.26,.078,.551,.085],
+    [-.127,-22.20,.087,.54,-.227],[-.79,-23.11,.098,.625,-.334],
+    [-.94,-23.70,.105,.55,-.122],
+  ] as const)bands.push([[x-w,h,z-slope],[x+w,h,z+slope]]);
+  bands.push([rim(-1),rim(1)]);
+  for(let i=1;i<bands.length;i++){
+    const [a,b]=bands[i-1]!,[c,d]=bands[i]!;
+    const count=Math.max(2,Math.round((a[2]-c[2]+b[2]-d[2])/.49));
+    for(let j=0;j<count;j++){
+      const s=j/count,t=(j+1)/count;
+      land.quad(blend(a,c,s),blend(b,d,s),blend(b,d,t),blend(a,c,t),oak[(i*2+j)%5]!);
+    }
+    skirt(c,a);skirt(b,d);
+  }
+
+  // Cross-cut planks on a sixteen-sided drum. Omit only the entrance chord.
+  for(let i=1;i<7;i++){
+    const a=rim(-i),b=rim(i),c=rim(-i-1),d=rim(i+1);
+    const n=i===1||i===6?1:2;
+    for(let j=0;j<n;j++){
+      const s=j/n,t=(j+1)/n;
+      land.quad(blend(a,c,s),blend(b,d,s),blend(b,d,t),blend(a,c,t),oak[(i+j)%5]!);
+    }
+  }
+  land.tri(rim(-7),rim(7),rim(8),oak[2]!);
+  for(let i=1;i<15;i++){
+    skirt(rim(i),rim(i+1));
+    land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
+    if(i%2)land.tube(rim(i,Y,R-.052),rim(i,Y+.50,R-.052),.048,.041,milk,4,true);
+  }
+  land.tube(rim(15,Y,R-.052),rim(15,Y+.50,R-.052),.048,.041,milk,4,true);
+
+  function gem(batch:PaintBatch,[x,y,z]:P,r:number,h:number,tint:number){
+    batch.geo(new T.OctahedronGeometry(1).scale(r,h,r).translate(x,y,z),tint);
+  }
+  function lamp([x,y,z]:P,h:number){
+    const p=(v:number):P=>[x,y+v,z];
+    if(h>0)land.tube(p(-.092),p(h),.041,.027,bronze,4,true);
+    land.tube(p(h),p(h+.148),.070,.095,0xffedb8,4,true);
+    land.tube(p(h+.148),p(h+.257),.135,.009,bronze,4,true);
+    const glow=()=>{
+      night.tube(p(h),p(h+.148),.077,.102,honey,4,true);
+      gem(night,p(h+.242),.038,.041,honey);
+    };
+    if(breath)breath.mark(x*.173+z*.093,glow);else glow();
+  }
+  for(const [i,k] of [[2,1],[4,0],[6,0],[8,0],[10,1],[12,0]] as const){
+    const [x,y,z]=bands[i]![k];lamp([x+(k?.117:-.117),y,z],.48);
+  }
+  for(const i of [5,11])lamp(rim(i,Y+.495,R-.052),0);
+
+  // A narrow rose arch at the threshold, with all water views left open.
+  const crown=(i:number):P=>[X+.725*cos(i*PI/10),Y+1.29+.725*sin(i*PI/10),Z+1.295];
+  for(const i of [0,10]){
+    const p=crown(i);land.tube([p[0],Y,p[2]],p,.068,.055,milk,5,true);
+  }
+  for(let i=0;i<=10;i++){
+    const p=crown(i);
+    if(i)land.tube(crown(i-1),p,.060,.060,milk,5,true);
+    gem(night,[p[0],p[1]-.066,p[2]+.099],.038,.039,honey);
+    if(i===4||i===8)continue;
+    const x=p[0]+.04*cos(i*PI/10),y=p[1]+.061*sin(i*PI/10);
+    gem(land,[x,y,p[2]],.154,.139,0x39805a);
+    const soft=i%3===0;
+    const petal=soft?0xffeee1:0xf8a6bd,fold=soft?0xe5c7bc:0xda6b93;
+    const a=.51*i,r=.118,z=p[2]+.093,yy=y+.048;
+    const coord=(j:number,t:number,d:number):P=>{
+      const f=a+2*PI*j/10,spread=j%2?1:.78;
+      return [x+cos(f)*r*t*spread,yy+sin(f)*r*t*spread,z+d];
+    };
+    for(let j=0;j<10;j++){
+      const A=coord(j,1,.019),B=coord(j+1,1,.019);
+      const C=coord(j,.43,.042),D=coord(j+1,.43,.042);
+      land.quad(A,B,D,C,petal,j%2?fold:petal,petal,fold);
+      land.tri(C,D,[x,yy,z+.054],fold,petal,soft?milk:0xffd7c9);
+    }
+  }
+  for(const [x,y,z] of [[-.59,.016,-15.41],[1.31,.031,-20.4],[-2.09,.038,-22.77]] as const){
+    for(let i=0;i<3;i++){
+      const u=x+.31*(i-1),v=z+.16*sin(i*2.37),r=i===1?.35:.24;
+      gem(land,[u,y+r*.32,v],r,r*.62,i===1?0x43885d:0x629953);
+      gem(land,[u,y+r*.88,v],r*.56,r*.32,i===1?milk:0xff8eaf);
+    }
+  }
+}

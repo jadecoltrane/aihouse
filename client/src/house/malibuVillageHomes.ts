@@ -1,3 +1,4 @@
+import type { BreathingLights } from "./breathingLights";
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
@@ -15,7 +16,7 @@ const pathCenters=[
   [7.03,-10.04],[7.15,-8.95],[8.56,-8.32],[10.18,-7.38],[11.12,-5.16],
   [11.19,-3.68],[11.07,-1.79],[10.86,-.31],[10.83,.46],
 ] as const;
-export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number):void {
+export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath:BreathingLights):void {
   // Retain the pool-side connector and its intersection with the promenade.
   function ribbon(centers:ReadonlyArray<readonly [number,number]>,width:number){
     const pt=(i:number,sign:number):Point=>{
@@ -66,9 +67,11 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
     }
     const [u,,v]=pt(i,half-.174,y);
     earth.geo(new T.CylinderGeometry(.067,.073,.039,8).translate(u,y+.016,v),brass);
-    night.geo(new T.OctahedronGeometry(1).scale(.061,.027,.061).translate(u,y+.037,v),0xffdb98);
-    const glow=(j:number):Point=>[u+.173*cos(j*PI/4),y+.006,v+.173*sin(j*PI/4)];
-    for(let j=0;j<8;j++)night.tri([u,y+.006,v],glow(j+1),glow(j),0xe4ad66,0x493533,0x493533);
+    breath.mark(i*.118,()=>{
+      night.geo(new T.OctahedronGeometry(1).scale(.061,.027,.061).translate(u,y+.037,v),0xffdb98);
+      const glow=(j:number):Point=>[u+.173*cos(j*PI/4),y+.006,v+.173*sin(j*PI/4)];
+      for(let j=0;j<8;j++)night.tri([u,y+.006,v],glow(j+1),glow(j),0xe4ad66,0x493533,0x493533);
+    });
   }
   for(const end of [0,BOARDWALK.length-1]){
     const d=end===0?-half:half;

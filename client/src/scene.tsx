@@ -9,6 +9,7 @@ import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
+import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
@@ -158,6 +159,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     scene.add(house.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
     const tickPool = bindPoolCaustics(house.group);
+    const tickBayFire = bindBayFire(house.group);
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
@@ -547,6 +549,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
+        tickBayFire(effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion);
         sharedGpt.tick(dt);
         renderer.render(scene, camera);

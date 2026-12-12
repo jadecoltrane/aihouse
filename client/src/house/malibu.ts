@@ -1,9 +1,12 @@
+import { BreathingLights } from "./breathingLights";
+import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { addFenceBorders } from "./formalGarden";
 import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
+import { addRoseWalk } from "./malibuRoseWalk";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addMalibuPeninsula } from "./malibuPeninsula";
 import { installPoolCaustics } from "./poolCaustics";
@@ -11,6 +14,7 @@ import { addShoreLightReflections, installNightWater } from "./malibuNightWater"
 import { addFarShoreLights, installFarLightsFog, installRidgeHaze, MALIBU_FAR_LIGHTS } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
+import { addBayBoats } from "./malibuBayBoats";
 import { addMalibuFlankHomes } from "./malibuSceneryFlankHomes";
 
 type P=[number,number,number];
@@ -389,10 +393,12 @@ export function buildMalibuNeighborhood():T.Group {
   // A single optional night-only opaque batch: decorative glow, not lights,
   // shadows, transparent billboards or a second water renderer.
   const WARM=0xffcca0, soft=0xee9b69;
+  const breath=new BreathingLights(night.p);
   const marker=(x:number,z:number,scale=1)=>{
     const y=.028,h=.123*scale;
     night.geo(new T.CylinderGeometry(.024*scale,.042*scale,h,6).translate(x,y+h/2,z),0x805b59);
-    night.geo(new T.OctahedronGeometry(1).scale(.038*scale,.024*scale,.039*scale).translate(x,y+h,z),WARM);
+    breath.mark(x*.139+z*.081,()=>night.geo(new T.OctahedronGeometry(1)
+      .scale(.038*scale,.024*scale,.039*scale).translate(x,y+h,z),WARM));
   };
   for(const [a,b,size] of [
     [-.39,9.22,.87],[1.49,9.22,.87],
@@ -410,8 +416,8 @@ export function buildMalibuNeighborhood():T.Group {
       const u=.13+.72*j/(count-1),p=turn+j*1.725;
       const cx=a+cos(turn)*h*.104*u**1.38,cz=b+sin(turn)*h*.104*u**1.38;
       const r=h*(.043-.024*u)+.005,d=.023+.003*(j%3);
-      night.geo(new T.OctahedronGeometry(1).scale(d,.018,d)
-        .translate(cx+cos(p)*r,.015+h*u,cz+sin(p)*r),j%5===0?0xffe0ae:soft);
+      breath.mark(index*.38197+j*.018,()=>night.geo(new T.OctahedronGeometry(1).scale(d,.018,d)
+        .translate(cx+cos(p)*r,.015+h*u,cz+sin(p)*r),j%5===0?0xffe0ae:soft));
     }
   }
   // Sparse water streaks indicate nearby shore/cabana warmth without probes.
@@ -436,12 +442,20 @@ export function buildMalibuNeighborhood():T.Group {
   const lightsEnd=night.p.length;
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
+  addBayBoats(earth,water,night,waterY);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
-  addVillageHomes(earth,night,islandGrade);
+  addVillageHomes(earth,night,islandGrade,breath);
+  addRoseWalk(earth,night,breath);
   addMalibuFlankHomes(earth,night,islandGrade);
+  addBayLounge(earth,night);
   const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
-  if(nightMesh.material instanceof T.MeshBasicMaterial)installFarLightsFog(nightMesh.material);
+  if(nightMesh.material instanceof T.MeshBasicMaterial){
+    installFarLightsFog(nightMesh.material);
+    const clock=installBayFire(nightMesh.material);
+    nightMesh.userData.bayFireClock=clock;
+    breath.install(nightMesh.geometry,nightMesh.material,clock);
+  }
   nightMesh.visible=false;
   const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3],[mainlandStart/3,mainlandEnd/3]);
   if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");

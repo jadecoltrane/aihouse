@@ -1,3 +1,4 @@
+import { BreathingLights } from "./breathingLights";
 import { climberLight } from "./sunroomCanopy";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
@@ -12,6 +13,7 @@ const gold=0xd39b56, honey=0xffbf66, milk=0xffe3a2;
  * receiving surfaces; no point lights, sprites, shadows or camera copies. */
 export function installGardenLights(root:T.Group,groups:GroupMap) {
   const positions:number[]=[],rgba:number[]=[],colour=new T.Color();
+  const breath=new BreathingLights(positions);
   function v(p:Pt,tint:number,alpha=1){
     colour.setHex(tint);
     positions.push(...p);rgba.push(colour.r,colour.g,colour.b,alpha);
@@ -66,11 +68,11 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   // Six low spun-brass path lamps beside (not through) the planting.
   // Keep the gate centre and the paved approach entirely free of hardware.
   function stake(x:number,z:number,base:number){
-    const h=.32;
-    pool([x,base+.006,z],.46,.43,.41);
+    const h=.32,phase=x*.162+z*.087;
+    breath.mark(phase,()=>pool([x,base+.006,z],.46,.43,.41));
     lantern(x,base+h/2,z,.014,.024,h,0x906b48);
     lantern(x,base+h-.019,z,.056,.027,.037,gold);
-    lantern(x,base+h+.045,z,.046,.042,.092,milk);
+    breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
     lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
   for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[1.68,4.18]] as const)stake(x,z,.025);
@@ -95,6 +97,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   geometry.setAttribute("color",new T.Float32BufferAttribute(rgba,4));
   const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false});
   const mesh=new T.Mesh(geometry,material);
+  const clock=groups.exterior_neighborhood?.getObjectByName("malibu_night_accents")?.userData.bayFireClock;
+  if(clock)breath.install(geometry,material,clock);
   mesh.name="night_garden_and_conservatory";mesh.renderOrder=13;
   mesh.userData.skipVillaPicking=true;mesh.visible=false;
   root.add(mesh);

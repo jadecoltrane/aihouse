@@ -39,6 +39,16 @@ export const MALIBU_FAR_LIGHTS=[
   [32.1,-40.5],[35.2,-40.5],[48,-15],[48.8,-12],[50.8,0],[51.5,20],
 ] as const;
 export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>number){
+  // Extra fine points hug the edges of the distant shore, not the villa or
+  // open water. Do not turn them into separate new beacons or large sprites.
+  for(const [i,[x,z]] of ([[-37.8,-24.65],[-34.5,-29.1],[30.25,-42.86],[32.9,-42.85],[49.68,-7.2],[50.85,6.2]] as const).entries()){
+    const y=height(x,z);
+    if(Number.isFinite(y)&&y>.025){
+      const r=.068+.013*(i%3);
+      night.geo(new T.OctahedronGeometry(1).scale(r,r*.62,r*.68).translate(x,y+.075,z),
+        i%3===0?0xf5bf89:0xffda9b);
+    }
+  }
   for(const [i,[x,z]] of MALIBU_FAR_LIGHTS.entries()){
     const y=height(x,z);
     if(!Number.isFinite(y)||y<-.025)continue;
