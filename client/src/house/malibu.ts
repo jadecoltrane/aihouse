@@ -27,6 +27,7 @@ const ROSE=0xf859a5, PINK=0xff85bf, DEEP=0xee4087;
 export const MALIBU_POOL={x:10.45,z:4.10,rx:2.72,rz:1.76,water:.126,deck:.080} as const;
 
 export class PaintBatch {
+  skyWash?:readonly [number,number];
   p:number[]=[]; c:number[]=[]; colors=new Map<number,T.Color>();
   v(a:P,k:Paint){
     let C=typeof k==="number"?this.colors.get(k):k;
@@ -58,6 +59,10 @@ export class PaintBatch {
     g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
     g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
     g.computeVertexNormals();
+    if(this.skyWash){
+      const normal=g.getAttribute("normal");
+      for(let i=this.skyWash[0];i<this.skyWash[1];i++)normal.setXYZ(i,0,1,0);
+    }
     if(ridgeVertices){
       const membership=new Float32Array(this.p.length/3);
       membership.fill(1,ridgeVertices[0],ridgeVertices[1]);
@@ -437,7 +442,7 @@ export function buildMalibuNeighborhood():T.Group {
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
   const mainlandStart=earth.p.length;
-  g.userData.coastalLaneTriangles=addMalibuPeninsula(earth,night,breath);
+  g.userData.coastalLaneTriangles=addMalibuPeninsula(earth,night);
   const mainlandEnd=earth.p.length;
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);

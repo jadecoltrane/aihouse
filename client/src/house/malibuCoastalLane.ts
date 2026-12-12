@@ -1,5 +1,4 @@
 import * as T from "three";
-import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
 import { ROSE_POINT } from "./malibuRoseWalk";
 
@@ -28,8 +27,8 @@ export function lane(t:number){
   return {x,z,nx:-dz/len,nz:dx/len,w:half*(1-.49*t/last)};
 }
 
-export function addCoastalLane(land:PaintBatch,night:PaintBatch,grade:(z:number)=>number,breath:BreathingLights){
-  const ochre=[0xf3c995,0xeab789,0xeec190,0xf7d1a6];
+export function addCoastalLane(land:PaintBatch,night:PaintBatch,grade:(z:number)=>number){
+  const sand=0xffe6be;
   const point=(t:number,side:number):P=>{
     const p=lane(t),z=p.z+side*p.w*p.nz;
     const h=grade(z)+.011;
@@ -39,91 +38,83 @@ export function addCoastalLane(land:PaintBatch,night:PaintBatch,grade:(z:number)
   for(let i=0;i<steps;i++){
     const t=i/8,s=(i+1)/8;
     const a=point(t,-1),b=point(t,1),c=point(s,1),d=point(s,-1);
-    land.quad(a,b,c,d,ochre[(i*3+(i>>2))%4]!);
+    land.quad(a,b,c,d,sand);
     if(i<8)for(const [j,k] of [[d,a],[b,c]] as const)
       land.quad(j,[j[0],j[1]-.07,j[2]],[k[0],k[1]-.07,k[2]],k,0xb38360);
   }
-  // Small grounded bronze lanterns. Alternate verges so lights never
-  // line up into a picket fence from the low angle through the arch.
-  for(let i=0;i<31;i++){
-    const t=.52+i*.493,p=lane(t),s=(i%2?1:-1)*(p.w+.205);
-    const x=p.x+p.nx*s,z=p.z+p.nz*s,y=grade(z),k=1-.013*i;
-    const post=(v:number):P=>[x,y+k*v,z];
-    land.tube(post(-.013),post(.62),.046*k,.032*k,0x9d7055,4,true);
-    land.tube(post(.455),post(.658),.092*k,.120*k,0xffedb1,4,true);
-    const phase=t*.173+x*.117;
-    breath.mark(phase,()=>night.tube(post(.45),post(.66),.099*k,.128*k,0xffdb81,4,true));
-    // Warm light pools on the ground, respecting the local grade. No
-    // extra dynamic lights, shadow maps or transparent sprite layers.
-    const edge=(j:number):P=>{
-      const v=z+.48*k*sin(j*PI/3);
-      return [x+.48*k*cos(j*PI/3),grade(v)+.005,v];
-    };
-    breath.mark(phase,()=>{
-      for(let j=0;j<6;j++)night.tri([x,y+.005,z],edge(j+1),edge(j),0xaf8656,0x244927,0x244927);
-    });
-    for(let j=0;j<4;j++){
-      const corner=(j:number):P=>[x+.16*k*cos(j*PI/2),y+.66*k,z+.16*k*sin(j*PI/2)];
-      land.tri(corner(j),post(.765),corner(j+1),0xbf8054);
+  // Four individual bent trunks. The fronds follow a drooping arc with a
+  // raised midrib, shaded on both sides for the view below their crowns.
+  for(const [x,z,h,bend,yaw] of [
+    [-4.89,-33.5,4.76,.93,.67],[7.25,-31.8,4.17,-.78,2.92],
+    [-1.32,-46.2,3.94,.43,1.06],[-12.32,-54.6,4.82,-.91,4.17],
+  ] as const){
+    const stem=(t:number):P=>[x+bend*(1.83*t-.83*t*t),grade(z)-.07+h*t,z+.39*sin(yaw)*t];
+    for(let j=0;j<6;j++){
+      const r=.143-.013*j;
+      land.tube(stem(j/6),stem((j+1)/6),r,r-.011,j%2?0xc79370:0xd6a47c,6,true);
     }
-  }
-  // A handful of overlapping palm groves rather than evenly spaced rows.
-  const groves=[
-    [-2.55,-31.5,2],[5.70,-30.3,3],[-2.64,-34.9,3],[8.68,-34.82,2],
-    [-6.48,-39.8,3],[7.52,-42.13,3],[-10.18,-46.3,2],[-.40,-46.53,2],
-    [14.65,-48.67,3],[-6.88,-52.32,3],[10.50,-54.27,3],[-1.8,-56.56,3],
-    [2.48,-35.92,2],[11.41,-40.7,3],[-12.8,-50.4,3],
-    [-12.88,-59.1,3],[14.2,-63.52,3],[-5.85,-65.72,2],[4.48,-72.1,3],[5.61,-26.67,2],
-  ] as const;
-  for(const [i,[a,b,n]] of groves.entries()){
-    for(let j=0;j<n;j++){
-      const angle=i*2.41+j*2.37,x=a+cos(angle)*j*1.11,z=b+sin(angle)*j*1.12,y=grade(z);
-      const h=2.28+.65*cos(i*1.8+j*2.1)+.24*j;
-      const crown:P=[x+.25*cos(angle),y+h,z+.26*sin(angle)];
-      land.tube([x,y-.052,z],crown,.107,.056,0xb48c65,3,true);
-      const greens=[0x479666,0x6abb5d,0x57ac76];
-      for(let f=0;f<8;f++){
-        const u=angle+f*2.399,r=h*(.35+.047*(f%3));
-        const xyz=(t:number,w:number,v:number):P=>[crown[0]+r*(t*cos(u)-w*sin(u)),crown[1]+v*r,crown[2]+r*(t*sin(u)+w*cos(u))];
-        const v=.14+.074*(f%3);
-        const l=xyz(.45,-.215,v),rgt=xyz(.45,.215,v),mid=xyz(.52,0,v+.083);
-        const tip=xyz(1,0,-.39+.16*(f%3)),shade=greens[f%3]!,bright=greens[(f+1)%3]!;
-        land.tri(crown,rgt,mid,shade);
-        land.tri(crown,mid,l,bright);
-        land.tri(l,mid,tip,bright);
-        land.tri(mid,rgt,tip,shade);
+    const [X,Y,Z]=stem(1);
+    for(let j=0;j<10;j++){
+      const a=yaw+j*2.39996,l=h*(.319+.064*sin(2.7*j+yaw)),lift=.97+.54*cos(j*2.03);
+      const frond=(t:number,w:number):P=>{
+        const u=t*l,v=w*.135*l*sin(PI*t);
+        return [X+u*cos(a)-v*sin(a),Y+l*t*(lift-1.33*t)-.33*Math.abs(v),Z+u*sin(a)+v*cos(a)];
+      };
+      for(const side of [-1,1]){
+        const k=side>0?0x65bd84:0x50af87;
+        const near=frond(.34,side),r=frond(.68,side),a=frond(.34,0),b=frond(.68,0);
+        for(const [p,q,s] of [[stem(1),near,a],[near,r,a],[a,r,b],[b,r,frond(1,0)]] as const){
+          land.tri(p,q,s,k,0x8ccc7d,k);
+          land.tri(p,s,q,k,k,0x8ccc7d);
+        }
       }
     }
-    for(let j=0;j<3;j++){
-      const x=a+(j-1)*.89,z=b+sin(j+i)*.56+.62,y=grade(z),r=.86+.18*cos(i+j);
-      const h=r*(.46+.13*cos(i*.81+j*2.67));
-      const base=[0x4f925c,0x8db85e,0x628853][(i+j)%3]!;
-      const ring=(k:number,q:number,v:number):P=>[x+q*r*cos(k*PI/2+.4),y+v*h,z+q*.84*r*sin(k*PI/2+.4)];
-      for(let k=0;k<4;k++){
-        const a=ring(k,.75,.77),b=ring(k+1,.75,.77);
-        land.quad(ring(k,1,-.08),a,b,ring(k+1,1,-.08),0x458753,base,base,0x458753);
-        land.tri(a,[x+.07,y+h*1.18,z],b,base,0xafd877,base);
-      }
-      breath.mark(x*.117+z*.137,()=>night.geo(new T.OctahedronGeometry(.066).translate(x+.12,y+h*1.08,z+.17*r),j===1?0xffdb94:0xffb978));
+  }
+
+  // Sparse pale blooms nestled into the grass. No lanterns along the lane.
+  for(const [x,z,size] of [[.71,-28.88,.78],[-4.74,-33.18,1.1],[6.96,-32.25,1.22],
+    [5.03,-39.89,1.15],[-6.13,-44.3,1.22],[1.84,-50.63,.98]] as const){
+    for(let i=0;i<5;i++){
+      const r=size*(.22+.074*cos(i*2.41)),u=x+(i-2)*size*.29,v=z+size*.154*sin(i*2.2),y=grade(v);
+      land.ball(u,y+.011,v,r*1.32,r*.55,r,0x99d884);
+      land.ball(u,y+.48*r,v,r*.66,r*.42,r*.68,[0xffe5da,0xfff6c7,0xffc6d4][i%3]!);
     }
   }
-  // Let low crowns overlap behind the houses instead of ending at a
-  // bare horizon. Stay below the skyline and away from lighthouse views.
-  for(let j=0;j<22;j++){
-    const x=(j-11)*1.79,z=-78-2.85*sin(j*2.36),r=1.93+.68*cos(j*1.59);
-    land.geo(new T.OctahedronGeometry(1).scale(2.72,r,2.37).translate(x,grade(z),z),j%2?0x60a16d:0x7cb482);
+
+  // A single undulating surface, rather than a row of overlapping cones.
+  // The sides and ends ease into the lawn; high points fade to sea glass.
+  const hill=(i:number,j:number):P=>{
+    const x=(i-25)*1.68,z=-73.8-j*2.25;
+    const swell=(cx:number,cz:number,w:number,d:number)=>Math.exp(-(((x-cx)/w)**2+((z-cz)/d)**2));
+    const h=2.72*swell(-28,-83,8.6,5.34)+3.6*swell(-14,-87,11,6.7)
+      +2.6*swell(5,-95,16,7.1)+3.32*swell(19,-85,10,6.36);
+    return [x,grade(z)-.18+h,z];
+  };
+  const haze=([,y,z]:P)=>new T.Color(0x94cea2).lerp(new T.Color(0x86c6d7),
+    Math.min(1,.14*y+.023*(-z-74)));
+  const hillStart=land.p.length/3;
+  for(let i=0;i<50;i++)for(let j=0;j<16;j++){
+    const a=hill(i,j),b=hill(i+1,j),c=hill(i+1,j+1),d=hill(i,j+1);
+    if([a,b,c,d].every(([,y,z])=>y<grade(z)-.04))continue;
+    land.quad(a,b,c,d,haze(a),haze(b),haze(c),haze(d));
   }
-  // A staggered village terminates the view. The lane continues between
-  // the first cottages and disappears under the last cottage's porch.
+
+  // Diffuse sky wash on the far slopes. The per-vertex gradient carries
+  // the relief; use a common normal so the triangle seams never show.
+  land.skyWash=[hillStart,land.p.length/3];
+
+  // The last soft bend leads right to the porch, leaving the central
+  // sightline through the rose arch open all the way to the little village.
   const village=[
-    [-9.01,-54.7,1.27],[9.31,-57.51,1.42],[-2.49,-59.57,1.23],[10.46,-61,1.74],
-    [-7.73,-62.2,1.74],[5.54,-64.16,1.54],[-3.61,-67.51,1.24],[1.79,-68.31,1.26],
-    [-.82,-70.22,1.76],[-11.42,-68.84,1.51],[8.44,-71.56,1.69],
+    [-7.84,-61.4,1.94],[5.88,-66.32,2.06],[-4.52,-67.1,1.62],[-.82,-70.22,1.9],
   ] as const;
   for(const [i,[x,z,s]] of village.entries()){
     const p=(u:number,v:number,w:number):P=>[x+s*u,grade(z)+v*s,z+w*s];
-    const k=[0xf0a0a4,0x94c5bc,0xeda686][i%3]!,wall=0xffebcd;
+    const k=[0xfa9fa9,0x87d6ca,0xffc779][i%3]!,wall=0xfffae8;
+    land.box(...p(.34,.975,-.22),s*.132,s*.51,s*.14,wall);
+    land.box(...p(.34,1.241,-.22),s*.174,s*.06,s*.18,k);
     land.quad(p(-.116,-.028,.466),p(.116,-.028,.466),p(.116,.49,.466),p(-.116,.49,.466),0x975951);
+    land.quad(p(-.078,.737,.468),p(.078,.737,.468),p(.078,.887,.468),p(-.078,.887,.468),0x729eb0);
     night.quad(p(-.068,.745,.471),p(.068,.745,.471),p(.068,.879,.471),p(-.068,.879,.471),0xffbc77);
     for(const side of [-1,1]){
       const a=p(-.62*side,-.04,.46*side),b=p(.62*side,-.04,.46*side),c=p(.62*side,.72,.46*side),d=p(-.62*side,.72,.46*side);
@@ -135,7 +126,10 @@ export function addCoastalLane(land:PaintBatch,night:PaintBatch,grade:(z:number)
       if(side>0)land.quad(A,B,C,D,0xfffbde);else land.quad(D,C,B,A,0xfffbde);
       const u=side*.37;
       land.quad(p(u-.123,.225,.468),p(u+.123,.225,.468),p(u+.123,.573,.468),p(u-.123,.573,.468),0x72a4b4);
-      night.quad(p(u-.115,.25,.475),p(u+.115,.25,.475),p(u+.115,.56,.475),p(u-.115,.56,.475),0xffc874,0xffdb90,0xffecbf,0xffd891);
+      land.quad(p(u-.018,.225,.48),p(u+.018,.225,.48),p(u+.018,.573,.48),p(u-.018,.573,.48),wall);
+      land.quad(p(u-.123,.404,.482),p(u+.123,.404,.482),p(u+.123,.435,.482),p(u-.123,.435,.482),wall);
+      land.box(...p(u,.218,.49),s*.31,s*.038,s*.096,wall);
+      if(side>0||i===1)night.quad(p(u-.115,.25,.475),p(u+.115,.25,.475),p(u+.115,.56,.475),p(u-.115,.56,.475),0xffc874,0xffdb90,0xffecbf,0xffd891);
     }
   }
 }

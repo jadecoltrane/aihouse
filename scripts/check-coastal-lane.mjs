@@ -24,15 +24,20 @@ for(const side of [-.68,0,.68]){
     prev=y;
   }
 }
+// Only the cottage windows should glow in the middle distance. The
+// original near promenade and offshore lighthouse remain independent.
 const points=night.geometry.attributes.position;
-assert(Array.from({length:points.count},(_,i)=>points.getZ(i)).filter(z=>z< -55).length>80,"distant windows and lights");
 const phase=night.geometry.getAttribute("lampPhase");
-const codes=new Set();
+const houses=new Set();
 for(let i=0;i<points.count;i++){
-  if(points.getZ(i)<-32&&points.getZ(i)>-70&&phase.getX(i)>0)codes.add(phase.getX(i));
+  const x=points.getX(i),z=points.getZ(i);
+  if(z>=-27.2||Math.abs(x)>16)continue;
+  assert(z<-55&&z>-72&&phase.getX(i)===0,"no lights or lanterns lining the lane");
+  houses.add(Math.round(z*10));
 }
-assert(codes.size>=25,"path lighting phases are staggered");
-assert(lane(16).w<.55*lane(0).w&&lane(16).z< -69);
+assert(houses.size>=3&&houses.size<=5,"few softly lit cottages");
+const [day,lights]=villa.groups.exterior_neighborhood.userData.coastalLaneTriangles;
+assert(day<4100&&lights<=24,"open lane fits batched mobile budget");
 assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150);
 console.log("Open rose deck, tapering coast lane and village lights OK",villa.stats());
 villa.dispose();
