@@ -3,7 +3,7 @@ import {box, dressWindow, type Materials} from "./materials";
 import {WINDOWS} from "./villaConfig";
 
 type Pt=[number,number,number];
-type RearWall="n1w"|"teaN"|"n2"|"gableN";
+type RearWall="n1w"|"n2"|"gableN";
 
 // Local x follows the wall, y follows the storey and positive depth faces
 // the garden. All relief stays under the wall's existing hideWhenCut node.
@@ -21,7 +21,7 @@ export function dressNorthWindows(
     material.color.multiplyScalar(light);
     return material;
   };
-  const trim=paint(0xfffdf6,1.62), blush=paint(0xffc8da,1.63);
+  const trim=paint(0xfffdf6,1.62);
   const rose=paint(0xff669f,1.45), petal=paint(0xffbad7,1.62);
   const rear={...m,windowTrim:trim};
   const block=(x:number,y:number,d:number,w:number,h:number,t:number,mat:T.Material=trim)=>{
@@ -62,8 +62,9 @@ export function dressNorthWindows(
     block(cx,y-.228,.189,w,.151,.231);
     block(cx,y-.148,.201,w+.048,.034,.251,m.stoneCap);
     block(cx,y-.27,.309,w-.074,.015,.015,m.brassMatte);
-    for(let i=0;i<9;i++){
-      const x=cx+(i-4)*w*.108, cy=y-.125+.015*Math.cos(i*3.6);
+    const count=w>1.5?13:9;
+    for(let i=0;i<count;i++){
+      const x=cx+(i-(count-1)/2)*w/(count+.25), cy=y-.125+.015*Math.cos(i*3.6);
       sprig(x,cy-.048,.318,.121);
       bloom(x,cy,.343+.008*Math.sin(i),i%3===0?.082:.069,i);
       if(i%3===1){
@@ -75,21 +76,24 @@ export function dressNorthWindows(
   for(const w of WINDOWS.filter(item=>item.wall===wall)){
     const {center:x,width:span,height:h}=w;
     const y=w.sillY-base, spring=y+h-span/2;
+    const wide=wall==="n1w"||w.id==="w2f_n_studio";
     dressWindow(group,rear,{cx:x,cy:y+h/2,cz:z,w:span,h,facing:"n",type:"B",
-      mullionStyle:"cross",raisedCasing:true,casingSegments:wall==="gableN"?8:7,curtain:wall==="gableN"?false:"cream"});
+      mullionStyle:"cross",raisedCasing:true,casingSegments:wide?14:wall==="gableN"?8:7,curtain:wall==="gableN"?false:"cream"});
     block(x,y+h+.052,.149,.117,.078,.034);
     for(const side of [-1,1]){
       const edge=x+side*(span/2+.036);
       block(edge,spring,.148,.091,.047,.033);
-      // Keep a single isolated pair here, framing only the attic arch.
-      if(wall!=="gableN")continue;
-      const panel=.249;
-      const px=x+side*(span/2+.079+panel/2);
-      const top=spring+.052, low=y+.048;
-      block(px,(low+top)/2,.095,panel,top-low,.042,blush);
-      for(let j=0;j<7;j++){
-        const ordinate=low+(.072+j*.14)*(top-low);
-        ribbon(j===0||j===6?trim:m.shutterPink,px-panel*.4,ordinate,px+panel*.4,ordinate,.118,.016);
+      if(wide){
+        // Keep all lights on the same recessed sash plane. Tenons meet
+        // the spring rail and the curved inner frame, not the outer wall.
+        const r=span/2-.03, offset=r/2, dx=side*offset;
+        const top=spring+Math.sqrt(r*r-offset*offset);
+        const bar=(lo:number,hi:number)=>block(x+dx,(lo+hi)/2,-.010,.016,hi-lo,.020);
+        bar(y+.036,spring-.008);
+        bar(spring+.008,top);
+        const level=r*.47, end=Math.sqrt(r*r-level*level);
+        for(const [a,b] of [[0,offset],[offset,end]] as const)
+          block(x+side*(a+b)/2,spring+level,-.010,b-a-.016,.016,.020);
       }
     }
     if(wall==="n2")planter(x,y,span-.012);

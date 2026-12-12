@@ -341,12 +341,12 @@ export function buildMalibuNeighborhood():T.Group {
 
   function palm(x:number,z:number,h:number,azimuth:number,near:boolean){
     const P=(u:number):P=>[x+cos(azimuth)*h*.104*u**1.38,.015+h*u,z+sin(azimuth)*h*.104*u**1.38];
-    const bands=near?8:5;
+    const bands=near?8:3;
     for(let i=0;i<bands;i++){
       const t=i/bands,u=(i+1)/bands;
       // All segment ends are covered by their neighbors, the ground or the
       // crown. Use uncapped tubes in the batched trunks.
-      earth.tube(P(t),P(u),h*(.043-.024*t),h*(.043-.024*u),i%2?0xb98e63:0xcb9d69,near?7:5,true);
+      earth.tube(P(t),P(u),h*(.043-.024*t),h*(.043-.024*u),i%2?0xb98e63:0xcb9d69,near?7:4,true);
     }
     const crown=P(1);
     earth.ball(...crown,h*.079,h*.038,h*.069,0x83ab4d,0);
@@ -364,7 +364,11 @@ export function buildMalibuNeighborhood():T.Group {
         for(const s of [-1,1]){
           const C=strip(u,w(u),s),D=strip(t,w(t),s);
           const c=greens[(i+j+(s===1?1:0))%greens.length]!;
-          if(s===1)earth.quad(A,B,C,D,c);else earth.quad(B,A,D,C,c);
+          // At the two tips the strip collapses to a point. Emit only
+          // the live half of each quad (no change in frond silhouette).
+          if(j===0) s===1?earth.tri(A,B,C,c):earth.tri(B,A,C,c);
+          else if(j===size-1) s===1?earth.tri(A,B,D,c):earth.tri(B,A,D,c);
+          else if(s===1)earth.quad(A,B,C,D,c);else earth.quad(B,A,D,C,c);
           if(near&&j>0&&j<size-1){
             const E=strip(Math.min(1,u+.13),w((t+u)*.5)*1.45,s);
             E[1]-=.014*h;
@@ -433,7 +437,7 @@ export function buildMalibuNeighborhood():T.Group {
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
   const mainlandStart=earth.p.length;
-  addMalibuPeninsula(earth,night);
+  g.userData.coastalLaneTriangles=addMalibuPeninsula(earth,night,breath);
   const mainlandEnd=earth.p.length;
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);

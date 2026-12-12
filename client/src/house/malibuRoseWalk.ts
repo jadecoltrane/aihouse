@@ -50,7 +50,7 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLi
     skirt(c,a);skirt(b,d);
   }
 
-  // Cross-cut planks on a sixteen-sided drum. Omit only the entrance chord.
+  // Open opposite chords for the old approach and the continuation inland.
   for(let i=1;i<7;i++){
     const a=rim(-i),b=rim(i),c=rim(-i-1),d=rim(i+1);
     const n=i===1||i===6?1:2;
@@ -59,10 +59,12 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLi
       land.quad(blend(a,c,s),blend(b,d,s),blend(b,d,t),blend(a,c,t),oak[(i+j)%5]!);
     }
   }
-  land.tri(rim(-7),rim(7),rim(8),oak[2]!);
+
   for(let i=1;i<15;i++){
-    skirt(rim(i),rim(i+1));
-    land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
+    if(i!==7&&i!==8){
+      skirt(rim(i),rim(i+1));
+      land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
+    }
     if(i%2)land.tube(rim(i,Y,R-.052),rim(i,Y+.50,R-.052),.048,.041,milk,4,true);
   }
   land.tube(rim(15,Y,R-.052),rim(15,Y+.50,R-.052),.048,.041,milk,4,true);

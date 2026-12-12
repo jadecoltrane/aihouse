@@ -629,7 +629,7 @@ export function buildShell(m: Materials): GroupMap {
   }
 
   /* ---------- 1F 北墙：按 x=0.3 拆东/西两段（P1-R2）——
-     v16：西段 x -3.6~0.3 真开两扇厨房 1F 大拱窗（w1f_n_kitchen1/2，替代原两处实心浮雕假窗，上下对齐 2F 北西两窗）；
+     西段一扇大拱窗，与二楼工作室上下对齐；
      东段 x 0.3~3.6 开餐厅→茶室门 d_tea_dining；客厅大景只藏东段，西段满高保留 ---------- */
   {
     const g = makeGroup(G, "wall_1f_n_w", f1, H);
@@ -812,24 +812,21 @@ export function buildShell(m: Materials): GroupMap {
   /* ---------- 1F 茶室：北/西实心奶油墙＋大拱窗（改法一，2026-12-11） ----------
      改法一重做：北墙／西墙由玻璃＋护墙裙改成和主楼同款的实心奶油白墙，
      茶室从“外挂玻璃棚”变真正从主楼长出来的法式小偏厅。
-     北墙：居中拱顶双开玻璃门 d_tea_north（x=+1.80）＋左右各一扇秀气小拱窗
-     （w1f_tea_n_w / w1f_tea_n_e，0.80×1.41，窗台 y=1.00）；
+     北墙只保留居中拱顶双开玻璃门 d_tea_north（x=+1.80）及门灯。
      西墙：一扇大圆拱观景窗（w1f_tea_w，1.20×1.60，窗台 y=1.02），正对西北后院玫瑰花架。
      东墙（实心奶油墙）＋东墙拱形石膏线框／壁灯／吊灯不动；1F 家具（茶桌／茶垫／矮柜）不动。
      拆掉：玻璃北墙／西墙、护墙裙、腰线、8 个小圆拱框、纱帘、西北角柱。
-     北墙／西墙外花箱（courtyard.ts）保留原位，正对新拱窗。
+     北墙／西墙外花箱（courtyard.ts）保留原位。
      北墙／西墙归独立组 wall_1f_tea_nw：daily 藏（北面看进茶室）、open/f1 面向镜头压矮、
      f2/f3/living/studio 藏；东墙组 wall_1f_tea 仍按东面判定。 */
   {
     const g = makeGroup(G, "wall_1f_tea", f1, H);
     const gNW = makeGroup(G, "wall_1f_tea_nw", f1, H);
     const decor = makeCutDecor(g);
-    // 北墙：实心奶油墙，洞口＝拱顶北门（x 1.30~2.30，y 0~2.29 圆拱，与亮子同弧）＋两扇小拱窗（winHoles("teaN")）
+    // 整面北墙只有一个实洞，固定侧窗连同窗框、玻璃和纱帘一起撤下。
     nsWall(gNW, -0.075, 3.75, -5.15, H, m.wall,
-      [...winHoles("teaN", f1), { c0: 1.3, c1: 2.3, y0: 0, y1: DOOR_H + 0.44, roundTop: true }],
+      [{ c0: 1.3, c1: 2.3, y0: 0, y1: DOOR_H + 0.44, roundTop: true }],
       m.wallInner, 1);
-    // 北墙两扇小拱窗：童话圆拱窗（鲜奶油白框＋极透玻璃＋室内纱帘＋窗台板）
-    dressNorthWindows(makeCutDecor(gNW), m, "teaN", f1, -5.15);
     // 西墙：实心奶油墙，洞口＝大圆拱观景窗（winHolesEW("teaW")）
     ewWall(gNW, 0, -5.075, -2.975, H, m.wall, winHolesEW("teaW", f1), m.wallInner, 1);
     // 西墙大拱窗：童话圆拱窗（鲜奶油白框＋极透玻璃＋室内纱帘＋窗台板）
@@ -851,7 +848,7 @@ export function buildShell(m: Materials): GroupMap {
       teaEntry.add(box(0.02, 0.14, 0.024, m.gold, inner + side * 0.018, 0.94, -5.185, false));
     }
     // 北门拱形亮子（真洞口版）：玻璃进洞口中线，奶油白拱框拉出墙外皮 0.025，
-    // 亮子下横档填门顶（1.85）到亮子底（1.87）的缝；壁灯落门两侧（x=1.15/2.45，避开两窗窗套）
+    // 亮子下横档填门顶（1.85）到亮子底（1.87）的缝；壁灯落门两侧（x=1.15/2.45）
     dressDoorArchInOpening(makeCutDecor(gNW), m, { cx: 1.8, cy: DOOR_H + 0.23, cz: -5.15, w: 1.0, h: 0.42, facing: "n", frameMat: m.windowTrim, lampDx: 0.15 });
     // 东墙：实心奶油墙（v14：B 窗 w1f_tea_e 已删；v19 P1-2：南止于 -2.975 紧顶主楼北墙外皮，零重叠）
     ewWall(g, 3.6, -5.075, -2.975, H, m.wall, winHolesEW("teaE", f1), m.wallInner, -1);
@@ -898,7 +895,7 @@ export function buildShell(m: Materials): GroupMap {
     g.add(box(0.12, 1.1, 1.075, m.wallInner, -0.4, 0.55, -2.2875));
   }
 
-  /* ---------- 2F 北墙（后阳台门改 B 拱窗 w2f_n_tea，勘误 B6） ---------- */
+  /* ---------- 2F 北墙（工作室和书房各一扇） ---------- */
   {
     const g = makeGroup(G, "wall_2f_n", f2, H);
     // v19 P1-2：东西延至 ±3.675 齐平 3F 山墙外皮，消除东北/西北外转角竖向凹槽

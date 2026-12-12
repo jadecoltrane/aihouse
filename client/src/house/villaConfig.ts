@@ -73,21 +73,16 @@ export const WINDOWS: {
   // 1F 东墙：加宽采光，原轴线与窗台不变
   { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },
   { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },
-  // 1F 北墙西段（厨房）：两扇大拱窗，上下对齐 2F 北西两窗（x=-2.20 / -0.95）
-  { id: "w1f_n_kitchen1", wall: "n1w", center: -2.14, width: 0.96, type: "B", sillY: 1.33, height: 1.42 },
-  { id: "w1f_n_kitchen2", wall: "n1w", center: -0.885, width: 1.01, type: "B", sillY: 1.33, height: 1.42 },
-  // 1F 茶室北墙（改法一）：北门两侧各一扇秀气小拱窗（与北门 d_tea_north 对称）
-  { id: "w1f_tea_n_w", wall: "teaN", center: 0.54, width: 0.8, type: "B", sillY: 1.0, height: 1.41 },
-  { id: "w1f_tea_n_e", wall: "teaN", center: 3.06, width: 0.8, type: "B", sillY: 1.0, height: 1.41 },
+  // 与二楼工作室同轴；保留西侧吊柜位置，北侧茶室只开双扇门。
+  { id: "w1f_n_kitchen1", wall: "n1w", center: -1.67, width: 1.88, type: "B", sillY: 1.33, height: 1.42 },
   // 1F 茶室西墙（改法一）：大圆拱观景窗，正对西北后院玫瑰花架
   { id: "w1f_tea_w", wall: "teaW", center: -4.0, width: 1.2, type: "B", sillY: 1.02, height: 1.6 },
 
   // ---------- 2F（秀气小拱窗，头高统一 y=4.87，标准窗台 y=3.65） ----------
   // 2F 南墙：删除正中窗 w2f_s_center 改回实心外墙与甜品招牌，只保留左侧大厅拱窗 x=-0.70 与右侧卧室 A 拱顶法式阳台门
   { id: "w2f_s_hall", wall: "s2", center: -0.47, width: 0.8, type: "B", sillY: 3.65, height: 1.22 },
-  // 2F 北墙：工作室西/东两窗对齐 1F 厨房北窗（x=-2.20 / -0.95），书房窗 x=+2.50
-  { id: "w2f_n_tea", wall: "n2", center: -2.11, width: 1.1, type: "B", sillY: 3.65, height: 1.51 },
-  { id: "w2f_n_studio", wall: "n2", center: -0.68, width: 1.13, type: "B", sillY: 3.65, height: 1.51 },
+  // 北墙工作室大拱窗与厨房同轴；书房独立保留。
+  { id: "w2f_n_studio", wall: "n2", center: -1.67, width: 1.88, type: "B", sillY: 3.65, height: 1.51 },
   { id: "w2f_n_study", wall: "n2", center: 2.5, width: 1.26, type: "B", sillY: 3.69, height: 1.47 },
   // 2F 东墙：窗台略高于钢琴，拱顶低于楼板
   { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.20, type: "B", sillY: 3.80, height: 1.42 },

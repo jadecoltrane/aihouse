@@ -1,3 +1,5 @@
+import type { BreathingLights } from "./breathingLights";
+import { addCoastalLane } from "./malibuCoastalLane";
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
@@ -21,7 +23,7 @@ function landGrade(z:number) {
   return LAND[LAND.length-1]![3];
 }
 
-export function addMalibuPeninsula(earth:PaintBatch,_night:PaintBatch):void {
+export function addMalibuPeninsula(earth:PaintBatch,night:PaintBatch,breath:BreathingLights):readonly [number,number] {
   // Keep the upper shore narrow even where the mainland widens: a fixed
   // fraction of the land width used to make giant tan bands past the bay.
   const section=[0,.22,.69,1.33] as const;
@@ -53,10 +55,14 @@ export function addMalibuPeninsula(earth:PaintBatch,_night:PaintBatch):void {
     earth.quad(surface(i-1,j-1),surface(i-1,j),surface(i,j),surface(i,j-1),
       color(i-1,j-1),color(i-1,j),color(i,j),color(i,j-1));
   }
+  const dayStart=earth.p.length,nightStart=night.p.length;
+  addCoastalLane(earth,night,landGrade,breath);
+  const laneCounts=[(earth.p.length-dayStart)/9,(night.p.length-nightStart)/9] as const;
   // Sparse salt-tolerant scrub, grouped rather than lining both sides.
   for(const [x,z,s] of [[-1.6,-21.2,.43],[6.41,-24.2,.59],[6.83,-24.8,.45],[-2.3,-27.8,.61],
     [-2.91,-28.37,.49],[7.7,-31.5,.72],[7.32,-32.1,.50],[-5.1,-35.6,.70],[10.2,-35.0,.55]] as const){
     earth.geo(new T.OctahedronGeometry(1).scale(s,.36*s,.62*s).rotateY(x)
       .translate(x,landGrade(z)+.18*s,z),x<0?0x80b877:0x6fac6d);
   }
+  return laneCounts;
 }
