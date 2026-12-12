@@ -42,7 +42,7 @@ uniform vec2 villaWallTransform[${walls.length}];
           vDessertIcing = uv.x < -98.0 ? 0.44 + 0.56 * sin(3.14159265 * clamp(uv.y, 0.0, 1.0)) : 0.0;`);
         shader.fragmentShader="varying float vDessertIcing;\nuniform float dessertGlow;\n"+shader.fragmentShader;
         shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-          totalEmissiveRadiance += vec3(0.95, 0.15, 0.29) * (dessertGlow * vDessertIcing);`);
+          totalEmissiveRadiance += vec3(1.0, 0.56, 0.46) * (dessertGlow * vDessertIcing);`);
       }
     };
     material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}${localIcing?"-icing":""}`;

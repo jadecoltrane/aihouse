@@ -33,18 +33,18 @@ assert.equal(boxes.length,2);
 const {courtyard}=buildCourtyard(mats,true);
 courtyard.updateMatrixWorld(true);
 const border=courtyard.getObjectByName("facade_foundation_flowers");
-assert.equal(border.children.length,7);
+assert.deepEqual(border.children.map(o=>o.name),["facade_bed_17","facade_bed_39"],
+  "remove the four east beds and the southeast corner island, not the two front entrance beds");
 for(const island of border.children){
  const b=bounds(island);
  assert(Math.abs(b.min.y-.025)<.001,"soil actually rests on the lawn");
  assert(b.max.y<.62,"plantings do not rise to the ground-floor windows");
  const inFront=b.min.z>3.05&&b.max.z<3.67&&(b.max.x<-.25||b.min.x>1.40);
- const toRight=b.min.x>=3.75&&b.max.x<4.36&&b.min.z>-2.88&&b.max.z<2.83;
- assert(inFront||toRight,"approved walls only; no entrance or walkway encroachment");
+ assert(inFront,"approved walls only; no entrance or walkway encroachment");
 }
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const scene=buildVilla();
 const stats=scene.stats();
 assert(stats.drawCalls<=150&&stats.triangles<=300000);
 scene.dispose();
-console.log("Front and east facade OK: continuous belt, two below-sill boxes, seven grounded flower clusters, open approaches.",stats);
+console.log("Front and east facade OK: continuous belt, two below-sill boxes, two flanking entrance beds, open approaches.",stats);

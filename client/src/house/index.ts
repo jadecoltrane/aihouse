@@ -583,7 +583,7 @@ export function buildVilla(opts?: {
     // sky rather than leaving a luminous blue ocean at night.
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
     applyPhaseToMaterials(mats, phase);
-    dessertGlow.value=phase==="night"?.27:phase==="dusk"?.115:0;
+    dessertGlow.value=phase==="night"?.155:phase==="dusk"?.065:0;
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };

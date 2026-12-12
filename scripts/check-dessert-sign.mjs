@@ -16,10 +16,14 @@ const bound=o=>new THREE.Box3().setFromObject(o,true);
 const area=bound(sign);
 assert(area.min.y>3.64&&area.max.y<4.28&&area.min.x>.23&&area.max.x<.87&&area.max.x-area.min.x<.625);
 assert(area.min.z<2.975 && area.max.z<3.13,"pegs engage wall, relief remains shallow");
-const icing=sign.getObjectByName("dessert_strawberry_glaze"),cameo=sign.getObjectByName("dessert_cameo_icing");
-assert(icing&&cameo);
+const icing=sign.getObjectByName("dessert_strawberry_glaze");
+assert(icing && sign.getObjectByName("dessert_biscuit_body"));
+assert(sign.getObjectByName("dessert_sugar_heart"));
+assert.equal(new THREE.Raycaster(new THREE.Vector3(world.x,world.y,3.35),
+  new THREE.Vector3(0,0,-1)).intersectObject(sign,true).length,0,
+  "the doughnut hole is open, not a flat badge or dark face");
 const icingGeometry=icing.geometry, p=icingGeometry.getAttribute("position"), n=icingGeometry.getAttribute("normal");
-for(let i=0;i<p.count;i++)assert(Math.hypot(p.getX(i),p.getY(i))>.23);
+for(let i=0;i<p.count;i++)assert(Math.hypot(p.getX(i),p.getY(i))>.18);
 assert(n.getZ(Math.round(n.count/2))>0,"icing faces forward through orbit");
 let casters=0;sign.traverse(o=>{if(o.isLight||o.castShadow)casters++;});
 assert.equal(casters,0);
@@ -43,6 +47,19 @@ const wallHit=(x)=>new THREE.Raycaster(new THREE.Vector3(x,w.sillY+.40,3.38),
 assert(!wallHit(w.center),"new arch is a real hole, not a trim stuck over the wall");
 assert(wallHit(-1.055),"the old corner cut is now filled by masonry");
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
-const v=buildVilla();const stats=v.stats();v.dispose();
+const v=buildVilla();const stats=v.stats();
+let glaze;
+v.group.traverse(o=>{
+  const uv=o.geometry?.getAttribute("uv");
+  if(o.name==="wall_batch"&&uv&&Array.from({length:uv.count},(_,i)=>i).some(i=>uv.getX(i)<-98))glaze=o;
+});
+assert(glaze,"only the icing carries the wall-batch glow tag");
+const shader={uniforms:{},vertexShader:"#include <uv_vertex>",fragmentShader:"#include <emissivemap_fragment>"};
+glaze.material.onBeforeCompile(shader);
+assert.match(shader.fragmentShader,/vec3\(1\.0, 0\.56, 0\.46\)/);
+for(const [phase,value] of [["day",0],["dusk",.065],["night",.155]]){
+  v.setPhase(phase);assert.equal(shader.uniforms.dessertGlow.value,value);
+}
+v.dispose();
 assert(stats.drawCalls<=150&&stats.triangles<=300000);
-console.log("Bakery sign OK: original cupcake retained, layered glaze, centered lower badge, clear awning and no extra draws.",stats);
+console.log("Bakery sign OK: open centre, soft glaze, centered lower sign, clear awning and no extra draws.",stats);

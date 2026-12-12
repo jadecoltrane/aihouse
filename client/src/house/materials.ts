@@ -803,7 +803,7 @@ export function addTieBackCurtains(
   parent.add(local);
 }
 
-/** A glazed doughnut border around a small, original bakery cameo.
+/** An open-centred strawberry doughnut with baked edges and soft night glow.
  * Shallow relief, no extra textures, lights or shadow casters. */
 export function addDessertSignboard(
   parent: THREE.Group, mat: Materials,
@@ -820,26 +820,16 @@ export function addDessertSignboard(
     mesh.castShadow=false;mesh.receiveShadow=true;
     local.add(mesh);return mesh;
   };
-  // Brackets engage the wall at +.075 and extend into the backplate.
+  // Two recessed fixings behind the pastry ring; nothing fills its hole.
   for(const side of [-1,1]){
-    const peg=box(.078,.059,.032,mat.trim,side*.20,0,.089,false);
+    const peg=box(.061,.050,.056,mat.trim,side*.319,0,.101,false);
     peg.name="dessert_sign_mount";local.add(peg);
   }
 
-  const edge=new THREE.Shape();
-  const n=60;
-  for(let i=0;i<n;i++){
-    const a=i*Math.PI*2/n,r=.468+.009*Math.cos(a*15);
-    const x=Math.cos(a)*r,y=Math.sin(a)*r;
-    if(i===0)edge.moveTo(x,y);else edge.lineTo(x,y);
-  }
-  edge.closePath();
-  layer("dessert_porcelain_rim",new THREE.ExtrudeGeometry(edge,{
-    depth:.028,bevelEnabled:true,bevelThickness:.006,bevelSize:.008,bevelSegments:1,curveSegments:1,
-  }),mat.windowTrim,.102);
-
-  const ringR=.337, ringTube=.096, ringDepth=.050, centerZ=.151;
-  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,8,44),mat.wood,centerZ);
+  const ringR=.311, ringTube=.113, ringDepth=.050, centerZ=.151;
+  const biscuit=mat.awningPink.clone();
+  biscuit.color.setHex(0xe8ab73);
+  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,8,44),biscuit,centerZ);
   dough.scale.z=ringDepth/ringTube;
   // Vary both icing edges gently, with thicker icing toward the lower edge.
   const v:number[]=[],uv:number[]=[],ix:number[]=[];
@@ -847,8 +837,8 @@ export function addDessertSignboard(
   for(let i=0;i<=around;i++){
     const a=i*Math.PI*2/around;
     const low=(1-Math.sin(a))*.5;
-    const lo=.20-.19*low+.060*Math.sin(a*6+.30)+.031*Math.cos(a*9);
-    const hi=Math.PI-.21+.073*Math.sin(a*5+.68);
+    const lo=.72-.23*low+.24*Math.sin(a*4+.30)+.12*Math.cos(a*7);
+    const hi=Math.PI-.40+.095*Math.sin(a*5+.68);
     for(let j=0;j<=across;j++){
       const b=lo+(hi-lo)*(j/across);
       const r=ringR+(ringTube+.004)*Math.cos(b);
@@ -867,61 +857,33 @@ export function addDessertSignboard(
   icing.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
   icing.setIndex(ix);icing.computeVertexNormals();
   const strawberry = mat.awningPink.clone();
-  strawberry.color.setHex(0xd66e91);
+  strawberry.color.setHex(0xffa7b7);
   layer("dessert_strawberry_glaze",icing,strawberry);
 
-  // A few bold sugar strokes read as a mark rather than fine visual noise.
+  // Large, rounded sprinkles stay readable at the normal phone zoom.
   const sprinkles=[
-    [65,.90,.049,.24],[96,1.22,.043,-.32],[148,1.39,.037,.66],
-    [197,1.37,.032,-.54],[235,1.07,.046,.35],[284,.87,.038,-.43],[327,1.57,.031,.56],
+    [74,1.28,.061,-.23],[137,1.45,.052,.42],[203,1.58,.057,-.30],
+    [258,1.28,.050,-.37],[319,1.57,.051,.49],
   ] as const;
   for(const [i,[deg,b,length,roll]] of sprinkles.entries()){
     const a=deg*Math.PI/180,r=ringR+(ringTube+.004)*Math.cos(b);
-    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.0095;
-    const stick=layer("dessert_sugar_press",new THREE.BoxGeometry(length,.015,.008),
-      i===3?mat.mintLeaf:i===4?mat.shutterPink:i===6?mat.stoneCap:mat.windowTrim,z);
+    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.009;
+    const stick=layer("dessert_sugar_press",new THREE.CapsuleGeometry(.010,length-.020,2,5),
+      i===2?mat.mintLeaf:mat.windowTrim,z);
     stick.position.set(Math.cos(a)*r,Math.sin(a)*r,z);
-    stick.rotation.set(.10*Math.sin(a),.34*Math.cos(a),a+Math.PI/2+roll);
+    stick.scale.z=.63;
+    stick.rotation.z=a+roll;
   }
-
-  // One tiny heart-shaped piece of sugar, physically nested into the icing
-  // at the right shoulder; the original cupcake emblem stays in the middle.
   const sugarHeart=new THREE.Shape();
-  const heartPoints=[[-.027,.007],[-.022,.017],[-.011,.020],[0,.011],[.011,.020],
-    [.022,.017],[.027,.007],[.023,-.004],[0,-.025],[-.023,-.004]] as const;
-  sugarHeart.moveTo(...heartPoints[0]);
-  for(const [x,y] of heartPoints.slice(1))sugarHeart.lineTo(x,y);
-  sugarHeart.closePath();
+  sugarHeart.moveTo(0,-.036);
+  sugarHeart.bezierCurveTo(-.063,.006,-.034,.048,0,.019);
+  sugarHeart.bezierCurveTo(.034,.048,.063,.006,0,-.036);
   const candy=layer("dessert_sugar_heart",new THREE.ExtrudeGeometry(sugarHeart,{
-    depth:.008,bevelEnabled:false,curveSegments:1,
+    depth:.008,bevelEnabled:false,curveSegments:5,
   }),mat.windowTrim);
-  const a=.306,b=1.46,r=ringR+(ringTube+.004)*Math.cos(b);
+  const a=.42,b=1.49,r=ringR+(ringTube+.004)*Math.cos(b);
   candy.position.set(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.005);
-  candy.rotation.z=-.24;
-  // Keep the cupcake motif, now stamped into the quiet centre rather than
-  // competing with the ring. The pastry's hole is surrounded by relief.
-  const cup=new THREE.Shape();
-  cup.moveTo(-.063,-.125);cup.lineTo(.063,-.125);
-  cup.lineTo(.094,-.023);cup.lineTo(-.094,-.023);cup.closePath();
-  layer("dessert_cameo_cup",new THREE.ExtrudeGeometry(cup,{ depth:.027,bevelEnabled:false }),mat.wood,.132);
-  for(const x of [-.044,0,.044]){
-    const line=layer("dessert_cameo_fold",new THREE.BoxGeometry(.008,.078,.006),mat.stoneCap,.158);
-    line.position.set(x,-.070,.158);line.rotation.z=-x*.80;
-  }
-  const swirl=new THREE.Shape();
-  swirl.moveTo(-.104,-.024);swirl.quadraticCurveTo(-.124,.019,-.071,.038);
-  swirl.quadraticCurveTo(-.087,.070,-.027,.077);
-  swirl.quadraticCurveTo(-.050,.110,.006,.130);
-  swirl.quadraticCurveTo(.053,.124,.053,.090);
-  swirl.quadraticCurveTo(.099,.081,.082,.039);
-  swirl.quadraticCurveTo(.130,.016,.102,-.024);
-  swirl.quadraticCurveTo(.006,-.043,-.104,-.024);
-  swirl.closePath();
-  layer("dessert_cameo_icing",new THREE.ExtrudeGeometry(swirl,{
-    depth:.024,bevelEnabled:true,bevelSegments:1,bevelThickness:.005,bevelSize:.005,curveSegments:3,
-  }),mat.windowTrim,.149);
-  const cherry=layer("dessert_cameo_cherry",new THREE.SphereGeometry(.025,7,5),mat.shutterPink,.171);
-  cherry.scale.z=.47;cherry.position.set(.002,.142,.171);
+  candy.rotation.z=-.29;
   parent.add(local);
 }
 

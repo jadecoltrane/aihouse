@@ -301,7 +301,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       g.add(bulbs);
     }
 
-    // Front and east planting stops clear of the porch and window sightlines.
+    // The two remaining front beds flank the porch, clear of the walk.
     g.add(facadeFoundationFlowers(m));
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条

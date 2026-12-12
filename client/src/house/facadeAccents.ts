@@ -124,14 +124,10 @@ export function eastFacadeFlowerBox(m: Materials,id:string, centerZ:number, sill
 }
 
 const BEDS=[
+  // Two beds at the entrance; leave the southeast corner and east lawn clear.
   // x, z, half-width, half-depth, silhouette height, seed
   [-.77,3.28,.308,.199,.365,17],
   [1.93,3.282,.414,.221,.422,39],
-  [2.86,3.309,.451,.236,.495,74],
-  [4.013,-2.32,.247,.515,.435,92],
-  [4.021,-.78,.258,.521,.372,28],
-  [4.052, .82,.270,.509,.505,57],
-  [4.015,2.29,.244,.452,.392,84],
 ] as const;
 
 export function facadeFoundationFlowers(m: Materials){
