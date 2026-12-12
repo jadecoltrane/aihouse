@@ -4,6 +4,7 @@ import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {malibuShore} from "../client/src/house/malibu.ts";
 import {MALIBU_VILLAGE_PIER as M} from "../client/src/house/malibuVillagePier.ts";
+import {BOARDWALK} from "../client/src/house/malibuVillageHomes.ts";
 import {SHOP_PLAZA} from "../client/src/house/malibuVillageShops.ts";
 globalThis.requestAnimationFrame=()=>0;
 globalThis.cancelAnimationFrame=()=>{};
@@ -31,14 +32,23 @@ for(const [x,z] of [[-4.45,13.5],[-4.41,15.40],[.55,9.5],[8.4,10.7]]){
   const pathY=h(x,z);
   assert(pathY>.03&&pathY<.066,"original walking paths stay clear past shops");
 }
-for(const [x,z] of [[-6.15,-12.40],[4.35,-12.58]]){
-  assert(h(x,z)>1.95 && h(x,z)<2.52,"canvas pavilion has a peaked canopy");
-  assert(Math.hypot(x,z)<malibuShore(Math.atan2(z,x)),"pavilion is on land");
-  assert(h(x,z,[night])>1.25,"pendant glows inside the canopy");
-  const gap=new T.Raycaster(new T.Vector3(x,.94,z+1.45),new T.Vector3(0,0,-1),0,2.9);
-  assert(!gap.intersectObject(land,false).length,"open view through the pavilion instead of an opaque box");
+for(const [x,z] of [[-6.15,-12.40],[4.35,-12.58],[-1.82,-14.04]]){
+  assert(h(x,z)<.86,"no pavilion or opaque shed obscures the bay");
 }
-assert(h(-1.82,-14.04)>.08 && h(-1.82,-14.04)<.60,"low flower drifts replace the central shed");
+// Raycast from standing height so palm fronds high above do not count as obstructions.
+const walkHeight=(x,z)=>new T.Raycaster(new T.Vector3(x,2,z),new T.Vector3(0,-1,0))
+  .intersectObject(land,false)[0]?.point.y;
+for(let i=0;i<BOARDWALK.length;i++){
+  const [x,z]=BOARDWALK[i],a=BOARDWALK[Math.max(0,i-1)],b=BOARDWALK[Math.min(i+1,BOARDWALK.length-1)];
+  const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);
+  const at=(d)=>[x+dz*d/n,z-dx*d/n];
+  assert(near(walkHeight(...at(.468)),.562,.005),"low white rail post is seated");
+  assert(near(h(...at(.361),[night]),.142,.004),"deck has a small warm light on its sea edge");
+  if(i<BOARDWALK.length-1)for(const w of [-.27,0,.22]){
+    const [px,pz]=at(w);
+    assert(near(walkHeight(px+.35*(b[0]-x),pz+.35*(b[1]-z)),.078),"boardwalk has a clear continuous deck");
+  }
+}
 const pos=night.geometry.getAttribute("position");
 for(const [x,z] of [[-7.95,-12.41],[-4.54,-14.14],[6.37,-13.47]]){
   let bulbs=0;
@@ -48,10 +58,10 @@ for(const [x,z] of [[-7.95,-12.41],[-4.54,-14.14],[6.37,-13.47]]){
   assert(bulbs>=15*5,"each rear palm has an amber spiral");
   assert(h(x,z)>1,"palms reach above the shrubs");
 }
-assert(near(h(7.15,-8.95),.039,.012)&&near(h(10.87,-.30),.039,.012),"pavilion path joins the pool side");
+assert(near(h(7.15,-8.95),.039,.012)&&near(h(10.87,-.30),.039,.012),"coastal boardwalk joins the pool side");
 villa.setPhase("night");
 assert(night.visible && h(...p(1.05,-.77),[night])>.47,"light accents reach the pier at night");
 villa.setPhase("day");assert(!night.visible,"accent batch not rendered by day");
 assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150,"no extra draw batch and static cap respected");
-console.log("Village OK: pier/promenade/boat on water, lighthouse, shops, open pavilions and lit palms, clear old routes, phase toggle",villa.stats());
+console.log("Village OK: pier/promenade/boat on water, lighthouse, shops, open timber walk and lit palms, clear old routes, phase toggle",villa.stats());
 villa.dispose();

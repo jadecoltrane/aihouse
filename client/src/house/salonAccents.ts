@@ -19,6 +19,7 @@ export function buildSalonAccents() {
     opacity:.17,depthWrite:false,side:T.FrontSide});
   glass.userData.noShadow=true;materials.push(glass);
   const shadeMat=new T.MeshStandardMaterial({color:0xf7dcad,emissive:0xf3c788,emissiveIntensity:.20,roughness:.82});
+  shadeMat.name="salon_lace_glow";
   materials.push(shadeMat);
   function group(name:string,x:number,z:number,yaw=0){
     const g=new T.Group();g.name=name;g.position.set(x,0,z);g.rotation.y=yaw;return g;

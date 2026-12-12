@@ -141,8 +141,6 @@ export function facadeFoundationFlowers(m: Materials){
     const g=new T.Group();g.position.set(x,0,z);g.name="facade_bed_"+key;
     const soil=new T.Mesh(new T.CylinderGeometry(1,.96,.034,13),bark);
     soil.scale.set(w,1,d);soil.position.y=.042;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
-    const rim=new T.Mesh(new T.TorusGeometry(1,.072,4,16).rotateX(-Math.PI/2),m.stoneCap);
-    rim.scale.set(w*.969,.191,d*.959);rim.position.y=.062;rim.castShadow=false;rim.receiveShadow=true;g.add(rim);
     const b:Batches=new Map();
     let seed=key;
     const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};

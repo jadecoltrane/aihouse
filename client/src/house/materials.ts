@@ -260,6 +260,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
   const haloTex = haloTexture();
   const porchStripeTex = porchStripeTexture();
   const wallInnerTex = wallpaperTexture();
+  wallInnerTex.name="villa_indoor_wallpaper";
   const textures = [wallTexture(2,2,sunlitLook), roofTexture(sunlitLook), floorTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);

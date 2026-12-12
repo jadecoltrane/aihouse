@@ -33,9 +33,15 @@ export function villaRoomLight(phase: DayPhase, index: number) {
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;
+  if (phase === "night") {
+    // Broaden the existing pools, retaining less than the previous 6-cd cap.
+    const ground=index<2;
+    return {color,intensity:ground ? 5.87 : 5.09 * weight,
+      range:ground ? 2.97 : radius+.32,decay:ground ? 1.55 : 1.73};
+  }
   return {
     color,
-    intensity: (phase === "day" ? .38 : phase === "dusk" ? 1.57 : 4.96) * weight,
+    intensity: (phase === "day" ? .38 : 1.57) * weight,
     range: radius+(phase === "day" ? 0 : .20),
     decay: phase === "day" ? 1.75 : 1.85,
   };
@@ -92,7 +98,7 @@ export function createSunlitSky() {
  * post-processing or particles. Position uses the renderer's world azimuth. */
 export function createCoastalEveningSky() {
   const canvas = document.createElement("canvas");
-  const w=canvas.width=1280,h=canvas.height=640;
+  const w=canvas.width=1600,h=canvas.height=800;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
@@ -105,20 +111,20 @@ export function createCoastalEveningSky() {
   // A fixed moon sits over the mobile panorama's left water gap and the full
   // desktop panorama's central sky rather than turning into a camera-locked sticker.
   const moonX=(.5-52.5/360)*w,moonY=(.5+6.72/180)*h;
-  for(let i=0;i<440;i++){
+  for(let i=0;i<515;i++){
     // The second, equally sparse band follows the visible low sky around the
     // whole orbit: after projection/terrain cropping it still leaves pinpoints.
-    const horizonStar=i>=205;
-    const x=rand(i)*w,y=(horizonStar?.501+rand(i+600)*.059:.082+rand(i+600)*.448)*h;
+    const horizonStar=i>=290;
+    const x=rand(i)*w,y=(horizonStar?.498+rand(i+600)*.069:.072+rand(i+600)*.461)*h;
     if((x-moonX)**2+(y-moonY)**2<49)continue;
-    const bright=i%21===0, r=bright?.85:i%4===0?.68:horizonStar?.59:.50;
+    const bright=i%21===0, r=bright?.87:i%4===0?.70:horizonStar?.64:.55;
     const opacity=(bright?.88:i%4===0?.72:horizonStar?.68:.59)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,222,208,${opacity})`:`rgba(226,234,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
   }
   // Two intersecting arcs: warm lit edge, transparent sky on the unlit
   // side. No halo drawn into the surrounding pixels.
-  const radius=3.22,offset=1.85,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
+  const radius=3.85,offset=2.30,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
   ctx.save();ctx.translate(moonX,moonY);ctx.rotate(.34);
   ctx.beginPath();
   ctx.arc(0,0,radius,-outer,outer,false);

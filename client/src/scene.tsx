@@ -5,10 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { sharedGptFigure } from "../../server/src/figure-state";
 import { mountSharedGptFigure } from "./sharedGptFigure";
-import { TEAM_POLL_MS } from "./houseConfig";
+import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
+import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
@@ -135,14 +136,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     // 室内暖金微缩娃娃屋橱窗照明：6 盏无阴影柔光点光源覆盖 1F 厨房/客餐厅/茶室、2F 工作室/书房卧室、3F 阁楼，
     // 让每个房间像参考图一样散发温暖柔和的琥珀色灯光，清晰映照室内小人与法式家具。
-    const interiorLights = ([
-      [-2.0, 2.3, -1.2], // 1F 厨房/客厅西
-      [1.6, 2.3, 0.7], // 1F 客厅/餐厅东
-      [1.8, 2.3, -4.0], // 1F 茶室
-      [-1.9, 4.78, -1.1], // 2F 工作室/大厅
-      [2.2, 4.78, 0.2], // 2F 书房/卧室 A
-      [1.875, 6.85, -0.1], // 3F 阁楼卧室 B
-    ] as const).map(([x, y, z]) => {
+    const interiorLights = ROOM_POINTS.map(([[x,y,z]]) => {
       const pt = new THREE.PointLight(0xffdfb8, day.interiorLightIntensity, day.interiorLightRange, day.interiorLightDecay);
       pt.position.set(x, y, z);
       pt.castShadow = false;
@@ -162,16 +156,17 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     scene.add(house.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
     const indoorLife = bindIndoorLife(house.group);
+    const setBounce = bindRoomBounce(house.group);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
     const applyHorizon = (phase: DayPhase,view: FloorView) => {
       const look=phaseLook(phase), wide=view==="coast";
-      // Match the far fog to the horizon instead of drawing a dark cutoff.
-      horizonFog.color.set(wide && phase==="night" ? "#505977" : look.bg);
-      horizonFog.near=wide ? look.fogNear+19 : look.fogNear;
-      horizonFog.far=wide ? look.fogFar+35 : look.fogFar;
+      const fog=coastalHorizon(phase,look.fogNear,look.fogFar,wide,look.bg);
+      horizonFog.color.set(fog.color);
+      horizonFog.near=fog.near;
+      horizonFog.far=fog.far;
       camera.far=wide ? 142 : CAMERA_CONFIG.far;
       camera.updateProjectionMatrix();
     };
@@ -189,12 +184,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       fill.intensity = look.fillIntensity;
       for (const [index,point] of interiorLights.entries()) {
         const room = villaRoomLight(phase,index);
+        point.position.fromArray(ROOM_POINTS[index]![phase === "night" ? 1 : 0]);
         point.color.setHex(room.color);
         point.intensity = room.intensity;
         // Keep artificial fill local so it does not wash out neighboring floors.
         point.distance = room.range;
         point.decay = room.decay;
       }
+      setBounce(phase);
       house.setPhase(phase);
     };
     phaseRef.current = applyPhase;

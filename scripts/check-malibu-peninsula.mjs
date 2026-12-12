@@ -46,4 +46,4 @@ for(const p of [[-9,-21],[14,-26],[-10.4,-26],[13,-33]]){
 }
 assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150,"no new draw pass; original cap honored");
 villa.dispose();
-console.log("Malibu is a connected peninsula: continuous grade from the open pavilions to the mainland, both sides open to sea.");
+console.log("Malibu is a connected peninsula: continuous grade from the coastal walk to the mainland, both sides open to sea.");

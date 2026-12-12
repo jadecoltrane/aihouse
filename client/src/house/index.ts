@@ -5,6 +5,7 @@ import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } f
 import { buildShell, type GroupMap } from "./shell";
 import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
+import { installGardenLights } from "./gardenNightLights";
 import { buildCourtyard } from "./courtyard";
 import { buildExterior } from "./exterior";
 import { buildFurniture } from "./furniture";
@@ -566,7 +567,8 @@ export function buildVilla(opts?: {
   const dessertGlow={value:0};
   const syncWalls = batchWalls(root, groups, dessertGlow);
   const syncMounts = createMountSync(root, groups);
-  const syncVisibility = () => { syncWalls(); syncMounts(); };
+  const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups) : undefined;
+  const syncVisibility = () => { syncWalls(); syncMounts(); gardenLights?.sync(); };
   const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
   }, opts?.onShadowRefresh, opts?.manualViewAnimation);
@@ -580,6 +582,7 @@ export function buildVilla(opts?: {
   const setPhase = (phase: DayPhase) => {
     if(coastalNightAccents)coastalNightAccents.visible=phase!=="day";
     setRidgePhase?.(phase);
+    gardenLights?.setPhase(phase);
     // Baked foam and pool glints share one daylight batch; dim it with the
     // sky rather than leaving a luminous blue ocean at night.
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);

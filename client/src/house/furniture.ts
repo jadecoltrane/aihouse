@@ -762,6 +762,23 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     g.add(panHandle);
     g.add(cyl(0.085, 0.1, 0.12, fm.ceramicBlue, STOVE_X + 0.11, 0.71, -2.6, 12));
     const kitchenNorth = wallLinked(g, "wall_1f_n_w");
+    // Solid pier between the two arched kitchen windows. Bind these directly
+    // to the existing furniture batches so a lowered wall leaves no sconce.
+    const taskX=-1.565;
+    const taskLight=[
+      box(.086,.163,.037,m.gold,taskX,1.34,-2.811,false),
+      box(.023,.025,.192,m.gold,taskX,1.394,-2.713,false),
+      cyl(.024,.047,.065,m.gold,taskX,1.368,-2.626,8),
+      cyl(.043,.102,.086,m.lampWarm,taskX,1.302,-2.626,10),
+      cyl(.106,.106,.012,m.gold,taskX,1.261,-2.626,10),
+      box(.402,.022,.051,m.lampWarm,STOVE_X,1.334,-2.412,false),
+    ];
+    for(const [i,part] of taskLight.entries()){
+      part.name=i===5?"stove_hood_light":"kitchen_pier_light_"+i;
+      part.castShadow=false;part.receiveShadow=false;
+      part.userData.mountSupport="wall_1f_n_w";
+      g.add(part);
+    }
     kitchenNorth.add(box(0.56, 0.16, 0.42, fm.creamWood, STOVE_X, 1.46, -2.58, false));
     kitchenNorth.add(box(0.58, 0.036, 0.44, fm.oak, STOVE_X, 1.362, -2.58, false));
     kitchenNorth.add(box(0.66, 0.56, 0.3, fm.creamWood, STOVE_X, 1.82, -2.64, false));

@@ -1,5 +1,5 @@
 import { teaParasolFabric } from "./patioParasol";
-import { gardenRibbons } from "./formalGarden";
+import { gardenClusters } from "./formalGarden";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
 import * as THREE from "three";
@@ -273,15 +273,14 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  g.add(gardenRibbons(extraMaterials));
-  // Three taller specimens rise from the low borders, never as isolated
-  // dots on the grass. Existing gate vases and specimen trees stay intact.
+  g.add(gardenClusters(extraMaterials));
+  // Nest taller botanical specimens into the low mounds, not out on the lawn.
   const accents: [number,number,PlantForm,number,number][]=[
-    [-6.07,2.43,"hydrangea",.49,.408],[-3.64,6.82,"rose",.52,.385],[3.51,6.80,"fern",.38,.32],
+    [-5.80,5.66,"hydrangea",.55,.465],[-2.19,6.17,"rose",.46,.352],[4.70,6.70,"fern",.42,.34],
   ];
   for(const [i,[x,z,form,w,h]] of accents.entries()){
     const bloom=form==="hydrangea"?blossomCream:blossomPink;
-    g.add(plant(form,x,.082,z,w,h,19+i*41,{leaf:leafOlive,tip:leafMint,bloom,heart:blossomCream},.36));
+    g.add(plant(form,x,.026,z,w,h,19+i*41,{leaf:leafOlive,tip:leafMint,bloom,heart:blossomCream},.36));
   }
 
   return { groups: G, extraMaterials };

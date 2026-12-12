@@ -382,7 +382,7 @@ export function buildMalibuNeighborhood():T.Group {
     [-10.21,-10.89,2.51,.4],[-9.5,10.92,2.42,6.01],
     [7.8,19.62,2.70,5.2],[20.32,7.92,3.20,.9],[19.01,9.59,2.71,.6],
     [21.12,-2.14,3.04,3.1],[20.56,-4.6,2.42,2.8],
-    // Frame the open beach pavilions, without a trunk behind the main aisle.
+    // Frame the open beach boardwalk, without a trunk behind the main aisle.
     [-7.95,-12.41,3.32,3.19],[-4.54,-14.14,3.08,3.42],[6.37,-13.47,3.68,.21],
   ] as const;
   // Midline crowns formerly covered the low cutaway view from north and
@@ -417,7 +417,7 @@ export function buildMalibuNeighborhood():T.Group {
     night.geo(new T.OctahedronGeometry(1).scale(.038*scale,.024*scale,.039*scale).translate(x,y+h,z),WARM);
   };
   for(const [a,b,size] of [
-    [-.39,7.76,.87],[1.49,7.76,.87],[-.39,9.22,.87],[1.49,9.22,.87],
+    [-.39,9.22,.87],[1.49,9.22,.87],
     [3.67,11.58,.93],[6.28,11.58,.93],[8.61,11.58,.93],[9.88,8.47,.88],[11.31,8.47,.88],
     [7.18,7.43,.67],[14.49,7.42,.67],[-5.18,12.25,.69],[-3.62,13.45,.76],
     [-6.57,13.91,.76],[-6.58,15.2,.67],

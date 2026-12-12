@@ -120,14 +120,25 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.06,
   },
   night: {
-    bg: "#2a2742", fogNear: 26, fogFar: 67,
-    hemiSky: 0xc5bddb, hemiGround: 0x675465, hemiIntensity: 0.32,
-    sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xe3cade, fillIntensity: 0.12,
+    bg: "#344262", fogNear: 42, fogFar: 88,
+    // Lift the unlit edges with lavender-blue skylight, not global exposure.
+    // Golden fixtures still stand out and still cast the room's warm pools.
+    hemiSky: 0xc9c9e7, hemiGround: 0x80749a, hemiIntensity: 0.44,
+    sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xbcc5e9, fillIntensity: 0.16,
     glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
     interiorEmissive: 0.035, interiorLightIntensity: 6.0,
     interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.18,
   },
 };
+
+/** Clear water out to the opposite coast, with haze still reaching full
+ * opacity before the uncropped water mesh gives way to the sky. */
+export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
+  if(!wide) return {near,far,color:bg};
+  return phase==="night" ?
+    {near:near+15,far:far+20,color:"#4c5779"} :
+    {near:near+19,far:far+35,color:bg};
+}
 
 /** 相机参数（按新屋重算：屋脊 7.98）。
  *  默认日常背面剖面态 az=10.5°（北偏东）、elev=16°；各视角方位/
