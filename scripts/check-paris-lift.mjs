@@ -18,6 +18,9 @@ assert(Math.abs(b.min.y - FLOOR_Y.f1) < eps && b.max.y <= 7.15 + eps);
 assert.equal(shaft.userData.neverCut, true);
 assert.equal(mats.elevatorTrim.metalness, 0);
 assert(mats.elevatorTrim.roughness >= .8);
+assert.equal(mats.elevatorTrim.color.getHex(),0xf5ede5,"primary silhouette stays cream, not dark");
+assert(G.elevator_f3.getObjectByName("paris_lift_rounded_cornice"));
+
 for (const n of [1, 2, 3]) {
   const f = G["elevator_f" + n];
   const attic = n === 3;
@@ -30,6 +33,12 @@ for (const n of [1, 2, 3]) {
   assert.equal(opening.userData.openingHeight, attic ? 1.5 : 1.85);
   assert.equal(opening.rotation.y, attic ? Math.PI / 2 : 0);
   assert.equal(opening.getWorldPosition(new T.Vector3())[attic ? "x" : "z"], (attic ? el.x1 : el.z1) + .008);
+  assert(opening.getObjectByName("paris_lift_shallow_arch"),"upper frame has a visible segmental curve");
+  assert(opening.getObjectByName("paris_lift_floor_plaque"));
+  assert.equal(opening.children.filter(o=>o.name==="paris_lift_rose_inset").length,2);
+  f.traverse(o=>{
+    if (o.name==="paris_lift_painted_post" || o.name==="paris_lift_cream_center_stile") assert.equal(o.material,mats.elevatorTrim);
+  });
   let glazing = 0;
   f.traverse(o => {
     if (!o.isMesh) return;

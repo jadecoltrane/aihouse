@@ -37,3 +37,5 @@ python3 gen_stage1.py
 全屋家具（默认场景，不需要开启预览）：保留经确认的餐厅与工作桌椅，更新客厅、玄关、厨房、茶室、花房、书房、寝室、走廊、露台与庭院家具。白模与主要家具占位不变。分楼层注记列出座面和床面；核对脚本见 `scripts/check-full-collection.mjs`。
 
 室内材质分区：1F 客餐厅用烟熏橡木人字拼、厨房用米灰棋盘砖、花房用浅石板、茶室用暖灰石材，2F / 3F 换灰米色宽木板。分界沿既有墙线和门槛；楼板标高、开口和动线不动。鸟笼电梯改为哑铜浅拱门与奶油色下裙板，保留三层井道范围和门洞，不改原平面图。
+
+奶油粉室内校色：保留各房间地板纹样和分界，色调改为浅暖橡木、奶油石材与浅粉棋盘砖；白天和傍晚分别降低深影反差，不恢复长距离橙黄色室内补光。电梯继续使用原井道、楼板开口和各层门向，改为奶油色骨架、浅粉嵌板、清玻璃和少量浅香槟色细节。造型参考：[Drieux-Combaluzier 的 Avenue Bosquet](https://www.drieux-combaluzier.com/services/installation-ascenseur/)、[KONE 巴黎 16 区翻修](https://www.kone.fr/actualites-ressources/realisations/residence-paris-16.html)和[Atelier François Pouenat 制作的 Plaza Athénée 电梯门](https://www.atelierfrancoispouenat.com/en/ironwork/)。配色是本别墅自己的设计，不是对参考实例的复制。
