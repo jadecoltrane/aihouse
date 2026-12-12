@@ -7,13 +7,13 @@ import { buildSalonAccents } from "./salonAccents";
 import { addAtticCabinetDecor, addAtticDecor, addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
 import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
-import { terraceAccents, terraceTeaSetting } from "./nearHouse";
+import { terraceChair, terraceBistro, terraceAccents, terraceTeaSetting } from "./nearHouse";
 import { buildMalibuTerraceParty } from "./malibuTerraceParty";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
 import { sunroomPlanters } from "./sunroomPlanters";
-import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
+import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet } from "./collectionPieces";
 import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
@@ -1060,7 +1060,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addRoomPendant(slabPendants,m,"rose-bouquet",diningCenter.x,ceilingY,diningCenter.z,.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
-    if (suite) addSunroomTea(g,suite,tabletop);
+    if (suite) addSunroomTea(g,suite);
     else {
       addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true);
       addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
@@ -1272,7 +1272,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
 
     /* ---------- 2F 西南弧形露台（户外法式咖啡桌椅，避开 x=-1.2 双开玻璃门） ---------- */
-    if(suite) g.add(collectionTable(suite,"terrace",-2.25,1.65,.56,.56,.538,"metal")); else {
+    if(suite) g.add(terraceBistro(m)); else {
       const bTop = cyl(0.28, 0.28, 0.036, fm.creamWood, -2.25, 0.52, 1.65, 14);
       bTop.castShadow = false;
       g.add(bTop);
@@ -1284,11 +1284,9 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       g.add(bBase);
     }
     for (const slot of seatsOf("terrace_bistro_table")) {
-      if(suite) g.add(collectionOutdoorChair(suite,"terrace_"+slot.id,slot.x,slot.z,seatRotation(slot),slot.facingDeg===90?"chii":"gemini"));
+      if(suite) g.add(terraceChair(m,"collection_outdoor_terrace_"+slot.id,slot.x,slot.z,seatRotation(slot)));
       else addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot), fm.blush);
     }
-    addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, "iris");
-    addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, "fern");
     if (suite) {
       g.add(terraceAccents(m));
       if(m.sunlitLook) g.add(terraceTeaSetting(m),buildMalibuTerraceParty(m));

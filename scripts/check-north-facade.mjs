@@ -14,6 +14,9 @@ for(const w of rear){
   wall.updateMatrixWorld(true);
   const details=wall.getObjectByName("north_detail_"+w.wall);
   assert(details.parent.userData.hideWhenCut,"ornaments retract with cutaway");
+  const panels=details.children.filter(o=>o.isMesh&&o.position.z===-.095&&o.geometry.parameters?.depth===.042);
+  assert.equal(panels.length,w.wall==="gableN"?2:0,"only the isolated attic arch keeps shutters");
+  if(w.wall==="teaN")assert(new T.Box3().setFromObject(details,true).min.z>z-.40,"no more garden awnings");
   const ray=(x,y)=>new T.Raycaster(new T.Vector3(x,y,z-.6),new T.Vector3(0,0,1),0,.72).intersectObject(wall,true);
   const spring=w.sillY+w.height-w.width/2;
   for(const side of [-1,1]){

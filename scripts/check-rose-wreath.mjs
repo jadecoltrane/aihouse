@@ -8,27 +8,27 @@ import {WINDOWS} from "../client/src/house/villaConfig.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
 const m=createMaterials(2),south=buildShell(m).wall_2f_s;
 south.updateMatrixWorld(true);
-const sign=south.getObjectByName("rose_wreath");assert(sign);
+const sign=south.getObjectByName("porch_clock");assert(sign);
+assert(!south.getObjectByName("rose_wreath"));
 const world=sign.getWorldPosition(new THREE.Vector3());
 assert(Math.abs(world.x-.55)<1e-9 && Math.abs(world.y-3.96)<1e-9 && world.z===2.9);
-assert(sign.parent.userData.hideWhenCut,"keep the wreath hidden when the front wall cuts away");
+assert(sign.parent.userData.hideWhenCut,"keep the clock hidden when the front wall cuts away");
 const bound=o=>new THREE.Box3().setFromObject(o,true);
 const area=bound(sign);
 assert(area.min.y>3.64&&area.max.y<4.28&&area.min.x>.23&&area.max.x<.87&&area.max.x-area.min.x<.625);
-assert(area.min.z<2.975 && area.max.z<3.13,"pegs engage wall, relief remains shallow");
+assert(area.min.z<2.975 && area.max.z<3.13,"backing engages wall, relief remains shallow");
 assert(!south.getObjectByName("dessert_signboard"));
-for (const [name,n] of [["wreath_fixing",2],["wreath_rose_0",14],["wreath_rose_1",14],
-                         ["wreath_rose_2",14],["wreath_leaf",28],["wreath_bow",6],
-                         ["wreath_wire",1],["wreath_fairy_light",15]]) {
+for (const [name,n] of [["clock_case",1],["clock_moulding",1],["clock_bezel",1],
+                         ["clock_dial",1],["clock_hand",2],["clock_pivot",1]]) {
   assert.equal(sign.children.filter(o=>o.name===name).length,n,name);
 }
-assert(bound(sign.getObjectByName("wreath_knot")).max.y<world.y-.1);
+assert.equal(sign.children.filter(o=>o.name==="clock_index").length,21,"Roman numerals + hour markers");
 for (const o of sign.children) {
   const uv=o.geometry.getAttribute("uv");
-  if (uv) for (let i=0;i<uv.count;i++) assert.equal(uv.getX(i)<-98,o.name==="wreath_fairy_light");
+  if (uv) for (let i=0;i<uv.count;i++) assert.equal(uv.getX(i)<-98,o.name==="clock_dial");
 }
 assert.equal(new THREE.Raycaster(new THREE.Vector3(world.x,world.y,3.35),
-  new THREE.Vector3(0,0,-1)).intersectObject(sign,true).length,0,"wreath centre stays open");
+  new THREE.Vector3(0,0,-1)).intersectObject(sign,true)[0].object.name,"clock_pivot","pivot covers both hands");
 let casters=0;sign.traverse(o=>{if(o.isLight||o.castShadow)casters++;});
 assert.equal(casters,0);
 const {courtyard}=buildCourtyard(m,true);
@@ -43,7 +43,7 @@ const planter=south.getObjectByName("facade_hall_window_flower_box");
 assert(planter);
 const pb=bound(planter);
 assert(Math.abs((pb.min.x+pb.max.x)/2-w.center)<.015,"flower box follows the moved arch");
-assert(pb.max.x<area.min.x-.18,"wreath and window remain visually distinct");
+assert(pb.max.x<area.min.x-.18,"clock and window remain visually distinct");
 const masonry=[];
 south.traverse(obj=>{if(obj.isMesh&&obj.material===m.wall)masonry.push(obj);});
 const wallHit=(x)=>new THREE.Raycaster(new THREE.Vector3(x,w.sillY+.40,3.38),
@@ -52,22 +52,22 @@ assert(!wallHit(w.center),"new arch is a real hole, not a trim stuck over the wa
 assert(wallHit(-1.055),"the old corner cut is now filled by masonry");
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla({manualViewAnimation:true});const stats=v.stats();
-let beads;
+let dialBatch;
 v.group.traverse(o=>{
   const uv=o.geometry?.getAttribute("uv");
-  if(o.name==="wall_batch"&&uv&&Array.from({length:uv.count},(_,i)=>i).some(i=>uv.getX(i)<-98))beads=o;
+  if(o.name==="wall_batch"&&uv&&Array.from({length:uv.count},(_,i)=>i).some(i=>uv.getX(i)<-98))dialBatch=o;
 });
-assert(beads,"only the golden string carries the wall-batch glow tag");
+assert(dialBatch,"only the dial carries the wall-batch glow tag");
 const shader={uniforms:{},vertexShader:"#include <uv_vertex>",fragmentShader:"#include <emissivemap_fragment>"};
-beads.material.onBeforeCompile(shader);
-assert.match(shader.fragmentShader,/vec3\(1\.0, 0\.58, 0\.18\)/);
-for(const [phase,value] of [["day",0],["dusk",0.48],["night",1.6]]){
-  v.setPhase(phase);assert.equal(shader.uniforms.wreathGlow.value,value);
+dialBatch.material.onBeforeCompile(shader);
+assert.match(shader.fragmentShader,/vec3\(1\.0, 0\.75, 0\.44\)/);
+for(const [phase,value] of [["day",0],["dusk",0.19],["night",.68]]){
+  v.setPhase(phase);assert.equal(shader.uniforms.clockGlow.value,value);
 }
-const activeBulbVertices = () => {
-  const {index,drawRange,attributes} = beads.geometry;
+const activeDialVertices = () => {
+  const {index,drawRange,attributes} = dialBatch.geometry;
   let total=0;
-  if (beads.visible) for (let i=0; i<Math.min(drawRange.count,index.count); i++)
+  if (dialBatch.visible) for (let i=0; i<Math.min(drawRange.count,index.count); i++)
     if (attributes.uv.getX(index.getX(i)) < -98) total++;
   return total;
 };
@@ -75,8 +75,8 @@ for (const view of ["show","open","show"]) {
   v.setView(view);
   v.setAzimuth(180);
   v.advanceView(performance.now()+300);
-  assert.equal(activeBulbVertices(),view==="open" ? 0 : 15*20*3,"wall cut hides every bulb and restores all 15");
+  assert.equal(activeDialVertices(),view==="open" ? 0 : 40*3,"wall cut hides and restores the entire face");
 }
 v.dispose();
 assert(stats.drawCalls<=150&&stats.triangles<=300000);
-console.log("Rose wreath OK: open centre, layered flowers, woven fairy lights, clear awning and no extra draws.",stats);
+console.log("Clock OK: stepped housing, hands, luminous dial, clear awning and no extra draws.",stats);

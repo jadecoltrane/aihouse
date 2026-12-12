@@ -26,7 +26,9 @@ const has=(x,z,r,y0,y1)=>{
 };
 for(let i=0;i<5;i++){
   const a=Math.PI/2+i*Math.PI/8;
-  for(const y of [2.78,2.46,.88])assert(has(-1.2+2.505*Math.cos(a),.5+2.505*Math.sin(a),.06,y-.05,y+.05),"strings trace the white mullions");
+  const x=-1.2+2.416*Math.cos(a),z=.5+2.416*Math.sin(a);
+  assert(has(x,z,.064,2.74,2.85),"only the upper cream cornice carries the garland");
+  assert(!has(x,z,.064,.5,2.53),"no bulbs or glowing vines at mid/low level on the posts");
 }
 const lights=[[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[1.68,4.18],[-.61,7.86],[1.70,7.86]];
 for(const [x,z] of lights){

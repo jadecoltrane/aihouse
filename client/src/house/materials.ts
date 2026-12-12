@@ -172,6 +172,34 @@ export function wallpaperTexture(rx = 2, ry = 2) {
   }, rx, ry);
 }
 
+/** Encaustic rosettes on the upper face only; the glazed room below keeps its ceiling. */
+export function cafeTile(m:Materials){
+  const map=canvasTexture(256,(g,size)=>{
+    g.fillStyle="#d7bda2";
+    g.fillRect(0,0,size,size);
+    for(const x of [64,192]) for(const y of [64,192]){
+      g.save();g.translate(x,y);
+      g.fillStyle="#fff5dd";
+      g.fillRect(-62,-62,124,124);
+      g.strokeStyle="#edcca5";g.lineWidth=2;
+      g.strokeRect(-56,-56,112,112);
+      for(let petal=0;petal<4;petal++){
+        g.rotate(Math.PI/2);
+        g.fillStyle="#f3c8bb";g.beginPath();g.moveTo(0,4);
+        g.bezierCurveTo(-29,30,0,43,0,43);
+        g.bezierCurveTo(0,43,29,30,0,4);g.fill();
+        g.fillStyle="#caa269";g.beginPath();g.arc(46,46,5,0,Math.PI*2);g.fill();
+      }
+      g.beginPath();g.arc(0,0,7,0,Math.PI*2);g.fill();
+      g.restore();
+    }
+  });
+  map.name="balcony_cream_rosettes";
+  map.anisotropy=m.terraceFloor.map?.anisotropy ?? 1;
+  m.textures.push(map);
+  return new THREE.MeshStandardMaterial({map,roughness:.81});
+}
+
 /**
  * 露台大方砖：白模 terraceAlbedo 配色（#EAD9C6 砖面／#C4AF96 灰缝），
  * 2×2 方格、细灰缝、单砖轻微色差＋细 speckle（确定性画法，构建花色稳定）；
@@ -819,118 +847,63 @@ export function addTieBackCurtains(
   parent.add(local);
 }
 
-/** Shallow relief on the cut-away front wall. Only fairy-light beads have
- * reserved UVs; flowers, foliage and ribbon stay opaque in the wall batch. */
-export function addRoseWreath(
-  parent: THREE.Group, mat: Materials,
-  cx: number, cy: number, cz: number, scale = 1,
-) {
+/** Stepped porcelain clock case, raised brass edging and slender hands.
+ * The dial alone carries the night mask; its opaque relief retracts with the wall. */
+export function addPorchClock(parent: THREE.Group, cx: number, cy: number, cz: number) {
   const local = new THREE.Group();
-  local.name = "rose_wreath";
+  local.name = "porch_clock";
   local.position.set(cx, cy, cz);
-  local.scale.set(scale, scale, 1);
-  const paint = (color: number) => new THREE.MeshStandardMaterial({color, roughness: .78});
-  const ivy = paint(0x33745a), sage = paint(0x62ac74), gold = paint(0xffce72);
-  const ribbon = paint(0xff277b), shade = paint(0xb81457), satin = paint(0xff80ac);
-  const bouquets = [
-    [0xff92b5, 0xf9508d, 0xcd255e],
-    [0xfff8e5, 0xffdebe, 0xf3ac8a],
-    [0xffc7d4, 0xff92ad, 0xf35483],
-  ].map(colors => colors.map(paint));
-  const part = (name: string, geo: THREE.BufferGeometry, material: THREE.Material,
-                x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.name = name;
+  const paint = (color: number) => new THREE.MeshStandardMaterial({color, roughness: .58});
+  const ivory=paint(0xfff8e9), gold=paint(0xe1a348), bronze=paint(0x87542e), ink=paint(0x493035);
+  function part(name:string,geo:THREE.BufferGeometry,mat:THREE.Material,z:number,x=0,y=0) {
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.name="clock_"+name;
     mesh.position.set(x,y,z);
-    mesh.receiveShadow = true;
+    mesh.receiveShadow=true;
     local.add(mesh);
     return mesh;
-  };
-  for (const side of [-1,1]) {
-    const peg = box(.061,.050,.056,mat.trim,side*.319,0,.101,false);
-    peg.name = "wreath_fixing";
-    local.add(peg);
   }
-  const ring = part("wreath_vine", new THREE.TorusGeometry(.318,.033,5,40),ivy,0,0,.129);
-  ring.scale.z = .56;
-  const polar = THREE.MathUtils.degToRad;
-  // Three offset whorls per flower. Every petal curls up from a small
-  // central cup and turns back at the lip; no alpha cards or floral atlas.
-  for (let i=0; i<14; i++) {
-    const angle = polar(-65 + i*310/13);
-    const r = .318 + .015*Math.sin(i*2.1);
-    const radius = [.106,.083,.099,.089,.116][i%5]!;
-    const colors = bouquets[i%3]!;
-    part("wreath_rose_bud",new THREE.SphereGeometry(radius*.21,6,4),colors[1]!,
-      r*Math.cos(angle),r*Math.sin(angle),.194);
-    for (let layer=0; layer<3; layer++) {
-      const count = 5-layer, points: number[] = [], indices: number[] = [];
-      const size = radius * [1,.70,.395][layer]!;
-      for (let j=0; j<count; j++) {
-        const center = 2*Math.PI*j/count + layer*.76 + i*1.76;
-        const start = points.length/3;
-        for (let k=-2; k<=2; k++) {
-          const t = k/2, a = center+t*4.25/count;
-          const edge = size*(1-.26*t*t), z = .026+layer*.016+.008*t-.011*t*t;
-          for (const [d,h] of [[size*.09,layer*.008],[edge,z]] as const) {
-            points.push(d*Math.cos(a),d*Math.sin(a),h);
-          }
-          const p = start+2*(k+2);
-          if (k<2) indices.push(p,p+1,p+3,p,p+3,p+2);
-        }
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(points,3));
-      geo.setAttribute("uv",new THREE.Float32BufferAttribute(new Float32Array(points.length/3*2),2));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      part("wreath_rose_"+layer,geo,colors[layer]!,r*Math.cos(angle),r*Math.sin(angle),.151);
-    }
-    // Paired lanceolate leaves, with a raised midrib.
-    for (const side of [-1,1]) {
-      const a = angle+.134;
-      const leaf = new THREE.BufferGeometry();
-      leaf.setAttribute("position",new THREE.Float32BufferAttribute([
-        0,0,0, .075,-.04,.014, .156,0,.027, .075,.04,.014, .075,0,.033,
-      ],3));
-      leaf.setAttribute("uv",new THREE.Float32BufferAttribute(new Float32Array(10),2));
-      leaf.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);
-      leaf.computeVertexNormals();
-      const blade = part("wreath_leaf",leaf,i%2 ? ivy : sage,.318*Math.cos(a),.318*Math.sin(a),.14);
-      blade.rotation.z = a+(side<0 ? Math.PI : 0)+.42+.28*Math.sin(i);
+  // Open sleeves and annular shoulders: no hidden parallel discs under the face.
+  function step(name:string,r:number,inner:number,back:number,front:number,mat:THREE.Material) {
+    const shell=new THREE.CylinderGeometry(r,r,front-back,40,1,true).rotateX(Math.PI/2);
+    part(name,shell,mat,(front+back)/2);
+    part(name+"_lip",new THREE.RingGeometry(inner,r,40),mat,front);
+  }
+  step("back",.304,.294,.069,.106,bronze);
+  step("case",.294,.241,.106,.143,ivory);
+  part("moulding",new THREE.TorusGeometry(.278,.015,5,40),gold,.145);
+  part("bezel",new THREE.TorusGeometry(.246,.009,5,40),bronze,.147);
+  const face=new THREE.CircleGeometry(.241,40);
+  const uv=face.getAttribute("uv");
+  for(let i=0;i<uv.count;i++)uv.setX(i,-100);
+  part("dial",face,ivory,.143);
+  // The four Roman numerals and the hour batons are raised, not a decal.
+  function mark(a:number,x:number,y:number,w:number,h:number,slant=0){
+    const c=Math.cos(a),s=Math.sin(a);
+    part("index",new THREE.BoxGeometry(w,h,.026),ink,.156,x*c+y*s,y*c-x*s).rotation.z=slant-a;
+  }
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    if(i%3){mark(a,0,.211,.013,.033); continue;}
+    const word=["XII","III","VI","IX"][i/3]!;
+    const width=(letter:string)=>letter==="I"?.018:.036;
+    let cursor=-[...word].reduce((w,k)=>w+width(k),0)/2;
+    for(const k of word){
+      const x=cursor+width(k)/2;
+      if(k==="I")mark(a,x,.196,.009,.046);
+      else for(const side of [-1,1])mark(a,x+(k==="V"?side*.011:0),.196,.008,.050,-side*.43);
+      cursor+=width(k);
     }
   }
-  // A fine gilt string weaves between the clusters and dips behind the bow.
-  const beads = Array.from({length:15},(_,i)=>{
-    const a = polar(-65+(i-.5)*310/13), r = .318+.061*Math.cos(i*Math.PI);
-    return new THREE.Vector3(r*Math.cos(a),r*Math.sin(a),.172);
-  });
-  part("wreath_wire",new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beads,true),60,.004,3,true),gold,0,0,0);
-  for (const point of beads) {
-    const bulb = new THREE.IcosahedronGeometry(.019);
-    const uv = bulb.getAttribute("uv");
-    for (let i=0; i<uv.count; i++) uv.setX(i,-100);
-    part("wreath_fairy_light",bulb,gold,point.x,point.y,point.z+.012);
+  // A classic ten-past-ten silhouette with an independent pivot cap.
+  for(const [angle,length,w,z] of [[-55,.134,.027,.190],[60,.173,.020,.200]] as const){
+    const shape=new THREE.Shape();
+    shape.moveTo(0,-.034);shape.lineTo(-w*.32,0);shape.lineTo(-w*.62,length*.72);
+    shape.lineTo(0,length);shape.lineTo(w*.62,length*.72);shape.lineTo(w*.32,0);shape.closePath();
+    part("hand",new THREE.ExtrudeGeometry(shape,{depth:.007,bevelEnabled:false}),ink,z)
+      .rotation.z=-THREE.MathUtils.degToRad(angle);
   }
-  for (const side of [-1,1]) {
-    const loop = new THREE.Shape();
-    loop.moveTo(0,0);
-    loop.bezierCurveTo(side*.087,.066,side*.19,.119,side*.178,.015);
-    loop.bezierCurveTo(side*.17,-.069,side*.105,-.064,0,0);
-    const tail = new THREE.Shape();
-    tail.moveTo(0,0);
-    tail.quadraticCurveTo(side*.028,-.10,side*.126,-.165);
-    tail.lineTo(side*.121,-.112);
-    tail.lineTo(side*.186,-.113);
-    tail.quadraticCurveTo(side*.081,-.08,side*.033,0);
-    const fold = new THREE.Shape();
-    fold.moveTo(side*.035,0);
-    fold.bezierCurveTo(side*.151,-.069,side*.237,.023,side*.035,0);
-    for (const [shape,color,z,depth] of [[loop,ribbon,.191,.026],[tail,ribbon,.175,.014],[fold,shade,.218,.002]] as const) {
-      part("wreath_bow",new THREE.ExtrudeGeometry(shape,{depth,curveSegments:5,bevelEnabled:false}),color,0,-.313,z);
-    }
-  }
-  part("wreath_knot",new THREE.SphereGeometry(.045,9,6),satin,0,-.313,.202).scale.set(.94,1,.49);
+  part("pivot",new THREE.CylinderGeometry(.023,.023,.081,12).rotateX(Math.PI/2),gold,.1835);
   parent.add(local);
 }
 

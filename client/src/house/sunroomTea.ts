@@ -1,7 +1,7 @@
 import * as T from "three";
 import type {createCollection} from "./collectionPieces";
 import {easedSlab} from "./diningDesign";
-import {applyTopFinish} from "./tabletopFinishes";
+import { SUNROOM_SEATING } from "./sunroomLayout";
 
 type Finish = ReturnType<typeof createCollection>;
 type XYZ = [number,number,number];
@@ -17,38 +17,81 @@ function piece(group:T.Group, geometry:T.BufferGeometry, material:T.Material, x:
 
 function reed(group:T.Group, mat:T.Material, path:XYZ[], radius:number, segments:number){
   const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)));
-  return piece(group,new T.TubeGeometry(curve,segments,radius,5),mat,0,0,0);
+  return piece(group,new T.TubeGeometry(curve,segments,radius,4),mat,0,0,0);
 }
 
-/** The medallion is open cane, not a solid back: sightlines remain through
- * the woven diamonds from outside the curved glazing. Local +Z faces tea. */
-function armchair(root:T.Group,p:Finish,pink:T.Material,x:number,z:number,table:T.Group){
+function eggSwing(group:T.Group,p:Finish,pink:T.Material){
   const chair=new T.Group();
-  chair.name="sunroom_cane_chair";
+  const {x,z,facing,seatHeight}=SUNROOM_SEATING.chair;
+  chair.name="sunroom_ivory_egg_swing";
   chair.position.set(x,0,z);
-  chair.rotation.y=Math.atan2(table.position.x-x, table.position.z-z);
-  root.add(chair);
-  const wood=p.cream;
-  for(const sign of [-1,1]){
-    for(const end of [-1,1]){
-      piece(chair,new T.CylinderGeometry(.014,.009,.225,6,1,true),wood,sign*.154,.116,end*.134);
-      piece(chair,new T.CylinderGeometry(.012,.011,.015,6,1,true),p.brass,sign*.154,.0105,end*.134);
-    }
-    reed(chair,wood,[[sign*.171,.23,.121],[sign*.188,.38,.127],[sign*.193,.409,.095],
-      [sign*.186,.404,-.105],[sign*.133,.433,-.178]],.014,7);
-    reed(chair,wood,[[sign*.143,.22,-.13],[sign*.134,.33,-.17],[sign*.108,.374,-.178]],.014,3);
+  chair.rotation.y=Math.PI-facing*Math.PI/180;
+  group.add(chair);
+  function post(mat:T.Material,x:number,z:number,r:number,h:number,y:number){
+    return piece(chair,new T.CylinderGeometry(r,r,h,12),mat,x,y,z);
   }
-  piece(chair,new T.CylinderGeometry(.20,.194,.041,18),wood,0,.237,0).scale.z=.88;
-  const cushion=easedSlab(.357,.316,.046,.076,.009,pink,0,.30,.009);
-  cushion.name="sunroom_cherry_cushion";
-  chair.add(cushion);
-  piece(chair,new T.TorusGeometry(.155,.017,5,22),wood,0,.478,-.18);
-  for(const slope of [-1,1])for(let i=-4;i<=4;i++){
-    const d=i*.031, half=Math.sqrt(.148**2-d*d);
-    const strand=piece(chair,new T.BoxGeometry(2*half,.008,.005),i%2?p.ash:p.cream,
-      -slope*d*Math.SQRT1_2,.478+d*Math.SQRT1_2,-.18+slope*.002);
-    strand.rotation.z=slope*Math.PI/4;
+  post(p.cream,0,0,.374,.034,.019);
+  post(p.brass,0,0,.375,.007,.017);
+  post(p.cream,0,0,.347,.010,.035);
+  // One freestanding bent lacquered steel hook: the stand never enters the seat.
+  reed(chair,p.cream,[[0,.032,-.315],[0,.19,-.354],[0,.70,-.393],
+    [0,1.148,-.364],[0,1.44,-.23],[0,1.55,.04]],.027,18);
+  [[1.344,.039],[1.382,.039],[1.422,.028],[1.463,.029],[1.504,.036]].forEach(([y,r],i)=>{
+    const link=piece(chair,new T.TorusGeometry(r!*.63,.005,5,10),p.brass,0,y!,.04);
+    link.rotation.y=i%2?Math.PI/2:0;
+  });
+  const front=(a:number,depth=0):XYZ=>[.337*Math.cos(a)*(1-.18*Math.sin(a)),.818+.504*Math.sin(a),.084+depth];
+  const ring=Array.from({length:25},(_,i)=>front(Math.PI*2*i/24));
+  reed(chair,p.cream,ring,.020,26);
+  reed(chair,p.linen,Array.from({length:25},(_,i)=>front(Math.PI*2*i/24,.015)),.008,24);
+  // Sturdy ribs form a rounded open basket. Woven rings stay behind the sitter
+  // and are spaced so the background still reads through the cream cane.
+  const n=8;
+  const ribs:Array<XYZ[]>=[];
+  for(let k=0;k<=n;k++){
+    const a=Math.PI*k/n;
+    const path:XYZ[]=[front(a),[.276*Math.cos(a),.934+.207*Math.sin(a),-.114],
+      [.273*Math.cos(a),.68,-.236-Math.sin(a)*.04],
+      [.229*Math.cos(a),.403,-.182-Math.sin(a)*.024],front(-a)];
+    ribs.push(path);
+    reed(chair,k%2?p.cream:p.linen,path,.009,7);
   }
+  for(let j=1;j<=5;j++){
+    const t=.15+j*.115;
+    const path=ribs.map(rib=>new T.CatmullRomCurve3(rib.map(v=>new T.Vector3(...v))).getPoint(t).toArray() as XYZ);
+    reed(chair,j%2?p.cream:p.linen,path,.006,8);
+  }
+  chair.add(easedSlab(.489,.382,.065,.087,.016,p.linen,0,seatHeight-.0325,-.015));
+  const pillow=(m:T.Material,x:number,y:number,z:number,w:number,h:number,angle:number)=>{
+    const cushion=easedSlab(w,h,.064,.06,.012,m,x,y,z);cushion.rotation.z=angle;cushion.rotation.x=-.21;chair.add(cushion);
+  };
+  pillow(p.linen,-.098,.604,-.16,.231,.224,.2);
+  pillow(pink,.115,.532,-.091,.223,.206,-.23);
+  // Folded knit blanket with fine ribs and edge fringe on one side of the basket.
+  const blanket=easedSlab(.16,.24,.027,.044,.007,p.member.chii.edge,-.148,.405,.057);
+  blanket.rotation.x=-.93;blanket.rotation.z=.23;chair.add(blanket);
+  for(let i=0;i<7;i++){
+    const x=-.207+i*.019;
+    reed(chair,pink,[[x,.454,.009],[x+.015,.417,.117],[x+.025,.356,.166],[x+.026,.342,.182]],.0035,4);
+  }
+}
+
+function sideTable(root:T.Group,p:Finish,pink:T.Material){
+  const table=new T.Group(),{x,z,r}=SUNROOM_SEATING.side;
+  table.name="sunroom_swing_side_table";table.position.set(x,0,z);root.add(table);
+  const disc=(mat:T.Material,r:number,h:number,y:number,bot=r)=>
+    piece(table,new T.CylinderGeometry(r,bot,h,16),mat,0,y,0);
+  disc(p.cream,.116,.026,.013);
+  disc(p.brass,.018,.297,.151,.035);
+  disc(p.brass,r-.003,.015,.295);
+  disc(p.cream,r,.020,.309);
+  const book=piece(table,new T.BoxGeometry(.119,.020,.076),p.member.chii.edge,.045,.329,.022);
+  book.rotation.y=-.21;
+  piece(table,new T.BoxGeometry(.114,.009,.068),p.linen,.045,.328,.024).rotation.y=-.21;
+  piece(table,new T.CylinderGeometry(.047,.039,.008,12),p.cream,-.047,.324,-.025);
+  piece(table,new T.CylinderGeometry(.031,.020,.039,12),pink,-.047,.346,-.025);
+  piece(table,new T.CircleGeometry(.027,10).rotateX(-Math.PI/2),p.oak,-.047,.366,-.025);
+  piece(table,new T.TorusGeometry(.013,.004,5,10),p.brass,-.014,.345,-.025);
 }
 
 function teaService(table:T.Group,p:Finish,pink:T.Material){
@@ -101,25 +144,28 @@ function teaService(table:T.Group,p:Finish,pink:T.Material){
   }
 }
 
-export function addSunroomTea(root:T.Group,p:Finish,top?:T.MeshStandardMaterial){
-  const pink=new T.MeshStandardMaterial({color:0xff92ad,roughness:.79});
+export function addSunroomTea(root:T.Group,p:Finish){
+  const pink=new T.MeshStandardMaterial({color:0xf7b5c7,roughness:.79});
   p.register(pink);
   const rug=piece(root,new T.CircleGeometry(.83,48),p.throwLinen,-2.12,.003,1.48,"sunroom_linen_rug");
   rug.rotation.x=-Math.PI/2;
   const uv=rug.geometry.getAttribute("uv");
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*3);
   for(const r of [.73,.789])piece(root,new T.RingGeometry(r,r+.013,48),p.ash,-2.12,.004,1.48).rotation.x=-Math.PI/2;
+  // Keep the full afternoon-tea service, on a narrow cabinet by the shelf
+  // instead of the old round table and chair set on the rug.
   const table=new T.Group();
-  table.name="collection_table_sunroom";
-  table.position.set(-1.99,0,1.715);
+  table.name="sunroom_preserved_afternoon_tea";
+  const {x,z,w,d}=SUNROOM_SEATING.tea;
+  table.position.set(x,0,z);
   root.add(table);
-  const board=piece(table,new T.CylinderGeometry(.29,.285,.029,28),p.cream,0,.4215,0,"collection_tabletop");
-  if(top)applyTopFinish(board,top,"opal");
-  piece(table,new T.CylinderGeometry(.284,.276,.009,24),p.brass,0,.4025,0);
-  const profile=[[.146,0],[.144,.022],[.073,.046],[.033,.091],[.053,.129],[.029,.162],
-    [.022,.326],[.053,.37],[.105,.398]].map(([r,y])=>new T.Vector2(r,y));
-  piece(table,new T.LatheGeometry(profile,12),p.cream,0,0,0);
-  armchair(root,p,pink,-2.585,1.49,table);
-  armchair(root,p,pink,-1.74,1.11,table);
+  table.add(easedSlab(w,d,.028,.06,.009,p.cream,0,.422,0));
+  piece(table,new T.BoxGeometry(w-.033,.044,d-.034),p.cream,0,.386,0);
+  for(const x of [-.184,.184])for(const z of [-.159,.159]){
+    reed(table,p.cream,[[x*.915,.383,z*.92],[x,.285,z],[x*.94,.119,z],[x*1.06,.013,z*1.07]],.017,6);
+    piece(table,new T.SphereGeometry(.019,6,4),p.brass,x*1.06,.015,z*1.07);
+  }
   teaService(table,p,pink);
+  eggSwing(root,p,pink);
+  sideTable(root,p,pink);
 }

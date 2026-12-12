@@ -564,8 +564,8 @@ export function buildVilla(opts?: {
     }
   });
 
-  const wreathGlow={value:0};
-  const syncWalls = batchWalls(root, groups, wreathGlow);
+  const clockGlow={value:0};
+  const syncWalls = batchWalls(root, groups, clockGlow);
   const syncMounts = createMountSync(root, groups);
   const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups) : undefined;
   const syncVisibility = () => { syncWalls(); syncMounts(); gardenLights?.sync(); };
@@ -588,7 +588,7 @@ export function buildVilla(opts?: {
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
-    wreathGlow.value = phase === "night" ? 1.6 : phase === "dusk" ? .48 : 0;
+    clockGlow.value = phase === "night" ? .68 : phase === "dusk" ? .19 : 0;
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };

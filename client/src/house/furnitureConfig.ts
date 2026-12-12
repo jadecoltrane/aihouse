@@ -1,3 +1,4 @@
+import { SUNROOM_SEATING } from "./sunroomLayout";
 import { FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y } from "./villaConfig";
@@ -247,28 +248,11 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   {id:"salon_display_posy",name:"玻璃柜旁花瓶",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:SALON_ACCENTS.posy.footprint,slots:[]},
   {
-    id: "sunroom_armchair",
-    name: "花房西侧藤编椅",
-    room: "花房",
-    floor: 1,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: -2.83, x1: -2.38, z0: 1.26, z1: 1.73 },
-    slots: [
-      { id: "sunroom_chair_slot", x: -2.43, y: f1, z: 1.94, facingDeg: 111, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
-  },
-  {
-    id: "sunroom_north_armchair",
-    name: "花房北侧藤编椅",
-    room: "花房",
-    floor: 1,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: -1.98, x1: -1.51, z0: .86, z1: 1.32 },
-    slots: [
-      { id: "sunroom_north_slot", x: -1.32, y: f1, z: 1.36, facingDeg: 202, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
+    id:"sunroom_armchair", name:"花房奶油藤编吊篮", room:"花房", floor:1,
+    tags:["Life_Fun"], blocking:true, footprint:SUNROOM_SEATING.chair.footprint,
+    slots:[{id:"sunroom_chair_slot", x:SUNROOM_SEATING.chair.approach.x, y:f1,
+      z:SUNROOM_SEATING.chair.approach.z, facingDeg:SUNROOM_SEATING.chair.facing,
+      action:"Rest", seatHeight:SUNROOM_SEATING.chair.seatHeight}],
   },
   {
     id: "tea_low_table",
@@ -295,7 +279,8 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     slots: [],
   },
 
-  obstacle("sunroom_table", "花房圆茶几", "花房", 1, -2.28, -1.70, 1.425, 2.005),
+  obstacle("sunroom_table", "花房甜品台", "花房", 1, -1.80, -1.32, .635, 1.085),
+  obstacle("sunroom_swing_side_table", "花房吊篮小边几", "花房", 1, -1.779, -1.481, 1.681, 1.979),
 
   /* ===================== 2F ===================== */
   {

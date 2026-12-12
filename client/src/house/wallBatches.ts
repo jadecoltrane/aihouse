@@ -6,7 +6,7 @@ import type { GroupMap } from "./shell";
  * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset；
  * 遮挡索引仅在可见性确实变化时重排。透明墙仍由原 Group 正常控制。
  */
-export function batchWalls(root: THREE.Group, groups: GroupMap, wreathGlow?:{value:number}): () => void {
+export function batchWalls(root: THREE.Group, groups: GroupMap, clockGlow?:{value:number}): () => void {
   type Part = {
     mesh: THREE.Mesh;
     wall: THREE.Group;
@@ -20,7 +20,7 @@ export function batchWalls(root: THREE.Group, groups: GroupMap, wreathGlow?:{val
   const transforms = new Float32Array(walls.length * 2);
   for (let i = 0; i < walls.length; i++) transforms[i * 2] = 1;
   const uniform = { value: transforms };
-  const install = (material: THREE.Material, hasWreathLights = false) => {
+  const install = (material: THREE.Material, hasClockFace = false) => {
     material.onBeforeCompile = shader => {
       shader.uniforms.villaWallTransform = uniform;
       shader.vertexShader = `attribute float villaWallSlot;
@@ -35,17 +35,17 @@ uniform vec2 villaWallTransform[${walls.length}];
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           vec2 wallShift = villaWallTransform[int(villaWallSlot)];
           transformed.y = transformed.y * wallShift.x + wallShift.y;`);
-      if(hasWreathLights&&wreathGlow){
-        shader.uniforms.wreathGlow=wreathGlow;
-        shader.vertexShader="varying float vWreathBulb;\n"+shader.vertexShader;
+      if(hasClockFace&&clockGlow){
+        shader.uniforms.clockGlow=clockGlow;
+        shader.vertexShader="varying float vClockFace;\n"+shader.vertexShader;
         shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`#include <uv_vertex>
-          vWreathBulb = uv.x < -98.0 ? 1.0 : 0.0;`);
-        shader.fragmentShader="varying float vWreathBulb;\nuniform float wreathGlow;\n"+shader.fragmentShader;
+          vClockFace = uv.x < -98.0 ? 1.0 : 0.0;`);
+        shader.fragmentShader="varying float vClockFace;\nuniform float clockGlow;\n"+shader.fragmentShader;
         shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-          totalEmissiveRadiance += vec3(1.0, 0.58, 0.18) * (wreathGlow * vWreathBulb);`);
+          totalEmissiveRadiance += vec3(1.0, 0.75, 0.44) * (clockGlow * vClockFace);`);
       }
     };
-    material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}${hasWreathLights?"-wreath":""}`;
+    material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}${hasClockFace?"-clock":""}`;
     return material;
   };
   const buckets = new Map<string, Part[]>();
@@ -88,15 +88,15 @@ uniform vec2 villaWallTransform[${walls.length}];
     if (!geometry) continue;
     const baseMaterial = first.mesh.material as THREE.Material;
     // Only the one already batched, opaque wall material containing the
-    // fairy lights needs this tiny shader extension; all other wall programs stay.
+    // clock face needs this tiny shader extension; all other wall programs stay.
     const uv=geometry.getAttribute("uv");
-    let hasWreathLights=false;
-    if(wreathGlow&&uv&&baseMaterial instanceof THREE.MeshStandardMaterial){
+    let hasClockFace=false;
+    if(clockGlow&&uv&&baseMaterial instanceof THREE.MeshStandardMaterial){
       for(let i=0;i<uv.count;i++){
-        if(uv.getX(i)<-98){hasWreathLights=true;break;}
+        if(uv.getX(i)<-98){hasClockFace=true;break;}
       }
     }
-    const drawMaterial = install(baseMaterial.clone(),hasWreathLights);
+    const drawMaterial = install(baseMaterial.clone(),hasClockFace);
     const batch = new THREE.Mesh(geometry, drawMaterial);
     batch.name = "wall_batch";
     batch.castShadow = first.mesh.castShadow;

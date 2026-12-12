@@ -19,7 +19,7 @@ for(const w of targets){
     const reveal=casts(sign*.536,.23);
     assert(reveal.includes(m.glass)&&!reveal.includes(m.wall),"widened aperture is open");
     const outside=casts(sign*(w.width/2+.20),.35);
-    assert(outside.includes(m.shutterPink)&&outside.includes(m.wall),"shutter hangs beside opening");
+    assert(!outside.includes(m.shutterPink)&&outside.includes(m.wall),"shutter removed; pier retained");
     assert(casts(sign*.18,.23).every(mat=>mat===m.glass),"centre view clear");
     assert(casts(sign*.5,w.height-.07).includes(m.wall),"arch shoulders retained");
   }
@@ -29,4 +29,4 @@ for(const w of targets){
 const trellis=shell.wall_1f_tea.getObjectByName("east_tea_rose_trellis");
 const b=new T.Box3().setFromObject(trellis,true);
 assert(trellis.parent.userData.hideWhenCut && b.min.x>=3.674 && b.max.x<3.89 && b.min.z>-5.075 && b.max.z<-2.975);
-console.log("Four east openings: glass, matching arches and shutters; tea trellis on solid wall.");
+console.log("Four east openings: glass, matching arches without shutters; tea trellis on solid wall.");

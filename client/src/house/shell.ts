@@ -1,6 +1,5 @@
 import { roofLace } from "./roofLace";
-import { addSunroomClimbers } from "./sunroomCanopy";
-import { addSunroomSheers } from "./sunroomSheers";
+import { addSunroomFrame } from "./sunroomFrame";
 import { dressEast, teaRoseTrellis } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
 import { cornerPilaster, westStoneBelt } from "./facadeJoints";
@@ -10,7 +9,7 @@ import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  addRoseWreath, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
+  cafeTile, addPorchClock, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
   type Materials,
 } from "./materials";
 import { dressNorthWindows } from "./northFacade";
@@ -513,7 +512,11 @@ export function buildShell(m: Materials): GroupMap {
     // P1-3：室内片外缘内收 0.075 至墙内皮（±3.525/±2.825），电梯洞口四边各外扩 0.02（电梯井道零改动）；
     // 露台片另挤一片（m.terraceFloor）：与室内片同厚同高、共边不重叠，面层换浅奶油大方砖
     g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
-    g.add(arcCutSlabMesh(terraceSlabShape(), m.terraceFloor));
+    const terrace=arcCutSlabMesh(terraceSlabShape(),m.terraceFloor);
+    // The extruded slab is rotated -90° on X, so its local +Z is the walking surface.
+    const tiles=splitFaceByLocalNormal(terrace,0,0,1,cafeTile(m));
+    if(tiles){tiles.castShadow=true;g.add(tiles);}
+    g.add(terrace);
     // A single mitred cream moulding on the approved front and east faces.
     g.add(frontRightBelt(m));
     g.add(box(3.67, 0.065, 0.06, m.windowTrim, -1.835, 0.12, -3.0, false));
@@ -578,33 +581,35 @@ export function buildShell(m: Materials): GroupMap {
     for (const x of [1.57, 3.13]) g.add(box(0.05, 0.08, 0.05, m.windowTrim, x, 0.0, 2.9, false));
     // 2F 西南 1/4 圆弧露台法式护栏（v17：平滑加粗圆润顶扶手＋法式上装饰带＋圆柱细竖栏，保持镂空通透）
     const arcPos: [number, number, number][] = [];
-    const arcBeads: [number, number, number][] = [];
-    for (let i = 0; i <= 10; i++) {
-      const a = Math.PI / 2 + (i / 10) * (Math.PI / 2);
-      arcPos.push([-1.2 + 2.4 * Math.cos(a), 0.14, 0.5 + 2.4 * Math.sin(a)]);
-      if (i < 10) {
-        const am = Math.PI / 2 + ((i + 0.5) / 10) * (Math.PI / 2);
-        arcBeads.push([-1.2 + 2.4 * Math.cos(am), 0.79, 0.5 + 2.4 * Math.sin(am)]);
-      }
+    const gilt=new THREE.MeshStandardMaterial({color:0xeeb455,roughness:.48});
+    for(const [y,r,mat] of [[.85,.029,m.windowTrim],[.736,.014,gilt],[.15,.021,m.windowTrim]] as const){
+      const arc=new THREE.TorusGeometry(2.4,r,6,30,Math.PI/2);
+      arc.rotateZ(Math.PI/2).rotateX(Math.PI/2);
+      const rail=new THREE.Mesh(arc,mat);
+      rail.position.set(-1.2,y,.5);g.add(rail);
     }
-
-    g.add(roundBalusterMesh(arcPos.slice(1, -1), 0.71, m.windowTrim, 0.017));
+    for(let i=0;i<=10;i++){
+      const a=Math.PI/2+i*Math.PI/20;
+      arcPos.push([-1.2+2.4*Math.cos(a),.12,.5+2.4*Math.sin(a)]);
+      if(i===10)break;
+      // A gold oval in each bay; its tips touch both rails without obstructing the heart.
+      const mid=a+Math.PI/40;
+      const oval=new THREE.Mesh(new THREE.TorusGeometry(1,.045,4,12),gilt);
+      oval.rotation.y=Math.PI/2-mid;
+      oval.scale.set(.133,.288,.188);
+      oval.position.set(-1.2+2.4*Math.cos(mid),.443,.5+2.4*Math.sin(mid));
+      g.add(oval);
+    }
+    g.add(roundBalusterMesh(arcPos.slice(1,-1),.73,m.windowTrim,.017));
     // 两端圆润端柱＋小球柱头
     for (const [px, pz] of [[-1.2, 2.9], [-3.6, 0.5]] as const) {
-      const post = cyl(0.032, 0.032, 0.755, m.windowTrim, px, 0.5025, pz, 10);
+      const post = cyl(0.032, 0.032, 0.76, m.windowTrim, px, 0.50, pz, 10);
       post.castShadow = false;
       g.add(post);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), m.windowTrim);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), gilt);
       cap.position.set(px, 0.9, pz);
       cap.castShadow = false;
       g.add(cap);
-    }
-    {
-      const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 7, 5), m.windowTrim, arcBeads.length);
-      const m4 = new THREE.Matrix4();
-      arcBeads.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); beads.setMatrixAt(i, m4); });
-      beads.castShadow = false;
-      g.add(beads);
     }
     // 西端 0.08H 短直扶手接墙（止于 z=0.48，与角柱圆柱 (-3.6,0.5) 零共面）
     g.add(box(0.056, 0.06, 0.08, m.windowTrim, -3.6, 0.853, 0.44, false));
@@ -775,24 +780,8 @@ export function buildShell(m: Materials): GroupMap {
   /* ---------- 1F 花房（wall_1f_sunroom）：弧玻璃＋5 弧柱＋北界隔断 ---------- */
   {
     const g = makeGroup(G, "wall_1f_sunroom", f1, H);
-    const { cx, cz, rGlass } = LAYOUT.sunroom;
-    const rColumn = rGlass + 0.038; // posts overlap the glass edge rather than floating outside it
-    // 弧玻璃 R=2.38（圆心/高度不动）：与 2F 露台弧板侧面 R=2.40 错开
-    // 0.02，消半圆弧台子 z-fighting 闪烁
-    const glassArc = new THREE.Mesh(
-      new THREE.CylinderGeometry(rGlass - 0.02, rGlass - 0.02, H, 24, 1, true, Math.PI * 1.5, Math.PI / 2),
-      m.glass,
-    );
-    glassArc.position.set(cx, H / 2, cz);
-    glassArc.renderOrder = 10;
-    g.add(glassArc);
-    // 弧外沿 5 根白细圆柱 R=2.47、径 0.14H
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI / 2 + (i / 4) * (Math.PI / 2);
-      g.add(cyl(0.07, 0.07, H + 0.036, m.trim, cx + rColumn * Math.cos(a), H / 2, cz + rColumn * Math.sin(a), 10));
-    }
-    addSunroomSheers(g,m,H);
-    addSunroomClimbers(g,m);
+    const { cx, cz } = LAYOUT.sunroom;
+    addSunroomFrame(g,m,H);
     // 低植带环扇 R 2.62~2.90：落地（y=0 为底、高 0.25H），圆弧严格位于圆心 (-1.2,0.5) 西南象限
     const bedShape = new THREE.Shape();
     bedShape.moveTo(cx, -cz - 2.9);
@@ -940,9 +929,9 @@ export function buildShell(m: Materials): GroupMap {
     // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东南外转角竖向凹槽
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
-    // 门廊拱顶正上方实心墙面玫瑰花环（x=0.55，绝对 y=3.96）
+    // 门廊拱顶正上方实心墙面的象牙白立体挂钟（x=0.55，绝对 y=3.96）
     const dgS2 = makeCutDecor(g);
-    addRoseWreath(dgS2, m, 0.55, rel(3.96, f2), 2.9, 0.64);
+    addPorchClock(dgS2, 0.55, rel(3.96, f2), 2.9);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
     placeOnWall(doorGlass, 2.35, balconyDoorH / 2, 2.9, "s", -0.03);

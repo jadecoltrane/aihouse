@@ -81,12 +81,9 @@ export function dressNorthWindows(
     for(const side of [-1,1]){
       const edge=x+side*(span/2+.036);
       block(edge,spring,.148,.091,.047,.033);
-      // Narrow pairs share a pier: never squeeze a second shutter into
-      // that pier or across the lanterns framing the arched garden door.
-      const panel=wall==="teaN" ? .056 : wall==="gableN" ? .249
-        : wall==="n1w" ? (x<-1.5 && side<0 ? .246:x>-1.5 && side>0 ? .061:0)
-        : (x<-1.5 && side>0 || x>-1.5 && x<0 && side<0) ? 0:.227;
-      if(!panel)continue;
+      // Keep a single isolated pair here, framing only the attic arch.
+      if(wall!=="gableN")continue;
+      const panel=.249;
       const px=x+side*(span/2+.079+panel/2);
       const top=spring+.052, low=y+.048;
       block(px,(low+top)/2,.095,panel,top-low,.042,blush);
@@ -96,19 +93,6 @@ export function dressNorthWindows(
       }
     }
     if(wall==="n2")planter(x,y,span-.012);
-    if(wall==="teaN"){
-      // Two short striped caps with a folded scalloped valance.
-      const high=y+h+.338, low=high-.127;
-      for(let i=0;i<9;i++){
-        const a=x+(i-4.5)*.122,b=a+.122;
-        const mat=i%2===0?rose:trim;
-        const p:Pt=[a,high,.074], q:Pt=[b,high,.074], r:Pt=[b,low,.439], t:Pt=[a,low,.439];
-        tri(mat,p,q,r);tri(mat,p,r,t);
-        tri(mat,r,q,p);tri(mat,t,r,p); // visible from the garden path below
-        const u:Pt=[a,low-.055,.446],v:Pt=[b,low-.055,.446];
-        tri(mat,t,r,v);tri(mat,t,v,u);tri(mat,u,v,[(a+b)/2,low-.087,.449]);
-      }
-    }
     if(wall==="gableN"){
       // A shallow Juliet guard entirely below the sill.
       block(x,y-.267,.187,span+.254,.074,.23);

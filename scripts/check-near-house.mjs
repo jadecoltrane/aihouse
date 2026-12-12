@@ -4,6 +4,7 @@ import * as T from "three";
 import {porchAccents,verandaAccents,terraceAccents} from "../client/src/house/nearHouse.ts";
 import {buildCourtyard} from "../client/src/house/courtyard.ts";
 import {buildFurniture} from "../client/src/house/furniture.ts";
+import {buildShell} from "../client/src/house/shell.ts";
 import {buildVilla} from "../client/src/house/index.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
 import {seatsOf} from "../client/src/house/furnitureConfig.ts";
@@ -39,8 +40,21 @@ const outdoors=buildCourtyard(m,true).courtyard;
 assert(outdoors.getObjectByName(porch.name)&&outdoors.getObjectByName(veranda.name));
 const upstairs=buildFurniture(m,{fullCollection:true}).groups.furn_2f;
 assert(upstairs.getObjectByName(close.name));
+upstairs.updateMatrixWorld(true);
+assert.equal(close.children.filter(o=>o.material===m.lampWarm).length,10,"one warm pearl per bay");
+const slab=buildShell(m).slab_2f;
+slab.updateMatrixWorld(true);
+const down=new T.Raycaster(new T.Vector3(-2.25,4,1.65),new T.Vector3(0,-1,0));
+const hits=down.intersectObject(slab,true);
+assert.equal(hits.length,1,"single bistro floor surface");
+assert.equal(hits[0].object.material.map.name,"balcony_cream_rosettes");
+assert(near(hits[0].point.y,upstairs.position.y));
+assert.equal(new T.Raycaster(new T.Vector3(-2.25,2,1.65),new T.Vector3(0,1,0))
+ .intersectObject(slab,true)[0].object.material,m.terraceFloor,"unchanged glasshouse ceiling");
 for (const [i,s] of seatsOf("terrace_bistro_table").entries()){
  const node=upstairs.getObjectByName("collection_outdoor_terrace_"+s.id);
+ assert(near(box(node.getObjectByName("collection_outdoor_seat")).max.y,upstairs.position.y+s.seatHeight),"cushion height");
+ floor(box(node),upstairs.position.y);
  assert(node,`terrace slot ${i}`);assert(near(node.position.x,s.x)&&near(node.position.z,s.z));
 }
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};

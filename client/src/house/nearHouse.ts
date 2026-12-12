@@ -79,30 +79,46 @@ export function verandaAccents(m:Materials){
   return noShadow(g);
 }
 
+/** Gilt shoes and open heart backs. Keep the physical seat surface at the 34 cm slot. */
+export function terraceChair(m:Materials,name:string,x:number,z:number,angle:number){
+  const chair=floorGroup(name,x,0,z);
+  chair.rotation.y=angle;
+  const cream=m.windowTrim,gold=m.brassMatte;
+  for(const s of [-1,1]){
+    for(const t of [-1,1]){
+      chair.add(curve([[s*.139,.012,t*.130],[s*.093,.166,t*.089],[s*.115,.291,t*.101]],.012,cream,5));
+      chair.add(cyl(.014,.018,.025,gold,s*.139,.0125,t*.130,6));
+    }
+    chair.add(curve([[0,.343,-.152],[s*.111,.464,-.174],[s*.070,.542,-.183],[0,.479,-.177]],.009,gold,8));
+  }
+  chair.add(curve([[-.12,.29,-.106],[-.153,.428,-.171],[-.107,.574,-.198],
+    [0,.603,-.204],[.107,.574,-.198],[.153,.428,-.171],[.12,.29,-.106]],.014,cream,16));
+  chair.add(curve([[-.143,.36,-.147],[0,.337,-.152],[.143,.36,-.147]],.011,cream,5));
+  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xffacca,roughness:.83}),0,.322,0,18);
+  seat.name="collection_outdoor_seat";
+  chair.add(cyl(.171,.161,.023,cream,0,.2935,0,18),seat);
+  return noShadow(chair);
+}
+
+export function terraceBistro(m:Materials){
+  const table=floorGroup("collection_table_terrace",-2.25,0,1.65);
+  const top=cyl(.28,.275,.027,m.windowTrim,0,.5245,0,28);
+  top.name="collection_tabletop";
+  table.add(top,cyl(.276,.271,.01,m.brassMatte,0,.506,0,28));
+  table.add(cyl(.024,.035,.414,m.windowTrim,0,.297,0,10));
+  for(const s of [-1,1]) for(const t of [-1,1]){
+    table.add(curve([[s*.139,.013,t*.139],[s*.107,.074,t*.107],[s*.026,.104,t*.026],
+      [s*.014,.227,t*.014],[s*.058,.440,t*.058],[s*.119,.505,t*.119]],.013,m.windowTrim,10));
+    table.add(cyl(.015,.019,.025,m.brassMatte,s*.139,.0125,t*.139,6));
+  }
+  for(const y of [.127,.383])table.add(cyl(.042,.042,.021,m.brassMatte,0,y,0,10));
+  return noShadow(table);
+}
+
 /** Local to furn_2f (.0 = terrace tile level). Position north of the existing bistro set. */
 export function terraceAccents(m:Materials){
   const g=floorGroup("near_house_terrace",0,0,0);
-  const chair=floorGroup("near_house_wicker_chair",-2.755,0,.765);
-  chair.rotation.y=.12;
-  const rattan=m.wood, ribs=m.brassMatte;
-  const seat=easedSlab(.322,.298,.025,.065,.004,rattan,0,.298,0);
-  chair.add(seat,easedSlab(.271,.247,.028,.060,.004,m.pinkDoor,0,.326,.006));
-  for(const s of [-1,1]) for(const t of [-1,1]){
-    chair.add(curve([[s*.164,.012,t*.135],[s*.126,.135,t*.113],[s*.127,.274,t*.121]],.012,rattan,8));
-    chair.add(cyl(.015,.016,.019,rattan,s*.164,.0095,t*.135,8));
-  }
-  const crown:[number,number][]=[[-.15,.292],[-.163,.439],[-.122,.553],[0,.598],[.122,.553],[.163,.439],[.15,.292]];
-  chair.add(curve(crown.map(([x,y])=>[x,y,-.137-(y-.292)*.175]),.015,rattan,22));
-  for(const [i,half,y] of [[0,.130,.368],[1,.144,.406],[2,.148,.443],[3,.130,.477],
-    [4,.105,.516],[5,.070,.551]] as const){
-    const z=-.131-(y-.292)*.175;
-    chair.add(curve([[-half,y,z],[0,y+.010,z-.007],[half,y,z]],i%2?.005:.007,i%2?rattan:ribs,9));
-  }
-  for(const x of [-.102,-.051,0,.051,.102]){
-    const y=.569-Math.abs(x)*.37;
-    chair.add(curve([[x,.300,-.135],[x*.91,.449,-.161],[x,y,-.186]],.0055,rattan,10));
-  }
-
+  const chair=terraceChair(m,"near_house_wicker_chair",-2.755,.765,.12);
   const table=floorGroup("near_house_terrace_side_table",-2.105,0,.742);
   table.add(cyl(.092,.107,.031,m.stone,0,.0155,0,14));
   table.add(cyl(.021,.033,.280,m.stoneCap,0,.165,0,10));
@@ -117,6 +133,13 @@ export function terraceAccents(m:Materials){
   lamp.add(cyl(.031,.069,.074,m.windowTrim,0,.132,0,14));
   lamp.add(cyl(.047,.048,.008,m.lampWarm,0,.095,0,11));
   table.add(lamp);
+  // Paired with the slab's top band; share the cart's warm dusk/night batch.
+  for(let i=0;i<10;i++){
+    const a=Math.PI/2+(i+.5)*Math.PI/20;
+    const bead=new T.Mesh(new T.SphereGeometry(.039,7,4),m.lampWarm);
+    bead.position.set(-1.2+2.4*Math.cos(a),.666,.5+2.4*Math.sin(a));
+    g.add(bead);
+  }
   g.add(chair,table);
   return noShadow(g);
 }

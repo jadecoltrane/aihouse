@@ -46,7 +46,7 @@ export function sunroomPlanters(materials:T.Material[]){
     prev.forEach((p,i)=>tri(cap,[x,p[1],z],prev[(i+1)%n]!,p));
   }
 
-  function pot(x:number,y:number,z:number,r:number,h:number,basket:boolean,kind:"pink"|"white"|"rose"|"green"){
+  function pot(x:number,y:number,z:number,r:number,h:number,basket:boolean,kind:"pink"|"white"|"rose"|"green",far=false){
     lathe(x,y,z,r>.10?14:9,basket?[
       [0,r*.77,weave],[h*.34,r*.94,wicker,weave],[h*.6,r*.98,weave,wicker],
       [h*.84,r*.92,wicker,weave],[h*.88,r,weave],[h,r,wicker],[h,.84*r,weave],[h*.93,.83*r,weave],
@@ -55,7 +55,7 @@ export function sunroomPlanters(materials:T.Material[]){
       [h*.77,r*.94,cream,shell],[h*.82,r,gold],[h,r,cream],[h,.84*r,cream],[h*.93,.83*r,shell],
     ],soil);
     const root:Pt=[x,y+h*.926,z];
-    for(let j=0;j<12;j++){
+    for(let j=0;j<(far?7:12);j++){
       const a=j*2.40+x,b=j%3===0?1.24*r:r*(.84+.49*Math.sin(j*1.7)),height=r*(kind==="green"?2.55:1.19);
       const point=(s:number,rise:number,off=0):Pt=>[x+Math.cos(a)*s-Math.sin(a)*off,y+h+rise,z+Math.sin(a)*s+Math.cos(a)*off];
       const high=j%3===0?r*.32:height*(.6+.38*Math.cos(j*3.71));
@@ -66,12 +66,12 @@ export function sunroomPlanters(materials:T.Material[]){
     }
     if(kind==="green")return;
     const pink=kind==="pink",single=kind==="rose";
-    for(let j=0;j<(single?4:5);j++){
+    for(let j=0;j<(single||far?4:5);j++){
       const a=j*2.4+x,d=j?r*.79:0;
       const center:Pt=[x+d*Math.cos(a),y+h+r*(j?1.05+.18*Math.sin(j):1.5),z+d*Math.sin(a)];
       rod(leaf,root,center,r*.043);
       // Folded rose cups, or several small, offset florets per hydrangea head.
-      for(let f=0;f<(single?1:6);f++){
+      for(let f=0;f<(single?1:far?3:6);f++){
         const u=a+f*tau/5,offset=f?r*.30:0;
         const p:Pt=[center[0]+Math.cos(u)*offset,center[1]+(f?-.07:.16)*r,center[2]+Math.sin(u)*offset];
         const R=r*(single?.48:.29),n=single?10:5;
@@ -91,8 +91,11 @@ export function sunroomPlanters(materials:T.Material[]){
 
   // Keep eye level clear in front of the seats; highest leaves hug the west pane.
   pot(-3.213,0,.969,.15,.32,false,"pink");
-  pot(-3.048,0,1.353,.110,.195,true,"green");
-  pot(-1.945,0,2.492,.116,.166,true,"white");
+  pot(-3.048,0,1.353,.110,.195,false,"white",true);
+  pot(-1.945,0,2.492,.116,.166,false,"pink",true);
+  // Lower outer pair stays inside the existing curved planter band.
+  pot(-3.68,-.200,1.61,.102,.185,false,"white",true);
+  pot(-2.56,-.200,2.89,.110,.205,false,"pink",true);
   // A narrow pair of overlapping steps, with a clear opening underneath.
   for(const x of [-2.804,-2.153]){
     box(cream,x,.284,.618,.034,.568,.034);

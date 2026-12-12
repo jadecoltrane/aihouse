@@ -67,19 +67,12 @@ function roses(m:Materials,id:string,z:number,y:number){
 
 export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
   const a=relief(g,m);
-  const sakura=new T.MeshStandardMaterial({color:0xffcdd8,roughness:.83});
   for(const w of WINDOWS.filter(w=>w.wall===wall)){
     const y=w.sillY-floor,z=w.center,r=w.width/2, rise=w.height-r;
     // The recessed sash and cross have already been fitted by dressWindow.
     g.add(box(.07,.119,.117,m.windowTrim,3.735,y+w.height+.027,z,false));
     for(const s of [-1,1]){
       g.add(box(.02,.018,r-.038,m.windowTrim,3.590,y+rise*.51,z+s*(r-.022)/2,false));
-      const c=z+s*(r+.235), h=rise+.088;
-      g.add(box(.062,h,.31,m.shutterPink,3.706,y+.047+h/2,c,false));
-      for(let i=0;i<7;i++){
-        const low=y+.10+i*(h-.1)/7, high=low+(h-.1)/7-.016;
-        a.quad(sakura,[3.776,low,c-.12],[3.739,high,c-.12],[3.739,high,c+.12],[3.776,low,c+.12]);
-      }
       g.add(box(.074,.065,.10,m.windowTrim,3.732,y+rise,z+s*(r+.025),false));
     }
     if(wall==="e2")g.add(roses(m,w.id,z,y));
