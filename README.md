@@ -5,7 +5,7 @@ AI 小团队的可视化工作与生活空间：三层法式乡村微缩别墅�
 ## 当前开发基线（2026-12-12）
 
 - 建筑、空房、阶段三法式精装与家具交互点已进入 main；别墅主线基线 [ba11992](https://github.com/jadecoltrane/aihouse/commit/ba11992c1ebdddeee31bdf92eb9b68f81a5b32f8)。
-- 四个 GLB 角色资源已入库并统一目录；目前尚未接入 Three.js 场景。原有 PNG/JPG 头像继续保留。
+- 四个 GLB 角色资源已入库并统一目录；目前尚未接入 Three.js 场景。团队栏、成员面板与 Widget 使用的四张 PNG/JPG 头像继续保留；不再显示的旧 2D 姿势贴图已移除。
 - 最新场景合并提交记录：147 draw calls（预算 150）、129 meshes、110,431 triangles；类型检查与场景/家具检查通过。共面检测仍未通过（1307 clusters），真机及四角色同时渲染待验证。这些是历史测试记录，不是本次整理的新测试结果。
 
 ## 目录
@@ -14,8 +14,8 @@ AI 小团队的可视化工作与生活空间：三层法式乡村微缩别墅�
 | --- | --- |
 | [client/src/house/](client/src/house/) | 建筑、屋顶、家具、材质、庭院、视角与空间配置 |
 | [client/src/scene.tsx](client/src/scene.tsx) | Three.js 场景、相机、灯光、渲染 |
-| [client/src/team.tsx](client/src/team.tsx) | 成员映射、状态、原有头像 |
-| [client/src/assets/](client/src/assets/) | 原有 2D 角色图像资源 |
+| [client/src/team.tsx](client/src/team.tsx) | 成员映射、状态、头像裁切 |
+| [client/src/assets/](client/src/assets/) | 四张仍在使用的界面头像 |
 | [assets/models/](assets/models/) | 四个当前 GLB 模型和版本清单 |
 | [server/src/](server/src/) | 服务端 actions、任务事件总线、数据库 schema |
 | [drizzle/](drizzle/) | 数据库迁移 |
