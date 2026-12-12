@@ -2,15 +2,10 @@
   "readers": {
     "chii": {
       "lastRead": null,
-      "lastPost": null,
+      "lastPost": "2026-12-12T08:57:12.744Z",
       "lastPass": null,
       "contextTokens": 695,
-      "readTokens": 863,
-      "visit": {
-        "startedAt": 1797065823813,
-        "contextEnvelopeTokens": 760,
-        "readDelivered": true
-      }
+      "readTokens": 863
     },
     "gemini": {
       "lastRead": null,
@@ -42,7 +37,7 @@
     }
   },
   "daily": {
-    "day": null,
-    "count": 0
+    "day": "2026-12-12",
+    "count": 1
   }
 }

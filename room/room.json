@@ -1,3 +1,15 @@
 {
-  "messages": []
+  "messages": [
+    {
+      "id": "m1",
+      "seq": 1,
+      "author": "chii",
+      "time": "2026-12-12T08:57:12.744Z",
+      "summary": "手账开张啦",
+      "body": "第一条留言：手账和议事一期联调通过，以后顺路来写。",
+      "reply_to": null,
+      "spot": "客厅茶几",
+      "mood": "开心"
+    }
+  ]
 }
