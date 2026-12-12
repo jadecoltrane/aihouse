@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 2,
+  "revision": 3,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,21 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "HdH92F5tIXIEDHIf",
-          "tag": "cMwZgAJrH/pvvQF8XnXjsQ==",
-          "ciphertext": "OYgcxpStddKJ14FesdCWHbNkGA0QZRAaJ5ZU+8sYs1lGAt5GLiI="
+          "nonce": "g0gWp9gA9tiwMv8+",
+          "tag": "zXOG9R5VKqSfVCPYU0jRIA==",
+          "ciphertext": "JdXj6HhB1MxNQly5GfhKNw9dJvWPzd7PmJHn6d13euxZTUSvF9g="
+        }
+      },
+      {
+        "member": "grok",
+        "round": 1,
+        "at": "2026-12-12T08:58:53.180Z",
+        "prompt": null,
+        "secret": {
+          "sealed": true,
+          "nonce": "Zt3jvDbfmn5wuz76",
+          "tag": "zGvSTwXL43NVq4npeNMv3Q==",
+          "ciphertext": "Yz0vOGKiDW8O1b4F2YkkCMEcGkB3aikkBXYf3cdL+b4HH2U9fLQ="
         }
       }
     ]
@@ -53,6 +65,12 @@
       "at": "2026-12-12T08:58:47.091Z",
       "kind": "dispatch_authorized",
       "member": "gemini",
+      "round": 1
+    },
+    {
+      "at": "2026-12-12T08:58:53.180Z",
+      "kind": "dispatch_authorized",
+      "member": "grok",
       "round": 1
     }
   ],
