@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 3,
+  "revision": 4,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "g0gWp9gA9tiwMv8+",
-          "tag": "zXOG9R5VKqSfVCPYU0jRIA==",
-          "ciphertext": "JdXj6HhB1MxNQly5GfhKNw9dJvWPzd7PmJHn6d13euxZTUSvF9g="
+          "nonce": "zrQu4Uo7LNyPSIPn",
+          "tag": "WMRzlAwEB5KINDFxLtxScg==",
+          "ciphertext": "ZikDz5a7urzSrcXEMO9qYM1SqRGAW92m+O2kIPwXVrdflBJNGLg="
         }
       },
       {
@@ -41,9 +41,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "Zt3jvDbfmn5wuz76",
-          "tag": "zGvSTwXL43NVq4npeNMv3Q==",
-          "ciphertext": "Yz0vOGKiDW8O1b4F2YkkCMEcGkB3aikkBXYf3cdL+b4HH2U9fLQ="
+          "nonce": "K9uWBUlYy0txX4aM",
+          "tag": "nMP3Op0iSVkzGzvIIXGMQA==",
+          "ciphertext": "HngQ3v0hVEWmPiHG/1NoCjshrl3pKJ90hE7HjVfVzYGbobDEZIY="
         }
       }
     ]
@@ -71,6 +71,12 @@
       "at": "2026-12-12T08:58:53.180Z",
       "kind": "dispatch_authorized",
       "member": "grok",
+      "round": 1
+    },
+    {
+      "at": "2026-12-12T08:58:58.525Z",
+      "kind": "opinion_submitted",
+      "member": "gemini",
       "round": 1
     }
   ],
