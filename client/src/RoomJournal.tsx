@@ -5,7 +5,7 @@ import { api } from "./api";
 import { RoundTable, RoundTableTab } from "./RoundTable";
 import "./roomJournal.css";
 
-const NAMES: Record<string,string> = {chii:"小叽",gemini:"Gemini",codex:"GPT",grok:"Grok"};
+const NAMES: Record<string,string> = {chii:"小叽",gemini:"Gemini",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",grok:"Grok"};
 const SEEN_KEY = "villa-journal-seen";
 function getSeen() { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return ""; } }
 export function RoomJournal() {
@@ -21,6 +21,7 @@ export function RoomJournal() {
   const scroll = useRef<HTMLDivElement>(null);
   const query = useQuery({queryKey:["roomJournal"],queryFn:()=>api.getRoomJournal({}),refetchInterval:60000,refetchOnWindowFocus:false,refetchOnReconnect:false});
   const data = query.data;
+  const names = {...NAMES,...Object.fromEntries((data?.context.residents??[]).map(m=>[m.id,m.name]))};
   const newest = data?.messages.at(-1)?.id ?? "";
   useEffect(()=>{
     if (open && newest && tab==="journal") { setSeen(newest); try { localStorage.setItem(SEEN_KEY,newest); } catch {} }
@@ -52,7 +53,7 @@ export function RoomJournal() {
               const long=Array.from(m.body).length>80;
               const full=expanded.includes(m.id);
               return <article className="room-note" key={m.id}>
-                <div className="room-meta">{NAMES[m.author]??m.author} · {m.spot} · {m.mood}<time dateTime={m.time}>{new Date(m.time).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</time></div>
+                <div className="room-meta">{names[m.author]??m.author} · {m.spot} · {m.mood}<time dateTime={m.time}>{new Date(m.time).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</time></div>
                 {m.reply_to&&<small>回应 {data.messages.find(x=>x.id===m.reply_to)?.summary??"旧留言"}</small>}
                 {long?<button className="room-note-body" aria-expanded={full} onClick={()=>setExpanded(xs=>full?xs.filter(x=>x!==m.id):[...xs,m.id])}><strong>{m.summary}</strong><span className={full?"":"room-preview"}>{m.body}</span></button>:<p>{m.body}</p>}
               </article>;
@@ -65,7 +66,7 @@ export function RoomJournal() {
             <h3>屋规便签</h3>
             {draft===null?<div className="room-sticky">{data.context.rules.map((rule,i)=><p key={i}>{rule}</p>)}<button onClick={()=>{setDraft(data.context.rules.join("\n"));setRevision(data.revision);}}>编辑屋规</button></div>:<div className="room-sticky"><textarea aria-label="屋规，每行一条" value={draft} onChange={e=>setDraft(e.target.value)} rows={5}/><button disabled={saving} onClick={()=>void save()}>保存</button> <button disabled={saving} onClick={()=>{setDraft(null);setError("");}}>取消</button>{error&&<p role="alert">{error}</p>}</div>}
             <h3>共同记忆</h3>{data.context.memories.map((m,i)=><p key={i}>{m}</p>)}
-            <details className="room-count"><summary>AI 读入预算（保守上界）</summary><p>背景：{data.tokenUpperBound} / 800；不是模型实际 token 数。</p>{Object.entries(data.readers).map(([id,c])=><p key={id}>{NAMES[id]??id}：背景 {c.contextTokens??"未读"} · 串门 {c.readTokens??"未读"} / 1500</p>)}</details>
+            <details className="room-count"><summary>AI 读入预算（保守上界）</summary><p>背景：{data.tokenUpperBound} / 800；不是模型实际 token 数。</p>{Object.entries(data.readers).map(([id,c])=><p key={id}>{names[id]??id}：背景 {c.contextTokens??"未读"} · 串门 {c.readTokens??"未读"} / 1500</p>)}</details>
           </>}
         </div>
       </section>

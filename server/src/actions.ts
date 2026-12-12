@@ -7,6 +7,7 @@ import {
 } from "./eventBus";
 import * as schema from "./schema";
 import { createRoomService } from "./room.mjs";
+import { sharedGptFigure } from "./figure-state";
 import { indexShape,createShape,detailShape,agentShape,listForJade,createForJade,readForJade,chooseForJade,stopForJade,agentCall } from "./projects-space";
 const journal = createRoomService();
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
@@ -22,7 +23,8 @@ const TEAM = [
   { id: "chii", name: "叽", role: "总执行官 · 中间站长", animal: "chick" as const, sort: 0 },
   { id: "gemini", name: "Gemini", role: "复杂分析 · 对外输出", animal: "gemini" as const, sort: 1 },
   { id: "grok", name: "Grok", role: "抓取 · 整理记忆", animal: "grok" as const, sort: 2 },
-  { id: "codex", name: "GPT", role: "执行落地", animal: "codex" as const, sort: 3 },
+  { id: "gpt-chat", name: "GPT Chat", role: "网页日常 · 普通代码", animal: "codex" as const, sort: 3 },
+  { id: "gpt-astra", name: "GPT Astra", role: "CLI 攻坚 · 难代码", animal: "codex" as const, sort: 4 },
 ];
 
 const STATUS_LABEL: Record<string, string> = {
@@ -84,12 +86,7 @@ async function ensureMilestones(ctx: Ctx) {
 
 async function ensureTeam(ctx: Ctx) {
   const db = ctx.db<typeof schema>();
-  const existing = await db.select({ id: schema.members.id }).from(schema.members).limit(1);
-  if (existing.length === 0) {
-    await db.insert(schema.members).values(
-      TEAM.map((m) => ({ ...m, status: "idle" as const, task: "" })),
-    );
-  }
+  await db.insert(schema.members).values(TEAM.map(m=>({...m,status:"idle" as const,task:""}))).onConflictDoNothing();
 }
 
 const taskEventShape = z.object({
@@ -116,6 +113,7 @@ const memberShape = z.object({
 });
 
 export const Actions = {
+  getGptFigureState: defineAction({description:"Single GPT figure projection for the future 3D character runtime; either GPT working maps to desk.",request:z.object({}),response:z.object({figure:z.literal("codex"),destination:z.enum(["desk","idle"]),activity:z.enum(["self","delegated"]).nullable(),activeMembers:z.array(z.string())}),async handler(ctx){await ensureTeam(ctx);return sharedGptFigure(await ctx.db<typeof schema>().select().from(schema.members));}}),
   listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),handler:listForJade}),
   createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,handler:createForJade}),
   readRoundTable: defineAction({description:"Owner project view; blind votes filtered until reveal.",request:z.object({id:z.string()}),response:detailShape,async handler(ctx,args){return readForJade(ctx,args.id);}}),
@@ -204,14 +202,14 @@ export const Actions = {
         activity: acts.map((a) => ({
           id: a.id,
           member_id: a.memberId,
-          member_name: nameById.get(a.memberId) ?? a.memberId,
+          member_name: nameById.get(a.memberId) ?? (a.memberId==="codex"?"旧 GPT":a.memberId),
           text: a.text,
           created_at: a.createdAt.toISOString(),
         })),
         milestones: miles.map((m) => ({
           id: m.id,
           member_id: m.memberId,
-          member_name: nameById.get(m.memberId) ?? m.memberId,
+          member_name: nameById.get(m.memberId) ?? (m.memberId==="codex"?"旧 GPT":m.memberId),
           text: m.text,
           created_at: m.createdAt.toISOString(),
         })),
@@ -268,7 +266,7 @@ export const Actions = {
         latestActivity: a
           ? {
               id: a.id,
-              member_name: nameById.get(a.memberId) ?? a.memberId,
+              member_name: nameById.get(a.memberId) ?? (a.memberId==="codex"?"旧 GPT":a.memberId),
               text: a.text,
               created_at: a.createdAt.toISOString(),
             }
@@ -281,7 +279,7 @@ export const Actions = {
     description:
       "Updates one team member's status (working/idle) and current task; call this when dispatching work to Gemini/Grok/Codex and when they finish. activity is only meaningful when working: self means the member is running the work themselves (green light), delegated means only their dispatched subagents are running (blue light); omit it and working defaults to self.",
     request: z.object({
-      memberId: z.enum(["chii", "gemini", "grok", "codex"]),
+      memberId: z.enum(["chii", "gemini", "grok", "gpt-chat", "gpt-astra"]),
       status: z.enum(["working", "idle"]),
       task: z.string().trim().max(120).default(""),
       activity: z.enum(["self", "delegated"]).optional(),

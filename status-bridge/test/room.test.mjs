@@ -22,8 +22,8 @@ test("room call and correlated result do not renew transcript activity",()=>{
 });
 test("guard rejects overlong notes and unknown author before network",async()=>{
   const room=createRoomService({fetcher:()=>{throw Error("network must not be called");}});
-  await assert.rejects(room.room_post({author:"codex",summary:"a".repeat(19),body:"ok"}),/summary/);
-  await assert.rejects(room.room_post({author:"codex",summary:"ok",body:"字".repeat(221)}),/body/);
+  await assert.rejects(room.room_post({author:"gpt-chat",summary:"a".repeat(19),body:"ok"}),/summary/);
+  await assert.rejects(room.room_post({author:"gpt-chat",summary:"ok",body:"字".repeat(221)}),/body/);
   await assert.rejects(room.room_post({author:"claude",summary:"ok",body:"ok"}),/resident/);
   assert.equal(tokenUpperBound("字"),3);
 });

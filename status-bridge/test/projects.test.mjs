@@ -7,7 +7,7 @@ import { createPublicProjectStore } from "../../server/src/project-git.mjs";
 const secret="a".repeat(64);
 const make=(privacy="public",members=["gemini","grok"])=>{
   const p=createProject({privacy,type:"execute",question:"Test round table",participants:members});
-  applyProject(p,"chii",{op:"plan",participants:members,...(privacy==="private"&&members.includes("codex")?{gptBrief:"sanitized brief"}:{})});
+  applyProject(p,"chii",{op:"plan",participants:members,...(privacy==="private"&&members.includes("gpt-chat")?{gptBrief:"sanitized brief"}:{})});
   return p;
 };
 const dispatch=(p,member,round=1,prompt)=>applyProject(p,"chii",{op:"dispatch",member,round,prompt});
@@ -38,15 +38,15 @@ test("blind vote, encrypted public file, reveal, decision, immutable freeze",()=
   assert.throws(()=>applyProject(p,"jade",{op:"choose",revision:0,choices:{q1:"o2"}}),/already frozen/);
 });
 test("roles, template, budget, challenge, cancelled blind lock",()=>{
-  const p=make("public",["gemini","grok","codex"]);
+  const p=make("public",["gemini","grok","gpt-chat"]);
   assert.throws(()=>applyProject(p,"grok",{op:"dispatch",member:"gemini"}),/host only/);
-  const a=dispatch(p,"gemini"),b=dispatch(p,"grok"),c=dispatch(p,"codex");
+  const a=dispatch(p,"gemini"),b=dispatch(p,"grok"),c=dispatch(p,"gpt-chat");
   assert.throws(()=>dispatch(p,"gemini"),/duplicate/);
   assert.throws(()=>dispatch(p,"gemini",2,"challenge"),/all blind/);
   assert.throws(()=>vote(p,"grok",a),/ticket/);
   assert.throws(()=>vote(p,"gemini",a,1,"字".repeat(250)),/total/);
   vote(p,"gemini",a);assert.throws(()=>vote(p,"gemini",a),/already/);
-  vote(p,"grok",b);vote(p,"codex",c);
+  vote(p,"grok",b);vote(p,"gpt-chat",c);
   assert.throws(()=>dispatch(p,"gemini",2,"字".repeat(151)),/invalid challenge/);
   const d=dispatch(p,"gemini",2,"挑战论点");
   assert.throws(()=>dispatch(p,"grok",2,"again"),/budget/);
@@ -59,9 +59,9 @@ test("roles, template, budget, challenge, cancelled blind lock",()=>{
   assert.deepEqual(projectView(cancelled,"grok").opinions,{});
 });
 test("private archive cannot serialize to Git; GPT sees only sanitized summary",()=>{
-  const p=make("private",["gemini","codex"]);
+  const p=make("private",["gemini","gpt-chat"]);
   const t=dispatch(p,"gemini");vote(p,"gemini",t,1,"PRIVATE_SENTINEL");
-  const v=projectView(p,"codex");
+  const v=projectView(p,"gpt-chat");
   assert.equal(v.meta.question,"sanitized brief");
   assert.ok(!JSON.stringify(v).includes("PRIVATE_SENTINEL"));
   assert.ok(!JSON.stringify(v).includes("Test round table"));

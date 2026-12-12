@@ -11,7 +11,7 @@ const tools = [
   {name:"room_pass",description:"Pass silently without posting.",inputSchema:schema()},
   {name:"project_list",description:"List round-table projects visible to your role; public by default, private via space relay.",inputSchema:schema({privacy:{enum:["public","private"]}})},
   {name:"project_read",description:"Read your assigned round-table project; blind votes filtered by server.",inputSchema:schema({id:string},["id"])},
-  {name:"project_submit",description:"Submit your own opinion using host ticket. Host alone may plan, dispatch, challenge or create a decision card; no member wakeups.",inputSchema:schema({id:string,op:{enum:["plan","dispatch","opinion","card","pause","cancel"]},participants:{type:"array",items:string},gptBrief:string,member:string,round:{enum:[1,2]},ticket:string,prompt:string,stance:string,evidence:string,risk:string,summary:string,questions:{type:"array",items:{type:"object",properties:{label:string,options:{type:"array",items:{type:"object",properties:{label:string,spec:string},required:["label","spec"]}}},required:["label","options"]}},acceptance:string},["id","op"])}
+  {name:"project_submit",description:"Submit your own opinion using host ticket. Host alone may plan, dispatch, challenge or create a decision card; no member wakeups.",inputSchema:schema({id:string,op:{enum:["plan","dispatch","opinion","card","pause","cancel"]},participants:{type:"array",items:string},gptBrief:string,codeDifficulty:{enum:["none","normal","hard"]},member:string,round:{enum:[1,2]},ticket:string,prompt:string,stance:string,evidence:string,risk:string,summary:string,questions:{type:"array",items:{type:"object",properties:{label:string,options:{type:"array",items:{type:"object",properties:{label:string,spec:string},required:["label","spec"]}}},required:["label","options"]}},acceptance:string},["id","op"])}
 
 ];
 const emit = x => process.stdout.write(JSON.stringify(x)+"\n");
@@ -26,7 +26,7 @@ async function handle(msg) {
   if (method !== "tools/call") return error(-32601,"Method not found");
   if (!tools.some(t => t.name === params.name)) return error(-32602,"Unknown tool");
   try {
-    if (!["chii","gemini","codex","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
+    if (!["chii","gemini","gpt-chat","gpt-astra","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
     const isProject=params.name.startsWith("project_");
     const {id,privacy,...payload}=params.arguments??{};
     // Local host runner supplies the single-use ticket via process environment,

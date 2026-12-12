@@ -3,8 +3,8 @@ import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { ApiResponse } from "./api";
 
-const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["codex","GPT · 执行"]] as const;
-const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",codex:"GPT",claude:"Claude"};
+const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["gpt-chat","GPT Chat · 日常"],["gpt-astra","GPT Astra · 攻坚"]] as const;
+const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",claude:"Claude"};
 const STATES:Record<string,string>={OPEN:"等小叽主持",OPINIONS:"收集意见",DECISION:"决策",EXECUTING:"执行",REVIEWING:"验收",SIGN_OFF:"等你收尾",ARCHIVED:"已归档",PAUSED:"已暂停",CANCELLED:"已取消"};
 const PHASES=["提问","意见对比","决策卡","执行","验收"];
 const PHASE_BY_STATE:Record<string,number>={OPEN:0,OPINIONS:1,DECISION:2,EXECUTING:3,REVIEWING:4,SIGN_OFF:4,ARCHIVED:4};
@@ -14,7 +14,7 @@ type Detail=ApiResponse<typeof api,"readRoundTable">;
 export function RoundTableTab({active,onClick}:{active:boolean;onClick:()=>void}){
   const list=useProjects();
   const waiting=list.data?.projects.some(p=>p.waitingForJade||p.state==="SIGN_OFF");
-  return <button aria-pressed={active} onClick={onClick} className="round-tab">圆桌{waiting&&<span className="round-dot" aria-label="等你拍板或收尾"/>}</button>;
+  return <button aria-pressed={active} onClick={onClick} className="round-tab">议事{waiting&&<span className="round-dot" aria-label="等你拍板或收尾"/>}</button>;
 }
 function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
@@ -26,7 +26,7 @@ function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
   const [error,setError]=useState("");
   const qc=useQueryClient();
   async function create(){
-    if(!question.trim()||named.length===1)return;
+    if(!question.trim()||named.length===1||named.length>3)return;
     setBusy(true);setError("");
     try{
       const p=await api.createRoundTable({question,type,privacy,participants:named});
@@ -38,7 +38,7 @@ function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
     <h3>茶室 · 新议题</h3>
     <label>一句话问题<textarea rows={2} maxLength={300} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="想听听大家对什么的看法？可用手机键盘语音输入。"/></label>
     <fieldset><legend>这次想要</legend><div className="round-options">{([["listen","先听意见"],["execute","立项执行"]] as const).map(([v,l])=><button type="button" key={v} aria-pressed={type===v} onClick={()=>setType(v)}>{l}</button>)}</div></fieldset>
-    <fieldset><legend>参会</legend><div className="round-options"><button type="button" aria-pressed={!named.length} onClick={()=>setNamed([])}>小叽按题挑人</button>{MEMBERS.map(([id,label])=><button type="button" key={id} aria-pressed={named.includes(id)} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{label}</button>)}</div>{named.length===1&&<small>点名需选 2–3 人。</small>}</fieldset>
+    <fieldset><legend>参会</legend><div className="round-options"><button type="button" aria-pressed={!named.length} onClick={()=>setNamed([])}>小叽按题挑人</button>{MEMBERS.map(([id,label])=><button type="button" key={id} aria-pressed={named.includes(id)} disabled={!named.includes(id)&&named.length>=3} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{label}</button>)}</div>{named.length===1&&<small>点名需选 2–3 人。</small>}</fieldset>
     <fieldset><legend>档案（默认私密）</legend><div className="round-options"><button type="button" aria-pressed={privacy==="private"} onClick={()=>setPrivacy("private")}>私密 · 仅屋内</button><button type="button" aria-pressed={privacy==="public"} onClick={()=>setPrivacy("public")}>公开 · GitHub</button></div>{privacy==="public"&&<p className="round-warning">公开仓库可被任何人读取，问题和解盲后的意见将公开。请勿含个人隐私、密钥或机密。</p>}</fieldset>
     <button type="submit" className="round-primary" disabled={busy||!question.trim()||named.length===1}>{busy?"正在立项…":"请小叽主持"}</button>
     {error&&<p role="alert">{error}</p>}
@@ -59,7 +59,7 @@ function Decision({data,onRefresh}:{data:Detail;onRefresh:()=>Promise<unknown>})
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   useEffect(()=>{setChoices({});setError("");},[meta.id,meta.card]);
-  if(meta.frozen_spec)return <article className="room-sticky"><strong>执行契约已冻结</strong>{meta.frozen_spec.clauses.map((c,i)=><p key={i}>{c.question}：{c.choice} — {c.spec}</p>)}<p>验收：{meta.frozen_spec.acceptance}</p><p>执行 GPT · 验收 Gemini</p><small>一期结束于冻结，不会自动派执行。</small></article>;
+  if(meta.frozen_spec)return <article className="room-sticky"><strong>执行契约已冻结</strong>{meta.frozen_spec.clauses.map((c,i)=><p key={i}>{c.question}：{c.choice} — {c.spec}</p>)}<p>验收：{meta.frozen_spec.acceptance}</p><p>执行 {NAMES[meta.frozen_spec.executor]??meta.frozen_spec.executor} · 验收 Gemini</p><small>一期结束于冻结，不会自动派执行。</small></article>;
   const card=meta.card;
   if(!card)return <p className="round-muted">小叽将在意见齐备后提纯分歧，送来决策卡。</p>;
   async function save(){
@@ -93,9 +93,11 @@ export function RoundTable(){
   const list=useProjects();
   const [selected,setSelected]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
+  const [section,setSection]=useState<"projects"|"debates">("projects");
   if(selected)return <ProjectDetail key={selected} id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
   return <div className="round-table">
-    {creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
+    <nav className="round-options" aria-label="议事分段"><button aria-pressed={section==="projects"} onClick={()=>setSection("projects")}>大项目</button><button aria-pressed={section==="debates"} onClick={()=>setSection("debates")}>自由辩论 · 1.5期</button></nav>
+    {section==="debates"?<p className="room-empty">自由辩论 · 下一期开放。当前仅预留，不发起议题、不唤醒成员。</p>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
       <div className="round-heading"><div><h3>茶室圆桌</h3><p className="round-muted">各抒所见，由 Jade 拍板。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 新议题</button></div>
       {list.isError&&<p role="alert">档案暂不可用。<button onClick={()=>void list.refetch()}>重试</button></p>}
       {list.data?.publicUnavailable&&<p className="round-muted">公开档案暂不可用；私密档案独立保存。</p>}

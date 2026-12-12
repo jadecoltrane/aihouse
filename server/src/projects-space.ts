@@ -57,7 +57,7 @@ export function createForJade(ctx:Ctx,args:z.infer<typeof createShape>){return (
 export function readForJade(ctx:Ctx,id:string){return forId(ctx,id).read(id,"jade");}
 export async function chooseForJade(ctx:Ctx,args:{id:string;revision:number;choices:Record<string,string>}){await forId(ctx,args.id).change(args.id,"jade",{op:"choose",revision:args.revision,choices:args.choices});return {ok:true as const};}
 export async function stopForJade(ctx:Ctx,args:{id:string;op:"pause"|"cancel"}){await forId(ctx,args.id).change(args.id,"jade",{op:args.op});return {ok:true as const};}
-export const agentShape=z.object({author:z.enum(["chii","gemini","grok","codex"]),token:z.string(),operation:z.enum(["list","read","submit"]),id:z.string().optional(),privacy:z.enum(["public","private"]).optional(),payload:z.record(z.string(),z.unknown()).optional()});
+export const agentShape=z.object({author:z.enum(["chii","gemini","grok","gpt-chat","gpt-astra"]),token:z.string(),operation:z.enum(["list","read","submit"]),id:z.string().optional(),privacy:z.enum(["public","private"]).optional(),payload:z.record(z.string(),z.unknown()).optional()});
 export async function agentCall(ctx:Ctx,args:z.infer<typeof agentShape>){
   const actor=authenticateProjectActor(args.author,args.token);
   if(args.operation!=="list"&&!args.id)throw new Error("project id required");

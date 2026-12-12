@@ -10,7 +10,7 @@ async function call(operation,payload){
   const result=await res.json();if(!res.ok)throw Error(result.error||"project operation refused");return result;
 }
 function localConfig(member){
-  const name=member.toUpperCase(),argv=JSON.parse(process.env["ROUND_TABLE_CLI_"+name]||"null");
+  const name=member.toUpperCase().replaceAll("-","_"),argv=JSON.parse(process.env["ROUND_TABLE_CLI_"+name]||"null");
   const memberToken=process.env["ROUND_TABLE_TOKEN_"+name];
   if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a)||!memberToken)throw Error("configure "+member+" CLI and token before dispatch");
   authenticateProjectActor(member,memberToken);
@@ -32,7 +32,7 @@ async function dispatch(member,round,challenge){
 }
 async function main(){
   authenticateProjectActor("chii",token);
-  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok] [1|2] [non-sensitive challenge]");
+  if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok","gpt-astra"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok|gpt-astra] [1|2] [non-sensitive challenge]");
   if(target!=="auto"){
     if(id.startsWith("S-")&&roundText==="2"){
       if(prompt!==undefined)throw Error("private challenge must use stdin, not argv");
@@ -45,7 +45,7 @@ async function main(){
   let p=await call("read");
   if(p.meta.state==="OPEN"){
     const requested=p.meta.requested;
-    if(requested.includes("codex"))throw Error("host must plan explicitly before dispatch when GPT is named (private brief if needed)");
+    if(requested.some(a=>a==="gpt-chat"||a==="gpt-astra"))throw Error("host must plan explicitly before dispatch when GPT is named (private brief if needed)");
     await call("submit",{op:"plan",participants:requested.length?requested:["gemini","grok"]});p=await call("read");
   }
   if(p.meta.state!=="OPINIONS")throw Error("project not collecting opinions");
@@ -53,6 +53,7 @@ async function main(){
   pending.forEach(localConfig);
   const results=await Promise.allSettled(pending.map(a=>dispatch(a,1)));
   if(results.some(x=>x.status==="rejected"))throw Error("one or more local dispatches failed; inspect project budget");
-  if(p.meta.participants.includes("codex"))console.log("GPT requires explicit host dispatch; not automatically launched");
+  if(p.meta.participants.includes("gpt-chat"))console.log("GPT Chat requires explicit web dispatch; not automatically launched");
+  if(p.meta.participants.includes("gpt-astra"))console.log("GPT Astra requires explicit local hard-task dispatch");
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

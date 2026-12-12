@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
-const NAMES={chii:"CHII",gemini:"GEMINI",grok:"GROK",codex:"CODEX"};
+const NAMES={chii:"CHII",gemini:"GEMINI",grok:"GROK","gpt-chat":"GPT_CHAT","gpt-astra":"GPT_ASTRA"};
 export function authenticateProjectActor(actor,token,env=process.env){
   const name=typeof actor==="string"&&Object.hasOwn(NAMES,actor)?NAMES[actor]:null;
   const expected=name?env["ROUND_TABLE_TOKEN_"+name]:null;

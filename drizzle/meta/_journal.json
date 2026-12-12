@@ -57,6 +57,13 @@
       "when": 1797050000000,
       "tag": "0008_private_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797050001000,
+      "tag": "0009_split_gpt_members",
+      "breakpoints": true
     }
   ]
 }

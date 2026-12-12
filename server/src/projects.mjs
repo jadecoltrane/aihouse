@@ -2,9 +2,11 @@
 import { randomUUID, randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
 import { Buffer } from "node:buffer";
 export const STATES = ["OPEN","OPINIONS","DECISION","EXECUTING","REVIEWING","SIGN_OFF","ARCHIVED","PAUSED","CANCELLED"];
-export const ROLES = {chii:"主持人",gemini:"策划官 / 默认验收官",grok:"外部情报官",codex:"主力执行官",claude:"预留"};
-const MEMBERS = ["gemini","grok","codex"];
+export const ROLES = {chii:"主持人",gemini:"策划官 / 默认验收官",grok:"外部情报官","gpt-chat":"日常代码执行官 · 网页 GPT","gpt-astra":"攻坚执行官 · CLI Astra",claude:"预留"};
+const MEMBERS = ["gemini","grok","gpt-chat","gpt-astra"];
 const HOST = "chii";
+const isGPT = a => a==="gpt-chat"||a==="gpt-astra";
+const chooseExecutor = difficulty => difficulty==="hard"?"gpt-astra":"gpt-chat";
 const fail = (message,status=400) => {throw Object.assign(new Error(message),{status});};
 const text = (x,max,label) => {
   if(typeof x!=="string"||!x.trim()||Array.from(x.trim()).length>max) fail("invalid "+label+" (max "+max+")");
@@ -30,7 +32,7 @@ export function createProject(args) {
   if(!["listen","execute"].includes(args.type))fail("invalid project type");
   const requested=args.participants==null||(Array.isArray(args.participants)&&args.participants.length===0)?[]:participants(args.participants);
   const id=(privacy==="public"?"P-":"S-")+randomUUID().replaceAll("-","").slice(0,12);
-  const p={meta:{id,privacy,question:text(args.question,300,"question"),type:args.type,state:"OPEN",requested,participants:[],roles:ROLES,createdAt:stamp(),revision:0,budget:{limit:4,tickets:[]},timeline:[],card:null,frozen_spec:null,gptBrief:null},opinions:{},review:{reviewer:"gemini",evidence:[],status:"reserved"}};
+  const p={meta:{id,privacy,question:text(args.question,300,"question"),type:args.type,state:"OPEN",requested,participants:[],roles:ROLES,createdAt:stamp(),revision:0,budget:{limit:4,tickets:[]},timeline:[],card:null,frozen_spec:null,gptBrief:null,codeDifficulty:"none",executor:"gpt-chat"},opinions:{},review:{reviewer:"gemini",evidence:[],status:"reserved"}};
   event(p,"opened");return p;
 }
 export function projectIndex(p) {
@@ -40,9 +42,9 @@ export function projectIndex(p) {
 export function projectView(p,actor) {
   const m=p.meta;
   if(actor!=="jade"&&actor!==HOST&&!m.participants.includes(actor))fail("not a participant",403);
-  if(actor==="codex"&&m.privacy==="private"&&!m.gptBrief)fail("private GPT brief not approved",403);
+  if(isGPT(actor)&&m.privacy==="private"&&!m.gptBrief)fail("private GPT brief not approved",403);
   const locked=blind(p)&&m.state!=="OPEN";
-  if(actor==="codex"&&m.privacy==="private"){
+  if(isGPT(actor)&&m.privacy==="private"){
     // GPT gets the explicit sanitized brief only, never raw question, peers, card or review.
     return {meta:{id:m.id,state:m.state,privacy:m.privacy,type:m.type,question:m.gptBrief,roles:ROLES,participants:[actor],budget:{limit:4,tickets:m.budget.tickets.filter(t=>t.member===actor).map(({member,round})=>({member,round}))},timeline:[],card:null,frozen_spec:null,revision:m.revision},opinions:p.opinions[actor]?{[actor]:clone(p.opinions[actor])}:{},review:{reviewer:"gemini",evidence:[],status:"reserved"},blind:locked};
   }
@@ -65,9 +67,15 @@ export function applyProject(p,actor,args){
   switch(args.op){
     case "plan":{
       host(actor);active(p,"OPEN");
-      m.participants=participants(args.participants??(m.requested.length?m.requested:["gemini","grok"]));
+      const difficulty=args.codeDifficulty??"none";
+      if(!["none","normal","hard"].includes(difficulty))fail("invalid code difficulty");
+      m.codeDifficulty=difficulty;
+      m.executor=chooseExecutor(difficulty);
+      const defaults=difficulty==="none"?["gemini","grok"]:["gemini","grok",m.executor];
+      m.participants=participants(args.participants??(m.requested.length?m.requested:defaults));
+      if(m.requested.length===0&&difficulty!=="none"&&!m.participants.includes(m.executor))fail("code question requires the selected GPT");
       if(m.requested.length&&m.requested.some(a=>!m.participants.includes(a)))fail("respect Jade's named participants");
-      if(m.privacy==="private"&&m.participants.includes("codex"))m.gptBrief=text(args.gptBrief,300,"sanitized GPT brief");
+      if(m.privacy==="private"&&m.participants.some(isGPT))m.gptBrief=text(args.gptBrief,300,"sanitized GPT brief");
       m.state="OPINIONS";event(p,"planned",{participants:m.participants});break;
     }
     case "dispatch":{
@@ -76,7 +84,7 @@ export function applyProject(p,actor,args){
       if(!m.participants.includes(member)||![1,2].includes(round))fail("invalid dispatch");
       if(m.budget.tickets.length>=4||ticketFor(p,member,round))fail("wake budget or duplicate dispatch",409);
       if(round===2&&(!ready(p)||m.budget.tickets.some(t=>t.round===2)))fail("challenge requires all blind votes and is limited to one",409);
-      if(round===2&&member==="codex"&&m.privacy==="private")fail("private GPT challenge not supported in phase 1");
+      if(round===2&&isGPT(member)&&m.privacy==="private")fail("private GPT challenge not supported in phase 1");
       const ticket={id:randomUUID(),member,round,at:stamp(),prompt:round===2?text(args.prompt,150,"challenge"):null};
       m.budget.tickets.push(ticket);event(p,"dispatch_authorized",{member,round});
       return {ticket:ticket.id,member,round,task:"["+m.id+"] "+(round===1?"盲投意见":"定向交锋")};
@@ -117,7 +125,7 @@ export function applyProject(p,actor,args){
         const o=q.options.find(o=>o.id===args.choices[q.id]);if(!o)fail("invalid decision choice");
         return {question:q.label,choice:o.label,spec:o.spec};
       });
-      m.frozen_spec={question:m.question,type:m.type,clauses,acceptance:m.card.acceptance,executor:"codex",reviewer:"gemini",frozenAt:stamp()};
+      m.frozen_spec={question:m.question,type:m.type,clauses,acceptance:m.card.acceptance,executor:m.executor??"gpt-chat",reviewer:"gemini",frozenAt:stamp()};
       event(p,"decision_frozen");break;
     }
     case "pause":case "cancel":{
@@ -171,7 +179,7 @@ export function createProjectService(store){
   }
   return {
     async create(args){const p=createProject(args);await store.create(p);return projectIndex(p);},
-    async list(actor){const all=await store.list();return all.filter(p=>actor==="jade"||actor===HOST||p.participants.includes(actor)).map(p=>p.privacy==="private"&&actor==="codex"?{...p,question:"私密项目 · 脱敏摘要见详情"}:p);},
+    async list(actor){const all=await store.list();return all.filter(p=>actor==="jade"||actor===HOST||p.participants.includes(actor)).map(p=>p.privacy==="private"&&isGPT(actor)?{...p,question:"私密项目 · 脱敏摘要见详情"}:p);},
     async read(id,actor){
       if(!validId(id))fail("invalid project id");
       if(actor==="jade")return projectView(await store.read(id),actor);

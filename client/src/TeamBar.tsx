@@ -78,18 +78,18 @@ export const TeamBar = memo(function TeamBar({
             swipeStartRef.current = null;
           }}
         >
-          <div className="pointer-events-auto mb-1 flex items-center justify-center gap-1.5 px-1">
+          <div className="pointer-events-auto mb-1 flex flex-wrap items-center justify-center gap-1 px-1">
             {members.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => onOpenCard(m.id)}
                 aria-label={`${m.name}，${STATUS_META[m.status].label}${m.task ? `，当前任务：${m.task}` : ""}。点开派活卡`}
-                className={`flex items-center gap-1 rounded-full bg-[var(--surface)]/90 py-0.5 pl-1 pr-2 shadow-sm ${cardMemberId === m.id ? "ring-2 ring-[var(--accent)]" : ""
+                className={`flex items-center gap-1 rounded-full bg-[var(--surface)]/90 py-0.5 pl-1 pr-1.5 shadow-sm ${cardMemberId === m.id ? "ring-2 ring-[var(--accent)]" : ""
                   }`}
                 style={{ minHeight: 0 }}
               >
-                <MemberHead figure={m.animal} status={m.status} size={18} />
+                <MemberHead figure={m.animal} status={m.status} size={16} />
                 <span className="text-[11px] font-bold leading-none text-[var(--text)]">
                   {m.name}
                 </span>

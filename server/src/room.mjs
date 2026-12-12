@@ -5,7 +5,7 @@ import { Buffer } from "node:buffer";
 const REPO = "jadecoltrane/aihouse";
 const BRANCH = "room-journal";
 const ROOT = "room/";
-const MEMBERS = ["chii", "gemini", "codex", "grok"];
+const MEMBERS = ["chii", "gemini", "gpt-chat", "gpt-astra", "grok"];
 const PATHS = ["house_context.json", "room.json", "cursors.json"];
 const HOUR = 3600000;
 const VISIT_TTL = 30 * 60000;

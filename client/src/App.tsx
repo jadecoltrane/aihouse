@@ -44,7 +44,7 @@ import {
 /** 输入框限制直接读服务端 schema（任务最长 120 字）。 */
 const FIELDS = actionFields<typeof Actions>();
 
-type MemberId = "chii" | "gemini" | "grok" | "codex";
+type MemberId = "chii" | "gemini" | "grok" | "gpt-chat" | "gpt-astra";
 
 function elapsedText(iso: string): string {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -73,7 +73,8 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   chii: ["在新家门口晒太阳~", "等主人派活儿", "看看房子搭得怎么样"],
   gemini: ["在床上酝酿灵感", "哼着歌等新任务", "翻翻最近的想法"],
   grok: ["翻看旧记忆中", "靠着窗边发呆", "等下一批要抓的东西"],
-  codex: ["待命，随时可开干", "安静地等指令", "整理工具中"],
+  "gpt-chat": ["待命，随时可开干", "安静地等指令", "整理工具中"],
+  "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
 export function App() {
