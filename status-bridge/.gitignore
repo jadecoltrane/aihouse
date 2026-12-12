@@ -3,3 +3,4 @@ state/
 *.log
 config/member-routing.json
 config/ignore-patterns.json
+.host-claims/

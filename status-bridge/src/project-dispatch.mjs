@@ -1,5 +1,6 @@
 // Explicit host-only runner. No polling, auto-reply or agent-to-agent wake.
 import { spawn } from "node:child_process";
+import { configuredArgv,memberEnv,journalVisitInstruction } from "./member-adapter.mjs";
 import { fileURLToPath } from "node:url";
 import { authenticateProjectActor } from "../../server/src/project-auth.mjs";
 const url=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
@@ -10,9 +11,9 @@ async function call(operation,payload){
   const result=await res.json();if(!res.ok)throw Error(result.error||"project operation refused");return result;
 }
 function localConfig(member){
-  const name=member.toUpperCase().replaceAll("-","_"),argv=JSON.parse(process.env["ROUND_TABLE_CLI_"+name]||"null");
+  const name=member.toUpperCase().replaceAll("-","_"),argv=configuredArgv("ROUND_TABLE_CLI_"+name);
   const memberToken=process.env["ROUND_TABLE_TOKEN_"+name];
-  if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a)||!memberToken)throw Error("configure "+member+" CLI and token before dispatch");
+  if(!memberToken)throw Error("configure "+member+" CLI and token before dispatch");
   authenticateProjectActor(member,memberToken);
   return {argv,memberToken};
 }
@@ -20,27 +21,31 @@ async function dispatch(member,round,challenge){
   const {argv,memberToken}=localConfig(member);
   // Reserve before spawning. No retries on failed spawn (quota stays charged).
   const result=await call("submit",{op:"dispatch",member,round,prompt:challenge});
-  const env={...process.env,ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
-  for(const key of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_CLI_|^ROUND_TABLE_SEAL_KEY$|^ROUND_TABLE_WEB_PRIVATE_KEY$|^ROOM_GITHUB_TOKEN$/.test(key))delete env[key];
+  const env={...memberEnv(),ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
   const wrapper=fileURLToPath(new URL("../bin/bridge-exec",import.meta.url));
-  return new Promise((resolve,reject)=>{
+  await new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
     child.stdin.on("error",()=>{});
-    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+"，MCP 自动携带本次票据，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。");
+    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+"，MCP 自动携带本次票据，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。"+journalVisitInstruction(id));
     child.on("error",reject);child.on("exit",code=>code===0?resolve():reject(Error(member+" CLI failed; budget charged")));
   });
+  await verifyOpinion(member,round);
+}
+async function verifyOpinion(member,round){
+  const p=await call("read");
+  if(!p.meta.timeline.some(e=>e.kind==="opinion_submitted"&&e.member===member&&e.round===round))throw Error(member+" exited without committed opinion; budget charged");
 }
 async function dispatchWeb(round,challenge){
-  const argv=JSON.parse(process.env.ROUND_TABLE_WEB_GPT_CHAT_ADAPTER||"null");
-  if(!Array.isArray(argv)||!argv.length||argv.some(a=>typeof a!=="string"||!a))throw Error("configure blocking ROUND_TABLE_WEB_GPT_CHAT_ADAPTER before reserving web dispatch");
+  const argv=configuredArgv("ROUND_TABLE_WEB_GPT_CHAT_ADAPTER");
   const {ticket,task}=await call("submit",{op:"dispatch",member:"gpt-chat",round,prompt:challenge});
   const wrapper=fileURLToPath(new URL("./web-dispatch.mjs",import.meta.url));
   // Actual web adapter receives its ticket via stdin; status lease title contains no private prompt.
-  const env={...process.env};
+  const env={...memberEnv(),ROUND_TABLE_MEMBER_TOKEN:token};
   const child=spawn(process.execPath,[wrapper,"run","gpt-chat",task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
   child.stdin.on("error",()=>{});
   child.stdin.end(JSON.stringify({projectId:id,round,ticket,privacy:id.startsWith("S-")?"private":"public",member:"gpt-chat"}));
   await new Promise((resolve,reject)=>{child.once("error",reject);child.once("exit",code=>code===0?resolve():reject(Error("web adapter failed; budget charged")));});
+  await verifyOpinion("gpt-chat",round);
 }
 async function main(){
   authenticateProjectActor("chii",token);

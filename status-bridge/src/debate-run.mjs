@@ -1,5 +1,6 @@
 // Host-only explicit runner, no autonomous wake, no agent-to-agent call.
 import {spawn} from "node:child_process";
+import {configuredArgv,memberEnv} from "./member-adapter.mjs";
 import {authenticateProjectActor} from "../../server/src/project-auth.mjs";
 const BASE=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
 const token=process.env.ROUND_TABLE_MEMBER_TOKEN;
@@ -20,14 +21,11 @@ async function startLease(source,member,turn){
 }
 function adapter(member,channel){
   const name=member.toUpperCase().replaceAll("-","_"),key="DEBATE_ADAPTER_"+name+(member==="gemini"?"_"+channel.toUpperCase():"");
-  const argv=JSON.parse(process.env[key]||"null");
-  if(!Array.isArray(argv)||!argv.length||argv.some(x=>typeof x!=="string"||!x))throw Error("configure "+key);
-  return argv;
+  return configuredArgv(key);
 }
 function invoke(argv,grant,lease,host){
   return new Promise((resolve,reject)=>{
-    const env={...process.env};
-    for(const k of Object.keys(env))if(/^ROUND_TABLE_|^ROOM_GITHUB_TOKEN$|^DEBATE_ADAPTER_|^ROOM_MEMBER$|^AI_PARENT_LEASE_ID$/.test(k))delete env[k];
+    const env=memberEnv();
     const child=spawn(argv[0],argv.slice(1),{stdio:["pipe","pipe","ignore"],env,detached:true});
     let output="",failed=false,done=false;
     const kill=()=>{if(done)return;failed=true;try{process.kill(-child.pid,"SIGKILL");}catch{child.kill("SIGKILL");}};
