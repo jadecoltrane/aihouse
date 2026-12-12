@@ -52,7 +52,8 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     root.updateMatrixWorld(true);camera.updateMatrixWorld(true);
     for(const m of markers){
       const {entry,node}=m;
-      let shown=!pure&&!!groups[entry.group]&&visible(groups[entry.group])&&(entry.action==="meeting"||view!=="show");
+      const group=groups[entry.group];
+      let shown=!pure&&!!group&&visible(group)&&(entry.action==="meeting"||view!=="show");
       projected.copy(entry.point).project(camera);
       m.x=(projected.x+1)*rect.width/2;m.y=(1-projected.y)*rect.height/2;
       m.depth=camera.position.distanceTo(entry.point);
