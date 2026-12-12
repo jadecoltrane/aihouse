@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FLOOR_Y, RIDGE_Y } from "./villaConfig";
-import { FURNITURE_COLORS, SEAT_HEIGHTS } from "./furnitureConfig";
+import { FURNITURE_COLORS, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
@@ -10,7 +10,7 @@ import type { GroupMap } from "./shell";
  * 复古黄铜暖光吊灯与台灯、满墙彩色微缩书架、厨房岛台与瓶罐架、雕花栅栏床）。
  *
  * 防闪守则（docs/specs/04-anti-flicker-rules.md）：
- * - 地毯厚度统一 0.028（顶面距楼板 0.028 ≥ 0.025），贴墙件离墙内皮 ≥ 0.03，
+ * - 地毯顶面距楼板 0.03，贴墙件离墙内皮 ≥ 0.03，
  *   台面小物高度 ≥ 0.028，杜绝同向近共面 z-fighting；
  * - 所有哑光不透明软装材质（roughness ≥ 0.65、metalness=0）在 index.ts 合批时
  *   自动烘进每层单一顶点色桶（vc-s），全屋软装仅新增极少 Draw call；
@@ -88,19 +88,19 @@ function makeFloorGroup(map: GroupMap, name: string, baseY: number): THREE.Group
 
 /* ==================== 通用法式微缩家具构件 ==================== */
 
-/** 编织地毯（矩形或圆形）：厚 0.028 保证顶面离地板 0.028 ≥ 0.025，零共面闪烁。 */
+/** 编织地毯（矩形或圆形）：只保留可见顶面，避免底面和大量家具脚底重叠。 */
 function addRug(
   g: THREE.Group, mat: THREE.Material,
   x: number, z: number, w: number, d: number, round = false,
 ) {
-  if (round) {
-    const r = Math.min(w, d) / 2;
-    const rug = cyl(r, r, 0.028, mat, x, 0.014, z, 20);
-    rug.castShadow = false;
-    g.add(rug);
-  } else {
-    g.add(box(w, 0.028, d, mat, x, 0.014, z, false));
-  }
+  const geometry = round
+    ? new THREE.CircleGeometry(Math.min(w, d) / 2, 20)
+    : new THREE.PlaneGeometry(w, d);
+  const rug = new THREE.Mesh(geometry, mat);
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(x, 0.03, z);
+  rug.receiveShadow = true;
+  g.add(rug);
 }
 
 /** 法式圆背雕花椅（Louis XVI 椭圆靠背＋细腿＋亚麻软垫，坐面高 0.34H 对齐 Sit 落点）。 */
@@ -113,8 +113,8 @@ function addFrenchChair(
   ch.position.set(x, 0, z);
   ch.rotation.y = rotY;
   const sh = SEAT_HEIGHTS.chair; // 0.34
-  // 4 条法式细圆腿（高 sh - 0.05 = 0.29）
-  const legH = sh - 0.05;
+  // 4 条法式细圆腿（高 sh - 0.07 = 0.27）
+  const legH = sh - 0.07;
   for (const dx of [-0.15, 0.15]) {
     for (const dz of [-0.15, 0.15]) {
       const leg = cyl(0.018, 0.014, legH, frameMat, dx, legH / 2, dz, 7);
@@ -124,10 +124,10 @@ function addFrenchChair(
   }
   // 座框＋饱满软垫（顶面精确在 y = sh = 0.34）
   ch.add(box(0.36, 0.04, 0.36, frameMat, 0, sh - 0.05, 0, false));
-  ch.add(box(0.32, 0.036, 0.32, seatMat, 0, sh - 0.018, 0, false));
+  ch.add(box(0.27, 0.03, 0.27, seatMat, 0, sh - 0.015, 0, false));
   // 椭圆雕花靠背（沿 -z 侧，椅子正面朝 +z）
   for (const dx of [-0.15, 0.15]) {
-    const post = cyl(0.015, 0.015, 0.32, frameMat, dx, sh + 0.14, -0.155, 6);
+    const post = cyl(0.015, 0.015, 0.32, frameMat, dx, sh + 0.13, -0.155, 6);
     post.castShadow = false;
     ch.add(post);
   }
@@ -163,14 +163,14 @@ function addWingbackChair(
   }
   // 底座＋厚坐垫（顶面 y = 0.30）
   g.add(box(0.58, 0.12, 0.54, fabricMat, 0, 0.16, 0, false));
-  g.add(box(0.46, 0.08, 0.46, fm.linenWarm, 0, 0.26, 0.02, false));
+  g.add(box(0.44, 0.08, 0.38, fm.linenWarm, 0, 0.26, 0.03, false));
   // 两侧扶手＋翼背耳翼
   for (const s of [-1, 1]) {
-    g.add(box(0.1, 0.26, 0.52, fabricMat, s * 0.27, 0.32, 0, false));
-    g.add(box(0.07, 0.34, 0.2, fabricMat, s * 0.25, 0.58, -0.15, false));
+    g.add(box(0.1, 0.23, 0.52, fabricMat, s * 0.27, 0.335, 0, false));
+    g.add(box(0.07, 0.3, 0.2, fabricMat, s * 0.255, 0.6, -0.15, false));
   }
   // 高靠背
-  g.add(box(0.54, 0.56, 0.12, fabricMat, 0, 0.52, -0.22, false));
+  g.add(box(0.44, 0.58, 0.14, fabricMat, 0, 0.51, -0.23, false));
   // 软抱枕
   const pill = box(0.24, 0.18, 0.08, pillowMat, 0.04, 0.39, -0.1, false);
   pill.rotation.x = -0.22;
@@ -201,9 +201,9 @@ function addBookcase(
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   // 背板（深木色，营造书架纵深感）＋两侧板＋底踢脚＋顶线脚
-  g.add(box(w - 0.04, h - 0.04, 0.03, fm.walnut, 0, h / 2, -d / 2 + 0.015, false));
+  g.add(box(w - 0.072, h - 0.11, 0.03, fm.walnut, 0, h / 2 + 0.005, -d / 2 + 0.015, false));
   for (const s of [-1, 1]) {
-    g.add(box(0.036, h, d, fm.oak, s * (w / 2 - 0.018), h / 2, 0, false));
+    g.add(box(0.036, h - 0.11, d, fm.oak, s * (w / 2 - 0.018), h / 2 + 0.005, 0, false));
   }
   g.add(box(w, 0.06, d, fm.oak, 0, 0.03, 0, false));
   g.add(box(w + 0.04, 0.05, d + 0.03, fm.oak, 0, h - 0.025, 0.015, false));
@@ -233,7 +233,7 @@ function addBookcase(
       const bh = Math.min(stepH - 0.06, 0.16 + nextR() * 0.09);
       const bd = d - 0.08 - nextR() * 0.03;
       const bMat = fm.books[Math.floor(nextR() * fm.books.length)]!;
-      g.add(box(bw - 0.004, bh, bd, bMat, curX + bw / 2, sy + 0.015 + bh / 2, 0.01, false));
+      g.add(box(bw - 0.004, bh, bd, bMat, curX + bw / 2, sy + (s === 0 ? 0 : 0.015) + bh / 2, 0.01, false));
       curX += bw;
     }
   }
@@ -272,8 +272,8 @@ function addFrenchBed(
     g.add(fb);
   }
   // 床头／床尾横梁与竖栅栏（spindle style）
-  g.add(box(W - 0.04, 0.04, 0.036, fm.cream, 0, headH - 0.03, -L / 2 + 0.025, false));
-  g.add(box(W - 0.04, 0.036, 0.036, fm.cream, 0, footH - 0.03, L / 2 - 0.025, false));
+  g.add(box(W - 0.085, 0.04, 0.036, fm.cream, 0, headH - 0.03, -L / 2 + 0.025, false));
+  g.add(box(W - 0.085, 0.036, 0.036, fm.cream, 0, footH - 0.03, L / 2 - 0.025, false));
   for (let i = -2; i <= 2; i++) {
     const sx = i * 0.11;
     const hs = cyl(0.01, 0.01, headH - 0.22, fm.cream, sx, 0.18 + (headH - 0.22) / 2, -L / 2 + 0.025, 6);
@@ -285,12 +285,12 @@ function addFrenchBed(
   }
   // 床架侧板
   g.add(box(W - 0.04, 0.09, L - 0.06, fm.cream, 0, 0.18, 0, false));
-  // 蓬松床垫（顶面 y = 0.34）
-  g.add(box(W - 0.08, 0.12, L - 0.1, fm.creamSoft, 0, 0.28, 0, false));
+  // 蓬松床垫（顶面 y = 0.33）
+  g.add(box(W - 0.1, 0.105, L - 0.1, fm.creamSoft, 0, 0.2775, 0, false));
   // 铺陈棉被（顶面 y = SEAT_HEIGHTS.bed = 0.36，留出床头枕区）
-  g.add(box(W - 0.06, 0.045, L * 0.68, quiltMat, 0, 0.345, 0.1, false));
-  // 床尾折搭淡粉/暖色毯（高度 0.032 离棉被顶 0.032 ≥ 0.025，零共面）
-  g.add(box(W - 0.04, 0.034, 0.24, throwMat, 0, 0.384, 0.3, false));
+  g.add(box(W - 0.06, 0.03, L * 0.68, quiltMat, 0, SEAT_HEIGHTS.bed - 0.015, 0.1, false));
+  // 床尾折搭淡粉/暖色毯（高度 0.034 离棉被顶 0.034 ≥ 0.025，零共面）
+  g.add(box(W - 0.04, 0.034, 0.24, throwMat, 0, SEAT_HEIGHTS.bed + 0.017, 0.3, false));
   // 双层蓬松枕头
   const p1 = box(0.46, 0.09, 0.18, fm.creamSoft, 0, 0.385, -0.35, false);
   p1.rotation.x = 0.18;
@@ -321,7 +321,7 @@ function addDeskLamp(parent: THREE.Group, m: Materials, x: number, ySurface: num
   const base = cyl(0.055, 0.065, 0.03, m.gold, x, ySurface + 0.015, z, 10);
   base.castShadow = false;
   parent.add(base);
-  const stem = cyl(0.012, 0.012, 0.18, m.gold, x, ySurface + 0.11, z, 6);
+  const stem = cyl(0.012, 0.012, 0.14, m.gold, x, ySurface + 0.10, z, 6);
   stem.castShadow = false;
   parent.add(stem);
   const shade = cyl(0.045, 0.085, 0.1, m.lampWarm, x, ySurface + 0.22, z, 10);
@@ -370,7 +370,7 @@ function addLaptop(
   lid.rotation.x = -0.22;
   lid.add(box(0.24, 0.16, 0.028, fm.laptop, 0, 0.08, 0, false));
   // 亮屏面向 +z（贴在 lid 前面 0.014 + 0.014 = 0.028，不与 lid 共面）
-  lid.add(box(0.21, 0.13, 0.012, fm.screen, 0, 0.08, 0.022, false));
+  lid.add(box(0.186, 0.106, 0.028, fm.screen, 0, 0.08, 0.028, false));
   g.add(lid);
   parent.add(g);
 }
@@ -386,15 +386,15 @@ function addPottedPlant(
   const pot = cyl(0.11, 0.08, 0.18, fm.creamSoft, 0, 0.09, 0, 10);
   pot.castShadow = false;
   g.add(pot);
-  const soil = cyl(0.095, 0.095, 0.03, fm.walnut, 0, 0.19, 0, 10);
+  const soil = cyl(0.095, 0.095, 0.04, fm.walnut, 0, 0.20, 0, 10);
   soil.castShadow = false;
   g.add(soil);
   const puffs: [number, number, number, number][] = [
     [0, 0.34, 0, 0.13],
     [-0.08, 0.27, 0.05, 0.095],
-    [0.08, 0.28, -0.04, 0.1],
+    [0.11, 0.28, -0.04, 0.1],
     [0.02, 0.26, 0.08, 0.085],
-    [-0.05, 0.36, -0.05, 0.09],
+    [-0.08, 0.38, -0.09, 0.09],
   ];
   for (const [px, py, pz, r] of puffs) {
     const lf = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), fm.sage);
@@ -423,7 +423,7 @@ function addWallFrame(
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   g.add(box(w, h, 0.03, fm.oak, 0, 0, 0.015, false));
-  g.add(box(w - 0.06, h - 0.06, 0.028, artMat, 0, 0, 0.032, false));
+  g.add(box(w - 0.06, h - 0.06, 0.028, artMat, 0, 0, 0.044, false));
   parent.add(g);
 }
 
@@ -442,10 +442,10 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     /* ---------- 1F 厨房（西北 x -3.525~-0.46, z -2.825~0.44） ---------- */
     // 1. 北墙法式奶油白橱柜（x -3.45~-0.55, z -2.79~-2.25, 高 0.62）
     g.add(box(2.9, 0.56, 0.54, fm.cream, -2.0, 0.28, -2.52, true));
-    // 蜂蜜木台面（顶 y = 0.62，与灶台/水槽分段避免共面）
-    g.add(box(0.86, 0.06, 0.58, fm.oak, -3.02, 0.59, -2.52, false)); // 左段 x -3.45~-2.59
-    g.add(box(0.56, 0.06, 0.58, fm.oak, -1.56, 0.59, -2.52, false)); // 中段 x -1.84~-1.28
-    g.add(box(0.27, 0.06, 0.58, fm.oak, -0.685, 0.59, -2.52, false)); // 右段 x -0.82~-0.55
+    // 沿灶台与水槽边缘分段。v19 两扇北窗下只留低柜和水槽。
+    g.add(box(0.17, 0.06, 0.56, fm.oak, -3.365, 0.59, -2.51, false));
+    g.add(box(0.26, 0.06, 0.56, fm.oak, -2.69, 0.59, -2.51, false));
+    g.add(box(1.31, 0.06, 0.56, fm.oak, -1.205, 0.59, -2.51, false));
     // 农舍白色陶瓷水槽（x -2.56~-1.86，居中 x=-2.21 正对厨房北窗 w1f_n_kitchen1）
     g.add(box(0.7, 0.08, 0.56, fm.creamSoft, -2.21, 0.6, -2.51, false));
     g.add(box(0.58, 0.03, 0.42, fm.linenWarm, -2.21, 0.655, -2.51, false)); // 槽底微凹视觉
@@ -458,26 +458,25 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     spout.castShadow = false;
     g.add(spout);
 
-    // 黑色复古法式灶台（x -1.28~-0.82，居中 x=-1.05）＋正上方垂直对齐油烟机与两侧吊柜！
-    g.add(box(0.46, 0.06, 0.56, fm.stove, -1.05, 0.59, -2.51, false));
-    for (const [bx, bz] of [[-1.16, -2.6], [-0.94, -2.6], [-1.16, -2.42], [-0.94, -2.42]] as const) {
-      const burner = cyl(0.06, 0.06, 0.03, fm.creamSoft, bx, 0.635, bz, 8);
-      burner.castShadow = false;
-      g.add(burner);
+    // v19 仅最西墙垛 x=-3.40~-2.70 可挂柜。烟机、吊柜与灶台同轴，不遮窗。
+    g.add(box(0.46, 0.06, 0.56, fm.stove, STOVE_X, 0.59, -2.51, false));
+    for (const dx of [-0.11, 0.11]) {
+      for (const z of [-2.6, -2.42]) {
+        const burner = cyl(0.06, 0.06, 0.03, fm.creamSoft, STOVE_X + dx, 0.635, z, 8);
+        burner.castShadow = false;
+        g.add(burner);
+      }
     }
-    // 灶台正上方垂直对齐法式奶油白油烟机（x=-1.05，y 1.38~2.28）
-    g.add(box(0.56, 0.16, 0.42, fm.cream, -1.05, 1.46, -2.58, false));
-    g.add(box(0.32, 0.68, 0.28, fm.cream, -1.05, 1.88, -2.65, false));
-    g.add(box(0.58, 0.036, 0.44, fm.oak, -1.05, 1.36, -2.58, false)); // 油烟机下沿木线脚
-    // 油烟机东侧小吊柜（避开北窗 w1f_n_kitchen2 x=-0.95 窗顶 2.62 仅局部装饰，放在西角 x -3.44~-2.75）
-    g.add(box(0.66, 0.56, 0.3, fm.cream, -3.11, 1.86, -2.64, false));
-    g.add(box(0.68, 0.036, 0.32, fm.oak, -3.11, 2.16, -2.64, false));
+    g.add(box(0.56, 0.16, 0.42, fm.cream, STOVE_X, 1.46, -2.58, false));
+    g.add(box(0.58, 0.036, 0.44, fm.oak, STOVE_X, 1.362, -2.58, false));
+    g.add(box(0.66, 0.56, 0.3, fm.cream, STOVE_X, 1.82, -2.64, false));
+    g.add(box(0.68, 0.036, 0.32, fm.oak, STOVE_X, 2.118, -2.64, false));
 
-    // 2. 法式奶油复古冰箱（贴西墙北段 x -3.49~-2.95, z -2.18~-1.52，避开 z -0.95~-0.05 侧门）
-    g.add(box(0.52, 1.46, 0.64, fm.creamSoft, -3.22, 0.73, -1.85, true));
-    g.add(box(0.03, 0.03, 0.6, fm.linenWarm, -2.945, 0.96, -1.85, false)); // 上下门缝线
-    g.add(box(0.03, 0.22, 0.03, m.gold, -2.935, 1.16, -1.62, false)); // 上门把
-    g.add(box(0.03, 0.18, 0.03, m.gold, -2.935, 0.76, -1.62, false)); // 下门把
+    // 2. 冰箱收至 v14 的 z=-1.625~-1.025，灶前留出站位，南端不压侧门。
+    g.add(box(0.56, 1.46, 0.6, fm.creamSoft, -3.21, 0.73, -1.325, true));
+    g.add(box(0.03, 0.03, 0.56, fm.linenWarm, -2.915, 0.96, -1.325, false));
+    g.add(box(0.03, 0.22, 0.03, m.gold, -2.915, 1.16, -1.12, false));
+    g.add(box(0.03, 0.18, 0.03, m.gold, -2.915, 0.76, -1.12, false));
 
     // 3. 中央原木法式岛台（IMG_0316.JPG 灵魂！x -2.25~-1.35, z -1.35~-0.75, 高 0.58）
     g.add(box(0.9, 0.06, 0.6, fm.oak, -1.8, 0.55, -1.05, true)); // 厚实蜂蜜木台面
@@ -486,10 +485,10 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
         g.add(box(0.06, 0.52, 0.06, fm.oak, -1.8 + dx, 0.26, -1.05 + dz, false));
       }
     }
-    g.add(box(0.82, 0.036, 0.52, fm.oak, -1.8, 0.16, -1.05, false)); // 下层置物格
+    g.add(box(0.74, 0.036, 0.5, fm.oak, -1.8, 0.16, -1.05, false)); // 下层置物格
     // 下层藤编收纳篮 ×2
-    g.add(box(0.28, 0.15, 0.34, fm.wicker, -2.02, 0.255, -1.05, false));
-    g.add(box(0.28, 0.15, 0.34, fm.wicker, -1.58, 0.255, -1.05, false));
+    g.add(box(0.28, 0.15, 0.34, fm.wicker, -2.02, 0.253, -1.05, false));
+    g.add(box(0.28, 0.15, 0.34, fm.wicker, -1.58, 0.253, -1.05, false));
     // 台面面包篮与新鲜法棍面包（IMG_0316.JPG 细节）
     g.add(box(0.26, 0.07, 0.2, fm.wicker, -1.72, 0.615, -1.05, false));
     const bread1 = cyl(0.032, 0.032, 0.22, fm.cork, -1.75, 0.67, -1.05, 8);
@@ -506,9 +505,9 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
 
     // 4. 法式瓶罐多层开放储物架（IMG_0316.JPG 标志性细节！贴花房北隔断北侧 x -2.45~-1.45, z 0.14~0.41）
     g.add(box(1.0, 0.04, 0.26, fm.cream, -1.95, 0.02, 0.275, false));
-    for (const sx of [-2.43, -1.47]) g.add(box(0.04, 1.15, 0.26, fm.cream, sx, 0.575, 0.275, false));
-    for (const sy of [0.34, 0.68, 1.02, 1.15]) {
-      g.add(box(0.96, 0.032, 0.25, fm.cream, -1.95, sy, 0.275, false));
+    for (const sx of [-2.43, -1.47]) g.add(box(0.04, 1.24, 0.26, fm.cream, sx, 0.66, 0.275, false));
+    for (const sy of [0.34, 0.68, 1.02, 1.296]) {
+      g.add(box(sy > 1.2 ? 1 : 0.92, 0.032, 0.26, fm.cream, -1.95, sy, 0.275, false));
     }
     // 隔板上的玻璃罐／调味罐／收纳篮
     for (let row = 0; row < 3; row++) {
@@ -547,12 +546,12 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
       // 底座＋双座软垫（顶面 y = SEAT_HEIGHTS.sofa = 0.30）
       sf.add(box(1.26, 0.13, 0.56, fm.linen, 0, 0.155, 0, true));
       for (const dx of [-0.27, 0.27]) {
-        sf.add(box(0.52, 0.08, 0.48, fm.creamSoft, dx, 0.26, -0.02, false));
+        sf.add(box(0.52, 0.08, 0.42, fm.creamSoft, dx, 0.26, -0.065, false));
       }
       // 南侧靠背（背对主门，留出 1.58H 完整玄关）＋两侧圆润扶手
-      sf.add(box(1.26, 0.46, 0.13, fm.linen, 0, 0.45, 0.23, false));
+      sf.add(box(1.07, 0.46, 0.13, fm.linen, 0, 0.45, 0.23, false));
       for (const s of [-1, 1]) {
-        sf.add(box(0.11, 0.3, 0.56, fm.linen, s * 0.59, 0.34, 0, false));
+        sf.add(box(0.11, 0.27, 0.56, fm.linen, s * 0.59, 0.355, 0, false));
       }
       // 3 个淡粉与鼠尾草绿抱枕
       const c1 = box(0.22, 0.18, 0.08, fm.blush, -0.36, 0.39, 0.1, false);
@@ -568,38 +567,38 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
       sf.add(c3);
       g.add(sf);
     }
-    // 3. 客厅蜂蜜橡木茶几（x 0.45~1.35, z -0.05~0.45, 高 0.30）
-    g.add(box(0.88, 0.045, 0.48, fm.oak, 0.9, 0.2775, 0.2, true));
+    // 3. 客厅蜂蜜橡木茶几（x 0.45~1.35, z -0.2~0.3, 高 0.30）
+    g.add(box(0.88, 0.045, 0.48, fm.oak, 0.9, 0.2775, 0.05, true));
     for (const dx of [-0.38, 0.38]) {
       for (const dz of [-0.19, 0.19]) {
-        const leg = cyl(0.018, 0.014, 0.255, fm.cream, 0.9 + dx, 0.1275, 0.2 + dz, 7);
+        const leg = cyl(0.018, 0.014, 0.255, fm.cream, 0.9 + dx, 0.1275, 0.05 + dz, 7);
         leg.castShadow = false;
         g.add(leg);
       }
     }
     // 茶几托盘、茶壶、小花瓶与翻开的书
-    g.add(box(0.26, 0.028, 0.2, fm.creamSoft, 0.76, 0.314, 0.2, false));
+    g.add(box(0.26, 0.028, 0.2, fm.creamSoft, 0.76, 0.314, 0.05, false));
     const tpot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), fm.blush);
-    tpot.position.set(0.76, 0.37, 0.2);
+    tpot.position.set(0.76, 0.37, 0.05);
     tpot.castShadow = false;
     g.add(tpot);
-    const vase = cyl(0.025, 0.038, 0.11, fm.creamSoft, 1.08, 0.355, 0.22, 8);
+    const vase = cyl(0.025, 0.038, 0.11, fm.creamSoft, 1.08, 0.355, 0.07, 8);
     vase.castShadow = false;
     g.add(vase);
     const flw = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), m.shutterPink);
-    flw.position.set(1.08, 0.43, 0.22);
+    flw.position.set(1.08, 0.43, 0.07);
     flw.castShadow = false;
     g.add(flw);
 
     // 4. 壁炉炉火＋壁炉台装饰（配合 shell.ts 已有壁炉 x=-0.6, z=-0.75, 台面 y=1.19）
-    g.add(box(0.32, 0.07, 0.12, fm.walnut, -0.6, 0.06, -0.58, false));
+    g.add(box(0.32, 0.09, 0.12, fm.walnut, -0.6, 0.045, -0.55, false));
     const ember = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), m.lampWarm);
     ember.scale.set(1.3, 0.85, 0.7);
-    ember.position.set(-0.6, 0.15, -0.58);
+    ember.position.set(-0.6, 0.15, -0.55);
     ember.castShadow = false;
     g.add(ember);
     // 壁炉台复古圆钟＋双烛台
-    const clock = cyl(0.085, 0.085, 0.04, m.gold, -0.6, 1.28, -0.74, 12);
+    const clock = cyl(0.085, 0.085, 0.04, m.gold, -0.6, 1.275, -0.74, 12);
     clock.rotation.x = Math.PI / 2;
     clock.castShadow = false;
     g.add(clock);
@@ -617,46 +616,45 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     addPendantLantern(g, m, 0.85, 2.43, 0.45, 0.38);
 
     /* ---------- 1F 餐厅（东侧 x 1.55~3.525, z -1.85~1.65） ---------- */
-    // 1. 法式原木长餐桌（x 2.08~3.02, z -0.85~0.55, 高 0.56）
-    g.add(box(0.94, 0.05, 1.4, fm.oak, 2.55, 0.535, -0.15, true));
-    for (const dx of [-0.4, 0.4]) {
+    // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
+    g.add(box(0.85, 0.05, 1.4, fm.oak, 2.505, 0.535, -0.15, true));
+    for (const dx of [-0.35, 0.35]) {
       for (const dz of [-0.62, 0.62]) {
-        const leg = cyl(0.024, 0.018, 0.51, fm.cream, 2.55 + dx, 0.255, -0.15 + dz, 8);
+        const leg = cyl(0.024, 0.018, 0.51, fm.cream, 2.505 + dx, 0.255, -0.15 + dz, 8);
         leg.castShadow = false;
         g.add(leg);
       }
     }
     // 桌旗＋双层法式点心架
-    g.add(box(0.28, 0.028, 1.18, fm.creamSoft, 2.55, 0.574, -0.15, false));
-    const standStem = cyl(0.012, 0.018, 0.22, m.gold, 2.55, 0.69, -0.15, 8);
+    g.add(box(0.28, 0.028, 1.18, fm.creamSoft, 2.505, 0.574, -0.15, false));
+    const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694, -0.15, 8);
     standStem.castShadow = false;
     g.add(standStem);
-    const tier1 = cyl(0.11, 0.11, 0.028, fm.creamSoft, 2.55, 0.64, -0.15, 12);
+    const tier1 = cyl(0.11, 0.11, 0.028, fm.creamSoft, 2.505, 0.64, -0.15, 12);
     tier1.castShadow = false;
     g.add(tier1);
-    const tier2 = cyl(0.075, 0.075, 0.028, fm.creamSoft, 2.55, 0.74, -0.15, 12);
+    const tier2 = cyl(0.075, 0.075, 0.028, fm.creamSoft, 2.505, 0.74, -0.15, 12);
     tier2.castShadow = false;
     g.add(tier2);
-    // 4 把法式圆背餐椅（东西各 2 把，背后均留拉开净空）
-    addFrenchChair(g, fm, 1.84, -0.45, Math.PI / 2, fm.linen, fm.cream);
-    addFrenchChair(g, fm, 1.84, 0.15, Math.PI / 2, fm.linen, fm.cream);
-    addFrenchChair(g, fm, 3.26, -0.45, -Math.PI / 2, fm.linen, fm.cream);
-    addFrenchChair(g, fm, 3.26, 0.15, -Math.PI / 2, fm.linen, fm.cream);
-    // 2. 靠东墙南段法式餐边柜（x 3.12~3.49, z 1.55~2.45, 高 0.58，不挡窗）
-    g.add(box(0.36, 0.54, 0.9, fm.cream, 3.31, 0.27, 2.0, false));
-    g.add(box(0.39, 0.036, 0.94, fm.oak, 3.31, 0.558, 2.0, false));
-    addPottedPlant(g, fm, m, 3.31, 0.576, 1.72, 0.72, true);
-    addDeskLamp(g, m, 3.31, 0.576, 2.26);
-    addPendantLantern(g, m, 2.55, 2.43, -0.15, 0.36);
+    // 东西椅背均留出拉开净空。
+    for (const slot of seatsOf("dining_table")) {
+      addFrenchChair(g, fm, slot.x, slot.z, seatRotation(slot));
+    }
+    // 餐边柜落东北角，不压东窗、茶室门和电梯通道。
+    g.add(box(0.85, 0.54, 0.52, fm.cream, 3.045, 0.27, -2.51, false));
+    g.add(box(0.89, 0.036, 0.56, fm.oak, 3.045, 0.558, -2.51, false));
+    addPottedPlant(g, fm, m, 3.31, 0.576, -2.51, 0.72, true);
+    addDeskLamp(g, m, 2.8, 0.576, -2.51);
+    addPendantLantern(g, m, 2.505, 2.43, -0.15, 0.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
     addRug(g, fm.wicker, -2.18, 1.68, 1.15, 1.15, true);
     addWingbackChair(g, fm, -2.25, 1.65, Math.PI * 0.25, fm.linen, fm.sage);
     // 花房圆茶几（不挡入口）
-    const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.72, 0.42, 2.08, 14);
+    const sTblTop = cyl(0.24, 0.24, 0.036, fm.oak, -1.57, 0.418, 2.08, 14);
     sTblTop.castShadow = false;
     g.add(sTblTop);
-    const sTblLeg = cyl(0.03, 0.045, 0.4, fm.cream, -1.72, 0.2, 2.08, 8);
+    const sTblLeg = cyl(0.03, 0.045, 0.4, fm.cream, -1.57, 0.2, 2.08, 8);
     sTblLeg.castShadow = false;
     g.add(sTblLeg);
     // 弧形玻璃内侧错落盆栽群（绝不挡住东口 x=-1.2）
@@ -666,39 +664,34 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     addPottedPlant(g, fm, m, -2.55, 0, 0.82, 0.78, true);
 
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
-    addRug(g, fm.linen, 0.8, -4.03, 1.25, 1.55, false);
-    // 低矮浅奶油木茶桌（x 0.42~1.18, z -4.38~-3.68, 高 0.28）
-    g.add(box(0.76, 0.045, 0.7, fm.oak, 0.8, 0.2575, -4.03, true));
-    for (const dx of [-0.32, 0.32]) {
-      for (const dz of [-0.29, 0.29]) {
-        g.add(box(0.055, 0.235, 0.055, fm.oak, 0.8 + dx, 0.1175, -4.03 + dz, false));
+    // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
+    addRug(g, fm.linen, 1.1, -4, 1.8, 1.18);
+    g.add(box(0.9, 0.045, 0.6, fm.oak, 1.1, 0.2575, -4, true));
+    for (const dx of [-0.39, 0.39]) {
+      for (const dz of [-0.24, 0.24]) {
+        g.add(box(0.055, 0.235, 0.055, fm.oak, 1.1 + dx, 0.1175, -4 + dz, false));
       }
     }
     // 瓷茶壶＋茶杯
     const teaPot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), fm.creamSoft);
-    teaPot.position.set(0.75, 0.33, -4.03);
+    teaPot.position.set(1.02, 0.33, -4);
     teaPot.castShadow = false;
     g.add(teaPot);
-    for (const [cx, cz] of [[0.92, -4.16], [0.92, -3.9]] as const) {
+    for (const [cx, cz] of [[1.23, -4.13], [1.23, -3.87]] as const) {
       const cup = cyl(0.028, 0.022, 0.045, fm.blush, cx, 0.303, cz, 8);
       cup.castShadow = false;
       g.add(cup);
     }
-    // 2 块茶室软坐垫（高度 0.11H 对齐 cushion 落点）
-    for (const [cz, cMat] of [[-4.58, fm.blush], [-3.48, fm.creamSoft]] as const) {
-      const cush = cyl(0.22, 0.23, 0.082, cMat, 0.8, 0.069, cz, 14);
-      cush.castShadow = false;
-      g.add(cush);
+    for (const slot of seatsOf("tea_low_table")) {
+      const mat = slot.facingDeg === 90 ? fm.blush : fm.creamSoft;
+      g.add(box(0.35, 0.08, 0.5, mat, slot.x, SEAT_HEIGHTS.cushion - 0.04, slot.z, false));
     }
-    // 东侧浅奶油木矮茶柜（贴东墙 x 3.08~3.48, z -4.55~-3.45，绝不挡南北两门！）
-    g.add(box(0.38, 0.6, 1.1, fm.cream, 3.28, 0.3, -4.0, false));
-    g.add(box(0.41, 0.036, 1.14, fm.oak, 3.28, 0.618, -4.0, false));
-    addPottedPlant(g, fm, m, 3.28, 0.636, -4.32, 0.72, true);
-    const teaCaddy = cyl(0.055, 0.055, 0.13, fm.sage, 3.28, 0.7, -3.78, 8);
+    g.add(box(0.43, 0.6, 0.86, fm.cream, 3.26, 0.3, -4, false));
+    g.add(box(0.47, 0.036, 0.9, fm.oak, 3.26, 0.618, -4, false));
+    addPottedPlant(g, fm, m, 3.3, 0, -4.8, 1, true);
+    const teaCaddy = cyl(0.055, 0.055, 0.13, fm.sage, 3.26, 0.701, -3.78, 8);
     teaCaddy.castShadow = false;
     g.add(teaCaddy);
-    // 东侧圆蒲团（避开中间南北门通廊 x 1.3~2.5）
-    addPouf(g, fm, 2.75, -4.0, fm.linenWarm);
   }
 
   /* ========================================================================
@@ -719,10 +712,9 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
       }
     }
     // 4 把法式圆背雕花书椅（Work_Desk 4 座）
-    addFrenchChair(g, fm, -2.1, -1.82, 0, fm.linen, fm.cream);
-    addFrenchChair(g, fm, -1.2, -1.82, 0, fm.linen, fm.cream);
-    addFrenchChair(g, fm, -2.1, -0.38, Math.PI, fm.linen, fm.cream);
-    addFrenchChair(g, fm, -1.2, -0.38, Math.PI, fm.linen, fm.cream);
+    for (const slot of seatsOf("studio_work_table")) {
+      addFrenchChair(g, fm, slot.x, slot.z, seatRotation(slot));
+    }
 
     // 桌面 4 台笔记本电脑＋2 盏暖黄铜台灯＋笔筒/笔记本（IMG_0316.JPG 办公氛围！）
     addLaptop(g, fm, -2.1, 0.56, -1.32, Math.PI);
@@ -743,9 +735,9 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     addBookcase(g, fm, -1.6, -2.63, 2.25, 0.56, 0.28, 0, 37); // 窗下连排矮书柜（高 0.56 < 窗台 0.65）
 
     // 3. 西南角阅读休闲单椅＋针织圆脚凳＋编织圆地毯（还原 IMG_0316.JPG 右下角！）
-    addRug(g, fm.wicker, -2.85, -0.18, 1.05, 1.05, true);
+    addRug(g, fm.wicker, -2.85, -0.22, 1.01, 1.01, true);
     addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
-    addPouf(g, fm, -2.52, 0.04, fm.creamSoft);
+    addPouf(g, fm, -2.42, 0.04, fm.creamSoft);
 
     // 4. 工作室南墙软木灵感板（IMG_0316.JPG 同款！）＋编织收纳篮
     addWallFrame(g, fm, -1.65, 1.38, 0.29, 0.76, 0.52, Math.PI, fm.cork);
@@ -754,16 +746,15 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     addPendantLantern(g, m, -1.65, 2.43, -1.1, 0.38);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
-    addBookcase(g, fm, 3.32, -2.4, 0.76, 2.02, 0.3, -Math.PI / 2, 51); // 东北满墙高书柜
+    addBookcase(g, fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51); // 留出东墙室内壁灯下方的净空
     addBookcase(g, fm, 3.33, -1.45, 0.96, 0.56, 0.28, -Math.PI / 2, 67); // 东窗下矮书柜
     addRug(g, fm.linenWarm, 2.45, -1.55, 1.15, 1.15, true);
     addWingbackChair(g, fm, 2.48, -1.55, -Math.PI * 0.72, fm.linen, fm.sage);
-    addPouf(g, fm, 2.1, -1.25, fm.wicker);
     // 阅读小圆边几＋暖台灯
     const rSide = cyl(0.18, 0.18, 0.034, fm.oak, 2.52, 0.44, -2.25, 12);
     rSide.castShadow = false;
     g.add(rSide);
-    const rLeg = cyl(0.025, 0.035, 0.42, fm.cream, 2.52, 0.21, -2.25, 8);
+    const rLeg = cyl(0.025, 0.035, 0.423, fm.cream, 2.52, 0.2115, -2.25, 8);
     rLeg.castShadow = false;
     g.add(rLeg);
     addDeskLamp(g, m, 2.52, 0.457, -2.25);
@@ -772,7 +763,7 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     addRug(g, fm.linenWarm, 2.15, 0.96, 0.85, 1.6, false);
     // 床头朝东（rotY = -Math.PI / 2 使 local -Z 指向 +X 东墙）
     addFrenchBed(g, fm, 2.93, 0.4, -Math.PI / 2, fm.linen, fm.blush, false);
-    addFrenchBed(g, fm, 2.93, 1.53, -Math.PI / 2, fm.linen, fm.sage, false);
+    addFrenchBed(g, fm, 2.93, 1.53, -Math.PI / 2, fm.linen, fm.sage, true); // 东南窗下用低床头，含圆珠高 0.63 < 窗台 0.65
     addNightstand(g, fm, m, 3.3, 0.96, true);
     addWallFrame(g, fm, 1.47, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, fm.blush);
     addPendantLantern(g, m, 2.45, 2.43, 0.96, 0.38);
@@ -787,14 +778,15 @@ export function buildFurniture(m: Materials): { groups: GroupMap; materials: THR
     const bTop = cyl(0.28, 0.28, 0.036, fm.cream, -2.25, 0.52, 1.65, 14);
     bTop.castShadow = false;
     g.add(bTop);
-    const bStem = cyl(0.025, 0.04, 0.5, fm.cream, -2.25, 0.25, 1.65, 8);
+    const bStem = cyl(0.025, 0.04, 0.47, fm.cream, -2.25, 0.267, 1.65, 8);
     bStem.castShadow = false;
     g.add(bStem);
     const bBase = cyl(0.18, 0.2, 0.032, fm.cream, -2.25, 0.016, 1.65, 10);
     bBase.castShadow = false;
     g.add(bBase);
-    addFrenchChair(g, fm, -2.72, 1.65, Math.PI / 2, fm.blush, fm.cream);
-    addFrenchChair(g, fm, -1.78, 1.65, -Math.PI / 2, fm.blush, fm.cream);
+    for (const slot of seatsOf("terrace_bistro_table")) {
+      addFrenchChair(g, fm, slot.x, slot.z, seatRotation(slot), fm.blush);
+    }
     addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, true);
     addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, true);
   }

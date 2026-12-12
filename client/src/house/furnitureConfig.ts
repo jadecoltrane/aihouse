@@ -40,7 +40,7 @@ export interface FurnitureSlot {
 export interface FurnitureItemConfig {
   id: string;
   name: string;
-  room: RoomName | "露台" | "庭院";
+  room: RoomName | "露台" | "庭院" | "走廊";
   floor: 0 | 1 | 2 | 3;
   tags: FurnitureTag[];
   blocking: boolean;
@@ -82,6 +82,16 @@ export const FURNITURE_COLORS = {
   blossomCream: 0xfdf7ec, // 庭院奶油白花树花冠
 } as const;
 
+/** v19 厨房北墙仅最西 0.70H 为实墙，灶、烟机、吊柜和操作位共轴。 */
+export const STOVE_X = -3.05;
+
+function obstacle(
+  id: string, name: string, room: FurnitureItemConfig["room"], floor: FurnitureItemConfig["floor"],
+  x0: number, x1: number, z0: number, z1: number,
+): FurnitureItemConfig {
+  return { id, name, room, floor, tags: ["Decor"], blocking: true, footprint: { x0, x1, z0, z1 }, slots: [] };
+}
+
 const f1 = FLOOR_Y.f1;
 const f2 = FLOOR_Y.f2;
 const f3 = FLOOR_Y.f3;
@@ -96,9 +106,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: -3.45, x1: -0.55, z0: -2.79, z1: -2.25 },
+    footprint: { x0: -3.45, x1: -0.55, z0: -2.79, z1: -2.23 },
     slots: [
-      { id: "kitchen_stove_slot", x: -1.05, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
+      { id: "kitchen_stove_slot", x: STOVE_X, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
       { id: "kitchen_sink_slot", x: -2.2, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
     ],
   },
@@ -109,9 +119,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: -3.49, x1: -2.95, z0: -2.18, z1: -1.52 },
+    footprint: { x0: -3.49, x1: -2.89, z0: -1.625, z1: -1.025 },
     slots: [
-      { id: "kitchen_fridge_slot", x: -2.68, y: f1, z: -1.85, facingDeg: 270, action: "Eat" },
+      { id: "kitchen_fridge_slot", x: -2.61, y: f1, z: -1.325, facingDeg: 270, action: "Eat" },
     ],
   },
   {
@@ -145,8 +155,8 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking: true,
     footprint: { x0: 0.25, x1: 1.55, z0: 0.72, z1: 1.32 },
     slots: [
-      { id: "living_sofa_l", x: 0.58, y: f1, z: 0.56, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
-      { id: "living_sofa_r", x: 1.22, y: f1, z: 0.56, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_l", x: 0.63, y: f1, z: 0.51, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_r", x: 1.17, y: f1, z: 0.51, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -156,7 +166,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: 0.45, x1: 1.35, z0: -0.05, z1: 0.45 },
+    footprint: { x0: 0.45, x1: 1.35, z0: -0.2, z1: 0.3 },
     slots: [],
   },
   {
@@ -176,12 +186,12 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: 2.08, x1: 3.02, z0: -0.85, z1: 0.55 },
+    footprint: { x0: 2.08, x1: 2.93, z0: -0.85, z1: 0.55 },
     slots: [
-      { id: "dining_seat_w1", x: 1.78, y: f1, z: -0.45, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_w2", x: 1.78, y: f1, z: 0.15, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_e1", x: 3.28, y: f1, z: -0.45, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "dining_seat_e2", x: 3.28, y: f1, z: 0.15, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_w1", x: 1.84, y: f1, z: -0.45, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_w2", x: 1.84, y: f1, z: 0.15, facingDeg: 90, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_e1", x: 3.17, y: f1, z: -0.45, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "dining_seat_e2", x: 3.17, y: f1, z: 0.15, facingDeg: 270, action: "Eat", seatHeight: SEAT_HEIGHTS.chair },
     ],
   },
   {
@@ -191,7 +201,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: 3.12, x1: 3.49, z0: 1.55, z1: 2.45 },
+    footprint: { x0: 2.6, x1: 3.49, z0: -2.79, z1: -2.225 },
     slots: [],
   },
   {
@@ -201,9 +211,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: -2.58, x1: -1.92, z0: 1.32, z1: 1.98 },
+    footprint: { x0: -2.67, x1: -1.83, z0: 1.23, z1: 2.07 },
     slots: [
-      { id: "sunroom_chair_slot", x: -1.78, y: f1, z: 1.65, facingDeg: 135, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "sunroom_chair_slot", x: -1.6, y: f1, z: 1.55, facingDeg: 135, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -213,10 +223,11 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Fun", "Life_Food"],
     blocking: true,
-    footprint: { x0: 0.42, x1: 1.18, z0: -4.38, z1: -3.68 },
+    footprint: { x0: 0.65, x1: 1.55, z0: -4.3, z1: -3.7 },
     slots: [
-      { id: "tea_cushion_n", x: 0.8, y: f1, z: -4.6, facingDeg: 180, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
-      { id: "tea_cushion_s", x: 0.8, y: f1, z: -3.46, facingDeg: 0, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
+      // 保留旧 ID，实体位置按 v13 改为东西向。
+      { id: "tea_cushion_n", x: 0.375, y: f1, z: -4, facingDeg: 90, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
+      { id: "tea_cushion_s", x: 1.825, y: f1, z: -4, facingDeg: 270, action: "Rest", seatHeight: SEAT_HEIGHTS.cushion },
     ],
   },
   {
@@ -226,9 +237,11 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: 3.08, x1: 3.48, z0: -4.55, z1: -3.45 },
+    footprint: { x0: 3.025, x1: 3.495, z0: -4.45, z1: -3.55 },
     slots: [],
   },
+
+  obstacle("sunroom_table", "花房圆茶几", "花房", 1, -1.81, -1.33, 1.84, 2.32),
 
   /* ===================== 2F ===================== */
   {
@@ -273,9 +286,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 2,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: -3.38, x1: -2.72, z0: -0.52, z1: 0.14 },
+    footprint: { x0: -3.45, x1: -2.65, z0: -0.62, z1: 0.22 },
     slots: [
-      { id: "studio_lounge_slot", x: -2.6, y: f2, z: -0.15, facingDeg: 45, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "studio_lounge_slot", x: -2.42, y: f2, z: -0.36, facingDeg: 126, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -285,9 +298,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 2,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: 2.12, x1: 2.78, z0: -1.88, z1: -1.22 },
+    footprint: { x0: 2.06, x1: 2.9, z0: -1.97, z1: -1.13 },
     slots: [
-      { id: "study_chair_slot", x: 1.98, y: f2, z: -1.55, facingDeg: 315, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "study_chair_slot", x: 1.78, y: f2, z: -1.55, facingDeg: 310, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -333,10 +346,18 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking: true,
     footprint: { x0: -2.55, x1: -1.95, z0: 1.35, z1: 1.95 },
     slots: [
-      { id: "terrace_seat_w", x: -2.75, y: f2, z: 1.65, facingDeg: 90, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "terrace_seat_e", x: -1.75, y: f2, z: 1.65, facingDeg: 270, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "terrace_seat_w", x: -2.72, y: f2, z: 1.65, facingDeg: 90, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "terrace_seat_e", x: -1.78, y: f2, z: 1.65, facingDeg: 270, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
     ],
   },
+
+  obstacle("studio_low_shelf", "工作室窗下矮柜", "工作室", 2, -2.745, -0.455, -2.77, -2.46),
+  obstacle("studio_pouf", "工作室脚凳", "工作室", 2, -2.6, -2.24, -0.14, 0.22),
+  obstacle("studio_basket", "工作室收纳篮", "工作室", 2, -1.06, -0.78, 0, 0.28),
+  obstacle("study_low_shelf", "书房窗下矮柜", "书房", 2, 3.16, 3.47, -1.95, -0.95),
+  obstacle("study_side_table", "书房边几", "书房", 2, 2.34, 2.7, -2.43, -2.07),
+  obstacle("nightstand_a", "卧室 A 床头柜", "卧室A", 2, 3.12, 3.48, 0.79, 1.13),
+  obstacle("hall_chest", "走廊斗柜", "走廊", 2, -0.06, 0.76, 2.475, 2.805),
 
   /* ===================== 3F 阁楼 ===================== */
   {
@@ -370,11 +391,16 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 3,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: 2.15, x1: 2.75, z0: -2.15, z1: -1.55 },
+    footprint: { x0: 2.06, x1: 2.9, z0: -2.27, z1: -1.43 },
     slots: [
-      { id: "attic_chair_slot", x: 2.0, y: f3, z: -1.75, facingDeg: 225, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "attic_chair_slot", x: 1.85, y: f3, z: -1.75, facingDeg: 320, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
+
+  obstacle("attic_low_shelf", "阁楼矮书柜", "卧室B", 3, 3.13, 3.44, -2.545, -1.355),
+  obstacle("attic_bench", "阁楼长凳", "卧室B", 3, 1.455, 2.295, 2.41, 2.75),
+  obstacle("nightstand_b1", "阁楼西床头柜", "卧室B", 3, 0.34, 0.70, 1.07, 1.41),
+  obstacle("nightstand_b2", "阁楼东床头柜", "卧室B", 3, 3.10, 3.46, 1.07, 1.41),
 
   /* ===================== 室外庭院 ===================== */
   {
@@ -393,3 +419,15 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     ],
   },
 ];
+
+/** 软垫、座椅的位置和朝向直接复用交互表，避免建模和调度各维护一份坐标。 */
+export function seatsOf(id: string): FurnitureSlot[] {
+  const item = FURNITURE_CATALOG.find((entry) => entry.id === id);
+  if (!item?.slots.length) throw new Error(`Missing seats for ${id}`);
+  return item.slots;
+}
+
+/** 椅子局部正面为 +Z，配置表 0° 为 -Z，90° 为 +X。 */
+export function seatRotation(slot: FurnitureSlot): number {
+  return (180 - slot.facingDeg) * Math.PI / 180;
+}

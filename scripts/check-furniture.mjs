@@ -1,0 +1,107 @@
+#!/usr/bin/env bun
+// 阶段三离线检查。只创建家具几何，不连数据库、不依赖浏览器或宿主 SDK。
+import assert from "node:assert/strict";
+import * as THREE from "three";
+import { buildFurniture } from "../client/src/house/furniture.ts";
+import { buildCourtyardDecor } from "../client/src/house/courtyardDecor.ts";
+import { FURNITURE_CATALOG, seatsOf, STOVE_X } from "../client/src/house/furnitureConfig.ts";
+import { FLOOR_Y, LAYOUT } from "../client/src/house/villaConfig.ts";
+
+const levels = [0.05, FLOOR_Y.f1, FLOOR_Y.f2, FLOOR_Y.f3];
+const ids = new Set();
+const slots = [];
+const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
+const contains = (b, s) => b.x0 <= s.x && s.x <= b.x1 && b.z0 <= s.z && s.z <= b.z1;
+const blockers = FURNITURE_CATALOG.filter(item => item.blocking);
+for (const item of FURNITURE_CATALOG) {
+  const { footprint: b, floor, id } = item;
+  assert(!ids.has(id) && b.x0 < b.x1 && b.z0 < b.z1, id);
+  ids.add(id);
+  const others = blockers.filter(other => other.floor === floor);
+  if (item.blocking) {
+    for (const other of others) {
+      assert(other === item || !overlap(b, other.footprint), id + " / " + other.id);
+    }
+    if (floor > 0) assert(!overlap(b, LAYOUT.elevator), id + " × elevator");
+  }
+  for (const slot of item.slots) {
+    assert(!ids.has(slot.id), slot.id);
+    ids.add(slot.id);
+    assert.equal(slot.y, levels[floor], slot.id);
+    assert(!others.some(other => contains(other.footprint, slot)), slot.id);
+    if (floor > 0) assert(!contains(LAYOUT.elevator, slot), slot.id);
+    slots.push(slot);
+  }
+}
+assert.equal(slots.filter(s => s.action === "Sleep").length, 4);
+assert.equal(seatsOf("studio_work_table").length, 4);
+assert.equal(seatsOf("courtyard_meeting_table").length, 4);
+assert.equal(slots.find(s => s.id === "kitchen_stove_slot").x, STOVE_X);
+
+// 用实际网格的世界包围盒复核摆位，避免只校验与模型脱节的配置数字。
+const material = new THREE.MeshStandardMaterial();
+const palette = new Proxy({}, { get: () => material });
+const { groups } = buildFurniture(palette);
+const { groups: yard } = buildCourtyardDecor(palette);
+const floors = [yard.furn_courtyard, groups.furn_1f, groups.furn_2f, groups.furn_3f];
+const boxes = floors.map(group => {
+  group.updateMatrixWorld(true);
+  const list = [];
+  group.traverse(mesh => {
+    if (mesh.isMesh) list.push(new THREE.Box3().setFromObject(mesh, true));
+  });
+  return list;
+});
+const near = (a, b) => Math.abs(a - b) < 1e-5;
+const covers = (box, x, z) => box.min.x < x && x < box.max.x && box.min.z < z && z < box.max.z;
+for (const item of FURNITURE_CATALOG) {
+  const { x0, x1, z0, z1 } = item.footprint;
+  for (const slot of item.slots) {
+    if (slot.action === "Sleep") {
+      assert(boxes[item.floor].some(b => covers(b, (x0+x1)/2, (z0+z1)/2)
+        && near(b.max.y, slot.y + slot.bedHeight)), slot.id);
+    } else if (slot.seatHeight && item.id.endsWith("table")) {
+      assert(boxes[item.floor].some(b => covers(b, slot.x, slot.z)
+        && near(b.max.y, slot.y + slot.seatHeight)), slot.id);
+    }
+  }
+}
+for (const { min, max } of boxes[1]) {
+  if (min.z < -2.3 && min.x < -0.5 && max.y > FLOOR_Y.f1 + 0.90) {
+    assert(min.x >= -3.401 && max.x <= -2.699, "kitchen window");
+  }
+  if (min.z < -3 && max.y > FLOOR_Y.f1 + 0.04) {
+    assert(max.x <= 2.00001 || min.x >= 3.02499, "tea room aisle");
+  }
+}
+// 按 shell.ts 的门洞和门扇尺寸检查室内一侧净空，贴地的地毯不挡路。
+const entrances = [
+  [1, "主门", 0.025, 1.075, 2.3, 2.9],
+  [1, "厨房侧门", -3.6, -2.625, -0.95, -0.05],
+  [1, "花房东口", -1.4, -1, 0.85, 1.75],
+  [1, "餐厅至茶室", 1.5, 2.5, -3.4, -2.4],
+  [1, "茶室北门", 1.3, 2.3, -5.15, -4.575],
+  [2, "卧室 A 移门", 1.35, 1.85, 1.85, 2.75],
+  [2, "卧室 A 阳台门", 1.85, 2.85, 2.325, 2.9],
+  [2, "露台内开门", -1.2, -0.4, 0.85, 2.45],
+];
+for (const [floor, name, x0, x1, z0, z1] of entrances) {
+  for (const { min, max } of boxes[floor]) {
+    if (max.y < levels[floor] + 0.04 || min.y > levels[floor] + 1.85) continue;
+    assert(!overlap({ x0, x1, z0, z1 }, { x0: min.x, x1: max.x, z0: min.z, z1: max.z }), name);
+  }
+}
+const trees = floors[0].children.filter(o => o.isGroup && o.position.y === 0);
+assert.equal(trees.length, 4);
+for (const tree of trees) {
+  const { min, max } = new THREE.Box3().setFromObject(tree, true);
+  const { fence } = LAYOUT;
+  assert(near(min.y, 0) && min.x >= fence.x0 && max.x <= fence.x1 &&
+    min.z >= fence.z0 && max.z <= fence.z1, "tree outside lawn");
+  assert(!overlap({ x0: min.x, x1: max.x, z0: min.z, z1: max.z },
+    { x0: 2.2, x1: 4.5, z0: 4.7, z1: 6.4 }), "tree × dining platform");
+}
+const pole = boxes[0].find(b => b.max.y - b.min.y > 2 && b.max.x - b.min.x < 0.06);
+assert(pole && covers(pole, 3.35, 5.55), "umbrella center");
+assert(boxes[0].some(b => covers(b, 3.35, 5.55) && near(b.max.y, pole.min.y)), "umbrella base");
+console.log(`Furniture OK: ${blockers.length} footprints, ${slots.length} slots`);

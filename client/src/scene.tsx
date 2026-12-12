@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildVilla } from "./house/index";
-import { cameraAzimuthDeg, setFocusRoom } from "./house/views";
+import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {
   CAMERA_CONFIG,
@@ -15,15 +15,14 @@ import {
 } from "./houseConfig";
 
 /**
- * 粉色别墅娃娃屋 3D 空房（阶段二）：houseLayout v2 房子壳 + 相机。
+ * 粉色别墅娃娃屋 3D 场景（阶段三）：houseLayout v2 房子壳 + 相机。
  * 默认日常背面剖面态（北偏东 az=10.5°）、房子占满竖屏，单指 360° 旋转
  * 转到南面看完整外立面，9 视角按钮平滑推近＋墙体升降联动。
  * 相机防抖按 v60 原则：clampPan 在 controls.update 之后
  * 且 tween 期间跳过（先立 tween 再夹平移，不单帧瞬移）、
  * tween 前清 OrbitControls 的 _sphericalDelta/_panOffset
  * 惯量存量、阻尼按本帧真实 dt 折算到参考帧率。
- * 室内暖光是自发光 + 光晕占位，不加真实光源；场景只有
- * 环境半球光 + 主光（唯一阴影光）+ 弱补光打形体。
+ * 室内暖光由五盏点光源与材质共同表现，只有主光投影。
  */
 
 type Props = {
@@ -137,7 +136,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
     });
     scene.add(house.group);
-    house.setView(propsRef.current.floorView);
+    house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
     const applyPhase = (phase: DayPhase) => {
@@ -263,6 +262,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
     };
 
+    let lastAz = -1;
     let tween: {
       t0: number;
       fromSph: THREE.Spherical; toSph: THREE.Spherical;
@@ -283,9 +283,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       momentum._sphericalDelta.set(0, 0, 0);
       momentum._panOffset.set(0, 0, 0);
       const dest = viewPose(camera.aspect || 0.5, view, room);
-      // P1-R3：先把房间目标交给 views.ts，再切视角；非 focus 视角清掉房间目标。
-      setFocusRoom(view === "focus" ? (room ?? null) : null);
-      house.setView(view);
+      house.setView(view, room);
+      lastAz = -1;
       const fromDist = camera.position.distanceTo(controls.target);
       const toDist = dest.pos.distanceTo(dest.target);
       controls.minDistance = Math.min(
@@ -364,7 +363,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let raf = 0;
     let lastT = performance.now();
     // P1-13：相机方位角联动（az 变化 >1.5° 才推一次，避免每帧重启动画）。
-    let lastAz = -1;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const now = performance.now();
@@ -427,6 +425,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       phaseRef.current = null;
       controls.dispose();
       house.dispose();
+      sun.shadow.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);
     };

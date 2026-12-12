@@ -68,7 +68,7 @@ export function roofTexture(rx = 3, ry = 3) {
  *  克隆件记入 m.roofClones（贴图记入 m.textures），由 index.ts dispose 统一释放。 */
 export function roofMat(m: Materials, faceU: number, faceV: number, flipV = false): THREE.MeshStandardMaterial {
   const tex = roofTexture(Math.max(0.05, faceU / 1.2), Math.max(0.05, faceV / 1.2) * (flipV ? -1 : 1));
-  tex.anisotropy = 8;
+  tex.anisotropy = m.roof.map!.anisotropy;
   m.textures.push(tex);
   // 2026-12-11 屋顶返修 P1：瓦片克隆件出生即带极轻微暖粉漫反射（白天 0.06），
   // applyPhaseToMaterials 再按相位同步更新；消除傍晚背光发黑发泥
@@ -256,6 +256,8 @@ export function createMaterials(maxAniso = 8): Materials {
     color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.09, // 降雾：日常 0.09（views 按视角再调）
     roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
   });
+  // 单层薄片无需先画背面再画正面；保留 DoubleSide，从室内外都可见。
+  for (const mat of [glass, glassInner, glassDark, glassElevator, halo]) mat.forceSinglePass = true;
   // P2-3：屋顶内衬改 FrontSide（可见面为坡板底面，外法线朝室内，单面足矣）
   // ＋polygonOffset 推后 2 档防与外瓦共面；userData.noShadow 令合批时强制关投影、
   // 且不进顶点色桶（保留原材质，polygonOffset/FrontSide 合批后仍有效）。
@@ -467,35 +469,43 @@ export function wallWithHoles(
   holes: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean; circle?: { cx: number; cy: number; r: number } }[],
 ): THREE.Mesh {
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(len, 0);
-  shape.lineTo(len, height);
-  shape.lineTo(0, height);
-  shape.closePath();
-  for (const h of holes) {
-    const p = new THREE.Path();
-    if (h.circle) {
-      p.absarc(h.circle.cx, h.circle.cy, h.circle.r, 0, Math.PI * 2, true);
-      shape.holes.push(p);
-      continue;
-    }
+  // 落地门是外轮廓的缺口。闭合孔洞若与底边相切，挤出时会在门下生成两张
+  // 方向相反的薄面，其中一张与完成面同向共面。门洞尺寸和墙体外轮廓保持不变。
+  // 卧室移门还贴着墙的起点，门旁没有可供挤出的竖边。
+  const left = holes.find(h => !h.circle && h.y0 === 0 && Math.abs(h.c0) < 1e-8);
+  shape.moveTo(0, left ? left.y1 - (left.roundTop ? left.c1 / 2 : 0) : 0);
+  const traceOpening = (path: THREE.Path, h: typeof holes[number]) => {
     if (h.roundTop) {
       const r = (h.c1 - h.c0) / 2;
       const cy = h.y1 - r;
-      p.moveTo(h.c0, h.y0);
-      p.lineTo(h.c0, cy);
-      p.absarc((h.c0 + h.c1) / 2, cy, r, Math.PI, 0, true);
-      p.lineTo(h.c1, h.y0);
-      p.closePath();
+      path.lineTo(h.c0, cy);
+      path.absarc((h.c0 + h.c1) / 2, cy, r, Math.PI, 0, true);
+    } else {
+      path.lineTo(h.c0, h.y1);
+      path.lineTo(h.c1, h.y1);
+    }
+    path.lineTo(h.c1, h.y0);
+  };
+  for (const h of [...holes].sort((a, b) => a.c0 - b.c0)) {
+    if (!h.circle && h.y0 === 0) {
+      if (h !== left) shape.lineTo(h.c0, 0);
+      traceOpening(shape, h);
+      continue;
+    }
+    const p = new THREE.Path();
+    if (h.circle) {
+      p.absarc(h.circle.cx, h.circle.cy, h.circle.r, 0, Math.PI * 2, true);
     } else {
       p.moveTo(h.c0, h.y0);
-      p.lineTo(h.c1, h.y0);
-      p.lineTo(h.c1, h.y1);
-      p.lineTo(h.c0, h.y1);
+      traceOpening(p, h);
       p.closePath();
     }
     shape.holes.push(p);
   }
+  shape.lineTo(len, 0);
+  shape.lineTo(len, height);
+  shape.lineTo(0, height);
+  shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
@@ -985,7 +995,7 @@ export function dressLantern(
   cap.castShadow = false;
   parent.add(cap);
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), mat.halo);
-  halo.position.set(x + ox * 0.012, y, z + oz * 0.012);
+  halo.position.set(x + ox * 0.03, y, z + oz * 0.03);
   if (facing === "n") halo.rotation.y = Math.PI;
   else if (facing === "e") halo.rotation.y = Math.PI / 2;
   else if (facing === "w") halo.rotation.y = -Math.PI / 2;

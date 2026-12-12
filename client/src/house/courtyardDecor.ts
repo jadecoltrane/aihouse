@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FURNITURE_COLORS, SEAT_HEIGHTS } from "./furnitureConfig";
+import { FURNITURE_COLORS, SEAT_HEIGHTS, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
@@ -26,7 +26,7 @@ function addOutdoorChair(
   ch.position.set(x, yBase, z);
   ch.rotation.y = rotY;
   const sh = SEAT_HEIGHTS.chair; // 0.34
-  const legH = sh - 0.04;
+  const legH = sh - 0.064;
   for (const dx of [-0.14, 0.14]) {
     for (const dz of [-0.14, 0.14]) {
       const leg = cyl(0.016, 0.013, legH, frameMat, dx, legH / 2, dz, 7);
@@ -36,10 +36,10 @@ function addOutdoorChair(
   }
   // 座面＋软垫（顶面精确 y = sh = 0.34）
   ch.add(box(0.34, 0.036, 0.34, frameMat, 0, sh - 0.046, 0, false));
-  ch.add(box(0.3, 0.032, 0.3, seatMat, 0, sh - 0.016, 0, false));
+  ch.add(box(0.25, 0.028, 0.25, seatMat, 0, sh - 0.014, 0, false));
   // 法式圆拱靠背（沿 -z 侧，椅子正面朝 +z）
   for (const dx of [-0.14, 0.14]) {
-    const post = cyl(0.014, 0.014, 0.34, frameMat, dx, sh + 0.16, -0.145, 6);
+    const post = cyl(0.014, 0.014, 0.348, frameMat, dx, sh + 0.146, -0.145, 6);
     post.castShadow = false;
     ch.add(post);
   }
@@ -47,7 +47,7 @@ function addOutdoorChair(
   arch.position.set(0, sh + 0.32, -0.145);
   arch.castShadow = false;
   ch.add(arch);
-  ch.add(box(0.28, 0.03, 0.024, frameMat, 0, sh + 0.18, -0.145, false));
+  ch.add(box(0.258, 0.03, 0.024, frameMat, 0, sh + 0.18, -0.145, false));
   parent.add(ch);
 }
 
@@ -71,8 +71,9 @@ function addFloweringTree(
   g.add(trunk);
 
   const b1 = cyl(0.032, 0.052, 0.62, trunkMat, 0.16, 1.32, 0.08, 7);
-  b1.rotation.z = -0.52;
+  b1.rotation.z = -0.62;
   b1.rotation.x = 0.2;
+  b1.rotation.y = Math.PI / 7;
   b1.castShadow = false;
   g.add(b1);
 
@@ -100,17 +101,18 @@ function addFloweringTree(
 
   // 外层点缀粉白／奶油白花簇
   const blossomClumps: [number, number, number, number][] = [
-    [0.05, 2.08, 0.06, 0.26],
-    [-0.42, 1.72, 0.26, 0.22],
-    [0.46, 1.76, -0.1, 0.23],
-    [0.24, 1.7, 0.4, 0.21],
-    [-0.26, 1.82, -0.34, 0.22],
+    [0.05, 2.17, 0.06, 0.26],
+    [-0.46, 1.8, 0.32, 0.22],
+    [0.52, 1.84, -0.06, 0.23],
+    [0.25, 1.77, 0.48, 0.21],
+    [-0.34, 1.91, -0.41, 0.22],
     [0.32, 1.94, 0.22, 0.2],
-    [-0.3, 1.96, 0.05, 0.21],
+    [-0.42, 2.02, 0.05, 0.21],
   ];
   for (const [bx, by, bz, r] of blossomClumps) {
     const bl = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), blossomMat);
     bl.scale.set(1.1, 0.85, 1.05);
+    bl.rotation.y = Math.PI / 8;
     bl.position.set(bx, by, bz);
     bl.castShadow = false;
     g.add(bl);
@@ -162,13 +164,13 @@ function addEntryPot(
   yBase: number,
   z: number,
 ) {
-  const pot = cyl(0.13, 0.095, 0.22, potMat, x, yBase + 0.11, z, 10);
+  const pot = cyl(0.13, 0.095, 0.202, potMat, x, yBase + 0.101, z, 10);
   pot.castShadow = false;
   parent.add(pot);
   const rim = cyl(0.145, 0.135, 0.036, potMat, x, yBase + 0.22, z, 10);
   rim.castShadow = false;
   parent.add(rim);
-  const soil = cyl(0.115, 0.115, 0.028, soilMat, x, yBase + 0.23, z, 10);
+  const soil = cyl(0.115, 0.115, 0.028, soilMat, x, yBase + 0.252, z, 10);
   soil.castShadow = false;
   parent.add(soil);
   const bush = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), leafMat);
@@ -227,13 +229,13 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; materials
     // 4 条法式桌腿（略内缩，避开中心伞杆）
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const leg = cyl(0.024, 0.018, 0.5, creamMat, cx + 0.36 * Math.cos(a), yFloor + 0.25, cz + 0.36 * Math.sin(a), 8);
+      const leg = cyl(0.024, 0.018, 0.4675, creamMat, cx + 0.36 * Math.cos(a), yFloor + 0.23375, cz + 0.36 * Math.sin(a), 8);
       leg.castShadow = false;
       g.add(leg);
     }
 
     // 遮阳伞杆：垂直居中穿过餐桌中心 (cx, cz)（y 0.12 → 2.38）
-    const pole = cyl(0.026, 0.028, 2.26, oakMat, cx, yFloor + 1.25, cz, 10);
+    const pole = cyl(0.026, 0.028, 2.26, oakMat, cx, yFloor + 1.20, cz, 10);
     pole.castShadow = true;
     g.add(pole);
     // 遮阳伞 8 瓣粉白交替条纹伞顶（底沿 y=1.96，伞顶 y=2.36，半径 1.12）
@@ -255,18 +257,8 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; materials
     g.add(finial);
 
     // 4 把法式户外餐椅（均匀分布在桌周东北/东南/西南/西北，留足 Work_Meeting 4 个 slot）
-    const chairAngles = [
-      Math.PI * 0.25, // 东南 (+x, +z)
-      Math.PI * 0.75, // 西南 (-x, +z)
-      Math.PI * 1.25, // 西北 (-x, -z)
-      Math.PI * 1.75, // 东北 (+x, -z)
-    ];
-    for (const a of chairAngles) {
-      const chX = cx + 0.84 * Math.cos(a);
-      const chZ = cz + 0.84 * Math.sin(a);
-      // 椅子正面朝 +z，指向桌心 (cx - chX, cz - chZ)
-      const rotY = Math.atan2(cx - chX, cz - chZ);
-      addOutdoorChair(g, creamMat, cushionMat, chX, yFloor, chZ, rotY);
+    for (const slot of seatsOf("courtyard_meeting_table")) {
+      addOutdoorChair(g, creamMat, cushionMat, slot.x, slot.y, slot.z, seatRotation(slot));
     }
 
     // 桌面下午茶点心（绕开中心伞杆）
@@ -286,13 +278,13 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; materials
    * 2. 庭院树木（严格自然入土、完全位于草坪内、远离围栏与铺装交界线）
    * ======================================================================== */
   // 东南前院草坪（右侧平台东侧草坪，参考 IMG_0316.JPG 右侧奶油白花树）
-  addFloweringTree(g, trunkMat, sageLeaf, blossomCream, 4.92, 6.42, 0.96);
+  addFloweringTree(g, trunkMat, sageLeaf, blossomCream, 4.93, 6.42, 0.48);
   // 西南前院草坪（喷泉 (-3.35, 5.55, r=1.0) 西侧开阔草坪）
   addFloweringTree(g, trunkMat, sageLeaf, blossomPink, -5.42, 5.95, 1.04);
   // 西北后院草坪（呼应花架长椅）
   addFloweringTree(g, trunkMat, m.leaf, blossomCream, -5.15, -5.55, 1.0);
   // 东北角草坪（茶室东北侧，远离北围栏 z=-6.85 与东围栏 x=5.35）
-  addFloweringTree(g, trunkMat, sageLeaf, blossomPink, 4.58, -5.95, 0.92);
+  addFloweringTree(g, trunkMat, sageLeaf, blossomPink, 4.55, -5.95, 0.86);
 
   /* ========================================================================
    * 3. 草坪开花灌木丛（仅落草坪，绝不碰地砖）＋门口成对陶盆绿植
@@ -307,9 +299,9 @@ export function buildCourtyardDecor(m: Materials): { groups: GroupMap; materials
   // 入户院门内侧草坪边缘成对奶油白陶盆（装盆，不挡主道 x -0.25~1.35）
   addEntryPot(g, creamMat, trunkMat, m.mintLeaf, m.shutterPink, -0.52, 0.025, 6.72);
   addEntryPot(g, creamMat, trunkMat, m.mintLeaf, m.shutterPink, 1.62, 0.025, 6.72);
-  // 主门平台两侧边缘陶盆（落平台顶 y=0.49，不挡门扇 x 0.025~1.075）
-  addEntryPot(g, creamMat, trunkMat, sageLeaf, m.shutterPink, -0.05, 0.49, 3.35);
-  addEntryPot(g, creamMat, trunkMat, sageLeaf, m.shutterPink, 1.15, 0.49, 3.35);
+  // 主门平台两侧边缘陶盆（落平台顶 y=0.45，不挡门扇 x 0.025~1.075）
+  addEntryPot(g, creamMat, trunkMat, sageLeaf, m.shutterPink, -0.05, 0.45, 3.35);
+  addEntryPot(g, creamMat, trunkMat, sageLeaf, m.shutterPink, 1.15, 0.45, 3.35);
 
   return { groups: G, materials };
 }

@@ -15,7 +15,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * wall_1f_tea_nw；不再整组压 wall_3f_gables /
  * wall_3f_knees。daily 只藏北山墙＋茶室北/西墙，留南山墙与东墙。
  * P1-R3：focus 不再是 open 的复刻——带房间目标参数（见 ROOM_FOCUS／
- * setFocusRoom／focusRules）：按房间楼层取对应单层规则（f1/f2/f3），
+ * focusRules）：按房间楼层取对应单层规则（f1/f2/f3），
  * 隐藏该房间上方全部楼板与屋顶＋其余楼层，相机飞向房间目标；
  * 无房间目标时才回退全敞开；室外开会走 show 的完整外壳（App.tsx 的
  * 「室外开会」按钮，暂无后端开会事件，按钮即事件入口）。
@@ -45,7 +45,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_3f_e_knee: "full", // 膝墙满高封屋顶漏缝，不再压矮
     wall_3f_w_knee: "full",
   },
-  // 2 全敞开：面向镜头 2 面外墙压 +0.25H（运行时按相机象限判定，见 applyAzimuth）
+  // 2 全敞开：面向镜头 2 面外墙压 +0.25H（运行时按相机象限判定，见 setAzimuth）
   open: {
     part_1f_int: "cut25",
     part_2f_int: "cut25",
@@ -187,16 +187,6 @@ export const ELEVATOR_SEGMENTS: Record<FloorView, ("elevator_f1" | "elevator_f2"
   focus: ["elevator_f1", "elevator_f2", "elevator_f3"],
 };
 
-/** 房间聚焦目标（P1-R3）：scene.tsx 在飞 focus 前调 setFocusRoom；
- * applyView 按房间楼层取分层规则＋井段；无房间目标（null）时回退全敞开。
- * index.ts 的 setView 只传 view 不传房间，故用模块级暂存衔接，
- * applyView 也接受第 4 个可选参数供直接调用／自检。 */
-let pendingFocusRoom: RoomName | null = null;
-let activeFocusRoom: RoomName | null = null;
-export function setFocusRoom(room: RoomName | null): void {
-  pendingFocusRoom = room;
-}
-
 /** focus 下某房间的静态规则：取对应单层视角（f1/f2/f3）——隐藏该房间
  * 上方全部楼板与屋顶（slab_2f/slab_3f/roof_tea/三坡屋顶）＋其余
  * 楼层；无房间目标时回退全敞开（VIEW_RULES.focus＝open）。 */
@@ -308,148 +298,146 @@ function dynamicRule(view: FloorView, name: string, azimuthDeg: number, room: Ro
   return null;
 }
 
-/* ---------- 插值动画（applyView / applyAzimuth 共用一张目标表） ---------- */
+/* ---------- 插值动画（setView / setAzimuth 共用一张目标表） ---------- */
 
 type Target = { from: number; to: number; visible: boolean };
-let rafId = 0;
-let activeGroups: Record<string, THREE.Group> | null = null;
-let activeView: FloorView = "daily";
-const activeTargets = new Map<THREE.Group, Target>();
-/** P0-4：上一次 applyView 的隐藏集（楼层/屋顶组）；仅当它变化时，动画完成才补烘一次阴影图。 */
-let lastHiddenSet: Set<string> | null = null;
-let pendingShadowRefresh: (() => void) | null = null;
-
-/** P2-2 防闪：压矮态（scale.y < 0.5）隐藏高于 0.35H 的窗饰与线框，避免被压成 0.004H 薄纸片频闪。 */
-function syncCutDecor(g: THREE.Group) {
-  const showDecor = g.scale.y >= 0.5;
-  for (const child of g.children) {
-    if (child.userData?.hideWhenCut) child.visible = showDecor;
-  }
-}
-
-function animateTargets() {
-  cancelAnimationFrame(rafId);
-  // 重启动画时从当前 scale.y 续跑，避免未改动的组跳回旧起点。
-  for (const [g, t] of activeTargets) {
-    t.from = g.scale.y;
-    syncCutDecor(g);
-  }
-  const t0 = performance.now();
-  const dur = 250;
-  const step = () => {
-    const now = performance.now();
-    const k = Math.min(1, (now - t0) / dur);
-    const ease = 1 - Math.pow(1 - k, 3);
-    for (const [g, t] of activeTargets) {
-      g.scale.y = t.from + (t.to - t.from) * ease;
-      syncCutDecor(g);
-      if (k >= 1 && !t.visible) g.visible = false;
-    }
-    if (k < 1) {
-      rafId = requestAnimationFrame(step);
-    } else if (pendingShadowRefresh) {
-      // P0-4：动画终帧、隐藏集已落定后，单次补烘阴影图（替代首帧同步 needsUpdate
-      // 把未隐藏屋顶的死影冻进 daily/open/f1/f2）；applyAzimuth 旋转不触发。
-      const cb = pendingShadowRefresh;
-      pendingShadowRefresh = null;
-      cb();
-    }
-  };
-  rafId = requestAnimationFrame(step);
-}
-
-function setTarget(g: THREE.Group, rule: CutRule) {
-  const fullH = (g.userData.fullH as number) || 1;
-  const t = ruleTarget(rule, fullH);
-  if (t.visible) g.visible = true;
-  const prev = activeTargets.get(g);
-  if (prev && Math.abs(prev.to - t.scaleY) < 1e-4 && prev.visible === t.visible) return false;
-  activeTargets.set(g, { from: g.scale.y, to: t.scaleY, visible: t.visible });
-  return true;
-}
-
-/**
- * 应用视角：0.25s easeOut 插值 scale.y；hide 的组在插值结束时隐藏，
- * 显示的组先恢复 visible 再插值。返回取消函数。
- * focus 可带房间目标（第 4 参数，或先调 setFocusRoom）：有房间时按
- * 房间楼层取分层规则＋井段，无房间时回退全敞开。
- */
-export function applyView(
+/** 每个场景单独持有动画与房间状态，销毁时不影响其他实例。 */
+export function createViewController(
   groups: Record<string, THREE.Group>,
-  view: FloorView,
-  glassOpacity?: (opacity: number) => void,
-  room?: RoomName | null,
-  /** P0-4：动画完成且隐藏集变化时调用一次（scene.tsx 补烘阴影图）。 */
+  syncWalls: () => void,
+  glassOpacity: (opacity: number) => void,
   onSettled?: () => void,
-): () => void {
-  cancelAnimationFrame(rafId);
-  activeGroups = groups;
-  activeView = view;
-  activeFocusRoom = view === "focus" ? (room ?? pendingFocusRoom) : null;
-  pendingFocusRoom = activeFocusRoom;
-  activeTargets.clear();
-  const rules = view === "focus" ? focusRules(activeFocusRoom) : VIEW_RULES[view];
-  // P1-R3a：focus 带房间时用房间方位角（ROOM_FOCUS），不用默认 35°——
-  // 否则同向切入／重复点选时 setAzimuth 不触发，面向镜头的
-  // 外墙满高堵死房间。
-  const azimuth = view === "focus" && activeFocusRoom ? ROOM_FOCUS[activeFocusRoom].azimuthDeg : VIEW_CAMERA[view].azimuthDeg;
-  for (const [name, g] of Object.entries(groups)) {
-    if (g.userData.neverCut) continue;
-    if (name.startsWith("elevator_f")) continue; // 井段由 ELEVATOR_SEGMENTS 单独控制
-    if (name.startsWith("exterior_")) continue; // 托盘/远景不参与视角升降，视角切换不得复位显隐
-    const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
-    setTarget(g, dyn ?? rules[name] ?? "full");
-  }
-  // 电梯井段显隐（focus 按房间楼层截断）
-  const segs = new Set(
-    view === "focus" ? focusElevatorSegments(activeFocusRoom) : ELEVATOR_SEGMENTS[view],
-  );
-  for (const [name, g] of Object.entries(groups)) {
-    if (name.startsWith("elevator_f")) g.visible = segs.has(name as never);
-  }
-  // 电梯玻璃降雾：日常 0.09，客厅大景再降至 0.08（index.ts 回调只调 glassElevator）
-  glassOpacity?.(view === "living" ? 0.08 : 0.09);
-  // P0-4：算本次隐藏集（hide 规则组＋井段外组）；仅当它相对上次变化时，
-  // 才在动画终帧补烘一次阴影图——旋转（applyAzimuth）不重烘。
-  const hidden = new Set<string>();
-  for (const [name, g] of Object.entries(groups)) {
-    if (g.userData.neverCut) continue;
-    if (name.startsWith("elevator_f")) {
-      if (!segs.has(name as never)) hidden.add(name);
-      continue;
-    }
-    if (name.startsWith("exterior_")) continue;
-    const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
-    if ((dyn ?? rules[name] ?? "full") === "hide") hidden.add(name);
-  }
-  const changed = !lastHiddenSet
-    || hidden.size !== lastHiddenSet.size
-    || [...hidden].some((n) => !lastHiddenSet!.has(n));
-  lastHiddenSet = hidden;
-  if (changed && onSettled) pendingShadowRefresh = onSettled;
-  animateTargets();
-  return () => cancelAnimationFrame(rafId);
-}
+) {
+  let rafId = 0;
+  let activeFocusRoom: RoomName | null = null;
+  let activeView: FloorView = "daily";
+  const activeTargets = new Map<THREE.Group, Target>();
+  /** P0-4：上一次 setView 的隐藏集（楼层/屋顶组）；仅当它变化时，动画完成才补烘一次阴影图。 */
+  let lastHiddenSet: Set<string> | null = null;
+  let pendingShadowRefresh: (() => void) | null = null;
 
-/**
- * 帧循环接入的方位角联动（scene.tsx 每帧调，az 变化超过阈值才生效）：
- * daily 南北翻转＋open/f1/f2/f3/focus 面向镜头 2 面外墙动态压矮。
- * 只改动态组的插值目标，其余组不动。
- */
-export function applyAzimuth(
-  groups: Record<string, THREE.Group>,
-  view: FloorView,
-  azimuthDeg: number,
-): void {
-  if (!activeGroups || activeGroups !== groups || activeView !== view) return;
-  let changed = false;
-  const names = dynamicNames(view, activeFocusRoom);
-  for (const name of names) {
-    const g = groups[name];
-    if (!g || g.userData.neverCut) continue;
-    const dyn = dynamicRule(view, name, azimuthDeg, activeFocusRoom);
-    const rule = dyn ?? (view === "focus" ? focusRules(activeFocusRoom)[name] : VIEW_RULES[view][name]) ?? "full";
-    if (setTarget(g, rule)) changed = true;
+  /** P2-2 防闪：压矮态（scale.y < 0.5）隐藏高于 0.35H 的窗饰与线框，避免被压成 0.004H 薄纸片频闪。 */
+  function syncCutDecor(g: THREE.Group) {
+    const showDecor = g.scale.y >= 0.5;
+    for (const child of g.children) {
+      if (child.userData?.hideWhenCut) child.visible = showDecor;
+    }
   }
-  if (changed) animateTargets();
+
+  function animateTargets() {
+    cancelAnimationFrame(rafId);
+    // 重启动画时从当前 scale.y 续跑，避免未改动的组跳回旧起点。
+    for (const [g, t] of activeTargets) {
+      t.from = g.scale.y;
+      syncCutDecor(g);
+    }
+    const t0 = performance.now();
+    const dur = 250;
+    const step = () => {
+      const now = performance.now();
+      const k = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - k, 3);
+      for (const [g, t] of activeTargets) {
+        g.scale.y = t.from + (t.to - t.from) * ease;
+        syncCutDecor(g);
+        if (k >= 1 && !t.visible) g.visible = false;
+      }
+      syncWalls();
+      if (k < 1) {
+        rafId = requestAnimationFrame(step);
+      } else if (pendingShadowRefresh) {
+        // P0-4：动画终帧、隐藏集已落定后，单次补烘阴影图（替代首帧同步 needsUpdate
+        // 把未隐藏屋顶的死影冻进 daily/open/f1/f2）；setAzimuth 旋转不触发。
+        const cb = pendingShadowRefresh;
+        pendingShadowRefresh = null;
+        cb();
+      }
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function setTarget(g: THREE.Group, rule: CutRule) {
+    const fullH = (g.userData.fullH as number) || 1;
+    const t = ruleTarget(rule, fullH);
+    if (t.visible) g.visible = true;
+    const prev = activeTargets.get(g);
+    if (prev && Math.abs(prev.to - t.scaleY) < 1e-4 && prev.visible === t.visible) return false;
+    activeTargets.set(g, { from: g.scale.y, to: t.scaleY, visible: t.visible });
+    return true;
+  }
+
+  /**
+   * 应用视角：0.25s easeOut 插值 scale.y；hide 的组在插值结束时隐藏，
+   * 显示的组先恢复 visible 再插值。
+   */
+  function setView(view: FloorView, room: RoomName | null = null) {
+    activeView = view;
+    activeFocusRoom = view === "focus" ? room : null;
+    activeTargets.clear();
+    const rules = view === "focus" ? focusRules(activeFocusRoom) : VIEW_RULES[view];
+    // P1-R3a：focus 带房间时用房间方位角（ROOM_FOCUS），不用默认 35°——
+    // 否则同向切入／重复点选时 setAzimuth 不触发，面向镜头的
+    // 外墙满高堵死房间。
+    const azimuth = view === "focus" && activeFocusRoom ? ROOM_FOCUS[activeFocusRoom].azimuthDeg : VIEW_CAMERA[view].azimuthDeg;
+    for (const [name, g] of Object.entries(groups)) {
+      if (g.userData.neverCut) continue;
+      if (name.startsWith("elevator_f")) continue; // 井段由 ELEVATOR_SEGMENTS 单独控制
+      if (name.startsWith("exterior_")) continue; // 托盘/远景不参与视角升降，视角切换不得复位显隐
+      const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
+      setTarget(g, dyn ?? rules[name] ?? "full");
+    }
+    // 电梯井段显隐（focus 按房间楼层截断）
+    const segs = new Set(
+      view === "focus" ? focusElevatorSegments(activeFocusRoom) : ELEVATOR_SEGMENTS[view],
+    );
+    for (const [name, g] of Object.entries(groups)) {
+      if (name.startsWith("elevator_f")) g.visible = segs.has(name as never);
+    }
+    // 电梯玻璃降雾：日常 0.09，客厅大景再降至 0.08（index.ts 回调只调 glassElevator）
+    glassOpacity(view === "living" ? 0.08 : 0.09);
+    // P0-4：算本次隐藏集（hide 规则组＋井段外组）；仅当它相对上次变化时，
+    // 才在动画终帧补烘一次阴影图——旋转（setAzimuth）不重烘。
+    const hidden = new Set<string>();
+    for (const [name, g] of Object.entries(groups)) {
+      if (g.userData.neverCut) continue;
+      if (name.startsWith("elevator_f")) {
+        if (!segs.has(name as never)) hidden.add(name);
+        continue;
+      }
+      if (name.startsWith("exterior_")) continue;
+      const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
+      if ((dyn ?? rules[name] ?? "full") === "hide") hidden.add(name);
+    }
+    const changed = !lastHiddenSet
+      || hidden.size !== lastHiddenSet.size
+      || [...hidden].some((n) => !lastHiddenSet!.has(n));
+    lastHiddenSet = hidden;
+    if (changed && onSettled) pendingShadowRefresh = onSettled;
+    animateTargets();
+  }
+
+  /**
+   * 帧循环接入的方位角联动（scene.tsx 每帧调，az 变化超过阈值才生效）：
+   * daily 南北翻转＋open/f1/f2/f3/focus 面向镜头 2 面外墙动态压矮。
+   * 只改动态组的插值目标，其余组不动。
+   */
+  function setAzimuth(azimuthDeg: number) {
+    const view = activeView;
+    let changed = false;
+    const names = dynamicNames(view, activeFocusRoom);
+    for (const name of names) {
+      const g = groups[name];
+      if (!g || g.userData.neverCut) continue;
+      const dyn = dynamicRule(view, name, azimuthDeg, activeFocusRoom);
+      const rule = dyn ?? (view === "focus" ? focusRules(activeFocusRoom)[name] : VIEW_RULES[view][name]) ?? "full";
+      if (setTarget(g, rule)) changed = true;
+    }
+    if (changed) animateTargets();
+  }
+  function cancel() {
+    cancelAnimationFrame(rafId);
+    pendingShadowRefresh = null;
+    activeTargets.clear();
+  }
+  return { setView, setAzimuth, cancel };
 }

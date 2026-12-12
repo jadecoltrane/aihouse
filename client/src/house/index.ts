@@ -9,8 +9,9 @@ import { buildCourtyard } from "./courtyard";
 import { buildExterior } from "./exterior";
 import { buildFurniture } from "./furniture";
 import { buildCourtyardDecor } from "./courtyardDecor";
-import { applyAzimuth, applyView } from "./views";
-import type { DayPhase, FloorView } from "../houseConfig";
+import { createViewController } from "./views";
+import { batchWalls } from "./wallBatches";
+import type { DayPhase, FloorView, RoomName } from "../houseConfig";
 
 export { FURNITURE_CATALOG, SEAT_HEIGHTS } from "./furnitureConfig";
 
@@ -209,35 +210,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     b.receiveShadow ||= child.receiveShadow;
     b.renderOrder = Math.max(b.renderOrder, child.renderOrder);
   }
-  // 压降：顶点色桶小量合并。同一组内同一顶点色桶（vc-s/vc-d/vc-warm/vc-frame）
-  // 按 castShadow 分出的两桶，若较小一桶三角面 < 100，则并入较大一桶（取较大一桶的
-  // castShadow）。小件投影可忽略，100 面以下肉眼不可辨；大 split（如庭院 5056 面）
-  // 不受影响，仍分桶（P0-3 防污染：薄片小件不被静默翻回投影）。
-  {
-    const vcBases = ["vc-s", "vc-d", "vc-warm", "vc-frame"];
-    const trisOf = (meshes: THREE.Mesh[]) => meshes.reduce((sum, m) => {
-      const geo = m.geometry;
-      const count = geo.index ? geo.index.count : geo.attributes.position!.count;
-      const inst = m instanceof THREE.InstancedMesh ? m.count : 1;
-      return sum + (count / 3) * inst;
-    }, 0);
-    for (const base of vcBases) {
-      const c0 = buckets.get(`${base}:c0`);
-      const c1 = buckets.get(`${base}:c1`);
-      if (!c0 || !c1) continue;
-      const t0 = trisOf(c0.meshes);
-      const t1 = trisOf(c1.meshes);
-      const [small, big, smallKey] = t0 <= t1
-        ? [c0, c1, `${base}:c0`] as const
-        : [c1, c0, `${base}:c1`] as const;
-      if (Math.min(t0, t1) >= 100) continue;
-      big.meshes.push(...small.meshes);
-      big.receiveShadow ||= small.receiveShadow;
-      big.renderOrder = Math.max(big.renderOrder, small.renderOrder);
-      // castShadow 保持大桶的（小桶件随大桶走，<100 面投影可忽略）
-      buckets.delete(smallKey);
-    }
-  }
+  // 即使小桶只有一个薄件也不跨投影状态合并。
   for (const b of buckets.values()) {
     // 桶里只有 1 个普通 Mesh：原样保留，不重复合并、不烘几何。
     // M-R8 例外：顶点色桶单 Mesh 也不跳过——两块 3F 膝墙各只有 1 个
@@ -288,10 +261,10 @@ export type Villa = {
   groups: GroupMap;
   setPhase: (phase: DayPhase) => void;
   dispose: () => void;
-  setView: (view: FloorView) => void;
+  setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
   setAzimuth: (azimuthDeg: number) => void;
-  /** 自检用：三角面与真实 Draw call（多材质 Mesh 按 geometry.groups 计）。 */
+  /** 全屋三角面与主渲染绘制次数估算，含双面透明材质附加绘制，不含阴影和剔除。 */
   stats: () => { triangles: number; drawCalls: number; meshes: number };
 };
 
@@ -332,9 +305,9 @@ function mergeGroupsInto(
 }
 
 /**
- * 粉色别墅娃娃屋 3D 空房（阶段二）：墙/板/顶、茶室单坡玻璃顶、
+ * 粉色别墅娃娃屋（阶段三）：墙/板/顶、茶室单坡瓦顶、
  * 基座台阶、四面围栏、门窗真开口＋透明玻璃三类统一、鸟笼电梯井道、
- * 基座 +0.45H 整屋挂 houseRoot。不放家具、花盆、树。
+ * 基座 +0.45H 整屋挂 houseRoot。包含家具与庭院绿化。
  * 返回形与旧 buildDollhouse() 一致，新增 setView。
  */
 export function buildVilla(opts?: {
@@ -368,6 +341,13 @@ export function buildVilla(opts?: {
   const interiorFurn = buildFurniture(mats);
   const courtyardDecor = buildCourtyardDecor(mats);
   const extraMats: THREE.Material[] = [...interiorFurn.materials, ...courtyardDecor.materials];
+  // 茶室吊灯属于一楼，不能随东墙压矮或消失。合到同层家具，保留世界坐标。
+  const pendant = groups.tea_pendant;
+  if (pendant) {
+    interiorFurn.groups.furn_1f!.add(pendant);
+    pendant.position.y = 0;
+    delete groups.tea_pendant;
+  }
   merge(interiorFurn.groups);
   merge(courtyardDecor.groups);
   // Draw call 压降（跨组合批，见 mergeGroupsInto）：合批前先把显隐一致的组合并。
@@ -418,24 +398,15 @@ export function buildVilla(opts?: {
     }
   });
 
-  let cancelView: (() => void) | null = null;
-  let currentView: FloorView = "daily";
-
-  const setView = (view: FloorView) => {
-    currentView = view;
-    cancelView?.();
-    cancelView = applyView(groups, view, (opacity) => {
-      // P1-14：只调电梯玻璃透明度（日常 0.09 / living 0.08），全屋玻璃不动。
-      mats.glassElevator.opacity = opacity;
-    }, undefined, opts?.onShadowRefresh);
-  };
-
-  const setAzimuth = (azimuthDeg: number) => {
-    applyAzimuth(groups, currentView, azimuthDeg);
-  };
+  const syncWalls = batchWalls(root, groups);
+  const { setView, setAzimuth, cancel } = createViewController(groups, syncWalls, (opacity) => {
+    mats.glassElevator.opacity = opacity;
+  }, opts?.onShadowRefresh);
 
   const setPhase = (phase: DayPhase) => {
     applyPhaseToMaterials(mats, phase);
+    vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
+    vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };
 
   const stats = () => {
@@ -445,9 +416,13 @@ export function buildVilla(opts?: {
     root.traverse((o) => {
       if (o instanceof THREE.Mesh) { // 不论 visible：预算按全部几何算
         meshes += 1;
-        // P1-R4：真实绘制计数——多材质 Mesh 按 geometry.groups.length 计，
-        // 单材质／实例化 Mesh 计 1；旧口径按 Mesh 数计，少报了 69 次调用。
-        drawCalls += Array.isArray(o.material) ? o.geometry.groups.length : 1;
+        // 按材质和分组计算主渲染次数。
+        const passes = (m: THREE.Material) =>
+          m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? 2 : 1;
+        const material = o.material;
+        drawCalls += Array.isArray(material)
+          ? (o.geometry as THREE.BufferGeometry).groups.reduce((n, g) => n + passes(material[g.materialIndex ?? 0]!), 0)
+          : passes(material);
         const geo = o.geometry;
         const count = geo.index ? geo.index.count : geo.attributes.position.count;
         const inst = o instanceof THREE.InstancedMesh ? o.count : 1;
@@ -458,7 +433,7 @@ export function buildVilla(opts?: {
   };
 
   const dispose = () => {
-    cancelView?.();
+    cancel();
     root.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
@@ -483,6 +458,6 @@ export function buildVilla(opts?: {
     vcBatch.frame.dispose();
   };
 
-  setView(currentView);
+  setView("daily");
   return { group: root, groups, setPhase, dispose, setView, setAzimuth, stats };
 }
