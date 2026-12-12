@@ -1,0 +1,62 @@
+{
+  "release": "2026-12-12",
+  "target_repository": "jadecoltrane/aihouse",
+  "format": "glTF 2.0 GLB",
+  "path_base": "relative to this manifest",
+  "models": [
+    {
+      "member_id": "chii",
+      "character": "小叽",
+      "figure": "chick",
+      "version": "v21",
+      "variant": "跪坐发裙修复",
+      "file": "chii.glb",
+      "source_file": "小叽-16动作-v21-跪坐发裙修复.glb",
+      "animation_count": 16,
+      "bytes": 2423952,
+      "sha256": "2b90ef9256ac98a7e56dbb2d672044f7e0ebda58a252110259abf952d722cf3b",
+      "git_blob_sha": "9ab39ad0ba5925a2210fbb3bd593564ea87c953e"
+    },
+    {
+      "member_id": "gemini",
+      "character": "Gemini",
+      "figure": "gemini",
+      "version": "v14",
+      "variant": "短裙椅坐修复",
+      "file": "gemini.glb",
+      "source_file": "Gemini-14动作-v14-短裙椅坐修复.glb",
+      "animation_count": 14,
+      "bytes": 2849572,
+      "sha256": "0038961a0cfc83cf730b52cbbbf4a3dae6f82a30420b75e2b6c7b939b4196c87",
+      "git_blob_sha": "2e719f6c32f7f3679a13771d42e3d8907fac9846"
+    },
+    {
+      "member_id": "codex",
+      "character": "GPT",
+      "figure": "codex",
+      "version": "v9",
+      "variant": "优化版",
+      "file": "gpt.glb",
+      "source_file": "GPT-14动作-v9-优化版.glb",
+      "animation_count": 14,
+      "bytes": 2803632,
+      "sha256": "5f342e9c889862f3f1bd14137ccbdc54e7bdaed9cbf831539ae061dddf1bce8c",
+      "git_blob_sha": "e690a3c9c6b7ae1ee8527a1b245592b04696c967"
+    },
+    {
+      "member_id": "grok",
+      "character": "Grok",
+      "figure": "grok",
+      "version": "v13",
+      "variant": "优化版",
+      "file": "grok.glb",
+      "source_file": "Grok-14动作-v13-优化版.glb",
+      "animation_count": 14,
+      "bytes": 4218988,
+      "sha256": "a5aead32bce9e485c2f3e596709769471980408b27c7bbd3e5c8286595f9e942",
+      "git_blob_sha": "4d9830756445e44d39f88f99eaaed4ba3a0d5aba"
+    }
+  ],
+  "verification": "Local GLB v2 header, file length, animation counts and SHA-256/Git blob hashes verified. Chii v21 and Gemini v14 are software-previewed candidates; Blender render, actual furniture contact and runtime integration remain unverified.",
+  "repository_organization": "Stable filenames; GPT and Grok blob identities unchanged. Upload this manifest together with chii.glb and gemini.glb."
+}
