@@ -43,6 +43,20 @@ export class Bridge {
     const type = ev?.type;
     if (!type) return { ok: false, error: "missing type" };
     const existing=this.aggregator.leases.get(ev.lease_id);
+    const debate=["debate-host","debate-speaker"].includes(ev.source)||["debate-host","debate-speaker"].includes(existing?.source);
+    if(debate){
+      try{authenticateProjectActor("chii",ev.dispatch_token);}catch{return {ok:false,error:"debate requires host credential"};}
+      if(type==="lease.start"){
+        const kind=ev.source,active=[...this.aggregator.leases.values()].filter(l=>l.expiresAt>this.aggregator.now());
+        if(!/^[DV]-[0-9a-f]{12}$/.test(ev.debate_id??"")||!MEMBERS.has(ev.member)||existing)return {ok:false,error:"invalid debate lease"};
+        if(kind==="debate-host"&&(ev.member!=="chii"||active.some(l=>l.source==="debate-host"||l.source==="debate-speaker")))return {ok:false,error:"another debate is active"};
+        if(kind==="debate-speaker"&&(!active.some(l=>l.source==="debate-host"&&l.debateId===ev.debate_id)||active.some(l=>l.source==="debate-speaker")||typeof ev.turn_id!=="string"))return {ok:false,error:"mic lease already held or host missing"};
+        ev={type,source:kind,member:ev.member,debateId:ev.debate_id,turnId:ev.turn_id,title:"["+ev.debate_id+"] "+(kind==="debate-host"?"主持辩论":"自由辩论持麦")};
+      }else{
+        if(!existing||!["debate-host","debate-speaker"].includes(existing.source)||!["lease.heartbeat","lease.end"].includes(type))return {ok:false,error:"unknown debate lease"};
+        ev={type,lease_id:ev.lease_id,reason:ev.reason};
+      }
+    }
     const web=ev.source==="web-dispatch"||existing?.source==="web-dispatch";
     if(web){
       try{authenticateProjectActor("chii",ev.dispatch_token);}catch{return {ok:false,error:"web-dispatch requires host credential"};}

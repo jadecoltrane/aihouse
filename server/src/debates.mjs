@@ -28,7 +28,7 @@ export function createDebate(a,now=Date.now()){
 }
 export function debateIndex(d){return {id:d.id,question:d.question,privacy:d.privacy,state:d.state,createdAt:d.createdAt,participants:d.participants};}
 export function debateView(d){
-  const blind=d.round===1&&["OPEN","RUNNING"].includes(d.state);
+  const blind=d.round===1&&d.state!=="DONE";
   return {...debateIndex(d),round:d.round,maxRounds:d.maxRounds,maxTurns:d.maxTurns,budget:d.budget,spent:d.spent,reserve:d.reserve,active_speaker:d.active_speaker,blind,focus:blind?[]:d.focus,redTeam:d.redTeam,redGuestReplaces:d.redGuestReplaces,turns:blind?d.turns.map(t=>({id:t.id,member:t.member,round:t.round,channel:t.channel,status:t.status==="TIMEOUT"?"TIMEOUT":"RECEIVED"})):d.turns,board:blind?{}:d.board,summary:d.summary,reason:d.reason};
 }
 const roundTurns=d=>d.turns.filter(t=>t.round===d.round);
@@ -70,8 +70,8 @@ function promptFor(d,member){
     for(const [a,v] of rows)board[a]=byteClip(v.tldr,cap);
     while(bytes(board)>250){const k=Object.keys(board).sort((a,b)=>bytes(board[b])-bytes(board[a]))[0];if(!k||!board[k])break;board[k]=byteClip(board[k],bytes(board[k])-1);}
   }
-  const rule=d.round===1?"盲投；独立立论。":"接招/出招/表态；只回应焦点。"+(d.round===3?"禁止新战线。":"");
-  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200),board,focus:d.round===1?[]:d.focus,delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok"};
+  const rule=d.round===1?"盲投独立立论。180字。":"钢人【接招 @id】最强论点及失效前提；【出招】新证据/代价；【表态】坚持/让步/倒戈。"+(d.round===3?"150字，禁新战线。":"220字。");
+  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200-bytes(role[member])),board,focus:d.round===1?[]:d.focus,delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok"};
   if(d.round>1){
     const relevant=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&(t.challenge===member||t.target===member)).reverse();
     const fallback=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&t.side!==d.board[member]?.side).reverse();
@@ -153,9 +153,25 @@ export function applyDebate(d,actor,a,now=Date.now()){
     if(d.round!==2||d.active||roundTurns(d).length||!Array.isArray(a.points)||a.points.length<1||a.points.length>2||a.points.some(x=>!valid(x,60)))fail("focus only before R2");
     d.focus=a.points.map(x=>byteClip(x,180));return {ok:true};
   }
+  if(a.op==="recover"){
+    if(!d.active||now<d.active.deadline)fail("active turn not expired",409);
+    timeout(d,now);return {state:d.state};
+  }
+  if(a.op==="summary_claim"){
+    if(d.state!=="SUMMARIZING"||d.active||d.summaryClaim)fail("summary already claimed or not ready",409);
+    const packet={topic:d.topic,board:Object.fromEntries(Object.entries(d.board).map(([a,v])=>[a,byteClip(v.tldr,65)])),focus:d.focus.map(x=>byteClip(x,100)),type:d.type,rules:"共识/分歧≤2/最硬一刀/拍板≤2，总≤300字。"};
+    const input=bytes(packet)+80,output=Math.min(900,d.budget-d.spent-input);
+    if(input>1200||output<240)return {fallback:true};
+    d.spent+=input+output;
+    d.summaryClaim={id:randomUUID(),input,output,deadline:now+300000};
+    return {claim:d.summaryClaim.id,packet,inputCap:input,maxOutputTokens:output,deadline:d.summaryClaim.deadline};
+  }
   if(a.op==="stop"){if(d.active)fail("release active microphone first",409);close(d,"host_stop");return {state:d.state};}
   if(a.op==="summary"){
     if(d.state!=="SUMMARIZING"||d.active)fail("not ready for summary",409);
+    const claim=d.summaryClaim;
+    if(a.summary&&(!claim||a.claim!==claim.id||now>=claim.deadline||!Number.isInteger(a.usage?.input)||!Number.isInteger(a.usage?.output)||a.usage.input<0||a.usage.output<0||a.usage.input>claim.input||a.usage.output>claim.output))fail("summary claim or usage invalid",409);
+    if(!a.summary&&claim&&now<claim.deadline&&a.claim!==claim.id)fail("summary still running",409);
     finalize(d,a.summary,now);return {state:d.state};
   }
   fail("unknown debate operation");

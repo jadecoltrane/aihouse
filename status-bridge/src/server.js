@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
 import { createRoomService } from "../../server/src/room.mjs";
 import { projectBridgeCall,drainWebProjectRequests } from "./project-bridge.mjs";
+import {debateBridgeCall} from "./debate-bridge.mjs";
 const room = createRoomService();
 let webJournalTimer;
 
@@ -60,6 +61,13 @@ function readBody(req) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
   try {
+    if(url.pathname.startsWith("/room/debates/")){
+      if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
+      const operation=url.pathname.slice("/room/debates/".length);
+      const token=String(req.headers.authorization||"").replace(/^Bearer /,"");
+      try{return send(res,200,await debateBridgeCall(operation,await readBody(req),token));}
+      catch(e){return send(res,e.status||400,{ok:false,error:e.message});}
+    }
     if (url.pathname.startsWith("/room/projects/")) {
       if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
       const operation=url.pathname.slice("/room/projects/".length);

@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { summarize} from "./summarizer.js";
 import { createToolActivityProbe } from "./toolActivity.js";
 
-const PRIORITY = { STALLED: 4, WAITING_USER: 3, space: 2, "web-dispatch": 2, subagent: 1, cli: 1, cron: 1, turn: 0, scan: 0};
+const hostHeld = l=>["web-dispatch","debate-host","debate-speaker"].includes(l.source);
+const PRIORITY = { STALLED: 4, WAITING_USER: 3, space: 2, "web-dispatch": 2, "debate-host":2, "debate-speaker":2, subagent: 1, cli: 1, cron: 1, turn: 0, scan: 0};
 
 export class Aggregator {
 constructor(config, opts = {}) {
@@ -72,7 +73,7 @@ this.recentlyEndedSessions.delete(sessionId);
 
 startLease(ev) {
 const id = ev.lease_id || randomUUID();
-const ttl = ev.source==="web-dispatch"?180000:(ev.ttl?? (ev.source === "turn"
+const ttl = hostHeld(ev)?180000:(ev.ttl?? (ev.source === "turn"
 ? this.config.defaults.turn_ttl_seconds
 : this.config.defaults.ttl_seconds)) * 1000;
 const now = this.now();
@@ -103,7 +104,8 @@ lastHeartbeatAt: now,
 lastActivityAt: now,
 expiresAt: now + ttl,
 ttlMs: ttl,
-...(ev.source==="web-dispatch"?{hardDeadline:now+3*3600000}:{}),
+...(hostHeld(ev)?{hardDeadline:now+(ev.source==="debate-speaker"?300000:3*3600000)}:{}),
+...(ev.debateId?{debateId:ev.debateId,turnId:ev.turnId??null}:{}),
 delegatedChildren: new Set(),
 stalledAt: null,
 promoteAt: ev.source === "turn"? now + 3000: null,
@@ -146,7 +148,7 @@ heartbeat(leaseId, ev = {}) {
 const lease = this.leases.get(leaseId);
 if (!lease) return null;
 const now = this.now();
-if(lease.source==="web-dispatch"&&(now>=lease.expiresAt||now>=lease.hardDeadline)){this.endLease(leaseId,"ttl-expired");return null;}
+if(hostHeld(lease)&&(now>=lease.expiresAt||now>=lease.hardDeadline)){this.endLease(leaseId,"ttl-expired");return null;}
 lease.lastHeartbeatAt = now;
 lease.lastActivityAt = now;
 lease.expiresAt = Math.min(now + lease.ttlMs,lease.hardDeadline??Infinity);
@@ -186,7 +188,7 @@ this.lastFinished.set(lease.memberId, { title: lease.title || summarize(lease).t
 // 崩溃类原因（pid-gone / ttl-expired / stall-force）：进程已死，立刻灭灯，不走 30 秒防抖。
 // 正常结束（exit: / signal: / ended）：先挂“刚完成”30 秒防抖，再翻 idle，避免闪烁。
 const immediateReasons = new Set(["pid-gone", "ttl-expired", "stall-force"]);
-if (immediateReasons.has(reason)||lease.source==="web-dispatch") {
+if (immediateReasons.has(reason)||hostHeld(lease)) {
 // 崩溃/超时没有收尾回复的尾巴写入，水位直接在此时记。
 if (lease.sessionId) this._recordEndWatermark(lease.sessionId);
 this._cancelPendingIdle(lease.memberId);
@@ -326,7 +328,7 @@ const cfg = this.config.defaults || {};
 const windowMs = hasDelegation
 ? (cfg.delegated_silence_threshold_seconds ?? 75) * 1000
 : (cfg.main_agent_keepalive_window_seconds ?? 240) * 1000;
-if(leases.some(l=>l.source==="web-dispatch"&&l.state==="ACTIVE"&&l.expiresAt>this.now()&&l.hardDeadline>this.now()))return true;
+if(leases.some(l=>hostHeld(l)&&l.state==="ACTIVE"&&l.expiresAt>this.now()&&l.hardDeadline>this.now()))return true;
 const withSession = leases.filter((l) => l.sessionId);
 if (withSession.length === 0) {
 return leases.some((l) => l.state === "ACTIVE" || l.state === "WAITING_USER" || l.state === "STALLED");
@@ -358,7 +360,7 @@ return delegated.children.some(
 memberState(memberId) {
 const leases = [...(this._memberSet(memberId) || [])]
 .map((id) => this.leases.get(id))
-.filter((l) => l && (l.source!=="web-dispatch"||l.expiresAt>this.now()) && (l.state === "ACTIVE" || l.state === "WAITING_USER" || l.state === "STALLED" || l.state === "DELEGATED"));
+.filter((l) => l && (!hostHeld(l)||l.expiresAt>this.now()) && (l.state === "ACTIVE" || l.state === "WAITING_USER" || l.state === "STALLED" || l.state === "DELEGATED"));
 const pendingIdle = this.pendingIdle.get(memberId);
 // 先算委派：有活跃委派时亲手出活的判定用更短的静默阈值（绿转蓝），
 // 无委派时用更长的保活窗口（防慢思考误灭）。
@@ -426,7 +428,7 @@ restore(data) {
 if (!data ||!Array.isArray(data.leases)) return 0;
 let n = 0;
 for (const raw of data.leases) {
-if(raw.source==="web-dispatch")continue; // host must explicitly re-dispatch after bridge restart; never resurrect stale lease
+if(hostHeld(raw))continue; // host must explicitly re-dispatch after bridge restart; never resurrect stale lease
 if (this.now() - raw.createdAt > 3600 * 1000) continue; // 超过 1 小时的旧租约不恢复
 const memberId=raw.memberId==="codex"?(raw.pid&&/(^|[\\/\s])codex(?:\s|$)/.test(raw.command||"")?"gpt-astra":null):raw.memberId;
 if(!memberId||!this.config.members.includes(memberId))continue;
