@@ -272,7 +272,8 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
 
   /* ---------- 3. 门廊保留圆冠，庭院用立叶、羽状叶和花穗 ---------- */
   for (const [i,[ux, uz, base]] of ([
-    [-0.05, 3.35, 0.45], [1.15, 3.35, 0.45],
+    [fullCollection ? -.552 : -.05, fullCollection ? 3.64 : 3.35, fullCollection ? .025 : .45],
+    [fullCollection ? 1.655 : 1.15, fullCollection ? 3.64 : 3.35, fullCollection ? .025 : .45],
     [-0.52, 6.72, 0.025], [1.62, 6.72, 0.025],
   ] as const).entries()) {
     g.add(cyl(0.16, 0.12, 0.06, urnStone, ux, base + 0.03, uz, 12));

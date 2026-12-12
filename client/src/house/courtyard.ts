@@ -1,5 +1,7 @@
+import { porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
 import { easedSlab } from "./diningDesign";
+import { makeGardenWaterfall } from "./gardenWaterfall";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
@@ -192,6 +194,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     }
     // 右柱外挂粉色小信箱（围栏线外，不挡院门开合）
     g.add(box(0.16, 0.2, 0.12, m.pinkDoor, 1.32, 0.85, f.z1 + 0.1));
+
+    if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
     // 主门平台＋南下 3 级台阶（平台 x -0.25~1.35 × z 2.975~3.95，y=0.45）
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段自 z=3.05+Z_EPS 起建，
@@ -391,7 +395,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       const fountain = new THREE.Mesh(mergeGeometries(fountainGeos, false), m.stoneCap);
       fountain.castShadow = true;
       fountain.receiveShadow = true;
-      g.add(fountain);
+      g.add(fountain, makeGardenWaterfall(fp.cx, fp.cz, fp.r - .15));
     }
 
     // 西翼 1F 北墙墙脚花境（v13）：封实奶油墙（x -3.6~0）北侧墙脚

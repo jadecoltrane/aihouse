@@ -1,0 +1,14 @@
+/** The scene already batches static decoration. Keep a separate per-frame cap for mobile. */
+export const MOBILE_SCENE_PIXEL_BUDGET=1_050_000;
+export const DESKTOP_SCENE_PIXEL_BUDGET=2_400_000;
+export const MOBILE_IDLE_INTERVAL_MS=1000/30;
+
+export function scenePixelRatio(cssWidth:number,cssHeight:number,deviceRatio:number,mobile:boolean){
+  if(cssWidth<=0||cssHeight<=0)return 1;
+  const maxPixels=mobile?MOBILE_SCENE_PIXEL_BUDGET:DESKTOP_SCENE_PIXEL_BUDGET;
+  return Math.min(deviceRatio||1,mobile?1.5:1.75,Math.sqrt(maxPixels/(cssWidth*cssHeight)));
+}
+
+export function shouldPaintScene(nowMs:number,lastPaintMs:number,mobile:boolean,moving:boolean,force:boolean){
+  return !mobile||moving||force||nowMs-lastPaintMs>=MOBILE_IDLE_INTERVAL_MS-1.25;
+}

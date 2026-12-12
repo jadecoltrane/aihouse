@@ -102,15 +102,15 @@ export const PHASE_LOOK: Record<
 > = {
   day: {
     bg: "#f6e9eb",
-    hemiSky: 0xfff4f3, hemiGround: 0xe9d6ce, hemiIntensity: 1.18,
-    sunColor: 0xfff8ef, sunIntensity: 1.48, fillColor: 0xffe8eb, fillIntensity: 0.42,
+    hemiSky: 0xfff7f1, hemiGround: 0xf3d9d3, hemiIntensity: 1.28,
+    sunColor: 0xfff7ef, sunIntensity: 1.46, fillColor: 0xffe7e9, fillIntensity: 0.47,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
     interiorEmissive: 0.012, interiorLightIntensity: 0.19,
     interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
   },
   dusk: {
     bg: "#f0d9db",
-    hemiSky: 0xffe7df, hemiGround: 0xd9bcba, hemiIntensity: 0.92,
+    hemiSky: 0xffe5dd, hemiGround: 0xe4c3bf, hemiIntensity: 1.00,
     sunColor: 0xffdac9, sunIntensity: 1.17, fillColor: 0xf6dce4, fillIntensity: 0.31,
     glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
     interiorEmissive: 0.075, interiorLightIntensity: 1.28,

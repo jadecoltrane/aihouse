@@ -1,3 +1,5 @@
+import { makeTeaSteam } from "./indoorLife";
+import { terraceAccents } from "./nearHouse";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
@@ -1081,6 +1083,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       const cup = cyl(0.028, 0.022, 0.045, fm.blush, cx, 0.303, cz, 8);
       cup.castShadow = false;
       g.add(cup);
+      // One breathable wisp at the visible front cup, not the opaque teapot lid.
+      if(suite&&cz===-3.87)g.add(makeTeaSteam(cx,cup.position.y+.0225,cz));
     }
     for (const slot of seatsOf("tea_low_table")) {
       const mat = slot.facingDeg === 90 ? fm.blush : fm.sage;
@@ -1241,6 +1245,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
     addPottedPlant(g, fm, m, -3.15, 0, 0.95, 0.85, "iris");
     addPottedPlant(g, fm, m, -1.65, 0, 2.58, 0.8, "fern");
+    if (suite) g.add(terraceAccents(m));
   }
 
   /* ========================================================================

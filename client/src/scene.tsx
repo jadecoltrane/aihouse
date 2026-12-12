@@ -7,6 +7,9 @@ import { sharedGptFigure } from "../../server/src/figure-state";
 import { mountSharedGptFigure } from "./sharedGptFigure";
 import { TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
+import { scenePixelRatio, shouldPaintScene } from "./sceneBudget";
+import { bindGardenWaterfall } from "./house/gardenWaterfall";
+import { bindIndoorLife } from "./house/indoorLife";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {
@@ -147,6 +150,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
     });
     scene.add(house.group);
+    const tickWaterfall = bindGardenWaterfall(house.group);
+    const indoorLife = bindIndoorLife(house.group);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,()=>{renderer.shadowMap.needsUpdate=true;});
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
@@ -331,6 +336,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     flyRef.current = flyToView;
 
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     let cameraPlaced = false;
     let prevAspect = 0;
     let lastW = 0;
@@ -344,10 +352,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
-      renderer.setPixelRatio(Math.min(
-        window.devicePixelRatio || 1, 1.75,
-        Math.max(1, Math.sqrt(2400000 / (w * h))),
-      ));
+      mobileBudget = coarsePointer.matches || w <= 600;
+      renderer.setPixelRatio(scenePixelRatio(w, h, window.devicePixelRatio, mobileBudget));
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -389,12 +395,23 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     let raf = 0;
     let lastT = performance.now();
+    let lastPaint = -Infinity;
+    let effectsTime = 0;
+    let inViewport = true;
+    let pointerMoving = false;
+    let coastUntil = 0;
+    const canRun = () => inViewport && !document.hidden;
+    const onOrbitStart = () => { pointerMoving = true; };
+    const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 260; };
+    controls.addEventListener("start", onOrbitStart);
+    controls.addEventListener("end", onOrbitEnd);
     // P1-13：相机方位角联动（az 变化 >1.5° 才推一次，避免每帧重启动画）。
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const now = performance.now();
+    const tick = (now:number) => {
+      raf = 0;
+      if (!canRun()) return;
       const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
+      const cameraAnimating = tween !== null;
 
       // 先立/推进 tween，再 update + clampPan：tween
       // 期间跳过 clampPan，避免先按旧边界把目标连相机
@@ -438,14 +455,47 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastAz = az;
         house.setAzimuth(az);
       }
-      sharedGpt.tick(rawDt);
-      renderer.render(scene, camera);
+      const moving = cameraAnimating || pointerMoving || now < coastUntil;
+      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, renderer.shadowMap.needsUpdate)) {
+        const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
+        const reduceMotion = motionPreference.matches;
+        if (!reduceMotion) effectsTime += dt;
+        // Local effects tick only when the canvas can paint; reduced motion freezes them.
+        tickWaterfall(dt, reduceMotion, camera);
+        indoorLife.update(effectsTime, reduceMotion);
+        sharedGpt.tick(dt);
+        renderer.render(scene, camera);
+        lastPaint = now;
+      }
+      raf = requestAnimationFrame(tick);
     };
-    tick();
+    const syncFrameLoop = () => {
+      if (!canRun()) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        pointerMoving = false;
+      } else if (!raf) {
+        // No accumulated animation or control jump after the page was hidden.
+        lastT = lastPaint = performance.now();
+        renderer.shadowMap.needsUpdate = true;
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const visibilityObserver = new IntersectionObserver(entries => {
+      inViewport = entries.some(e => e.isIntersecting);
+      syncFrameLoop();
+    }, { threshold: 0 });
+    visibilityObserver.observe(wrap);
+    document.addEventListener("visibilitychange", syncFrameLoop);
+    syncFrameLoop();
 
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      visibilityObserver.disconnect();
+      document.removeEventListener("visibilitychange", syncFrameLoop);
+      controls.removeEventListener("start", onOrbitStart);
+      controls.removeEventListener("end", onOrbitEnd);
       controls.removeEventListener("end", saveView);
       document.removeEventListener("visibilitychange", saveOnHide);
       window.removeEventListener("beforeunload", saveView);

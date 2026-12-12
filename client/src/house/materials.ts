@@ -1,3 +1,4 @@
+import { markBreathingCurtain } from "./indoorLife";
 import * as THREE from "three";
 import { VILLA_COLORS } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
@@ -809,6 +810,7 @@ export function addTieBackCurtains(
       new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: false, curveSegments: 8 }),
       curtainMat,
     );
+    markBreathingCurtain(mesh.geometry,facing,yTop,yWaist,yBot,cx*.87+cz*.46+cy*.53+(s>0?.47:0));
     mesh.position.z = -0.125; // out -0.125 ~ -0.100，离墙内皮 -0.075 精确 0.025
     mesh.renderOrder = 11; // 轻薄纱帘与内玻璃同层渲染，半透明不挡视线
     mesh.castShadow = false;
