@@ -438,6 +438,8 @@ function mergeGroupsInto(
 export function buildVilla(opts?: {
   /** 渲染器最大各向异性（scene.tsx 传 renderer.capabilities.getMaxAnisotropy()），P0-6 */
   maxAniso?: number;
+  /** Keep translucent architecture on a one-pass, unlit shader on touch devices. */
+  lowCostGlass?: boolean;
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
   /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
@@ -448,7 +450,7 @@ export function buildVilla(opts?: {
   manualViewAnimation?: boolean;
 }): Villa {
   const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
-  const mats: Materials = createMaterials(opts?.maxAniso, true);
+  const mats: Materials = createMaterials(opts?.maxAniso, true, opts?.lowCostGlass);
   const root = new THREE.Group();
   root.name = "houseRoot";
   const groups: GroupMap = {};

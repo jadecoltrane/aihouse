@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
+import { mountSharedGptFigure } from "../client/src/sharedGptFigure.ts";
 import { mountDiningCast } from "../client/src/diningCast.ts";
 import { seatsOf, seatRotation } from "../client/src/house/furnitureConfig.ts";
 import { ROUND_DINING } from "../client/src/house/firstFloorLayout.ts";
@@ -11,13 +12,18 @@ globalThis.self=globalThis;
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
 const original=globalThis.fetch;
 const requests=[];
-let blocked=false;
+let blocked=false,activeRequests=0,peakRequests=0;
 globalThis.fetch=async(url,opts)=>{
   const path=String(url);
   if(!path.startsWith("https://raw.githubusercontent.com/"))return original(url,opts);
   assert.match(path,/\/jadecoltrane\/aihouse\/[0-9a-f]{40}\/assets\/dining-cast\/v1\/[a-z.-]+$/);
   const name=path.split("/").pop();
   requests.push(name);
+  assert.equal(opts.cache,"force-cache");
+  activeRequests++;
+  peakRequests=Math.max(peakRequests,activeRequests);
+  await Bun.sleep(2);
+  activeRequests--;
   if(blocked)return new Response(null,{status:404});
   return new Response(await readFile(new URL("../assets/dining-cast/v1/"+name,import.meta.url)));
 };
@@ -32,7 +38,11 @@ for(let i=0;i<20;i++){
 }
 camera.lookAt(0,10,-90);
 for(let i=0;i<20;i++)tick();
-assert.equal(requests.length,0,"no startup fetch when outside, moving or offscreen");
+for(let i=0;i<100&&requests.length<7;i++)await Bun.sleep(5);
+assert.equal(requests.length,7,"start downloading without a table zoom");
+assert.equal(requests[0],"gemini.glb");
+assert.equal(peakRequests,2,"bounded download queue");
+assert.equal(floor.getObjectByName("round_dining_cast").children.length,0,"no offscreen decode");
 camera.lookAt(0,3.4,0);
 const root=floor.getObjectByName("round_dining_cast");
 for(let i=0;i<500&&root.children.length<4;i++){
@@ -41,8 +51,13 @@ for(let i=0;i<500&&root.children.length<4;i++){
 }
 tick("daily",false,false,true);
 assert.equal(root.children.length,4,requests.join(","));
-assert.equal(requests.length,8);
+assert.equal(requests.length,7,"do not redownload warm seats");
 assert(cast.claimsGpt());
+tick("show",false,false,true);
+assert(root.visible&&root.children.length===4,"glass exterior can show residents without a floor jump");
+tick("coast");
+assert(!root.visible);
+tick("daily",false,false,true);
 for(const seat of ROUND_DINING.seats){
   const actor=root.getObjectByName("dining_"+seat.member);
   const slot=seatsOf("dining_table").find(s=>s.id===seat.id);
@@ -80,7 +95,7 @@ T.AnimationMixer.prototype.update=origUpdate;
 blocked=true;
 cast=mountDiningCast(floor);
 for(let i=0;i<60;i++){tick();await Bun.sleep(1);}
-assert.equal(requests.length,9,"single stage error backs off for the full cast");
+assert.equal(requests.length,14,"asset errors back off for each seat");
 assert(!cast.claimsGpt(),"unavailable stage leaves the original 2F GPT available");
 cast.dispose();
 console.log("Dining cast OK: 4 fitted models, 3 cup tracks, observation, serial turns, visibility, reduced motion, load failure");
@@ -135,3 +150,36 @@ for(const reduced of [false,true]){
 }
 villa.dispose();
 console.log("Gemini arrival OK: aisle, turns, foot plants, fixed cup, moving chair, parked seat and reduced motion");
+
+
+// The visible desk gets priority over the waiting dining downloads. Disposing
+// the room aborts both in-flight bodies and suppresses every queued request.
+await Bun.sleep(60);
+const starts=[];
+let inFlight=0,highWater=0;
+globalThis.fetch=async(url,opts)=>{
+  starts.push(String(url).split("/assets/")[1]);
+  highWater=Math.max(highWater,++inFlight); const first=starts.length===1;
+  return {ok:true,arrayBuffer:()=>new Promise((_,reject)=>{
+    const finish=()=>{inFlight--;reject(Error("simulated failure"));};
+    if(first){setTimeout(finish,12);return;}
+    opts.signal.addEventListener("abort",finish,{once:true});
+  })};
+};
+const warm=mountDiningCast(floor);
+await Bun.sleep(2);
+const upstairs=mountSharedGptFigure(new T.Group(),()=>true,()=>{});
+camera.lookAt(0,10,-90);
+upstairs.tick(.05,true,"night",camera);
+assert.equal(starts.length,2);
+camera.lookAt(0,3.4,0);
+upstairs.tick(.05,true,"night",camera);
+await Bun.sleep(20);
+assert.equal(starts[2],"models/gpt.glb");
+assert.equal(highWater,2);
+warm.dispose();
+upstairs.dispose();
+await Bun.sleep(8);
+assert.equal(inFlight,0);
+assert.equal(starts.length,3);
+console.log("Actor network OK: eager prefetch, shared maximum of 2, desk priority, abort on unmount");

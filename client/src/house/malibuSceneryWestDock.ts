@@ -2,7 +2,7 @@ import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
-const mix=T.MathUtils.lerp,mod=T.MathUtils.clamp,TAU=Math.PI*2;
+const mix=T.MathUtils.lerp,mod=T.MathUtils.clamp;
 const C=Math.cos,S=Math.sin,CREAM=0xffefdb,WARM=0xffc68e,ROSE=0xe995b7,PINK=0xf6a4c5;
 const SEA_Y=-.141;
 export const MALIBU_WEST_DOCK={

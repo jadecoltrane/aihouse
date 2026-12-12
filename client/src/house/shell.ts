@@ -238,23 +238,6 @@ function dressWallWindows(
   }
 }
 
-/** 实例化竖栏：positions 为 [x, yBase, z]，栏高 h，默认围栏 0.05 方条。 */
-export function balusterMesh(
-  positions: [number, number, number][], h: number, mat: THREE.Material,
-  thickness = 0.05, castShadow = true,
-): THREE.InstancedMesh {
-  const geo = new THREE.BoxGeometry(thickness, h, thickness);
-  const inst = new THREE.InstancedMesh(geo, mat, positions.length);
-  const m4 = new THREE.Matrix4();
-  positions.forEach((p, i) => {
-    m4.makeTranslation(p[0], p[1] + h / 2, p[2]);
-    inst.setMatrixAt(i, m4);
-  });
-  inst.castShadow = castShadow;
-  inst.receiveShadow = true;
-  return inst;
-}
-
 /** v17 法式圆润细圆柱竖栏：替代单薄铁丝感方条，用于 2F 阳台护栏。 */
 function roundBalusterMesh(
   positions: [number, number, number][], h: number, mat: THREE.Material,

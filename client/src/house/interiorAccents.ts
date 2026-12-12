@@ -257,19 +257,3 @@ export function cozyBedsideLamp(m:Palette,name:string,x:number,y:number,z:number
   g.add(pearl(m.brass,0,.166,0,.0075));
   return g;
 }
-
-export function cozyAtticCushions(m:Palette,x:number,z:number){
-  const g=placement("attic_window_seat_cushions",x,.34,z);
-  const pad=easedSlab(.782,.298,.057,.043,.004,m.rose,0,.057,0);
-  pad.name="attic_padded_seat";
-  g.add(pad,easedSlab(.743,.268,.008,.037,.002,m.linen,0,.060,0));
-  // A folded piece at one end, leaves a usable span in the middle.
-  const throwFold=easedSlab(.19,.172,.025,.020,.003,m.plum,-.234,.083,.006);
-  throwFold.rotation.z=-.065;g.add(throwFold);
-  const bolster=easedSlab(.187,.122,.062,.045,.004,m.sage,.236,.115,.034);
-  bolster.rotation.z=.12;g.add(bolster);
-  for(const zz of [-.058,-.041]){
-    g.add(block(m.ash,.166,.003,.003,-.233,.085,zz));
-  }
-  return g;
-}

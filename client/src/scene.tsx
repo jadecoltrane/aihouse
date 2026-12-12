@@ -12,6 +12,7 @@ import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./s
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
+import { bindRoomLightBudget } from "./house/roomLightBudget";
 import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { createCoastalDuskSky, createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
@@ -101,7 +102,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = PHASE_LOOK.day.exposure;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     // 房子是静态壳：阴影图只渲一次，旋转不重算。
     renderer.shadowMap.autoUpdate = false;
     renderer.domElement.style.touchAction = "none";
@@ -154,6 +155,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const requestShadowRefresh = () => { shadowRefreshQueued = true; };
     const house = buildVilla({
       maxAniso: renderer.capabilities.getMaxAnisotropy(),
+      lowCostGlass:mobileBudget,
       manualViewAnimation:true,
       onShadowRefresh: requestShadowRefresh,
     });
@@ -163,6 +165,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickBayFire = bindBayFire(house.group);
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
+    bindRoomLightBudget(house.group);
     const diningCast=mountDiningCast(house.groups.furn_1f);
     const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
@@ -552,10 +555,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
-        indoorLife.update(effectsTime, reduceMotion);
-        diningCast.tick(camera, propsRef.current.floorView, gptWorking.current, moving, reduceMotion, dt);
-        const interior=propsRef.current.floorView!=="show"&&propsRef.current.floorView!=="coast";
-        sharedGpt.tick(reduceMotion ? 0 : dt, interior&&(gptWorking.current||!diningCast.claimsGpt()));
+        indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
+        diningCast.tick(camera, propsRef.current.floorView, gptWorking.current, moving, reduceMotion, dt, propsRef.current.dayPhase);
+        const interior=propsRef.current.floorView!=="coast";
+        sharedGpt.tick(reduceMotion ? 0 : dt, interior&&(gptWorking.current||!diningCast.claimsGpt()), propsRef.current.dayPhase, camera);
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;

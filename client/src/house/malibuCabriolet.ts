@@ -4,7 +4,7 @@ import type { PaintBatch } from "./malibu";
 type P=[number,number,number];
 const lerp=T.MathUtils.lerp;
 const FUCHSIA=0xf45da5, ROSE=0xde4a92, BUBBLE=0xff82bc, HIGHLIGHT=0xffbadb;
-const IVORY=0xffeedc, CHROME=0xfbe7e1, INK=0x4a3443, TIRE=0x493940, TAU=Math.PI*2;
+const IVORY=0xffeedc, CHROME=0xfbe7e1, TIRE=0x493940, TAU=Math.PI*2;
 export const MALIBU_CABRIOLET={
   x:3.63,z:9.4,grade:.055,angle:Math.PI,
   wheelRadius:.155,wheelX:[-.56,.54],wheelSide:.356,

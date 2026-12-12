@@ -1,4 +1,7 @@
 // One GLB shared by two logical GPT residents. No furniture or geometry changes.
+import type { DayPhase } from "./houseConfig";
+import { actorLight } from "./actorLight";
+import { fetchActorFile } from "./actorAssets";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { seatsOf,seatRotation } from "./house/furnitureConfig";
@@ -25,6 +28,15 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
   const desk=seatsOf("studio_work_table").find(s=>s.id==="desk_s2")!;
   const idle=seatsOf("study_armchair")[0]!;
   let loading=false, retryAfter=0;
+  const light=actorLight(),life=new AbortController();
+  const bounds=new THREE.Sphere(new THREE.Vector3(),.72);
+  const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4();
+  function inFrame(camera:THREE.PerspectiveCamera){
+    const next=working();
+    bounds.center.set(next?desk.x:.850,(next?desk:idle).y+.5,next?desk.z:.540);
+    camera.updateMatrixWorld();
+    return frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(bounds);
+  }
   function update(){
     if(!root||!floor)return;
     const next=working();if(next===last)return;last=next;
@@ -39,9 +51,10 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
     if(clip){mixer?.clipAction(clip).reset().play();mixer?.update(0);}
     shadowRefresh();
   }
-  function tick(dt:number,allow:boolean){
+  function tick(dt:number,allow:boolean,phase:DayPhase="day",camera?:THREE.PerspectiveCamera){
+    light.set(phase);
     if(!floor||disposed)return;
-    const visible=allow&&floor.visible;
+    const visible=allow&&floor.visible&&(!camera||inFrame(camera));
     if(root){
       if(root.visible!==visible){root.visible=visible;shadowRefresh();}
       if(visible){update();if(dt>0)mixer?.update(dt);}
@@ -49,14 +62,17 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
     }
     if(!visible||loading||performance.now()<retryAfter)return;
     loading=true;
-    new GLTFLoader().load(MODEL,gltf=>{
+    void fetchActorFile(MODEL,life.signal,true).then(async bytes=>{
+      if(disposed)return;
+      const gltf=await new GLTFLoader().parseAsync(bytes,MODEL.slice(0,MODEL.lastIndexOf("/")+1));
       if(disposed){disposeModel(gltf.scene);return;}
       root=gltf.scene;clips=gltf.animations;mixer=new THREE.AnimationMixer(root);
       // Visibility is decided with the dining actor on the next paint, not
       // against the status at the start of this asynchronous request.
       root.visible=false;
+      light.bind(root);
       floor.add(root);
-    },undefined,()=>{loading=false;retryAfter=performance.now()+60_000;});
+    }).catch(()=>{loading=false;retryAfter=performance.now()+60_000;});
   }
-  return {tick,dispose(){disposed=true;if(root){mixer?.stopAllAction();mixer?.uncacheRoot(root);root.removeFromParent();disposeModel(root);root=undefined;} }};
+  return {tick,dispose(){disposed=true;life.abort();if(root){mixer?.stopAllAction();mixer?.uncacheRoot(root);root.removeFromParent();disposeModel(root);root=undefined;} }};
 }

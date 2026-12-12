@@ -216,6 +216,18 @@ export function terraceTileTexture(rx = 1, ry = 1) {
 
 /* ---------- 共享材质工厂：透明玻璃统一一个实例 ---------- */
 
+type GlassMaterial = THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+
+/** On phones, thin panes are color filters, not another fully lit scene.
+ * Keep both sides visible in one draw with the same depth and sort rules.
+ * The desktop retains its physical specular glass. */
+function thinGlass(opacity:number,roughness:number,metalness:number,lowCost:boolean):GlassMaterial{
+  const transparent={color:VILLA_COLORS.glassWarm,opacity,transparent:true,depthWrite:false,
+    side:THREE.DoubleSide,forceSinglePass:true};
+  return lowCost ? new THREE.MeshBasicMaterial(transparent) :
+    new THREE.MeshStandardMaterial({...transparent,roughness,metalness});
+}
+
 export interface Materials {
   sunlitLook: boolean;
   wall: THREE.MeshStandardMaterial;
@@ -239,12 +251,12 @@ export interface Materials {
   floor: THREE.MeshStandardMaterial;
   /** 室外露台面层：浅奶油大方砖（白模 terrace 配色），只用于露台/阳台地面。 */
   terraceFloor: THREE.MeshStandardMaterial;
-  glass: THREE.MeshStandardMaterial;
-  glassInner: THREE.MeshStandardMaterial;
+  glass: GlassMaterial;
+  glassInner: GlassMaterial;
   /** 电梯玻璃独立实例：living 视角只调它，不动全屋玻璃（P1-14）。 */
-  glassElevator: THREE.MeshStandardMaterial;
+  glassElevator: GlassMaterial;
   /** 屋顶老虎窗玻璃实例（保持 roof.ts 兼容，同样使用高透清玻璃参数）。 */
-  glassDark: THREE.MeshStandardMaterial;
+  glassDark: GlassMaterial;
   /** v15 方案 A：壁灯暖光晕（径向渐变贴图，MeshBasic，双面）。 */
   halo: THREE.MeshBasicMaterial;
   /** v15 屋顶修：按坡克隆的瓦片材质（贴图已记入 textures，随场景 dispose）。 */
@@ -271,7 +283,7 @@ export interface Materials {
   textures: THREE.Texture[];
 }
 
-export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
+export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass = false): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
   const wallInnerTex = wallpaperTexture();
@@ -280,29 +292,15 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
-  const glass = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.14,
-    roughness: 0.05, metalness: 0.12, depthWrite: false, side: THREE.DoubleSide,
-  });
-  // P1-14：内玻璃不再与外玻璃同一实例，否则 renderOrder 分层失效。
-  const glassInner = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.13,
-    roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide,
-  });
-  // 老虎窗玻璃实例（保持 roof.ts 引用不动，同用高透微蓝清玻璃）
-  const glassDark = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.15,
-    roughness: 0.05, metalness: 0.12, depthWrite: false, side: THREE.DoubleSide,
-  });
+  const glass = thinGlass(.14,.05,.12,lowCostGlass);
+  // Outer, inner, and elevator panes remain independent ordering batches.
+  const glassInner = thinGlass(.13,.05,.10,lowCostGlass);
+  const glassDark = thinGlass(.15,.05,.12,lowCostGlass);
+  const glassElevator = thinGlass(.09,.12,.05,lowCostGlass);
   const halo = new THREE.MeshBasicMaterial({
-    map: haloTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+    map:haloTex,transparent:true,opacity:0,visible:false,depthWrite:false,
+    side:THREE.DoubleSide,forceSinglePass:true,
   });
-  const glassElevator = new THREE.MeshStandardMaterial({
-    color: VILLA_COLORS.glassWarm, transparent: true, opacity: 0.09, // 降雾：日常 0.09（views 按视角再调）
-    roughness: 0.12, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide,
-  });
-  // 单层薄片无需先画背面再画正面；保留 DoubleSide，从室内外都可见。
-  for (const mat of [glass, glassInner, glassDark, glassElevator]) mat.forceSinglePass = true;
   // P2-3：屋顶内衬改 FrontSide（可见面为坡板底面，外法线朝室内，单面足矣）
   // ＋polygonOffset 推后 2 档防与外瓦共面；userData.noShadow 令合批时强制关投影、
   // 且不进顶点色桶（保留原材质，polygonOffset/FrontSide 合批后仍有效）。
@@ -387,12 +385,18 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const k = phase === "day" ? 0.18 : phase === "dusk" ? 0.95 : 1.55;
   // v17：玻璃本身压至极低自发光（不发白发灰糊住视线），室内由香草奶白内墙＋暖黄点光源形成微缩甜品橱窗感
-  m.glass.emissive.setHex(0xffd8a8);
-  m.glass.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.018;
-  m.glassInner.emissive.setHex(0xffd8a8);
-  m.glassInner.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
-  m.glassDark.emissive.setHex(0xffd8a8);
-  m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
+  const tintGlass=(mat:GlassMaterial,color:number,baseGain:number)=>{
+    if(mat instanceof THREE.MeshStandardMaterial){
+      mat.emissive.setHex(color);
+      mat.emissiveIntensity=baseGain;
+    }else{
+      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="dusk"?0x918794:0x596571);
+    }
+  };
+  tintGlass(m.glass,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.018);
+  tintGlass(m.glassInner,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
+  tintGlass(m.glassDark,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
+  tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
   // 夜晚不要让整片墙和装饰边发亮；暖色主要来自局部灯光。
   m.wall.emissive.setHex(facadePaint(m.sunlitLook));
   m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.015;
@@ -410,9 +414,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.018 : 0.045;
   m.roofInner.emissive.setHex(0xffdda8);
   m.roofInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.022 : 0.035;
+  m.halo.visible = phase !== "day";
   m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.24 : 0.30;
-  m.glassElevator.emissive.setHex(0xffa860);
-  m.glassElevator.emissiveIntensity = Math.min(k * 0.3, 0.05);
   m.gold.emissive.setHex(0xe8b96a);
   m.gold.emissiveIntensity = 0;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
@@ -1067,37 +1070,6 @@ export function dressRoundWindow(
 }
 
 /**
- * 主门拱形亮子＋奶油白拱框＋两侧壁灯：贴在门洞上方外墙面（不改门洞坐标），
- * cx/cy/cz 为亮子中心（墙中线处），facing 为外法线方向。
- * 茶室改造：拱框与竖中棂改鲜奶油白 m.windowTrim，与全屋窗框统一；浅金只留给门把与壁灯。
- */
-export function dressDoorArch(
-  parent: THREE.Group, mat: Materials,
-  opts: { cx: number; cy: number; cz: number; w: number; h: number; facing: "n" | "s"; wallHalfT?: number },
-) {
-  const { cx, cy, cz, w, h, facing } = opts;
-  const halfT = opts.wallHalfT ?? 0.075;
-  const sign = facing === "s" ? 1 : -1;
-  const glass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(w, h), 16), mat.glass);
-  placeOnWall(glass, cx, cy, cz, facing, halfT + 0.025); // 亮子玻璃外偏 halfT+0.025，离墙外皮 0.025 防屏闪
-  glass.renderOrder = 10;
-  glass.userData.glassLayer = "outer";
-  parent.add(glass);
-  const frame = archFrameMesh(w, h, 0.06, 0.05, mat.windowTrim);
-  placeOnWall(frame, cx, cy, cz, facing, halfT);
-  parent.add(frame);
-  // 竖中棂：精确夹在拱框内洞上下沿（y: -h/2+0.05 ~ +h/2-0.01），深 0.05 与框平齐但不重叠框帽
-  const mullV = box(0.03, h - 0.06, 0.05, mat.windowTrim, cx, cy + 0.02, cz + sign * (halfT + 0.025));
-  mullV.castShadow = false;
-  parent.add(mullV);
-  // 两侧壁灯：简模灯笼罩＋暖光晕（v15 方案 A，方块罩改灯笼），挂在亮子下方门两侧
-  for (const s of [-1, 1]) {
-    const lx = cx + s * (w / 2 + 0.22);
-    dressLantern(parent, mat, lx, cy - h / 2 - 0.28, cz + sign * halfT, facing);
-  }
-}
-
-/**
  * 主门拱形亮子（真洞口版）：只用于南墙主门＋茶室北门——墙上已开真拱洞，
  * 玻璃落在洞口中线（out=0，与门扇上玻璃同平面，做法同 dressWindow），
  * 拱框整体拉出墙外皮 0.025（out=0.10，框面 3.00~3.05），背面不再与墙面共面。
@@ -1134,66 +1106,4 @@ export function dressDoorArchInOpening(
     const lx = cx + s * (w / 2 + lampDx);
     dressLantern(parent, mat, lx, cy - h / 2 - 0.28, cz + sign * 0.075, facing);
   }
-}
-
-/**
- * 法式淡粉双开百叶窗（参考 IMG_0316 2.JPG）：拱形半叶对称贴于拱窗两侧。
- * 背面落在 out = +0.105（离墙外皮 +0.075 精确 0.030 ≥ 0.025），前侧倾斜百叶条步进 +0.028，全件零共面、关投影。
- */
-export function addPinkShutters(
-  parent: THREE.Group, mat: Materials,
-  cx: number, cy: number, cz: number, w: number, h: number,
-  facing: "n" | "s" | "e" | "w",
-  omitLeaf?: -1 | 1,
-) {
-  const local = new THREE.Group();
-  local.position.set(cx, cy, cz);
-  if (facing === "n") local.rotation.y = Math.PI;
-  else if (facing === "e") local.rotation.y = Math.PI / 2;
-  else if (facing === "w") local.rotation.y = -Math.PI / 2;
-
-  const leafW = Math.min(0.28, w * 0.32);
-  const gap = 0.08;
-  const rArch = w / 2;
-  const springY = h / 2 - rArch;
-  const yBot = -h / 2 + 0.04;
-  const yTop = h / 2 + 0.02;
-  const leafH = yTop - yBot;
-
-  for (const s of [-1, 1] as const) {
-    if (s === omitLeaf) continue;
-    const xInner = s * (w / 2 + gap);
-    const xOuter = s * (w / 2 + gap + leafW);
-    const xMid = (xInner + xOuter) / 2;
-    const shape = new THREE.Shape();
-    if (s === -1) {
-      shape.moveTo(xOuter, yBot);
-      shape.lineTo(xInner, yBot);
-      shape.lineTo(xInner, yTop);
-      shape.quadraticCurveTo(xOuter, yTop - 0.04, xOuter, Math.max(springY, yTop - 0.24));
-    } else {
-      shape.moveTo(xInner, yBot);
-      shape.lineTo(xOuter, yBot);
-      shape.lineTo(xOuter, Math.max(springY, yTop - 0.24));
-      shape.quadraticCurveTo(xOuter, yTop - 0.04, xInner, yTop);
-    }
-    shape.closePath();
-    const panel = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.028, bevelEnabled: false, curveSegments: 8 }),
-      mat.shutterPink,
-    );
-    panel.position.z = 0.105;
-    panel.castShadow = false;
-    panel.receiveShadow = true;
-    local.add(panel);
-
-    const slats = Math.max(5, Math.min(9, Math.round(leafH / 0.14)));
-    for (let i = 0; i < slats; i++) {
-      const sy = yBot + 0.08 + (i / (slats - 1)) * (leafH - 0.26);
-      const slat = box(leafW - 0.05, 0.026, 0.014, mat.windowTrim, xMid, sy, 0.146, false);
-      slat.rotation.x = 0.35;
-      local.add(slat);
-    }
-  }
-  parent.add(local);
 }

@@ -150,13 +150,13 @@ export function bindIndoorLife(root:T.Object3D){
   return {
     curtainBatches,
     teaSteam:!!steam,
-    update(elapsedSeconds:number,reducedMotion:boolean){
+    update(elapsedSeconds:number,reducedMotion:boolean,cameraInMotion=false){
       const t=Number.isFinite(elapsedSeconds)?elapsedSeconds:0;
       curtainClock.value=t;
       if(flameTime)flameTime.value=reducedMotion?.42:t;
       curtainAmount.value=reducedMotion?0:CURTAIN_MAX_BILLOW;
       if(steam&&steamUniform){
-        steam.visible=!reducedMotion;
+        steam.visible=!reducedMotion&&!cameraInMotion;
         steamUniform.value=t;
       }
     },
