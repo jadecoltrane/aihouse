@@ -5,7 +5,7 @@
 餐桌沿用 SALON_DINING.table，庭院沿用既有 goMeeting（观赏完整外壳，不伪造开会或唤醒）。
 拾取采用实际可见合批 mesh raycast + 屏幕热区，优先手账、餐桌、庭院、楼层；
 遮挡/隐藏对象不显示提示。微光提示为 DOM 元素，不添加场景 mesh 或 draw call。
-视角移动时隐藏提示，停稳后更新。OrbitControls 不被接管；9px / 300ms 短按，
+视角移动时隐藏提示，停稳或尺寸变化后一次更新，不在静止状态周期性 raycast。正常 pointerup 优先于 OrbitControls 释放 capture；正常 lostpointercapture 不撤销双击候选。OrbitControls 不被接管；9px / 300ms 短按，
 双指、移出阈值、取消均不点击；楼层双击 340ms / 28px，长按 600ms。
 长按镜头进入纯净观赏保留当前镜头，场景长按或 Esc 恢复。
 
@@ -14,8 +14,9 @@ App 用一个 sheet discriminant，单壳 40/65/88dvh；短按拖拽条/背景�
 暖白半透明渐变模拟磨砂玻璃，刻意不使用全屏 backdrop-filter（已知 iOS WebGL 闪烁）。
 移除旧书签、视角条、统计条及旧抽屉壳；HUD 不订阅成员状态。
 Dock 保留 displaySeats 的 GPT 合席，工作绿环优先、休息灰环；
-预留明确 reviewPending 布尔值才亮金环，现有后端只有 working/idle，
-REVIEWING 仍是预留状态，禁止根据任务名、休息或冻结契约假造待验收。
+Dock 独立低频查询圆桌列表，仅当真实 REVIEWING 档案存在才读其冻结 executor、
+为对应成员亮待验收金环（GPT 两身份合席）；当前 REVIEWING 仍是预留状态，
+禁止根据任务名、休息或冻结契约假造待验收。
 首屏旧动态不弹，ID 前进后浮出 5 秒。Dock 上滑/键盘上方向键进入详情。
 现有独立桌面 Widget 不在别墅场景 HUD 范围。
 

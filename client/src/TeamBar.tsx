@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META } from "./team";
 import { displaySeats } from "./teamSeats";
@@ -13,6 +13,11 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   const memberStatus=useQuery({queryKey:["memberStatus"],queryFn:()=>api.getMemberStatus({}),refetchInterval:TEAM_POLL_MS,refetchIntervalInBackground:true,refetchOnWindowFocus:false,refetchOnReconnect:false});
   const rows=memberStatus.data?.members;
   const members=useMemo(()=>displaySeats(rows??[]),[rows]);
+  // Derive gold only from a real REVIEWING project and its frozen executor.
+  // The review state is currently reserved; do not fabricate it from task text.
+  const reviewing=useQuery({queryKey:["roundTable"],queryFn:()=>api.listRoundTable({}),select:data=>data.projects.filter(p=>p.state==="REVIEWING").map(p=>p.id),refetchInterval:60000,enabled:!hidden,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  const reviews=useQueries({queries:(reviewing.data??[]).map(id=>({queryKey:["roundProject",id],queryFn:()=>api.readRoundTable({id}),select:(data:Awaited<ReturnType<typeof api.readRoundTable>>)=>data.meta.state==="REVIEWING"?data.meta.frozen_spec?.executor??null:null,refetchInterval:60000,enabled:!hidden,refetchOnWindowFocus:false,refetchOnReconnect:false}))});
+  const waiting=new Set(reviews.flatMap(r=>r.data?[r.data]:[]));
   const latest=memberStatus.data?.latestActivity??null;
   const seen=useRef<number|null>(null);
   const [notice,setNotice]=useState<{id:number;member_name:string;text:string}|null>(null);
@@ -28,9 +33,7 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   },[latest]);
   useEffect(()=>()=>{if(timeout.current!==null)clearTimeout(timeout.current);},[]);
   function pending(id:string){
-    // Current backend has working/idle only. Consume an explicit future
-    // reviewPending flag when supplied; never infer from task text or idleness.
-    return !!rows?.some(m=>(id==="gpt"?m.id==="gpt-chat"||m.id==="gpt-astra":m.id===id)&&(m as typeof m & {reviewPending?:boolean}).reviewPending===true);
+    return id==="gpt"?waiting.has("gpt-chat")||waiting.has("gpt-astra"):waiting.has(id);
   }
   return <div className={"villa-dock-layer"+(hidden?" villa-dock-hidden":"")} aria-hidden={hidden} inert={hidden}>
     {notice&&<button key={notice.id} type="button" className="villa-activity-toast" onClick={onOpenDrawer} aria-label="查看最近动态"><span>{notice.member_name} {notice.text}</span></button>}

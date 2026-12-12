@@ -42,8 +42,6 @@ type Props = {
   floorViewSignal: number;
   /** 房间聚焦目标（P1-R3）：中文房间名；null 时 focus 回退全敞开。 */
   focusRoom?: RoomName | null;
-  /** 复位视角信号：递增一次飞回日常默认取景。 */
-  resetSignal: number;
   pure: boolean;
   onSceneAction: (action: SceneAction) => void;
 };
@@ -76,10 +74,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     }
     flyRef.current?.(propsRef.current.floorView, propsRef.current.focusRoom ?? undefined);
   }, [props.floorViewSignal]);
-
-  useEffect(() => {
-    if (props.resetSignal > 0) flyRef.current?.("daily");
-  }, [props.resetSignal]);
 
   useEffect(() => {
     phaseRef.current?.(props.dayPhase);
@@ -306,10 +300,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if(action==="f1"||action==="f2"||action==="f3"){if(doubleFloor(action,s.x,s.y,s.time))propsRef.current.onSceneAction(action);}
       else doubleFloor(null,s.x,s.y,s.time);
     };
-    const cancel=(e:PointerEvent)=>{taps.cancel(e.pointerId);doubleFloor(null,0,0,0);};
+    const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))doubleFloor(null,0,0,0);};
     const noMenu=(e:MouseEvent)=>e.preventDefault();
-    canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);canvas.addEventListener("lostpointercapture",cancel);canvas.addEventListener("contextmenu",noMenu);
-    let lastHints=-Infinity,hintsHidden=true;
+    canvas.addEventListener("pointerdown",down,true);canvas.addEventListener("pointermove",move,true);canvas.addEventListener("pointerup",up,true);canvas.addEventListener("pointercancel",cancel,true);canvas.addEventListener("lostpointercapture",cancel,true);canvas.addEventListener("contextmenu",noMenu);
+    let hintsHidden=true;
     let lastAz = -1;
     let tween: {
       t0: number;
@@ -375,6 +369,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
+      picker.hide();hintsHidden=true;
       mobileBudget = coarsePointer.matches || w <= 600;
       renderer.setPixelRatio(scenePixelRatio(w, h, window.devicePixelRatio, mobileBudget));
       renderer.setSize(w, h);
@@ -480,7 +475,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
       const moving = cameraAnimating || pointerMoving || now < coastUntil;
       if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
-      else if(hintsHidden||now-lastHints>1000){picker.update(propsRef.current.floorView,false);lastHints=now;hintsHidden=false;}
+      else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
       if (shouldPaintScene(now, lastPaint, mobileBudget, moving, renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
@@ -498,7 +493,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!canRun()) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        pointerMoving = false;
+        pointerMoving = false;taps.reset();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
       } else if (!raf) {
         // No accumulated animation or control jump after the page was hidden.
         lastT = lastPaint = performance.now();
@@ -526,7 +521,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;
       phaseRef.current = null;
-      canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",cancel);canvas.removeEventListener("lostpointercapture",cancel);canvas.removeEventListener("contextmenu",noMenu);
+      canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       picker.dispose();
       controls.dispose();
       sharedGpt.dispose();

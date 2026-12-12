@@ -11,7 +11,7 @@ import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
-import {defaultSheetHeight,nextDayMode,type SceneAction,type SheetHeight,type SheetKind,type DayMode} from "./villaInteraction";
+import {defaultSheetHeight,nextDayMode,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
 import "./villaUI.css";
 import {
   PHASE_LOOK,
@@ -22,27 +22,8 @@ import {
   type RoomName,
 } from "./houseConfig";
 
-/**
- * 粉色别墅娃娃屋（阶段二空房）：默认日常背面剖面态，
- * 单指 360° 旋转，9 视角按钮平滑推近＋墙体升降联动，
- * 顶部时间切换（自动/白天/傍晚/夜晚）。家具第三步、
- * 人物第三步再放；
- * 底部成员栏、状态胶囊、最新动态和详情抽屉保留，点成员
- * 打开派活卡（走现有 setMemberStatus），角色互动系统
- * 等人物入住时接回 3D。旧单层大平层、旧二楼开关、旧
- * 寻路网格已全部废弃。
- *
- * 防整屏闪（2026-12-12 二修）：App 本体不订阅任何成员
- * 状态查询。上一版用 enabled:false 想隔离，但 React Query
- * 里 disabled 的 observer 仍挂在缓存上，TeamBar 一拿到新
- * 状态，App 照样整树重渲染，顶栏毛玻璃层跟着在 WebGL
- * 画布上重绘，整屏闪一下。派活卡／抽屉改成打开时才挂载
- * 的子组件、各自订阅，关着时缓存更新传不到 App；覆盖在
- * 画布上的控件同时去掉毛玻璃模糊（iOS 上它压 WebGL
- * 画布，任何一层重绘都可能让它闪一帧），改用更实一点
- * 的底色，样子基本不变。
- */
-
+// App owns only camera, HUD and one drawer selection. Member status queries
+// remain in TeamBar and mounted drawer content, never in the whole villa.
 /** 输入框限制直接读服务端 schema（任务最长 120 字）。 */
 const FIELDS = actionFields<typeof Actions>();
 
@@ -110,10 +91,10 @@ export function App() {
   const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   const longRead=useCallback(()=>setHeight(88),[]);
-  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"?"客厅 · 别墅手账":sheet?.kind==="projects"?"餐桌 · 议事":"成员状态 · 最近动态";
+  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"||sheet?.kind==="projects"?"别墅手账 · 议事":"成员状态 · 最近动态";
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
-    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0">
-      <Scene3D dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} resetSignal={0} pure={pure} onSceneAction={onSceneAction}/>
+    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet}>
+      <Scene3D dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
       <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
     </main>

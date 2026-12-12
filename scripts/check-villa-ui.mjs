@@ -4,11 +4,11 @@ import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,dockR
 const s=(id,x,y,time)=>({id,x,y,time});
 test("short single tap and long press, no drag or double pointer furniture activation",()=>{
  const t=createTapTracker();
- t.down(s(1,10,10,0));assert.equal(t.up(s(1,12,12,100)),"tap");
+ t.down(s(1,10,10,0));assert.equal(t.up(s(1,12,12,100)),"tap");assert.equal(t.cancel(1),false);
  t.down(s(1,10,10,0));t.move(s(1,30,10,20));assert.equal(t.up(s(1,10,10,100)),null);
  t.down(s(1,0,0,0));t.down(s(2,1,1,10));assert.equal(t.up(s(2,1,1,50)),null);assert.equal(t.up(s(1,0,0,100)),null);
  t.down(s(1,0,0,0));assert.equal(t.up(s(1,0,0,650)),"hold");
- t.down(s(1,0,0,0));t.cancel(1);assert.equal(t.up(s(1,0,0,100)),null);
+ t.down(s(1,0,0,0));assert.equal(t.cancel(1),true);assert.equal(t.up(s(1,0,0,100)),null);
 });
 test("floor double tap same floor, nearby and within time window",()=>{
  const d=createFloorDoubleTap();

@@ -77,4 +77,4 @@ export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figu
       />
     </span>
   );
-});
+},(a,b)=>a.figure===b.figure&&a.size===b.size);

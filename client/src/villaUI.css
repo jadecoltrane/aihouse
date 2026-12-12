@@ -8,8 +8,8 @@
 .villa-camera-menu>div{display:flex;gap:3px}
 .villa-camera-menu button{min-width:40px;min-height:36px;padding:3px 8px;border-radius:11px;font-size:12px;font-weight:600}
 .villa-camera-menu button[aria-pressed=true]{background:#ead0c5;color:#694435}
-.villa-dock-layer{position:absolute;z-index:30;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translate3d(-50%,0,0);display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease;contain:layout style}
-.villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.villa-dock-layer{position:absolute;z-index:30;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translate3d(-50%,0,0);display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
+.villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
 .villa-dock{pointer-events:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:5px 7px;border-radius:32px;background:#fff9efce;box-shadow:0 2px 10px #63412b1a;touch-action:none}
 .villa-dock:empty{display:none}
 .villa-dock-hidden .villa-dock,.villa-dock-hidden .villa-activity-toast{pointer-events:none}
@@ -22,7 +22,7 @@
 .villa-activity-toast span{display:block;overflow:hidden;text-overflow:ellipsis}
 @keyframes villa-toast{0%{opacity:0;transform:translateY(4px)}6%,86%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(3px)}}
 .villa-hotspot{position:absolute;left:0;top:0;z-index:1;width:20px;height:20px;min-height:0;border-radius:7px;border:1px solid #ffe4a6a8;box-shadow:0 0 7px #ffe6ab8c,inset 0 0 5px #ffe5a45c;background:transparent;pointer-events:none;animation:villa-hotspot-breath 3s ease-in-out infinite}
-.villa-hotspot[hidden],.villa-pure .villa-hotspot{display:none}
+.villa-hotspot[hidden],.villa-pure .villa-hotspot,main[inert] .villa-hotspot{display:none}
 .villa-hotspot:focus-visible{outline:2px solid #b27c37;opacity:1}
 @keyframes villa-hotspot-breath{0%,100%{opacity:.3}50%{opacity:.88}}
 .villa-sheet-overlay{position:absolute;inset:0;z-index:100;isolation:isolate;touch-action:pan-y;color:#594333}

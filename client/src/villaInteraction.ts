@@ -25,7 +25,7 @@ export function createTapTracker(){
       const elapsed=s.time-first.time;
       return elapsed>=HOLD_MS?"hold":elapsed>=0&&elapsed<=TAP_MS?"tap":null;
     },
-    cancel(id:number){pointers.delete(id);blocked=true;if(!pointers.size)start=null;},
+    cancel(id:number){if(!pointers.delete(id))return false;blocked=true;if(!pointers.size)start=null;return true;},
     reset(){pointers.clear();start=null;blocked=false;}
   };
 }

@@ -12,7 +12,7 @@ export function RoomJournal({initialTab,onLongRead}:{initialTab:"journal"|"proje
   const [revision,setRevision] = useState("");
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
-  const query = useQuery({queryKey:["roomJournal"],queryFn:()=>api.getRoomJournal({}),refetchInterval:60000,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  const query = useQuery({queryKey:["roomJournal"],queryFn:()=>api.getRoomJournal({}),enabled:tab!=="projects",refetchInterval:60000,refetchOnWindowFocus:false,refetchOnReconnect:false});
   const data = query.data;
   const names = {...NAMES,...Object.fromEntries((data?.context.residents??[]).map(m=>[m.id,m.name]))};
   async function save() {
