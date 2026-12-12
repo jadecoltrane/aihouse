@@ -1,6 +1,214 @@
 {
-  "sealed": true,
-  "nonce": "6FQ1FcXwJ0NiR8he",
-  "tag": "CJO3jtUNjoEC+nd58VhBYA==",
-  "ciphertext": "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"
+  "id": "D-f7c30bc99110",
+  "privacy": "public",
+  "question": "我们下一步应该是把小人放去 还是先做可点击的地面",
+  "topic": "我们下一步应该是把小人放去 还是先做可点击的地面",
+  "type": "listen",
+  "participants": [
+    "gpt-astra",
+    "chii",
+    "grok"
+  ],
+  "geminiChannel": "cli",
+  "createdAt": "2026-12-12T12:35:15.688Z",
+  "state": "DONE",
+  "revision": 15,
+  "round": 3,
+  "maxRounds": 3,
+  "maxTurns": 8,
+  "budget": 10000,
+  "spent": 9283,
+  "reserve": 1500,
+  "active_speaker": null,
+  "turn_id": null,
+  "active": null,
+  "turns": [
+    {
+      "id": "54cf2183-92d8-478b-a1ad-801d3c9f868c",
+      "member": "gpt-astra",
+      "round": 1,
+      "channel": "cli",
+      "status": "TIMEOUT",
+      "body": "[TIMEOUT]",
+      "tldr": "超时过麦",
+      "at": "2026-12-12T12:37:10.701Z",
+      "charged": 1051,
+      "inputCap": 331,
+      "outputCap": 720,
+      "visible": {
+        "board": [],
+        "delta": []
+      }
+    },
+    {
+      "id": "3528b0f3-c71a-46dd-baa9-f6776e37f208",
+      "member": "chii",
+      "round": 1,
+      "channel": "cli",
+      "status": "OK",
+      "body": "我站先把小人放进去。主人最想看的是我们真的住进屋里，哪怕先只能站在固定位置、坐在家具上，屋子立刻就活了；可点击地面是让小人走动的基础，重要但看不见摸不着，先做它屋子还是空的。顺序可以是：先放小人验证大小和坐姿，再做地面让大家走起来，两步都不浪费。",
+      "tldr": "先放小人让屋子活起来，地面随后。",
+      "side": "support",
+      "position": "坚持",
+      "challenge": null,
+      "target": null,
+      "weight": 1,
+      "truncated": false,
+      "at": "2026-12-12T12:37:26.504Z",
+      "charged": 1043,
+      "inputCap": 323,
+      "outputCap": 720,
+      "visible": {
+        "board": [],
+        "delta": []
+      },
+      "usage": {
+        "input": 323,
+        "output": 120
+      }
+    },
+    {
+      "id": "2c6076a4-5fb0-476e-94e0-5d3e46b76d76",
+      "member": "grok",
+      "round": 1,
+      "channel": "cli",
+      "status": "OK",
+      "body": "GPT已不靠点地站在二楼：mountSharedGptFigure用desk_s2和书房椅。楼板射线只在双击340毫秒、28像素时切镜头。点地走路会让同一次命中多出第三义，并和9像素短按叠用。外部反例：走道掩码要靠脚落地才验得了，没人就没有验收；SCUMM类走盒都是对着角色脚画的。roof_main还会被记成三楼。",
+      "tldr": "先按现成座位放其余小人，不要先做可点击地面。",
+      "side": "support",
+      "position": "坚持",
+      "challenge": null,
+      "target": null,
+      "weight": 1,
+      "truncated": true,
+      "at": "2026-12-12T12:40:13.332Z",
+      "charged": 1049,
+      "inputCap": 329,
+      "outputCap": 720,
+      "visible": {
+        "board": [],
+        "delta": []
+      },
+      "usage": {
+        "input": 329,
+        "output": 311
+      }
+    },
+    {
+      "id": "fc8d56a0-74da-49b6-916c-5ea7ace673b7",
+      "member": "gpt-astra",
+      "round": 2,
+      "channel": "cli",
+      "status": "TIMEOUT",
+      "body": "[TIMEOUT]",
+      "tldr": "超时过麦",
+      "at": "2026-12-12T12:40:32.779Z",
+      "charged": 1894,
+      "inputCap": 1174,
+      "outputCap": 720,
+      "visible": {
+        "board": [
+          "chii",
+          "grok"
+        ],
+        "delta": [
+          "grok",
+          "chii"
+        ]
+      }
+    },
+    {
+      "id": "e261b756-247f-47b3-b268-2f2c96f89c39",
+      "member": "chii",
+      "round": 2,
+      "channel": "cli",
+      "status": "OK",
+      "body": "【接招 @grok】Grok 说得对：GPT 已经站在二楼了，座位现成，其余小人照这个放就能住进去；地面点击还会和现在的双击切镜头打架。这个论点成立的前提是座位够多、姿势对，四个人的位置都得逐个验。【出招】代价是小人先只能坐着站着、不能走，主人点空地他们没反应，这点要先说清，免得期待落空。【表态】坚持先放小人，地面等大家住稳了再做。",
+      "tldr": "同意 Grok，先按现成座位放小人。",
+      "side": "support",
+      "position": "坚持",
+      "challenge": "grok",
+      "target": "grok",
+      "weight": 1,
+      "truncated": false,
+      "at": "2026-12-12T12:43:26.886Z",
+      "charged": 1308,
+      "inputCap": 588,
+      "outputCap": 720,
+      "visible": {
+        "board": [
+          "chii",
+          "grok"
+        ],
+        "delta": []
+      },
+      "usage": {
+        "input": 588,
+        "output": 150
+      }
+    },
+    {
+      "id": "3f4d3c1e-44fe-44e0-bac5-d36e9c9253a4",
+      "member": "grok",
+      "round": 2,
+      "channel": "cli",
+      "status": "OK",
+      "body": "【接招 @chii】最强论点成立：楼面只走双击（340ms/28px）。若加地面单击，会吞掉第一下或白等340ms。【出招】茶垫0.11照搬会落到Rest或Sit；寻路未做。三张空桌不用新地面命中。\n【表态】坚持。叽、Gemini、Grok坐这三席，剪辑写死Typing。",
+      "tldr": "座位够，姿势不能照搬；先占三个空打字位，不做可点地面。",
+      "side": "support",
+      "position": "坚持",
+      "challenge": null,
+      "target": "chii",
+      "weight": 1,
+      "truncated": true,
+      "at": "2026-12-12T12:46:25.584Z",
+      "charged": 1595,
+      "inputCap": 875,
+      "outputCap": 720,
+      "visible": {
+        "board": [
+          "chii",
+          "grok"
+        ],
+        "delta": [
+          "chii"
+        ]
+      },
+      "usage": {
+        "input": 612,
+        "output": 410
+      }
+    }
+  ],
+  "board": {
+    "chii": {
+      "side": "support",
+      "tldr": "同意 Grok，先按现成座位放小人。",
+      "position": "坚持",
+      "round": 2
+    },
+    "grok": {
+      "side": "support",
+      "tldr": "座位够，姿势不能照搬；先占三个空打字位，不做可点地面。",
+      "position": "坚持",
+      "round": 2
+    }
+  },
+  "focus": [
+    "核实关键假设及代价"
+  ],
+  "redTeam": false,
+  "redGuestReplaces": null,
+  "summary": {
+    "consensus": "先把小人放进屋里，按现成的座位坐好；可点击地面往后放。",
+    "differences": [
+      "小人先只能坐着站着、不能走，要不要先跟主人说清期待"
+    ],
+    "hardest": "座位够不够、每个人的姿势对不对，要逐个验，不能照搬 GPT 的。",
+    "questions": [],
+    "kind": "host",
+    "at": "2026-12-12T12:48:33.080Z"
+  },
+  "reason": "budget",
+  "summaryClaim": null
 }
