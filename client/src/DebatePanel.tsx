@@ -11,16 +11,13 @@ const queryKey=["debates"];
 function Form({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
   const [named,setNamed]=useState<string[]>(["gemini","grok"]);
-  const [privacy,setPrivacy]=useState<"public"|"private">("private");
   const [type,setType]=useState<"listen"|"decision">("listen");
   const [channel,setChannel]=useState<"cli"|"web">("cli");
-  const [safeTopic,setSafeTopic]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  const needsSafe=privacy==="private"&&(named.includes("gpt-chat")||(named.includes("gemini")&&channel==="web"));
   async function create(){
-    if(busy||!question.trim()||named.length<2||named.length>4||(needsSafe&&!safeTopic.trim()))return;
+    if(busy||!question.trim()||named.length<2||named.length>4)return;
     setBusy(true);setError("");
-    try{const d=await api.createDebate({question,privacy,type,participants:named,geminiChannel:channel,...(needsSafe?{safeTopic}:{})});onCreated(d.id);}
+    try{const d=await api.createDebate({question,privacy:"public",type,participants:named,geminiChannel:channel});onCreated(d.id);}
     catch{setError("发起失败，请检查议题、档案服务及参会人数。");}
     finally{setBusy(false);}
   }
@@ -30,11 +27,8 @@ function Form({onCreated}:{onCreated:(id:string)=>void}){
     <fieldset><legend>点名 2–4 人</legend><div className="round-options">{MEMBERS.map(([id,n])=><button type="button" key={id} aria-pressed={named.includes(id)} disabled={!named.includes(id)&&named.length>=4} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{n}</button>)}</div></fieldset>
     {named.includes("gemini")&&<fieldset><legend>Gemini 通道（同一成员）</legend><div className="round-options"><button type="button" aria-pressed={channel==="cli"} onClick={()=>setChannel("cli")}>CLI · 需读仓</button><button type="button" aria-pressed={channel==="web"} onClick={()=>setChannel("web")}>网页 · 纯文字</button></div></fieldset>}
     <fieldset><legend>类型</legend><div className="round-options"><button type="button" aria-pressed={type==="listen"} onClick={()=>setType("listen")}>听交锋</button><button type="button" aria-pressed={type==="decision"} onClick={()=>setType("decision")}>要拍板</button></div></fieldset>
-    <fieldset><legend>档案</legend><div className="round-options"><button type="button" aria-pressed={privacy==="private"} onClick={()=>setPrivacy("private")}>私密</button><button type="button" aria-pressed={privacy==="public"} onClick={()=>setPrivacy("public")}>公开 GitHub</button></div></fieldset>
-    {privacy==="public"&&<p className="round-warning">公开议题及解盲后完整记录对任何人可见。</p>}
-    {needsSafe&&<label>网页成员可见的脱敏议题<textarea rows={2} maxLength={150} value={safeTopic} onChange={e=>setSafeTopic(e.target.value)} placeholder="不要包含隐私；所有成员只围绕此摘要辩论"/></label>}
     <p className="round-muted">{named.length===4?"2 轮 · 16,000 tokens · ≤12 棒":"3 轮 · 10,000 tokens · ≤8 棒"} · 15% 留给总结。全员一致时 Grok 红队优先；未点名 Grok 时替换 R2 最后一名席位。</p>
-    <button className="round-primary" disabled={busy||!question.trim()||named.length<2||named.length>4||(needsSafe&&!safeTopic.trim())}>{busy?"正在发起…":"批准并请小叽主持"}</button>
+    <button className="round-primary" disabled={busy||!question.trim()||named.length<2||named.length>4}>{busy?"正在发起…":"批准并请小叽主持"}</button>
     {error&&<p role="alert">{error}</p>}
   </form>;
 }

@@ -15,8 +15,6 @@ type Detail=ApiResponse<typeof api,"readRoundTable">;
 function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
   const [type,setType]=useState<"listen"|"execute">("listen");
-  // Privacy is explicit, never infer consent to public Git from the question.
-  const [privacy,setPrivacy]=useState<"private"|"public">("private");
   const [named,setNamed]=useState<string[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -25,7 +23,7 @@ function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
     if(!question.trim()||named.length===1||named.length>3)return;
     setBusy(true);setError("");
     try{
-      const p=await api.createRoundTable({question,type,privacy,participants:named});
+      const p=await api.createRoundTable({question,type,privacy:"public",participants:named});
       await qc.invalidateQueries({queryKey:["roundTable"]});onCreated(p.id);
     }catch{setError("未立项。请检查档案服务或重试。");}
     finally{setBusy(false);}
@@ -35,7 +33,6 @@ function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
     <label>一句话问题<textarea rows={2} maxLength={300} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="想听听大家对什么的看法？可用手机键盘语音输入。"/></label>
     <fieldset><legend>这次想要</legend><div className="round-options">{([["listen","先听意见"],["execute","立项执行"]] as const).map(([v,l])=><button type="button" key={v} aria-pressed={type===v} onClick={()=>setType(v)}>{l}</button>)}</div></fieldset>
     <fieldset><legend>参会</legend><div className="round-options"><button type="button" aria-pressed={!named.length} onClick={()=>setNamed([])}>小叽按题挑人</button>{MEMBERS.map(([id,label])=><button type="button" key={id} aria-pressed={named.includes(id)} disabled={!named.includes(id)&&named.length>=3} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{label}</button>)}</div>{named.length===1&&<small>点名需选 2–3 人。</small>}</fieldset>
-    <fieldset><legend>档案（默认私密）</legend><div className="round-options"><button type="button" aria-pressed={privacy==="private"} onClick={()=>setPrivacy("private")}>私密 · 仅屋内</button><button type="button" aria-pressed={privacy==="public"} onClick={()=>setPrivacy("public")}>公开 · GitHub</button></div>{privacy==="public"&&<p className="round-warning">公开仓库可被任何人读取，问题和解盲后的意见将公开。请勿含个人隐私、密钥或机密。</p>}</fieldset>
     <button type="submit" className="round-primary" disabled={busy||!question.trim()||named.length===1}>{busy?"正在立项…":"请小叽主持"}</button>
     {error&&<p role="alert">{error}</p>}
   </form>;
