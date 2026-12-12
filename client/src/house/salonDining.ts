@@ -99,14 +99,16 @@ export function buildSalonDining() {
       for(const side of [-1,1]) rail([[side*.103,.411,-.147],[side*.062,.426,-.146],[side*.036,.400,-.144],[side*.104,.409,-.147]]);
     } else if(c.key==="gemini") {
       rail([[-.105,.408,-.146],[-.055,.425,-.146],[0,.429,-.147],[.055,.425,-.146],[.105,.408,-.146]]);
+      rail([[-.135,.335,-.140],[0,.332,-.142],[.135,.335,-.140]],.0065,frame);
       for(const i of [-1,0,1])rail([[i*.045,.335,-.14],[i*.035,.38,-.144],[i*.042,.424,-.147]],.0045,ivory);
     } else if(c.key==="gpt") {
       rail([[-.105,.407,-.146],[0,.426,-.146],[.105,.407,-.146]]);
+      rail([[-.126,.355,-.148],[0,.354,-.147],[.126,.355,-.148]],.008,frame);
       // Pearl tuft on a very low narrow upholstered lumbar roll (no tall slab).
       const roll=knob(0,.355,-.141,.025,textile);roll.scale.x=3.25;roll.scale.y=.65;chair.add(roll,knob(0,.356,-.12,.008,gold));
     } else {
       rail([[-.104,.410,-.147],[0,.385,-.145],[.104,.410,-.147]],.010,frame);
-      for(const i of [-1,1])rail([[i*.090,.342,-.14],[i*.040,.369,-.143],[-i*.04,.392,-.146]],.0045,gold);
+      for(const i of [-1,1])rail([[i*.130,.342,-.143],[i*.030,.365,-.146],[-i*.111,.398,-.147]],.0045,gold);
     }
     group.add(chair);
     const plate=makeVintageSaucer(glazed,c.face===90?2.22:2.79,c.z);
