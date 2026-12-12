@@ -29,6 +29,12 @@ async function handle(msg) {
     if (!["chii","gemini","codex","grok"].includes(author)) throw Error("Set ROOM_MEMBER");
     const isProject=params.name.startsWith("project_");
     const {id,privacy,...payload}=params.arguments??{};
+    // Local host runner supplies the single-use ticket via process environment,
+    // not stdin (bridge-exec captures a prompt snippet in lease metadata).
+    if(params.name==="project_submit"&&payload.op==="opinion"&&process.env.ROUND_TABLE_DISPATCH_TICKET){
+      if(id!==process.env.ROUND_TABLE_DISPATCH_ID||(payload.round??1)!==Number(process.env.ROUND_TABLE_DISPATCH_ROUND))throw Error("dispatch ticket scope mismatch");
+      payload.ticket=process.env.ROUND_TABLE_DISPATCH_TICKET;
+    }
     const path=isProject?"/room/projects/"+params.name.slice(8):"/room/"+params.name.slice(5);
     const body=isProject?{id,privacy,payload,author}:{...params.arguments,author};
     const headers={"content-type":"application/json"};

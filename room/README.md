@@ -138,8 +138,8 @@ project_submit 的 op：
 再运行 `node status-bridge/src/project-dispatch.mjs <id> auto` 批量派发本地 Gemini/Grok，或指定 gemini/grok 单点派发。auto 对未点名 GPT 的 OPEN 议题可使用默认主持计划；涉及 GPT 时须先由小叽显式 plan，再运行 auto 派本地成员。
 ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv JSON 数组，
 须支持 stdin prompt 与预配置 room MCP；脚本先授权消耗预算，再用既有 bridge-exec
-执行，不虚构灯或自动重试。只传项目号、票据和模板，不把私密问题作为命令行参数。
-第二轮追加 2 和 <=150 字 prompt（私密内容不放命令行，建议只用非敏感定向问题）。
+执行，不虚构灯或自动重试。只在 stdin 传项目号和模板；票据从子进程环境交给 MCP（按 ID/轮次限定），避免被 bridge-exec 的提示词摘要捕获。私密问题不放命令行。
+公开第二轮追加 2 和 <=150 字 prompt；私密第二轮只允许 stdin 传定向问题（命令行不带正文）。私密项目的模型客户端仍须配置适当的 transcript/工具日志留存政策，空间档案隔离不能替代模型客户端日志隔离。
 网页 GPT 只在小叽明确点名时由 chii dispatch 取得票据，经安全 action/MCP 接入
 传脱敏摘要及票据；不自动打开网页或调用本地 codex 代替网页 GPT。
 手机创建仅入 OPEN 队列；现有空间没有已证实的主机唤醒 API，自动通知/唤醒小叽

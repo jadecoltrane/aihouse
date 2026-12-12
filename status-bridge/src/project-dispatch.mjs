@@ -20,20 +20,27 @@ async function dispatch(member,round,challenge){
   const {argv,memberToken}=localConfig(member);
   // Reserve before spawning. No retries on failed spawn (quota stays charged).
   const result=await call("submit",{op:"dispatch",member,round,prompt:challenge});
-  const env={...process.env,ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken};
+  const env={...process.env,ROOM_MEMBER:member,ROUND_TABLE_MEMBER_TOKEN:memberToken,ROUND_TABLE_DISPATCH_TICKET:result.ticket,ROUND_TABLE_DISPATCH_ID:id,ROUND_TABLE_DISPATCH_ROUND:String(round)};
   for(const key of Object.keys(env))if(/^ROUND_TABLE_TOKEN_|^ROUND_TABLE_CLI_|^ROUND_TABLE_SEAL_KEY$|^ROOM_GITHUB_TOKEN$/.test(key))delete env[key];
   const wrapper=fileURLToPath(new URL("../bin/bridge-exec",import.meta.url));
   return new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,[wrapper,"--as",member,"--title",result.task,"--",...argv],{stdio:["pipe","inherit","inherit"],env});
     child.stdin.on("error",()=>{});
-    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+", ticket="+result.ticket+"，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。");
+    child.stdin.end("圆桌任务 "+id+" 第 "+round+" 轮。先调用 project_read 获取本人可见材料；只按自己的角色独立作答。调用 project_submit: op=opinion, id="+id+", round="+round+"，MCP 自动携带本次票据，填写 stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字。禁止查看 Git 原始盲投、互唤、代写。完成即退出。");
     child.on("error",reject);child.on("exit",code=>code===0?resolve():reject(Error(member+" CLI failed; budget charged")));
   });
 }
 async function main(){
   authenticateProjectActor("chii",token);
   if(!/^[PS]-[0-9a-f]{12}$/.test(id??"")||!["auto","gemini","grok"].includes(target)||!["1","2"].includes(roundText))throw Error("usage: node project-dispatch.mjs <id> [auto|gemini|grok] [1|2] [non-sensitive challenge]");
-  if(target!=="auto")return dispatch(target,Number(roundText),prompt);
+  if(target!=="auto"){
+    if(id.startsWith("S-")&&roundText==="2"){
+      if(prompt!==undefined)throw Error("private challenge must use stdin, not argv");
+      let challenge="";for await(const chunk of process.stdin){challenge+=chunk;if(challenge.length>600)throw Error("challenge too long");}
+      return dispatch(target,2,challenge.trim());
+    }
+    return dispatch(target,Number(roundText),prompt);
+  }
   if(roundText!=="1")throw Error("auto is first round only");
   let p=await call("read");
   if(p.meta.state==="OPEN"){
