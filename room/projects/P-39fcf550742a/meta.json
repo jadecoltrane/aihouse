@@ -3,7 +3,7 @@
   "privacy": "public",
   "question": "【联调测试】圆桌盲投流程验证，测完即取消",
   "type": "listen",
-  "state": "OPINIONS",
+  "state": "DECISION",
   "requested": [],
   "participants": [
     "gemini",
@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 7,
+  "revision": 8,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "ONj8y50SxzazsLDL",
-          "tag": "Ao2Buk5QxHzscOHiemhFrg==",
-          "ciphertext": "2u8Cfru+MQhYcuL6jRmkI5k6HfZpg1lWG/TAcdmto2hyGALQQ8E="
+          "nonce": "+f8xcGlcxVif9IJI",
+          "tag": "ImXWg5TmTVFkqmKepbN+QA==",
+          "ciphertext": "Byf391Nz/piD7u+mLK04Q2DhoJXfnlR3zcWJwElHGGneBemO8xM="
         }
       },
       {
@@ -41,9 +41,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "uTzrL+eAnwOxVwaD",
-          "tag": "fkG3GG0zM3h4aedP4RTyiw==",
-          "ciphertext": "HzmiV2ZTHXJXN53OCCQlqXulVTVtnUtNrAjoWjvQBX22iQ3YIv8="
+          "nonce": "kQWq10ykC0lio6aD",
+          "tag": "h5BynL63i6LCEtKFvu38bQ==",
+          "ciphertext": "NtDt8o9gSOt2/Pk9mmxhbCAxzQqUl3z8k8POJTy8Oa186fu1iZ0="
         }
       }
     ]
@@ -105,9 +105,34 @@
         "gemini",
         "grok"
       ]
+    },
+    {
+      "at": "2026-12-12T08:59:24.783Z",
+      "kind": "decision_ready"
     }
   ],
-  "card": null,
+  "card": {
+    "summary": "联调分歧提纯",
+    "questions": [
+      {
+        "id": "q1",
+        "label": "联调是否通过",
+        "options": [
+          {
+            "id": "o1",
+            "label": "通过",
+            "spec": "流程可用"
+          },
+          {
+            "id": "o2",
+            "label": "不通过",
+            "spec": "继续修"
+          }
+        ]
+      }
+    ],
+    "acceptance": "盲投互不可见、解盲可见"
+  },
   "frozen_spec": null,
   "codeDifficulty": "none",
   "executor": "gpt-chat"
