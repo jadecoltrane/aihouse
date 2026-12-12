@@ -1,13 +1,14 @@
 // Explicit host-only runner. No polling, auto-reply or agent-to-agent wake.
 import { spawn } from "node:child_process";
 import { configuredArgv,memberEnv,journalVisitInstruction } from "./member-adapter.mjs";
+import {hostWebSlot} from "./web-slot.mjs";
 import { fileURLToPath } from "node:url";
 import { authenticateProjectActor } from "../../server/src/project-auth.mjs";
 const url=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
 const [id,target="auto",roundText="1",prompt]=process.argv.slice(2);
 const token=process.env.ROUND_TABLE_MEMBER_TOKEN;
-async function call(operation,payload){
-  const res=await fetch(url+"/room/projects/"+operation,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({author:"chii",id,payload}),signal:AbortSignal.timeout(60000)});
+async function call(operation,payload,author="chii",credential=token){
+  const res=await fetch(url+"/room/projects/"+operation,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+credential},body:JSON.stringify({author,id,payload}),signal:AbortSignal.timeout(60000)});
   const result=await res.json();if(!res.ok)throw Error(result.error||"project operation refused");return result;
 }
 function localConfig(member){
@@ -35,7 +36,28 @@ async function verifyOpinion(member,round){
   const p=await call("read");
   if(!p.meta.timeline.some(e=>e.kind==="opinion_submitted"&&e.member===member&&e.round===round))throw Error(member+" exited without committed opinion; budget charged");
 }
+async function dispatchWebSlot(round,challenge){
+  const slot=hostWebSlot(),member="gpt-chat",credential=process.env.ROUND_TABLE_TOKEN_GPT_CHAT;
+  authenticateProjectActor(member,credential);
+  await slot.preflight();
+  const {ticket,task}=await call("submit",{op:"dispatch",member,round,prompt:challenge});
+  const view=await call("read",undefined,member,credential);
+  let lease,timer,lost=false;
+  async function event(type,fields){
+    const r=await fetch(url+"/event",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type,source:"web-dispatch",dispatch_token:token,...fields}),signal:AbortSignal.timeout(5000)});
+    const out=await r.json();if(!r.ok||!out.ok)throw Error("web dispatch lease refused");return out;
+  }
+  try{
+    const reply=await slot.dispatch({id,privacy:"public",packet:{kind:"project",round,view,instruction:"独立作答，只返回 JSON stance/evidence/risk，合计不超过 "+(round===1?250:150)+" 字；不要互唤、查看原始盲投或执行其他任务。"},deadline:Date.now()+3*3600000-1000},{
+      shouldStop:()=>lost,
+      async onAccepted(){const out=await event("lease.start",{member,title:task});lease=out.lease_id;timer=setInterval(()=>event("lease.heartbeat",{lease_id:lease}).catch(()=>{lost=true;}),60000);timer.unref();}
+    });
+    await call("submit",{op:"opinion",round,ticket,stance:reply.stance,evidence:reply.evidence,risk:reply.risk,channel:"web"},member,credential);
+    await verifyOpinion(member,round);
+  }finally{clearInterval(timer);if(lease){try{await event("lease.end",{lease_id:lease,reason:"ended"});}catch{/* TTL releases the lease */}}}
+}
 async function dispatchWeb(round,challenge){
+  if(id.startsWith("P-")&&process.env.ROOM_DISPATCH_WEB_SLOT==="1")return dispatchWebSlot(round,challenge);
   const argv=configuredArgv("ROUND_TABLE_WEB_GPT_CHAT_ADAPTER");
   const {ticket,task}=await call("submit",{op:"dispatch",member:"gpt-chat",round,prompt:challenge});
   const wrapper=fileURLToPath(new URL("./web-dispatch.mjs",import.meta.url));

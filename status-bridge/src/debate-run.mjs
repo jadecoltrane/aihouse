@@ -1,6 +1,7 @@
 // Host-only explicit runner, no autonomous wake, no agent-to-agent call.
 import {spawn} from "node:child_process";
 import {configuredArgv,memberEnv} from "./member-adapter.mjs";
+import {hostWebSlot} from "./web-slot.mjs";
 import {authenticateProjectActor} from "../../server/src/project-auth.mjs";
 const BASE=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
 const token=process.env.ROUND_TABLE_MEMBER_TOKEN;
@@ -46,9 +47,11 @@ async function main(){
   authenticateProjectActor("chii",token);
   if(!/^[DV]-[0-9a-f]{12}$/.test(id??""))throw Error("usage: debate-run.mjs <debate id>");
   const d=await read();if(d.state==="DONE")return;
+  const slot=d.privacy==="public"&&d.participants.includes("gpt-chat")&&process.env.ROOM_DISPATCH_WEB_SLOT==="1"?hostWebSlot():null;
   if(d.state!=="SUMMARIZING"){
+    if(slot)await slot.preflight();
     // Fail before consuming any budget if a required adapter is absent.
-    for(const member of new Set([...d.participants,"grok"]))adapter(member,member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli");
+    for(const member of new Set([...d.participants,"grok"]))if(!(slot&&member==="gpt-chat"))adapter(member,member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli");
   }
   const host=await startLease("debate-host","chii");
   try{
@@ -58,10 +61,11 @@ async function main(){
       if(grant.state==="SUMMARIZING")break;
       let speaker;
       try{
-        const argv=adapter(grant.member,grant.channel);
+        const useSlot=slot&&grant.member==="gpt-chat";
+        const argv=useSlot?null:adapter(grant.member,grant.channel);
         speaker=await startLease("debate-speaker",grant.member,grant.turn_id);
         let out;
-        try{out=await invoke(argv,grant,speaker,host);}
+        try{out=useSlot?await slot.dispatch({id,privacy:"public",packet:{kind:"debate",modelPrompt:JSON.stringify(grant.packet),inputCap:grant.inputCap,maxOutputTokens:grant.maxOutputTokens,deadline:grant.deadline,mode:"turn"},deadline:grant.deadline},{shouldStop:()=>speaker.lost()||host.lost()}):await invoke(argv,grant,speaker,host);}
         catch{out=null;}
         if(out&&typeof out==="object"&&!Array.isArray(out))await change({...out,op:"land",member:grant.member,turn_id:grant.turn_id});
         else await change({op:"timeout",member:grant.member,turn_id:grant.turn_id,failed:true});
