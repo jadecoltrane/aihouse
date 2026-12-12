@@ -259,14 +259,6 @@ export function cameraAzimuthDeg(camX: number, camZ: number, targetX: number, ta
   return (az + 360) % 360;
 }
 
-function facingRule(name: string, azimuthDeg: number): CutRule {
-  const n = WALL_NORMALS[name];
-  if (!n) return "full";
-  const az = THREE.MathUtils.degToRad(azimuthDeg);
-  const camDir: [number, number] = [Math.sin(az), -Math.cos(az)];
-  return n[0] * camDir[0] + n[1] * camDir[1] > 0 ? "cut25" : "full";
-}
-
 /** 某视角下参与方位角动态判定的组名。focus 按房间楼层只判本层外墙
  * （无房间目标时判三层，与全敞开一致）；open/f1 另含茶室北/西实墙（M-R2）。
  * 花房（原 wall_1f_sunroom，压降已并入 courtyard）不进动态判定：该组把弧玻璃、
@@ -287,168 +279,149 @@ function dynamicNames(view: FloorView, room: RoomName | null): string[] {
   return DYNAMIC_WALLS[view];
 }
 
-/** 某视角＋方位角下某组的动态规则（无动态时返回静态规则）。 */
-function dynamicRule(view: FloorView, name: string, azimuthDeg: number, room: RoomName | null): CutRule | null {
-  if (view === "daily" && NORTH_GROUPS.includes(name)) {
-    const az = ((azimuthDeg % 360) + 360) % 360;
-    if (az >= 125 && az <= 235) return "full"; // 转到南面：北墙升起，看完整外壳
-    return null; // 北面：用 VIEW_RULES.daily 的静态规则
-  }
-  if (dynamicNames(view, room).includes(name)) return facingRule(name, azimuthDeg);
-  return null;
-}
-
 /* ---------- 插值动画（setView / setAzimuth 共用一张目标表） ---------- */
 
-type Target = { from: number; to: number; visible: boolean };
+type Target = { from: number; to: number; visible: boolean; started: number };
+const northTurn = (az:number) => az >= 125 && az <= 235;
+const signed = (a:number) => a > 0 ? 1 : a < 0 ? -1 : 0;
+function directions(view:FloorView, degrees:number){
+  const az=((degrees%360)+360)%360;
+  const rad=THREE.MathUtils.degToRad(az);
+  const x=Math.sin(rad), z=-Math.cos(rad);
+  return { x, z, north:northTurn(az), key:view==="daily" ? Number(northTurn(az)) : 4*(1+signed(x))+(1+signed(z)) };
+}
+
 /** 每个场景单独持有动画与房间状态，销毁时不影响其他实例。 */
 export function createViewController(
   groups: Record<string, THREE.Group>,
   syncWalls: () => void,
   glassOpacity: (opacity: number) => void,
   onSettled?: () => void,
+  manual = false,
 ) {
   let rafId = 0;
-  let activeFocusRoom: RoomName | null = null;
   let activeView: FloorView = "daily";
-  const activeTargets = new Map<THREE.Group, Target>();
-  /** P0-4：上一次 setView 的隐藏集（楼层/屋顶组）；仅当它变化时，动画完成才补烘一次阴影图。 */
+  let activeRules = VIEW_RULES.daily;
+  let dynamic = new Set<string>();
+  let sector = -1;
+  let dirty = false;
+  const allTargets = new Map<THREE.Group, Target>();
+  const transitions = new Map<THREE.Group, Target>();
   let lastHiddenSet: Set<string> | null = null;
   let pendingShadowRefresh: (() => void) | null = null;
-
-  /** P2-2 防闪：压矮态（scale.y < 0.5）隐藏高于 0.35H 的窗饰与线框，避免被压成 0.004H 薄纸片频闪。 */
-  function syncCutDecor(g: THREE.Group) {
-    const showDecor = g.scale.y >= 0.5;
-    for (const child of g.children) {
-      if (child.userData?.hideWhenCut) child.visible = showDecor;
-    }
-  }
-
   const linkedFurniture: [THREE.Object3D, THREE.Group][] = [];
-  for (const group of Object.values(groups)) {
+  const cutDecor = new Map<THREE.Group, THREE.Object3D[]>();
+  const entries = Object.entries(groups);
+  for (const [,group] of entries) {
     for (const child of group.children) {
       const wall = groups[child.userData.hideWithWall];
       if (wall) linkedFurniture.push([child, wall]);
     }
+    const decor=group.children.filter(child=>child.userData.hideWhenCut);
+    if(decor.length)cutDecor.set(group,decor);
   }
 
-  function animateTargets() {
-    cancelAnimationFrame(rafId);
-    // 重启动画时从当前 scale.y 续跑，避免未改动的组跳回旧起点。
-    for (const [g, t] of activeTargets) {
-      t.from = g.scale.y;
-      syncCutDecor(g);
+  function ruleFor(name:string, d:ReturnType<typeof directions>): CutRule {
+    if(dynamic.has(name)){
+      if(activeView==="daily"){
+        if(d.north)return "full";
+      }else{
+        const n=WALL_NORMALS[name];
+        if(n&&n[0]*d.x+n[1]*d.z>0)return "cut25";
+        return "full";
+      }
     }
-    const t0 = performance.now();
-    const dur = 250;
-    const step = () => {
-      const now = performance.now();
-      const k = Math.min(1, (now - t0) / dur);
-      const ease = 1 - Math.pow(1 - k, 3);
-      for (const [g, t] of activeTargets) {
-        g.scale.y = t.from + (t.to - t.from) * ease;
-        syncCutDecor(g);
-        if (k >= 1 && !t.visible) g.visible = false;
-      }
-      for (const [child, wall] of linkedFurniture) {
-        child.visible = wall.visible && wall.scale.y >= 0.85;
-      }
-      syncWalls();
-      if (k < 1) {
-        rafId = requestAnimationFrame(step);
-      } else if (pendingShadowRefresh) {
-        // P0-4：动画终帧、隐藏集已落定后，单次补烘阴影图（替代首帧同步 needsUpdate
-        // 把未隐藏屋顶的死影冻进 daily/open/f1/f2）；setAzimuth 旋转不触发。
-        const cb = pendingShadowRefresh;
-        pendingShadowRefresh = null;
-        cb();
-      }
-    };
-    rafId = requestAnimationFrame(step);
+    return activeRules[name] ?? "full";
   }
 
-  function setTarget(g: THREE.Group, rule: CutRule) {
-    const fullH = (g.userData.fullH as number) || 1;
-    const t = ruleTarget(rule, fullH);
-    if (t.visible) g.visible = true;
-    const prev = activeTargets.get(g);
-    if (prev && Math.abs(prev.to - t.scaleY) < 1e-4 && prev.visible === t.visible) return false;
-    activeTargets.set(g, { from: g.scale.y, to: t.scaleY, visible: t.visible });
+  function advance(now:number) {
+    if(!dirty&&!transitions.size)return false;
+    dirty=false;
+    for(const [g,t] of transitions){
+      const k=Math.min(1,Math.max(0,(now-t.started)/250));
+      const ease=1-(1-k)**3;
+      g.scale.y=t.from+(t.to-t.from)*ease;
+      if(k>=1){
+        if(!t.visible)g.visible=false;
+        transitions.delete(g);
+      }
+      const decor=cutDecor.get(g);
+      if(decor)for(const child of decor)child.visible=g.scale.y>=.5;
+    }
+    for(const [child,wall] of linkedFurniture)child.visible=wall.visible&&wall.scale.y>=.85;
+    syncWalls();
+    if(!transitions.size&&pendingShadowRefresh){
+      const cb=pendingShadowRefresh;pendingShadowRefresh=null;cb();
+    }
+    return transitions.size>0;
+  }
+
+  function schedule(){
+    if(manual||rafId)return;
+    rafId=requestAnimationFrame(now=>{
+      rafId=0;
+      if(advance(now))schedule();
+    });
+  }
+
+  function setTarget(g:THREE.Group, rule:CutRule, now:number){
+    const t=ruleTarget(rule,(g.userData.fullH as number)||1);
+    const prev=allTargets.get(g);
+    if(prev&&prev.to===t.scaleY&&prev.visible===t.visible)return false;
+    const next={from:g.scale.y,to:t.scaleY,visible:t.visible,started:now};
+    allTargets.set(g,next);
+    if(t.visible)g.visible=true;
+    if(next.from!==next.to||!t.visible&&g.visible)transitions.set(g,next);
+    else transitions.delete(g);
     return true;
   }
 
-  /**
-   * 应用视角：0.25s easeOut 插值 scale.y；hide 的组在插值结束时隐藏，
-   * 显示的组先恢复 visible 再插值。
-   */
   function setView(view: FloorView, room: RoomName | null = null) {
-    activeView = view;
-    activeFocusRoom = view === "focus" ? room : null;
-    activeTargets.clear();
-    const rules = view === "focus" ? focusRules(activeFocusRoom) : VIEW_RULES[view];
-    // P1-R3a：focus 带房间时用房间方位角（ROOM_FOCUS），不用默认 35°——
-    // 否则同向切入／重复点选时 setAzimuth 不触发，面向镜头的
-    // 外墙满高堵死房间。
-    const azimuth = view === "focus" && activeFocusRoom ? ROOM_FOCUS[activeFocusRoom].azimuthDeg : VIEW_CAMERA[view].azimuthDeg;
-    for (const [name, g] of Object.entries(groups)) {
-      if (g.userData.neverCut) continue;
-      if (name.startsWith("elevator_f")) continue; // 井段由 ELEVATOR_SEGMENTS 单独控制
-      if (name.startsWith("exterior_")) continue; // 托盘/远景不参与视角升降，视角切换不得复位显隐
-      const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
-      setTarget(g, dyn ?? rules[name] ?? "full");
-    }
-    // 电梯井段显隐（focus 按房间楼层截断）
-    const segs = new Set(
-      view === "focus" ? focusElevatorSegments(activeFocusRoom) : ELEVATOR_SEGMENTS[view],
-    );
-    for (const [name, g] of Object.entries(groups)) {
-      if (name.startsWith("elevator_f")) g.visible = segs.has(name as never);
-    }
-    // 电梯玻璃降雾：日常 0.09，客厅大景再降至 0.08（index.ts 回调只调 glassElevator）
-    glassOpacity(view === "living" ? 0.08 : 0.09);
-    // P0-4：算本次隐藏集（hide 规则组＋井段外组）；仅当它相对上次变化时，
-    // 才在动画终帧补烘一次阴影图——旋转（setAzimuth）不重烘。
-    const hidden = new Set<string>();
-    for (const [name, g] of Object.entries(groups)) {
-      if (g.userData.neverCut) continue;
-      if (name.startsWith("elevator_f")) {
-        if (!segs.has(name as never)) hidden.add(name);
-        continue;
+    activeView=view;
+    const focus=view==="focus"?room:null;
+    dynamic=new Set(dynamicNames(view,focus));
+    activeRules=view==="focus"?focusRules(focus):VIEW_RULES[view];
+    const d=directions(view,view==="focus"&&focus?ROOM_FOCUS[focus].azimuthDeg:VIEW_CAMERA[view].azimuthDeg);
+    sector=d.key;
+    const now=performance.now();
+    const segs=new Set(view==="focus"?focusElevatorSegments(focus):ELEVATOR_SEGMENTS[view]);
+    const hidden=new Set<string>();
+    for(const [name,g] of entries){
+      if(g.userData.neverCut||name.startsWith("exterior_"))continue;
+      if(name.startsWith("elevator_f")){
+        g.visible=segs.has(name as never);if(!g.visible)hidden.add(name);
+      }else{
+        const rule=ruleFor(name,d);
+        if(rule==="hide")hidden.add(name);
+        setTarget(g,rule,now);
       }
-      if (name.startsWith("exterior_")) continue;
-      const dyn = dynamicRule(view, name, azimuth, activeFocusRoom);
-      if ((dyn ?? rules[name] ?? "full") === "hide") hidden.add(name);
     }
-    const changed = !lastHiddenSet
-      || hidden.size !== lastHiddenSet.size
-      || [...hidden].some((n) => !lastHiddenSet!.has(n));
-    lastHiddenSet = hidden;
-    if (changed && onSettled) pendingShadowRefresh = onSettled;
-    animateTargets();
+    glassOpacity(view==="living"?0.08:0.09);
+    const changed=!lastHiddenSet||hidden.size!==lastHiddenSet.size||[...hidden].some(n=>!lastHiddenSet!.has(n));
+    lastHiddenSet=hidden;
+    if(changed&&onSettled)pendingShadowRefresh=onSettled;
+    dirty=true;
+    schedule();
   }
 
-  /**
-   * 帧循环接入的方位角联动（scene.tsx 每帧调，az 变化超过阈值才生效）：
-   * daily 南北翻转＋open/f1/f2/f3/focus 面向镜头 2 面外墙动态压矮。
-   * 只改动态组的插值目标，其余组不动。
-   */
-  function setAzimuth(azimuthDeg: number) {
-    const view = activeView;
-    let changed = false;
-    const names = dynamicNames(view, activeFocusRoom);
-    for (const name of names) {
-      const g = groups[name];
-      if (!g || g.userData.neverCut) continue;
-      const dyn = dynamicRule(view, name, azimuthDeg, activeFocusRoom);
-      const rule = dyn ?? (view === "focus" ? focusRules(activeFocusRoom)[name] : VIEW_RULES[view][name]) ?? "full";
-      if (setTarget(g, rule)) changed = true;
+  function setAzimuth(azimuthDeg:number){
+    const d=directions(activeView,azimuthDeg);
+    // A wall's cut rule only changes when the camera crosses a side.
+    // Orbiting within a quadrant must not scan targets or restart easing.
+    if(sector===d.key)return;
+    sector=d.key;
+    const now=performance.now();
+    for(const name of dynamic){
+      const g=groups[name];
+      if(g&&!g.userData.neverCut&&setTarget(g,ruleFor(name,d),now))dirty=true;
     }
-    if (changed) animateTargets();
+    if(dirty)schedule();
   }
-  function cancel() {
-    cancelAnimationFrame(rafId);
-    pendingShadowRefresh = null;
-    activeTargets.clear();
+
+  function cancel(){
+    if(rafId)cancelAnimationFrame(rafId);
+    rafId=0;pendingShadowRefresh=null;dirty=false;
+    allTargets.clear();transitions.clear();
   }
-  return { setView, setAzimuth, cancel };
+  return { setView, setAzimuth, advance, cancel };
 }

@@ -56,6 +56,22 @@ export const SEAT_HEIGHTS = {
   bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
 } as const;
 
+/** Long edge runs north–south; the sofa faces the table to the west, not away from the entry. */
+export const LIVING_SALON = {
+  sofa: { x:1.21, z:.41, facingDeg:270, footprint:{ x0:.90, x1:1.52, z0:-.24, z1:1.06 } },
+  coffee: { x:.18, z:.12, rotation:-Math.PI/2, footprint:{ x0:-.07, x1:.43, z0:-.33, z1:.57 } },
+  rug: { x:.67, z:.40, w:1.60, d:1.64 },
+  journal: { x:.031, y:.300, z:-.089, rotation:-.23 },
+} as const;
+
+/** One source of truth for the journal model, its marker and its tap hit zone. */
+const {coffee, journal}=LIVING_SALON;
+export const LIVING_JOURNAL_POINT={
+  x:coffee.x + Math.cos(coffee.rotation)*journal.x + Math.sin(coffee.rotation)*journal.z,
+  y:FLOOR_Y.f1+journal.y+.026,
+  z:coffee.z - Math.sin(coffee.rotation)*journal.x + Math.cos(coffee.rotation)*journal.z,
+} as const;
+
 /** Isolated geometry prototype, not yet used by runtime slots or room layout. */
 export const DINING_LOW_CHAIR_PROTOTYPE = {
   slotId: "dining_seat_w1",
@@ -178,10 +194,10 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: 0.25, x1: 1.55, z0: 0.72, z1: 1.32 },
+    footprint: LIVING_SALON.sofa.footprint,
     slots: [
-      { id: "living_sofa_l", x: 0.63, y: f1, z: 0.51, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
-      { id: "living_sofa_r", x: 1.17, y: f1, z: 0.51, facingDeg: 0, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_l", x: .70, y: f1, z: .14, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
+      { id: "living_sofa_r", x: .70, y: f1, z: .68, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
     ],
   },
   {
@@ -191,7 +207,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: 0.45, x1: 1.35, z0: -0.2, z1: 0.3 },
+    footprint: LIVING_SALON.coffee.footprint,
     slots: [],
   },
   {

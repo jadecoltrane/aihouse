@@ -386,6 +386,7 @@ export type Villa = {
   setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
   setAzimuth: (azimuthDeg: number) => void;
+  advanceView: (timeMs:number) => boolean;
   /** 全屋三角面与主渲染绘制次数估算，含双面透明材质附加绘制，不含阴影和剔除。 */
   stats: () => { triangles: number; drawCalls: number; meshes: number };
 };
@@ -442,6 +443,8 @@ export function buildVilla(opts?: {
   furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
+  /** Let Scene3D drive cutaway from the same animation frame as OrbitControls. */
+  manualViewAnimation?: boolean;
 }): Villa {
   const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
   const mats: Materials = createMaterials(opts?.maxAniso);
@@ -563,9 +566,9 @@ export function buildVilla(opts?: {
   const syncWalls = batchWalls(root, groups);
   const syncMounts = createMountSync(root, groups);
   const syncVisibility = () => { syncWalls(); syncMounts(); };
-  const { setView, setAzimuth, cancel } = createViewController(groups, syncVisibility, (opacity) => {
+  const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
-  }, opts?.onShadowRefresh);
+  }, opts?.onShadowRefresh, opts?.manualViewAnimation);
 
   const setPhase = (phase: DayPhase) => {
     applyPhaseToMaterials(mats, phase);
@@ -624,5 +627,5 @@ export function buildVilla(opts?: {
   };
 
   setView("daily");
-  return { group: root, groups, setPhase, dispose, setView, setAzimuth, stats };
+  return { group: root, groups, setPhase, dispose, setView, setAzimuth, advanceView, stats };
 }

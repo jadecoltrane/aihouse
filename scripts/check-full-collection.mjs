@@ -1,6 +1,7 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
+import {LIVING_SALON} from "../client/src/house/furnitureConfig.ts";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {buildCourtyardDecor} from "../client/src/house/courtyardDecor.ts";
 import {buildCourtyard} from "../client/src/house/courtyard.ts";
@@ -33,7 +34,9 @@ assert(entry.min.x>=1.27 && entry.max.z<=2.795);
 const tea=box(find(1,"collection_cabinet_tea"));
 assert(tea.min.x>=3.02&&tea.max.x<=3.50&&tea.min.z>=-4.45&&tea.max.z<=-3.55);
 const sofa=find(1,"collection_lounge_shared"), sb=box(sofa);
-assert(sb.min.x>=.25&&sb.max.x<=1.55&&sb.min.z>=.72&&sb.max.z<=1.32);
+const sf=LIVING_SALON.sofa.footprint;
+assert(sb.min.x>=sf.x0&&sb.max.x<=sf.x1&&sb.min.z>=sf.z0&&sb.max.z<=sf.z1);
+assert(Math.abs(sofa.rotation.y+Math.PI/2)<1e-9,"salon sofa must stand side-on to the front door");
 assert(g.furn_1f.getObjectByName("salon_dining_review"),"keep approved dining furniture");
 assert(g.furn_2f.getObjectByName("studio_study_design"),"keep approved workstations");
 const garden=buildCourtyardDecor(m,true).groups.furn_courtyard;garden.updateMatrixWorld(true);

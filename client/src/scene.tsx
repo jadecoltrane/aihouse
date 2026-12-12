@@ -101,7 +101,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     const scene = new THREE.Scene();
     // Start fog beyond the villa, not between the camera and furniture.
-    const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, 26, 67);
+    const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
     scene.fog = horizonFog;
     const camera = new THREE.PerspectiveCamera(
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
@@ -150,6 +150,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
     const house = buildVilla({
       maxAniso: renderer.capabilities.getMaxAnisotropy(),
+      manualViewAnimation:true,
       onShadowRefresh: () => { renderer.shadowMap.needsUpdate = true; },
     });
     scene.add(house.group);
@@ -164,6 +165,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       renderer.toneMappingExposure = look.exposure;
       scene.background = new THREE.Color(look.bg);
       horizonFog.color.set(look.bg);
+      horizonFog.near = look.fogNear;
+      horizonFog.far = look.fogFar;
       hemi.color.set(look.hemiSky);
       hemi.groundColor.set(look.hemiGround);
       hemi.intensity = look.hemiIntensity;
@@ -367,6 +370,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let lastH = 0;
     let activeRatio = 0;
     let interactiveQuality = false;
+    let quietOrbitFrames = 0;
     const syncDrawingBuffer = () => {
       if (!lastW || !lastH) return false;
       const ratio = scenePixelRatio(lastW, lastH, window.devicePixelRatio, mobileBudget, interactiveQuality);
@@ -431,7 +435,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     let raf = 0;
     let lastT = performance.now();
-    let lastPaint = -Infinity;
+    let lastPaint = lastT;
+    let resumePaint = false;
     let effectsTime = 0;
     let inViewport = true;
     let pointerMoving = false;
@@ -478,8 +483,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         1 - CAMERA_CONFIG.controls.dampingFactor,
         rawDt * CAMERA_CONFIG.controls.dampingReferenceFps,
       );
-      controls.update();
-      if (!tween) {
+      const orbitMoving=controls.update();
+      // OrbitControls emits a change only after movement crosses its epsilon.
+      // Near rest changes can be sparse; use a quiet window rather than
+      // bouncing the drawing buffer between sharp and interactive sizes.
+      if (orbitMoving) coastUntil=Math.max(coastUntil,now+180);
+      if (!tween && orbitMoving) {
         clampPan();
         settleZoomBounds();
       }
@@ -491,18 +500,20 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastAz = az;
         house.setAzimuth(az);
       }
-      const moving = cameraAnimating || pointerMoving || now < coastUntil;
+      const cuttingWalls=house.advanceView(now);
+      const moving = cameraAnimating || pointerMoving || orbitMoving || now < coastUntil || cuttingWalls;
       if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
       else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
       // Resize at most once entering the gesture and once after inertia settles.
       // Paint in the same tick so the buffer change cannot show a blank frame.
-      const nextInteractiveQuality = mobileBudget && moving;
+      quietOrbitFrames=moving ? 0 : quietOrbitFrames+1;
+      const nextInteractiveQuality = mobileBudget && (moving || interactiveQuality && quietOrbitFrames<3);
       let qualityChanged = false;
       if (interactiveQuality !== nextInteractiveQuality) {
         interactiveQuality = nextInteractiveQuality;
         qualityChanged = syncDrawingBuffer();
       }
-      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, qualityChanged || renderer.shadowMap.needsUpdate)) {
+      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
@@ -512,6 +523,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         sharedGpt.tick(dt);
         renderer.render(scene, camera);
         lastPaint = now;
+        resumePaint = false;
       }
       raf = requestAnimationFrame(tick);
     };
@@ -519,11 +531,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!canRun()) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        pointerMoving = false;taps.reset();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
+        pointerMoving = false;quietOrbitFrames=0;taps.reset();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
       } else if (!raf) {
         // No accumulated animation or control jump after the page was hidden.
         lastT = lastPaint = performance.now();
-        renderer.shadowMap.needsUpdate = true;
+        resumePaint = true;
         raf = requestAnimationFrame(tick);
       }
     };

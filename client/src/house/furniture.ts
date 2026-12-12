@@ -9,7 +9,7 @@ import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
 import { FLOOR_Y, westLowRoofY } from "./villaConfig";
-import { DINING_LOW_CHAIR_PROTOTYPE, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
+import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
@@ -861,6 +861,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addPendantLantern(slabPendants, m, -1.8, ceilingY, -1.05, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
+    const setting=LIVING_SALON;
+    const sofaYaw=seatRotation(setting.sofa);
     // 1. 客厅暖米色编织大地毯（铺在沙发与茶几下）
     if (diningFinish || designedRug) {
       // Keep the adjacent rug footprint, but lay the textile almost flush:
@@ -869,13 +871,15 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       rug.polygonOffset = true; rug.polygonOffsetFactor = -1; rug.polygonOffsetUnits = -1;
       rug.userData.noShadow = true; // retain the dedicated offset when batching
       if(!designedRug)extraMaterials.push(rug);
-      addRug(g, rug, 0.85, 0.55, 1.72, 1.75, false, 0.003, designedRug?"living":undefined);
-    } else addRug(g, fm.rug, 0.85, 0.55, 1.72, 1.75, false);
-    // 2. 法式奶油亚麻双人沙发（x 0.25~1.55, z 0.72~1.32，面向北侧壁炉，不顶撞主门！）
-    if(suite) g.add(collectionLounge(suite,.90,1.02,Math.PI,"shared",true)); else {
+      addRug(g, rug, setting.rug.x, setting.rug.z, setting.rug.w, setting.rug.d, false, 0.003, designedRug?"living":undefined);
+    } else addRug(g, fm.rug, setting.rug.x, setting.rug.z, setting.rug.w, setting.rug.d, false);
+    // 2. 沙发沿客厅东侧摆、向西看茶几；从南门进来先见侧扶手和座垫。
+    if(suite) g.add(collectionLounge(suite,setting.sofa.x,setting.sofa.z,sofaYaw,"shared",true)); else {
       {
         const sf = new THREE.Group();
-        sf.position.set(0.9, 0, 1.02);
+        sf.name="living_sofa_legacy";
+        sf.position.set(setting.sofa.x,0,setting.sofa.z);
+        sf.rotation.y=sofaYaw+Math.PI; // legacy seat front was modeled along local -Z
         // 4 条矮木腿
         for (const dx of [-0.56, 0.56]) {
           for (const dz of [-0.24, 0.24]) {
@@ -889,7 +893,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         for (const dx of [-0.27, 0.27]) {
           sf.add(box(0.52, 0.08, 0.42, fm.creamWood, dx, 0.26, -0.065, false));
         }
-        // 南侧靠背（背对主门，留出 1.58H 完整玄关）＋两侧圆润扶手
+        // 靠背和两侧圆润扶手（旧几何的前方为局部 -Z）
         sf.add(box(1.07, 0.46, 0.13, fm.linen, 0, 0.45, 0.23, false));
         for (const s of [-1, 1]) {
           sf.add(box(0.11, 0.215, 0.56, fm.linen, s * 0.59, 0.3275, 0, false));
@@ -913,37 +917,41 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         g.add(sf);
       }
     }
-    // 3. 客厅蜂蜜橡木茶几（x 0.45~1.35, z -0.2~0.3, 高 0.30）
-    if(suite) g.add(collectionTable(suite,"living_coffee",.90,.05,.88,.48,.30,"oval",tabletop)); else {
-      const coffeeTop = cyl(0.44, 0.44, 0.045, fm.oak, 0.9, 0.2775, 0.05, 18);
+    // 3. 旋转并略向内移椭圆茶几，连同原摆件一起保持原有支撑。
+    const coffee=new THREE.Group();
+    coffee.name="living_coffee_arrangement";
+    coffee.position.set(setting.coffee.x,0,setting.coffee.z);
+    coffee.rotation.y=setting.coffee.rotation;
+    g.add(coffee);
+    if(suite) coffee.add(collectionTable(suite,"living_coffee",0,0,.88,.48,.30,"oval",tabletop)); else {
+      const coffeeTop = cyl(0.44, 0.44, 0.045, fm.oak, 0, 0.2775, 0, 18);
       coffeeTop.scale.z = 0.24 / 0.44;
-      g.add(coffeeTop);
-      // 椭圆桌面沿用原造型的桌腿比例。
+      coffee.add(coffeeTop);
       for (const dx of [-0.36, 0.36]) {
         for (const dz of [-0.2, 0.2]) {
-          const leg = cyl(0.018, 0.014, 0.255, fm.creamWood, 0.9 + dx * 0.44 / 0.575, 0.1275, 0.05 + dz * 0.24 / (0.46 * 0.82), 7);
+          const leg = cyl(0.018, 0.014, 0.255, fm.creamWood, dx * 0.44 / 0.575, 0.1275, dz * 0.24 / (0.46 * 0.82), 7);
           leg.castShadow = false;
-          g.add(leg);
+          coffee.add(leg);
         }
       }
     }
-    // 茶几托盘、茶壶、小花瓶与翻开的书
-    g.add(box(0.26, 0.028, 0.2, fm.ceramic, 0.76, 0.314, 0.05, false));
+    coffee.add(box(0.26, 0.028, 0.2, fm.ceramic, -.14, 0.314, 0, false));
     const tpot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), fm.blush);
-    tpot.position.set(0.76, 0.37, 0.05);
+    tpot.position.set(-.14, 0.37, 0);
     tpot.castShadow = false;
-    g.add(tpot);
+    coffee.add(tpot);
     if(suite){
-      addCeramicTableLamp(g,fm,1.086,.300,.076);
-      addOpenBook(g,fm,.931,.300,-.039,-.23);
+      addCeramicTableLamp(coffee,fm,.186,.300,.026);
+      const book=setting.journal;
+      addOpenBook(coffee,fm,book.x,book.y,book.z,book.rotation);
     }else{
-      const vase = cyl(0.025, 0.038, 0.11, fm.ceramicBlue, 1.08, 0.355, 0.07, 8);
+      const vase = cyl(0.025, 0.038, 0.11, fm.ceramicBlue, .18, 0.355, .02, 8);
       vase.castShadow = false;
-      g.add(vase);
+      coffee.add(vase);
       const flw = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), m.shutterPink);
-      flw.position.set(1.08, 0.43, 0.07);
+      flw.position.set(.18, 0.43, .02);
       flw.castShadow = false;
-      g.add(flw);
+      coffee.add(flw);
     }
 
     // 4. 壁炉炉火＋壁炉台装饰（配合 shell.ts 已有壁炉 x=-0.6, z=-0.75, 台面 y=1.19）

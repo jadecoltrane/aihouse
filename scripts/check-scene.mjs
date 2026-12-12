@@ -139,6 +139,8 @@ const { groups } = villa;
 const batches = villa.group.children.filter(o => o.userData.wallRanges);
 assert(batches.length > 0);
 const original = batches.map(b => b.geometry.attributes.position.array.slice());
+const normalVersions = batches.map(b => b.geometry.attributes.normal.version);
+const posVersions = batches.map(b => b.geometry.attributes.position.version);
 function checkWalls() {
   for (const [i,batch] of batches.entries()) {
     const geo = batch.geometry, ranges = batch.userData.wallRanges;
@@ -151,11 +153,17 @@ function checkWalls() {
       for (let k = r.start; k < end; k+=31) {
         const y = wall.position.y;
         const expected = y + (original[i][3*k+1] - y) * wall.scale.y;
-        assert(Math.abs(geo.attributes.position.getY(k)-expected) < 1e-5, r.name);
+        const slot=geo.attributes.villaWallSlot.getX(k);
+        const state=batch.userData.wallTransforms;
+        assert.equal(slot,r.slot);
+        assert(Math.abs(geo.attributes.position.getY(k)*state[slot*2]+state[slot*2+1]-expected)<1e-5,r.name);
+        assert.equal(geo.attributes.position.getY(k),original[i][3*k+1]);
       }
       used += end-r.start;
     }
     assert.equal(batch.visible, used > 0);
+    assert.equal(geo.attributes.position.version,posVersions[i]);
+    assert.equal(geo.attributes.normal.version,normalVersions[i]);
     assert.equal(Math.min(geo.drawRange.count,geo.index.count), used);
   }
 }
@@ -195,6 +203,13 @@ for (const support of ["roof_tea","roof_main","part_2f_int"]) {
 assert(mountVisible("slab_2f"));
 villa.setView("f1"); step();
 assert(!mountVisible("slab_2f"), "1F lamps hide when actual ceiling slab is absent");
+villa.setView("f1");step();villa.setAzimuth(270);step();
+const cutRay=new THREE.Raycaster(new THREE.Vector3(-5,1.80,-1.88),new THREE.Vector3(1,0,0),0,2);
+const cutHit=cutRay.intersectObjects(batches).find(h=>h.point.x < -3.4);
+assert(!cutHit,"CPU picking must see through a shader-cut facade");
+villa.setAzimuth(90);step();
+const fullHit=cutRay.intersectObjects(batches).find(h=>h.point.x < -3.4);
+assert(fullHit,"CPU picking must still hit the full facade");
 villa.setView("daily"); step();
 for (const view of FLOOR_VIEW_ORDER) {
   villa.setView(view);
@@ -225,6 +240,15 @@ step();
 assert(other.groups.furn_1f.visible && !other.groups.furn_2f.visible);
 assert(groups.furn_2f.visible && groups.roof_main.visible);
 other.dispose();
+const manual=buildVilla({manualViewAnimation:true});
+assert.equal(queue.size,0,"manual wall transitions must not enqueue a second RAF");
+manual.setView("open");
+assert.equal(queue.size,0);
+manual.advanceView(now+50);
+assert.equal(queue.size,0);
+manual.advanceView(now+300);
+assert(manual.groups.furn_2f.visible);
+manual.dispose();
 villa.setView("f1");
 step(50);
 villa.setView("studio");

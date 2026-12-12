@@ -6,7 +6,7 @@ import {SALON_DINING} from "./house/salonDining";
 
 type Entry = {action:"journal"|"projects";label:string;point:THREE.Vector3;group:string;radius:number};
 const entries:Entry[]=[
-  {action:"journal",label:"别墅手账",point:new THREE.Vector3(.931,FLOOR_Y.f1+.326,-.039),group:"furn_1f",radius:24},
+  {action:"journal",label:"别墅手账",point:new THREE.Vector3(journal.x,journal.y,journal.z),group:"furn_1f",radius:24},
   {action:"projects",label:"餐桌议事",point:new THREE.Vector3(SALON_DINING.table.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,SALON_DINING.table.z),group:"furn_1f",radius:25},
 ];
 const visible=(o:THREE.Object3D)=>{for(let p:THREE.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
@@ -77,7 +77,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     if(!hit)return null;
     const p=hit.point;
     if(groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"){
-      if(Math.abs(p.x-.931)<.22&&Math.abs(p.z+.039)<.18&&Math.abs(p.y-(FLOOR_Y.f1+.32))<.16)return "journal";
+      if(Math.abs(p.x-journal.x)<.22&&Math.abs(p.z-journal.z)<.18&&Math.abs(p.y-journal.y)<.16)return "journal";
       if(Math.abs(p.x-SALON_DINING.table.x)<.53&&Math.abs(p.z-SALON_DINING.table.z)<.80&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
     }
     return floorName(hit.object);
