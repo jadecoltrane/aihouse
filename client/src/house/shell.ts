@@ -1,3 +1,4 @@
+import { roofLace } from "./roofLace";
 import { addSunroomClimbers } from "./sunroomCanopy";
 import { addSunroomSheers } from "./sunroomSheers";
 import { dressEast, teaRoseTrellis } from "./eastElevation";
@@ -482,27 +483,10 @@ export function flowerBox(
   addBlooms(whitePts, m.windowTrim);
 }
 
-/** 山墙斜边白圆珠：沿五边形两斜边（0.15,0.70)→(1.875,2.43)→(3.60,0.70）
- *  等距排小球，z 为所在山墙外侧（相对组基面 f3 的 y）。 */
-function gableBeads(g: THREE.Group, m: Materials, z: number): void {
-  const pts: [number, number, number][] = [];
-  for (const [x0, x1] of [[0.15, 1.875], [1.875, 3.6]] as const) {
-    const y0 = x0 === 0.15 ? 0.7 : 2.43;
-    const y1 = x1 === 1.875 ? 2.43 : 0.7;
-    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.3));
-    for (let i = pts.length ? 1 : 0; i <= n; i++) {
-      const k = i / n;
-      pts.push([x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + 0.03, z]);
-    }
-  }
-  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.038, 6, 4), m.trim, pts.length);
-  const m4 = new THREE.Matrix4();
-  pts.forEach((pt, i) => {
-    m4.makeTranslation(pt[0], pt[1], pt[2]);
-    inst.setMatrixAt(i, m4);
-  });
-  inst.castShadow = false;
-  g.add(inst);
+/** Keep both rakes with their cut-dependent gable, not the roof slab. */
+function gableLace(g: THREE.Group, m: Materials, z: number): void {
+  roofLace(g,m,[.15,.742,z],[1.871,2.468,z],false,.066);
+  roofLace(g,m,[1.879,2.468,z],[3.6,.742,z],false,.066);
 }
 
 export function buildShell(m: Materials): GroupMap {
@@ -1104,7 +1088,7 @@ export function buildShell(m: Materials): GroupMap {
   }
 
   /* ---------- 茶室单坡粉瓦顶（roof_tea，改法一） ----------
-     改法一重做：拆单坡玻璃顶，换同款草莓粉扇贝瓦单坡顶＋白圆珠边。
+     改法一重做：拆单坡玻璃顶，换同款草莓粉扇贝瓦单坡顶＋奶白裙边。
      南沿贴 2F 北墙 y=3.25 → 北沿齐茶室北墙顶 y=3.00（北檐微出 0.06），
      瓦面按与主屋顶一致的世界坡面投影（扇贝 0.30×0.24H，朝北檐顺坡）。东西两端三角口用实心奶油三角封头（内面香草奶白）封严，
      底边落墙顶。daily/open/focus 藏顶（show 才露面），俯视看茶室全区。 */
@@ -1142,27 +1126,12 @@ export function buildShell(m: Materials): GroupMap {
       const inner = splitFaceByLocalNormal(cheek, 0, 0, x === tr.x0 ? 1 : -1, m.wallInner);
       if (inner) g.add(inner);
     }
-    // 白圆珠边：北沿＋东西顺坡边（r=0.04 鲜奶油白，与玻璃顶旧珠同款）
-    const pts: [number, number, number][] = [];
-    const beadLine = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
-      const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 0.25));
-      // 两个北角由第一条珠线生成。
-      for (let i = pts.length ? 1 : 0; i <= n; i++) {
-        const k = i / n;
-        pts.push([x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k]);
-      }
-    };
-    beadLine(tr.x0 - 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x1 + 0.06, rel(3.06, f2), tr.z0 - 0.06);
-    beadLine(tr.x0 - 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x0 - 0.06, rel(3.31, f2), zSouthFace);
-    beadLine(tr.x1 + 0.06, rel(3.06, f2), tr.z0 - 0.06, tr.x1 + 0.06, rel(3.31, f2), zSouthFace);
-    const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 6, 4), m.windowTrim, pts.length);
-    const m4 = new THREE.Matrix4();
-    pts.forEach((p, i) => {
-      m4.makeTranslation(p[0], p[1], p[2]);
-      beads.setMatrixAt(i, m4);
-    });
-    beads.castShadow = false;
-    g.add(beads);
+    // Subtle valance on the three exposed lips only. The two side returns
+    // start behind the corner and end just short of the upstairs wall.
+    roofLace(g,m,[tr.x0-.074,.035,tr.z0-.071],[tr.x1+.074,.035,tr.z0-.071]);
+    for(const x of [tr.x0-.076,tr.x1+.076]){
+      roofLace(g,m,[x,.034,tr.z0-.047],[x,.278,zSouthFace-.013],false,.039);
+    }
   }
 
   /* ---------- 3F 山墙（南北独立组）＋膝墙（东西独立组） ---------- */
@@ -1175,7 +1144,7 @@ export function buildShell(m: Materials): GroupMap {
     const nIn = splitFaceByLocalNormal(n, 0, 0, 1, m.wallInner);
     if (nIn) g.add(nIn);
     dressNorthWindows(makeCutDecor(g), m, "gableN", f3, -2.9);
-    gableBeads(makeCutDecor(g), m, -3.02); // 北山墙斜边白圆珠
+    gableLace(makeCutDecor(g), m, -3.002);
   }
   {
     const g = makeGroup(G, "wall_3f_s_gable", f3, RIDGE_Y - f3);
@@ -1187,7 +1156,7 @@ export function buildShell(m: Materials): GroupMap {
     const sIn = splitFaceByLocalNormal(s, 0, 0, -1, m.wallInner);
     if (sIn) g.add(sIn);
     dressRoundWindow(makeCutDecor(g), m, rw.center, rw.y - f3, 2.9, rw.r, "s");
-    gableBeads(makeCutDecor(g), m, 3.02); // 南山墙斜边白圆珠
+    gableLace(makeCutDecor(g), m, 3.002);
   }
   {
     const g = makeGroup(G, "wall_3f_e_knee", f3, 0.67);

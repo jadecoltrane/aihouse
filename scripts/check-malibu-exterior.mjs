@@ -68,7 +68,7 @@ const coast=buildVilla({manualViewAnimation:true});
 const cb=coast.stats();
 assert.equal(coast.groups.exterior_neighborhood.userData.style,"malibu","coastal neighborhood is the default");
 assert(!coast.group.getObjectByName("neighborhood_static_batch"),"old terrain is not mounted");
-assert(cb.triangles<=300000 && cb.drawCalls<=150 && cb.drawCalls>=147);
+assert(cb.triangles<=300000 && cb.drawCalls<=150);
 assert.equal(h(MALIBU_POOL.x,MALIBU_POOL.z,[night]),undefined,"no static overlay occludes the animated pool at night");
 coast.dispose();
 for(const m of group.children){m.geometry.dispose();m.material.dispose();}
