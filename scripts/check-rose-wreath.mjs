@@ -3,47 +3,46 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import {buildShell} from "../client/src/house/shell.ts";
 import {buildVilla} from "../client/src/house/index.ts";
-import {buildCourtyard} from "../client/src/house/courtyard.ts";
 import {WINDOWS} from "../client/src/house/villaConfig.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
-const m=createMaterials(2),south=buildShell(m).wall_2f_s;
-south.updateMatrixWorld(true);
-const sign=south.getObjectByName("porch_clock");assert(sign);
-assert(!south.getObjectByName("rose_wreath"));
-const world=sign.getWorldPosition(new THREE.Vector3());
-assert(Math.abs(world.x-.55)<1e-9 && Math.abs(world.y-3.96)<1e-9 && world.z===2.9);
-assert(sign.parent.userData.hideWhenCut,"keep the clock hidden when the front wall cuts away");
+const m=createMaterials(2),shell=buildShell(m),south=shell.wall_2f_s;
+const front=shell.wall_1f_s, children=front.getObjectByName("wall_1f_s_cutdecor");
+front.updateMatrixWorld(true);south.updateMatrixWorld(true);
 const bound=o=>new THREE.Box3().setFromObject(o,true);
-const area=bound(sign);
-assert(area.min.y>3.64&&area.max.y<4.28&&area.min.x>.23&&area.max.x<.87&&area.max.x-area.min.x<.625);
-assert(area.min.z<2.975 && area.max.z<3.13,"backing engages wall, relief remains shallow");
-assert(!south.getObjectByName("dessert_signboard"));
-for (const [name,n] of [["clock_case",1],["clock_moulding",1],["clock_bezel",1],
-                         ["clock_dial",1],["clock_hand",2],["clock_pivot",1]]) {
-  assert.equal(sign.children.filter(o=>o.name===name).length,n,name);
+assert(!south.getObjectByName("porch_clock")&&!south.getObjectByName("rose_wreath"));
+assert(!("porchCanopy" in m),"striped canopy material retired");
+assert(children.userData.hideWhenCut,"pediment, jambs and leaves hide with the wall");
+const pieces=name=>children.children.filter(o=>o.name==="entry_"+name);
+for (const [name,n] of [["plinth",2],["shaft",2],["capital",2],["tympanum",1],["rake",3],
+  ["surround",3],["leaf",2],["panel",2],["handle",2],["glazing",3],["fan",5]]) {
+  assert.equal(pieces(name).length,n,name);
 }
-assert.equal(sign.children.filter(o=>o.name==="clock_index").length,21,"Roman numerals + hour markers");
-for (const o of sign.children) {
-  const uv=o.geometry.getAttribute("uv");
-  if (uv) for (let i=0;i<uv.count;i++) assert.equal(uv.getX(i)<-98,o.name==="clock_dial");
+const near=(a,b)=>Math.abs(a-b)<1e-5;
+const supports=["plinth","base","base_lip","foot","shaft","capital","abacus"];
+for(const i of [0,1]){
+  let y=.45;
+  for(const name of supports){
+    const bb=bound(pieces(name)[i]);
+    assert(near(y,bb.min.y),name+" makes contact");
+    assert(i===0?bb.max.x<.025:bb.min.x>1.075,"column does not obstruct doorway");
+    y=bb.max.y;
+  }
+  assert(near(y,bound(pieces("architrave")[0]).min.y));
 }
-assert.equal(new THREE.Raycaster(new THREE.Vector3(world.x,world.y,3.35),
-  new THREE.Vector3(0,0,-1)).intersectObject(sign,true)[0].object.name,"clock_pivot","pivot covers both hands");
-let casters=0;sign.traverse(o=>{if(o.isLight||o.castShadow)casters++;});
-assert.equal(casters,0);
-const {courtyard}=buildCourtyard(m,true);
-courtyard.updateMatrixWorld(true);
-let canopy;
-courtyard.traverse(o=>{if(o.material===m.porchCanopy)canopy=o;});
-assert(canopy);
-assert(area.min.y-bound(canopy).max.y>.70,"clear separation between sign and entrance awning");
+const panes=pieces("glazing");
+for(const [x,y] of [[.31,1.58],[.79,1.58],[.45,2.48]]){
+  const ray=new THREE.Raycaster(new THREE.Vector3(x,y,3.3),new THREE.Vector3(0,0,-1),0,.6);
+  assert(ray.intersectObjects(panes).length,"real outer glass");
+  assert(!ray.intersectObject(front,true).some(hit=>hit.object.material===m.wall),"opening clear");
+}
+const area=bound(pieces("rake")[1]);
 const w=WINDOWS.find(w=>w.id==="w2f_s_hall");
 assert(w && w.center-w.width/2-(-1.2)>.30,"leave at least .30H of solid corner pier");
 const planter=south.getObjectByName("facade_hall_window_flower_box");
 assert(planter);
 const pb=bound(planter);
 assert(Math.abs((pb.min.x+pb.max.x)/2-w.center)<.015,"flower box follows the moved arch");
-assert(pb.max.x<area.min.x-.18,"clock and window remain visually distinct");
+assert(pb.min.y>area.max.y,"hall window box clears pitched return");
 const masonry=[];
 south.traverse(obj=>{if(obj.isMesh&&obj.material===m.wall)masonry.push(obj);});
 const wallHit=(x)=>new THREE.Raycaster(new THREE.Vector3(x,w.sillY+.40,3.38),
@@ -52,31 +51,11 @@ assert(!wallHit(w.center),"new arch is a real hole, not a trim stuck over the wa
 assert(wallHit(-1.055),"the old corner cut is now filled by masonry");
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla({manualViewAnimation:true});const stats=v.stats();
-let dialBatch;
 v.group.traverse(o=>{
-  const uv=o.geometry?.getAttribute("uv");
-  if(o.name==="wall_batch"&&uv&&Array.from({length:uv.count},(_,i)=>i).some(i=>uv.getX(i)<-98))dialBatch=o;
+  if(o.name!=="wall_batch")return;
+  const uv=o.geometry.getAttribute("uv");
+  if(uv)for(let i=0;i<uv.count;i++)assert(uv.getX(i)>-98,"no residual clock illumination");
 });
-assert(dialBatch,"only the dial carries the wall-batch glow tag");
-const shader={uniforms:{},vertexShader:"#include <uv_vertex>",fragmentShader:"#include <emissivemap_fragment>"};
-dialBatch.material.onBeforeCompile(shader);
-assert.match(shader.fragmentShader,/vec3\(1\.0, 0\.75, 0\.44\)/);
-for(const [phase,value] of [["day",0],["dusk",0.19],["night",.68]]){
-  v.setPhase(phase);assert.equal(shader.uniforms.clockGlow.value,value);
-}
-const activeDialVertices = () => {
-  const {index,drawRange,attributes} = dialBatch.geometry;
-  let total=0;
-  if (dialBatch.visible) for (let i=0; i<Math.min(drawRange.count,index.count); i++)
-    if (attributes.uv.getX(index.getX(i)) < -98) total++;
-  return total;
-};
-for (const view of ["show","open","show"]) {
-  v.setView(view);
-  v.setAzimuth(180);
-  v.advanceView(performance.now()+300);
-  assert.equal(activeDialVertices(),view==="open" ? 0 : 40*3,"wall cut hides and restores the entire face");
-}
 v.dispose();
 assert(stats.drawCalls<=150&&stats.triangles<=300000);
-console.log("Clock OK: stepped housing, hands, luminous dial, clear awning and no extra draws.",stats);
+console.log("Portico: column-to-beam contact, glazed arch, unobstructed hall window, no clock.",stats);

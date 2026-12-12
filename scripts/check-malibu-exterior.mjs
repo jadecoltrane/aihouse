@@ -14,9 +14,7 @@ assert(night.material.isMeshBasicMaterial&&!night.visible,"night accents are opt
 assert(land.material.isMeshLambertMaterial&&water.material.isMeshBasicMaterial);
 assert(group.children.every(m=>m.geometry.index&&m.material.vertexColors&&!m.material.transparent&&!m.castShadow&&m.userData.skipVillaPicking));
 const triangles=[land,water].reduce((s,m)=>s+m.geometry.index.count/3,0);
-const [laneDay,laneNight]=group.userData.coastalLaneTriangles;
-assert(laneDay>0&&laneDay<=4150&&laneNight>0&&laneNight<=1010,"the deeper walk has a separate compact lane budget");
-assert(triangles-laneDay<32300,"existing coastal scenery keeps its own geometry budget");
+assert(triangles<32300,"existing coastal scenery keeps its own geometry budget");
 
 const down=(x,z,mesh=group.children)=>new T.Raycaster(new T.Vector3(x,19,z),new T.Vector3(0,-1,0)).intersectObjects(mesh,false);
 const h=(x,z,mesh=[land,water])=>down(x,z,mesh)[0]?.point.y;

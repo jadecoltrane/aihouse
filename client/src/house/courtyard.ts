@@ -1,3 +1,5 @@
+import { addStairLights } from "./entryLights";
+import { buildManorSteps } from "./porchSteps";
 import { facadeFoundationFlowers } from "./facadeAccents";
 import { pergolaReadingBook, porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
@@ -190,109 +192,9 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
 
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
-    // 主门平台＋南下 3 级台阶（平台 x -0.25~1.35 × z 2.975~3.95，y=0.45）
-    // P1-3 勘误 S3 真避让：底座 y 0~0.33 段自 z=3.05+Z_EPS 起建，
-    // 顶板 y 0.33~0.45 延回 z=2.975 搭接墙脚
-    g.add(box(1.6, 0.33, 0.885, m.stone, 0.55, 0.165, 3.5075));
-    g.add(box(1.6, 0.08, 0.975, m.stone, 0.55, 0.37, 3.4625));
-    g.add(box(1.6, 0.04, 0.975, m.stoneCap, 0.55, 0.43, 3.4625));
-    // P1-12 实心台阶：3 级踏面顶 0.3375 / 0.225 / 0.1125，底座整段落底 y=0，
-    // 上两级为薄板叠在底座上，侧面无共面重叠；南下 3 级至 z=4.51
-    g.add(box(1.6, 0.1125, 0.56, m.stone, 0.55, 0.05625, 4.23));
-    g.add(box(1.6, 0.1125, 0.42, m.stone, 0.55, 0.16875, 4.16));
-    g.add(box(1.6, 0.1125, 0.28, m.stone, 0.55, 0.28125, 4.09));
-    // 两侧 0.15H 边坎
-    g.add(box(0.15, 0.45, 0.56, m.stone, -0.325, 0.225, 4.23));
-    g.add(box(0.15, 0.45, 0.56, m.stone, 1.425, 0.225, 4.23));
-    // v19 P0-1：正面主门廊重构为单一干净微拱挑檐（顶高严格锁死 y=2.90，平底 y=2.74 零穿破、零倒挂遮门），
-    // 给上方 2F 圆形甜品招牌留出 >1.10H 净空；只保留前檐沿单圈暖黄小串灯
-    // 门廊双圆柱：底落平台 y=0.45，顶紧接微拱挑檐底面 y=2.74（高 2.29，中心 y=1.595）
-    for (const x of [-0.05, 1.15]) {
-      g.add(cyl(0.07, 0.07, 2.29, m.fence, x, 1.595, 3.75, 10));
-    }
-    {
-      const porchCx = 0.55;
-      const halfW = 0.75; // 宽 1.50（x -0.20~1.30）
-      const zBack = 2.9;
-      const zFront = 3.85;
-      const yBot = 2.74;
-      const ySide = 2.79;
-      const yPeakBody = 2.875;
-      const yPeakRoof = 2.9; // 顶高严格锁死 y=2.90
-      // 1. 一体化奶油白微拱挑檐主体（平底 y=2.74，顶沿平缓二次曲线峰值 y=2.875，挤出 z 2.90~3.85）
-      const bodyShape = new THREE.Shape();
-      bodyShape.moveTo(-halfW, yBot);
-      bodyShape.lineTo(halfW, yBot);
-      bodyShape.lineTo(halfW, ySide);
-      bodyShape.quadraticCurveTo(0, 2 * yPeakBody - ySide, -halfW, ySide);
-      bodyShape.closePath();
-      const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, { depth: zFront - zBack, bevelEnabled: false, curveSegments: 20 });
-      const bodyMesh = new THREE.Mesh(bodyGeo, m.fence);
-      bodyMesh.position.set(porchCx, 0, zBack);
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
-      g.add(bodyMesh);
-
-      // 2. 顶部柔和粉白条纹微拱顶罩薄壳（贴于主体顶上方 0.025，最高点严格 y=2.90，绝不向下穿出底板）
-      const segs = 20;
-      const roofHalfW = halfW + 0.015;
-      const roofZ0 = zBack;
-      const roofZ1 = zFront + 0.015;
-      const pos: number[] = [];
-      const uvs: number[] = [];
-      const idx: number[] = [];
-      for (let i = 0; i <= segs; i++) {
-        const u = i / segs;
-        const s = u * 2 - 1; // -1 ~ +1
-        const rx = porchCx + s * roofHalfW;
-        const ry = ySide + 0.025 + (yPeakRoof - (ySide + 0.025)) * (1 - s * s);
-        pos.push(rx, ry, roofZ0, rx, ry, roofZ1);
-        uvs.push(u, 0, u, 1);
-        if (i < segs) {
-          const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-          idx.push(a, b, d, a, d, c);
-        }
-      }
-      const canopyGeo = new THREE.BufferGeometry();
-      canopyGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      canopyGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-      canopyGeo.setIndex(idx);
-      canopyGeo.computeVertexNormals();
-      const canopyMesh = new THREE.Mesh(canopyGeo, m.porchCanopy);
-      canopyMesh.castShadow = false;
-      canopyMesh.receiveShadow = true;
-      g.add(canopyMesh);
-
-      // 3. 仅保留前檐沿单圈暖黄色小串灯（细金灯线＋11 颗柔光小灯泡沿微拱前檐，z=3.875 离前缘留 0.025）
-      const bulbPts: [number, number, number][] = [];
-      const wirePts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 20; i++) {
-        const s = (i / 20) * 2 - 1;
-        const wx = porchCx + s * (halfW - 0.02);
-        const wy = ySide + (yPeakBody - ySide) * (1 - s * s) - 0.012;
-        wirePts.push(new THREE.Vector3(wx, wy, zFront + 0.022));
-      }
-      const wireCurve = new THREE.CatmullRomCurve3(wirePts);
-      const wireMesh = new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 24, 0.008, 6, false), m.brassMatte);
-      wireMesh.castShadow = false;
-      g.add(wireMesh);
-      for (let i = 0; i < 11; i++) {
-        const s = (i / 10) * 2 - 1;
-        const bx = porchCx + s * (halfW - 0.04);
-        const by = ySide + (yPeakBody - ySide) * (1 - s * s) - 0.028;
-        bulbPts.push([bx, by, zFront + 0.028]);
-      }
-      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.032, 8, 6), m.lampWarm, bulbPts.length);
-      const m4 = new THREE.Matrix4();
-      bulbPts.forEach((p, i) => {
-        m4.makeTranslation(p[0], p[1], p[2]);
-        bulbs.setMatrixAt(i, m4);
-      });
-      bulbs.castShadow = false;
-      bulbs.receiveShadow = false;
-      g.add(bulbs);
-    }
-
+    // Broad welcome landing and tapered stone cheek walls.
+    g.add(buildManorSteps(m));
+    addStairLights(g,m);
     // The two remaining front beds flank the porch, clear of the walk.
     g.add(facadeFoundationFlowers(m));
 

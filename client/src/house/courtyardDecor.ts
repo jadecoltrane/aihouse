@@ -249,28 +249,16 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  /* ---------- 3. 门廊保留圆冠，庭院用立叶、羽状叶和花穗 ---------- */
-  for (const [i,[ux, uz, base]] of ([
-    [fullCollection ? -.552 : -.05, fullCollection ? 3.64 : 3.35, fullCollection ? .025 : .45],
-    [fullCollection ? 1.655 : 1.15, fullCollection ? 3.64 : 3.35, fullCollection ? .025 : .45],
-    [-0.52, 6.72, 0.025], [1.62, 6.72, 0.025],
-  ] as const).entries()) {
-    g.add(cyl(0.16, 0.12, 0.06, urnStone, ux, base + 0.03, uz, 12));
-    g.add(cyl(0.08, 0.1, 0.14, urnStone, ux, base + 0.13, uz, 12));
-    g.add(cyl(0.2, 0.13, 0.16, urnStone, ux, base + 0.28, uz, 12));
-    if(i<2){
-      const stem = cyl(0.025,0.03,.25,barkMat,ux,base+.47,uz,6);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(.162,11,8),leafOlive);
-      crown.name="botanical_clipped_accent";
-      crown.scale.set(.96,1.09,.96); crown.position.set(ux,base+.65,uz);
-      stem.castShadow=crown.castShadow=false;g.add(stem,crown);
-    }else{
-      const soil = cyl(.17,.17,.018,barkMat,ux,base+.355,uz,12);
-      soil.castShadow=false;g.add(soil);
-      g.add(i===2 ?
-        plant("lavender",ux,base+.359,uz,.40,.54,23,{leaf:leafOlive,tip:leafMint,bloom:lavenderBloom}) :
-        plant("iris",ux,base+.359,uz,.37,.51,53,{leaf:leafOlive,tip:leafMint,bloom:irisBloom,heart:blossomCream}));
-    }
+  /* ---------- 3. Courtyard gate flowers (the porch has its own stone urns). ---------- */
+  for(const [i,[ux,uz]] of ([[-.52,6.72],[1.62,6.72]] as const).entries()){
+    const base=.025;
+    g.add(cyl(.16,.12,.06,urnStone,ux,base+.03,uz,12));
+    g.add(cyl(.08,.10,.14,urnStone,ux,base+.13,uz,12));
+    g.add(cyl(.2,.13,.16,urnStone,ux,base+.28,uz,12));
+    const soil=cyl(.17,.17,.018,barkMat,ux,base+.355,uz,12);
+    soil.castShadow=false;g.add(soil);
+    g.add(i===0 ? plant("lavender",ux,base+.359,uz,.40,.54,23,{leaf:leafOlive,tip:leafMint,bloom:lavenderBloom}) :
+      plant("iris",ux,base+.359,uz,.37,.51,53,{leaf:leafOlive,tip:leafMint,bloom:irisBloom,heart:blossomCream}));
   }
 
   g.add(gardenClusters(extraMaterials));

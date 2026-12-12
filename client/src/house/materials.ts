@@ -95,18 +95,6 @@ export function projectPitchedRoof(mesh: THREE.Mesh, axis: "x" | "z", angle: num
   }
 }
 
-/** 门廊半圆顶棚粉白条纹贴图：7 道柔和粉白竖条纹，与雨棚条纹呼应。 */
-export function porchStripeTexture() {
-  return canvasTexture(256, (g, s) => {
-    const stripes = 7;
-    const sw = s / stripes;
-    for (let i = 0; i < stripes; i++) {
-      g.fillStyle = i % 2 === 0 ? "#f2a9be" : "#fffdf8";
-      g.fillRect(i * sw, 0, sw + 1, s);
-    }
-  }, 1, 1);
-}
-
 /** 壁灯暖光晕：径向渐变（中心暖金→边缘透明），贴在灯后墙面，renderOrder 9。 */
 export function haloTexture() {
   return canvasTexture(256, (g, s) => {
@@ -237,8 +225,6 @@ export interface Materials {
   windowTrim: THREE.MeshStandardMaterial;
   /** v17：草莓粉布艺遮阳篷与甜品招牌底色。 */
   awningPink: THREE.MeshStandardMaterial;
-  /** 门廊半圆顶棚：柔和粉白条纹（与雨棚呼应），保留暖黄小串灯。 */
-  porchCanopy: THREE.MeshStandardMaterial;
   /** v17：1F/2F 室内侧束起小窗帘（浅奶油白／淡粉）。 */
   curtainCream: THREE.MeshStandardMaterial;
   curtainPink: THREE.MeshStandardMaterial;
@@ -279,6 +265,7 @@ export interface Materials {
   water: THREE.MeshStandardMaterial;
   fence: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshStandardMaterial;
+  entryStrip: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
   lampElevatorCrown: THREE.MeshStandardMaterial;
   textures: THREE.Texture[];
@@ -287,10 +274,9 @@ export interface Materials {
 export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
-  const porchStripeTex = porchStripeTexture();
   const wallInnerTex = wallpaperTexture();
   wallInnerTex.name="villa_indoor_wallpaper";
-  const textures = [wallTexture(2,2,sunlitLook), roofTexture(sunlitLook), floorTexture(), terraceTile, haloTex, porchStripeTex, wallInnerTex];
+  const textures = [wallTexture(2,2,sunlitLook), roofTexture(sunlitLook), floorTexture(), terraceTile, haloTex, wallInnerTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -350,7 +336,6 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
     awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xef80aa : VILLA_COLORS.awningPink, roughness: 0.78 }),
-    porchCanopy: new THREE.MeshStandardMaterial({ map: porchStripeTex, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
@@ -384,6 +369,9 @@ export function createMaterials(maxAniso = 8, sunlitLook = false): Materials {
     paveEdge: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveEdge, roughness: 0.95 }),
     water: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fountainWater, roughness: 0.15, metalness: 0.1 }),
     fence: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.fenceWhite, roughness: 0.8 }),
+    entryStrip: new THREE.MeshStandardMaterial({
+      color: 0xfffdf8, emissive: 0xffe8c6, emissiveIntensity: .3, roughness: .55,
+    }),
     lampWarm: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
     }),
@@ -434,6 +422,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 夜里 0.14 太亮（比周围墙亮 30~40%），降到 0.05，黄昏 0.08→0.03
   m.elevatorTrim.emissive.setHex(0xfff0d8);
   m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.025 : 0.025;
+  m.entryStrip.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? .21 : .56;
   m.lampWarm.emissive.setHex(0xffc062);
   m.lampWarm.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.65 : 1.45;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
@@ -844,66 +833,6 @@ export function addTieBackCurtains(
     tie.castShadow = false;
     local.add(tie);
   }
-  parent.add(local);
-}
-
-/** Stepped porcelain clock case, raised brass edging and slender hands.
- * The dial alone carries the night mask; its opaque relief retracts with the wall. */
-export function addPorchClock(parent: THREE.Group, cx: number, cy: number, cz: number) {
-  const local = new THREE.Group();
-  local.name = "porch_clock";
-  local.position.set(cx, cy, cz);
-  const paint = (color: number) => new THREE.MeshStandardMaterial({color, roughness: .58});
-  const ivory=paint(0xfff8e9), gold=paint(0xe1a348), bronze=paint(0x87542e), ink=paint(0x493035);
-  function part(name:string,geo:THREE.BufferGeometry,mat:THREE.Material,z:number,x=0,y=0) {
-    const mesh=new THREE.Mesh(geo,mat);
-    mesh.name="clock_"+name;
-    mesh.position.set(x,y,z);
-    mesh.receiveShadow=true;
-    local.add(mesh);
-    return mesh;
-  }
-  // Open sleeves and annular shoulders: no hidden parallel discs under the face.
-  function step(name:string,r:number,inner:number,back:number,front:number,mat:THREE.Material) {
-    const shell=new THREE.CylinderGeometry(r,r,front-back,40,1,true).rotateX(Math.PI/2);
-    part(name,shell,mat,(front+back)/2);
-    part(name+"_lip",new THREE.RingGeometry(inner,r,40),mat,front);
-  }
-  step("back",.304,.294,.069,.106,bronze);
-  step("case",.294,.241,.106,.143,ivory);
-  part("moulding",new THREE.TorusGeometry(.278,.015,5,40),gold,.145);
-  part("bezel",new THREE.TorusGeometry(.246,.009,5,40),bronze,.147);
-  const face=new THREE.CircleGeometry(.241,40);
-  const uv=face.getAttribute("uv");
-  for(let i=0;i<uv.count;i++)uv.setX(i,-100);
-  part("dial",face,ivory,.143);
-  // The four Roman numerals and the hour batons are raised, not a decal.
-  function mark(a:number,x:number,y:number,w:number,h:number,slant=0){
-    const c=Math.cos(a),s=Math.sin(a);
-    part("index",new THREE.BoxGeometry(w,h,.026),ink,.156,x*c+y*s,y*c-x*s).rotation.z=slant-a;
-  }
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6;
-    if(i%3){mark(a,0,.211,.013,.033); continue;}
-    const word=["XII","III","VI","IX"][i/3]!;
-    const width=(letter:string)=>letter==="I"?.018:.036;
-    let cursor=-[...word].reduce((w,k)=>w+width(k),0)/2;
-    for(const k of word){
-      const x=cursor+width(k)/2;
-      if(k==="I")mark(a,x,.196,.009,.046);
-      else for(const side of [-1,1])mark(a,x+(k==="V"?side*.011:0),.196,.008,.050,-side*.43);
-      cursor+=width(k);
-    }
-  }
-  // A classic ten-past-ten silhouette with an independent pivot cap.
-  for(const [angle,length,w,z] of [[-55,.134,.027,.190],[60,.173,.020,.200]] as const){
-    const shape=new THREE.Shape();
-    shape.moveTo(0,-.034);shape.lineTo(-w*.32,0);shape.lineTo(-w*.62,length*.72);
-    shape.lineTo(0,length);shape.lineTo(w*.62,length*.72);shape.lineTo(w*.32,0);shape.closePath();
-    part("hand",new THREE.ExtrudeGeometry(shape,{depth:.007,bevelEnabled:false}),ink,z)
-      .rotation.z=-THREE.MathUtils.degToRad(angle);
-  }
-  part("pivot",new THREE.CylinderGeometry(.023,.023,.081,12).rotateX(Math.PI/2),gold,.1835);
   parent.add(local);
 }
 

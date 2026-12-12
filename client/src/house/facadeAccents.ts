@@ -80,8 +80,8 @@ function finish(b:Batches,group:T.Group,footprint?:readonly [number,number]){
 const BEDS=[
   // Two beds at the entrance; leave the southeast corner and east lawn clear.
   // x, z, half-width, half-depth, silhouette height, seed
-  [-.77,3.28,.308,.199,.365,17],
-  [1.93,3.282,.414,.221,.422,39],
+  [-1.12,3.28,.308,.199,.365,17],
+  [2.30,3.282,.414,.221,.422,39],
 ] as const;
 
 export function facadeFoundationFlowers(m: Materials){

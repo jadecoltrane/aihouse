@@ -18,7 +18,7 @@ function review(name,o){
 }
 outdoor.updateMatrixWorld(true);
 const balls=outdoor.children.filter(o=>o.name==="botanical_clipped_accent");
-assert.equal(balls.length,2,"only the porch retains clipped topiary");
+assert.equal(balls.length,0,"the entry urns use flower clusters and no clipped topiary");
 for(const o of outdoor.children){
  if(!o.name.startsWith("botanical_")||o.isMesh)continue;
  const b=review(o.name,o);outdoorForms.add(o.name);
@@ -35,4 +35,4 @@ for(const g of Object.values(buildFurniture(mats,{fullCollection:true}).groups))
  g.traverse(o=>{if(o.name.startsWith("botanical_")){indoorForms.add(o.name); review(o.name,o);}});
 }
 assert(indoorForms.size>=4,"room planters use distinct leaf silhouettes");
-console.log("Botanical OK: mixed wall beds, five garden forms, four indoor forms, only two clipped accents and no path intrusion.");
+console.log("Botanical OK: mixed wall beds, five garden forms, four indoor forms, no clipped topiary and no path intrusion.");

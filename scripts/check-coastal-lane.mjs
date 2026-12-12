@@ -2,37 +2,46 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
-import {lane} from "../client/src/house/malibuCoastalLane.ts";
 import {ROSE_POINT} from "../client/src/house/malibuRoseWalk.ts";
+import {bridgePoint} from "../client/src/house/malibuSeaBridge.ts";
+
+// Regression: the coast ends at the circular deck, not an inland lane.
 const villa=buildVilla({manualViewAnimation:true});
 villa.group.updateMatrixWorld(true);
-const [earth,,night]=villa.groups.exterior_neighborhood.children;
+const [earth,sea,night]=villa.groups.exterior_neighborhood.children;
 const down=new T.Vector3(0,-1,0);
-const h=(x,z)=>new T.Raycaster(new T.Vector3(x,1.52,z),down).intersectObject(earth,false)[0]?.point.y;
-for(const lateral of [-.36,0,.36]){
-  for(let i=0;i<=120;i++){
-    const z=ROSE_POINT.z+1.4-i*.024;
-    assert(Math.abs(h(ROSE_POINT.x+lateral,z)-ROSE_POINT.y)<.004,'arch and both deck chords clear');
+const h=(mesh,x,z)=>new T.Raycaster(new T.Vector3(x,4,z),down).intersectObject(mesh,false)[0]?.point.y;
+const {x,z,y,r}=ROSE_POINT;
+assert(Math.abs(h(earth,x,z-r+.10)-y)<.004,"last seaward board closes the circular platform");
+assert(h(earth,x,z-r+.052)>y+.43,"seaward guardrail");
+for(const side of [-1,1])for(const dist of [1.65,2,3]){
+  assert.equal(h(earth,x+side*dist,z),undefined,"open ocean on both sides");
+  assert(Math.abs(h(sea,x+side*dist,z)+.141)<.012);
+}
+assert(new T.Raycaster(new T.Vector3(-5.24,1,-38),new T.Vector3(0,0,-1),0,2).intersectObject(earth,false).length,"one white sail above the open bay");
+for(const [X,Z] of [[-36,-55],[-46,-43],[-7,-29],[0,-33],[-12,-46],[-20,-54],[-22,-68]]){
+  assert.equal(h(earth,X,Z),undefined,"no left headlands, village or palm groves");
+  assert.equal(h(night,X,Z),undefined,"no lingering lane lights");
+}
+for(const off of [-.37,0,.37]){
+  let last;
+  for(let i=0;i<=196;i++){
+    const [u,v,w]=bridgePoint(i/200,off),height=h(earth,u,w);
+    assert(height>=v-.006&&height<v+.6,"bridge is continuous to the landing");
+    if(i<189)assert(Math.abs(v-height)<.008,"flush unobstructed bridge deck");
+    if(i===0||i===196)assert(height>v,"each end anchors in the shoreline");
+    if(last!==undefined)assert(Math.abs(height-last)<.1,"no high steps or gaps");
+    assert(Math.hypot(u-4.55,w+20.72)>2.5,"bridge stays clear of swing");
+    last=height;
   }
 }
-for(const side of [-.68,0,.68]){
-  let prev=ROSE_POINT.y;
-  for(let i=0;i<=307;i++){
-    const t=i/20,p=lane(t),x=p.x+p.nx*p.w*side,z=p.z+p.nz*p.w*side;
-    const y=h(x,z);
-    assert(y>.04&&Math.abs(y-prev)<.022,`no barrier, hole or steps at ${x},${z},h=${y} prev=${prev}`);
-    prev=y;
-  }
+for(const side of [-1,1]){
+  const [u,v,w]=bridgePoint(10/40,side*.505,.49);
+  assert(h(night,u,w)>v,"both white rails carry night-only lamps");
 }
-const points=night.geometry.attributes.position;
-assert(Array.from({length:points.count},(_,i)=>points.getZ(i)).filter(z=>z< -55).length>80,"distant windows and lights");
-const phase=night.geometry.getAttribute("lampPhase");
-const codes=new Set();
-for(let i=0;i<points.count;i++){
-  if(points.getZ(i)<-32&&points.getZ(i)>-70&&phase.getX(i)>0)codes.add(phase.getX(i));
+for(const Z of [-27.2,-31,-45,-58,-75,-96])for(const X of [-10,x,9]){
+  assert(Math.abs(h(sea,X,Z)+.141)<.012,"unbroken open sea");
 }
-assert(codes.size>=25,"path lighting phases are staggered");
-assert(lane(16).w<.55*lane(0).w&&lane(16).z< -69);
 assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150);
-console.log("Open rose deck, tapering coast lane and village lights OK",villa.stats());
+console.log("Terminal rose deck, clear blue bay and continuous white bridge OK",villa.stats());
 villa.dispose();

@@ -1,3 +1,5 @@
+import { addEntryPortico } from "./entryPortico";
+import { addEntryLights } from "./entryLights";
 import { roofLace } from "./roofLace";
 import { addSunroomFrame } from "./sunroomFrame";
 import { dressEast, teaRoseTrellis } from "./eastElevation";
@@ -9,7 +11,7 @@ import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  cafeTile, addPorchClock, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
+  cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
   type Materials,
 } from "./materials";
 import { dressNorthWindows } from "./northFacade";
@@ -668,54 +670,9 @@ export function buildShell(m: Materials): GroupMap {
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s1", f1, "s", 2.9);
     const dgS1 = makeCutDecor(g);
-    // 主门：奶油玫瑰粉双开＋上半玻璃框扇＋中缝立梃＋黄铜门把
-    // 门洞 x 0.025~1.075、局部 y 0~1.84（世界 y 0.45~2.29，顶贴亮子金横档底 y=1.84），
-    // 左右门扇各含下半门板＋上半内外竖挺＋顶横档＋中缝立梃，严密封合主门上下透光缝且各片零同向共面重叠。
-    const doorTopY = DOOR_H - 0.01; // 1.84，背靠背贴合亮子金横档底面（local y=1.84 / world y=2.29）
-    const doorMidY = DOOR_H * 0.55; // 1.0175
-    const doorGlassTopY = 1.76; // 顶横档 local y 1.76~1.84（world y 2.21~2.29）
-    const doorRailTopY = doorMidY + 0.03; // 玻璃下横档 local y 1.0175~1.0475
-    // 中缝立梃（盖缝条）：x 0.537~0.563（宽 0.026 ≥ 0.025，居中 x=0.55），全高 0~1.84，与两扇门板零 XY 重叠
-    const astragal = box(0.026, doorTopY, 0.05, m.trim, 0.55, doorTopY / 2, 2.9, false);
-    dgS1.add(astragal);
-    for (const s of [-1, 1]) {
-      const px = 0.55 + s * 0.26;
-      const leafCx = 0.55 + s * 0.27; // 左 0.023~0.537 / 右 0.563~1.077（宽 0.514，两端嵌墙洞边 0.002 零缝零共面）
-      const leafW = 0.514;
-      // 下半奶油玫瑰粉门板（local y 0~1.0175，z 2.875~2.925）
-      dgS1.add(box(leafW, doorMidY, 0.05, m.pinkDoor, leafCx, doorMidY / 2, 2.9));
-      // 上半门扇边框：外竖挺（宽 0.047）＋内竖挺（宽 0.027）＋顶横档（高 0.08，封严 local y 1.76~1.84 / world y 2.21~2.29）
-      const upperH = doorGlassTopY - doorMidY;
-      const upperCy = (doorMidY + doorGlassTopY) / 2;
-      dgS1.add(box(0.047, upperH, 0.05, m.pinkDoor, 0.55 + s * 0.5035, upperCy, 2.9, false));
-      dgS1.add(box(0.027, upperH, 0.05, m.pinkDoor, 0.55 + s * 0.0265, upperCy, 2.9, false));
-      dgS1.add(box(leafW, doorTopY - doorGlassTopY, 0.05, m.pinkDoor, leafCx, (doorGlassTopY + doorTopY) / 2, 2.9, false));
-      // 中部奶油白压条（local y 1.0175~1.0475，厚 0.05 与门扇齐平，离玻璃 z=2.90 双向各 0.025）
-      dgS1.add(box(0.44, 0.03, 0.05, m.trim, px, (doorMidY + doorRailTopY) / 2, 2.9, false));
-      // P1-4：主门上半玻璃改单面 Plane（外玻璃 renderOrder=10），四边微嵌框槽 0.002 零边界漏缝
-      const glassH = doorGlassTopY - doorRailTopY + 0.004;
-      dgS1.add(glassPlane(0.444, glassH, m.glass, px, (doorRailTopY + doorGlassTopY) / 2, 2.9));
-      // 下半嵌板压线：竖挺 ×2＋横档 ×2，贴叶面外 0.005（叶面 2.925，压线 2.93~2.95），不共面
-      for (const dx of [-0.17, 0.17]) {
-        const stile = box(0.03, 0.77, 0.02, m.trim, px + dx, 0.51, 2.94);
-        stile.castShadow = false;
-        dgS1.add(stile);
-      }
-      for (const dy of [0.11, 0.91]) {
-        const rail = box(0.37, 0.03, 0.02, m.trim, px, dy, 2.94);
-        rail.castShadow = false;
-        dgS1.add(rail);
-      }
-    }
-    // 主门双黄铜门把：中缝对称（M5）；P1-5：门把关投影；加大加深（r 0.03→0.045，高 0.05→0.08，z 2.94→2.95）
-    const handleM1 = cyl(0.045, 0.045, 0.08, m.gold, 0.78, 0.95, 2.95, 8);
-    handleM1.castShadow = false;
-    dgS1.add(handleM1);
-    const handleM2 = cyl(0.045, 0.045, 0.08, m.gold, 0.32, 0.95, 2.95, 8);
-    handleM2.castShadow = false;
-    dgS1.add(handleM2);
-    // 主门拱形亮子（真洞口版）：玻璃进洞口中线，金框拉出墙外皮 0.025，两侧壁灯同旧做法
-    dressDoorArchInOpening(dgS1, m, { cx: 0.55, cy: DOOR_H + 0.23, cz: 2.9, w: 1.05, h: 0.42, facing: "s" });
+    // Keep the surround, columns and pediment with the opening as this wall retracts.
+    addEntryPortico(dgS1, m);
+    addEntryLights(dgS1, m);
 
   }
 
@@ -926,9 +883,7 @@ export function buildShell(m: Materials): GroupMap {
     // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东南外转角竖向凹槽
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
-    // 门廊拱顶正上方实心墙面的象牙白立体挂钟（x=0.55，绝对 y=3.96）
     const dgS2 = makeCutDecor(g);
-    addPorchClock(dgS2, 0.55, rel(3.96, f2), 2.9);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
     placeOnWall(doorGlass, 2.35, balconyDoorH / 2, 2.9, "s", -0.03);

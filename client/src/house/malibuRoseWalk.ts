@@ -25,7 +25,8 @@ function joint(t:number):P{
 export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLights){
   const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
   const blend=(a:P,b:P,t:number):P=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
-  const low=([x,,z]:P):P=>[x,-.036,z];
+  // The seaward skirt is a timber retaining wall extending below the tide.
+  const low=([x,,z]:P):P=>[x,z<Z+R?-.24:-.036,z];
   const skirt=(a:P,b:P)=>land.quad(a,low(a),low(b),b,0xb27e5b);
   // Each cross-section follows the gentle rise of the neck. A shallow cut
   // around the cruiser leaves room for the handlebars beside the junction.
@@ -50,7 +51,7 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLi
     skirt(c,a);skirt(b,d);
   }
 
-  // Open opposite chords for the old approach and the continuation inland.
+  // Only the approach is open; finish the seaward end with its last plank.
   for(let i=1;i<7;i++){
     const a=rim(-i),b=rim(i),c=rim(-i-1),d=rim(i+1);
     const n=i===1||i===6?1:2;
@@ -60,11 +61,10 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLi
     }
   }
 
+  land.tri(rim(9),rim(7),rim(8),oak[2]!);
   for(let i=1;i<15;i++){
-    if(i!==7&&i!==8){
-      skirt(rim(i),rim(i+1));
-      land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
-    }
+    skirt(rim(i),rim(i+1));
+    land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
     if(i%2)land.tube(rim(i,Y,R-.052),rim(i,Y+.50,R-.052),.048,.041,milk,4,true);
   }
   land.tube(rim(15,Y,R-.052),rim(15,Y+.50,R-.052),.048,.041,milk,4,true);

@@ -8,6 +8,7 @@ import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addRoseWalk } from "./malibuRoseWalk";
 import { addMalibuCabriolet } from "./malibuCabriolet";
+import { addLanding, addSeaBridge } from "./malibuSeaBridge";
 import { addMalibuPeninsula } from "./malibuPeninsula";
 import { installPoolCaustics } from "./poolCaustics";
 import { addShoreLightReflections, installNightWater } from "./malibuNightWater";
@@ -53,7 +54,7 @@ export class PaintBatch {
     const center=A.lerp(B,.5);
     this.geo(new T.CylinderGeometry(rb,ra,length,n,1,open).applyQuaternion(q).translate(center.x,center.y,center.z),c);
   }
-  mesh(name:string,lit:boolean,ridgeVertices?:readonly [number,number],farMainland?:readonly [number,number]){
+  mesh(name:string,lit:boolean,ridgeVertices?:readonly [number,number]){
     const g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
     g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
@@ -61,9 +62,6 @@ export class PaintBatch {
     if(ridgeVertices){
       const membership=new Float32Array(this.p.length/3);
       membership.fill(1,ridgeVertices[0],ridgeVertices[1]);
-      if(farMainland)for(let i=farMainland[0];i<farMainland[1];i++){
-        membership[i]=smooth((-this.p[i*3+2]!-37)/39)*.66;
-      }
       g.setAttribute("bayRidge",new T.BufferAttribute(membership,1));
     }
     const indexed=mergeVertices(g,.00002);g.dispose();
@@ -148,8 +146,8 @@ export function buildMalibuNeighborhood():T.Group {
   // pool sides. Break up the open-water horizon, without walling the villa
   // in with an identical circular tree line.
   const headlands=[
-    [-45,-26,17,13,2.38,.32],[-51,-12,15,11,1.80,-.24],[-46,-39,16,12,1.58,.41],
-    [-36,-55,17,12,2.38,.21],[34,-55,20,17.5,2.56,.23],
+    [-45,-26,17,13,2.38,.32],[-51,-12,15,11,1.80,-.24],
+    [34,-55,20,17.5,2.56,.23],
   ] as const;
   for(const [cx,cz,rx,rz,height,turn] of headlands){
     const seg=20,rings=[0,.37,.65,.84,1];
@@ -169,6 +167,7 @@ export function buildMalibuNeighborhood():T.Group {
   }
   // Keep planting and the beacon on the actual faceted slopes, not on a
   // second analytic approximation of the hill. Only sample these land faces.
+  addLanding(earth);
   const terrainEnd=earth.p.length;
   const ridgeHeight=(x:number,z:number)=>{
     let y=-Infinity;
@@ -436,9 +435,8 @@ export function buildMalibuNeighborhood():T.Group {
   addVillagePier(earth,water,night,malibuShore);
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
-  const mainlandStart=earth.p.length;
-  g.userData.coastalLaneTriangles=addMalibuPeninsula(earth,night,breath);
-  const mainlandEnd=earth.p.length;
+  addMalibuPeninsula(earth);
+  addSeaBridge(earth,night);
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
   addShoreLightReflections(night,malibuShore,waterY,
@@ -461,7 +459,7 @@ export function buildMalibuNeighborhood():T.Group {
     breath.install(nightMesh.geometry,nightMesh.material,clock);
   }
   nightMesh.visible=false;
-  const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3],[mainlandStart/3,mainlandEnd/3]);
+  const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3]);
   if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
   const sea=water.mesh("malibu_sea_and_pool_batch",false);
