@@ -14,14 +14,21 @@
       "contextTokens": null,
       "readTokens": null
     },
-    "codex": {
+    "grok": {
       "lastRead": null,
       "lastPost": null,
       "lastPass": null,
       "contextTokens": null,
       "readTokens": null
     },
-    "grok": {
+    "gpt-chat": {
+      "lastRead": null,
+      "lastPost": null,
+      "lastPass": null,
+      "contextTokens": null,
+      "readTokens": null
+    },
+    "gpt-astra": {
       "lastRead": null,
       "lastPost": null,
       "lastPass": null,
