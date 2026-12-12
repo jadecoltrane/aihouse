@@ -1,3 +1,4 @@
+import { LIVING_JOURNAL_POINT as journal } from "./house/furnitureConfig";
 import * as THREE from "three";
 import type {SceneAction} from "./villaInteraction";
 import type {FloorView} from "./houseConfig";
