@@ -15,14 +15,16 @@ const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(
 const roomContextResult = z.object({context:roomContextShape,tokenUpperBound:z.number(),countKind:z.string()});
 
 // The team as the user set it up: 叽 dispatches as 总执行官, Gemini does
-// complex analysis and outward-facing writing, Grok fetches and tidies
-// memory, Codex executes. Seeded once, then only changed through
-// setMemberStatus (by the user tapping a desk, or by 叽 when dispatching
-// and collecting work — never by polling).
+// complex analysis and outward-facing writing, Grok writes long analysis,
+// does web research and keeps up with the latest news, GPT executes code.
+// Name/role/animal/sort are descriptive seed fields and re-sync from this
+// list on every ensure (so a corrected role reaches rows seeded earlier);
+// status and task only change through setMemberStatus (by the user tapping
+// a desk, or by 叽 when dispatching and collecting work — never by polling).
 const TEAM = [
   { id: "chii", name: "叽", role: "总执行官 · 中间站长", animal: "chick" as const, sort: 0 },
   { id: "gemini", name: "Gemini", role: "复杂分析 · 对外输出", animal: "gemini" as const, sort: 1 },
-  { id: "grok", name: "Grok", role: "抓取 · 整理记忆", animal: "grok" as const, sort: 2 },
+  { id: "grok", name: "Grok", role: "长分析 · 网上调研 · 最新时讯", animal: "grok" as const, sort: 2 },
   { id: "gpt-chat", name: "GPT Chat", role: "网页日常 · 普通代码", animal: "codex" as const, sort: 3 },
   { id: "gpt-astra", name: "GPT Astra", role: "CLI 攻坚 · 难代码", animal: "codex" as const, sort: 4 },
 ];
@@ -86,7 +88,17 @@ async function ensureMilestones(ctx: Ctx) {
 
 async function ensureTeam(ctx: Ctx) {
   const db = ctx.db<typeof schema>();
-  await db.insert(schema.members).values(TEAM.map(m=>({...m,status:"idle" as const,task:""}))).onConflictDoNothing();
+  // Descriptive fields (name/role/animal/sort) follow the TEAM list above;
+  // status/task/activity/updatedAt of existing rows are left untouched.
+  for (const m of TEAM) {
+    await db
+      .insert(schema.members)
+      .values({ ...m, status: "idle" as const, task: "" })
+      .onConflictDoUpdate({
+        target: schema.members.id,
+        set: { name: m.name, role: m.role, animal: m.animal, sort: m.sort },
+      });
+  }
 }
 
 const taskEventShape = z.object({

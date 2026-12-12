@@ -55,7 +55,7 @@ function useIdleCardLines(members: Member[]): Record<string, string> {
 const IDLE_CARD_LINES: Record<string, string[]> = {
   chii: ["在新家门口晒太阳~", "等主人派活儿", "看看房子搭得怎么样"],
   gemini: ["在床上酝酿灵感", "哼着歌等新任务", "翻翻最近的想法"],
-  grok: ["翻看旧记忆中", "靠着窗边发呆", "等下一批要抓的东西"],
+  grok: ["刷着最新消息", "靠着窗边发呆", "琢磨一篇长分析"],
   "gpt-chat": ["待命，随时可开干", "安静地等指令", "整理工具中"],
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
@@ -88,6 +88,18 @@ export function App() {
     goFloorView(action);
   },[open,goFloorView]);
   const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
+  // 抽屉数据预热：进屋 1.2 秒后在后台把手账/议事/辩论三份列表先拉进
+  // 查询缓存（prefetch 不订阅、不触发 App 重渲染）。抽屉打开时先渲染
+  // 缓存、再按各组件的轮询在后台刷新，不再点开干等 GitHub 读取。
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void queryClient.prefetchQuery({ queryKey: ["roomJournal"], queryFn: () => api.getRoomJournal({}), staleTime: 60000 });
+      void queryClient.prefetchQuery({ queryKey: ["roundTable"], queryFn: () => api.listRoundTable({}), staleTime: 30000 });
+      void queryClient.prefetchQuery({ queryKey: ["debates"], queryFn: () => api.listDebates({}), staleTime: 30000 });
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   const longRead=useCallback(()=>setHeight(88),[]);
   const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"||sheet?.kind==="projects"?"别墅手账 · 议事":"成员状态 · 最近动态";
