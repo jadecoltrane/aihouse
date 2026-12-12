@@ -101,20 +101,20 @@ export const PHASE_LOOK: Record<
   }
 > = {
   day: {
-    bg: "#fff2ee",
-    hemiSky: 0xfffaf6, hemiGround: 0xf3ded3, hemiIntensity: 1.40,
-    sunColor: 0xfff5e9, sunIntensity: 1.58, fillColor: 0xffe9e7, fillIntensity: 0.48,
+    bg: "#fff1e8",
+    hemiSky: 0xfff6e6, hemiGround: 0xffe5c8, hemiIntensity: 1.62,
+    sunColor: 0xffefd6, sunIntensity: 1.77, fillColor: 0xffe8d1, fillIntensity: 0.61,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
-    interiorEmissive: 0.012, interiorLightIntensity: 0.19,
-    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.02,
+    interiorEmissive: 0.012, interiorLightIntensity: 0.27,
+    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.045,
   },
   dusk: {
-    bg: "#f7dedb",
-    hemiSky: 0xffe5dd, hemiGround: 0xe4c3bf, hemiIntensity: 1.00,
-    sunColor: 0xffdac9, sunIntensity: 1.17, fillColor: 0xf6dce4, fillIntensity: 0.31,
+    bg: "#f8dfd1",
+    hemiSky: 0xffe6d3, hemiGround: 0xf2cead, hemiIntensity: 1.14,
+    sunColor: 0xffd2b0, sunIntensity: 1.27, fillColor: 0xffe1cd, fillIntensity: 0.39,
     glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
     interiorEmissive: 0.075, interiorLightIntensity: 1.28,
-    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.05,
+    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.06,
   },
   night: {
     bg: "#2a2742",

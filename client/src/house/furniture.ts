@@ -1,4 +1,4 @@
-import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook } from "./interiorAccents";
+import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook, cozyAtticCushions, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
 import { terraceAccents } from "./nearHouse";
 import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
@@ -1156,11 +1156,16 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     }
 
-    // 2. 北墙满墙蜂蜜木色书架（避开两扇北窗 w2f_n_tea / w2f_n_studio，窗下配矮书柜）
+    // Keep the studio airy: one arched display at the solid end, one low closed unit.
     const studioNorth = wallLinked(g, "wall_2f_n");
-    addBookcase(studioNorth, fm, -3.14, -2.63, 0.68, 2.02, 0.3, 0, 11); // 西北角满墙高书柜
-    addBookcase(studioNorth, fm, -0.03, -2.63, 0.7, 2.02, 0.3, 0, 23); // 东北段满墙高书柜
-    addBookcase(g, fm, -1.6, -2.63, 2.25, 0.56, 0.28, 0, 37); // 窗下连排矮书柜（高 0.56 < 窗台 0.65）
+    if(suite){
+      studioNorth.add(quietBookcase(suite,"studio_compact_arch_shelf",-3.14,-2.61,0,true));
+      g.add(quietBookcase(suite,"studio_low_cream_storage",-1.67,-2.61,0,false));
+    }else{
+      addBookcase(studioNorth, fm, -3.14, -2.63, 0.68, 2.02, 0.3, 0, 11);
+      addBookcase(studioNorth, fm, -0.03, -2.63, 0.7, 2.02, 0.3, 0, 23);
+      addBookcase(g, fm, -1.6, -2.63, 2.25, 0.56, 0.28, 0, 37);
+    }
 
     // 3. 西南角阅读休闲单椅＋针织圆脚凳＋编织圆地毯（还原 IMG_0316.JPG 右下角！）
     if(!suite)addRug(g, fm.rug, -2.85, -0.22, 1.01, 1.01, true);
@@ -1183,8 +1188,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addPendantLantern(studioPendant, m, -1.65, studioMountY, -1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
-    addBookcase(wallLinked(g, "wall_2f_e"), fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51); // 留出东墙室内壁灯下方的净空
-    addBookcase(g, fm, 3.33, -1.45, 0.96, 0.56, 0.28, -Math.PI / 2, 67); // 东窗下矮书柜
+    if(suite)g.add(quietBookcase(suite,"study_low_cream_storage",3.31,-1.45,-Math.PI/2,false));
+    else{
+      addBookcase(wallLinked(g, "wall_2f_e"), fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51);
+      addBookcase(g, fm, 3.33, -1.45, 0.96, 0.56, 0.28, -Math.PI / 2, 67);
+    }
     if(designedRug)addRug(g,designedRug,2.45,-1.55,1.04,1.17,false,.003,"study");
     else addRug(g, fm.rug, 2.45, -1.55, 1.15, 1.15, true);
     if(suite) g.add(collectionLounge(suite,2.48,-1.55,-Math.PI*.72,"gpt"));
@@ -1278,11 +1286,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 两张床头小柜＋暖黄铜床头灯
     if(suite){
       g.add(collectionCabinet(suite,"nightstand_b1",0.52,1.24,.34,.325,.412,suite.member.gpt.wood));
-      addDeskLamp(g,m,0.52,.412,1.24);
+      g.add(cozyBedsideLamp(suite,"attic_bedside_lamp_gpt",.52,.412,1.24,false));
     }else addNightstand(g, fm, m, 0.52, 1.24, true);
     if(suite){
       g.add(collectionCabinet(suite,"nightstand_b2",3.28,1.24,.34,.325,.412,suite.member.grok.wood));
-      addDeskLamp(g,m,3.28,.412,1.24);
+      g.add(cozyBedsideLamp(suite,"attic_bedside_lamp_grok",3.28,.412,1.24,true));
     }else addNightstand(g, fm, m, 3.28, 1.24, true);
 
     // 东北角低矮书柜＋舒适亚麻阅读单椅（完全避开电梯井道 x 0.43~1.37, z -2.62~-1.33）
@@ -1296,8 +1304,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 南山墙圆窗下奶油白小储物长凳（x 1.45~2.30, z 2.42~2.76）
     const atticSouth = wallLinked(g, "wall_3f_s_gable");
     if(suite){
-      atticSouth.add(collectionCabinet(suite,"attic_bench",1.875,2.58,.84,.34,.34,suite.cream,Math.PI));
-      atticSouth.add(easedSlab(.78,.298,.044,.043,.004,suite.rose,1.875,.384,2.58));
+      // Freestanding seat stays with the floor in cutaways; only the wall art follows the gable.
+      g.add(collectionCabinet(suite,"attic_bench",1.875,2.58,.84,.34,.34,suite.cream,Math.PI));
+      g.add(cozyAtticCushions(suite,1.875,2.58));
+      if(designedRug)addRug(g,designedRug,1.875,2.09,.614,.614,true,.003,"tea");
       if(art)addWallFrame(atticSouth,fm,1.36,.61,2.80,.25,.19,Math.PI,art[0]!);
     }else{
       atticSouth.add(box(0.84, 0.34, 0.34, fm.creamWood, 1.875, 0.17, 2.58, false));
