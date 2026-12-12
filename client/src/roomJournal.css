@@ -16,6 +16,10 @@
 .room-sticky textarea{width:100%;border:1px solid #d6bda1;border-radius:6px;padding:8px;background:#fffdf7}
 .room-sticky button,.room-scroll button:not(.room-note-body){text-decoration:underline;color:#8b6138}
 .room-count{border-top:1px solid #e9d9c7;margin-top:16px;padding-top:8px;color:#907560;font-size:12px}
+.room-skeleton{display:grid;gap:10px;padding:4px 0}
+.room-skeleton span{display:block;border-radius:13px;background:linear-gradient(100deg,#f3e7d3 40%,#faf1de 50%,#f3e7d3 60%);background-size:200% 100%;animation:room-shimmer 1.2s linear infinite}
+@keyframes room-shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.room-skeleton span{animation:none}}
 
 /* Round table lives inside the same sheet; no 3D or member bar changes. */
 .round-tab{position:relative}

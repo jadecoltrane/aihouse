@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { RoundTable } from "./RoundTable";
+import { SheetSkeleton } from "./SheetSkeleton";
 import "./roomJournal.css";
 
 const NAMES: Record<string,string> = {chii:"小叽",gemini:"Gemini",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",grok:"Grok"};
@@ -12,21 +13,22 @@ export function RoomJournal({initialTab,onLongRead}:{initialTab:"journal"|"proje
   const [revision,setRevision] = useState("");
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
-  const query = useQuery({queryKey:["roomJournal"],queryFn:()=>api.getRoomJournal({}),enabled:tab!=="projects",refetchInterval:60000,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  // staleTime+gcTime 保温：关抽屉不丢缓存，同一会话重开先出上次内容再后台刷新。
+  const query = useQuery({queryKey:["roomJournal"],queryFn:()=>api.getRoomJournal({}),enabled:tab!=="projects",refetchInterval:60000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:60000,gcTime:30*60000});
   const data = query.data;
   const names = {...NAMES,...Object.fromEntries((data?.context.residents??[]).map(m=>[m.id,m.name]))};
   async function save() {
     if (draft===null) return;
     setSaving(true);setError("");
     try { await api.editRoomRules({rules:draft.split("\n").map(x=>x.trim()).filter(Boolean),revision});setDraft(null);await query.refetch(); }
-    catch { setError("屋规未保存：字数预算、分支冲突或服务配置，请刷新后重试。"); }
+    catch { setError("屋规没存上，刷新后再试一次。"); }
     finally {setSaving(false);}
   }
   return <div className="villa-journal">
     <nav className="room-tabs" aria-label="手账栏目"><button aria-pressed={tab==="journal"} onClick={()=>setTab("journal")}>手账</button><button aria-pressed={tab==="projects"} onClick={()=>setTab("projects")}>议事</button><button aria-pressed={tab==="house"} onClick={()=>setTab("house")}>屋里</button></nav>
     <div className="room-scroll">
           {tab!=="projects"&&query.isError&&<p role="status">手账暂时没取到，<button onClick={()=>void query.refetch()}>再试一次</button></p>}
-          {tab!=="projects"&&!data&&!query.isError&&<p>翻开手账中…</p>}
+          {tab!=="projects"&&!data&&!query.isError&&<SheetSkeleton/>}
           {data&&tab==="journal"&&<>
             {!data.messages.length&&<p className="room-empty">茶几上放着一本新手账，等大家顺路留下第一笔。</p>}
             {[...data.messages].reverse().map(m=>{
@@ -46,7 +48,7 @@ export function RoomJournal({initialTab,onLongRead}:{initialTab:"journal"|"proje
             <h3>屋规便签</h3>
             {draft===null?<div className="room-sticky">{data.context.rules.map((rule,i)=><p key={i}>{rule}</p>)}<button onClick={()=>{setDraft(data.context.rules.join("\n"));setRevision(data.revision);}}>编辑屋规</button></div>:<div className="room-sticky"><textarea aria-label="屋规，每行一条" value={draft} onChange={e=>setDraft(e.target.value)} rows={5}/><button disabled={saving} onClick={()=>void save()}>保存</button> <button disabled={saving} onClick={()=>{setDraft(null);setError("");}}>取消</button>{error&&<p role="alert">{error}</p>}</div>}
             <h3>共同记忆</h3>{data.context.memories.map((m,i)=><p key={i}>{m}</p>)}
-            <details className="room-count"><summary>AI 读入预算（保守上界）</summary><p>背景：{data.tokenUpperBound} / 800；不是模型实际 token 数。</p>{Object.entries(data.readers).map(([id,c])=><p key={id}>{names[id]??id}：背景 {c.contextTokens??"未读"} · 串门 {c.readTokens??"未读"} / 1500</p>)}</details>
+            <details className="room-count"><summary>AI 每次进来先读多少背景</summary><p>背景最多读 {data.tokenUpperBound} / 800（这是上限估算，不是实际用量）。</p>{Object.entries(data.readers).map(([id,c])=><p key={id}>{names[id]??id}：进来读了 {c.contextTokens??"还没读"} · 顺路看手账读了 {c.readTokens??"还没读"} / 1500</p>)}</details>
           </>}
     </div>
   </div>;
