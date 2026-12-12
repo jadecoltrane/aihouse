@@ -32,7 +32,7 @@ test("3000 budget reserves 15%, closes and summarizes without another wake",()=>
   const d=start(["gemini","grok","gpt-chat"],3000);
   while(d.state!=="SUMMARIZING"){const g=next(d);if(!g.turn_id)break;land(d,g);}
   assert.equal(d.reason,"budget");assert.ok(d.spent<=2550);assert.equal(d.active_speaker,null);
-  const claim=op(d,{op:"summary_claim"});if(claim.fallback)op(d,{op:"summary"});else op(d,{op:"summary",claim:claim.claim});
+  const claim=op(d,{op:"summary_claim"});assert.ok(!claim.fallback);assert.ok(claim.maxOutputTokens>=100);op(d,{op:"summary",claim:claim.claim,summary:{consensus:"方向一致，证据仍需核实。",differences:[],hardest:"先验证假设。",questions:["是否先验证？"]},usage:{input:100,output:80}});assert.equal(d.summary.kind,"host");
   assert.equal(d.state,"DONE");assert.ok(d.spent<=3000);
 });
 test("unanimous opening forces Grok red team, even when not named, without extra turn",()=>{
@@ -40,6 +40,8 @@ test("unanimous opening forces Grok red team, even when not named, without extra
   for(let i=0;i<3;i++)land(d,next(d));
   assert.equal(d.redTeam,true);assert.equal(d.redGuestReplaces,"gpt-astra");
   const g=next(d);assert.equal(g.member,"grok");assert.equal(g.packet.redTeam,true);
+  land(d,g,"support");assert.equal(d.turns.at(-1).status,"INVALID");
+  const h=start(["gemini","gpt-chat","gpt-astra"]);for(let i=0;i<3;i++)land(h,next(h));const red=next(h);land(h,red,"oppose");assert.equal(h.turns.at(-1).status,"OK");
 });
 test("timeouts, duplicate, stale, PASS, truncation, bad output and 3-gram",()=>{
   const d=start(["gemini","grok"]);

@@ -93,6 +93,8 @@ function append(d,t){d.turns.push(t);if(t.status==="OK")d.board[t.member]={side:
 function timeout(d,now){const a=d.active;append(d,{id:a.id,member:a.member,round:a.round,channel:a.channel,status:"TIMEOUT",body:"[TIMEOUT]",tldr:"超时过麦",at:nowIso(now),charged:a.charge,inputCap:a.input,outputCap:a.output,visible:a.visible});}
 function structure(a,d){
   const max=[0,180,220,150][d.round];
+  const red=d.round===2&&d.redTeam&&d.active.member==="grok";
+  if(red&&(a.pass===true||a.side===d.turns.find(t=>t.round===1&&t.status==="OK")?.side))fail("red team must challenge opening consensus");
   if(a.pass===true){if(!valid(a.body,30)||bans.some(b=>a.body.includes(b)))fail("PASS max 30 or banned phrase");return {status:"PASS",body:"[PASS] "+a.body.trim(),tldr:a.body.trim(),side:d.board[d.active.member]?.side??"mixed",position:"坚持",challenge:null,target:null,weight:1};}
   if(!side(a.side)||!valid(a.tldr,60)||typeof a.body!=="string"||!a.body.trim()||bytes(a.body)>10000)fail("invalid stance");
   const raw=a.body.trim();
@@ -169,8 +171,13 @@ export function applyDebate(d,actor,a,now=Date.now()){
     if(d.state!=="SUMMARIZING"||d.active)fail("summary not ready",409);
     if(d.summaryClaim){if(now>=d.summaryClaim.deadline)return {fallback:true};fail("summary already claimed",409);}
     const packet={topic:d.topic,board:boundedBoard(d),focus:d.focus.map(x=>byteClip(x,100)),type:d.type,rules:"共识/分歧≤2/最硬一刀/拍板≤2，总≤300字。"};
-    const input=bytes(packet)+80,output=Math.min(900,d.budget-d.spent-input);
-    if(input>1200||output<240)return {fallback:true};
+    const available=d.budget-d.spent;
+    // Low-budget close still tries a short host card. Preserve at least 100 output
+    // tokens; shorten evidence, never spend the protected reserve on another speaker.
+    while(bytes(packet)+80+100>available&&packet.focus.length)packet.focus.pop();
+    while(bytes(packet)+80+100>available){const k=Object.keys(packet.board).sort((a,b)=>bytes(packet.board[b])-bytes(packet.board[a]))[0];if(!k||!packet.board[k])break;packet.board[k]=byteClip(packet.board[k],bytes(packet.board[k])-1);}
+    const input=bytes(packet)+80,output=Math.min(900,available-input);
+    if(input>1200||output<100)return {fallback:true};
     d.spent+=input+output;
     d.summaryClaim={id:randomUUID(),input,output,deadline:now+300000};
     return {claim:d.summaryClaim.id,packet,inputCap:input,maxOutputTokens:output,deadline:d.summaryClaim.deadline};

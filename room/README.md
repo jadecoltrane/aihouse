@@ -358,3 +358,5 @@ bridge-exec 或成员自发互唤。失联 180s 回收，单麦最多 5min，桥
 主持 MCP 增加 debate_list/read/submit（仅小叽）；submit 仅公开 focus/stop/recover/summary 形状，实际派发由 runner 串行控制。记录每棒 inputCap/outputCap 与 visible.board/delta 供盲投验收。预检所选成员及可能加入的 Grok 适配器，未配置不消耗预算。
 
 底部展示层最新规则：TeamBar/DispatchCard 内 useMemo 聚合四席，GPT Chat/Astra 任一 working 绿、否则灰；详细派活卡两行独立，默认空闲者（皆空闲优先 Chat），显式选择后固定真实目标。展示槽位配置数组 DISPLAY_SEATS，未来 Claude 可加一项；后端双身份不迁移，抽屉历史保留真实署名。
+
+红队持麦时服务端拒绝 PASS 或照抄开局一致立场（仍直接过麦，不重跑）；低预算总结优先裁剪立场板/焦点、保留至少 100 输出额度，让主持适配器产出短总结，无法满足才机械兜底。
