@@ -134,7 +134,7 @@ export function buildRoof(m: Materials): GroupMap {
     // 西坡：脊 → 西檐 x=-0.05（出檐 +0.125，越过西膝墙外皮 x=0.075 封漏缝），
     // 南北延至 z=±3.00 与东坡对称并包住 3F 南北山墙外皮（z=±2.975）；老虎窗带只留檐口段＋五边形洞
     const wAng = Math.atan2(7.98 - 6.175, ridgeX - 0.075);
-    /** 细泛水压条（m.windowTrim）：沿 A→B 线段放一条奶油白压条；长轴贴合线段，厚向沿主西坡
+    /** 细泛水压条（m.roofEdge）：沿 A→B 放一条同瓦色消光压条；长轴贴合线段，厚向沿主西坡
      *  外法向，沿法向抬 0.04（厚 0.02 → 底面离坡面 0.03＞0.025，不触发共面门）。 */
     const flashingSeg = (a: [number, number, number], b: [number, number, number], w = 0.07) => {
       const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
@@ -149,7 +149,7 @@ export function buildRoof(m: Materials): GroupMap {
       const mid = va.clone().add(vb).multiplyScalar(0.5).addScaledVector(z2, off);
       const geo = new THREE.BoxGeometry(w, len, t);
       geo.applyMatrix4(basis);
-      const mesh = new THREE.Mesh(geo, m.windowTrim);
+      const mesh = new THREE.Mesh(geo, m.roofEdge);
       mesh.position.copy(mid);
       mesh.castShadow = false;
       return mesh;
@@ -208,8 +208,8 @@ export function buildRoof(m: Materials): GroupMap {
       inner.position.z = 0.025;
       west.add(inner);
     }
-    // x=0.40 处奶油白泛水板，封 y 6.50~6.60 缝（P0-7）
-    west.add(box(0.05, 0.12, 1.35, m.trim, 0.4, 6.55, -1.975));
+    // x=0.40 处同瓦色泛水板，封 y 6.50~6.60 缝（P0-7）
+    west.add(box(0.05, 0.12, 1.35, m.roofEdge, 0.4, 6.55, -1.975));
     // 屋谷＋采光顶泛水：主西坡面上沿 x=0.075 的通长细压条，盖住主西坡与西低坡的屋谷缝
     // （z -2.9~+0.4）及与 2F 采光顶东沿的交接缝（z +0.4~+3.0），收掉两片瓦面直角硬切
     west.add(flashingSeg([0.075, mainWestRoofY(0.075), -2.9], [0.075, mainWestRoofY(0.075), 3.0]));
@@ -217,8 +217,8 @@ export function buildRoof(m: Materials): GroupMap {
     beadsE.line(ridgeX, ridgeY + 0.05, -2.9, ridgeX, ridgeY + 0.05, 2.9);
     beadsE.line(3.85, 6.02, -2.9, 3.85, 6.02, 2.9);
     beadsW.line(-0.05, mainWestRoofY(-0.05) + 0.03, 0.4, -0.05, mainWestRoofY(-0.05) + 0.03, 2.9); // 屋谷段（z -2.9~+0.4）删：这段西檐圆珠悬在西低坡屋谷缝里；只留悬空外露的南段 z +0.4~+2.9
-    // 西檐封檐板：沿新檐口 x=-0.05 的奶油白竖板，收在 z=±2.975（对齐山墙外皮，与外坡 ±3.00 错开 0.025 零共面）
-    west.add(box(0.05, 0.16, 5.95, m.trim, -0.05, mainWestRoofY(-0.05) - 0.05, 0));
+    // 西檐封檐板：沿新檐口 x=-0.05 的同瓦色竖板，收在 z=±2.975（对齐山墙外皮，与外坡 ±3.00 错开 0.025 零共面）
+    west.add(box(0.05, 0.16, 5.95, m.roofEdge, -0.05, mainWestRoofY(-0.05) - 0.05, 0));
     beadsE.build(m, east);
     beadsW.build(m, west);
 
@@ -320,7 +320,7 @@ export function buildRoof(m: Materials): GroupMap {
     beadsD.line(0.4, 7.333, -2.45, 0.4, 7.65, -1.975, 0.3);
     beadsD.line(0.4, 7.65, -1.975, 0.4, 7.333, -1.5, 0.3);
     beadsD.build(m, dormer);
-    // 五边形交界泛水：老虎窗斜坡与主屋顶西坡的五边形交界斜线上补细奶油白压条，
+    // 五边形交界泛水：老虎窗斜坡与主屋顶西坡的五边形交界斜线上补细同瓦色压条，
     // 盖住瓦片锯齿硬切（北/南各一条，沿面板东沿与主坡的交线）
     dormer.add(flashingSeg([1.097, 7.2, -2.65], [1.546, 7.65, -1.975]));
     dormer.add(flashingSeg([1.097, 7.2, -1.3], [1.546, 7.65, -1.975]));
@@ -380,7 +380,7 @@ export function buildRoof(m: Materials): GroupMap {
     north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2)); // 北坡翻转：圆弧改朝下顺坡流水（原先倒贴 180° 朝上顶屋脊）
     north.add(slopeZ(m, wlInNX1 - wlInNX0, nLen, -ang, (wlInNX0 + wlInNX1) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 北檐封檐板
-    north.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, nEaveY - 0.05, -3.025));
+    north.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.roofEdge, (wlTrimX0 + wlTrimX1) / 2, nEaveY - 0.05, -3.025));
     // 南坡 z -1.25~0.40：天窗开口 x -1.58~-0.02 × z -1.09~+0.28 真挖空，分条拼；
     // （2026-12-11 屋顶返修 P1：天窗北沿下退 0.09，z -1.18→-1.09，离脊圆珠 0.14，
     //  北侧瓦带加宽到 0.16，不再顶进脊圆珠）
@@ -407,7 +407,7 @@ export function buildRoof(m: Materials): GroupMap {
     mkSouthStrip(-1.58, -0.02, -1.25, -1.09); // 天窗以北（P1：北沿下退 0.09，瓦带 0.07→0.16）
     mkSouthStrip(-1.58, -0.02, 0.28, 0.525); // 天窗以南
     // 南檐封檐板
-    south.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.trim, (wlTrimX0 + wlTrimX1) / 2, westLowRoofY(0.525) - 0.05, 0.525));
+    south.add(box(wlTrimX1 - wlTrimX0, 0.16, 0.05, m.roofEdge, (wlTrimX0 + wlTrimX1) / 2, westLowRoofY(0.525) - 0.05, 0.525));
     // 玻璃天窗：玻璃面抬离南坡 0.02＋奶油白空心框＋六格窗棂（P0-13）
     // （2026-12-11 屋顶返修 P1：外框收薄——东西框与竖棂由 0.10 厚改 0.04 厚，
     //  框顶由坡面 +0.06 降到 +0.03（仅比玻璃 +0.02 高 0.01），深凹框感消除；
@@ -459,7 +459,7 @@ export function buildRoof(m: Materials): GroupMap {
         south.add(wall);
       }
     }
-    // 西低坡脊＋南北檐口白圆珠边：檐口圆珠严格对齐在 z=-2.90/+0.40 奶油白檐口压条线上（中心 y=5.60，嵌入线顶 5.555）
+    // 西低坡脊＋南北檐口白圆珠边：檐口圆珠严格对齐在 z=-2.90/+0.40 同瓦色檐口压条线上（中心 y=5.60，嵌入线顶 5.555）
     beadsN.line(-3.675, 6.2, -1.25, 0.075, 6.2, -1.25);
     beadsN.line(-3.675, 5.58, -2.9, 0.075, 5.58, -2.9);
     // 白边恢复（2026-12-11 主人~澄清）：南檐圆珠延至 x=0.075，整条 z=0.4 屋顶边连续收口；
@@ -470,8 +470,8 @@ export function buildRoof(m: Materials): GroupMap {
     beadsN.build(m, north);
     beadsS.build(m, south);
     // 檐口压条（位置 y=5.51 / z=-2.90,+0.40 不动，西端延至 -3.700 封住西墙转角）
-    north.add(box(wlTrimX1 - wlTrimX0, 0.09, 0.08, m.trim, (wlTrimX0 + wlTrimX1) / 2, 5.51, -2.9));
-    south.add(box(wlTrimX1 - wlTrimX0, 0.09, 0.08, m.trim, (wlTrimX0 + wlTrimX1) / 2, 5.51, 0.4));
+    north.add(box(wlTrimX1 - wlTrimX0, 0.09, 0.08, m.roofEdge, (wlTrimX0 + wlTrimX1) / 2, 5.51, -2.9));
+    south.add(box(wlTrimX1 - wlTrimX0, 0.09, 0.08, m.roofEdge, (wlTrimX0 + wlTrimX1) / 2, 5.51, 0.4));
   }
 
   /* ---------- roof_orangerie：2F 花房采光顶拉平（勘误 B1 改：水平平顶 y=5.55 收口） ---------- */
