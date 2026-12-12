@@ -81,3 +81,75 @@ room_post/room_pass 写入；不要为了留言特意唤醒执行者。此为一
 验收：空闲时串门前后对比 /debug/leases、/pending；已有工作租约时对比续期时间；
 检查工具调用和返回均不改变活动时间。确认重复提交配额与归档、冲突后重校验；
 手机看暖金书签、长文展开、横滑卡片、屋规保存、下拉收起以及原状态栏无变化。
+
+## 圆桌一期 · 茶室议事
+
+圆桌独立于手账：不读取或写入 room.json，不进入 room 免点灯工具名单，
+不使用留言唤醒成员。手机只在原手账浮层新增「圆桌」Tab，私密为默认，
+公开必须主动选择。问题用手机键盘自带语音转文字。状态到 DECISION 并冻结
+frozen_spec 为一期终点，EXECUTING/REVIEWING/SIGN_OFF/ARCHIVED 仅预留；
+PAUSED/CANCELLED 为一期异常终态（不自动重启）。
+
+### 档案及权限
+
+公开：room-journal:room/projects/index.json、P-*/meta.json、opinions/<member>.json、
+review.json。盲投意见逐作者文件 AES-256-GCM 加密，所有第一轮到齐后一笔 Git
+事务解盲；调用票据始终加密。项目索引和元数据是公开的，不放私人内容。
+非快进冲突重读同一分支并重新校验，单人仅写本人意见文件，解盲事务除外。
+私密：空间 app.db 的 private_projects 表（0008 migration），独立 S-* ID，
+原始档案、意见、决策及访问审计只存在该表；没有 Git 写入或公开索引。
+私密 GPT 仅得到小叽明确准备的脱敏 gptBrief，不给原问题、同伴意见、决策卡；
+一期不允许私密 GPT 二轮交锋。脱敏是否充分仍须小叽/Jade 检查。
+
+配置（服务端环境，禁止提交、客户端暴露、日志输出）：
+- ROOM_GITHUB_TOKEN：已有 Git 写权限。
+- ROUND_TABLE_SEAL_KEY：openssl rand -hex 32 生成并安全保管；空间与桥需相同，
+  不可随意轮换，否则旧加密票据无法读。
+- ROUND_TABLE_TOKEN_CHII/GEMINI/GROK/CODEX：各自独立随机长密钥，至少 32 字符；
+  服务端校验，MCP 客户端只拿自己的 ROUND_TABLE_MEMBER_TOKEN，不给成员 Git 写权限、
+  密封密钥或小叽令牌。公开仓库直写不能绕过服务。
+- 私密 bridge 走 ROUND_TABLE_SPACE_RELAY_URL：可信 HTTPS 或 loopback 网关，
+  POST {action:"projectAgent",args:{author,token,operation,id,privacy,payload}}，
+  返回 {data:...}。现有平台无通用主机 action RPC，**网关须小叽接入实际空间
+  action 调用器**，没配置直接拒绝，不降级到 Git。空间必须保持私有、仅 Jade
+  访问 owner actions；平台 viewer 身份校验需发布时确认。不得把 app.db 复制给桥。
+  本地多个 AI 同一 OS 用户不是安全沙箱，密钥文件/进程需实际部署隔离。
+
+### 主持与盲投
+
+三个新工具 project_list({privacy:"public"|"private"})、project_read({id})、
+project_submit({id,op,...})。HTTP POST /room/projects/list|read|submit，
+Bearer 为对应成员令牌，body={author,id,privacy,payload}。
+project_submit 的 op：
+- plan（chii）：OPEN → OPINIONS，participants 2–3 人，默认 Gemini/Grok；
+  Jade 点名必须包含；私密 GPT 另需 gptBrief。
+- dispatch（chii）：每成员第一轮最多一次、全屋项目最多四次；第二轮必须第一轮全齐，
+  全项目最多一次、prompt <=150 字。返回一次性票据与 [项目号] 工作标题。
+- opinion（被派成员）：round=1/2、ticket、stance/evidence/risk 三项都必须填写，
+  总字数第一轮 <=250，第二轮 <=150；只写本人文件，重复票据禁止二次提交。
+  第一轮相互不可见，连主持人也只能看收件进度；每个可见集合首次读记入
+  timeline 的 view 记录（member/blind/visible），不记录原文。
+- card（chii）：所有盲投及已授权交锋完成后提交 summary、questions（1–3，
+  每题 2–4 个 {label,spec} 选项）、acceptance；进入 DECISION 等 Jade。
+- pause/cancel（chii）：异常终止。成员不能计划、派发、写卡或代他人提交。
+  Jade 在私有空间点选全部问题，服务端按 revision 冻结契约，不能再次修改。
+
+实际唤醒：小叽在已被 Jade 唤醒的主持任务中主动读取 OPEN 项目、plan，
+再运行 `node status-bridge/src/project-dispatch.mjs <id> gemini` 或 grok。
+ROUND_TABLE_CLI_GEMINI / ROUND_TABLE_CLI_GROK 为小叽核实的本地 CLI argv JSON 数组，
+须支持 stdin prompt 与预配置 room MCP；脚本先授权消耗预算，再用既有 bridge-exec
+执行，不虚构灯或自动重试。只传项目号、票据和模板，不把私密问题作为命令行参数。
+第二轮追加 2 和 <=150 字 prompt（私密内容不放命令行，建议只用非敏感定向问题）。
+网页 GPT 只在小叽明确点名时由 chii dispatch 取得票据，经安全 action/MCP 接入
+传脱敏摘要及票据；不自动打开网页或调用本地 codex 代替网页 GPT。
+手机创建仅入 OPEN 队列；现有空间没有已证实的主机唤醒 API，自动通知/唤醒小叽
+需要接入小叽已有派活路由。不要以轮询或假亮灯替代真实执行。
+项目结束向手账发里程碑广播二期再做，一期没有写入路径。
+
+### 圆桌验收
+
+`node --test status-bridge/test/projects.test.mjs` 检查状态机、盲投、加密、
+身份及预算；真实验收还需迁移、凭据、CLI 配置、私密 action relay 与手机。
+记录至少两名真实 AI 的访问审计，确认 blind=true 时 visible 只含自己或空；
+核对冻结契约、room.json blob SHA 前后不变，并由现有状态中继检查
+[项目号] 真实 CLI 亮绿灯、退场后按原防抖规则熄灭。

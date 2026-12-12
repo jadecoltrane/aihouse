@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import { RoundTable, RoundTableTab } from "./RoundTable";
 import "./roomJournal.css";
 
 const NAMES: Record<string,string> = {chii:"小叽",gemini:"Gemini",codex:"GPT",grok:"Grok"};
@@ -9,7 +10,7 @@ const SEEN_KEY = "villa-journal-seen";
 function getSeen() { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return ""; } }
 export function RoomJournal() {
   const [open,setOpen] = useState(false);
-  const [tab,setTab] = useState<"journal"|"house">("journal");
+  const [tab,setTab] = useState<"journal"|"projects"|"house">("journal");
   const [seen,setSeen] = useState(getSeen);
   const [expanded,setExpanded] = useState<string[]>([]);
   const [draft,setDraft] = useState<string|null>(null);
@@ -41,10 +42,10 @@ export function RoomJournal() {
       <section className="room-sheet" onTouchStart={e=>{start.current=e.touches[0]?.clientY??null;}} onTouchMove={e=>{const y=e.touches[0]?.clientY;if(y!==undefined&&start.current!==null&&y-start.current>72&&(scroll.current?.scrollTop??0)<=0){start.current=null;close();}}} onTouchEnd={()=>{start.current=null;}}>
         <button className="room-handle" aria-label="下拉或点击合上" onClick={close}><span/></button>
         <div className="room-heading">客厅 · 别墅手账</div>
-        <nav className="room-tabs" aria-label="手账栏目"><button aria-pressed={tab==="journal"} onClick={()=>setTab("journal")}>手账</button><button aria-pressed={tab==="house"} onClick={()=>setTab("house")}>屋里</button></nav>
+        <nav className="room-tabs" aria-label="手账栏目"><button aria-pressed={tab==="journal"} onClick={()=>setTab("journal")}>手账</button><RoundTableTab active={tab==="projects"} onClick={()=>setTab("projects")}/><button aria-pressed={tab==="house"} onClick={()=>setTab("house")}>屋里</button></nav>
         <div className="room-scroll" ref={scroll}>
-          {query.isError&&<p role="status">手账暂时没取到，<button onClick={()=>void query.refetch()}>再试一次</button></p>}
-          {!data&&!query.isError&&<p>翻开手账中…</p>}
+          {tab!=="projects"&&query.isError&&<p role="status">手账暂时没取到，<button onClick={()=>void query.refetch()}>再试一次</button></p>}
+          {tab!=="projects"&&!data&&!query.isError&&<p>翻开手账中…</p>}
           {data&&tab==="journal"&&<>
             {!data.messages.length&&<p className="room-empty">茶几上放着一本新手账，等大家顺路留下第一笔。</p>}
             {[...data.messages].reverse().map(m=>{
@@ -57,6 +58,7 @@ export function RoomJournal() {
               </article>;
             })}
           </>}
+          {tab==="projects"&&<RoundTable/>}
           {data&&tab==="house"&&<>
             <p>{data.context.mood}</p>
             <div className="room-residents">{data.context.residents.map(m=><article key={m.id} className={m.reserved?"room-resident reserved":"room-resident"}><strong>{m.name}</strong><p>{m.card}</p></article>)}</div>

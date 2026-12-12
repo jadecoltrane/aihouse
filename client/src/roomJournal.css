@@ -24,3 +24,31 @@
 .room-sticky textarea{width:100%;border:1px solid #d6bda1;border-radius:6px;padding:8px;background:#fffdf7}
 .room-sticky button,.room-scroll button:not(.room-note-body){text-decoration:underline;color:#8b6138}
 .room-count{border-top:1px solid #e9d9c7;margin-top:16px;padding-top:8px;color:#907560;font-size:12px}
+
+/* Round table lives inside the same sheet; no 3D or member bar changes. */
+.round-tab{position:relative}
+.round-dot{display:inline-block;background:#b94f4c;border-radius:50%;width:7px;height:7px;margin-left:6px;flex:none}
+.round-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.round-heading h3{margin:0}
+.round-muted,.round-project small,.round-choice small{color:#96785f;font-size:12px}
+.round-form{display:grid;gap:12px}
+.round-form textarea{display:block;width:100%;background:#fffdf7;border:1px solid #e7d1b6;border-radius:10px;padding:10px;resize:vertical}
+.round-form fieldset,.round-question{border:0;margin:0;padding:0;min-width:0}
+.round-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.round-options button{background:#fffdf7;border:1px solid #e7d1b6;border-radius:10px;padding:5px 9px;text-decoration:none!important}
+.round-options button[aria-pressed=true]{background:#f3dfb7;border-color:#b99058;font-weight:700}
+.round-primary{background:#e7c997;border:1px solid #c79b61;border-radius:10px;padding:7px 12px;text-decoration:none!important;font-weight:700}
+.round-primary:disabled{opacity:.5}
+.round-warning{color:#9b5b43;font-size:12px}
+.round-project{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;text-align:left;background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:10px 0;padding:12px;text-decoration:none!important;overflow-wrap:anywhere}
+.round-project span:first-child{flex:1;min-width:0}
+.round-project small,.round-choice small{display:block}
+.round-stage{border:1px solid #e7d1b6;border-radius:11px;margin:8px 0;overflow:hidden;background:#fffdf7}
+.round-stage>button{display:flex;justify-content:space-between;width:100%;padding:9px 12px;text-decoration:none!important;font-weight:700}
+.round-stage-content{border-top:1px solid #efdfcd;padding:12px;overflow-wrap:anywhere}
+.round-question{margin:10px 0}
+.round-question legend{font-weight:700}
+.round-choice{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid #efdfcd;border-radius:8px;margin:5px 0}
+.round-choice input{margin-top:5px}
+.round-opinions{display:grid;gap:4px}
+.round-opinions h4{font-weight:700;margin-top:8px;color:#96785f}
