@@ -3,7 +3,7 @@
   "privacy": "public",
   "question": "【联调测试】圆桌盲投流程验证，测完即取消",
   "type": "listen",
-  "state": "DECISION",
+  "state": "CANCELLED",
   "requested": [],
   "participants": [
     "gemini",
@@ -18,7 +18,7 @@
     "claude": "预留"
   },
   "createdAt": "2026-12-12T08:58:29.437Z",
-  "revision": 8,
+  "revision": 9,
   "budget": {
     "limit": 4,
     "tickets": [
@@ -29,9 +29,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "+f8xcGlcxVif9IJI",
-          "tag": "ImXWg5TmTVFkqmKepbN+QA==",
-          "ciphertext": "Byf391Nz/piD7u+mLK04Q2DhoJXfnlR3zcWJwElHGGneBemO8xM="
+          "nonce": "VRsk7NvVakQLkJF+",
+          "tag": "tP7IevD+yttTAKcwScf43w==",
+          "ciphertext": "ICsIrfJSv4+Fald6aVuSGwALKlb7h2G+98cTzDldEJ2ux2RXchI="
         }
       },
       {
@@ -41,9 +41,9 @@
         "prompt": null,
         "secret": {
           "sealed": true,
-          "nonce": "kQWq10ykC0lio6aD",
-          "tag": "h5BynL63i6LCEtKFvu38bQ==",
-          "ciphertext": "NtDt8o9gSOt2/Pk9mmxhbCAxzQqUl3z8k8POJTy8Oa186fu1iZ0="
+          "nonce": "aGnm2J2LxGIeWcAM",
+          "tag": "h2hJX/kNcZhQOe33up1N5w==",
+          "ciphertext": "MECUnQktKgPWznCUvh8JU8OW0C7hEfHBF8iZ+nihAwF8z9NQGHU="
         }
       }
     ]
@@ -109,6 +109,10 @@
     {
       "at": "2026-12-12T08:59:24.783Z",
       "kind": "decision_ready"
+    },
+    {
+      "at": "2026-12-12T08:59:35.025Z",
+      "kind": "cancel"
     }
   ],
   "card": {

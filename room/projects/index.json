@@ -6,13 +6,13 @@
       "question": "【联调测试】圆桌盲投流程验证，测完即取消",
       "type": "listen",
       "privacy": "public",
-      "state": "DECISION",
+      "state": "CANCELLED",
       "createdAt": "2026-12-12T08:58:29.437Z",
       "participants": [
         "gemini",
         "grok"
       ],
-      "waitingForJade": true
+      "waitingForJade": false
     }
   ]
 }
