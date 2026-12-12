@@ -63,19 +63,21 @@ function advance(d){
   if(d.round>=d.maxRounds){close(d,"round_cap");return;}
   d.round++;
 }
+function boundedBoard(d){
+  const board={},rows=Object.entries(d.board);
+  const cap=Math.max(8,Math.floor((LIMITS.board-30)/Math.max(1,rows.length))-24);
+  for(const [a,v] of rows)board[a]=byteClip(v.tldr,cap);
+  while(bytes(board)>250){const k=Object.keys(board).sort((a,b)=>bytes(board[b])-bytes(board[a]))[0];if(!k||!board[k])break;board[k]=byteClip(board[k],bytes(board[k])-1);}
+  return board;
+}
 function promptFor(d,member){
-  const board={};if(d.round>1){
-    const rows=Object.entries(d.board);
-    const cap=Math.max(8,Math.floor((LIMITS.board-30)/Math.max(1,rows.length))-24);
-    for(const [a,v] of rows)board[a]=byteClip(v.tldr,cap);
-    while(bytes(board)>250){const k=Object.keys(board).sort((a,b)=>bytes(board[b])-bytes(board[a]))[0];if(!k||!board[k])break;board[k]=byteClip(board[k],bytes(board[k])-1);}
-  }
+  const board=d.round>1?boundedBoard(d):{};
   const rule=d.round===1?"盲投独立立论。180字。":"钢人【接招 @id】最强论点及失效前提；【出招】新证据/代价；【表态】坚持/让步/倒戈。"+(d.round===3?"150字，禁新战线。":"220字。");
-  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200-bytes(role[member])),board,focus:d.round===1?[]:d.focus,delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok",allowedTargets:d.round===1?[]:d.turns.filter(t=>t.member!==member&&t.status==="OK").map(t=>t.member).filter((v,i,a)=>a.indexOf(v)===i)};
+  const packet={topic:d.topic,round:d.round,member,role:role[member],rules:byteClip(rule,200-bytes(role[member])),board,focus:d.round===2?d.focus:[],delta:[],redTeam:d.round===2&&d.redTeam&&member==="grok",allowedTargets:d.round===1?[]:d.turns.filter(t=>t.member!==member&&t.status==="OK").map(t=>t.member).filter((v,i,a)=>a.indexOf(v)===i)};
   if(d.round>1){
     const relevant=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&(t.challenge===member||t.target===member)).reverse();
     const fallback=d.turns.filter(t=>t.member!==member&&t.status==="OK"&&t.side!==d.board[member]?.side).reverse();
-    const selected=[...new Map([...relevant,...fallback].map(t=>[t.id,t])).values()].slice(0,2);
+    const selected=[...new Map((d.round===3?relevant:[...relevant,...fallback]).map(t=>[t.id,t])).values()].slice(0,2);
     for(const t of selected){const row={member:t.member,text:""};packet.delta.push(row);row.text=byteClip(t.body,Math.min(260,Math.max(0,1120-bytes(packet))));}
   }
   // Reserve fixed transport envelope and JSON overhead. Trim only deltas/focus.
@@ -91,7 +93,7 @@ function append(d,t){d.turns.push(t);if(t.status==="OK")d.board[t.member]={side:
 function timeout(d,now){const a=d.active;append(d,{id:a.id,member:a.member,round:a.round,channel:a.channel,status:"TIMEOUT",body:"[TIMEOUT]",tldr:"超时过麦",at:nowIso(now),charged:a.charge,inputCap:a.input,outputCap:a.output,visible:a.visible});}
 function structure(a,d){
   const max=[0,180,220,150][d.round];
-  if(a.pass===true){if(!valid(a.body,30))fail("PASS max 30");return {status:"PASS",body:"[PASS] "+a.body.trim(),tldr:a.body.trim(),side:d.board[d.active.member]?.side??"mixed",position:"坚持",challenge:null,target:null,weight:1};}
+  if(a.pass===true){if(!valid(a.body,30)||bans.some(b=>a.body.includes(b)))fail("PASS max 30 or banned phrase");return {status:"PASS",body:"[PASS] "+a.body.trim(),tldr:a.body.trim(),side:d.board[d.active.member]?.side??"mixed",position:"坚持",challenge:null,target:null,weight:1};}
   if(!side(a.side)||!valid(a.tldr,60)||typeof a.body!=="string"||!a.body.trim()||bytes(a.body)>10000)fail("invalid stance");
   const raw=a.body.trim();
   const tldr=clip(a.tldr.trim(),Math.min(60,Math.floor(max/3)));
@@ -132,6 +134,7 @@ export function applyDebate(d,actor,a,now=Date.now()){
     if(d.state==="OPEN")d.state="RUNNING";
     advance(d);if(d.state==="SUMMARIZING")return {state:d.state};
     const member=priority(d);if(!member){close(d,"no_candidate");return {state:d.state};}
+    if(last(d)?.member===member){close(d,"no_consecutive_speaker");return {state:d.state};}
     const packet=promptFor(d,member),input=bytes(packet)+80;
     const remaining=d.budget-d.reserve-d.spent;
     // Fixed output cap reserves model output and reasoning. Adapter must enforce it.
@@ -165,7 +168,7 @@ export function applyDebate(d,actor,a,now=Date.now()){
   if(a.op==="summary_claim"){
     if(d.state!=="SUMMARIZING"||d.active)fail("summary not ready",409);
     if(d.summaryClaim){if(now>=d.summaryClaim.deadline)return {fallback:true};fail("summary already claimed",409);}
-    const packet={topic:d.topic,board:Object.fromEntries(Object.entries(d.board).map(([a,v])=>[a,byteClip(v.tldr,65)])),focus:d.focus.map(x=>byteClip(x,100)),type:d.type,rules:"共识/分歧≤2/最硬一刀/拍板≤2，总≤300字。"};
+    const packet={topic:d.topic,board:boundedBoard(d),focus:d.focus.map(x=>byteClip(x,100)),type:d.type,rules:"共识/分歧≤2/最硬一刀/拍板≤2，总≤300字。"};
     const input=bytes(packet)+80,output=Math.min(900,d.budget-d.spent-input);
     if(input>1200||output<240)return {fallback:true};
     d.spent+=input+output;

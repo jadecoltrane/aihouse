@@ -65,12 +65,12 @@ async function main(){
         let out;
         try{out=await invoke(argv,grant,speaker,host);}
         catch{out=null;}
-        if(out)await change({...out,op:"land",member:grant.member,turn_id:grant.turn_id});
+        if(out&&typeof out==="object"&&!Array.isArray(out))await change({...out,op:"land",member:grant.member,turn_id:grant.turn_id});
         else await change({op:"timeout",member:grant.member,turn_id:grant.turn_id,failed:true});
       }catch(e){
         // Do not issue another turn if persistence or lease release was uncertain.
         if(!speaker){await change({op:"timeout",member:grant.member,turn_id:grant.turn_id,failed:true});}
-        else throw e;
+        throw e;
       }finally{if(speaker){try{await speaker.end();}catch(e){if(Date.now()<grant.deadline||!/unknown.*lease/.test(e.message))throw e;}}}
     }
     if(host.lost())throw Error("host lease lost");

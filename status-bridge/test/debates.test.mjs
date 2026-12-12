@@ -102,3 +102,11 @@ test("bridge refuses parallel mic and unauthorized lease; alternating lamps",()=
     end(b.lease_id);end(h.lease_id);assert.equal(agg.memberState("chii").status,"idle");
   }finally{if(old===undefined)delete process.env.ROUND_TABLE_TOKEN_CHII;else process.env.ROUND_TABLE_TOKEN_CHII=old;}
 });
+
+test("four-person two-round cap and Gemini one seat channel",()=>{
+  const d=createDebate({question:"Decision",privacy:"public",type:"listen",participants:["chii","gemini","grok","gpt-chat"],geminiChannel:"web"});
+  assert.equal(d.maxRounds,2);assert.equal(d.maxTurns,12);assert.equal(d.budget,16000);
+  for(let i=0;i<4;i++){const g=next(d);if(g.member==="gemini")assert.equal(g.channel,"web");land(d,g,i%2?"oppose":"support");}
+  while(d.state!=="SUMMARIZING"){const g=next(d);if(!g.turn_id)break;land(d,g,"oppose");}
+  assert.equal(d.round,2);assert.ok(d.turns.length<=8);assert.ok(d.spent<=13600);
+});

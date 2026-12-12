@@ -1,10 +1,10 @@
 import type {Member} from "./team";
-export const DISPLAY_SEATS=[
+export const DISPLAY_SEATS:ReadonlyArray<{id:string;ids:readonly string[];name?:string}> = [
   {id:"chii",ids:["chii"]},
   {id:"gemini",ids:["gemini"]},
   {id:"grok",ids:["grok"]},
   {id:"gpt",ids:["gpt-chat","gpt-astra"],name:"GPT"},
-] as const;
+];
 // Display only. Never pass synthetic seat ID into mutation or persistent data.
 export function displaySeats(members:Member[]){
   return DISPLAY_SEATS.flatMap(seat=>{
