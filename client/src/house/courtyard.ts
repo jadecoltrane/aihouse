@@ -8,11 +8,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
 import { parterreFence } from "./parterreFence";
 import { flowerBox, roseVine, type GroupMap } from "./shell";
-import { box, cyl, type Materials } from "./materials";
+import { box, cyl, projectPitchedRoof, type Materials } from "./materials";
 
 /**
  * 庭院与室外（A7）：围栏闭环＋院门、木托盘底面、铺装三色分区＋法式草坪、
- * 主门平台＋3 级台阶、西棚格栅平棚＋西侧高架原木侧廊、
+ * 主门平台＋3 级台阶、西侧粉瓦坡棚＋西侧高架原木侧廊、
  * 茶室北门台阶、喷泉水塘＋石雕喷泉、主道与弧形步道、
  * 西翼北墙墙脚花境＋西北后院花架长椅（v13）。
  * 勘误 S3 底座避让已真做：平台/侧廊底座 y 0~0.33 段按 Z_EPS 错开基座，
@@ -296,37 +296,29 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // The two remaining front beds flank the porch, clear of the walk.
     g.add(facadeFoundationFlowers(m));
 
-    // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
-    const slatGeo = new THREE.BoxGeometry(1.405, 0.05, 0.12);
-    const slats = new THREE.InstancedMesh(slatGeo, m.trim, 22);
-    {
-      const m4 = new THREE.Matrix4();
-      for (let i = 0; i < 22; i++) {
-        const z = -2.9 + 0.075 + i * 0.15;
-        m4.makeTranslation(-4.4175, 2.85, z);
-        slats.setMatrixAt(i, m4);
-      }
+    // 西侧粉瓦坡棚：贴墙高边咬入外皮，向西泄水，柱脚及通行位置不变。
+    const slope = Math.atan2(.425,1.53);
+    const leanTo = box(Math.hypot(1.53,.425),.066,3.44,m.roof,-4.421,2.8225,-1.25);
+    leanTo.name = "west_tiled_canopy";
+    leanTo.rotation.z = slope;
+    projectPitchedRoof(leanTo,"x",slope);
+    g.add(leanTo);
+    const fascia=box(1.581,.078,3.412,m.windowTrim,-4.412,2.756,-1.25);
+    fascia.rotation.z=slope;
+    g.add(fascia);
+    // Projecting lip over a recessed beam. The beam runs across all three
+    // posts, not beside them; the two terminal braces turn into the span.
+    g.add(box(.194,.126,3.35,m.trim,-5.018,2.524,-1.25));
+    g.add(box(.086,.053,3.414,m.windowTrim,-5.142,2.529,-1.25));
+    g.add(box(.106,.118,3.3,m.trim,-3.725,2.88,-1.25));
+    for (const z of [-2.85, -1.25, .35]) {
+      g.add(box(.1,1.94,.1,m.trim,-4.95,1.50,z));
+      g.add(box(.16,.08,.16,m.trim,-4.95,.49,z));
+      const brace = box(.054,.39,.054,m.trim,-4.95,2.335,z+(z<0?.102:-.102));
+      brace.rotation.x=z<0?.61:-.61;
+      g.add(brace);
     }
-    slats.castShadow = false; // P1-5：西棚格栅 22 根 0.05 薄条关投影，消条纹阴影闪烁
-    g.add(slats);
-    // 纵梁西挑 0.12H 至 x=-5.12 包奶油白封檐板
-    g.add(box(0.08, 0.12, 3.3, m.trim, -5.12, 2.79, -1.25));
-    g.add(box(0.08, 0.12, 3.3, m.trim, -3.715, 2.79, -1.25));
-    // 外侧 3 根 0.10×0.10 白方柱 x=-4.95（坐于侧廊柱脚顶 y=0.53、止于格栅底 y=2.825，零共面重叠）
-    for (const z of [-2.85, -1.25, 0.35]) {
-      g.add(box(0.1, 2.295, 0.1, m.trim, -4.95, 1.6775, z));
-      g.add(box(0.16, 0.08, 0.16, m.trim, -4.95, 0.49, z));
-      // M5 柱顶简化斜撑：西向撑至封檐梁＋纵向撑至棚内侧（25°，顶端抵 y=2.85 棚面）
-      const braceW = box(0.05, 0.4, 0.05, m.trim, -5.035, 2.67, z);
-      braceW.rotation.z = 0.44;
-      g.add(braceW);
-      const leanSouth = z < -1;
-      const braceZ = box(0.05, 0.4, 0.05, m.trim, -4.95, 2.67, z + (leanSouth ? 0.085 : -0.085));
-      braceZ.rotation.x = leanSouth ? 0.44 : -0.44;
-      g.add(braceZ);
-    }
-    // 南端过渡柱（贴墙外皮 x -3.775~-3.675，顶止于东纵梁底 y=2.73，消 y=2.85 共面）
-    g.add(box(0.1, 2.28, 0.1, m.trim, -3.725, 1.59, 0.4));
+    g.add(box(.1,2.38,.1,m.trim,-3.725,1.64,.4));
 
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶

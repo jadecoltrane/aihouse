@@ -5,8 +5,7 @@
  * 忽略 v11 正文中 3 处电梯北移旧文案残存。
  * 坐标：1 单位 = 1H；+x 东，+z 南（前），y 上；北朝上。
  * 楼面：1F y=0.45、2F y=3.00、3F y=5.55、室外 y=0.00。
- * 门高统一 1.85H（F1 口径 1）；工作室西窗为 B 类无百叶（F1 口径 2，
- * 勘误 S1）；采光顶为水平平顶 y=5.55 收口（勘误 B1 改：四边齐平拉平，不再斜坡＋三角封头）。
+ * 门高统一 1.85H（F1 口径 1）；工作室西窗为 B 类浅拱三联窗配装饰百叶；采光顶为水平平顶 y=5.55 收口（勘误 B1 改：四边齐平拉平，不再斜坡＋三角封头）。
  * 茶室顶为单坡草莓粉扇贝瓦顶（南 y=3.25→北 y=3.00，改法一）、2F 后阳台门改
  * B 拱窗（勘误 B6：废止 v11 茶室实心顶板＋2F 后阳台，daily/open/focus 藏茶室顶）。
  * 未在 v11 文本中给全的窗中心坐标源自 SVG 量取（见 WINDOWS 备注）。
@@ -71,15 +70,15 @@ export const WINDOWS: {
   // ---------- 1F（宽大舒展观景大拱窗，头高统一 y=2.62） ----------
   // 1F 南墙：只留餐厅低弧顶观景窗 x=+2.35（与 2F 卧室 A 法式门同轴）；客厅大拱窗 w1f_s_living 已删改回实心外墙
   { id: "w1f_s_dining", wall: "s1", center: 2.35, width: 1.64, type: "B", sillY: 0.78, height: 1.84, picture: { rise: 0.25 } },
-  // 1F 东墙：南北对称双大拱窗（维持 v16 原样，上下对齐 2F 东两窗 z=±1.45）
-  { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
-  { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.0, type: "B", sillY: 1.02, height: 1.6 },
+  // 1F 东墙：加宽采光，原轴线与窗台不变
+  { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },
+  { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },
   // 1F 北墙西段（厨房）：两扇大拱窗，上下对齐 2F 北西两窗（x=-2.20 / -0.95）
-  { id: "w1f_n_kitchen1", wall: "n1w", center: -2.2, width: 0.9, type: "B", sillY: 1.35, height: 1.27 },
-  { id: "w1f_n_kitchen2", wall: "n1w", center: -0.95, width: 0.86, type: "B", sillY: 1.35, height: 1.27 },
+  { id: "w1f_n_kitchen1", wall: "n1w", center: -2.14, width: 0.96, type: "B", sillY: 1.33, height: 1.42 },
+  { id: "w1f_n_kitchen2", wall: "n1w", center: -0.885, width: 1.01, type: "B", sillY: 1.33, height: 1.42 },
   // 1F 茶室北墙（改法一）：北门两侧各一扇秀气小拱窗（与北门 d_tea_north 对称）
-  { id: "w1f_tea_n_w", wall: "teaN", center: 0.55, width: 0.7, type: "B", sillY: 1.0, height: 1.1 },
-  { id: "w1f_tea_n_e", wall: "teaN", center: 3.05, width: 0.7, type: "B", sillY: 1.0, height: 1.1 },
+  { id: "w1f_tea_n_w", wall: "teaN", center: 0.54, width: 0.8, type: "B", sillY: 1.0, height: 1.41 },
+  { id: "w1f_tea_n_e", wall: "teaN", center: 3.06, width: 0.8, type: "B", sillY: 1.0, height: 1.41 },
   // 1F 茶室西墙（改法一）：大圆拱观景窗，正对西北后院玫瑰花架
   { id: "w1f_tea_w", wall: "teaW", center: -4.0, width: 1.2, type: "B", sillY: 1.02, height: 1.6 },
 
@@ -87,18 +86,18 @@ export const WINDOWS: {
   // 2F 南墙：删除正中窗 w2f_s_center 改回实心外墙与甜品招牌，只保留左侧大厅拱窗 x=-0.70 与右侧卧室 A 拱顶法式阳台门
   { id: "w2f_s_hall", wall: "s2", center: -0.47, width: 0.8, type: "B", sillY: 3.65, height: 1.22 },
   // 2F 北墙：工作室西/东两窗对齐 1F 厨房北窗（x=-2.20 / -0.95），书房窗 x=+2.50
-  { id: "w2f_n_tea", wall: "n2", center: -2.2, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
-  { id: "w2f_n_studio", wall: "n2", center: -0.95, width: 0.96, type: "B", sillY: 3.65, height: 1.22 },
-  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 1.06, type: "B", sillY: 3.65, height: 1.22 },
-  // 2F 东墙：南北对称双小拱窗（z=±1.45，宽 1.00 × 高 1.22，sillY=3.65，顶 4.87）
-  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
-  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 1.0, type: "B", sillY: 3.65, height: 1.22 },
-  // 2F 西墙：工作室主活动区秀气小拱窗（居中 z=-1.25，宽 1.0 收窄成秀气比例）
-  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.74, type: "B", sillY: 3.46, height: 1.41, picture: { rise: 0 } },
+  { id: "w2f_n_tea", wall: "n2", center: -2.11, width: 1.1, type: "B", sillY: 3.65, height: 1.51 },
+  { id: "w2f_n_studio", wall: "n2", center: -0.68, width: 1.13, type: "B", sillY: 3.65, height: 1.51 },
+  { id: "w2f_n_study", wall: "n2", center: 2.5, width: 1.26, type: "B", sillY: 3.69, height: 1.47 },
+  // 2F 东墙：窗台略高于钢琴，拱顶低于楼板
+  { id: "w2f_e_a1", wall: "e2", center: -1.45, width: 1.20, type: "B", sillY: 3.80, height: 1.42 },
+  { id: "w2f_e_a2", wall: "e2", center: 1.45, width: 1.20, type: "B", sillY: 3.80, height: 1.42 },
+  // 2F 西墙：工作室浅拱三联窗，沿用全景窗原窗台与宽度
+  { id: "w2f_w_studio", wall: "w2", center: -1.25, width: 1.74, type: "B", sillY: 3.46, height: 1.41, picture: { rise: .255 } },
 
   // ---------- 3F 阁楼 ----------
-  // 3F 北山墙小拱窗（勘误 B5：sillY=6.30、窗高 0.90H、窗顶 7.20，加回细十字窗格）
-  { id: "w3f_n_gable", wall: "gableN", center: 1.875, width: 0.8, type: "B", sillY: 6.3, height: 0.9 },
+  // 3F 北山墙拱窗：窗顶 7.37，居中于两坡之间
+  { id: "w3f_n_gable", wall: "gableN", center: 1.875, width: 1.02, type: "B", sillY: 6.22, height: 1.15 },
 ];
 
 /** 圆窗 C：全屋仅正面 3F 尖顶保留唯一圆窗 (x=1.875, y=6.75, r=0.45) 作视觉焦点。 */

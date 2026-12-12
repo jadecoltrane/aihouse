@@ -1,3 +1,4 @@
+import { studioCasement } from "./westStudio";
 import { markBreathingCurtain } from "./indoorLife";
 import * as THREE from "three";
 import { VILLA_COLORS } from "./villaConfig";
@@ -675,7 +676,7 @@ export function placeOnWall(
 export function archRingMesh(
   outerW: number, outerYBot: number, outerYTop: number,
   innerW: number, innerYBot: number, innerYTop: number,
-  depth: number, mat: THREE.Material,
+  depth: number, mat: THREE.Material, curveSegments = 16,
 ): THREE.Mesh {
   const rOut = outerW / 2;
   const cyOut = outerYTop - rOut;
@@ -698,7 +699,7 @@ export function archRingMesh(
   outer.holes.push(hole);
 
   const mesh = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 16 }), mat,
+    new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments }), mat,
   );
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -982,6 +983,8 @@ export function dressWindow(
     w: number; h: number; facing: "n" | "s" | "e" | "w";
     type?: "A" | "B" | "C";
     renderOrder?: number;
+    raisedCasing?: boolean;
+    casingSegments?: number;
     mullionStyle?: "archTop" | "cross" | "plain";
     curtain?: "cream" | "pink" | false;
   },
@@ -1001,19 +1004,22 @@ export function dressWindow(
   parent.add(glass);
 
   // 2. 把窄内框藏进原开洞，宽薄外圈与内框之间留出清晰的深度。
+  // Smaller mouldings need only 20 arc spans. The full-resolution opening
+  // and pane are unchanged; the saved faces fund the projecting trim.
+  const spans = opts.casingSegments ?? (opts.raisedCasing ? 10 : 16);
   const sash = archRingMesh(
     w + 0.016, -h / 2 - 0.008, h / 2 + 0.008,
     w - 0.060, -h / 2 + 0.030, h / 2 - 0.030,
-    0.060, mat.windowTrim,
+    0.060, mat.windowTrim, spans,
   );
   placeOnWall(sash, cx, cy, cz, facing, -0.048);
   parent.add(sash);
 
   // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.104，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
   const casing = archRingMesh(
-    w + 0.08, -h / 2 + 0.02, h / 2 + 0.045,
+    w + (opts.raisedCasing ? 0.14 : 0.08), -h / 2 + 0.02, h / 2 + (opts.raisedCasing ? 0.07 : 0.045),
     w - 0.030, -h / 2 + 0.039, h / 2 - 0.015,
-    0.029, mat.windowTrim,
+    opts.raisedCasing ? 0.058 : 0.029, mat.windowTrim, spans,
   );
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
@@ -1083,7 +1089,7 @@ export function dressWindow(
 }
 
 /** Picture sash and its glazed aperture share the wall's head profile.
- * It is seated within the reveal; the single pane has no bar or curtain in the sightline. */
+ * Both use one recessed pane; only the studio has a pair of slim vertical bars. */
 export function dressPictureWindow(
   parent: THREE.Group, m: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
@@ -1102,15 +1108,19 @@ export function dressPictureWindow(
     path.lineTo(rx, bottom);
     path.closePath();
   };
-  const sashShape = new THREE.Shape();
-  const inner = new THREE.Path();
-  trace(sashShape, w + 0.018, -h/2 - 0.009, h/2 + 0.009);
-  trace(inner, w - 0.078, -h/2 + 0.039, h/2 - 0.039);
-  sashShape.holes.push(inner);
-  const sash = new THREE.Mesh(new THREE.ExtrudeGeometry(sashShape, {depth:0.088, bevelEnabled:false, curveSegments:16}), m.windowTrim);
-  placeOnWall(sash, cx, cy, cz, facing, -0.040);
-  sash.receiveShadow = true;
-  parent.add(sash);
+  if (facing === "w") {
+    studioCasement(parent,m,cx,cy,cz,w,h,rise);
+  } else {
+    const sashShape = new THREE.Shape();
+    const inner = new THREE.Path();
+    trace(sashShape, w + 0.018, -h/2 - 0.009, h/2 + 0.009);
+    trace(inner, w - 0.078, -h/2 + 0.039, h/2 - 0.039);
+    sashShape.holes.push(inner);
+    const sash = new THREE.Mesh(new THREE.ExtrudeGeometry(sashShape, {depth:0.088, bevelEnabled:false, curveSegments:16}), m.windowTrim);
+    placeOnWall(sash, cx, cy, cz, facing, -0.040);
+    sash.receiveShadow = true;
+    parent.add(sash);
+  }
   const paneShape = new THREE.Shape();
   trace(paneShape, w - 0.070, -h/2 + 0.035, h/2 - 0.035);
   const pane = new THREE.Mesh(new THREE.ShapeGeometry(paneShape, 16), m.glass);

@@ -2,6 +2,7 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import {createMaterials} from "../client/src/house/materials.ts";
+import {buildCourtyard} from "../client/src/house/courtyard.ts";
 import {buildShell} from "../client/src/house/shell.ts";
 import {WINDOWS} from "../client/src/house/villaConfig.ts";
 const m=createMaterials(2);const shell=buildShell(m);
@@ -26,8 +27,34 @@ for(const [id,name,dir] of [
   assert(hits(offset,Y).some(h=>h.object.material===m.wall),id+" surrounding masonry");
  }
  const nearTopEdge=hits(side,w.sillY+w.height-.07);
- if(dir==="south")assert(nearTopEdge.some(h=>h.object.material===m.wall),"dining has a real shallow arch");
- else assert(nearTopEdge.some(h=>h.object.material===m.glass)&&!nearTopEdge.some(h=>h.object.material===m.wall),"studio has a real flat head");
+ assert(nearTopEdge.some(h=>h.object.material===m.wall),id+" has a true shallow arch");
+ if(dir==="west"){
+   const bars=g.getObjectsByProperty("name","west_studio_mullion");
+   assert.equal(bars.length,2);
+   for(const side of [-1,1]){
+     assert(hits(side*w.width/6,y).some(h=>bars.includes(h.object)));
+     assert(hits(side*w.width/6,w.sillY+w.height-.11).some(h=>bars.includes(h.object)));
+   }
+   for(const [name,n] of [["arch",1],["shutter",2],["roundel",1],["rose",9],["planter",1]]){
+     const parts=g.getObjectsByProperty("name","west_studio_"+name);
+     assert.equal(parts.length,n);
+     assert(parts.every(o=>o.parent.userData.hideWhenCut));
+     if(name==="rose")assert(parts.every(o=>new THREE.Box3().setFromObject(o,true).max.y<w.sillY));
+   }
+ }
  assert(hits(0,w.sillY+w.height-.08).some(h=>h.object.material===m.glass),"opening retained at center top");
+}
+const {courtyard}=buildCourtyard(m,true);
+courtyard.updateMatrixWorld(true);
+const canopy=courtyard.getObjectByName("west_tiled_canopy");
+assert(canopy && canopy.material===m.roof);
+const roofY=(x,z)=>new THREE.Raycaster(v(x,3.30,z),v(0,-1,0),0,1).intersectObject(canopy)[0]?.point.y;
+for(const z of [-2.85,-1.25,-.50,.35]){
+  const high=roofY(-3.675,z),low=roofY(-5.15,z);
+  assert(high>3 && high<3.15 && low>2.56 && low<2.72 && high-low>.38,"continuous west-draining tiled slope reaches masonry");
+}
+for(const z of [-2.85,-1.25,.35]){
+  const atPost=new THREE.Raycaster(v(-4.95,3.2,z),v(0,-1,0),0,.96).intersectObject(courtyard,true);
+  assert(atPost[0]?.object===canopy && atPost.filter(hit=>hit.object.material===m.trim).length>=2,"post and carrying beam under slope");
 }
 console.log("Picture windows OK: low sightlines, clear pane, masonry piers and head profiles");

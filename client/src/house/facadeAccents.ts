@@ -1,5 +1,5 @@
 import * as T from "three";
-import { box, type Materials } from "./materials";
+import { type Materials } from "./materials";
 
 /** One folded profile follows the front and right slab. Its corner is truly
  * mitred, rather than two overlapping boxes with coplanar caps. */
@@ -75,52 +75,6 @@ function finish(b:Batches,group:T.Group,footprint?:readonly [number,number]){
     const part=new T.Mesh(geometry,mat);
     part.castShadow=false;part.receiveShadow=true;group.add(part);
   }
-}
-
-/** Only the two little east arches receive a planter. Shallow flowers never
- * rise to the glass, even when seen close-up from outside. */
-export function eastFacadeFlowerBox(m: Materials,id:string, centerZ:number, sillLocal:number){
-  const out=new T.Group();
-  out.name="facade_box_"+id;
-  out.position.set(3.6,sillLocal,centerZ);
-  const f=(dx:number,dy:number,dz:number,x:number,y:number,mat:T.Material)=>box(dx,dy,dz,mat,x,y,0,false);
-  // Wall skin is x=.075 in the local frame; the corbels extend into it by .003.
-  for (const z of [-.287,.287]) {
-    const bracket=box(.108,.102,.063,m.stoneCap,.126,-.266,z,false);
-    out.add(bracket);
-  }
-  out.add(f(.186,.106,.822,.222,-.169,m.windowTrim));
-  out.add(f(.217,.032,.868,.222,-.108,m.windowTrim));
-  out.add(f(.170,.016,.805,.222,-.092,m.walnut));
-  const b:Batches=new Map();
-  const leaf=m.leaf, tipGreen=m.mintLeaf;
-  for(let i=0;i<8;i++){
-    const z=(i-3.5)*.093;
-    const root:Pt=[.284,-.09,z];
-    petal(b,i%2?leaf:tipGreen,root,.75+i*2.2,.067,.049,.019);
-    petal(b,i%2?tipGreen:leaf,root,-.6+i*1.8,.061,.040,.017);
-    const flower:Pt=[.314,-.060+(i%3)*.005,z+.006*Math.cos(i)];
-    petal(b,leaf,root,(i%2?.4:-.4),.034,.029,.009);
-    bloom(b,i%3===0?m.awningPink:i%3===1?m.fence:m.shutterPink,flower,.028,i*.9,4);
-    if(i%2===0){
-      // A few trailing geraniums sit beyond, not above, the projecting sill.
-      petal(b,tipGreen,root,.26,.071,-.057,.012);
-      const cx=.345, cy=-.139-(i%3)*.016, cz=z+.017;
-      const tint=i%3===0?m.awningPink:i%3===1?m.fence:m.shutterPink;
-      const rad=.031;
-      for(let j=0;j<5;j++){
-        const a=j*(Math.PI*2/5)+i*.20, uy=Math.cos(a), uz=Math.sin(a);
-        const origin:Pt=[cx,cy,cz];
-        const l:Pt=[cx,cy+uy*rad*.55-uz*rad*.39,cz+uz*rad*.55+uy*rad*.39];
-        const r:Pt=[cx,cy+uy*rad*.55+uz*rad*.39,cz+uz*rad*.55-uy*rad*.39];
-        const end:Pt=[cx-.002,cy+uy*rad,cz+uz*rad];
-        const tip:Pt=[cx+.011,cy+uy*rad*.52,cz+uz*rad*.52];
-        tri(b,tint,origin,r,tip);tri(b,tint,r,end,tip);
-        tri(b,tint,end,l,tip);tri(b,tint,l,origin,tip);
-      }
-    }
-  }
-  finish(b,out);return out;
 }
 
 const BEDS=[
