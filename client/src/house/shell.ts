@@ -870,9 +870,9 @@ export function buildShell(m: Materials): GroupMap {
     // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东南外转角竖向凹槽
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
-    // v17：门廊拱顶正上方实心墙面居中新增「奶油白花边圆形甜品招牌」（x=0.55，绝对 y=4.42）
+    // v17：门廊拱顶正上方实心墙面居中新增「奶油白花边圆形甜品招牌」（x=0.55，绝对 y=4.14）
     const dgS2 = makeCutDecor(g);
-    addDessertSignboard(dgS2, m, 0.55, rel(4.42, f2), 2.9, 0.75);
+    addDessertSignboard(dgS2, m, 0.55, rel(4.14, f2), 2.9, 0.75);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
     placeOnWall(doorGlass, 2.35, balconyDoorH / 2, 2.9, "s", -0.03);

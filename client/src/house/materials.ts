@@ -798,124 +798,108 @@ export function addTieBackCurtains(
   parent.add(local);
 }
 
-/**
- * v17 正面 2F 奶油白花边圆形甜品招牌（scale 整体缩放 x/y，默认 1；拱窗体系用 0.75 缩小约 25%）：
- * 居中装饰于门廊拱顶正上方实心外墙（x=0.55，y=4.42），多层立体结构：
- * 16 瓣鲜奶油白花边外圈＋草莓粉圆底盘＋浅金细圆环＋立体小纸杯蛋糕浮雕＋上下粉白玫瑰薄荷叶花簇；
- * 整体背离墙外皮 0.030、各层面步进 ≥0.025，全件零共面、关投影。
- */
+/** A glazed doughnut border around a small, original bakery cameo.
+ * Shallow relief, no extra textures, lights or shadow casters. */
 export function addDessertSignboard(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, scale = 1,
 ) {
-  const local = new THREE.Group();
-  local.name = "dessert_signboard";
-  local.position.set(cx, cy, cz);
-  local.scale.set(scale, scale, 1); // 整体缩小：x/y 按 scale 缩放，z 层叠不动，零共面
+  const local=new THREE.Group();
+  local.name="dessert_signboard";
+  local.position.set(cx,cy,cz);
+  local.scale.set(scale,scale,1);
 
-  // 1. 两枚浅金隐形连接柱（wall outer 0.075 → signboard back 0.105）
-  for (const dx of [-0.2, 0.2]) {
-    const peg = cyl(0.026, 0.026, 0.032, mat.gold, dx, 0, 0.091, 8);
-    peg.rotation.x = Math.PI / 2;
-    peg.castShadow = false;
-    local.add(peg);
+  const layer=(name:string,geo:THREE.BufferGeometry,material:THREE.Material,z=0)=>{
+    const mesh=new THREE.Mesh(geo,material);
+    mesh.name=name;mesh.position.z=z;
+    mesh.castShadow=false;mesh.receiveShadow=true;
+    local.add(mesh);return mesh;
+  };
+  // Brackets engage the wall at +.075 and extend into the backplate.
+  for(const side of [-1,1]){
+    const peg=box(.078,.059,.032,mat.trim,side*.20,0,.089,false);
+    peg.name="dessert_sign_mount";local.add(peg);
   }
 
-  // 2. 16 瓣鲜奶油白花边外圈（R≈0.44~0.51，z 0.105~0.143，离墙外皮 0.030）
-  const scallops = 16;
-  const rBase = 0.445;
-  const lace = new THREE.Shape();
-  for (let i = 0; i < scallops; i++) {
-    const a0 = (i / scallops) * Math.PI * 2;
-    const aMid = ((i + 0.5) / scallops) * Math.PI * 2;
-    const a1 = ((i + 1) / scallops) * Math.PI * 2;
-    const x0 = Math.cos(a0) * rBase, y0 = Math.sin(a0) * rBase;
-    const xc = Math.cos(aMid) * (rBase + 0.095), yc = Math.sin(aMid) * (rBase + 0.095);
-    const x1 = Math.cos(a1) * rBase, y1 = Math.sin(a1) * rBase;
-    if (i === 0) lace.moveTo(x0, y0);
-    lace.quadraticCurveTo(xc, yc, x1, y1);
+  const edge=new THREE.Shape();
+  const n=72;
+  for(let i=0;i<n;i++){
+    const a=i*Math.PI*2/n,r=.471+.013*Math.cos(a*18);
+    const x=Math.cos(a)*r,y=Math.sin(a)*r;
+    if(i===0)edge.moveTo(x,y);else edge.lineTo(x,y);
   }
-  lace.closePath();
-  const laceMesh = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(lace, { depth: 0.038, bevelEnabled: false, curveSegments: 6 }),
-    mat.windowTrim,
-  );
-  laceMesh.position.z = 0.105;
-  laceMesh.castShadow = false;
-  laceMesh.receiveShadow = true;
-  local.add(laceMesh);
+  edge.closePath();
+  layer("dessert_porcelain_rim",new THREE.ExtrudeGeometry(edge,{
+    depth:.028,bevelEnabled:true,bevelThickness:.006,bevelSize:.008,bevelSegments:1,curveSegments:1,
+  }),mat.windowTrim,.102);
 
-  // 3. 草莓粉圆形底盘（R=0.385，z 0.143~0.175，前面 0.175 离白花边前面 0.143 达 0.032 零共面）
-  const plaque = cyl(0.385, 0.385, 0.032, mat.awningPink, 0, 0, 0.159, 28);
-  plaque.rotation.x = Math.PI / 2;
-  plaque.castShadow = false;
-  local.add(plaque);
-
-  // 4. 浅金细装饰圆环（z=0.176）
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.016, 8, 32), mat.gold);
-  ring.position.z = 0.176;
-  ring.castShadow = false;
-  local.add(ring);
-
-  // 5. 中心立体甜品浮雕：精致纸杯蛋糕（饼干金底杯 z 0.177~0.203 离底盘前后均 ≥0.028＋鲜奶油白旋纹糖霜＋顶部草莓小樱桃）
-  const cup = new THREE.Shape();
-  cup.moveTo(-0.11, -0.17);
-  cup.lineTo(0.11, -0.17);
-  cup.lineTo(0.145, -0.02);
-  cup.lineTo(-0.145, -0.02);
-  cup.closePath();
-  const cupMesh = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(cup, { depth: 0.026, bevelEnabled: false }),
-    mat.brassMatte,
-  );
-  cupMesh.position.z = 0.177;
-  cupMesh.castShadow = false;
-  local.add(cupMesh);
-
-  // 三层蓬松奶油糖霜（球形叠层，无共面风险）
-  const swirlData: [number, number, number, number][] = [
-    [0, 0.02, 0.15, 0.58],
-    [0, 0.09, 0.115, 0.58],
-    [0, 0.15, 0.072, 0.65],
-  ];
-  for (const [x, y, rx, sy] of swirlData) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(rx, 10, 7), mat.windowTrim);
-    puff.scale.set(1, sy, 0.36);
-    puff.position.set(x, y, 0.222);
-    puff.castShadow = false;
-    local.add(puff);
-  }
-  const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), mat.awningPink);
-  cherry.position.set(0, 0.215, 0.232);
-  cherry.castShadow = false;
-  local.add(cherry);
-
-  // 6. 上下粉白玫瑰与薄荷叶花环点缀
-  for (const sy of [-1, 1] as const) {
-    const by = sy * 0.43;
-    for (const [dx, dy, r, isWhite] of [
-      [-0.1, -sy * 0.02, 0.044, true],
-      [0, 0.01 * sy, 0.052, false],
-      [0.1, -sy * 0.02, 0.044, true],
-    ] as const) {
-      const rose = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 7, 5),
-        isWhite ? mat.windowTrim : mat.shutterPink,
-      );
-      rose.scale.set(1, 1, 0.72);
-      rose.position.set(dx, by + dy, 0.184);
-      rose.castShadow = false;
-      local.add(rose);
-    }
-    for (const dx of [-0.16, -0.055, 0.055, 0.16]) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 4), mat.mintLeaf);
-      leaf.scale.set(1.3, 0.7, 0.55);
-      leaf.position.set(dx, by - sy * 0.025, 0.168);
-      leaf.castShadow = false;
-      local.add(leaf);
+  const ringR=.337, ringTube=.096, ringDepth=.050, centerZ=.151;
+  const dough=layer("dessert_biscuit_body",new THREE.TorusGeometry(ringR,ringTube,9,44),mat.wood,centerZ);
+  dough.scale.z=ringDepth/ringTube;
+  // Vary both icing edges gently, with thicker icing toward the lower edge.
+  const v:number[]=[],uv:number[]=[],ix:number[]=[];
+  const around=44, across=7;
+  for(let i=0;i<=around;i++){
+    const a=i*Math.PI*2/around;
+    const low=(1-Math.sin(a))*.5;
+    const lo=.20-.19*low+.060*Math.sin(a*6+.30)+.031*Math.cos(a*9);
+    const hi=Math.PI-.21+.073*Math.sin(a*5+.68);
+    for(let j=0;j<=across;j++){
+      const b=lo+(hi-lo)*(j/across);
+      const r=ringR+(ringTube+.004)*Math.cos(b);
+      v.push(Math.cos(a)*r,Math.sin(a)*r,centerZ+(ringDepth+.005)*Math.sin(b)+.004);
+      uv.push(i/around,j/across);
+      if(i<around&&j<across){
+        const k=i*(across+1)+j,l=k+across+1;
+        ix.push(k,l,l+1,k,l+1,k+1);
+      }
     }
   }
+  const icing=new THREE.BufferGeometry();
+  icing.setAttribute("position",new THREE.Float32BufferAttribute(v,3));
+  icing.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  icing.setIndex(ix);icing.computeVertexNormals();
+  layer("dessert_strawberry_glaze",icing,mat.awningPink);
 
+  const sprinkles=[
+    [18,.77,.035,.10],[55,1.82,.021,.67],[96,1.13,.039,-.28],
+    [129,1.85,.030,.37],[161,.87,.028,-.88],
+    [214,1.14,.041,.43],[252,1.81,.026,-.47],
+    [296,.87,.032,.45],[329,1.53,.023,-.51],
+  ] as const;
+  for(const [i,[deg,b,length,roll]] of sprinkles.entries()){
+    const a=deg*Math.PI/180,r=ringR+(ringTube+.004)*Math.cos(b);
+    const z=centerZ+(ringDepth+.005)*Math.sin(b)+.009;
+    const stick=layer("dessert_sugar_press",new THREE.BoxGeometry(length,.010,.006),
+      i%3===0?mat.brassMatte:i%3===1?mat.windowTrim:mat.shutterPink,z);
+    stick.position.set(Math.cos(a)*r,Math.sin(a)*r,z);
+    stick.rotation.set(.10*Math.sin(a),.34*Math.cos(a),a+Math.PI/2+roll);
+  }
+
+  // Keep the cupcake motif, now stamped into the quiet centre rather than
+  // competing with the ring. The pastry's hole is surrounded by relief.
+  const cup=new THREE.Shape();
+  cup.moveTo(-.063,-.125);cup.lineTo(.063,-.125);
+  cup.lineTo(.094,-.023);cup.lineTo(-.094,-.023);cup.closePath();
+  layer("dessert_cameo_cup",new THREE.ExtrudeGeometry(cup,{ depth:.027,bevelEnabled:false }),mat.wood,.132);
+  for(const x of [-.044,0,.044]){
+    const line=layer("dessert_cameo_fold",new THREE.BoxGeometry(.008,.078,.006),mat.stoneCap,.158);
+    line.position.set(x,-.070,.158);line.rotation.z=-x*.80;
+  }
+  const swirl=new THREE.Shape();
+  swirl.moveTo(-.104,-.024);swirl.quadraticCurveTo(-.124,.019,-.071,.038);
+  swirl.quadraticCurveTo(-.087,.070,-.027,.077);
+  swirl.quadraticCurveTo(-.050,.110,.006,.130);
+  swirl.quadraticCurveTo(.053,.124,.053,.090);
+  swirl.quadraticCurveTo(.099,.081,.082,.039);
+  swirl.quadraticCurveTo(.130,.016,.102,-.024);
+  swirl.quadraticCurveTo(.006,-.043,-.104,-.024);
+  swirl.closePath();
+  layer("dessert_cameo_icing",new THREE.ExtrudeGeometry(swirl,{
+    depth:.024,bevelEnabled:true,bevelSegments:1,bevelThickness:.005,bevelSize:.005,curveSegments:3,
+  }),mat.windowTrim,.149);
+  const cherry=layer("dessert_cameo_cherry",new THREE.SphereGeometry(.025,7,5),mat.shutterPink,.171);
+  cherry.scale.z=.47;cherry.position.set(.002,.142,.171);
   parent.add(local);
 }
 
