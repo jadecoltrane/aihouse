@@ -1,3 +1,4 @@
+import { eastFacadeFlowerBox, frontRightBelt } from "./facadeAccents";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import * as THREE from "three";
 import {
@@ -449,11 +450,9 @@ export function buildShell(m: Materials): GroupMap {
     // 露台片另挤一片（m.terraceFloor）：与室内片同厚同高、共边不重叠，面层换浅奶油大方砖
     g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
     g.add(arcCutSlabMesh(terraceSlabShape(), m.terraceFloor));
-    // v19 P1-2：2F 水平腰线改鲜奶油白（m.windowTrim）、外角齐平交接（无东南/东北缺口）；
-    // 高 0.065（世界 y 2.9675~3.0325，高于 1F 雨棚顶轨 2.961）；北段严格止于 x=0.00，不伸入茶室玻璃顶下
-    g.add(box(4.87, 0.065, 0.06, m.windowTrim, 1.235, 0.12, 3.0, false));
+    // A single mitred cream moulding on the approved front and east faces.
+    g.add(frontRightBelt(m));
     g.add(box(3.67, 0.065, 0.06, m.windowTrim, -1.835, 0.12, -3.0, false));
-    g.add(box(0.06, 0.065, 6.06, m.windowTrim, 3.7, 0.12, 0, false));
     g.add(box(0.06, 0.065, 3.53, m.windowTrim, -3.7, 0.12, -1.265, false));
     // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.03 奶油石门槛压条（y 3.00~3.03），
     // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
@@ -965,6 +964,7 @@ export function buildShell(m: Materials): GroupMap {
     ewWall(g, 3.6, -2.825, 2.825, H, m.wall, winHolesEW("e2", f2), m.wallInner, -1);
     dressWallWindows(g, m, "e2", f2, "e", 0, 3.6);
     const dgE2 = makeCutDecor(g);
+    for(const w of WINDOWS.filter(w=>w.wall==="e2")) dgE2.add(eastFacadeFlowerBox(m,w.id,w.center,rel(w.sillY,f2)));
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE2, m, 3.525, rel(4.6, f2), -2.4, "w");
 

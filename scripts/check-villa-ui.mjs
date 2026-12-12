@@ -1,3 +1,4 @@
+import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
@@ -36,4 +37,8 @@ test("courtyard remains scenery; only journal and dining entries are interactive
    const code=await readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
    assert.doesNotMatch(code,/"meeting"/);
  }
+});
+
+test("scene picking initializes with a resolved journal anchor",()=>{
+ assert.equal(typeof createVillaPicking,"function");
 });

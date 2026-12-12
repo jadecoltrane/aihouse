@@ -1,3 +1,4 @@
+import { facadeFoundationFlowers } from "./facadeAccents";
 import { porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
 import { easedSlab } from "./diningDesign";
@@ -300,10 +301,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       g.add(bulbs);
     }
 
-    // 删正面 1F 左窗后墙边点缀：一盆小绿植（奶油白陶盆＋薄荷绿叶丛，落南侧绿地 y=0，避开 z≥3.6 入户汀步）
-    g.add(cyl(0.09, 0.07, 0.14, m.windowTrim, -0.7, 0.07, 3.25, 10));
-    g.add(cyl(0.075, 0.075, 0.02, m.walnut, -0.7, 0.145, 3.25, 10));
-    g.add(plant("fern",-.7,.152,3.25,.28,.21,33,{leaf:m.leaf,tip:m.mintLeaf}));
+    // Front and east planting stops clear of the porch and window sightlines.
+    g.add(facadeFoundationFlowers(m));
 
     // 西棚格栅平棚：x -5.12~-3.675 × z -2.90~+0.40，顶 y=2.85；22 根横向白木条
     const slatGeo = new THREE.BoxGeometry(1.405, 0.05, 0.12);
