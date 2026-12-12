@@ -1,0 +1,36 @@
+import "./canvas-stub.mjs";
+import assert from "node:assert/strict";
+import * as T from "three";
+import {buildStudioStudy,STUDIO_STUDY} from "../client/src/house/studioDesign.ts";
+import {buildFurniture} from "../client/src/house/furniture.ts";
+import {createMaterials} from "../client/src/house/materials.ts";
+import {FURNITURE_CATALOG} from "../client/src/house/furnitureConfig.ts";
+import {buildVilla} from "../client/src/house/index.ts";
+const {group}=buildStudioStudy();group.updateMatrixWorld(true);
+const bounds=o=>new T.Box3().setFromObject(o,true);
+const t=bounds(group.getObjectByName("studio_writing_surface"));
+const eq=(a,b)=>Math.abs(a-b)<1e-5;
+assert(eq(t.max.y,.52)&&eq(t.min.x,-2.55)&&eq(t.max.x,-.75)&&eq(t.min.z,-1.55)&&eq(t.max.z,-.65));
+const prior=[...FURNITURE_CATALOG].filter(o=>o.floor===2&&o.id!=="studio_work_table"&&o.blocking).map(o=>o.id==="studio_pouf" ? {...o.footprint,z0:STUDIO_STUDY.poufZ-.18,z1:STUDIO_STUDY.poufZ+.18} : o.footprint);
+prior.push({x0:t.min.x,x1:t.max.x,z0:t.min.z,z1:t.max.z});
+const floors=buildFurniture(createMaterials(2),{salonDining:true,studioDesign:true}).groups;
+floors.furn_2f.updateMatrixWorld(true);
+for(const c of STUDIO_STUDY.stations){
+ const chair=group.getObjectByName("studio_chair_"+c.id);
+ const b=bounds(chair);
+ assert(eq(b.min.y,0)&&eq(bounds(chair.getObjectByName("studio_seat")).max.y,.28));
+ const p=c.face===180?-.12:.12;
+ const sweep={x0:b.min.x,x1:b.max.x,z0:b.min.z+Math.min(0,p),z1:b.max.z+Math.max(0,p)};
+ for(const o of prior)assert(sweep.x1<=o.x0||sweep.x0>=o.x1||sweep.z0>=o.z1||sweep.z1<=o.z0,JSON.stringify({chair:c.id,o,sweep}));
+ const laptop=bounds(floors.furn_2f.getObjectByName("studio_laptop_"+c.id));
+ const mat=bounds(floors.furn_2f.getObjectByName("studio_mat_"+c.id));
+ assert(eq(laptop.min.y,mat.max.y)&&laptop.min.z>=mat.min.z&&laptop.max.z<=mat.max.z,"laptop supported on the mat");
+ const dist=Math.abs(c.z-c.laptopZ);
+ assert(eq(dist,.40),"desk center-to-laptop is closer than legacy 0.52H");
+ assert(laptop.max.y<3.75,"laptop does not intrude on the observed upper sightline");
+}
+globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
+const villa=buildVilla({furniturePreview:{salonDining:true,studioDesign:true}});
+const stats=villa.stats();villa.dispose();
+assert(stats.drawCalls<=150&&stats.triangles<=300000);
+console.log(`Studio OK: four 0.28H chairs, 0.52H desk, 0.12H pull sweeps, laptops supported and centers 0.12H nearer; ${stats.drawCalls} estimated draw calls.`);

@@ -1530,12 +1530,39 @@ def build_salon_dining_preview():
     ]
     return p
 
+def build_studio_furniture_preview():
+    p = Plan("工作室家具预览 · 四人长桌", "仅家具试样，沿用已获认可的西向直顶大窗、房间墙线和书柜位置。", -3.66, .10, -2.94, .56, scale=157, margin=59)
+    p.grid()
+    p.wall(-3.6,-2.90,-3.6,.40,"ext")
+    p.wall(-3.6,-2.90,.10,-2.90,"ext")
+    p.wall(-3.6,.40,-1.20,.40,"ext")
+    p.window(-3.6,-1.25,1.74,"W","", "西向观景窗")
+    p.furn(-1.60,-2.63,2.25,.28,"原矮书柜",fill="#e0c7af")
+    p.furn(-1.65,-1.10,1.80,.90,"",fill="#e5c4a7")
+    p.note(-1.65,-1.10,"工作长桌 0.52H",fs=10,col=C["text"])
+    for x,z,label,color,north in [
+            (-2.10,-1.79,"小叽","#d599b0",True),
+            (-1.20,-1.79,"Gemini","#aabfd0",True),
+            (-2.10,-.41,"GPT","#ebddc0",False),
+            (-1.20,-.41,"Grok","#a37478",False)]:
+        p.furn(x,z+(-.06 if north else .06),.332,.432,"",fill="#eeebe3")
+        p.furn(x,z,.332,.296,label,fill=color)
+        p.furn(x,-1.39 if north else -.81,.355,.250,"",fill=color)
+    p.furn(-2.42,.14,.36,.36,"脚凳",fill="#e6decd")
+    p.notes=[
+        "桌面 0.56→0.52H，座面 0.34→0.28H；抽屉只做短边，长边留腿位。",
+        "笔记本中心距座位在南北方向的距离从 0.52H 缩短到 0.40H；通过设备落在桌垫上的测试，不等于小人已能触到键盘。",
+        "脚凳朝南移 0.10H，四把椅子检查了后拉 0.12H 的平面占位。颜色为成员风格参照，不代表已绑定永久工位。",
+    ]
+    return p
+
 def main():
     os.makedirs(os.path.dirname(os.path.abspath(HTML_OUT)), exist_ok=True)
     p1, p2, p3, pr, py = build_1f(), build_2f(), build_3f(), build_roof(), build_yard()
     mass = build_massing()
     dining_preview = build_dining_chair_preview()
     salon_preview = build_salon_dining_preview()
+    studio_preview = build_studio_furniture_preview()
     checks = validate(p1.svg(), p2.svg(), py.svg())
     # The historical checks above run against v19. Only the two window symbols
     # use the wider spans below; the rest of the plans remain the v19 baseline.
@@ -1612,6 +1639,7 @@ footer{{text-align:center;color:#9a8a7e;font-size:12px;padding:18px}}
 {section("低餐桌与四种法式椅（现家具预览）", salon_preview.subtitle, salon_preview.svg(), salon_preview.notes)}
 {section("餐厅低椅旧样板（对照）", dining_preview.subtitle, dining_preview.svg(), dining_preview.notes)}
 {section("二楼平面图 2F", p2.subtitle, p2.svg(), p2.notes)}
+{section("工作室家具与电脑位置（样板）", studio_preview.subtitle, studio_preview.svg(), studio_preview.notes)}
 {section("三楼阁楼平面图 3F", p3.subtitle, p3.svg(), p3.notes)}
 {section("屋顶平面图（俯视）", pr.subtitle, pr.svg(), pr.notes)}
 {section("庭院平面图", py.subtitle, py.svg(), py.notes)}

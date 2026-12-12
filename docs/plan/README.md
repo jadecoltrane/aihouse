@@ -4,7 +4,7 @@
 
 ## 文件
 
-- `fen-se-bie-shu-stage1-ping-mian-tu.html` — 平面图成品，单文件 HTML（内嵌 SVG），含 1F / 2F / 3F 平面、屋顶、庭院和白盒体量图，附 39 项校验结果。锁定底图原始 MD5：`63404adca42f8230e7e0a9d3503af12a`；本轮同步版 MD5：`cec66977b39c32ab4e378ac7b2f32e62`
+- `fen-se-bie-shu-stage1-ping-mian-tu.html` — 平面图成品，单文件 HTML（内嵌 SVG），含 1F / 2F / 3F 平面、屋顶、庭院和白盒体量图，附 39 项校验结果。锁定底图原始 MD5：`63404adca42f8230e7e0a9d3503af12a`；本轮同步版 MD5：`1ad6b31c1aa755b599532c8eb75620bd`
 - `gen_stage1.py` — 生成器，平面图的全部坐标、门窗表和校验逻辑都在里面，文件头注释记录了 v13→v19 每一版改了什么。
 
 ## 怎么看
@@ -31,3 +31,5 @@ python3 gen_stage1.py
 双观景窗预览：1F 南餐厅 1.64×1.84H 低弧顶，2F 西工作室 1.74×1.41H 直顶；两处中心与顶点标高不变，窗台分别下调至 0.78H、3.46H。锁定底图校验仍基于 v19，新开洞另见 `scripts/check-picture-windows.mjs`。
 
 法式低餐桌家具预览：桌面 0.50H，四椅座面均 0.28H，配色和椅背分别设计。白模及大窗不变。桌椅占位测试见 `scripts/check-salon-dining.mjs`，不等于角色动画适配。
+
+工作室家具预览：0.52H 四人桌、四把 0.28H 椅、电脑各自向座位靠近；脚凳南移 0.10H。新西窗和建筑白模不动。家具几何检查见 `scripts/check-studio-study.mjs`。

@@ -439,7 +439,7 @@ export function buildVilla(opts?: {
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
   /** 开发离线预览；正式场景调用不传。 */
-  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean };
+  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
 }): Villa {

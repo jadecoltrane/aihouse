@@ -1,3 +1,4 @@
+import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
 import { FLOOR_Y, westLowRoofY } from "./villaConfig";
@@ -570,6 +571,7 @@ function addLaptop(
   lid.add(box(0.186, 0.106, 0.028, fm.screen, 0, 0.08, 0.028, false));
   g.add(lid);
   parent.add(g);
+  return g;
 }
 
 /** 室内奶油白陶盆绿植（可选淡粉小花）。 */
@@ -626,7 +628,7 @@ function addWallFrame(
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean }): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean }): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
@@ -968,32 +970,44 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     /* ---------- 2F 西侧 4 人工作室（IMG_0316.JPG 核心房间！） ---------- */
     // 1. 面对面 2+2 法式工作长桌（x -2.55~-0.75, z -1.55~-0.65, 高 0.56）
-    g.add(box(1.8, 0.055, 0.9, fm.oak, -1.65, 0.5325, -1.1, true));
-    g.add(box(1.7, 0.07, 0.82, fm.creamWood, -1.65, 0.47, -1.1, false)); // 法式桌围裙边
-    for (const dx of [-0.82, 0.82]) {
-      for (const dz of [-0.38, 0.38]) {
-        const leg = cyl(0.028, 0.02, 0.48, fm.creamWood, -1.65 + dx, 0.24, -1.1 + dz, 8);
-        leg.castShadow = false;
-        g.add(leg);
+    if (preview?.studioDesign) {
+      const studio=buildStudioStudy();
+      g.add(studio.group);
+      extraMaterials.push(...studio.materials);
+      for (const station of STUDIO_STUDY.stations) {
+        const device=addLaptop(studio.group,fm,station.x,STUDIO_STUDY.table.top+STUDIO_STUDY.matH,
+          station.laptopZ,station.face===180?Math.PI:0);
+        device.name="studio_laptop_"+station.id;
       }
-    }
-    // 4 把法式圆背雕花书椅（Work_Desk 4 座）
-    for (const slot of seatsOf("studio_work_table")) {
-      addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
-    }
+    } else {
+      g.add(box(1.8, 0.055, 0.9, fm.oak, -1.65, 0.5325, -1.1, true));
+      g.add(box(1.7, 0.07, 0.82, fm.creamWood, -1.65, 0.47, -1.1, false)); // 法式桌围裙边
+      for (const dx of [-0.82, 0.82]) {
+        for (const dz of [-0.38, 0.38]) {
+          const leg = cyl(0.028, 0.02, 0.48, fm.creamWood, -1.65 + dx, 0.24, -1.1 + dz, 8);
+          leg.castShadow = false;
+          g.add(leg);
+        }
+      }
+      // 4 把法式圆背雕花书椅（Work_Desk 4 座）
+      for (const slot of seatsOf("studio_work_table")) {
+        addMedallionChair(g, fm, slot.x, slot.z, seatRotation(slot));
+      }
 
-    // 桌面 4 台笔记本电脑＋2 盏暖黄铜台灯＋笔筒/笔记本（IMG_0316.JPG 办公氛围！）
-    addLaptop(g, fm, -2.1, 0.56, -1.32, Math.PI);
-    addLaptop(g, fm, -1.2, 0.56, -1.32, Math.PI);
-    addLaptop(g, fm, -2.1, 0.56, -0.88, 0);
-    addLaptop(g, fm, -1.2, 0.56, -0.88, 0);
-    addDeskLamp(g, m, -2.42, 0.56, -1.1);
-    addDeskLamp(g, m, -0.88, 0.56, -1.1);
-    // 中央笔筒与文具
-    const cup1 = cyl(0.032, 0.028, 0.09, fm.blush, -1.65, 0.605, -1.1, 8);
-    cup1.castShadow = false;
-    g.add(cup1);
-    g.add(box(0.14, 0.028, 0.18, fm.linen, -1.65, 0.574, -0.88, false));
+      // 桌面 4 台笔记本电脑＋2 盏暖黄铜台灯＋笔筒/笔记本（IMG_0316.JPG 办公氛围！）
+      addLaptop(g, fm, -2.1, 0.56, -1.32, Math.PI);
+      addLaptop(g, fm, -1.2, 0.56, -1.32, Math.PI);
+      addLaptop(g, fm, -2.1, 0.56, -0.88, 0);
+      addLaptop(g, fm, -1.2, 0.56, -0.88, 0);
+      addDeskLamp(g, m, -2.42, 0.56, -1.1);
+      addDeskLamp(g, m, -0.88, 0.56, -1.1);
+      // 中央笔筒与文具
+      const cup1 = cyl(0.032, 0.028, 0.09, fm.blush, -1.65, 0.605, -1.1, 8);
+      cup1.castShadow = false;
+      g.add(cup1);
+      g.add(box(0.14, 0.028, 0.18, fm.linen, -1.65, 0.574, -0.88, false));
+
+    }
 
     // 2. 北墙满墙蜂蜜木色书架（避开两扇北窗 w2f_n_tea / w2f_n_studio，窗下配矮书柜）
     const studioNorth = wallLinked(g, "wall_2f_n");
@@ -1004,7 +1018,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // 3. 西南角阅读休闲单椅＋针织圆脚凳＋编织圆地毯（还原 IMG_0316.JPG 右下角！）
     addRug(g, fm.rug, -2.85, -0.22, 1.01, 1.01, true);
     addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
-    addPouf(g, fm, -2.42, 0.04, fm.linen);
+    addPouf(g, fm, -2.42, preview?.studioDesign ? STUDIO_STUDY.poufZ : 0.04, fm.linen);
 
     // 4. 工作室南墙软木灵感板（IMG_0316.JPG 同款！）＋编织收纳篮
     const studioFrame = wallLinked(g, "wall_2f_s");
