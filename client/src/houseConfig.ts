@@ -95,21 +95,26 @@ export const PHASE_LOOK: Record<
     glowOpacity: number;
     interiorEmissive: number;
     interiorLightIntensity: number;
+    interiorLightRange: number;
+    interiorLightDecay: number;
+    exposure: number;
   }
 > = {
   day: {
-    bg: "#fff4e4",
-    hemiSky: 0xfff6e6, hemiGround: 0xf0dfc4, hemiIntensity: 1.08,
-    sunColor: 0xfff2dc, sunIntensity: 1.85, fillColor: 0xffe8cc, fillIntensity: 0.62,
-    glassEmissive: 0, lampEmissive: 0.55, glowOpacity: 0.12,
-    interiorEmissive: 0.06, interiorLightIntensity: 2.0,
+    bg: "#eee8e4",
+    hemiSky: 0xf4f5fb, hemiGround: 0xd5cdc4, hemiIntensity: 0.94,
+    sunColor: 0xfff7ee, sunIntensity: 1.62, fillColor: 0xe9eff8, fillIntensity: 0.33,
+    glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
+    interiorEmissive: 0.012, interiorLightIntensity: 0.12,
+    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
   },
   dusk: {
-    bg: "#f5cab9",
-    hemiSky: 0xffdcb8, hemiGround: 0xc29574, hemiIntensity: 0.8,
-    sunColor: 0xffb882, sunIntensity: 1.4, fillColor: 0xffd2a8, fillIntensity: 0.42,
-    glassEmissive: 0.02, lampEmissive: 1.4, glowOpacity: 0.45,
-    interiorEmissive: 0.16, interiorLightIntensity: 6.5,
+    bg: "#e8d1c8",
+    hemiSky: 0xf4e1d7, hemiGround: 0xb9a5a0, hemiIntensity: 0.68,
+    sunColor: 0xffd0a9, sunIntensity: 1.19, fillColor: 0xe0dce8, fillIntensity: 0.23,
+    glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
+    interiorEmissive: 0.075, interiorLightIntensity: 1.28,
+    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 0.99,
   },
   night: {
     bg: "#2a2742",
@@ -117,6 +122,7 @@ export const PHASE_LOOK: Record<
     sunColor: 0xd2cce9, sunIntensity: 0.27, fillColor: 0xe3cade, fillIntensity: 0.12,
     glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
     interiorEmissive: 0.035, interiorLightIntensity: 6.0,
+    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.08,
   },
 };
 

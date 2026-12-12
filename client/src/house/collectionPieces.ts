@@ -1,5 +1,6 @@
 import * as T from "three";
 import {easedSlab} from "./diningDesign";
+import {createLinenTexture} from "./interiorTextiles";
 
 export const MEMBER_FINISH = {
   chii:{label:"小叽",hue:0xd8a0ad,edge:0xae6e86,wood:0xe6cdb5},
@@ -9,7 +10,7 @@ export const MEMBER_FINISH = {
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
-export function createCollection(materials:T.Material[]){
+export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const mat=(color:number,roughness=.86)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;};
   const cream=mat(0xefdfc7),oak=mat(0xc09578),ash=mat(0xe2bca0),linen=mat(0xece1d5);
   const sage=mat(0xa5b49d),sageDark=mat(0x7c8f7a),brass=mat(0xc5a375,.57),plum=mat(0xa97782),rose=mat(0xe0b9bd);
@@ -17,7 +18,14 @@ export function createCollection(materials:T.Material[]){
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
   };
   const member={chii:memberTone("chii"),gemini:memberTone("gemini"),gpt:memberTone("gpt"),grok:memberTone("grok")};
-  return {cream,oak,ash,linen,sage,sageDark,brass,plum,rose,member};
+  const loungeWood=mat(0xc4a796), loungePink=mat(0xe6d0d4,.97), loungeTrim=mat(0xcdafb3,.94);
+  const atticWood=mat(0x9e7e84), atticTextile=mat(0xc6a9b3,.97);
+  const throwLinen=mat(0xffffff,.98);
+  if(textures){
+    const weave=createLinenTexture();textures.push(weave);
+    for(const m of [loungePink,atticTextile,throwLinen])m.map=weave;
+  }
+  return {cream,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m)};
 }
 type Palette=ReturnType<typeof createCollection>;
 const give=(name:string,x:number,z:number,rot=0)=>{
@@ -70,8 +78,15 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   g.add(easedSlab(.593,.975,.105,.057,.006,p.linen,0,.330,0));
   const quilt=easedSlab(.592,.711,.030,.055,.004,m.textile,0,.360,.087);
   quilt.name="collection_sleep_surface";g.add(quilt);
-  g.add(easedSlab(.585,.198,.023,.026,.003,m.edge,0,.383,.292));
-  for(const zz of [.221,.360])g.add(easedSlab(.54,.009,.003,.003,.0006,p.cream,0,.385,zz));
+  // Folded throw uses the existing end-of-bed volume, leaving sleep coordinates unchanged.
+  const throwMat=p.throwLinen.clone();
+  throwMat.color.copy(m.edge.color).lerp(p.linen.color,.25);
+  p.register(throwMat);
+  const fold=easedSlab(.585,.198,.023,.026,.003,throwMat,0,.383,.292);
+  fold.name="collection_bed_throw_"+kind;g.add(fold);
+  for(const zz of kind==="grok"?[.242,.348]:kind==="gemini"?[.229,.250,.351]:[.221,.360]){
+    g.add(easedSlab(.54,.009,.003,.003,.0006,kind==="gpt"?m.wood:p.cream,0,.385,zz));
+  }
   // Upholstered crest and contrasting piping are shaped separately, not painted blocks.
   g.add(flatPanel(fabricBack(.60,.162,high,kind),m.wood,-.514,.038));
   g.add(flatPanel(fabricBack(.543,.212,high-.038,kind),m.textile,-.475,.018));
@@ -98,7 +113,8 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
 
 export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:MemberFinish| "shared",wide=false){
   const g=give("collection_lounge_"+kind,x,z,rot);
-  const m=kind==="shared"?{wood:p.cream,textile:p.linen,edge:p.rose}:p.member[kind];
+  const m=kind==="shared"?{wood:p.loungeWood,textile:p.loungePink,edge:p.loungeTrim}:
+      kind==="grok"?{wood:p.atticWood,textile:p.atticTextile,edge:p.member.grok.edge}:p.member[kind];
   const w=wide?1.26:.59,d=wide?.56:.55;
   for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.071),iz*(d/2-.059),.126,m.wood);
   g.add(easedSlab(w,d,.11,.085,.007,m.wood,0,.215,0));

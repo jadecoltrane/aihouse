@@ -86,7 +86,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = PHASE_LOOK.day.exposure;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 房子是静态壳：阴影图只渲一次，旋转不重算。
@@ -102,9 +102,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       CAMERA_CONFIG.fov, 0.5, CAMERA_CONFIG.near, CAMERA_CONFIG.far,
     );
 
-    const hemi = new THREE.HemisphereLight(0xfff6e6, 0xf0dfc4, 1.08);
+    const day = PHASE_LOOK.day;
+    const hemi = new THREE.HemisphereLight(day.hemiSky, day.hemiGround, day.hemiIntensity);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff2dc, 1.85);
+    const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
     sun.position.set(9, 15, 11);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -118,7 +119,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     sun.shadow.normalBias = 0.025; // P0-4：阴影重配（2048＋收紧视锥＋组合偏移），压 2F 露台北缘墙脚 acne
     sun.target.position.set(0, 4.5, 0);
     scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight(0xffe8cc, 0.62);
+    const fill = new THREE.DirectionalLight(day.fillColor, day.fillIntensity);
     fill.position.set(-10, 7, -8);
     scene.add(fill);
 
@@ -132,7 +133,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       [2.2, 4.78, 0.2], // 2F 书房/卧室 A
       [1.875, 6.85, -0.1], // 3F 阁楼卧室 B
     ] as const).map(([x, y, z]) => {
-      const pt = new THREE.PointLight(0xffd28e, 1.8, 10.5, 1.15);
+      const pt = new THREE.PointLight(0xffdfb8, day.interiorLightIntensity, day.interiorLightRange, day.interiorLightDecay);
       pt.position.set(x, y, z);
       pt.castShadow = false;
       scene.add(pt);
@@ -152,6 +153,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
 
     const applyPhase = (phase: DayPhase) => {
       const look = PHASE_LOOK[phase];
+      renderer.toneMappingExposure = look.exposure;
       scene.background = new THREE.Color(look.bg);
       (scene.fog as THREE.FogExp2).color.set(look.bg);
       hemi.color.set(look.hemiSky);
@@ -162,10 +164,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
       for (const pt of interiorLights) {
+        pt.color.setHex(phase === "night" ? 0xffd28e : 0xffdfb8);
         pt.intensity = look.interiorLightIntensity;
-        // At night, keep the window pools warm without bathing neighboring floors/façades.
-        pt.distance = phase === "night" ? 3.2 : 10.5;
-        pt.decay = phase === "night" ? 1.65 : 1.15;
+        // Keep artificial fill local so it does not wash out neighboring floors.
+        pt.distance = look.interiorLightRange;
+        pt.decay = look.interiorLightDecay;
       }
       house.setPhase(phase);
     };

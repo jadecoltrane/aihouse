@@ -1,3 +1,4 @@
+import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import * as THREE from "three";
 import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
@@ -427,13 +428,14 @@ export function buildShell(m: Materials): GroupMap {
   const G: GroupMap = {};
   const H = 2.55; // 外墙通高至上层完成面（勘误 B4，废止 2.4）
   const f1 = FLOOR_Y.f1, f2 = FLOOR_Y.f2, f3 = FLOOR_Y.f3;
+  const finish = createFloorFinishes(m);
 
   /* ---------- 1F 楼板（slab_1f）：主楼＋茶室段 ---------- */
   {
     const g = makeGroup(G, "slab_1f", f1 - 0.12, 0.12);
     // 主楼板按西南花房弧 R=2.4 裁剪（圆心 (-1.2,0.5)），不再挑出弧外
-    g.add(arcCutSlabMesh(arcCutSlabShape(), m.floor));
-    g.add(box(3.6, 0.12, 2.25, m.floor, 1.8, 0.06, -4.025)); // 茶室楼板（v13 镜像东移）
+    g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape(), m.floor), finish.ground));
+    g.add(finishSlab(box(3.6, 0.12, 2.25, m.floor, 1.8, 0.06, -4.025), finish.ground)); // 茶室楼板（v13 镜像东移）
     // 楼板边带（奶油白）：南沿只到弧端 x=-1.20
     // P1-3：边带 z 2.90→2.93（z 2.90~2.96），完全位于主板 z≤2.90 外侧，消 y=0.45 共面
     g.add(box(4.8, 0.12, 0.06, m.trim, 1.2, 0.06, 2.93));
@@ -445,7 +447,7 @@ export function buildShell(m: Materials): GroupMap {
     // 主楼板按西南花房弧 R=2.4 裁剪＋电梯洞口 x 0.43~1.37 × z -2.62~-1.33（旧洞口实板回填）；
     // P1-3：室内片外缘内收 0.075 至墙内皮（±3.525/±2.825），电梯洞口四边各外扩 0.02（电梯井道零改动）；
     // 露台片另挤一片（m.terraceFloor）：与室内片同厚同高、共边不重叠，面层换浅奶油大方砖
-    g.add(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor));
+    g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
     g.add(arcCutSlabMesh(terraceSlabShape(), m.terraceFloor));
     // v19 P1-2：2F 水平腰线改鲜奶油白（m.windowTrim）、外角齐平交接（无东南/东北缺口）；
     // 高 0.065（世界 y 2.9675~3.0325，高于 1F 雨棚顶轨 2.961）；北段严格止于 x=0.00，不伸入茶室玻璃顶下
@@ -552,10 +554,10 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "slab_3f", f3 - 0.12, 0.12);
     // P1-3：四块板外缘内收至墙内皮（x ±3.525、z ±2.825，3F 西缘收至 0.225），
     // 电梯洞口四边各外扩 0.02（x 0.43~1.37、z -2.62~-1.33，电梯井道零改动）
-    g.add(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0)); // 西条 x 0.225~0.43
-    g.add(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0)); // 东块 x 1.37~3.525
-    g.add(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225)); // 北段 z -2.825~-2.62
-    g.add(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475)); // 南段 z -1.33~+2.825
+    g.add(finishSlab(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0), finish.upper)); // 西条 x 0.225~0.43
+    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), finish.upper)); // 东块 x 1.37~3.525
+    g.add(finishSlab(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225), finish.upper)); // 北段 z -2.825~-2.62
+    g.add(finishSlab(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475), finish.upper)); // 南段 z -1.33~+2.825
   }
 
   /* ---------- 1F 北墙：按 x=0.3 拆东/西两段（P1-R2）——

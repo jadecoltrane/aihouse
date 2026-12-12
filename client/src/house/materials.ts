@@ -400,21 +400,21 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.glassDark.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.012 : 0.016;
   // 夜晚不要让整片墙和装饰边发亮；暖色主要来自局部灯光。
   m.wall.emissive.setHex(VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "day" ? 0.12 : phase === "dusk" ? 0.065 : 0.015;
+  m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.015;
   m.wallInner.emissive.setHex(0xffe0b2);
-  m.wallInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "dusk" ? 0.08 : 0.035;
+  m.wallInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.025 : 0.035;
   m.trim.emissive.setHex(VILLA_COLORS.wallCream);
-  m.trim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.055 : 0.018;
+  m.trim.emissiveIntensity = phase === "day" ? 0.012 : phase === "dusk" ? 0.025 : 0.018;
   m.windowTrim.emissive.setHex(0xfffdf8);
-  m.windowTrim.emissiveIntensity = phase === "day" ? 0.1 : phase === "dusk" ? 0.055 : 0.02;
+  m.windowTrim.emissiveIntensity = phase === "day" ? 0.014 : phase === "dusk" ? 0.027 : 0.02;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.025;
   // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合 6 盏室内点光源形成参考图般的温馨金光
   m.floor.emissive.setHex(0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.085 : 0.045;
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.018 : 0.045;
   m.roofInner.emissive.setHex(0xffdda8);
-  m.roofInner.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.08 : 0.035;
+  m.roofInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.022 : 0.035;
   m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.24 : 0.30;
   m.glassElevator.emissive.setHex(0xffa860);
   m.glassElevator.emissiveIntensity = Math.min(k * 0.3, 0.05);
@@ -428,10 +428,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.elevatorTrim.emissive.setHex(0xfff0d8);
   m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.025 : 0.025;
   m.lampWarm.emissive.setHex(0xffc062);
-  m.lampWarm.emissiveIntensity = phase === "day" ? 0.65 : phase === "dusk" ? 1.05 : 1.45;
+  m.lampWarm.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.65 : 1.45;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(0xffb45e);
-  m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.55 : phase === "dusk" ? 0.6 : 0.7;
+  m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.45 : 0.7;
   m.sky.color.setHex(phase === "day" ? 0xdfeaf6 : phase === "dusk" ? 0xf6c9b8 : 0x38304a);
 }
 
