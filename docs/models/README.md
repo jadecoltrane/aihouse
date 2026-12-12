@@ -1,6 +1,6 @@
 # 四角色模型 · 当前交接（2026-12-12）
 
-本页为当前发布索引，原 v17 交接文档保留为[历史记录](history/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；当前版本以 [manifest.json](../../assets/models/manifest.json) 为准。
+本页为当前发布索引，原 v17 交接文档保留为[历史记录](https://github.com/jadecoltrane/aihouse/blob/afa288d4589e60943d31301646f0ddbc439de55e/docs/models/history/%E4%BA%A4%E6%8E%A5%E6%96%87%E6%A1%A3-%E5%8A%A8%E4%BD%9Cv17.md)。原始发布说明中的检查结论为历史记录；当前版本以 [manifest.json](../../assets/models/manifest.json) 为准。
 
 ## 文件与身份
 
@@ -22,7 +22,7 @@
 
 ## 模型与家具接口
 
-依据历史交接与现有 [furnitureConfig.ts](../../client/src/house/furnitureConfig.ts)：
+依据历史交接与现有 [furnitureConfig.ts](https://github.com/jadecoltrane/aihouse/blob/afa288d4589e60943d31301646f0ddbc439de55e/client/src/house/furnitureConfig.ts)：
 
 - 角色基准 H = 1.0 m，保持原比例；交接记录中的挂点为 socket_head、socket_hand_r、socket_back。
 - 楼层站位使用 FurnitureSlot 的 x/y/z 与 facingDeg；y 为所在楼面的世界高度。不要重复叠加动画已包含的高度偏移。
@@ -31,6 +31,8 @@
 - 现有头像图继续用于团队栏与 Widget；GLB 资源不代表运行时已加载。
 
 ## 验证边界和待办
+
+本压缩包仅包含四个 GLB、模型清单和当前交接文档。打包前从 GitHub 取回四个 GLB，核对实际 SHA-256、字节数和模型内动作数：共 58 个动作。未在此打包环节重新进行 Blender 渲染或实景测试。
 
 原发布说明记录了 GLB v2 文件头、accessor 范围、动画名称与数据对比，但未进行实际渲染、完整 glTF Validator 或场景兼容性测试。本次仅整理仓库路径与文档，不重新进行模型几何验证。原历史交接中的验证结果与已知限制原样保留。
 
