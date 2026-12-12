@@ -575,6 +575,7 @@ export function buildVilla(opts?: {
   const coastalWaterMaterial = coastalWater instanceof THREE.Mesh &&
     coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
   const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
+  const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
   const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase)=>void) | undefined;
   const setPhase = (phase: DayPhase) => {
     if(coastalNightAccents)coastalNightAccents.visible=phase!=="day";
@@ -582,6 +583,7 @@ export function buildVilla(opts?: {
     // Baked foam and pool glints share one daylight batch; dim it with the
     // sky rather than leaving a luminous blue ocean at night.
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
+    setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
     dessertGlow.value=phase==="night"?.155:phase==="dusk"?.065:0;
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;

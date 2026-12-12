@@ -5,7 +5,8 @@ import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addMalibuPeninsula } from "./malibuPeninsula";
-import { addFarShoreLights, installFarLightsFog, installRidgeHaze } from "./malibuRidgeHaze";
+import { addShoreLightReflections, installNightWater } from "./malibuNightWater";
+import { addFarShoreLights, installFarLightsFog, installRidgeHaze, MALIBU_FAR_LIGHTS } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addMalibuFlankHomes } from "./malibuSceneryFlankHomes";
@@ -373,6 +374,8 @@ export function buildMalibuNeighborhood():T.Group {
     [-10.21,-10.89,2.51,.4],[-9.5,10.92,2.42,6.01],
     [7.8,19.62,2.70,5.2],[20.32,7.92,3.20,.9],[19.01,9.59,2.71,.6],
     [21.12,-2.14,3.04,3.1],[20.56,-4.6,2.42,2.8],
+    // Frame the open beach pavilions, without a trunk behind the main aisle.
+    [-7.95,-12.41,3.32,3.19],[-4.54,-14.14,3.08,3.42],[6.37,-13.47,3.68,.21],
   ] as const;
   // Midline crowns formerly covered the low cutaway view from north and
   // southwest. The same palms now frame the scene from the flanks.
@@ -444,7 +447,7 @@ export function buildMalibuNeighborhood():T.Group {
 
   // A few selected palms carry tiny spiral lights rather than full bright
   // trunks. Match trunk bend and taper exactly so lamps don't hover.
-  for(const index of [0,1,3,4,9,11]){
+  for(const index of [0,1,3,4,9,11,21,22,23]){
     const [a,b,h,turn]=PALMS[index]!;
     const count=index===9?19:15;
     for(let j=0;j<count;j++){
@@ -472,6 +475,8 @@ export function buildMalibuNeighborhood():T.Group {
   const mainlandEnd=earth.p.length;
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
+  addShoreLightReflections(night,malibuShore,waterY,
+    MALIBU_FAR_LIGHTS.filter(([x,z])=>(z<-10 || x>0)&&ridgeHeight(x,z)>=-.025));
   const lightsEnd=night.p.length;
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
@@ -485,6 +490,9 @@ export function buildMalibuNeighborhood():T.Group {
   const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3],[mainlandStart/3,mainlandEnd/3]);
   if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
-  g.add(land,water.mesh("malibu_sea_and_pool_batch",false),nightMesh);
+  const sea=water.mesh("malibu_sea_and_pool_batch",false);
+  if(!(sea.material instanceof T.MeshBasicMaterial))throw new Error("Malibu sea must be unlit");
+  g.userData.setSeaPhase=installNightWater(sea.material);
+  g.add(land,sea,nightMesh);
   return g;
 }

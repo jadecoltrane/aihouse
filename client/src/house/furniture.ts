@@ -1,4 +1,4 @@
-import { addRoomPendant } from "./roomPendants";
+import { addRoomPendant, addStudioLamp } from "./roomPendants";
 import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { buildSalonAccents } from "./salonAccents";
@@ -11,6 +11,7 @@ import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet, collectionOutdoorChair } from "./collectionPieces";
+import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
@@ -148,7 +149,6 @@ type FurnMats = {
   bread: THREE.MeshStandardMaterial;
   laptop: THREE.MeshStandardMaterial;
   screen: THREE.MeshStandardMaterial;
-  cork: THREE.MeshStandardMaterial;
   rug: THREE.MeshStandardMaterial;
   kitchenMat: THREE.MeshStandardMaterial;
   quilt: THREE.MeshStandardMaterial;
@@ -192,7 +192,6 @@ function createFurnMats(m: Materials) {
     bread: std({ color: C.breadCrust, roughness: 0.85 }),
     laptop: std({ color: C.laptopSilver, roughness: 0.32, metalness: 0.35 }),
     screen: std({ color: C.screenGlow, emissive: 0xffdfa8, emissiveIntensity: 0.65, roughness: 0.2 }),
-    cork: std({ color: C.corkWarm, roughness: 0.92 }),
     rug: std({ map: rugTex, color: 0xffffff, roughness: 0.94 }),
     kitchenMat: std({ map: kitTex, color: 0xffffff, roughness: 0.92 }),
     quilt: std({ map: quiltTex, color: 0xffffff, roughness: 0.9 }),
@@ -1037,7 +1036,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     g.add(...roomAccents.objects);
     extraMaterials.push(...roomAccents.materials);
     const diningCenter=FIRST_FLOOR_PLAN.dining;
-    addRoomPendant(slabPendants,m,"macaron-dining",diningCenter.x,ceilingY,diningCenter.z,.36);
+    addRoomPendant(slabPendants,m,"rose-bouquet",diningCenter.x,ceilingY,diningCenter.z,.36);
 
     /* ---------- 1F 西南玻璃花房（圆心 (-1.2, 0.5), R=2.38，东口 x=-1.2 畅通） ---------- */
     if(!suite)addRug(g, fm.rug, -2.18, 1.68, 1.15, 1.15, true); // expose the flagstones
@@ -1119,6 +1118,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       }
       g.add(studio.group);
       extraMaterials.push(...studio.materials);
+      const {x,top,z}=STUDIO_STUDY.table;
+      for (const dx of [-.748,.748]) addStudioLamp(studio.group,m,x+dx,top,z);
       for (const station of STUDIO_STUDY.stations) {
         const device=addLaptop(studio.group,fm,station.x,STUDIO_STUDY.table.top+STUDIO_STUDY.matH,
           station.laptopZ,station.face===180?Math.PI:0);
@@ -1145,8 +1146,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       addLaptop(g, fm, -1.2, 0.56, -1.32, Math.PI);
       addLaptop(g, fm, -2.1, 0.56, -0.88, 0);
       addLaptop(g, fm, -1.2, 0.56, -0.88, 0);
-      addDeskLamp(g, m, -2.42, 0.56, -1.1);
-      addDeskLamp(g, m, -0.88, 0.56, -1.1);
+      addStudioLamp(g, m, -2.42, 0.56, -1.1);
+      addStudioLamp(g, m, -0.88, 0.56, -1.1);
       // 中央笔筒与文具
       const cup1 = cyl(0.032, 0.028, 0.09, fm.blush, -1.65, 0.605, -1.1, 8);
       cup1.castShadow = false;
@@ -1182,10 +1183,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     else addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
     if(!suite)addPouf(g, fm, -2.42, preview?.studioDesign ? STUDIO_STUDY.poufZ : 0.04, fm.linen);
 
-    // 4. 工作室南墙软木灵感板（IMG_0316.JPG 同款！）＋编织收纳篮
+    // 4. 工作室南墙共享白板：留出便签区、涂鸦区，随原墙剖视隐藏。
     const studioFrame = wallLinked(g, "wall_2f_s");
     studioFrame.name = "studio_wall_frame";
-    addWallFrame(studioFrame, fm, -1.65, 1.38, 0.326, 0.76, 0.52, Math.PI, fm.cork);
+    extraMaterials.push(...addSharedStudioBoard(studioFrame,m).materials);
     g.add(box(0.28, 0.24, 0.28, fm.oat, suite?-3.20:-.92, .12, suite?-.17:.14, false));
     addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, "iris");
     const studioPendant = wallLinked(g, "roof_main");
@@ -1193,7 +1194,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // The west studio has no 3F slab. Extend the rod into the roof lining;
     // keep the lantern itself near its former height.
     const studioMountY = westLowRoofY(suite?-1.132:-1.1) - 0.10 - FLOOR_Y.f2;
-    addRoomPendant(studioPendant, m, "pleated-linen", suite?-1.77:-1.65, studioMountY, suite?-1.132:-1.1, studioMountY - 2.05);
+    addRoomPendant(studioPendant, m, "brass-bud", suite?-1.77:-1.65, studioMountY, suite?-1.132:-1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
     if(suite)g.add(quietBookcase(suite,"study_low_cream_storage",2.37,-2.61,0,false));
@@ -1231,7 +1232,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addWallFrame(bedroomFrame, fm, 1.424, 1.35, 0.75, 0.36, 0.44, Math.PI / 2, art?.[1]??fm.blush);
     const bedroomPendant = wallLinked(g, "slab_3f");
     bedroomPendant.name = "slab_3f_pendant";
-    addRoomPendant(bedroomPendant, m, "petalled-blossom", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
+    addRoomPendant(bedroomPendant, m, "princess-bow", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
     // The upright now faces west from the former low-cabinet bay; no new interaction slot.
     if(suite){

@@ -42,6 +42,15 @@ export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>n
     const r=.177+(i%3)*.035;
     night.geo(new T.OctahedronGeometry(1).scale(r,.53*r,.75*r).translate(x,y+.110,z),
       [0xffd7a2,0xf7bd8c,0xffe0b7][i%3]!);
+    // Offset neighbouring windows in groups rather than evenly spacing them.
+    for(const [j,[dx,dz]] of ([[.48,.23],[-.77,-.35],[.31,-.57]] as const).entries()){
+      if((i+j)%4===2)continue;
+      const u=x+dx,v=z+dz,ground=height(u,v);
+      if(!Number.isFinite(ground)||ground<.035)continue;
+      const size=.084+.018*((i+j*2)%4);
+      night.geo(new T.OctahedronGeometry(1).scale(size,size*.54,size*.68)
+        .translate(u,ground+.087,v),j===1?0xf3b084:0xffd8a0);
+    }
   }
 }
 

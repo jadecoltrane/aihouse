@@ -105,9 +105,26 @@ export function buildSalonAccents() {
   cone(lamp,.080,.102,.028,brass,0,.014,0,10);
   cone(lamp,.012,.022,.685,brass,0,.362,0,6,true);
   cone(lamp,.024,.014,.046,oak,0,.709,0,6);
-  cone(lamp,.081,.119,.179,shadeMat,0,.810,0,12,true).name="salon_warm_lamp_shade";
-  cone(lamp,.119,.118,.011,underset,0,.721,0,12,true);
-  cone(lamp,.081,.081,.010,ivory,0,.901,0,12);
+  // Pleated linen bell; the scalloped trim is cut into the lower skirt.
+  // Its widest fold is still inside the original .24 x .24 placement.
+  const pleats = new T.CylinderGeometry(.066,.117,.188,32,2,true);
+  const pos=pleats.getAttribute("position");
+  for(let i=0;i<pos.count;i++){
+    const k=i%33,row=Math.floor(i/33);
+    const f=(k%2?.91:1)*(row===1?.91:1);
+    pos.setXYZ(i,pos.getX(i)*f,pos.getY(i),pos.getZ(i)*f);
+  }
+  pleats.computeVertexNormals();
+  mesh(lamp,pleats,shadeMat,0,.809,0,"salon_warm_lamp_shade");
+  const lace=new T.CylinderGeometry(.117,.119,.025,32,1,true);
+  const edge=lace.getAttribute("position");
+  for(let i=0;i<edge.count;i++){
+    const k=i%33,scale=k%2?.91:1;
+    edge.setXYZ(i,edge.getX(i)*scale,edge.getY(i)+(i>=33&&k%2?.014:0),edge.getZ(i)*scale);
+  }
+  lace.computeVertexNormals();
+  mesh(lamp,lace,ivory,0,.704,0,"salon_scalloped_lace");
+  cone(lamp,.067,.066,.011,brass,0,.901,0,12);
   cone(lamp,.013,.014,.023,brass,0,.912,0,6);
 
   const d=SALON_ACCENTS.cabinet;

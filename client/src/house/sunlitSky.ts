@@ -17,12 +17,12 @@ export function phaseLook(phase: DayPhase) {
 // Existing ceiling points only: tighter amber pools keep faces and props
 // readable in the cutaways without raising exposure or lighting the façade.
 const ROOM_LIGHTS = [
-  [0xffe6c9, 2.32, .90], // kitchen
-  [0xffdeba, 2.66, 1.04], // front salon / dining
-  [0xffdfb4, 2.40, .94], // tearoom
-  [0xffebd2, 2.59, 1.06], // study
-  [0xffe4c7, 2.54, .96], // bedrooms / piano
-  [0xffdfb7, 2.38, .94], // attic reading
+  [0xffe0ae, 2.32, .90], // kitchen
+  [0xffdaaa, 2.66, 1.04], // front salon / dining
+  [0xffd6a6, 2.40, .94], // tearoom
+  [0xffe5ba, 2.59, 1.06], // study
+  [0xffdfb2, 2.54, .96], // bedrooms / piano
+  [0xffdaa3, 2.38, .94], // attic reading
 ] as const;
 
 export function villaRoomLight(phase: DayPhase, index: number) {
@@ -35,7 +35,7 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   const [color, radius, weight] = zone;
   return {
     color,
-    intensity: (phase === "day" ? .38 : phase === "dusk" ? 1.49 : 4.6) * weight,
+    intensity: (phase === "day" ? .38 : phase === "dusk" ? 1.57 : 4.96) * weight,
     range: radius+(phase === "day" ? 0 : .20),
     decay: phase === "day" ? 1.75 : 1.85,
   };
@@ -96,8 +96,8 @@ export function createCoastalEveningSky() {
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#111938"],[.31,"#192952"],[.46,"#273761"],[.52,"#2d365d"],
-    [.55,"#554565"],[.565,"#5c476d"],[.61,"#775674"],[.65,"#76516b"],[.74,"#4e4167"],[1,"#252744"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#101a39"],[.31,"#1e315b"],[.46,"#324779"],[.52,"#3e5285"],
+    [.55,"#605a86"],[.575,"#73648b"],[.621,"#806989"],[.65,"#6f668a"],[.74,"#4b577a"],[1,"#273453"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
@@ -105,26 +105,26 @@ export function createCoastalEveningSky() {
   // A fixed moon sits over the mobile panorama's left water gap and the full
   // desktop panorama's central sky rather than turning into a camera-locked sticker.
   const moonX=(.5-52.5/360)*w,moonY=(.5+6.72/180)*h;
-  for(let i=0;i<350;i++){
+  for(let i=0;i<440;i++){
     // The second, equally sparse band follows the visible low sky around the
     // whole orbit: after projection/terrain cropping it still leaves pinpoints.
-    const horizonStar=i>=170;
-    const x=rand(i)*w,y=(horizonStar?.500+rand(i+300)*.057:.082+rand(i+300)*.448)*h;
+    const horizonStar=i>=205;
+    const x=rand(i)*w,y=(horizonStar?.501+rand(i+600)*.059:.082+rand(i+600)*.448)*h;
     if((x-moonX)**2+(y-moonY)**2<49)continue;
-    const bright=i%21===0, r=bright?.85:i%4===0?.68:horizonStar?.56:.48;
-    const opacity=(bright?.88:i%4===0?.72:horizonStar?.60:.54)*(y>h*.542?.86:1);
+    const bright=i%21===0, r=bright?.85:i%4===0?.68:horizonStar?.59:.50;
+    const opacity=(bright?.88:i%4===0?.72:horizonStar?.68:.59)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,222,208,${opacity})`:`rgba(226,234,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
   }
   // Two intersecting arcs: warm lit edge, transparent sky on the unlit
   // side. No halo drawn into the surrounding pixels.
-  const radius=2.84,offset=1.69,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
+  const radius=3.22,offset=1.85,outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
   ctx.save();ctx.translate(moonX,moonY);ctx.rotate(.34);
   ctx.beginPath();
   ctx.arc(0,0,radius,-outer,outer,false);
   ctx.arc(-offset,0,radius,inner,-inner,true);
   ctx.closePath();
-  ctx.fillStyle="#ffe0b8";ctx.fill();
+  ctx.fillStyle="#ffe8bc";ctx.fill();
   ctx.restore();
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
