@@ -995,7 +995,7 @@ export function dressWindow(
     w: number; h: number; facing: "n" | "s" | "e" | "w";
     type?: "A" | "B" | "C";
     renderOrder?: number;
-    mullionStyle?: "archTop" | "cross";
+    mullionStyle?: "archTop" | "cross" | "plain";
     curtain?: "cream" | "pink" | false;
   },
 ) {
@@ -1062,7 +1062,7 @@ export function dressWindow(
         false,
       ));
     }
-  } else {
+  } else if (style === "archTop") {
     // archTop：仅在顶部半圆弧内保留极细十字线——拱底横档（弹簧线）＋拱内竖档；
     // 无阶梯内框、无全高中缝竖挺、无执手，下半部分整洁通透。
     const r = w / 2;

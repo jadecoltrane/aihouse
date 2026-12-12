@@ -244,6 +244,13 @@ villa.group.traverse(o => {
 });
 assert.deepEqual([...layers].sort(), [10,11,12]);
 for (const phase of ["day", "dusk", "night"]) villa.setPhase(phase);
+const whiteModel = buildVilla({architecturePreview:true});
+whiteModel.setView("show"); step();
+for (const name of ["slab_1f", "slab_2f", "slab_3f", "roof_main", "wall_1f_e", "plinth_base", "elevator_f1"]) {
+  assert(whiteModel.groups[name]?.visible, "white model should preserve " + name);
+}
+assert(!Object.keys(whiteModel.groups).some(name => /^(furn_|courtyard|exterior_)/.test(name)));
+whiteModel.dispose();
 const diningDesign = buildVilla({furniturePreview:{lowDiningChair:true,diningDesign:true}});
 const designStats = diningDesign.stats();
 assert(designStats.drawCalls <= 150 && designStats.triangles <= 300000,"dining material study exceeds the scene budget");

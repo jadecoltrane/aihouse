@@ -132,78 +132,47 @@ export function buildRoof(m: Materials): GroupMap {
     const eInner = slopeX(m, Math.hypot(eInnerX - ridgeX, ridgeY - eInnerY), 5.9,
       -eAng, (ridgeX + eInnerX) / 2, (ridgeY + eInnerY) / 2 - 0.06, 0, m.roofInner);
     east.add(eInner);
-    // 西坡：脊 → 西檐 x=-0.05（出檐 +0.125，越过西膝墙外皮 x=0.075 封漏缝），
-    // 南北延至 z=±3.00 与东坡对称并包住 3F 南北山墙外皮（z=±2.975）；老虎窗带只留檐口段＋五边形洞
+    // Build one west roof shell: its dormer opening is a true interior
+    // hole, so there are no coincident capped strip faces at either cheek.
     const wAng = Math.atan2(7.98 - 6.175, ridgeX - 0.075);
-    const mkWest = (z0: number, z1: number, x0: number) => {
-      const len = Math.hypot(ridgeX - x0, 7.98 - mainWestRoofY(x0));
-      // v15 屋顶修：按坡面世界尺寸克隆瓦片材质（坡长约 2.81m、宽 z1-z0），扇贝宽约 0.30m
-      const seg = slopeX(m, len + 0.08, z1 - z0, wAng, (ridgeX + x0) / 2, (7.98 + mainWestRoofY(x0)) / 2, (z0 + z1) / 2);
-      west.add(seg);
-      // 西坡内衬：收在 3F 山墙内皮（z=±2.80）与老虎窗洞口内侧，既不穿出山墙也不与外坡端面共面
-      const iz0 = Math.max(z0 + 0.05, -2.8);
-      const iz1 = Math.min(z1 - 0.05, 2.8);
-      if (iz1 > iz0) {
-        const ix = x0 + 0.10; // 材质白的内衬停在檐口内，不从外面形成条。
-        const iy = mainWestRoofY(ix);
-        west.add(slopeX(m, Math.hypot(ridgeX - ix, ridgeY - iy), iz1 - iz0,
-          wAng, (ridgeX + ix) / 2, (ridgeY + iy) / 2 - 0.06, (iz0 + iz1) / 2, m.roofInner));
-      }
-    };
-    mkWest(-3.025, -2.65, -0.05); // 老虎窗北侧（延至 z=-3.025 盖严北山墙且与东坡 -3.00 错开 0.025 防共面）
-    mkWest(-1.3, 3.025, -0.05); // 老虎窗南侧（延至 z=+3.025 盖严南山墙且与东坡 +3.00 错开 0.025 防共面）
-    // 老虎窗带：Shape + hole 真挖五边形洞（檐咬主坡 x=1.097、脊咬主坡 x=1.546），
-    // z -2.65~-1.30 保留 x 0.075~0.40 檐口段（P0-7）
-    {
-      const cosW = Math.cos(wAng), sinW = Math.sin(wAng);
-      const sxFor = (x: number) => (ridgeX - x) / cosW; // 沿坡距脊的距离
-      const L = sxFor(-0.05); // 老虎窗带檐口段同样出檐 +0.125
-      const outer = new THREE.Shape();
-      outer.moveTo(-0.04, -2.65);
-      outer.lineTo(L + 0.04, -2.65);
-      outer.lineTo(L + 0.04, -1.3);
-      outer.lineTo(-0.04, -1.3);
-      outer.closePath();
+    const cosW = Math.cos(wAng), sinW = Math.sin(wAng);
+    const sxFor = (x: number) => (ridgeX - x) / cosW;
+    const westRoofGeometry = (inside: boolean) => {
+      const z = inside ? 2.80 : 3.025;
+      const eave = sxFor(inside ? 0.045 : -0.05) + (inside ? 0 : 0.04);
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.04, -z);
+      shape.lineTo(eave, -z);
+      shape.lineTo(eave, z);
+      shape.lineTo(-0.04, z);
+      shape.closePath();
+      // The cheek thickness covers the back of the opening; its visible
+      // edge does not share a plane with the wall or the ceiling lining.
+      const n = inside ? -2.635 : -2.67;
+      const s = inside ? -1.315 : -1.28;
       const hole = new THREE.Path();
-      hole.moveTo(sxFor(0.4), -2.65);
-      hole.lineTo(sxFor(1.097), -2.65);
+      hole.moveTo(sxFor(inside ? 0.418 : 0.4), n);
+      hole.lineTo(sxFor(1.097), n);
       hole.lineTo(sxFor(1.546), -1.975);
-      hole.lineTo(sxFor(1.097), -1.3);
-      hole.lineTo(sxFor(0.4), -1.3);
+      hole.lineTo(sxFor(1.097), s);
+      hole.lineTo(sxFor(inside ? 0.418 : 0.4), s);
       hole.closePath();
-      outer.holes.push(hole);
-      const geo = new THREE.ExtrudeGeometry(outer, { depth: 0.1, bevelEnabled: false });
+      shape.holes.push(hole);
+      const geo = new THREE.ExtrudeGeometry(shape, {depth:0.1, bevelEnabled:false});
       const basis = new THREE.Matrix4().makeBasis(
-        new THREE.Vector3(-cosW, -sinW, 0),
-        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(-cosW, -sinW, 0), new THREE.Vector3(0, 0, 1),
         new THREE.Vector3(-sinW, cosW, 0),
       );
-      basis.setPosition(new THREE.Vector3(ridgeX + 0.05 * sinW, ridgeY - 0.05 * cosW, 0));
-      geo.applyMatrix4(basis);
-      const westBand = new THREE.Mesh(geo, m.roof);
-      projectRoofTiles(westBand, new THREE.Vector3(0, 0, 1), new THREE.Vector3(-cosW, -sinW, 0));
-      west.add(westBand);
-      const innerGeo = geo.clone();
-      const pos = innerGeo.getAttribute("position");
-      for (let k = 0; k < pos.count; k++) {
-        const x = pos.getX(k);
-        if (x < 0.035) {
-          pos.setX(k, 0.035);
-          pos.setY(k, pos.getY(k) + (0.035 - x) * Math.tan(wAng));
-        }
-      }
-      const inner = new THREE.Mesh(innerGeo, m.roofInner);
-      inner.position.y = -0.06;
-      // 黑圈修（2026-12-11）：内衬 z 向南移 0.025——内衬与外层共用同一几何，
-      // 其南北端面原先与外层端面同在 z=-2.65 / -1.30、同向（法向 ±z），
-      // 在老虎窗带两端抢深度；南移后内衬端面在 z=-2.625 / -1.275，
-      // 与外层脱离 0.025；内衬是藏在坡下的内表面（仅阁楼内可见），0.025 位移不可见
-      inner.position.z = 0.025;
-      west.add(inner);
-    }
+      basis.setPosition(new THREE.Vector3(ridgeX + 0.05*sinW, ridgeY - 0.05*cosW - (inside ? 0.06 : 0), 0));
+      return geo.applyMatrix4(basis);
+    };
+    const westPanel = new THREE.Mesh(westRoofGeometry(false), m.roof);
+    westPanel.castShadow = westPanel.receiveShadow = true;
+    projectRoofTiles(westPanel, new THREE.Vector3(0, 0, 1), new THREE.Vector3(-cosW, -sinW, 0));
+    west.add(westPanel, new THREE.Mesh(westRoofGeometry(true), m.roofInner));
     // 主西坡和西低坡实际坡板搭接，保持瓦面裸露，不再叠通长封檐板或泛水压条。
     // 老虎窗下缘封闭件藏在立面背后，顶部低于窗洞底，底端插入瓦面。
-    const dormerFoot = box(0.09, 0.105, 1.35, m.wall, 0.4475, 6.5475, -1.975, false);
+    const dormerFoot = box(0.09, 0.105, 1.32, m.wall, 0.4475, 6.5475, -1.975, false);
     west.add(dormerFoot);
     // 屋脊白圆珠边＋东西檐口白圆珠边，各归其坡（P1-16）
     beadsE.line(ridgeX, ridgeY + 0.05, -2.9, ridgeX, ridgeY + 0.05, 2.9);
@@ -363,7 +332,11 @@ export function buildRoof(m: Materials): GroupMap {
     const wlInNX0 = -3.475, wlInNX1 = 0.025; // 北坡内衬再内收 0.025，与南坡内衬脊端零共面
     const nEaveY = westLowRoofY(-3.025);
     const nLen = Math.hypot(1.775, ridgeY - nEaveY);
-    north.add(slopeZ(m, wlX1 - wlX0, nLen + 0.08, -ang, (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2)); // 北坡翻转：圆弧改朝下顺坡流水（原先倒贴 180° 朝上顶屋脊）
+    // North plate ends slightly short of the south plate's raked edge
+    // plane; the 0.02H ridge underlap remains covered by both slopes.
+    const nOuter = slopeZ(m, wlX1 - wlX0 - 0.032, nLen + 0.08, -ang,
+      (wlX0 + wlX1) / 2, (ridgeY + nEaveY) / 2, (-3.025 + ridgeZ) / 2);
+    north.add(nOuter);
     north.add(slopeZ(m, wlInNX1 - wlInNX0, nLen, -ang, (wlInNX0 + wlInNX1) / 2, (ridgeY + nEaveY) / 2 - 0.06, (-3.025 + ridgeZ) / 2, m.roofInner));
     // 南坡 z -1.25~0.40：天窗开口 x -1.58~-0.02 × z -1.09~+0.28 真挖空，分条拼；
     // （2026-12-11 屋顶返修 P1：天窗北沿下退 0.09，z -1.18→-1.09，离脊圆珠 0.14，
@@ -468,7 +441,7 @@ export function buildRoof(m: Materials): GroupMap {
     // 瓦下接水/封缝件跨过接缝，顶面压低到瓦底；短托坎立在洞口内侧，
     // 只从下方托住北框，不在瓦面上额外叠白色泛水条。
     g.add(box(w, 0.124, 0.077, m.wall, cx, 5.372, 0.5765, false));
-    g.add(box(w, 0.161, frameW, m.wall, cx, 5.4765, z0 + frameW / 2, false));
+    g.add(box(w - 0.004, 0.161, frameW, m.wall, cx, 5.4765, z0 + frameW / 2, false));
     // 单面玻璃四边嵌进细框内半宽；格栅则止于细框内侧。
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - frameW, d - frameW), m.glass);
     glass.rotation.x = -Math.PI / 2;
