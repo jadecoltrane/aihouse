@@ -8,6 +8,8 @@ import {roomEmission,poolVertex} from "./roomLightBudget";
 // follows the attic pitch and recedes with the cut rather than floating as
 // a light strip when a room opens. No new lamps, draw passes or glow sprites.
 const silk=new T.Color(NIGHT_SILK);
+// Isolated low-saturation entrance light in Three.js linear working space.
+const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
   float wallTop = vRoomP.y < 2.96 ? 2.87 : 5.42;
   if (vRoomP.y > 5.54 && vRoomP.x > 0.075)
@@ -64,12 +66,12 @@ const gardenWash=`
 // Shade the flutes by orientation; soften the falloff from the pendant
 // onto the pediment rather than painting the whole frontage yellow.
 const entryWash=(slot:number)=>`
-  vec3 entryP=vRoomP.xyz-vec3(.55,2.60,3.75);
-  float mask=1.-smoothstep(.70,1.67,abs(entryP.x));
+  vec3 entryP=vRoomP.xyz-vec3(.55,2.56,3.55);
+  float mask=1.-smoothstep(.70,1.82,abs(entryP.x));
   mask*=smoothstep(2.855,2.99,vRoomP.z);
   float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.025,0.))));
-  float pool=1.-smoothstep(.23,1.99,length(entryP*vec3(.79,.70,.86)));
-  vRoomP.w=villaWallSlot==${slot}.0 ? mask*(.095+(.16+.09*towardsLamp)*pool) : 0.;
+  float pool=1.-smoothstep(.18,2.32,length(entryP*vec3(.79,.70,.86)));
+  vRoomP.w=villaWallSlot==${slot}.0 ? mask*.55*(.095+(.16+.09*towardsLamp)*pool) : 0.;
 `;
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
@@ -157,7 +159,7 @@ export function bindRoomBounce(root:T.Group){
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += .17*(1.-roomBounceGain)*diffuseColor.rgb;":""}
             outgoingLight += roomBounceGain * spill * diffuseColor.rgb * ${pass==="entry"
-              ? "vec3(1.,.604,.195)" // #ffcc7a in linear colour space
+              ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
       if(indoor){
