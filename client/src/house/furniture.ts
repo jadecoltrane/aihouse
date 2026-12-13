@@ -1,4 +1,5 @@
 import { buildIvoryKitchen } from "./kitchenIvory";
+import { KITCHEN_LAYOUT } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
 import { buildFrenchWardrobe } from "./frenchWardrobe";
 import { addAtticBath } from "./atticBath";
@@ -703,12 +704,16 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       part.userData.mountSupport="wall_1f_n_w";
       g.add(part);
     }
-    // 4. 法式瓶罐多层开放储物架（IMG_0316.JPG 标志性细节！贴花房北隔断北侧 x -2.45~-1.45, z 0.14~0.41）
-    g.add(box(1.0, 0.04, 0.26, fm.creamWood, -1.95, 0.02, 0.275, false));
-    for (const sx of [-2.43, -1.47]) g.add(box(0.04, 1.24, 0.26, fm.creamWood, sx, 0.66, 0.275, false));
-    for (const sy of [0.34, 0.68, 1.02, 1.296]) {
-      g.add(box(sy > 1.2 ? 1 : 0.92, 0.032, 0.26, fm.creamWood, -1.95, sy, 0.275, false));
+    // A shallow built-in porcelain dresser, with a stepped crown instead of an exposed shelf frame.
+    const pantry=KITCHEN_LAYOUT.pantry;
+    g.add(box(pantry.w, .06, pantry.d, fm.creamWood, pantry.x, .03, pantry.z, false));
+    for (const side of [-1,1]) g.add(box(.045,1.24,pantry.d,fm.creamWood,pantry.x+side*(pantry.w/2-.0225),.66,pantry.z,false));
+    g.add(box(.91,1.20,.018,fm.oat,pantry.x,.65,pantry.z+pantry.d/2-.009,false));
+    for (const sy of [.34,.68,1.02]) {
+      g.add(box(.91,.032,pantry.d-.018,fm.creamWood,pantry.x,sy,pantry.z-.009,false));
     }
+    g.add(box(pantry.w,.045,pantry.d,fm.creamWood,pantry.x,1.296,pantry.z,false));
+    g.add(box(.96,.021,pantry.d-.02,fm.brass,pantry.x,1.329,pantry.z,false));
     // 隔板上的玻璃罐／调味罐／收纳篮
     for (let row = 0; row < 3; row++) {
       const baseY = [0.356, 0.696, 1.036][row]!;
@@ -716,10 +721,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         const jx = -2.3 + i * 0.22;
         const jh = 0.11 + ((row + i) % 3) * 0.025;
         const jMat = (row + i) % 3 === 0 ? fm.ceramic : (row + i) % 3 === 1 ? fm.blush : fm.oat;
-        const jar = cyl(0.042, 0.044, jh, jMat, jx, baseY + jh / 2, 0.27, 8);
+        const jar = cyl(0.042, 0.044, jh, jMat, jx, baseY + jh / 2, pantry.z-.012, 8);
         jar.castShadow = false;
         g.add(jar);
-        const lid = cyl(0.036, 0.036, 0.028, fm.oak, jx, baseY + jh + 0.014, 0.27, 8);
+        const lid = cyl(0.036, 0.036, 0.028, fm.brass, jx, baseY + jh + 0.014, pantry.z-.012, 8);
         lid.castShadow = false;
         g.add(lid);
       }

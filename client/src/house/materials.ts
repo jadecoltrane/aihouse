@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfffcf8, roof:0xeb6b9e, tile:0xffa2c5, shade:0x72bf54, lawn:0x8bd75d } as const;
+const SUNNY = { wall:0xfffcf8, roof:0xd78ea6, tile:0xefb4c4, shade:0x72bf54, lawn:0x8bd75d } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -763,7 +763,7 @@ function addWindowSill(
   // 窗台板下方细暗槽托线（y: sillY-0.067 ~ sillY-0.045，内收至 +0.075~+0.155），强化日光下窗台立体投影层次
   const apron = box(
     alongX ? w + 0.12 : 0.08, 0.022, alongX ? 0.08 : w + 0.12,
-    mat.stoneDark,
+    mat.brassMatte,
     cx + (alongX ? 0 : sign * 0.115), cy - h / 2 - 0.056, cz + (alongX ? sign * 0.115 : 0),
     false,
   );
@@ -831,7 +831,7 @@ export function addTieBackCurtains(
     local.add(mesh);
 
     // 束腰淡粉蝴蝶结圆扣（球面法线，零共面闪烁）
-    const tie = new THREE.Mesh(new THREE.SphereGeometry(0.032, 7, 5), mat.shutterPink);
+    const tie = new THREE.Mesh(new THREE.SphereGeometry(0.032, 7, 5), mat.brassMatte);
     tie.scale.set(1.25, 0.85, 0.9);
     tie.position.set(s * (w / 2 + 0.005), yWaist, -0.112);
     tie.castShadow = false;
@@ -929,6 +929,13 @@ export function dressWindow(
   );
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
+  // Shallow ivory key stone, outside the opening and on the wall's cut-away group.
+  // Use the existing opaque trim batch; the pane stays a single transparent surface.
+  if (facing !== "n") {
+    const key = box(.085,.080,.039,mat.windowTrim,0,0,0,false);
+    placeOnWall(key,cx,cy+h/2+.043,cz,facing,.117);
+    parent.add(key);
+  }
 
   // 4. 拱顶装饰样式：archTop 只在顶部半圆弧内留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透；
   // 3F 阁楼北拱窗（cross）保持细十字窗格（含下段竖格）。
@@ -1027,6 +1034,15 @@ export function dressPictureWindow(
     placeOnWall(sash, cx, cy, cz, facing, -0.040);
     sash.receiveShadow = true;
     parent.add(sash);
+    // Broad shallow limestone surround, with the same curved head as the original aperture.
+    const outer = new THREE.Shape(), opening = new THREE.Path();
+    trace(outer,w+.112,-h/2-.028,h/2+.056);
+    trace(opening,w+.028,-h/2-.013,h/2+.013);
+    outer.holes.push(opening);
+    const casing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:.035,bevelEnabled:false,curveSegments:8}),m.windowTrim);
+    placeOnWall(casing,cx,cy,cz,facing,.075);
+    casing.receiveShadow=true;parent.add(casing);
+    addWindowSill(parent,m,cx,cy,cz,w,h,facing);
   }
   const paneShape = new THREE.Shape();
   trace(paneShape, w - 0.070, -h/2 + 0.035, h/2 - 0.035);
@@ -1078,9 +1094,12 @@ export function dressRoundWindow(
   placeOnWall(sash, cx, cy, cz, facing, -0.05);
   parent.add(sash);
 
-  const casing = circleRingMesh(r + 0.075, r - 0.025, 0.043, mat.windowTrim);
+  const casing = circleRingMesh(r + 0.083, r - 0.025, 0.043, mat.windowTrim);
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
+  // A narrow champagne reveal reads as an antique oculus without obscuring the glass.
+  const reveal=circleRingMesh(r+.046,r+.033,.012,mat.brassMatte);
+  placeOnWall(reveal,cx,cy,cz,facing,.118);parent.add(reveal);
 
   // v17：加回精致鲜奶油白细十字窗格（竖格分上下两段避让横格，交叉处零重叠零共面；out=+0.005 距玻璃 0.025）
   const barThick = 0.024;

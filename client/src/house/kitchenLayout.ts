@@ -5,7 +5,9 @@ export const KITCHEN_LAYOUT={
   range:{x:-3.05,z:-2.51,w:.46},
   sink:{x:-2.21,z:-2.51,w:.70},
   fridge:{x:-3.21,z:-1.325,footprint:{x0:-3.49,x1:-2.89,z0:-1.625,z1:-1.025}},
-  island:{x:-1.8,z:-1.05,w:.90,d:.60,height:.58,footprint:{x0:-2.25,x1:-1.35,z0:-1.35,z1:-.75}},
+  // A compact island retains the original centre, working height and south-side interaction.
+  island:{x:-1.8,z:-1.05,w:.80,d:.50,height:.58,footprint:{x0:-2.20,x1:-1.40,z0:-1.30,z1:-.80}},
+  pantry:{x:-1.95,z:.305,w:1,d:.20,footprint:{x0:-2.45,x1:-1.45,z0:.205,z1:.405}},
 } as const;
 
 export const KITCHEN_TARGETS={

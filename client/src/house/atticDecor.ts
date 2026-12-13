@@ -48,8 +48,8 @@ export function atticPalette(p:Palette){
     loungeTrim:rose,
     member:{
       ...p.member,
-      gpt:{wood:cream,edge:tone(0xe4c284),textile:tone(0xf5dfa5)},
-      grok:{wood:cream,edge:tone(0xd49aa7),textile:tone(0xefc1cc)},
+      gpt:{wood:cream,edge:tone(0xd3b17b),textile:tone(0xf0dfb3)},
+      grok:{wood:cream,edge:tone(0xb67c91),textile:tone(0xe7b9c8)},
     },
   };
 }
@@ -62,6 +62,11 @@ export function atticQuilt(p:Palette,warm:boolean){
     ctx.fillStyle=warm?"#f7e9bd":"#f0ccd5";ctx.fillRect(0,0,256,256);
     ctx.strokeStyle=warm?"#e7ce92":"#daa6b6";ctx.lineWidth=1.6;
     ctx.strokeRect(14,15,228,226);
+    // The embroidered border is painted on the existing quilt atlas, not extra geometry.
+    ctx.strokeRect(20,21,216,214);
+    for(const yy of [29,227])for(let x=30;x<240;x+=14){
+      ctx.beginPath();ctx.moveTo(x-4,yy);ctx.quadraticCurveTo(x,yy-5,x+4,yy);ctx.quadraticCurveTo(x,yy+5,x-4,yy);ctx.stroke();
+    }
     ctx.strokeStyle=warm?"#fff5d4":"#fbe4e9";ctx.lineWidth=1.3;
     for(let y=25;y<240;y+=5){
       ctx.fillStyle=y%3?"rgba(255,255,244,.17)":"rgba(159,115,96,.075)";
@@ -103,8 +108,8 @@ export function addAtticRug(g:T.Group,p:Palette){
   for(const [i,s] of cushions.entries()){
     const c=placement("attic_floor_cushion_"+i,s.x,rug.top,s.z);
     const m=std(p,s.color);
-    dot(c,m,0,.034,0,s.r,1,.034/s.r,1,12,8);
-    const seam=new T.Mesh(new T.TorusGeometry(s.r*.964,.004,5,22),p.linen);
+    dot(c,m,0,.034,0,s.r,1,.034/s.r,1,12,7);
+    const seam=new T.Mesh(new T.TorusGeometry(s.r*.964,.004,5,18),p.linen);
     seam.rotation.x=-Math.PI/2;seam.position.y=.035;c.add(seam);
     dot(c,m,0,.068,0,.012,1,.34,1,8,5);
     g.add(c);
@@ -126,7 +131,11 @@ export function addAtticRug(g:T.Group,p:Palette){
   top.rotation.x=-Math.PI/2;top.position.y=tea.height-.030;top.name="attic_cloud_tabletop";
   top.receiveShadow=true;table.add(top);
   for(const [x,z] of [[-.126,.046],[.005,-.081],[.121,.043]] as const){
-    const foot=cyl(table,p.cream,.029,.022,.131,.0655,9);foot.position.x=x;foot.position.z=z;
+    const foot=new T.Mesh(new T.LatheGeometry([
+      new T.Vector2(.019,0),new T.Vector2(.022,.012),new T.Vector2(.013,.039),
+      new T.Vector2(.015,.084),new T.Vector2(.028,.112),new T.Vector2(.026,.131)
+    ],8),p.cream);
+    foot.position.set(x,0,z);foot.receiveShadow=true;table.add(foot);
   }
   const porcelain=p.linen, teaFill=std(p,0xb47a54), cookie=std(p,0xe0ac74);
   const plate=placement("attic_cloud_cookies",.072,tea.height,-.002);

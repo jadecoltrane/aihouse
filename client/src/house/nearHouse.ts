@@ -55,7 +55,8 @@ export function porchAccents(m:Materials){
   g.add(perch);
   const stand=floorGroup("near_house_umbrella_stand",1.22,0,3.123);
   stand.add(cyl(.069,.061,.038,m.stoneCap,0,.019,0,12));
-  stand.add(cyl(.065,.053,.222,m.trim,0,.145,0,14));
+  stand.add(cyl(.065,.053,.222,m.stoneCap,0,.145,0,12));
+  stand.add(cyl(.061,.058,.010,m.brassMatte,0,.083,0,12));
   stand.add(cyl(.067,.067,.014,m.brassMatte,0,.258,0,12));
   const umbrellaRoot=new T.Group();
   umbrellaRoot.position.set(-.009,.085,.007);umbrellaRoot.rotation.z=-.13;
@@ -94,7 +95,7 @@ export function terraceChair(m:Materials,name:string,x:number,z:number,angle:num
   chair.add(curve([[-.12,.29,-.106],[-.153,.428,-.171],[-.107,.574,-.198],
     [0,.603,-.204],[.107,.574,-.198],[.153,.428,-.171],[.12,.29,-.106]],.014,cream,16));
   chair.add(curve([[-.143,.36,-.147],[0,.337,-.152],[.143,.36,-.147]],.011,cream,5));
-  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xffacca,roughness:.83}),0,.322,0,18);
+  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xe7b2c1,roughness:.89}),0,.322,0,18);
   seat.name="collection_outdoor_seat";
   chair.add(cyl(.171,.161,.023,cream,0,.2935,0,18),seat);
   return noShadow(chair);

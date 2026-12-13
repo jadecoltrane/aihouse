@@ -30,7 +30,7 @@ function softFront(g:T.Group,mat:T.Material,w:number,h:number,d:number,r:number,
 }
 function target(group:T.Group,key:keyof typeof targets){
   const p=targets[key];
-  group.add(place("kitchen_"+key+"_target",p.x-group.position.x,p.y-FLOOR_Y.f1-group.position.y,p.z-group.position.z));
+  group.add(place("kitchen_"+key+"_target",(p.x-group.position.x)/group.scale.x,(p.y-FLOOR_Y.f1-group.position.y)/group.scale.y,(p.z-group.position.z)/group.scale.z));
 }
 function front(g:T.Group,frame:T.Material,inset:T.Material,w:number,h:number,x:number,y:number,z:number){
   const lip=.023;
@@ -49,8 +49,8 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const mat=(color:number,roughness=.85,metalness=0)=>{
     const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;
   };
-  const cream=mat(0xfff4e7),porcelain=mat(0xfff9ee,.34),panel=mat(0xf1e2d0),gold=mat(0xcbab75,.47,.11);
-  const blush=mat(0xf0aec1,.32),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
+  const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xe9dac7,.78),gold=mat(0xc4a477,.43,.22);
+  const blush=mat(0xe3a6b5,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
   const fixtures=place("ivory_kitchen_cabinetry");
   const sinkX=l.sink.x,stoveX=l.range.x,zc=l.range.z;
   // The three countertop slabs abut the apron sink and freestanding range, as in the prior plan.
@@ -185,6 +185,9 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
     const fruit=mesh(bowl,new T.SphereGeometry(.026,6,5),i===2?cream:fruitCream,Math.cos(a)*r,.048,Math.sin(a)*r);
     fruit.scale.y=1.15;
   }
-  island.add(bowl);target(island,"island");
+  island.add(bowl);
+  // Keep the island case, stone top and accessories within the same compact plan.
+  island.scale.set(l.island.w/.90,1,l.island.d/.60);
+  target(island,"island");
   return {fixtures,tops,range,hood,fridge,espresso,island,materials};
 }

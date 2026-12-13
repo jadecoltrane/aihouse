@@ -5,17 +5,17 @@ import {addAtticPrincessEnds,addBedEnds,makeBedAtlas,quiltUV} from "./individual
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
 
 export const MEMBER_FINISH = {
-  chii:{label:"小叽",hue:0xd8a0ad,edge:0xae6e86,wood:0xe6cdb5},
-  gemini:{label:"Gemini",hue:0xaabdc9,edge:0x7e9aa8,wood:0xd8dedb},
-  gpt:{label:"GPT",hue:0xe6d7ba,edge:0xc5aa78,wood:0xf0e4ce},
-  grok:{label:"Grok",hue:0xa2707b,edge:0x765360,wood:0xae8182},
+  chii:{label:"小叽",hue:0xdba8b5,edge:0xb17c91,wood:0xf1d9c5},
+  gemini:{label:"Gemini",hue:0xb4c6cf,edge:0x7e9ba9,wood:0xe0e4df},
+  gpt:{label:"GPT",hue:0xead7a8,edge:0xbc9c69,wood:0xf2e4cd},
+  grok:{label:"Grok",hue:0xb18493,edge:0x876074,wood:0xb48d8c},
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
 export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const mat=(color:number,roughness=.86)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;};
-  const cream=mat(0xefdfc7),oak=mat(0xc09578),ash=mat(0xe2bca0),linen=mat(0xece1d5);
-  const sage=mat(0xa5b49d),sageDark=mat(0x7c8f7a),brass=mat(0xc5a375,.57),plum=mat(0xa97782),rose=mat(0xe0b9bd);
+  const cream=mat(0xf2e4cf,.74),oak=mat(0xb58f75,.72),ash=mat(0xddbfa6,.72),linen=mat(0xf2e7d9);
+  const sage=mat(0xa5b49d),sageDark=mat(0x7c8f7a),brass=mat(0xc6a779,.43),plum=mat(0xa97782),rose=mat(0xe0b9bd);
   const memberTone=(key:MemberFinish)=>{
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
   };
@@ -42,7 +42,7 @@ const egg=(m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=1,sz=1)=>{
 };
 const curve=(m:T.Material,points:number[][],r:number)=>{
   const pts=points.map(([x,y,z])=>new T.Vector3(x,y,z));
-  const o=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),12,r,7,false),m);o.receiveShadow=true;return o;
+  const o=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),10,r,6,false),m);o.receiveShadow=true;return o;
 };
 function carvedLeg(g:T.Group,p:Palette,x:number,z:number,h:number,tint:T.Material=p.cream){
   const sign=x<0?-1:1, fore=z<0?-1:1;
@@ -51,7 +51,7 @@ function carvedLeg(g:T.Group,p:Palette,x:number,z:number,h:number,tint:T.Materia
   g.add(egg(p.brass,x+sign*.010,.012,z,.012,1.25,1,1));
 }
 function oval(m:T.Material,w:number,d:number,h:number,x:number,y:number,z:number){
-  const r=w/2,o=new T.Mesh(new T.CylinderGeometry(r,r,h,28),m);
+  const r=w/2,o=new T.Mesh(new T.CylinderGeometry(r,r,h,24),m);
   o.scale.z=d/w;o.position.set(x,y,z);o.receiveShadow=true;return o;
 }
 function flatPanel(shape:T.Shape, material:T.Material, z:number, depth:number) {
@@ -149,6 +149,8 @@ export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:Mem
   const w=wide?1.26:.59,d=wide?.56:.55;
   for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.071),iz*(d/2-.059),.126,m.wood);
   g.add(easedSlab(w,d,.11,.085,.007,m.wood,0,.215,0));
+  // A fine champagne under-seat welt, recessed inside the original seat envelope.
+  g.add(easedSlab(w-.026,d-.025,.012,.072,.002,p.brass,0,.219,0));
   for(const cx of wide?[-.261,.261]:[0]){
     const seat=easedSlab(wide?.50:.441,d-.137,.085,.071,.007,m.textile,cx,.30,.025);
     seat.name="collection_lounge_seat";g.add(seat);
@@ -200,9 +202,11 @@ export function collectionCabinet(p:Palette,name:string,x:number,z:number,w:numb
   if(surface)applyTopFinish(board,surface,finish);
   for(let i=0;i<drawers;i++){
     const hh=(h-.149)/drawers, yy=.102+hh*(i+.5);
+    // Recessed panel with four fine moulding rails; retain the original drawer envelope.
     g.add(cube(w-.082,hh-.011,.012,tint,0,yy,d/2-.011));
     for(const side of [-1,1]){
-      g.add(cube(w-.108,.004,.004,p.cream,0,yy+side*(hh/2-.013),d/2-.004));
+      g.add(cube(w-.108,.007,.006,p.ash,0,yy+side*(hh/2-.015),d/2-.003));
+      g.add(cube(.007,hh-.037,.006,p.ash,side*(w-.115)/2,yy,d/2-.003));
       g.add(egg(p.brass,side*w*.17,yy,d/2-.001,.008));
     }
     g.add(curve(p.brass,[[-w*.17,yy,d/2-.002],[0,yy-.012,d/2+.004],[w*.17,yy,d/2-.002]],.0037));

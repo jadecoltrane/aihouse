@@ -186,7 +186,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   {
     id: "kitchen_island",
-    name: "奶油法式实心岛台",
+    name: "奶油石面小岛台",
     room: "厨房",
     floor: 1,
     tags: ["Life_Food"],
@@ -203,7 +203,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 1,
     tags: ["Decor"],
     blocking: true,
-    footprint: { x0: -2.45, x1: -1.45, z0: 0.14, z1: 0.41 },
+    footprint: KITCHEN_LAYOUT.pantry.footprint,
     slots: [],
   },
   {
@@ -241,7 +241,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   {id:"dressing_warm_floor_lamp",name:"换装角暖光落地灯",room:"客厅",floor:1,tags:["Decor"],blocking:true,footprint:DRESSING_SALON.lamp.footprint,slots:[]},
   {
     id: "dining_table",
-    name: "餐厅法式原木长餐桌",
+    name: "四人法式圆餐桌",
     room: "餐厅",
     floor: 1,
     tags: ["Life_Food"],
