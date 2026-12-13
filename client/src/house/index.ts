@@ -139,13 +139,13 @@ function classifyMaterial(
   // 单 Mesh 桶不强制烘（isVc 只认 single/double），1 个件时留原材质、0 外观变化。
   // On phones the small metal and lacquer accents share a satin finish.
   if(vc.mobile && !std.map && !std.transparent && std.side===THREE.FrontSide &&
-    (mat===vc.frameMat || mat===vc.trimMat || !std.emissive.getHex())){
+    (!std.emissive.getHex())){
     return {key:"vc-s",material:vc.single,bakeColor:std.color,uvRepeat:null};
   }
-  if (mat === vc.wallMat || mat === vc.trimMat) {
+  if (mat === vc.wallMat) {
     return { key: "vc-warm", material: vc.warm, bakeColor: std.map ? vc.wallColor : std.color, uvRepeat: null };
   }
-  if (mat === vc.frameMat) {
+  if (mat === vc.frameMat || mat === vc.trimMat) {
     return { key: "vc-frame", material: vc.frame, bakeColor: std.color, uvRepeat: null };
   }
   const emissive = std.emissive ? std.emissive.getHex() : 0;
@@ -558,11 +558,11 @@ export function buildVilla(opts?: {
     // 压降：warm（墙＋饰条，r0.8/e#f5efe6@0.11）、frame（窗框，r0.5/e#fffdf8@0.1）
     warm: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.82,
-      emissive: facadePaint(mats.sunlitLook), emissiveIntensity: 0.11,
+      emissive: facadePaint(mats.sunlitLook), emissiveIntensity: 0.08,
     }),
     frame: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.5,
-      emissive: 0xfffdf8, emissiveIntensity: 0.1,
+      emissive: 0xffffff, emissiveIntensity: 0.08,
     }),
     // 压降：金属桶（柔和缎面珍珠玫瑰银质感，metalness 0.16／roughness 0.30＋微暖珠光，
     // 在无环境贴图场景下始终通透明亮，告别发黑发土）。
@@ -624,9 +624,11 @@ export function buildVilla(opts?: {
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "morning" ? .94 : phase === "dusk" ? .64 : .24);
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
-    if(opts?.mobile)syncWalls();
-    vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
+    vcBatch.warm.emissive.copy(mats.wall.emissive);
+    vcBatch.warm.emissiveIntensity = mats.wall.emissiveIntensity;
+    vcBatch.frame.emissive.copy(mats.windowTrim.emissive);
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
+    if(opts?.mobile)syncWalls();
   };
 
   const stats = () => {
