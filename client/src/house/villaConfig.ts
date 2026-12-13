@@ -23,8 +23,8 @@ export const RIDGE_Y = 7.98;
 export const VILLA_COLORS = {
   wallCream: 0xfffaf3, // 洁净明亮法式奶白外墙（告别发灰米黄）
   windowWhite: 0xffffff, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
-  tileRoof: 0xd96e90, // 清透法式覆盆子玫瑰粉瓦（提气不发灰）
-  tileRoofLight: 0xf4b6c9, // 温柔亮玫瑰浅边
+  tileRoof: 0xe3a7b8, // 柔和浅玫瑰粉瓦（对齐楼下店铺屋顶，不艳不发灰）
+  tileRoofLight: 0xf6d3dd, // 浅粉瓦边
   awningPink: 0xe37da0, // 明媚法式莓果玫瑰遮阳篷与招牌
   doorPink: 0xe489a8, // 清雅玫瑰粉主门
   shutterPink: 0xeba5bc, // 明亮粉蔷薇百叶窗
