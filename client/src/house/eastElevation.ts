@@ -78,10 +78,6 @@ export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
     if(wall==="e2")g.add(roses(m,w.id,z,y));
     // All east windows retain only their sculpted white arched casing.
   }
-  for(const z of [-2.745,2.745]){
-    const start=wall==="e1"?0:.05, end=wall==="e1"?2.518:2.55;
-    g.add(box(.068,end-start-.18,.122,m.fence,3.709,(start+end)/2,z,false));
-    for(const y of [start+.045,end-.045])g.add(box(.109,.09,.201,m.windowTrim,3.7295,y,z,false));
-  }
+  // Full-height corner pilasters are provided by shell.ts; do not stack overlapping duplicates.
   a.finish();
 }
