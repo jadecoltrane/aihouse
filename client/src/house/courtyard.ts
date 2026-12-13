@@ -190,6 +190,60 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 右柱外挂粉色小信箱（围栏线外，不挡院门开合）
     g.add(box(0.16, 0.2, 0.12, m.pinkDoor, 1.32, 0.85, f.z1 + 0.1));
 
+    // 东侧泳池花园拱门（z 1.65~3.10）＋北侧后院蔷薇拱门（x -2.50~-1.10）：打通泳池平台与海滨步道动线
+    const addRoseGate = (cx: number, cz: number, span: number, alongZ: boolean, name: string) => {
+      const gate = new THREE.Group();
+      gate.name = name;
+      gate.position.set(cx, 0, cz);
+      if (alongZ) gate.rotation.y = Math.PI / 2;
+      const half = span / 2;
+      for (const s of [-1, 1]) {
+        gate.add(box(0.16, 0.98, 0.16, m.fence, s * half, 0.49, 0));
+        gate.add(box(0.22, 0.06, 0.22, m.trim, s * half, 1.01, 0));
+        gate.add(cyl(0.022, 0.026, 0.98, m.windowTrim, s * (half - 0.02), 1.48, 0, 8));
+      }
+      const archPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16, a = Math.PI * (1 - t);
+        archPts.push(new THREE.Vector3(Math.cos(a) * (half - 0.02), 1.94 + Math.sin(a) * 0.56, 0));
+      }
+      const archCurve = new THREE.CatmullRomCurve3(archPts);
+      gate.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 20, 0.026, 6, false), m.windowTrim));
+      // Climbing rose clusters along the arch
+      for (let i = 1; i < 16; i += 2) {
+        const pt = archPts[i]!;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 5), i % 4 === 1 ? m.leaf : m.mintLeaf);
+        leaf.scale.set(1.2, 0.78, 0.9);
+        leaf.position.set(pt.x, pt.y, (i % 4 === 1 ? 0.04 : -0.04));
+        leaf.castShadow = false;
+        gate.add(leaf);
+        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 5), i % 3 === 0 ? m.windowTrim : m.shutterPink);
+        bloom.position.set(pt.x + (i % 2 ? 0.02 : -0.02), pt.y + 0.02, 0.065);
+        bloom.castShadow = false;
+        gate.add(bloom);
+      }
+      // Subtle warm lantern finial on each gate pier
+      for (const s of [-1, 1]) {
+        const lantern = cyl(0.036, 0.036, 0.085, m.lampWarm, s * half, 1.08, 0, 8);
+        lantern.castShadow = false;
+        gate.add(lantern);
+      }
+      g.add(gate);
+    };
+    addRoseGate(f.x1, 2.375, 1.45, true, "east_pool_rose_gate");
+    addRoseGate(-1.8, f.z0, 1.40, false, "north_pergola_rose_gate");
+    // Warm cream stepping stones through east rose gate toward pool terrace & through north gate to rose walk
+    for (const sx of [4.25, 4.82, 5.38, 5.98, 6.62]) {
+      const stone = cyl(0.24, 0.25, 0.024, m.paveWarm, sx, 0.037, 2.375 + (sx % 2 ? 0.04 : -0.04), 12);
+      stone.castShadow = false;
+      g.add(stone);
+    }
+    for (const sz of [-6.85, -7.42, -8.02]) {
+      const stone = cyl(0.23, 0.24, 0.024, m.paveWarm, -1.8, 0.037, sz, 12);
+      stone.castShadow = false;
+      g.add(stone);
+    }
+
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
     // Broad welcome landing and tapered stone cheek walls.
@@ -261,10 +315,19 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     g.add(box(1.3, 0.15, 0.28, m.stone, 1.8, 0.225, -5.515));
     g.add(box(1.3, 0.15, 0.15, m.stoneCap, 1.8, 0.375, -5.3));
 
-    // 喷泉水塘（放回）：圆形 Ø2.0H（缩小 20%，r=1.0），中心 (-3.35, 5.55) 左草坪居中；
-    // 弧形步道已改道走左草坪北边让开水池。中央微缩法式双层石雕叠水喷泉（4 件石雕合批 1 网格省 Draw call）
+    // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）
     {
       const fp = LAYOUT.fountain;
+      // Radial warm limestone plaza ring beneath the fountain
+      const apron = cyl(fp.r + 0.54, fp.r + 0.58, 0.026, m.paveWarm, fp.cx, 0.038, fp.cz, 32);
+      apron.castShadow = false;
+      apron.receiveShadow = true;
+      g.add(apron);
+      const curb = new THREE.Mesh(new THREE.TorusGeometry(fp.r + 0.55, 0.032, 6, 36), m.paveEdge);
+      curb.rotation.x = Math.PI / 2;
+      curb.position.set(fp.cx, 0.052, fp.cz);
+      curb.receiveShadow = true;
+      g.add(curb);
       const basin = cyl(fp.r, fp.r, 0.18, m.stone, fp.cx, 0.09, fp.cz, 32);
       basin.castShadow = false;
       g.add(basin);

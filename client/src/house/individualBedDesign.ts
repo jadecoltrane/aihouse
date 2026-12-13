@@ -419,7 +419,7 @@ export function makeBedAtlas() {
             const xx = x + ((y / 34) % 2) * 14;
             g.fillStyle = accent;
             g.beginPath();
-            if (typeof g.ellipse === "function") g.ellipse(xx + 7, y + 3, 5, 2.5, 0.4, 0, Math.PI * 2); else g.arc(xx + 7, y + 3, 4, 0, Math.PI * 2);
+            g.ellipse(xx + 7, y + 3, 5, 2.5, 0.4, 0, Math.PI * 2);
             g.fill();
             g.fillStyle = dark;
             g.beginPath();

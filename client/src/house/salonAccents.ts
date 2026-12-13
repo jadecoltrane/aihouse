@@ -8,8 +8,11 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
   };
-  const ivory=matte(0xfff1ed,.92), pink=matte(0xd4a2a6,.91);
-  const lemon=matte(0xffcf79), trim=matte(0xfff4e3,.76), gold=matte(0xe2ad64,.43,.25);
+  const ivory=matte(0xfff9f4,.90), pink=matte(0xf2a8be,.88);
+  const skyBlue=matte(0x98cfe6,.88), butter=matte(0xf7cf8a,.88), lilac=matte(0xcbb2e4,.88);
+  const trim=matte(0xfff5ec,.76);
+  const gold=new T.MeshStandardMaterial({color:0xf0d9e3,roughness:.28,metalness:.16,emissive:0xfff0f6,emissiveIntensity:.07});
+  materials.push(gold);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
   shadeMat.name="salon_lace_glow";materials.push(shadeMat);
@@ -73,34 +76,41 @@ export function buildSalonAccents() {
     geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
     return mesh(g,geo,mat,x,base,z,name);
   }
-  soft(front,1.292,.134,.342,2.822,.183,.119,ivory,.057,.025,"living_foyer_clean_back");
-  // A scalloped, channel-upholstered back reads from both the foyer and the salon.
-  for(let i=-4;i<=4;i++){
-    const x=2.822+i*.14;
-    const channel=puff(front,.156,.147,.35-.005*i*i,x,.209,.119,pink,"living_velvet_channel",12,.72);
-    channel.receiveShadow=true;
-    mesh(front,new T.SphereGeometry(.009,6,4),gold,x,.37,.193);
-  }
+  // Sculpted Parisian cloud-boucle continuous backrest with softly crowned pillow-top crest
+  // and refined pearl-rose trim welt — clean, airy silhouette from both salon and foyer.
+  soft(front,1.310,.142,.355,2.822,.178,.116,ivory,.068,.028,"living_foyer_clean_back");
+  const crestRail=mesh(front,new T.CapsuleGeometry(.056,1.18,6,14),ivory,2.822,.512,.112,"living_boucle_crest_rail");
+  crestRail.rotation.z=Math.PI/2;
+  // Subtle recessed pearl-rose piping strip along the back base
+  soft(front,1.260,.022,.016,2.822,.198,.184,gold,.008,.003,"living_back_welt");
+  // Low sculpted cloud return bolster along the east side of the chaise for a cohesive L-wrap
+  const chaiseSideBolster=mesh(back,new T.CapsuleGeometry(.052,.78,6,14),ivory,3.430,.345,-.46,"living_chaise_side_bolster");
+  chaiseSideBolster.rotation.x=Math.PI/2;
   plan.seats.forEach((s,i)=>{
     const chaise=i===3;
-    puff(chaise?back:front,chaise?.492:.414,chaise?plan.chaise.depth:.408,chaise?plan.chaise.top-.167:.133,s.x,.167,s.z,ivory,s.id,20,chaise?.69:.45);
+    puff(chaise?back:front,chaise?.492:.418,chaise?plan.chaise.depth:.414,chaise?plan.chaise.top-.167:.138,s.x,.167,s.z,ivory,s.id,20,chaise?.68:.44);
     if(!chaise){
-      const lumbar=puff(front,.410,.334,.113,s.x,.352,.019,trim,"living_loose_lumbar_"+i,16);
-      lumbar.geometry.translate(0,-.051,0);lumbar.rotation.x=1.37;
+      const lumbar=puff(front,.414,.338,.118,s.x,.356,.016,trim,"living_loose_lumbar_"+i,16);
+      lumbar.geometry.translate(0,-.051,0);lumbar.rotation.x=1.35;
     }
   });
-  // The only projecting arm is the foyer-side end; the chaise stays open to its view.
-  const arm=mesh(front,new T.CapsuleGeometry(.055,.294,4,12),ivory,2.207,.340,-.092,"living_rolled_arm");
+  // Sculpted rolled bouclé armrests with soft pearl-rose end medallions.
+  const arm=mesh(front,new T.CapsuleGeometry(.060,.310,6,14),ivory,2.204,.344,-.086,"living_rolled_arm");
   arm.rotation.x=Math.PI/2;
-  mesh(front,new T.SphereGeometry(.044,10,6).scale(.96,1,.37),trim,2.207,.340,-.279);
-  const shoulder=mesh(front,new T.CapsuleGeometry(.051,.186,4,12),ivory,3.432,.348,-.027,"living_chaise_short_rolled_shoulder");
+  mesh(front,new T.SphereGeometry(.044,10,6).scale(.96,1,.34),trim,2.204,.344,-.286);
+  mesh(front,new T.SphereGeometry(.016,8,6).scale(1,1,.45),gold,2.204,.344,-.302);
+  const shoulder=mesh(front,new T.CapsuleGeometry(.054,.198,6,14),ivory,3.432,.350,-.024,"living_chaise_short_rolled_shoulder");
   shoulder.rotation.x=Math.PI/2;
 
-  for(const [x,y,z,tilt,mat] of [
-    [2.318,.459,-.014,-.22,pink],[2.571,.441,-.005,.18,ivory],
-    [2.835,.461,-.021,-.12,lemon],[3.099,.444,-.01,.25,trim],[3.324,.457,-.015,-.17,pink],
+  // Four signature velvet cushions representing the four residents (Chii rose, Gemini sky, GPT butter, Grok lilac)
+  for(const [x,y,z,tilt,mat,tag] of [
+    [2.318,.458,-.014,-.22,pink,"chii"],
+    [2.582,.446,-.008,.18,skyBlue,"gemini"],
+    [2.852,.460,-.018,-.13,butter,"gpt"],
+    [3.128,.448,-.010,.22,lilac,"grok"],
+    [3.338,.454,-.018,-.16,ivory,"cream"],
   ] as const){
-    const p=puff(front,.231,.236,.089,x,y-.048,z-.083,mat,"living_plush_scatter",14);
+    const p=puff(front,.226,.228,.088,x,y-.048,z-.082,mat,"living_plush_scatter_"+tag,14);
     p.geometry.translate(0,-.044,0);p.rotation.set(1.31,tilt*.34,tilt,"YXZ");
   }
 
@@ -130,7 +140,7 @@ export function buildSalonAccents() {
   const knit=new T.BufferGeometry();knit.setAttribute("position",new T.Float32BufferAttribute(cp,3));
   knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));
   knit.setIndex(ci);knit.computeVertexNormals();
-  const blanket=new T.MeshStandardMaterial({color:0xc9a2ac,roughness:.94,side:T.DoubleSide});materials.push(blanket);
+  const blanket=new T.MeshStandardMaterial({color:0xa4cfb8,roughness:.92,side:T.DoubleSide});materials.push(blanket);
   mesh(back,knit,blanket,0,0,0,"living_knit_throw");
 
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
@@ -165,14 +175,24 @@ export function buildSalonAccents() {
     leg.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());
   }
   const tray=group("living_afternoon_tea_tray",-.023,.106);coffee.add(tray);
-  soft(tray,.212,.176,.013,0,topY,0,gold,.031,.003);
-  soft(tray,.193,.157,.007,0,topY+.012,0,pink,.028,.002);
-  for(const x of [-.047,.041]){
-    cylinder(tray,.031,.037,.007,trim,x,topY+.022,.015,11);
-    cylinder(tray,.020,.014,.024,trim,x,topY+.036,.015,10,true);
-    const handle=mesh(tray,new T.TorusGeometry(.008,.0025,4,9),gold,x+.020,topY+.037,.015);
+  soft(tray,.224,.188,.013,0,topY,0,gold,.031,.003);
+  soft(tray,.205,.168,.007,0,topY+.012,0,stone,.028,.002);
+  // Four signature pastel teacups for the four residents (Chii rose, Gemini sky, GPT butter, Grok lilac)
+  for(const [cx,cz,cupMat] of [
+    [-.054,-.036,pink],[.054,-.036,skyBlue],[-.054,.044,butter],[.054,.044,lilac],
+  ] as const){
+    cylinder(tray,.027,.032,.006,trim,cx,topY+.021,cz,11);
+    cylinder(tray,.018,.013,.022,cupMat,cx,topY+.034,cz,10);
+    const handle=mesh(tray,new T.TorusGeometry(.007,.0022,4,9),gold,cx+.018,topY+.035,cz);
     handle.rotation.y=.3;
-    cylinder(tray,.017,.017,.003,vein,x,topY+.046,.015,10);
+    cylinder(tray,.015,.015,.003,vein,cx,topY+.044,cz,10);
+  }
+  // Miniature center 2-tier porcelain macaron stand
+  cylinder(tray,.004,.005,.072,gold,0,topY+.052,.004,8);
+  cylinder(tray,.030,.028,.005,stone,0,topY+.042,.004,12);
+  cylinder(tray,.022,.020,.005,stone,0,topY+.074,.004,12);
+  for(const [mx,mz,mMat] of [[-.012,-.008,pink],[.012,-.008,skyBlue],[-.010,.011,butter],[.010,.011,lilac]] as const){
+    cylinder(tray,.008,.008,.008,mMat,mx,topY+.049,.004+mz,8);
   }
 
   const p=plan.lamp;

@@ -43,7 +43,7 @@ export const FLOOR_VIEW_ORDER: FloorView[] = [
  */
 export type RoomName =
   | "客厅" | "餐厅" | "厨房" | "花房" | "茶室"
-  | "书房" | "工作室" | "卧室A" | "卧室B";
+  | "书房" | "工作室" | "衣帽间" | "阁楼睡房";
 
 export const ROOM_FOCUS: Record<
   RoomName,
@@ -61,12 +61,12 @@ export const ROOM_FOCUS: Record<
   茶室: { floor: 1, target: { x: 1.8, y: 1.7, z: -4.0 }, azimuthDeg: 45, elevationDeg: 32 },
   书房: { floor: 2, target: { x: 2.5, y: 4.2, z: -2.1 }, azimuthDeg: 45, elevationDeg: 35 },
   工作室: { floor: 2, target: { x: -2.4, y: 4.2, z: -1.25 }, azimuthDeg: 10, elevationDeg: 30 },
-  卧室A: { floor: 2, target: { x: 2.5, y: 4.2, z: 0.8 }, azimuthDeg: 135, elevationDeg: 32 },
-  卧室B: { floor: 3, target: { x: 1.875, y: 6.4, z: 0 }, azimuthDeg: 45, elevationDeg: 40 },
+  衣帽间: { floor: 2, target: { x: 2.35, y: 4.15, z: 1.15 }, azimuthDeg: 135, elevationDeg: 32 },
+  阁楼睡房: { floor: 3, target: { x: 1.875, y: 6.4, z: 0.45 }, azimuthDeg: 45, elevationDeg: 40 },
 } as const;
 
 export const ROOM_ORDER: RoomName[] = [
-  "客厅", "餐厅", "厨房", "花房", "茶室", "书房", "工作室", "卧室A", "卧室B",
+  "客厅", "餐厅", "厨房", "花房", "茶室", "书房", "工作室", "衣帽间", "阁楼睡房",
 ];
 
 /** 昼夜时段：清晨 5:30–10:30、正午 10:30–17:00、傍晚 17:00–19:30、夜晚其余。 */

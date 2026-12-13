@@ -113,14 +113,14 @@ export function terraceChair(m:Materials,name:string,x:number,z:number,angle:num
   chair.add(curve([[-.12,.29,-.106],[-.153,.428,-.171],[-.107,.574,-.198],
     [0,.603,-.204],[.107,.574,-.198],[.153,.428,-.171],[.12,.29,-.106]],.014,cream,16));
   chair.add(curve([[-.143,.36,-.147],[0,.337,-.152],[.143,.36,-.147]],.011,cream,5));
-  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xff91b9,roughness:.89}),0,.322,0,18);
+  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xe5b3c2,roughness:.89}),0,.322,0,18);
   seat.name="collection_outdoor_seat";
   chair.add(cyl(.171,.161,.023,cream,0,.2935,0,18),seat);
   return noShadow(chair);
 }
 
 export function terraceBistro(m:Materials){
-  const table=floorGroup("collection_table_terrace",-2.25,0,1.65);
+  const table=floorGroup("collection_table_terrace",-2.42,0,1.72);
   const top=cyl(.28,.275,.027,m.windowTrim,0,.5245,0,28);
   top.name="collection_tabletop";
   table.add(top,cyl(.276,.271,.01,m.brassMatte,0,.506,0,28));
@@ -134,11 +134,10 @@ export function terraceBistro(m:Materials){
   return noShadow(table);
 }
 
-/** Local to furn_2f (.0 = terrace tile level). Position north of the existing bistro set. */
+/** Local to furn_2f (.0 = terrace tile level). Keep door threshold clear and tuck side lamp into solid wall corner. */
 export function terraceAccents(m:Materials){
   const g=floorGroup("near_house_terrace",0,0,0);
-  const chair=terraceChair(m,"near_house_wicker_chair",-2.755,.765,.12);
-  const table=floorGroup("near_house_terrace_side_table",-2.105,0,.742);
+  const table=floorGroup("near_house_terrace_side_table",-2.84,0,.72);
   table.add(cyl(.092,.107,.031,m.stone,0,.0155,0,14));
   table.add(cyl(.021,.033,.280,m.stoneCap,0,.165,0,10));
   const tray=cyl(.135,.126,.034,m.stoneCap,0,.318,0,20);
@@ -159,13 +158,13 @@ export function terraceAccents(m:Materials){
     bead.position.set(-1.2+2.4*Math.cos(a),.666,.5+2.4*Math.sin(a));
     g.add(bead);
   }
-  g.add(chair,table);
+  g.add(table);
   return noShadow(g);
 }
 
-/** Tiny supported props: no changes to chairs, bistro layout or routes. */
+/** Tiny supported props: kept synced with bistro table center. */
 export function terraceTeaSetting(m:Materials){
-  const g=floorGroup("viewing_terrace_tea",-2.25,.538,1.65);
+  const g=floorGroup("viewing_terrace_tea",-2.42,.538,1.72);
   for(const [x,z] of [[-.116,.053],[.108,.086]]) {
     g.add(cyl(.053,.046,.006,m.windowTrim,x,.003,z,12));
     g.add(cyl(.035,.024,.037,m.shutterPink,x,.0245,z,10));

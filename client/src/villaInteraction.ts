@@ -37,7 +37,7 @@ export function createFloorDoubleTap(){
     last=hit?null:{floor,x,y,time};return hit;
   };
 }
-export type DayMode = "auto" | "day" | "dusk" | "night";
-export function nextDayMode(mode:DayMode):DayMode {return ({auto:"day",day:"dusk",dusk:"night",night:"auto"} as const)[mode];}
+export type DayMode = "auto" | "morning" | "day" | "dusk" | "night";
+export function nextDayMode(mode:DayMode):DayMode {return ({auto:"morning",morning:"day",day:"dusk",dusk:"night",night:"auto"} as const)[mode];}
 export function dockRing(status:"working"|"idle",reviewPending=false){return status==="working"?"working":reviewPending?"review":"idle";}
 export function newActivity(previous:number|null, next:number|null){return previous!==null&&next!==null&&next>previous;}

@@ -510,11 +510,22 @@ export function buildShell(m: Materials): GroupMap {
     // P1-3：室内片外缘内收 0.075 至墙内皮（±3.525/±2.825），电梯洞口四边各外扩 0.02（电梯井道零改动）；
     // 露台片另挤一片（m.terraceFloor）：与室内片同厚同高、共边不重叠，面层换浅奶油大方砖
     g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
-    const terrace=arcCutSlabMesh(terraceSlabShape(),m.terraceFloor);
+    const terrace=arcCutSlabMesh(terraceSlabShape(),m.windowTrim);
     // The extruded slab is rotated -90° on X, so its local +Z is the walking surface.
     const tiles=splitFaceByLocalNormal(terrace,0,0,1,cafeTile(m));
     if(tiles){tiles.castShadow=true;g.add(tiles);}
     g.add(terrace);
+    // Painted cream-ivory curved cornice moulding along the southwest terrace underside & rim
+    for (const [cy, cr] of [[0.008, 0.018], [0.112, 0.013]] as const) {
+      const corniceGeo = new THREE.TorusGeometry(2.406, cr, 8, 32, Math.PI / 2);
+      corniceGeo.rotateX(Math.PI / 2);
+      corniceGeo.rotateY(-Math.PI / 2);
+      const cornice = new THREE.Mesh(corniceGeo, m.windowTrim);
+      cornice.position.set(-1.2, cy, 0.5);
+      cornice.castShadow = false;
+      cornice.receiveShadow = true;
+      g.add(cornice);
+    }
     // A single mitred cream moulding on the approved front and east faces.
     g.add(frontRightBelt(m));
     g.add(box(3.67, 0.065, 0.06, m.windowTrim, -1.835, 0.12, -3.0, false));
@@ -523,67 +534,86 @@ export function buildShell(m: Materials): GroupMap {
     // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
     // 2026-12-11 系统性防闪：原 0.02 厚时顶面距楼板顶仅 0.02（近共面），加厚到 0.03 拉开到 0.03
     g.add(box(1.0, 0.03, 0.15, m.stoneCap, 2.35, 0.135, 2.9, false));
-    // v19 P1-4：东南小阳台半圆板减薄至 0.08（世界 y 2.90~2.98，顶面仍低于 3.00 防共面），
-    // 拉开与下方 1F 餐厅大拱窗外框顶（2.685）的墙面间距
-    const se = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.08, 16, 1, false, -Math.PI / 2, Math.PI), m.terraceFloor);
-    se.position.set(2.35, 0.06, 2.9);
+    // 东南法式半圆阳台：洁净瓷白阶梯雕花底座（告别棕色厚底），上层微嵌奶油石踏面，整体融入奶油白立面
+    const se = new THREE.Mesh(new THREE.CylinderGeometry(0.80, 0.78, 0.082, 24, 1, false, -Math.PI / 2, Math.PI), m.windowTrim);
+    se.position.set(2.35, 0.058, 2.9);
     se.castShadow = true; se.receiveShadow = true;
     g.add(se);
-    // 东南小阳台 0.72H 半圆法式护栏（v17：加粗圆润扶手＋法式顶带装饰圈＋纤细圆柱竖栏，告别单薄铁丝感且通透不挡小人）
+    const seCornice = new THREE.Mesh(new THREE.CylinderGeometry(0.825, 0.815, 0.024, 24, 1, false, -Math.PI / 2, Math.PI), m.windowTrim);
+    seCornice.position.set(2.35, 0.098, 2.9);
+    seCornice.castShadow = false; seCornice.receiveShadow = true;
+    g.add(seCornice);
+    const seSoffit = new THREE.Mesh(new THREE.CylinderGeometry(0.73, 0.68, 0.036, 24, 1, false, -Math.PI / 2, Math.PI), m.windowTrim);
+    seSoffit.position.set(2.35, 0.002, 2.9);
+    seSoffit.castShadow = false; seSoffit.receiveShadow = true;
+    g.add(seSoffit);
+    const sePad = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.008, 24, 1, false, -Math.PI / 2, Math.PI), m.stoneCap);
+    sePad.position.set(2.35, 0.111, 2.9);
+    sePad.castShadow = false; sePad.receiveShadow = true;
+    g.add(sePad);
+    // 精致巴黎风弧形护栏：14 根纤细瓷白立柱＋细浅香槟金双横栏＋精致菱形雕花腰带（去掉粗笨椭圆和大粉球）
+    const seCount = 14;
     const sePos: [number, number, number][] = [];
-    const seBeads: [number, number, number][] = [];
-    for (let i = 0; i <= 8; i++) {
-      const a = -Math.PI / 2 + (i / 8) * Math.PI;
-      sePos.push([2.35 + 0.78 * Math.sin(a), 0.14, 2.9 + 0.78 * Math.cos(a)]);
-      if (i < 8) {
-        const am = -Math.PI / 2 + ((i + 0.5) / 8) * Math.PI;
-        seBeads.push([2.35 + 0.78 * Math.sin(am), 0.785, 2.9 + 0.78 * Math.cos(am)]);
+    const seMid: [number, number, number][] = [];
+    for (let i = 0; i <= seCount; i++) {
+      const a = -Math.PI / 2 + (i / seCount) * Math.PI;
+      sePos.push([2.35 + 0.78 * Math.sin(a), 0.13, 2.9 + 0.78 * Math.cos(a)]);
+      if (i < seCount) {
+        const am = -Math.PI / 2 + ((i + 0.5) / seCount) * Math.PI;
+        seMid.push([2.35 + 0.78 * Math.sin(am), 0.70, 2.9 + 0.78 * Math.cos(am)]);
       }
     }
-    g.add(roundBalusterMesh(sePos, 0.7, m.windowTrim, 0.016));
-    // 两端贴墙微粗端柱
+    g.add(roundBalusterMesh(sePos, 0.70, m.windowTrim, 0.0115));
+    // 立柱中段精致浅金小圆环装饰
+    const collarGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.022, 8);
+    const collars = new THREE.InstancedMesh(collarGeo, m.gold, sePos.length);
+    const cm4 = new THREE.Matrix4();
+    sePos.forEach((p, i) => { cm4.makeTranslation(p[0], 0.43, p[2]); collars.setMatrixAt(i, cm4); });
+    collars.castShadow = false;
+    g.add(collars);
+    // 两端贴墙修长法式端柱＋小金顶珠
     for (const x of [1.57, 3.13]) {
-      const post = cyl(0.028, 0.028, 0.74, m.windowTrim, x, 0.5, 2.9, 10);
+      const post = cyl(0.024, 0.026, 0.73, m.windowTrim, x, 0.485, 2.9, 10);
       post.castShadow = false;
-      g.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), m.gold);
+      cap.position.set(x, 0.865, 2.9);
+      g.add(post, cap);
     }
-    // 加粗圆润顶扶手＋法式上装饰细栏＋底栏
-    const seRail = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.038, 10, 28, Math.PI), m.windowTrim);
+    // 纤细雅致瓷白顶扶手＋双细浅香槟金饰线＋底栏
+    const seRail = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.026, 10, 32, Math.PI), m.windowTrim);
     seRail.rotation.x = Math.PI / 2;
-    seRail.position.set(2.35, 0.84, 2.9);
+    seRail.position.set(2.35, 0.835, 2.9);
     seRail.castShadow = false;
     g.add(seRail);
-    const seFrieze = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.016, 6, 24, Math.PI), m.brassMatte);
-    seFrieze.rotation.x = Math.PI / 2;
-    seFrieze.position.set(2.35, 0.73, 2.9);
-    seFrieze.castShadow = false;
-    g.add(seFrieze);
-    const seBotRail = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.022, 8, 24, Math.PI), m.windowTrim);
+    for (const fy of [0.745, 0.655]) {
+      const frieze = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.009, 6, 30, Math.PI), m.gold);
+      frieze.rotation.x = Math.PI / 2;
+      frieze.position.set(2.35, fy, 2.9);
+      frieze.castShadow = false;
+      g.add(frieze);
+    }
+    const seBotRail = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.018, 8, 28, Math.PI), m.windowTrim);
     seBotRail.rotation.x = Math.PI / 2;
-    seBotRail.position.set(2.35, 0.15, 2.9);
+    seBotRail.position.set(2.35, 0.145, 2.9);
     seBotRail.castShadow = false;
     g.add(seBotRail);
-    {
-      // Eight open gilt ovals between the balusters leave the balcony transparent.
-      for(const [x,,z] of seBeads){
-        const oval=new THREE.Mesh(new THREE.TorusGeometry(.111,.011,4,14),m.brassMatte);
-        oval.position.set(x,.44,z);oval.scale.y=1.87;
-        oval.rotation.y=Math.atan2(x-2.35,z-2.9);
-        g.add(oval);
-      }
-      const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.032, 6, 4), m.pinkDoor, seBeads.length);
-      const m4 = new THREE.Matrix4();
-      seBeads.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); beads.setMatrixAt(i, m4); });
-      beads.castShadow = false;
-      g.add(beads);
-    }
-    // v19 P1-4：底部弧形托架微抬收细（底标高 y≈2.85，高出 1F 餐厅拱窗外框顶 2.685 达 0.165H，不压拱顶）
-    const seBracket = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.024, 8, 24, Math.PI), m.windowTrim);
+    // 顶带精致浅金菱形花饰（纤巧通透，绝不抢眼）
+    const diamondGeo = new THREE.OctahedronGeometry(0.024, 0);
+    const diamonds = new THREE.InstancedMesh(diamondGeo, m.gold, seMid.length);
+    seMid.forEach((p, i) => {
+      cm4.makeScale(0.95, 1.35, 0.55);
+      cm4.setPosition(p[0], p[1], p[2]);
+      diamonds.setMatrixAt(i, cm4);
+    });
+    diamonds.castShadow = false;
+    g.add(diamonds);
+    // 瓷白细弧线托边＋精致端托块
+    const seBracket = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.016, 8, 28, Math.PI), m.windowTrim);
     seBracket.rotation.x = Math.PI / 2;
-    seBracket.position.set(2.35, 0.0, 2.9);
+    seBracket.position.set(2.35, -0.008, 2.9);
     seBracket.castShadow = false;
     g.add(seBracket);
-    for (const x of [1.57, 3.13]) g.add(box(0.05, 0.08, 0.05, m.windowTrim, x, 0.0, 2.9, false));
+    for (const x of [1.57, 3.13]) g.add(box(0.048, 0.072, 0.048, m.windowTrim, x, 0.005, 2.9, false));
     // 2F southwest terrace: the same simple white vertical guard as the small balcony.
     const arcPos: [number, number, number][] = [];
     for(const [y,r] of [[.85,.029],[.15,.021]] as const){
@@ -922,6 +952,44 @@ export function buildShell(m: Materials): GroupMap {
     // 工作室南外墙一对自发光复古壁灯（z=0.49，P1-17）；黄标闪烁次修：灯体 castShadow=false，与全屋其他壁灯一致，消灯周阴影 acne
     // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=0.475，朝南）
     for (const x of [-3.5, -1.3]) dressLantern(dgS2, m, x, 1.6, 0.475, "s");
+    // 2F 西南露台法式轻盈遮阳篷（贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空）
+    {
+      const awning = new THREE.Group();
+      awning.name = "terrace_french_awning";
+      const ax0 = -3.34, ax1 = -1.36, span = ax1 - ax0, cx = (ax0 + ax1) / 2;
+      const depth = 0.88, yTop = 2.24, yFront = 1.98;
+      const slopeLen = Math.hypot(depth, yTop - yFront);
+      const slopeAng = Math.atan2(yTop - yFront, depth);
+      const stripes = 9, sw = span / stripes;
+      for (let i = 0; i < stripes; i++) {
+        const sx = ax0 + (i + 0.5) * sw;
+        const mat = i % 2 === 0 ? m.awningPink : m.windowTrim;
+        const panel = box(sw + 0.002, 0.022, slopeLen, mat, sx, (yTop + yFront) / 2, 0.475 + depth / 2, false);
+        panel.rotation.x = slopeAng;
+        panel.userData.skipVillaPicking = true;
+        awning.add(panel);
+        // 轻盈扇贝前垂边（scalloped valance）
+        const tab = box(sw * 0.96, 0.11, 0.016, mat, sx, yFront - 0.055, 0.475 + depth, false);
+        tab.userData.skipVillaPicking = true;
+        awning.add(tab);
+        const drop = cyl(sw * 0.46, sw * 0.46, 0.016, mat, sx, yFront - 0.11, 0.475 + depth, 10);
+        drop.rotation.x = Math.PI / 2;
+        drop.castShadow = false;
+        drop.userData.skipVillaPicking = true;
+        awning.add(drop);
+      }
+      // 墙面滚筒盒＋两侧纤细香槟金支臂
+      awning.add(box(span + 0.08, 0.065, 0.07, m.windowTrim, cx, yTop + 0.015, 0.505, false));
+      for (const bx of [ax0 + 0.08, ax1 - 0.08]) {
+        const arm = box(0.022, 0.022, depth * 0.96, m.brassMatte, bx, (yTop + yFront) / 2 - 0.03, 0.475 + depth * 0.48, false);
+        arm.rotation.x = slopeAng;
+        awning.add(arm);
+        const brace = box(0.018, 0.018, 0.46, m.brassMatte, bx, yFront - 0.16, 0.475 + 0.22, false);
+        brace.rotation.x = -0.68;
+        awning.add(brace);
+      }
+      dgS2.add(awning);
+    }
     // 露台玻璃门（P0-11）：x=-1.20 沿 z 向——两道拱形柱廊＋内侧 z 0.85~2.45 双开透明玻璃门
     for (const z of [0.85, 2.45]) g.add(cyl(0.09, 0.09, H - 0.12, m.trim, -1.2, (H - 0.12) / 2, z, 10));
     for (const s of [-1, 1]) {
@@ -996,14 +1064,36 @@ export function buildShell(m: Materials): GroupMap {
     if (gable2fIn) g.add(gable2fIn);
   }
 
-  /* ---------- 2F: retain only the short study screen, not the divider at the beds. ---------- */
+  /* ---------- 2F: French 1.1m wainscot half-wall + slim arched glass screen (study / bedroom). ---------- */
   {
     const g = makeGroup(G, "part_2f_int", f2, H);
-    // 书房南侧半高墙：x 1.35~2.0 / z=-0.36，高 1.10H
-    const studyDivider = box(0.65, 1.1, 0.12, m.wallInner, 1.675, 0.55, -0.36);
+    // 1.1m 法式护墙半墙 + 纤细香槟金长虹玻璃拱屏（x 1.24~2.02 / z=-0.36），卧室通道 x=2.02~3.52 仍完全畅通
+    const buildDivider = () => {
+      const part = new THREE.Group();
+      const w = 0.78, cx = 1.63, cz = -0.36;
+      // 1.1m 奶油白法式护墙板半墙＋踢脚＋顶帽
+      part.add(box(w, 1.08, 0.11, m.wallInner, cx, 0.54, cz));
+      part.add(box(w + 0.02, 0.09, 0.13, m.windowTrim, cx, 0.045, cz, false));
+      part.add(box(w + 0.04, 0.038, 0.15, m.windowTrim, cx, 1.095, cz, false));
+      // 双面法式线框浮雕
+      for (const s of [-1, 1]) {
+        part.add(box(w - 0.14, 0.72, 0.016, m.windowTrim, cx, 0.58, cz + s * 0.062, false));
+      }
+      // 1.1m~2.08m 纤细香槟金框＋半透磨砂拱形玻璃屏风
+      const gH = 0.94, gBase = 1.115;
+      const pane = glassPlane(w - 0.08, gH - 0.06, m.glassInner, cx, gBase + gH / 2, cz, 0, 11, "inner");
+      pane.userData.skipVillaPicking = true;
+      part.add(pane);
+      for (const sx of [cx - w / 2 + 0.025, cx, cx + w / 2 - 0.025]) {
+        part.add(box(0.026, gH, 0.034, m.brassMatte, sx, gBase + gH / 2, cz, false));
+      }
+      for (const sy of [gBase + 0.015, gBase + gH * 0.52, gBase + gH - 0.015]) {
+        part.add(box(w - 0.02, 0.024, 0.034, m.brassMatte, cx, sy, cz, false));
+      }
+      return part;
+    };
+    const studyDivider = buildDivider();
     if(m.sunlitLook){
-      // Only the short study screen disappears in cutaways. Its original
-      // mesh is still present in full view; the bedroom passage stays open.
       const viewingScreen = new THREE.Group();
       viewingScreen.name = "study_halfwall_cutaway";
       viewingScreen.userData = {hideWhenCut:true,minCutScale:.87};

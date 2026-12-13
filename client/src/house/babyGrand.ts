@@ -56,11 +56,13 @@ function rounded(g:T.Group,m:T.Material,w:number,d:number,h:number,r:number,y:nu
 }
 
 export function buildBabyGrand(m:Palette){
-  const lacquer=new T.MeshPhysicalMaterial({color:0xfff6e7,roughness:.35,metalness:.02,clearcoat:.6,clearcoatRoughness:.34});
-  const champagne=new T.MeshStandardMaterial({color:0xdbb884,metalness:.22,roughness:.45});
-  const blush=new T.MeshStandardMaterial({color:0xf4bdce,roughness:.90});
-  const black=new T.MeshStandardMaterial({color:0x26222a,roughness:.55});
-  const soundboard=new T.MeshStandardMaterial({color:0xbf8954,roughness:.65});
+  const lacquer=new T.MeshPhysicalMaterial({color:0xfffdf8,roughness:.28,metalness:.02,clearcoat:.75,clearcoatRoughness:.24});
+  const champagne=new T.MeshStandardMaterial({color:0xf2dce6,metalness:.16,roughness:.28,emissive:0xfff1f6,emissiveIntensity:.08});
+  const blush=new T.MeshStandardMaterial({color:0x98cbb4,roughness:.84});
+  const ivoryKey=new T.MeshStandardMaterial({color:0xffffff,roughness:.24,metalness:.02,emissive:0xfff9ef,emissiveIntensity:.08});
+  const black=new T.MeshStandardMaterial({color:0x3d3846,roughness:.30,metalness:.14});
+  const keyFelt=new T.MeshStandardMaterial({color:0xc94e72,roughness:.92});
+  const soundboard=new T.MeshStandardMaterial({color:0xedd4a6,roughness:.46});
   const lamplight=new T.MeshStandardMaterial({color:0xffebd3,emissive:0xeeb27a,emissiveIntensity:.27,roughness:.86,side:T.DoubleSide});
   const piano=new T.Group();piano.name="interior_french_baby_grand";piano.position.set(plan.x,0,plan.z);piano.rotation.y=plan.angle;piano.scale.setScalar(plan.scale);
   caseLayer(piano,lacquer,.029,.423,1,false,"piano_case_base");
@@ -73,20 +75,24 @@ export function buildBabyGrand(m:Palette){
   }
   const lid=new T.Group();lid.name="piano_half_propped_lid";lid.position.set(-.389,.528,0);lid.rotation.z=.54;
   const lidInset=new T.Group();lidInset.position.x=.389;lid.add(lidInset);piano.add(lid);
-  caseLayer(lidInset,champagne,.008,0,1.009,false,"piano_lid_champagne_edge");
-  caseLayer(lidInset,lacquer,.014,.008,1.010,false,"piano_pearl_white_lid");
+  // Bright pearl-white lid underside with a delicate champagne-gold outer ring (no muddy dark underside!)
+  caseLayer(lidInset,lacquer,.018,.002,1.009,false,"piano_pearl_white_lid");
+  caseLayer(lidInset,champagne,.008,0,1.012,true,"piano_lid_champagne_edge");
   rod(piano,champagne,[.272,.471,-.115],[.201,.878,-.155],.007,.005,"piano_gold_lid_prop");
   for(let i=0;i<17;i++){
     const a=-.326+i*.038;
     const t=-.308+i*.018;
-    rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0013,.0013,"piano_string",4);
+    rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0014,.0014,"piano_string",4);
   }
   box(piano,lacquer,.879,.039,.153,0,.423,.134,"piano_key_shelf");
-  box(piano,black,.774,.008,.129,0,.447,.129,"piano_dark_keybed");
+  // Clean cream keybed + rose-velvet key-felt strip at the back of the keys
+  box(piano,lacquer,.774,.008,.129,0,.446,.129,"piano_dark_keybed");
+  box(piano,keyFelt,.758,.006,.010,0,.457,.074,"piano_key_felt");
   for(let i=0;i<37;i++){
     const step=.752/37,x=-.376+(i+.5)*step;
-    box(piano,m.linen,step-.0012,.008,.116,x,.454,.137,"piano_ivory_key");
-    if(i!==36&&i%7!==2&&i%7!==6)box(piano,black,step*.55,.010,.071,x+step*.5,.463,.117,"piano_dark_key");
+    // Crisp bright ivory natural keys standing proud above the keybed
+    box(piano,ivoryKey,step-.0018,.012,.118,x,.456,.138,"piano_ivory_key");
+    if(i!==36&&i%7!==2&&i%7!==6)box(piano,black,step*.44,.011,.066,x+step*.5,.465,.113,"piano_dark_key");
   }
   for(const x of [-.415,.415]) box(piano,lacquer,.049,.025,.132,x,.453,.131,"piano_key_cheek");
   box(piano,champagne,.790,.008,.010,0,.469,.077,"piano_fallboard_gold_line");
@@ -163,5 +169,5 @@ export function buildBabyGrand(m:Palette){
   add(lamp,new T.TorusGeometry(.152,.0025,4,28),lacquer,0,.754,0).rotation.x=-Math.PI/2;
   add(lamp,new T.CylinderGeometry(.090,.090,.008,18),lacquer,0,.884,0);
   add(lamp,new T.SphereGeometry(.012,8,5),champagne,0,.896,0);
-  return {piano,bench,rug,lamp,materials:[lacquer,champagne,blush,black,soundboard,lamplight]};
+  return {piano,bench,rug,lamp,materials:[lacquer,champagne,blush,ivoryKey,black,keyFelt,soundboard,lamplight]};
 }

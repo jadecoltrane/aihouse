@@ -37,19 +37,19 @@ function textile(p:Palette,kind:"pile"|"check"){
 
 export function atticPalette(p:Palette){
   const tone=(color:number,map?:T.Texture)=>{
-    const m=new T.MeshStandardMaterial({color,map:map??null,roughness:.96});
+    const m=new T.MeshStandardMaterial({color,map:map??null,roughness:.92});
     p.register(m);return m;
   };
-  const cream=tone(0xfff2df), linen=tone(0xfff6ed), ash=tone(0xe1bda0), rose=tone(0xe5bfc1);
+  const cream=tone(0xfff9f0), linen=tone(0xfffcf8), ash=tone(0xeec9a9), rose=tone(0xf0a6be);
   return {
-    ...p,cream,linen,ash,rose,princessIvory:tone(0xfff1df),
+    ...p,cream,linen,ash,rose,princessIvory:tone(0xfffaf2),
     atticWood:cream,atticTextile:rose,
     loungePink:tone(0xffffff,textile(p,"check")),
     loungeTrim:rose,
     member:{
       ...p.member,
-      gpt:{wood:cream,edge:tone(0xd3b17b),textile:tone(0xffdb86)},
-      grok:{wood:cream,edge:tone(0xa65b9c),textile:tone(0xdfa3df)},
+      gpt:{wood:cream,edge:tone(0xe3a868),textile:tone(0xf8ddb0)},
+      grok:{wood:cream,edge:tone(0xa282c8),textile:tone(0xd8c2ec)},
     },
   };
 }
@@ -59,41 +59,50 @@ export function atticQuilt(p:Palette,warm:boolean){
   if(c){
     c.width=c.height=256;
     const ctx=c.getContext("2d")!;
-    ctx.fillStyle=warm?"#f7e9bd":"#f6c7eb";ctx.fillRect(0,0,256,256);
-    ctx.strokeStyle=warm?"#d89a4c":"#bc78b5";ctx.lineWidth=1.6;
+    // Bright cottage butter-cream for GPT (IMG_0818) & soft starry lilac-ivory for Grok (IMG_0817/0822)
+    ctx.fillStyle=warm?"#fff8ea":"#f6effc";ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle=warm?"#e6ba7d":"#b896d6";ctx.lineWidth=1.5;
     ctx.strokeRect(14,15,228,226);
-    // Sunbursts on the honey silk, four-point stars on the lilac silk.
-    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
-      const x=56+col*46+(row%2)*8,y=59+row*45;
-      const n=warm?12:4;
-      ctx.beginPath();
-      for(let i=0;i<n*2;i++){
-        const a=i*Math.PI/n,r=i%2?(warm?7:4):14;
-        const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
-        if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
-      }
-      ctx.closePath();ctx.fillStyle=warm?"#fffaf0":"#fff3fe";ctx.fill();ctx.stroke();
-    }
-    // The embroidered border is painted on the existing quilt atlas, not extra geometry.
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=2.0;
     ctx.strokeRect(20,21,216,214);
-    for(const yy of [29,227])for(let x=30;x<240;x+=14){
-      ctx.beginPath();ctx.moveTo(x-4,yy);ctx.quadraticCurveTo(x,yy-5,x+4,yy);ctx.quadraticCurveTo(x,yy+5,x-4,yy);ctx.stroke();
-    }
-    ctx.strokeStyle=warm?"#fff5d4":"#fff1ff";ctx.lineWidth=1.3;
-    for(let y=25;y<240;y+=5){
-      ctx.fillStyle=y%3?"rgba(255,255,244,.17)":"rgba(159,115,96,.075)";
-      ctx.fillRect(18,y,220,1.5);
+    if(warm){
+      // Cottage white mini daisies with sunny butter centers & soft sage leaves
+      for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+        const x=42+col*42+(row%2)*14,y=44+row*40;
+        ctx.fillStyle="#a8c9a4";
+        ctx.beginPath();ctx.ellipse(x+8,y+4,5,2.4,0.4,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle="#ffffff";
+        for(let k=0;k<6;k++){
+          const a=k*Math.PI/3;
+          ctx.beginPath();ctx.arc(x+Math.cos(a)*5.5,y+Math.sin(a)*5.5,3.2,0,Math.PI*2);ctx.fill();
+        }
+        ctx.fillStyle="#f2b866";
+        ctx.beginPath();ctx.arc(x,y,3.0,0,Math.PI*2);ctx.fill();
+      }
+    }else{
+      // Romantic starry lilac-ivory brocade & delicate white lace scallops
+      for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+        const x=54+col*46+(row%2)*10,y=54+row*44;
+        ctx.beginPath();
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4,r=i%2?4.5:12.5;
+          const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
+          if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+        }
+        ctx.closePath();ctx.fillStyle="#ffffff";ctx.fill();
+        ctx.strokeStyle="#c5a6e0";ctx.lineWidth=1.2;ctx.stroke();
+      }
     }
     for(const direction of [-1,1]){
-      for(let x=19;x<237;x+=14){
-        const y=128+direction*91;ctx.beginPath();
-        ctx.moveTo(x,y);ctx.quadraticCurveTo(x+7,y+direction*8,x+14,y);ctx.stroke();
+      ctx.strokeStyle=warm?"#f0cc96":"#caaee2";ctx.lineWidth=1.5;
+      for(let x=19;x<237;x+=16){
+        const y=128+direction*94;ctx.beginPath();
+        ctx.moveTo(x,y);ctx.quadraticCurveTo(x+8,y+direction*9,x+16,y);ctx.stroke();
       }
     }
-
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;p.registerTexture(map);
-  const mat=new T.MeshStandardMaterial({map,roughness:.97});p.register(mat);return mat;
+  const mat=new T.MeshStandardMaterial({map,roughness:.95});p.register(mat);return mat;
 }
 
 const yStar=FLOOR_Y.f3;
@@ -113,9 +122,41 @@ function dot(g:T.Group,m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=
 
 export function addAtticRug(g:T.Group,p:Palette){
   const rugMaterial=new T.MeshStandardMaterial({map:textile(p,"pile"),roughness:1});
+  const borderMat=new T.MeshStandardMaterial({color:0xe5b7c6,roughness:0.96});
   p.register(rugMaterial);
+  p.register(borderMat);
   const {rug,tea,cushions}=ATTIC_BEDROOM;
-  const pile=easedSlab(1.54,2.01,.011,.235,.003,rugMaterial,rug.x,rug.top,rug.z);
+  // Dreamy scalloped dusty-rose border rug inspired by IMG_0819
+  const hw = rug.w / 2, hd = rug.d / 2;
+  const scShape = new T.Shape();
+  const nx = 6, nz = 9;
+  scShape.moveTo(-hw, -hd);
+  for (let i = 0; i < nx; i++) {
+    const x0 = -hw + i * (rug.w / nx), x1 = x0 + rug.w / nx;
+    scShape.quadraticCurveTo((x0 + x1) * 0.5, -hd - 0.085, x1, -hd);
+  }
+  for (let i = 0; i < nz; i++) {
+    const y0 = -hd + i * (rug.d / nz), y1 = y0 + rug.d / nz;
+    scShape.quadraticCurveTo(hw + 0.085, (y0 + y1) * 0.5, hw, y1);
+  }
+  for (let i = 0; i < nx; i++) {
+    const x0 = hw - i * (rug.w / nx), x1 = x0 - rug.w / nx;
+    scShape.quadraticCurveTo((x0 + x1) * 0.5, hd + 0.085, x1, hd);
+  }
+  for (let i = 0; i < nz; i++) {
+    const y0 = hd - i * (rug.d / nz), y1 = y0 - rug.d / nz;
+    scShape.quadraticCurveTo(-hw - 0.085, (y0 + y1) * 0.5, -hw, y1);
+  }
+  scShape.closePath();
+  const borderMesh = new T.Mesh(new T.ExtrudeGeometry(scShape, { depth: 0.008, bevelEnabled: false, curveSegments: 6 }), borderMat);
+  borderMesh.rotation.x = -Math.PI / 2;
+  borderMesh.position.set(rug.x, 0.001, rug.z);
+  borderMesh.receiveShadow = true;
+  borderMesh.userData.skipVillaPicking = true;
+  borderMesh.name = "attic_scalloped_rug_border";
+  g.add(borderMesh);
+
+  const pile=easedSlab(rug.w - 0.14,rug.d - 0.14,.011,.18,.003,rugMaterial,rug.x,rug.top,rug.z);
   pile.name="attic_single_pile_rug";g.add(pile);
   for(const [i,s] of cushions.entries()){
     const c=placement("attic_floor_cushion_"+i,s.x,rug.top,s.z);

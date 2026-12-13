@@ -122,12 +122,13 @@ export function dressNorthWindows(
     panel.position.set(.828,.63,-.075);
     panel.rotation.y=Math.PI;
     relief.add(panel);
-    // Champagne wall lanterns use the existing phase-controlled lamp shade.
-    for(const x of [-3.31,1.479]){
-      block(x,1.36,.112,.065,.235,.075,m.brassMatte);
-      block(x,1.36,.187,.109,.173,.108,m.lampWarm);
-      block(x,1.467,.187,.143,.043,.142,m.brassMatte);
-      block(x,1.255,.187,.138,.037,.137,m.brassMatte);
+    // Champagne carriage lanterns balanced across the north 2F facade.
+    for(const x of [-3.31,1.479,3.31]){
+      block(x,1.36,.112,.062,.235,.072,m.brassMatte);
+      block(x,1.36,.187,.104,.168,.104,m.lampWarm);
+      block(x,1.464,.187,.142,.034,.140,m.brassMatte);
+      block(x,1.494,.187,.090,.028,.090,m.brassMatte);
+      block(x,1.258,.187,.132,.032,.132,m.brassMatte);
     }
   }
   for(const [mat,vertices] of faces){

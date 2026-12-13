@@ -21,7 +21,7 @@ export function installNightWater(material:T.MeshBasicMaterial){
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         #include <opaque_fragment>`);
   };
-  return (p:DayPhase)=>{phase.value=p==="day"?0:p==="dusk"?.18:1;};
+  return (p:DayPhase)=>{phase.value=p==="day"?0:p==="morning"?.04:p==="dusk"?.18:1;};
 }
 
 type Point=[number,number,number];

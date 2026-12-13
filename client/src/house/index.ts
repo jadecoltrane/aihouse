@@ -564,10 +564,11 @@ export function buildVilla(opts?: {
       color: 0xffffff, vertexColors: true, roughness: 0.5,
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
-    // 压降：金属桶（metalness 0.35／roughness 0.33，颜色烘进顶点色），
-    // 金／铜／笔记本银等小金属件共用一次绘制。
+    // 压降：金属桶（柔和缎面珍珠玫瑰银质感，metalness 0.16／roughness 0.30＋微暖珠光，
+    // 在无环境贴图场景下始终通透明亮，告别发黑发土）。
     metal: new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.33, metalness: 0.35,
+      color: 0xffffff, vertexColors: true, roughness: 0.30, metalness: 0.16,
+      emissive: 0xfff0f5, emissiveIntensity: 0.07,
     }),
     // All opaque roof pitches already carry a common metre-based UV projection.
     roofShared: mats.roof,
@@ -614,12 +615,13 @@ export function buildVilla(opts?: {
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
   const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase)=>void) | undefined;
   const setPhase = (phase: DayPhase) => {
-    if(coastalNightAccents)coastalNightAccents.visible=phase!=="day";
+    const isBright = phase === "day" || phase === "morning";
+    if(coastalNightAccents)coastalNightAccents.visible=!isBright;
     setRidgePhase?.(phase);
     gardenLights?.setPhase(phase);
     // Baked foam and pool glints share one daylight batch; dim it with the
     // sky rather than leaving a luminous blue ocean at night.
-    coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
+    coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "morning" ? .94 : phase === "dusk" ? .64 : .24);
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
     if(opts?.mobile)syncWalls();

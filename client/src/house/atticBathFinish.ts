@@ -4,7 +4,7 @@ import type {Materials} from "./materials";
 
 /** Surveyed inside the converted washroom. Coordinates are in 1H world units. */
 export const ATTIC_BATH_FLOOR={
-  x0:1.77,x1:3.48,z0:-2.785,z1:-.845,chamfer:.10,tile:.275,border:.023,
+  x0:1.44,x1:3.48,z0:-2.785,z1:-.845,chamfer:.10,tile:.275,border:.023,
 } as const;
 
 export function isAtticBathFloor(x:number,z:number){
@@ -65,8 +65,8 @@ export function atticBathFinish(m:Materials,upper:THREE.MeshStandardMaterial){
     g.strokeStyle="rgba(159,133,115,.12)";g.lineWidth=.004;g.stroke();g.restore();
   }
   contour(g,border*.5);g.lineWidth=border;g.lineJoin="miter";
-  g.strokeStyle=m.sunlitLook?"#c9ad8e":"#bfa384";g.stroke();
-  g.lineWidth=.006;g.strokeStyle=m.sunlitLook?"#dac2a6":"#d0b89d";g.stroke();g.restore();
+  g.strokeStyle=m.sunlitLook?"#ddd0d6":"#cfc1c8";g.stroke();
+  g.lineWidth=.006;g.strokeStyle=m.sunlitLook?"#ece2e7":"#dfd4da";g.stroke();g.restore();
 
   const map=new THREE.CanvasTexture(c);map.name="villa_greige_oak_with_attic_bath";
   map.colorSpace=upper.map!.colorSpace;map.anisotropy=upper.map!.anisotropy;

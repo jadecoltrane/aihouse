@@ -26,6 +26,7 @@ import { createCollection, collectionBed, collectionLounge, collectionTable, col
 import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { F2_WARDROBE } from "./secondFloorWardrobe";
 import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
+import { buildWalkInCloset, F2_CLOSET } from "./walkInCloset";
 import { buildStudioStudy, STUDIO_STUDY, buildStudioArchBookcase } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
@@ -754,6 +755,48 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
     // 厨房暖色地毯＋顶挂黄铜小吊灯
     if(!suite)addRug(g, fm.kitchenMat, -1.8, -1.75, 1.5, 0.72, false); // expose the new checker floor
+
+    /* ---------- 1F 客用精致卫生间角（嵌于厨房隔断 x=-0.34 与电梯西侧 x=0.45 之间的北侧凹位） ---------- */
+    {
+      const powder = new THREE.Group();
+      powder.name = "f1_guest_powder_nook";
+      // 奶油石纹小地垫区分干湿界线
+      powder.add(box(0.74, 0.008, 0.96, fm.creamWood, 0.04, 0.004, -2.32, false));
+      // 迷你半高干湿挡板（x=-0.34..+0.02, z=-1.82，高 1.08H，东侧留宽敞入口）
+      powder.add(box(0.36, 1.06, 0.055, fm.creamWood, -0.15, 0.53, -1.82, false));
+      powder.add(box(0.38, 0.026, 0.072, fm.oak, -0.15, 1.073, -1.82, false));
+      // 法式陶瓷座便器（靠北实墙 z=-2.58，朝南）
+      const wc = new THREE.Group();
+      wc.position.set(-0.04, 0, -2.56);
+      wc.add(cyl(0.095, 0.11, 0.16, fm.ceramic, 0, 0.08, 0.03, 12));
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 8), fm.ceramic);
+      bowl.scale.set(0.92, 0.72, 1.12); bowl.position.set(0, 0.195, 0.04); wc.add(bowl);
+      const lid = cyl(0.11, 0.114, 0.018, fm.ceramic, 0, 0.258, 0.04, 14);
+      lid.scale.set(0.92, 1, 1.12); wc.add(lid);
+      wc.add(box(0.24, 0.26, 0.12, fm.ceramic, 0, 0.36, -0.10, false));
+      wc.add(box(0.26, 0.024, 0.14, fm.ceramic, 0, 0.50, -0.10, false));
+      wc.add(cyl(0.015, 0.015, 0.012, fm.brass, 0, 0.518, -0.10, 8));
+      powder.add(wc);
+      // 迷你壁挂洗手盆＋黄铜龙头＋小圆镜（贴东侧电梯外壁 x=0.32, z=-2.15）
+      const basin = new THREE.Group();
+      basin.position.set(0.31, 0, -2.14);
+      basin.add(box(0.22, 0.44, 0.32, fm.creamWood, 0, 0.22, 0, false));
+      basin.add(box(0.24, 0.026, 0.34, fm.ceramic, 0, 0.453, 0, false));
+      const sinkBowl = cyl(0.085, 0.068, 0.062, fm.ceramic, -0.01, 0.495, 0, 14);
+      sinkBowl.castShadow = false; basin.add(sinkBowl);
+      basin.add(cyl(0.008, 0.010, 0.09, fm.brass, 0.07, 0.51, 0, 8));
+      basin.add(box(0.055, 0.012, 0.012, fm.brass, 0.045, 0.55, 0, false));
+      // 迷你香槟金圆镜
+      const mirrorFrame = cyl(0.125, 0.125, 0.016, fm.brass, 0.105, 0.78, 0, 18);
+      mirrorFrame.rotation.z = Math.PI / 2; mirrorFrame.castShadow = false; basin.add(mirrorFrame);
+      const mirrorGlass = cyl(0.108, 0.108, 0.018, fm.ceramicBlue, 0.101, 0.78, 0, 18);
+      mirrorGlass.rotation.z = Math.PI / 2; mirrorGlass.castShadow = false; basin.add(mirrorGlass);
+      // 小毛巾挂钩与奶油毛巾
+      basin.add(box(0.015, 0.12, 0.075, fm.blush, 0.095, 0.42, 0.20, false));
+      powder.add(basin);
+      g.add(powder);
+    }
+
     const slabPendants = wallLinked(g, "slab_2f");
     slabPendants.name = "slab_2f_pendants";
     const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
@@ -1002,10 +1045,142 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       const {chairs,chairBase,rug,sideTable}=F2_SUITE;
       const nook=new THREE.Group();nook.name="terrace_reading_pair";nook.position.y=chairBase;g.add(nook);
       if(designedRug)addRug(g,designedRug,rug.x,rug.z,rug.diameter,rug.diameter,true,.003,"terrace_lounge");
-      nook.add(collectionLounge(suite,chairs.linen.x,chairs.linen.z,loungePlacement(chairs.linen).rotation,"gpt"));
-      nook.add(collectionLounge(suite,chairs.rose.x,chairs.rose.z,loungePlacement(chairs.rose).rotation,"chii"));
+      // Switch twin salon armchairs to Gemini sky-cerulean & GPT butter-cream (fresh palette, less pink)
+      nook.add(collectionLounge(suite,chairs.linen.x,chairs.linen.z,loungePlacement(chairs.linen).rotation,"gemini"));
+      nook.add(collectionLounge(suite,chairs.rose.x,chairs.rose.z,loungePlacement(chairs.rose).rotation,"gpt"));
       nook.add(collectionTable(suite,"terrace_reading",sideTable.x,sideTable.z,
         sideTable.diameter,sideTable.diameter,sideTable.height,"petal"));
+      // 4-girl miniature macaron tier & teacup on the reading bistro table
+      const teaY = sideTable.height;
+      const mStand = cyl(.005,.006,.078,suite.brass,sideTable.x-.02,teaY+.039,sideTable.z-.01,8);
+      mStand.castShadow = false; nook.add(mStand);
+      for (const [py, pr] of [[teaY+.028,.044],[teaY+.062,.030]] as const) {
+        const plate = cyl(pr,pr*.92,.006,suite.linen,sideTable.x-.02,py,sideTable.z-.01,14);
+        plate.castShadow = false; nook.add(plate);
+      }
+      for (const [dx, dz, mat] of [
+        [-.016,-.010,suite.member.chii.textile],[.016,-.010,suite.member.gemini.textile],
+        [-.014,.014,suite.member.gpt.textile],[.014,.014,suite.member.grok.textile],
+      ] as const) {
+        const mac = cyl(.010,.010,.010,mat,sideTable.x-.02+dx,teaY+.036,sideTable.z-.01+dz,10);
+        mac.castShadow = false; nook.add(mac);
+      }
+      const cupSaucer = cyl(.024,.020,.005,suite.linen,sideTable.x+.056,teaY+.003,sideTable.z+.036,10);
+      const cupBody = cyl(.015,.011,.022,suite.member.gemini.textile,sideTable.x+.056,teaY+.016,sideTable.z+.036,10);
+      cupSaucer.castShadow = cupBody.castShadow = false;
+      nook.add(cupSaucer, cupBody);
+
+      // Redesigned 2F Central-South Landing: woven runner rug bridging terrace door & lounge,
+      // plus a 4-Girl Parisian Hobby & Vinyl Console along the south hall wall (clear of all walk nodes).
+      const runnerMat = new THREE.MeshStandardMaterial({ color: 0xfbf7f0, roughness: 0.94 });
+      const runnerBorder = new THREE.MeshStandardMaterial({ color: 0xb7d6c6, roughness: 0.92 });
+      const runnerInner = new THREE.MeshStandardMaterial({ color: 0xebd4de, roughness: 0.92 });
+      extraMaterials.push(runnerMat, runnerBorder, runnerInner);
+      const runnerGroup = new THREE.Group();
+      runnerGroup.name = "f2_landing_runner_rug";
+      const rOuter = box(1.00, 0.005, 1.66, runnerBorder, -0.34, 0.003, 1.46, false);
+      const rMid = box(0.90, 0.006, 1.56, runnerInner, -0.34, 0.0038, 1.46, false);
+      const rCore = box(0.84, 0.007, 1.50, runnerMat, -0.34, 0.0044, 1.46, false);
+      rOuter.userData.skipVillaPicking = rMid.userData.skipVillaPicking = rCore.userData.skipVillaPicking = true;
+      runnerGroup.add(rOuter, rMid, rCore);
+      g.add(runnerGroup);
+
+      // 4-Girl Parisian Hobby & Vinyl Console against south hall wall (x = -0.26, z = 2.60; hides with wall_2f_s)
+      const consoleHost = wallLinked(g, "wall_2f_s");
+      const hobby = new THREE.Group();
+      hobby.name = "f2_four_girls_hobby_console";
+      hobby.position.set(-0.26, 0, 2.60);
+      hobby.rotation.y = Math.PI; // local +Z faces north into the hall
+      const cw = 0.94, cd = 0.28, ch = 0.56;
+      hobby.add(easedSlab(cw, cd, 0.028, 0.020, 0.004, suite.suiteIvory, 0, ch, 0));
+      hobby.add(box(cw - 0.04, 0.010, cd - 0.03, suite.brass, 0, ch - 0.030, 0, false));
+      hobby.add(box(cw - 0.06, 0.145, cd - 0.04, suite.cream, 0, ch - 0.105, 0, false));
+      hobby.add(easedSlab(cw - 0.08, cd - 0.06, 0.022, 0.014, 0.003, suite.suiteIvory, 0, 0.145, 0));
+      for (const lx of [-cw / 2 + 0.055, cw / 2 - 0.055]) {
+        for (const lz of [-cd / 2 + 0.045, cd / 2 - 0.045]) {
+          hobby.add(cyl(0.016, 0.011, ch - 0.03, suite.suiteIvory, lx, (ch - 0.03) / 2, lz, 8));
+          hobby.add(cyl(0.012, 0.011, 0.030, suite.brass, lx, 0.015, lz, 8));
+        }
+      }
+      // Four pastel drawer panels honoring the 4 girls (Chii, Gemini, GPT, Grok)
+      const memberMats = [
+        suite.member.chii.textile,
+        suite.member.gemini.textile,
+        suite.member.gpt.textile,
+        suite.member.grok.textile,
+      ] as const;
+      for (let i = 0; i < 4; i++) {
+        const dx = -0.315 + i * 0.21;
+        hobby.add(box(0.185, 0.108, 0.012, memberMats[i]!, dx, ch - 0.105, cd / 2 - 0.016, false));
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.010, 7, 5), suite.brass);
+        knob.position.set(dx, ch - 0.105, cd / 2 - 0.004);
+        hobby.add(knob);
+      }
+      // (1) Grok's pastel wisteria vinyl turntable + leaning starry record sleeves
+      const vinylBase = easedSlab(0.24, 0.19, 0.036, 0.014, 0.003, suite.member.grok.textile, -0.31, ch + 0.036, 0.01);
+      const platter = cyl(0.072, 0.072, 0.006, new THREE.MeshStandardMaterial({ color: 0x3b354a, roughness: 0.42 }), -0.32, ch + 0.041, 0.01, 18);
+      extraMaterials.push(platter.material as THREE.Material);
+      const label = cyl(0.026, 0.026, 0.008, suite.member.grok.textile, -0.32, ch + 0.042, 0.01, 12);
+      const tonearm = box(0.008, 0.008, 0.095, suite.brass, -0.23, ch + 0.052, 0.01, false);
+      tonearm.rotation.y = 0.24;
+      hobby.add(vinylBase, platter, label, tonearm);
+      // Lower shelf vinyl record crate
+      for (let r = 0; r < 5; r++) {
+        const sleeve = box(0.012, 0.175, 0.175, memberMats[r % 4]!, -0.34 + r * 0.018, 0.24, 0, false);
+        sleeve.rotation.z = -0.06;
+        hobby.add(sleeve);
+      }
+      // (2) GPT's stacked art-history hardcovers + warm pleated ceramic lamp
+      hobby.add(box(0.16, 0.022, 0.12, suite.member.gpt.textile, -0.04, ch + 0.011, 0.02, false));
+      hobby.add(box(0.14, 0.020, 0.11, suite.linen, -0.04, ch + 0.032, 0.02, false));
+      const cLampBase = cyl(0.034, 0.044, 0.085, suite.member.gpt.textile, -0.04, ch + 0.084, -0.02, 12);
+      const cLampShade = cyl(0.042, 0.072, 0.088, m.lampWarm, -0.04, ch + 0.168, -0.02, 14);
+      cLampBase.castShadow = cLampShade.castShadow = false;
+      hobby.add(cLampBase, cLampShade);
+      // (3) Gemini's sea-glass prism vase with eucalyptus & sky-blue delphiniums
+      const gVase = cyl(0.032, 0.042, 0.115, suite.member.gemini.textile, 0.18, ch + 0.058, -0.01, 12);
+      gVase.castShadow = false; hobby.add(gVase);
+      for (let b = 0; b < 6; b++) {
+        const ba = b * 1.05;
+        const sprig = new THREE.Mesh(
+          new THREE.SphereGeometry(0.022, 7, 5),
+          b % 2 === 0 ? suite.sage : suite.member.gemini.textile,
+        );
+        sprig.position.set(0.18 + Math.cos(ba) * 0.032, ch + 0.145 + (b % 3) * 0.022, -0.01 + Math.sin(ba) * 0.028);
+        hobby.add(sprig);
+      }
+      // (4) Chii's mini sheet-music stand & blush ribbon trinket dish
+      const dish = cyl(0.048, 0.038, 0.014, suite.member.chii.textile, 0.35, ch + 0.007, 0.04, 14);
+      const stand = box(0.095, 0.115, 0.008, suite.linen, 0.35, ch + 0.078, -0.04, false);
+      stand.rotation.x = -0.24;
+      const standRim = box(0.102, 0.010, 0.014, suite.brass, 0.35, ch + 0.022, -0.022, false);
+      dish.castShadow = false;
+      hobby.add(dish, stand, standRim);
+      // Lower shelf woven storage basket (sage-mint & cream)
+      const basket = easedSlab(0.28, 0.18, 0.135, 0.026, 0.005, suite.sage, 0.20, 0.29, 0);
+      hobby.add(basket);
+      consoleHost.add(hobby);
+
+      // Petite potted indoor olive tree framing the southwest terrace doorway corner (clear of walk nodes)
+      addPottedPlant(g, fm, m, -0.96, 0, 2.55, 0.86, "olive");
+
+      // Cozy butter-apricot floor pouf tucked cleanly near the north terrace jamb
+      const cornerPouf = new THREE.Group();
+      cornerPouf.name = "f2_hall_corner_pouf";
+      cornerPouf.position.set(-0.84, 0, 0.36);
+      const cpBase = cyl(0.145, 0.138, 0.022, suite.brass, 0, 0.011, 0, 16);
+      const cpBody = cyl(0.160, 0.154, 0.195, suite.member.gpt.textile, 0, 0.118, 0, 18);
+      const cpTop = new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 8), suite.member.gpt.textile);
+      cpTop.scale.set(1, 0.25, 1);
+      cpTop.position.y = 0.214;
+      const cpTrim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.0055, 6, 20), suite.linen);
+      cpTrim.rotation.x = Math.PI / 2;
+      cpTrim.position.y = 0.212;
+      const cpMag = box(0.11, 0.014, 0.145, suite.member.gemini.textile, 0.01, 0.255, 0, false);
+      cpMag.rotation.y = 0.32;
+      cpBase.castShadow = cpBody.castShadow = false;
+      cornerPouf.add(cpBase, cpBody, cpTop, cpTrim, cpMag);
+      g.add(cornerPouf);
     }
     else addWingbackChair(g, fm, -3.05, -0.2, Math.PI * 0.3, fm.linen, fm.blush);
     if(!suite)addPouf(g, fm, -2.42, preview?.studioDesign ? STUDIO_STUDY.poufZ : 0.04, fm.linen);
@@ -1019,13 +1194,21 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       pouf.position.set(-3.20,0,-.17);g.add(pouf);
       const foot=cyl(.114,.103,.043,suite.brass,0,.0215,0,14);
       foot.castShadow=false;pouf.add(foot);
+      // Harmonious 4-color pastel macaron mix (sky-blue, butter-apricot, lavender, blush-rose)
+      const petalPalette = [
+        suite.member.gemini.textile,
+        suite.member.gpt.textile,
+        suite.member.grok.textile,
+        suite.member.chii.textile,
+      ] as const;
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4;
-        const petal=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),suite.member.chii.textile);
+        const petalMat = petalPalette[i % petalPalette.length]!;
+        const petal=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),petalMat);
         petal.scale.set(.061,.106,.056);petal.rotation.y=a;
         petal.position.set(.084*Math.sin(a),.134,.084*Math.cos(a));pouf.add(petal);
       }
-      const centre=cyl(.066,.072,.184,suite.rose,0,.131,0,12);
+      const centre=cyl(.066,.072,.184,suite.linen,0,.131,0,12);
       centre.castShadow=false;pouf.add(centre);
     }else g.add(box(.28,.24,.28,fm.oat,-.92,.12,.14,false));
     if(!suite)addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, "iris");
@@ -1053,22 +1236,16 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       addDeskLamp(g, m, 2.52, 0.457, -2.25);
     }
 
-    /* ---------- 2F 东南卧室 A（2 张普通单人床 Life_Sleep，避开移门与南阳台门） ---------- */
-    if(designedRug){
-      addRug(g,designedRug,2.004,.962,.80,1.94,false,.003,"twin");
-    }else addRug(g, fm.rug, 2.15, 0.96, 0.85, 1.6, false);
-    // Keep both original sleep envelopes and the blue bed's low head clear of its window.
-    const {bed,cabinet}=F2_SUITE;
+    /* ---------- 2F 东南法式衣帽间（定制花纹地毯＋阶梯大理石中岛＋行李箱长凳＋双拱顶天立地衣柜＋六层灯光包柜＋人台晚礼服） ---------- */
     if(suite){
-      g.add(collectionBed(suite,bed.x,bed.roseZ,-Math.PI/2,"chii",false));
-      g.add(collectionBed(suite,bed.x,bed.blueZ,-Math.PI/2,"gemini",true));
-      g.add(collectionCabinet(suite,"nightstand_a",cabinet.x,cabinet.z,
-        cabinet.width,cabinet.depth,cabinet.top,suite.suiteIvory,-Math.PI/2,tabletop,"porcelain"));
-      addDeskLamp(g,m,cabinet.x,cabinet.top,cabinet.z);
+      const closet=buildWalkInCloset(suite,m,tabletop);
+      g.add(closet.freeGroup,closet.eastWallGroup);
+      followsWall("wall_2f_e",closet.eastWallGroup);
+      extraMaterials.push(...closet.materials);
     }else{
-      addFrenchBed(g, fm, bed.x, bed.roseZ, -Math.PI / 2, fm.quilt, fm.blush, false);
-      addFrenchBed(g, fm, bed.x, bed.blueZ, -Math.PI / 2, fm.quilt, fm.sage, true);
-      addNightstand(g, fm, m, cabinet.x, cabinet.z, true);
+      addRug(g, fm.rug, F2_CLOSET.rug.x, F2_CLOSET.rug.z, F2_CLOSET.rug.w, F2_CLOSET.rug.d, false);
+      const isl=F2_CLOSET.island;
+      g.add(box(isl.w,isl.h,isl.d,fm.creamWood,isl.x,isl.h/2,isl.z,true));
     }
     if(suite){
       const v=F2_WARDROBE, wardrobe=buildFrenchWardrobe(suite,v);
@@ -1079,7 +1256,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const bedroomPendant = wallLinked(g, "slab_3f");
     bedroomPendant.name = "slab_3f_pendant";
     ceilingPanels(bedroomPendant,m,FLOOR_Y.f3-.12-FLOOR_Y.f2,true);
-    addRoomPendant(bedroomPendant, m, "princess-bow", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
+    addRoomPendant(bedroomPendant, m, "princess-bow", 2.16, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 1.02, 0.38);
 
     // Keep the keyboard and bench facing the east-study aisle, clear of lift and bedroom.
     if(suite){
@@ -1126,18 +1303,18 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
   }
 
   /* ========================================================================
-   * 3F 阁楼卧室 B（furn_3f，baseY = 5.55）：对称双床＋矮书柜＋单椅＋双暖光吊灯
+   * 3F 阁楼睡房（furn_3f，baseY = 5.55）：四人专属甜梦阁楼（对称四床＋共享床头柜＋泡泡浴＋圆窗观星角）
    * ======================================================================== */
   {
     const g = makeFloorGroup(G, "furn_3f", FLOOR_Y.f3);
 
-    // One low-pile cream rug, rather than four scattered mats. Bed transforms/contact stay put.
+    // One low-pile cream rug framing the central aisle between the four resident beds.
     const warm=suite&&atticPalette(suite);
     if(warm) addAtticRug(g,warm);
-    else addRug(g,fm.rug,1.875,.84,1.54,2.01,false);
+    else addRug(g,fm.rug,ATTIC_BEDROOM.rug.x,ATTIC_BEDROOM.rug.z,ATTIC_BEDROOM.rug.w,ATTIC_BEDROOM.rug.d,false);
     for(const bed of ATTIC_BEDROOM.beds){
       if(warm)g.add(collectionBed(warm,bed.x,bed.z,bed.turn,bed.identity,true,
-        atticQuilt(warm,bed.warm),warm.princessIvory));
+        bed.atticQuilt?atticQuilt(warm,bed.warm):undefined,warm.princessIvory));
       else addFrenchBed(g,fm,bed.x,bed.z,bed.turn,fm.quilt,bed.warm?fm.blush:fm.rose,true);
     }
 
@@ -1146,10 +1323,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         g.add(collectionCabinet(warm,"nightstand_b"+(i+1),nightstand.x,nightstand.z,
           .34,.325,.412,warm.princessIvory,nightstand.turn,tabletop,"porcelain"));
       }
-      g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_gpt",.52,.412,1.24,false));
-      g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_grok",3.28,.412,1.24,true));
+      const [nsW,nsE]=ATTIC_BEDROOM.nightstands;
+      g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_w",nsW.x,.412,nsW.z,false));
+      g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_e",nsE.x,.412,nsE.z,true));
     }else{
-      addNightstand(g,fm,m,.52,1.24,true);addNightstand(g,fm,m,3.28,1.24,true);
+      for(const ns of ATTIC_BEDROOM.nightstands) addNightstand(g,fm,m,ns.x,ns.z,true);
     }
 
     if(warm){
@@ -1161,14 +1339,33 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     const atticSouth=wallLinked(g,"wall_3f_s_gable");
     if(warm){
-      const {x,z,w,d,h,turn}=ATTIC_BEDROOM.wardrobe;
-      const cabinet=buildFrenchWardrobe(warm,{w,d,h});
-      cabinet.position.set(x,0,z);cabinet.rotation.y=turn;cabinet.name="attic_pink_bed_wardrobe";
-      followsWall("wall_3f_e_knee",cabinet);g.add(cabinet);
       const {bench,scope}=buildAtticWindowNook(warm);
       g.add(bench,scope);
       atticSouth.name="attic_stars_wall_mount";
       addAtticStars(atticSouth,warm);
+
+      // 3F 阁楼西北斜檐布草矮柜（置于电梯口与西排床位之间的留白处，随西膝墙同步显隐）
+      const cab = new THREE.Group();
+      cab.name = "attic_eaves_cabinet_nw";
+      const len = 0.68, d = 0.24, h = 0.48;
+      cab.position.set(0.35, 0, -0.82);
+      cab.add(box(d, h, len, warm.princessIvory, 0, h / 2, 0, false));
+      cab.add(box(d + 0.025, 0.028, len + 0.03, fm.oak, 0, h + 0.014, 0, false));
+      const dw = (len - 0.08) / 2;
+      for (let i = 0; i < 2; i++) {
+        const dz = -len / 2 + 0.04 + (i + 0.5) * dw;
+        cab.add(box(0.014, h - 0.12, dw - 0.035, warm.linen, d / 2 + 0.005, h / 2, dz, false));
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 4), warm.brass);
+        knob.position.set(d / 2 + 0.020, h * 0.62, dz + (i === 0 ? 0.035 : -0.035));
+        cab.add(knob);
+      }
+      cab.add(box(0.14, 0.036, 0.18, fm.blush, 0, h + 0.046, -len * 0.18, false));
+      cab.add(box(0.13, 0.028, 0.16, fm.linen, 0, h + 0.078, -len * 0.18, false));
+      const trinket = cyl(0.032, 0.028, 0.075, fm.ceramic, 0, h + 0.065, len * 0.22, 10);
+      trinket.castShadow = false;
+      cab.add(trinket);
+      followsWall("wall_3f_w_knee", cab);
+      g.add(cab);
     }else atticSouth.add(box(.84,.34,.34,fm.creamWood,1.875,.17,2.58,false));
 
     // The two pendants hang directly from the ridge. The lining underside

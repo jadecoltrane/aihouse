@@ -145,5 +145,11 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     const end=wall?.visible&&wall.scale.y>=1&&groups.slab_2f?.visible?count:terrace;
     geometry.setDrawRange(start,end-start);
   };
-  return {sync,setPhase(phase:DayPhase){mesh.visible=phase==="night";}};
+  return {
+    sync,
+    setPhase(phase:DayPhase){
+      mesh.visible=phase==="dusk"||phase==="night";
+      material.opacity=phase==="dusk"?0.52:1;
+    },
+  };
 }

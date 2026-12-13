@@ -9,6 +9,7 @@ import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { makeSalonProp, type SalonDiningProp } from "./salonProp";
 import { disposeModel } from "./sharedGptFigure";
 
+const LOCAL_BASE="/assets/dining-cast/v1/";
 const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/1239a2659e7c7f537738864e2bc65ff81b09bce4/assets/dining-cast/v1/";
 type Seat=typeof ROUND_DINING.seats[number];
 type Member=Seat["member"];
@@ -50,7 +51,7 @@ export function mountDiningCast(floor:T.Group|undefined){
   }
   // Ship the 2 KB seating manifest with the client. The first request can
   // now be the entering model instead of a separate metadata round trip.
-  const get=(file:string)=>fetchActorFile(BASE+file,life.signal);
+  const get=(file:string)=>fetchActorFile(LOCAL_BASE+file,life.signal,false,BASE+file);
   const json=async<T,>(file:string):Promise<T>=>JSON.parse(new TextDecoder().decode(await get(file)));
   function warmSeats(){
     if(!floor||disposed)return;

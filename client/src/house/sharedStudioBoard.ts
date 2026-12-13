@@ -11,20 +11,23 @@ export function addSharedStudioBoard(host:T.Group,m:Materials){
   const g=new T.Group();g.name="studio_shared_whiteboard";
   g.position.set(x,y,z);g.rotation.y=Math.PI;
   host.add(g);
-  const back=box(w,h,.034,m.stoneCap,0,0,.015,false);
+  const back=box(w,h,.034,m.brassMatte,0,0,.015,false);
   back.name="whiteboard_blush_frame";
-  const enamel=box(w-.042,h-.042,.021,m.windowTrim,0,0,.031,false);
+  const linenBoard=m.windowTrim.clone();
+  linenBoard.color.setHex(0xf8f0e4);
+  const enamel=box(w-.048,h-.048,.021,linenBoard,0,0,.031,false);
   enamel.name="whiteboard_enamel_surface";
-  const ledge=box(.79,.027,.075,m.trim,0,-h/2+.006,.071,false);
+  const ledge=box(.79,.025,.070,m.brassMatte,0,-h/2+.006,.069,false);
   g.add(back,enamel,ledge);
   const colors={
     pink:m.awningPink.clone(), yellow:m.awningPink.clone(),
     mint:m.awningPink.clone(), lavender:m.awningPink.clone(),
     ink:m.awningPink.clone(), berry:m.awningPink.clone(), blue:m.awningPink.clone(),
+    linenBoard,
   };
-  colors.pink.color.setHex(0xf5a8c1);colors.yellow.color.setHex(0xf9d97f);
-  colors.mint.color.setHex(0xa9dcc9);colors.lavender.color.setHex(0xcbc0e8);
-  colors.ink.color.setHex(0x5a5c71);colors.berry.color.setHex(0xba5e8d);colors.blue.color.setHex(0x3f8f96);
+  colors.pink.color.setHex(0xeac7d1);colors.yellow.color.setHex(0xf3e4c6);
+  colors.mint.color.setHex(0xcbd9cd);colors.lavender.color.setHex(0xe0d5df);
+  colors.ink.color.setHex(0x847674);colors.berry.color.setHex(0xc8899c);colors.blue.color.setHex(0x88a8a8);
   type Tint=keyof typeof colors;
   const vertices=new Map<Tint,number[]>();
   const zap=(t:Tint,z:number,...poly:Point[])=>{

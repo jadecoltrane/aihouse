@@ -4,6 +4,7 @@ import { KITCHEN_LAYOUT, KITCHEN_TARGETS } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
 import { ATTIC_WINDOW_NOOK } from "./atticWindowNookLayout";
 import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
+import { F2_CLOSET } from "./walkInCloset";
 import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
 import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
@@ -123,7 +124,7 @@ export const FURNITURE_COLORS = {
   sageFabric: 0xaab998,
   butterYellow: 0xf6de9e,
   // 金属与器皿
-  brassAntique: 0xd9b36c,
+  brassAntique: 0xefd8e2,
   copperWarm: 0xcf8258,
   ceramicCream: 0xfefaf2,
   ceramicBlue: 0xa7c2d2,
@@ -208,6 +209,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     footprint: KITCHEN_LAYOUT.pantry.footprint,
     slots: [],
   },
+  obstacle("f1_guest_powder_nook", "一楼客用精致洗手间", "走廊", 1, -0.34, 0.42, -2.82, -1.82),
   {
     id: "living_sofa",
     name: "客厅法式奶油 L 型沙发",
@@ -312,16 +314,45 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
       slots:[{id:slotId,...approach,y:f2,facingDeg:chair.facingDeg,action:"Rest",seatHeight,
         seatTarget:{...seat,y:f2+seatHeight}}]};
   }),
-  ...([
-    {id:"bed_a1",name:"小叽的玫瑰床",resident:"chii",z:F2_SUITE.bed.roseZ},
-    {id:"bed_a2",name:"Gemini 的晴空床",resident:"gemini",z:F2_SUITE.bed.blueZ},
-  ] as const).map(({id,name,z,resident}):FurnitureItemConfig=>{
-    const bed=F2_SUITE.bed;
-    return {id,name,room:"卧室A",floor:2,tags:["Life_Sleep"],blocking:true,
-      footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:z-.35,z1:z+.35},
-      slots:[{id:id+"_slot",x:bed.approachX,y:f2,z,facingDeg:270,action:"Sleep",resident,bedHeight:bed.surfaceY,
-        lieTarget:{x:bed.x-bed.coverLocalZ,y:f2+bed.surfaceY,z}}]};
-  }),
+  /* ---------- 2F 东南法式衣帽间 ---------- */
+  {
+    id: "closet_jewelry_island", name: "衣帽间玻璃首饰中岛", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.island.footprint, slots: [],
+  },
+  {
+    id: "closet_dress_rack", name: "衣帽间开放式法式挂衣柜", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.dressRack.footprint, slots: [],
+  },
+  {
+    id: "closet_vanity_table", name: "窗下法式梳妆台", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.vanity.footprint, slots: [],
+  },
+  {
+    id: "closet_vanity_stool", name: "丝绒拉扣梳妆圆凳", room: "衣帽间", floor: 2,
+    tags: ["Life_Fun"], blocking: true, footprint: F2_CLOSET.vanityStool.footprint,
+    slots: [{
+      id: "closet_vanity_slot",
+      x: F2_CLOSET.vanityStool.approach.x,
+      y: f2,
+      z: F2_CLOSET.vanityStool.approach.z,
+      facingDeg: F2_CLOSET.vanityStool.facingDeg,
+      action: "Rest",
+      seatHeight: F2_CLOSET.vanityStool.seatHeight,
+      seatTarget: { x: F2_CLOSET.vanityStool.x, y: f2 + F2_CLOSET.vanityStool.seatHeight, z: F2_CLOSET.vanityStool.z },
+    }],
+  },
+  {
+    id: "closet_bag_tower", name: "手袋与帽盒精品展示塔", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.bagTower.footprint, slots: [],
+  },
+  {
+    id: "closet_full_mirror", name: "香槟金拱形落地穿衣镜", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.fullMirror.footprint, slots: [],
+  },
+  {
+    id: "closet_dress_form", name: "法式亚麻人台模特", room: "衣帽间", floor: 2,
+    tags: ["Decor"], blocking: true, footprint: F2_CLOSET.dressForm.footprint, slots: [],
+  },
   {
     id: "terrace_bistro_table",
     name: "2F弧形露台咖啡圆桌",
@@ -329,10 +360,10 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 2,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: { x0: -2.55, x1: -1.95, z0: 1.35, z1: 1.95 },
+    footprint: { x0: -2.72, x1: -2.12, z0: 1.42, z1: 2.02 },
     slots: [
-      { id: "terrace_seat_w", x: -2.72, y: f2, z: 1.65, facingDeg: 90, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "terrace_seat_e", x: -1.78, y: f2, z: 1.65, facingDeg: 270, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "terrace_seat_w", x: -2.89, y: f2, z: 1.72, facingDeg: 90, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "terrace_seat_e", x: -1.95, y: f2, z: 1.72, facingDeg: 270, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
     ],
   },
 
@@ -353,49 +384,52 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     PIANO_NOOK.lamp.x-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.x+PIANO_NOOK.lamp.r,
     PIANO_NOOK.lamp.z-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.z+PIANO_NOOK.lamp.r),
   {id:"second_floor_french_wardrobe",name:"二楼法式雕花双门衣柜",
-    room:"卧室A",floor:2,tags:["Decor"],blocking:true,footprint:F2_WARDROBE.footprint,slots:[]},
-  obstacle("nightstand_a","卧室 A 床头柜","卧室A",2,
-    F2_SUITE.cabinet.x-F2_SUITE.cabinet.depth/2,F2_SUITE.cabinet.x+F2_SUITE.cabinet.depth/2,
-    F2_SUITE.cabinet.z-F2_SUITE.cabinet.width/2,F2_SUITE.cabinet.z+F2_SUITE.cabinet.width/2),
+    room:"衣帽间",floor:2,tags:["Decor"],blocking:true,footprint:F2_WARDROBE.footprint,slots:[]},
   obstacle("hall_chest","西北窗下花灯斗柜","工作室",2,-1.041,-.219,-2.773,-2.439),
 
-  /* ===================== 3F 阁楼 ===================== */
-  ...ATTIC_BEDROOM.beds.map((bed,i):FurnitureItemConfig=>{
-    const id="bed_b"+(i+1), h=ATTIC_BEDROOM.sleepSurface;
-    return {id,name:bed.identity==="gpt"?"GPT 的晨光床":"Grok 的星光床",room:"卧室B",floor:3,tags:["Life_Sleep"],blocking:true,
+  /* ===================== 3F 阁楼睡房（四人专属床位） ===================== */
+  ...ATTIC_BEDROOM.beds.map((bed):FurnitureItemConfig=>{
+    const h=ATTIC_BEDROOM.sleepSurface;
+    const bedMeta: Record<typeof bed.identity, { id: string; name: string }> = {
+      gpt: { id: "bed_b1", name: "GPT 的晨光床" },
+      grok: { id: "bed_b2", name: "Grok 的星光床" },
+      chii: { id: "bed_a1", name: "小叽的玫瑰床" },
+      gemini: { id: "bed_a2", name: "Gemini 的晴空床" },
+    };
+    const { id, name } = bedMeta[bed.identity];
+    return {id,name,room:"阁楼睡房",floor:3,tags:["Life_Sleep"],blocking:true,
       footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:bed.z-.35,z1:bed.z+.35},
       slots:[{id:id+"_slot",x:bed.approachX,y:f3,z:bed.z,facingDeg:bed.facing,action:"Sleep",resident:bed.identity,bedHeight:h,
         lieTarget:{x:bed.x+Math.sin(bed.turn)*ATTIC_BEDROOM.coverLocalZ,y:f3+h,z:bed.z}}]};
   }),
-  {id:"attic_bubble_tub",name:"阁楼奶白浴缸",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+  {id:"attic_bubble_tub",name:"阁楼奶白浴缸",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:ATTIC_BATH_LAYOUT.tub.footprint,slots:[]},
-  {id:"attic_bath_washbasin",name:"阁楼法式盥洗台",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+  {id:"attic_bath_washbasin",name:"阁楼法式盥洗台",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:ATTIC_BATH_LAYOUT.wash.footprint,slots:[]},
-  {id:"attic_bath_towel_rack",name:"阁楼毛巾架",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+  {id:"attic_bath_towel_rack",name:"阁楼毛巾架",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:ATTIC_BATH_LAYOUT.towels.footprint,slots:[]},
-  {id:"attic_bath_privacy_screen",name:"阁楼半透屏风",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+  {id:"attic_bath_privacy_screen",name:"阁楼半透屏风",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:ATTIC_BATH_LAYOUT.screen.footprint,slots:[]},
+  {id:"attic_bath_south_partition",name:"阁楼卫浴法式长虹玻璃隔断墙",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.southPartition.footprint,slots:[]},
+  {id:"attic_bath_toilet",name:"阁楼法式陶瓷座便器",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.toilet.footprint,slots:[]},
   ...ATTIC_BEDROOM.cushions.map((o,i):FurnitureItemConfig=>({id:"attic_cushion_"+i,
-    name:"阁楼马卡龙坐垫 "+(i+1),room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    name:"阁楼马卡龙坐垫 "+(i+1),room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:{x0:o.x-o.r,x1:o.x+o.r,z0:o.z-o.r,z1:o.z+o.r,radius:o.r},slots:[]})),
-  obstacle("attic_cloud_tea_table","阁楼云朵茶几","卧室B",3,
+  obstacle("attic_cloud_tea_table","阁楼云朵茶几","阁楼睡房",3,
     ATTIC_BEDROOM.tea.x-ATTIC_BEDROOM.tea.halfWidth,ATTIC_BEDROOM.tea.x+ATTIC_BEDROOM.tea.halfWidth,
     ATTIC_BEDROOM.tea.z-ATTIC_BEDROOM.tea.halfDepth,ATTIC_BEDROOM.tea.z+ATTIC_BEDROOM.tea.halfDepth),
   {
-    id:"attic_bench",name:"圆窗下奶油长凳",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    id:"attic_bench",name:"圆窗下奶油长凳",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:rectangle(ATTIC_WINDOW_NOOK.bench),slots:[],
   },
   {
-    id:"attic_telescope",name:"圆窗旁复古望远镜",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    id:"attic_telescope",name:"圆窗旁复古望远镜",room:"阁楼睡房",floor:3,tags:["Decor"],blocking:true,
     footprint:ATTIC_WINDOW_NOOK.telescope.footprint,slots:[],
   },
-  obstacle("nightstand_b1", "阁楼西床头柜", "卧室B", 3, 0.34, 0.70, 1.07, 1.41),
-  obstacle("nightstand_b2", "阁楼东床头柜", "卧室B", 3, 3.10, 3.46, 1.07, 1.41),
-  obstacle("attic_pink_bed_wardrobe","阁楼双开门衣柜","卧室B",3,
-    ATTIC_BEDROOM.wardrobe.x-ATTIC_BEDROOM.wardrobe.d/2,
-    ATTIC_BEDROOM.wardrobe.x+ATTIC_BEDROOM.wardrobe.d/2,
-    ATTIC_BEDROOM.wardrobe.z-ATTIC_BEDROOM.wardrobe.w/2,
-    ATTIC_BEDROOM.wardrobe.z+ATTIC_BEDROOM.wardrobe.w/2),
+  obstacle("nightstand_b1", "阁楼西床头柜", "阁楼睡房", 3, 0.33, 0.67, 0.60, 0.94),
+  obstacle("nightstand_b2", "阁楼东床头柜", "阁楼睡房", 3, 3.11, 3.45, 0.60, 0.94),
 
   /* ===================== 室外庭院 ===================== */
   {

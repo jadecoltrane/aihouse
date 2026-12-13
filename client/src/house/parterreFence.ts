@@ -63,11 +63,17 @@ export function parterreFence(m: Materials) {
       }
     }
   }
-  run(f.x0,f.z0,f.x1-f.x0,true,4);
+  // North fence split around rear pergola gate (x -2.50..-1.10) connecting to coastal rose walk.
+  run(f.x0,f.z0,-2.50-f.x0,true,2);
+  run(-1.10,f.z0,f.x1-(-1.10),true,2);
+  // South front fence split around main entrance gate (x -0.05..1.15).
   run(f.x0,f.z1,-.05-f.x0,true,2);
   run(1.15,f.z1,f.x1-1.15,true,2);
+  // West fence continuous.
   run(f.x0,f.z0,f.z1-f.z0,false,4);
-  run(f.x1,f.z0,f.z1-f.z0,false,4);
+  // East fence split around side pool gate (z 1.65..3.10) connecting courtyard directly to pool terrace.
+  run(f.x1,f.z0,1.65-f.z0,false,3);
+  run(f.x1,3.10,f.z1-3.10,false,2);
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.Float32BufferAttribute(scrolls,3));
   geo.computeVertexNormals();

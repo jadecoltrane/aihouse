@@ -11,12 +11,13 @@ import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayWheel } from "./house/bayWheel";
+import { bindCoastalLife } from "./house/coastalLife";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
-import { createCoastalDuskSky, createCoastalEveningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
+import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
@@ -112,6 +113,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
     const sunlitSky = createSunlitSky();
     const eveningSky = createCoastalEveningSky();
+    let morningSky:THREE.CanvasTexture|null|undefined;
     let duskSky:THREE.CanvasTexture|null|undefined;
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
@@ -172,6 +174,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickPool = bindPoolCaustics(house.group);
     const tickBayFire = bindBayFire(house.group);
     const tickBayWheel=bindBayWheel(house.group);
+    const tickCoastalLife=bindCoastalLife(house.group);
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
@@ -196,7 +199,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // Place the painted crescent over the sky gap when jumping to a
       // composition. It does not track the camera during a manual orbit.
       const widePose=coastCamera(camera.aspect);
-      scene.backgroundRotation.y=phase==="day"||wide?0:
+      scene.backgroundRotation.y=phase==="day"||phase==="morning"||wide?0:
         THREE.MathUtils.degToRad((widePose.azimuthDeg-VIEW_CAMERA[view].azimuthDeg+540)%360-180);
       camera.far=wide ? 142 : CAMERA_CONFIG.far;
       camera.updateProjectionMatrix();
@@ -204,15 +207,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const applyPhase = (phase: DayPhase) => {
       const look = phaseLook(phase);
       renderer.toneMappingExposure = look.exposure;
+      if(phase==="morning"&&morningSky===undefined)morningSky=createCoastalMorningSky();
       if(phase==="dusk"&&duskSky===undefined)duskSky=createCoastalDuskSky();
-      scene.background = (phase==="day" ? sunlitSky : phase==="dusk" ? duskSky : eveningSky) ?? new THREE.Color(look.bg);
+      scene.background = (phase==="day" ? sunlitSky : phase==="morning" ? morningSky : phase==="dusk" ? duskSky : eveningSky) ?? new THREE.Color(look.bg);
       applyHorizon(phase,propsRef.current.floorView);
       hemi.color.set(look.hemiSky);
       hemi.groundColor.set(look.hemiGround);
       hemi.intensity = look.hemiIntensity;
       sun.color.set(look.sunColor);
       sun.intensity = look.sunIntensity;
+      sun.position.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]);
       sun.shadow.intensity = look.shadowIntensity;
+      renderer.shadowMap.needsUpdate = true;
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
       setBounce(phase);
@@ -565,6 +571,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion, camera);
+        tickCoastalLife(dt, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
         openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,pure:propsRef.current.pure,working:residentWorking.current});
         renderer.render(scene, camera);
@@ -625,6 +632,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       house.dispose();
       sun.shadow.dispose();
       sunlitSky?.dispose();
+      morningSky?.dispose();
       eveningSky?.dispose();
       duskSky?.dispose();
       renderer.dispose();

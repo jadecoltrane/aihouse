@@ -66,8 +66,31 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLi
     skirt(rim(i),rim(i+1));
     land.tube(rim(i,Y+.476,R-.052),rim(i+1,Y+.476,R-.052),.037,.037,milk,3,true);
     if(i%2)land.tube(rim(i,Y,R-.052),rim(i,Y+.50,R-.052),.048,.041,milk,4,true);
+    // Warm fairy-light garland draped along the circular cliff railing
+    const mid=rim(i+.5,Y+.41,R-.045);
+    const bulb=()=>gem(night,mid,.026,.028,honey);
+    if(breath)breath.mark(i*.41,bulb);else bulb();
   }
   land.tube(rim(15,Y,R-.052),rim(15,Y+.50,R-.052),.048,.041,milk,4,true);
+
+  // Curved French cream sea-view bench tucked along the overlook deck rim facing the bay
+  for(let s=5;s<10;s++){
+    const a0=rim(s,Y+.26,R-.16), a1=rim(s+1,Y+.26,R-.16);
+    const b0=rim(s,Y+.26,R-.48), b1=rim(s+1,Y+.26,R-.48);
+    land.quad(a0,a1,b1,b0,milk);
+    // Soft sage-mint seat cushion pad
+    land.quad(rim(s,Y+.295,R-.19),rim(s+1,Y+.295,R-.19),rim(s+1,Y+.295,R-.45),rim(s,Y+.295,R-.45),0x98cbb4);
+    // Curved backrest rail
+    land.tube(rim(s,Y+.56,R-.16),rim(s+1,Y+.56,R-.16),.024,.024,milk,3,true);
+    if(s===5||s===7||s===9){
+      land.tube(rim(s,Y,R-.22),rim(s,Y+.26,R-.22),.024,.020,milk,4,true);
+      land.tube(rim(s,Y,R-.44),rim(s,Y+.26,R-.44),.024,.020,milk,4,true);
+      land.tube(rim(s,Y+.26,R-.16),rim(s,Y+.56,R-.16),.020,.018,milk,4,true);
+    }
+  }
+  land.tube(rim(10,Y,R-.22),rim(10,Y+.26,R-.22),.024,.020,milk,4,true);
+  land.tube(rim(10,Y,R-.44),rim(10,Y+.26,R-.44),.024,.020,milk,4,true);
+  land.tube(rim(10,Y+.26,R-.16),rim(10,Y+.56,R-.16),.020,.018,milk,4,true);
 
   function gem(batch:PaintBatch,[x,y,z]:P,r:number,h:number,tint:number){
     batch.geo(new T.OctahedronGeometry(1).scale(r,h,r).translate(x,y,z),tint);

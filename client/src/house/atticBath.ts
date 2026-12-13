@@ -10,8 +10,9 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     const m=new T.MeshStandardMaterial({color,roughness,metalness,emissive:glow?color:0,emissiveIntensity:glow});
     p.register(m);return m;
   }
-  const enamel=tone(0xfff5e4,.31), paleGold=p.brass, powder=tone(0xffa2c9,.89);
-  const water=tone(0xa5e5eb,.29), suds=tone(0xfffaf0,.88), mirror=tone(0xbfe2f2,.32,.18);
+  const enamel=tone(0xfff6ea,.30), paleGold=p.brass, powder=tone(0xe3adbc,.88);
+  const creamMat=tone(0xf4eadc,.94), tileBase=tone(0xf6efe4,.52), tileTrim=tone(0xe8dcd0,.58);
+  const water=tone(0x98d8de,.28), suds=tone(0xfffaf0,.88), mirror=tone(0xbfe2f2,.32,.18);
   const amber=tone(0xffce8a,.7,0,.45);
   function group(name:string,x:number,z:number,ry=0){
     const g=new T.Group();g.name=name;g.position.set(x,0,z);g.rotation.y=ry;parent.add(g);return g;
@@ -44,7 +45,8 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
       .setAttribute("uv",new T.Float32BufferAttribute(uv,2)).setIndex(indices);
     geo.computeVertexNormals();mesh(g,geo,enamel,0,0,0,name);
   }
-  const {tub:t,wash:w,towels,screen:sl,mat:ml}=ATTIC_BATH_LAYOUT;
+  const {tub:t,wash:w,towels,screen:sl,southPartition:sp,toilet:tl,mat:ml}=ATTIC_BATH_LAYOUT;
+
   const tub=group("attic_bubble_tub",t.x,t.z);
   bowl(tub,"attic_tub_rolled_enamel",[
     [.392,.188,.100],[.436,.223,.135],[.483,.250,.302],[.505,.270,.352],[.501,.271,.371],
@@ -97,7 +99,7 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     if(i)cloud.lineTo(x,y);else cloud.moveTo(x,y);
   }
   cloud.closePath();
-  const matMesh=mesh(mat,new T.ExtrudeGeometry(cloud,{depth:.007,bevelEnabled:false}),powder,0,.0015);
+  const matMesh=mesh(mat,new T.ExtrudeGeometry(cloud,{depth:.007,bevelEnabled:false}),creamMat,0,.0085);
   matMesh.rotation.x=-Math.PI/2;
 
   const wash=group("attic_bath_washbasin",w.x,w.z,-Math.PI/2);
@@ -141,6 +143,25 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   mesh(wash,new T.ShapeGeometry(arch(.116,.588,.674),11),amber,0,0,-.073);
   mesh(wash,new T.ShapeGeometry(arch(.110,.594,.674),11),mirror,0,0,-.072,"attic_bath_arched_mirror");
 
+  // French porcelain toilet tucked against the east knee wall, completing the attic bathroom.
+  const toilet=group("attic_bath_toilet",tl.x,tl.z,-Math.PI/2);
+  // Base pedestal & sculpted bowl
+  cylinder(toilet,enamel,0,.085,.035,.105,.122,.170,14,"attic_toilet_pedestal");
+  oval(toilet,enamel,0,.205,.045,.135,.92,.72,1.15);
+  // Soft rounded rim & closed porcelain lid
+  const seatRim=mesh(toilet,new T.TorusGeometry(.108,.020,8,18),enamel,0,.255,.045,"attic_toilet_seat");
+  seatRim.rotation.x=Math.PI/2;seatRim.scale.set(.92,1.16,1);
+  const lid=cylinder(toilet,enamel,0,.272,.042,.118,.122,.020,16,"attic_toilet_lid");
+  lid.scale.set(.92,1,1.14);
+  // Tank cistern + molded cap + champagne-gold dual flush button & side paper roll holder
+  toilet.add(easedSlab(.245,.128,.255,.026,.004,enamel,0,.495,-.102));
+  toilet.add(easedSlab(.265,.146,.024,.028,.004,enamel,0,.518,-.102));
+  cylinder(toilet,paleGold,0,.528,-.102,.016,.016,.012,10,"attic_toilet_flush");
+  // Petite brass tissue holder beside tank
+  box(toilet,paleGold,.178,.31,-.085,.055,.010,.010);
+  const tissue=cylinder(toilet,suds,.195,.31,-.045,.034,.034,.072,12);
+  tissue.rotation.x=Math.PI/2;
+
   const rack=group("attic_bath_towel_rack",towels.x,towels.z,-Math.PI/2);
   for(const x of [-.202,.202]){
     box(rack,paleGold,x,.608,0,.023,.044,.054);
@@ -154,7 +175,11 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   }
 
   const screen=group("attic_bath_privacy_screen",sl.x,sl.z,Math.PI/2);
-  const pane=arch(.350,.061,.581);
+  // Low waterproof cream-tiled dado half-wall grounding the fluted glass privacy screen.
+  box(screen,tileBase,0,.225,0,.73,.45,.052,"attic_bath_dado_halfwall");
+  box(screen,tileTrim,0,.458,0,.76,.024,.068,"attic_bath_dado_cap");
+  box(screen,paleGold,0,.474,0,.75,.008,.062);
+  const pane=arch(.350,.478,.680);
   // One sheet and one draw; normal ripples suggest reeded glass without parallel bars.
   const pixels=new Uint8Array(64*4);
   for(let i=0;i<64;i++){
@@ -165,18 +190,61 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   const normals=new T.DataTexture(pixels,64,1);
   normals.wrapS=T.RepeatWrapping;normals.repeat.set(19,1);normals.needsUpdate=true;
   p.registerTexture(normals);
-  const glass=new T.MeshStandardMaterial({color:0xe9e4dc,transparent:true,opacity:.34,roughness:.49,depthWrite:false,
-    side:T.DoubleSide,forceSinglePass:true,normalMap:normals,normalScale:new T.Vector2(.7,1)});
+  const glass=new T.MeshStandardMaterial({color:0xf4f0ea,transparent:true,opacity:.44,roughness:.44,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true,normalMap:normals,normalScale:new T.Vector2(.75,1)});
   p.register(glass);
   const geom=new T.ShapeGeometry(pane,8), position=geom.getAttribute("position"),uv=geom.getAttribute("uv");
   for(let i=0;i<uv.count;i++)uv.setXY(i,(position.getX(i)+.350)/.700,position.getY(i));
-  mesh(screen,geom,glass,0,0,0,"attic_bath_fluted_translucent_pane").receiveShadow=false;
-  const frame=arch(.358,.054,.583);
-  frame.holes.push(new T.Path(arch(.345,.067,.575).getPoints(8)));
-  mesh(screen,new T.ExtrudeGeometry(frame,{depth:.009,curveSegments:8,bevelEnabled:false}),paleGold,0,0,-.0045);
-  for(const s of [-1,1]){
-    box(screen,paleGold,s*.302,.034,0,.018,.068,.028);
-    box(screen,paleGold,s*.302,.009,0,.033,.018,.065);
+  const glassMesh=mesh(screen,geom,glass,0,0,0,"attic_bath_fluted_translucent_pane");
+  glassMesh.receiveShadow=false;
+  glassMesh.userData.skipVillaPicking=true;
+  const frame=arch(.358,.474,.682);
+  frame.holes.push(new T.Path(arch(.345,.485,.674).getPoints(8)));
+  mesh(screen,new T.ExtrudeGeometry(frame,{depth:.011,curveSegments:8,bevelEnabled:false}),paleGold,0,0,-.0055);
+
+  // French paneled wainscoting + stepped twin-arched fluted glass partition separating the toilet/bath from Grok's bed.
+  const southPartition=group("attic_bath_south_partition",sp.x,sp.z);
+  const pw=sp.w; // 1.40m (x = 2.12..3.52)
+  // Solid porcelain-cream French boiserie half-wall (h = 0.64m, strictly clear under 0.78m east roof eave)
+  box(southPartition,enamel,0,.32,0,pw,.64,.054,"attic_bath_south_dado_wall");
+  box(southPartition,tileTrim,0,.045,0,pw+.016,.09,.066);
+  box(southPartition,enamel,0,.652,0,pw+.024,.026,.074,"attic_bath_south_dado_cap");
+  box(southPartition,paleGold,0,.670,0,pw+.016,.010,.066);
+  // Three recessed French paneling frames on both faces of the half-wall
+  for(const face of [-1,1] as const){
+    for(const cx of [-.44,0,.44]){
+      box(southPartition,tileTrim,cx,.365,face*.029,.34,.38,.008);
+      box(southPartition,enamel,cx,.365,face*.033,.29,.33,.006);
+    }
   }
-  return {tub,screen,mat,wash,rack};
+  // West doorway architectural post with pearl-silver finial ball (local x = -0.69, world x = 2.13)
+  box(southPartition,enamel,-.69,.71,0,.056,1.42,.068,"attic_bath_partition_post");
+  box(southPartition,paleGold,-.69,1.425,0,.064,.014,.074);
+  oval(southPartition,paleGold,-.69,1.452,0,.024,1,1.05,1);
+  // Two stepped arched fluted-glass bays following the east attic roof slope without clipping
+  const bays: readonly { cx:number; halfW:number; springY:number }[] = [
+    { cx: -.44, halfW: .225, springY: 1.20 }, // west bay (world x = 2.155..2.605, crown = 1.39m < 1.60m roof)
+    { cx: .03, halfW: .205, springY: .92 },   // east bay (world x = 2.645..3.055, crown = 1.10m < 1.18m roof)
+  ];
+  for(const [idx,bay] of bays.entries()){
+    const paneShape=arch(bay.halfW,.676,bay.springY);
+    const pGeo=new T.ShapeGeometry(paneShape,10);
+    const pPos=pGeo.getAttribute("position"), pUv=pGeo.getAttribute("uv");
+    for(let i=0;i<pUv.count;i++){
+      pUv.setXY(i,(pPos.getX(i)+bay.halfW)/(bay.halfW*2),pPos.getY(i));
+    }
+    const gMesh=mesh(southPartition,pGeo,glass,bay.cx,0,0,`attic_bath_south_glass_${idx}`);
+    gMesh.receiveShadow=false;
+    gMesh.userData.skipVillaPicking=true;
+    const fShape=arch(bay.halfW+.018,.672,bay.springY+.006);
+    fShape.holes.push(new T.Path(arch(bay.halfW-.004,.684,bay.springY-.004).getPoints(10)));
+    mesh(southPartition,new T.ExtrudeGeometry(fShape,{depth:.026,curveSegments:10,bevelEnabled:false}),enamel,bay.cx,0,-.013);
+    const gTrim=arch(bay.halfW+.006,.676,bay.springY);
+    gTrim.holes.push(new T.Path(arch(bay.halfW-.006,.684,bay.springY-.006).getPoints(10)));
+    mesh(southPartition,new T.ExtrudeGeometry(gTrim,{depth:.030,curveSegments:10,bevelEnabled:false}),paleGold,bay.cx,0,-.015);
+  }
+  // Center divider mullion between the two arched glass bays
+  box(southPartition,enamel,-.195,.95,0,.034,.56,.042);
+
+  return {tub,screen,southPartition,mat,wash,rack,toilet};
 }

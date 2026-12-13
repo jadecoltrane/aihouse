@@ -5,11 +5,12 @@ import {HOLD_MS,TAP_SLOP,type DayMode} from "./villaInteraction";
 // 基线和重心不一致，看着就是歪的；SVG 按 viewBox 居中，永远正。
 const DAY_ICONS={
   auto:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg>,
+  morning:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 6v3M6.2 10.2l2 2M17.8 10.2l-2 2"/></svg>,
   day:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>,
   dusk:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>,
   night:<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>,
 } as const;
-const DAYS={auto:"自动",day:"白天",dusk:"傍晚",night:"夜晚"} as const;
+const DAYS={auto:"自动",morning:"清晨",day:"正午",dusk:"傍晚",night:"夜晚"} as const;
 const MODES=[["daily","日常"],["open","全敞开"],["show","观赏"]] as const;
 const FLOORS=[["panorama","全景"],["f1","1F"],["f2","2F"],["f3","3F"]] as const;
 export function VillaHud({dayMode,onDay,view,mode,onView,onPure}:{dayMode:DayMode;onDay:()=>void;view:FloorView;mode:"daily"|"open"|"show";onView:(v:FloorView)=>void;onPure:()=>void}){

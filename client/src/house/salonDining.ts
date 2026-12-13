@@ -9,10 +9,10 @@ export const SALON_DINING = {
   table: {x:2.505,z:-.15,width:.85,depth:1.4,top:.50},
   seatHeight:.28,
   chairs: [
-    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xe3b7bd},
-    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xe5c999},
-    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0xabc7d1},
-    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0x967879,cloth:0xb09aaf},
+    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xf2e6d6,cloth:0xe4bec6},
+    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xefe2cf,cloth:0xead9c2},
+    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xf0e5d5,cloth:0xc6d3cc},
+    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0xede0cf,cloth:0xe3ced2},
   ],
 } as const;
 
@@ -24,8 +24,8 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   const mat = (color:number,roughness=.78) => {
     const m=new THREE.MeshStandardMaterial({color,roughness}); materials.push(m);return m;
   };
-  const edge=mat(round?0xdfa657:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
-  const linen=mat(round?0xf3e3d9:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
+  const edge=mat(round?0xeed5df:0xd8b2be,.34), ivory=mat(round?0xfff8f0:0xefddc7), topMat=mat(round?0xfffaf2:0xe6baa0,.62);
+  const linen=mat(round?0xf5e8e2:0xefd1ce), glazed=mat(round?0xfffaf2:0xfeede1,.35), gold=mat(round?0xf0d9e3:0xdcc6d2,.34);
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
   if(flame)materials.push(flame);

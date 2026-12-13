@@ -2,8 +2,8 @@ import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
-const WHITE=0xfff7e7, PINK=0xfb85b1, MINT=0xa3dfcb, MINT_DARK=0x4da996;
-const TEAL=0x369395, WARM=0xffd7a1, WOOD=0xc9926f;
+const WHITE=0xfff7ea, PINK=0xe29eb2, MINT=0xc2d8cc, MINT_DARK=0x82a696;
+const TEAL=0x7ba7a5, WARM=0xffdca8, WOOD=0xcba07e;
 
 /** Grade and protected walk align with the existing square. All scenery is
  * emitted into the two parent batches, so nothing adds an individual draw. */
@@ -155,7 +155,7 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
   {
     const {x,z,wheelBase}=SHOP_PLAZA.truck;
     pavement(x,z,2.72,1.34,.048,0xf3d9ac);
-    const blush=0xffbed3, rose=0xf66696, glassBlue=0x66abba, gold=0xeeb675;
+    const blush=0xf0ced8, rose=0xdc8ca4, glassBlue=0x88b8c0, gold=0xe2be88;
     const point=(u:number,h:number,v:number):P=>[x+u,h,z+v];
     // Horizontally loft rounded rectangles for a rolled roof, moulded
     // waist and matching cab. No hidden lids between successive sections.
@@ -243,7 +243,7 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
     }
     // Slim stripes roll over the edge into individual half-round scallops.
     for(let i=0;i<13;i++){
-      const w=.111,l=cx-6.5*w+i*w,r=l+w,k=i%2?WHITE:0xff90b4;
+      const w=.111,l=cx-6.5*w+i*w,r=l+w,k=i%2?WHITE:0xe2a0b4;
       const p=(u:number,h:number,d:number):P=>[u,h,z-d];
       const a=p(l,1.411,.478),b=p(r,1.411,.478),c=p(r,1.309,.835),d=p(l,1.309,.835);
       earth.quad(a,b,c,d,k);earth.quad(d,c,b,a,k);

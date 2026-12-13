@@ -5,7 +5,7 @@ const queue:Array<()=>void>=[];
 function pump(){
   while(active<2&&queue.length)queue.shift()!();
 }
-export function fetchActorFile(url:string,life:AbortSignal,priority=false){
+export function fetchActorFile(url:string,life:AbortSignal,priority=false,fallbackUrl?:string){
   return new Promise<ArrayBuffer>((resolve,reject)=>{
     const start=()=>{
       if(life.aborted){reject(life.reason);return;}
@@ -16,7 +16,10 @@ export function fetchActorFile(url:string,life:AbortSignal,priority=false){
       const timeout=setTimeout(abort,30000);
       const read=async()=>{
         try{
-          const response=await fetch(url,{signal:controller.signal,cache:"force-cache"});
+          let response=await fetch(url,{signal:controller.signal,cache:"force-cache"});
+          if(!response.ok&&fallbackUrl){
+            response=await fetch(fallbackUrl,{signal:controller.signal,cache:"force-cache"});
+          }
           if(!response.ok){controller.abort();throw Error("Unavailable actor asset");}
           resolve(await response.arrayBuffer());
         }catch(error){reject(error);}

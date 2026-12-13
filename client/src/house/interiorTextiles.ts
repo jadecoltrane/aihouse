@@ -1,19 +1,19 @@
 import * as T from "three";
 
 const textiles = {
-  living:  { ground:"#fff1eb", line:"#d4b6ad", hues:["#b7868c","#9aab91","#c6a68d"], pattern:"floral" },
-  study:   { ground:"#a5ad9b", line:"#798a78", hues:["#c9cbbb","#819781"], pattern:"striped" },
-  chii:    { ground:"#e7bac9", line:"#c68fa3", hues:["#e9d9ca","#aa8a9a","#988b78"], pattern:"floral" },
-  gemini:  { ground:"#b4bfbd", line:"#8eaaa9", hues:["#d7cbb6","#93adae"], pattern:"checked" },
-  gpt:     { ground:"#e4d2c9", line:"#bcaaa0", hues:["#b9a797","#dcd1c5"], pattern:"striped" },
-  grok:    { ground:"#b7a2af", line:"#917c8d", hues:["#d2bcca","#9d8195"], pattern:"diamond" },
-  entry:   { ground:"#b7a693", line:"#94856c", hues:["#d5c3aa","#a4957c"], pattern:"striped" },
-  sunroom: { ground:"#caf0de", line:"#69ae96", hues:["#bec2ac","#b59c97","#d0bca2"], pattern:"floral" },
-  tea:     { ground:"#d5f2ea", line:"#69adac", hues:["#fff6e3","#89c7b8"], pattern:"diamond" },
-  attic:   { ground:"#b5a5aa", line:"#9a828b", hues:["#a28f9d","#ccbcc1"], pattern:"checked" },
-  workroom: { ground:"#ffefe9", line:"#d8a76b", hues:[], pattern:"cream-plush" },
-  twin: { ground:"#ffefe6", line:"#dcbdba", hues:["#b88490","#92afb5","#c7ad8e"], pattern:"floral" },
-  terrace_lounge: { ground:"#fbf1e3", line:"#e0cbb0", hues:["#f8ead9","#e6d4bc"], pattern:"plainRound" },
+  living:  { ground:"#fbf2ea", line:"#d8bfb4", hues:["#c99aa2","#a6b59f","#cfb49c"], pattern:"floral" },
+  study:   { ground:"#e2e4da", line:"#a8b2a2", hues:["#d6dacd","#b4bfb0"], pattern:"striped" },
+  chii:    { ground:"#f0d5dc", line:"#cfa4b0", hues:["#f0e2d6","#c1a0ac","#b5a898"], pattern:"floral" },
+  gemini:  { ground:"#dce3e0", line:"#a8baba", hues:["#e5dcd0","#b1c4c4"], pattern:"checked" },
+  gpt:     { ground:"#ede0d4", line:"#c8b6a4", hues:["#cbb9a6","#e6dccf"], pattern:"striped" },
+  grok:    { ground:"#e0d4db", line:"#b5a0ad", hues:["#e2d2dc","#bfa6b6"], pattern:"diamond" },
+  entry:   { ground:"#e6dac9", line:"#c2b29c", hues:["#dfd2be","#cbbba4"], pattern:"striped" },
+  sunroom: { ground:"#eaece4", line:"#a2bba8", hues:["#cdd4c4","#cbaeb0","#d8c8b4"], pattern:"floral" },
+  tea:     { ground:"#e8eee8", line:"#9fbcb5", hues:["#fbf5e8","#b2cdc4"], pattern:"diamond" },
+  attic:   { ground:"#e8dfe0", line:"#c4b3b7", hues:["#cabcc2","#dfd3d6"], pattern:"checked" },
+  workroom: { ground:"#faf1e9", line:"#d8b58a", hues:[], pattern:"cream-plush" },
+  twin: { ground:"#fbf1e8", line:"#dec5bf", hues:["#c999a3","#a6bcc0","#d0b99e"], pattern:"floral" },
+  terrace_lounge: { ground:"#fbf2e5", line:"#e2cfb7", hues:["#f9ecdc","#e8d8c2"], pattern:"plainRound" },
 } as const;
 
 export type RugPattern = keyof typeof textiles;

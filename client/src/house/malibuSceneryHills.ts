@@ -2,15 +2,16 @@ import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
 const TAU=Math.PI*2;
-const CREAM=0xfff0dd, ROSE=0xef7b9e, CORAL=0xef6495, DARK=0x58847e, STONE=0xe4c3a7;
+const CREAM=0xfff4e4, ROSE=0xdc8ca4, CORAL=0xcf7891, DARK=0x678d88, STONE=0xe6d2bd;
 export const MALIBU_LIGHTHOUSE={x:27.8,z:-43.8,height:3.68} as const;
 const BELTS=[
   // Broken bands follow the lower shoulders; no isolated trees on the crowns.
-  [-38.9,-38.4,3.1,1.85,3,1.12],[-28.5,-51.1,3.1,1.75,4,1.60],
-  [26.3,-50.2,3.2,1.65,4,.42],[40.3,-48.8,2.6,1.65,3,2.3],
-  [53.1,-15.3,3.25,2.0,4,.47],[56.1,21.6,2.8,1.8,3,2.16],
+  [-38.9,-38.4,3.1,1.85,4,1.12],[-28.5,-51.1,3.1,1.75,5,1.60],
+  [26.3,-50.2,3.2,1.65,5,.42],[40.3,-48.8,2.6,1.65,4,2.3],
+  [53.1,-15.3,3.25,2.0,5,.47],[56.1,21.6,2.8,1.8,4,2.16],
+  [58.5,4.2,3.1,1.9,4,1.35],[49.2,36.8,2.9,1.7,4,.85],
 ] as const;
-const greens=[0x70ab84,0x74af87,0x80b88b,0x69ab86,0x8cb982] as const;
+const greens=[0x76aa82,0x7daf86,0x88b68c,0x70a783,0x91b887] as const;
 
 export function addMalibuSceneryHills(earth:PaintBatch,night:PaintBatch,height:(x:number,z:number)=>number):void {
   const tree=(x:number,z:number,y:number,h:number,i:number,phase:number)=>{

@@ -96,8 +96,9 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   let elapsed=REST;
   return {
     setPhase(phase:DayPhase){
-      poolEvening.value=phase==="day"?0:1;
-      poolNight.value=phase==="day"?0:phase==="dusk"?.48:1;
+      const bright = phase==="day" || phase==="morning";
+      poolEvening.value=bright?0:1;
+      poolNight.value=bright?0:phase==="dusk"?.48:1;
     },
     tick(dt:number,reduce:boolean){
       if(reduce){poolClock.value=elapsed=REST;return;}

@@ -19,7 +19,13 @@ export function buildElevator(m: Materials): GroupMap {
   ivory.metalness = 0;
   const rose = new THREE.MeshStandardMaterial({color: 0xeac6cd, roughness: .87});
   const roseShade = new THREE.MeshStandardMaterial({color: 0xd8a9b3, roughness: .83});
-  const gold = new THREE.MeshStandardMaterial({color: 0xc7aa80, roughness: .82});
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xf0d9e3,
+    roughness: .30,
+    metalness: .16,
+    emissive: 0xfff0f5,
+    emissiveIntensity: .06,
+  });
   const post = .039;
   const knee = .359;
 
@@ -51,6 +57,7 @@ export function buildElevator(m: Materials): GroupMap {
     glass.position.set(x,y,z);
     glass.renderOrder=12;
     glass.userData.glassLayer = "elevator";
+    glass.userData.skipVillaPicking = true;
     return glass;
   }
   function plate(floor: number, y: number) {
@@ -71,13 +78,13 @@ export function buildElevator(m: Materials): GroupMap {
   }
   function entry(parent: THREE.Group, span: number, height: number, floor: number) {
     const g = new THREE.Group();
-    const east=floor===3;
-    g.name = east ? "paris_lift_east_entry" : "paris_lift_south_entry";
-    g.position.set(east ? el.x1 + .008 : cx, 0, east ? cz : el.z1 + .008);
-    g.rotation.y = east ? Math.PI / 2 : 0;
+    const attic = floor === 3;
+    g.name = "paris_lift_south_entry";
+    g.position.set(cx, 0, el.z1 + .008);
+    g.rotation.y = 0;
     g.userData.openingWidth = span;
     g.userData.openingHeight = height;
-    const x=span/2, archY=height-.018, rise=east?.061:.123;
+    const x=span/2, archY=height-.018, rise=attic?.061:.123;
     const headY=archY+rise;
     for(const a of [-1,1]){
       const edge=cyl(.021,.021,archY,ivory,a*x,archY/2,0,10);
@@ -128,8 +135,8 @@ export function buildElevator(m: Materials): GroupMap {
       g.add(cyl(.029,.024,.029,ivory,x,crownY-.024,z,10));
     }
     const sides=[
-      { x:cx,z:el.z1,angle:0,span:w,door:!attic },
-      { x:el.x1,z:cz,angle:Math.PI/2,span:d,door:attic },
+      { x:cx,z:el.z1,angle:0,span:w,door:true },
+      { x:el.x1,z:cz,angle:Math.PI/2,span:d,door:false },
       { x:cx,z:el.z0,angle:Math.PI,span:w,door:false },
       { x:el.x0,z:cz,angle:-Math.PI/2,span:d,door:false },
     ];
@@ -145,13 +152,20 @@ export function buildElevator(m: Materials): GroupMap {
         const upper=crownY-knee-.028;
         side.add(glazing(new THREE.PlaneGeometry(span,upper),0,knee+.015+upper/2,-.009));
       }else{
-        const doorW=attic?.75:.70, cheek=(span-doorW)/2;
+        const doorW=.70, cheek=(span-doorW)/2;
         if(cheek>.044) for(const s of [-1,1]) lowerPanel(side,cheek-.01,s*(doorW/2+cheek/2),0);
       }
       g.add(side);
     }
-    entry(g,attic?.75:.70,attic?1.50:1.85,i+1);
+    entry(g,.70,attic?1.50:1.85,i+1);
     for(const rx of [.7,1.1]) g.add(box(.016,crownY,.016,ivory,rx,crownY/2,-2.55));
+    // Clear landing mat with subtle pearl-silver border defining the elevator threshold buffer.
+    const matW=.68, matD=.34;
+    const matX=cx, matZ=el.z1+.22;
+    const landingRim=box(matW+.03,0.004,matD+.03,gold,matX,0.002,matZ,false);
+    const landingMat=box(matW,0.005,matD,ivory,matX,0.0035,matZ,false);
+    landingRim.userData.skipVillaPicking=landingMat.userData.skipVillaPicking=true;
+    g.add(landingRim,landingMat);
   }
 
   const car=new THREE.Group();

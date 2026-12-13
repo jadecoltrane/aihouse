@@ -3,15 +3,16 @@ import type { Materials } from "./materials";
 
 type P = readonly [number,number,number];
 export const MALIBU_TERRACE_PARTY = {
-  cart: { x:-3.256, z:.612 },
-  // Exact historic quarter-circle rail station, not a hanging asset floating in space.
+  cart: { x:-3.28, z:.60 },
+  // Refined French rose wreath station on the curved terrace rail.
   heart: { angle:Math.PI*.8, cx:-1.2, cz:.5, railRadius:2.40 },
 } as const;
 
 export function buildMalibuTerraceParty(m:Materials):T.Group {
   const root=new T.Group();root.name="malibu_terrace_party";
-  const gold=new T.MeshStandardMaterial({color:0xe6bd53,roughness:.32,metalness:.35});
-  const pinkJacket=new T.MeshStandardMaterial({color:0xf4519c,roughness:.75});
+  const gold=new T.MeshStandardMaterial({color:0xf0d8e2,roughness:.30,metalness:.16,emissive:0xfff0f5,emissiveIntensity:.07});
+  const dustyRose=new T.MeshStandardMaterial({color:0xd88ca1,roughness:.82});
+  const blushPetal=new T.MeshStandardMaterial({color:0xf2d1da,roughness:.84});
   const cart=new T.Group();cart.name="malibu_gold_pastry_trolley";
   cart.position.set(MALIBU_TERRACE_PARTY.cart.x,0,MALIBU_TERRACE_PARTY.cart.z);
   root.add(cart);
@@ -50,41 +51,40 @@ export function buildMalibuTerraceParty(m:Materials):T.Group {
   cyl(cart,-.079,.418,.005,.061,.056,.014,m.windowTrim,8,true);
   cyl(cart,-.079,.450,.005,.044,.049,.061,m.shutterPink,9);
   cyl(cart,-.079,.485,.005,.047,.047,.010,m.windowTrim,9);
-  prop(cart,new T.OctahedronGeometry(.014).scale(1,.81,1),m.pinkDoor,[-.078,.499,.004]);
-  for(const [x,z,mat] of [[.031,-.031,m.pinkDoor],[.092,.029,m.shutterPink],[.135,-.027,m.mintLeaf]] as const){
+  prop(cart,new T.OctahedronGeometry(.014).scale(1,.81,1),dustyRose,[-.078,.499,.004]);
+  for(const [x,z,mat] of [[.031,-.031,dustyRose],[.092,.029,blushPetal],[.135,-.027,m.mintLeaf]] as const){
     cyl(cart,x,.414,z,.026,.024,.007,m.windowTrim,7,true);
     cyl(cart,x,.432,z,.020,.020,.028,mat,7);
     cyl(cart,x,.432,z,.021,.021,.006,m.windowTrim,7,true);
   }
   // Lower shelf linen and two plates, below the view to the reading nook.
-  box(cart,-.087,.178,.014,.106,.024,.108,m.pinkDoor);
-  box(cart,-.077,.194,.020,.071,.008,.091,m.shutterPink);
+  box(cart,-.087,.178,.014,.106,.024,.108,blushPetal);
+  box(cart,-.077,.194,.020,.071,.008,.091,m.windowTrim);
   cyl(cart,.082,.178,.009,.051,.049,.024,m.windowTrim,9,true);
   cyl(cart,.080,.192,.010,.054,.051,.010,m.windowTrim,9,true);
 
+  // Refined champagne-gold & dusty-rose floral rail medallion (replaces bright neon heart).
   const {angle,cx,cz,railRadius}=MALIBU_TERRACE_PARTY.heart;
   const nx=Math.cos(angle),nz=Math.sin(angle);
-  const heart=new T.Group();heart.name="malibu_terrace_heart_fixture";
-  heart.position.set(cx+nx*railRadius,.482,cz+nz*railRadius);
-  heart.rotation.y=Math.atan2(nx,nz);
-  root.add(heart);
-  // Mounted across the rail, with the tube just outside the guard's face.
-  for(const y of [-.052,.070]){
-    box(heart,0,y,.018,.042,.024,.081,m.brassMatte);
+  const wreath=new T.Group();wreath.name="malibu_terrace_heart_fixture";
+  wreath.position.set(cx+nx*railRadius,.485,cz+nz*railRadius);
+  wreath.rotation.y=Math.atan2(nx,nz);
+  root.add(wreath);
+  for(const y of [-.048,.066]) box(wreath,0,y,.016,.038,.020,.068,m.brassMatte);
+  const ring=prop(wreath,new T.TorusGeometry(.112,.011,6,20),gold,[0,.01,.056],"malibu_terrace_floral_ring");
+  ring.userData.skipVillaPicking=true;
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5;
+    const rx=Math.cos(a)*.112, ry=.01+Math.sin(a)*.112;
+    const leaf=prop(wreath,new T.SphereGeometry(.026,6,5).scale(1.25,.65,.55),i%2?m.leaf:m.mintLeaf,[rx,ry,.064]);
+    leaf.rotation.z=a;
+    leaf.userData.skipVillaPicking=true;
+    if(i%2===0){
+      const bloom=prop(wreath,new T.SphereGeometry(.022,7,5).scale(1,1,.62),i%4===0?dustyRose:blushPetal,[rx,ry,.074]);
+      bloom.userData.skipVillaPicking=true;
+    }
   }
-  bar(heart,[0,-.092,.052],[0,.106,.052],.0062,m.brassMatte,4);
-  const outline:T.Vector3[]=[];
-  for(let i=0;i<32;i++){
-    const a=i*Math.PI/16,s=Math.sin(a);
-    const x=16*s*s*s*.0096;
-    const y=(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)+2.3)*.0087;
-    outline.push(new T.Vector3(x,y,.067));
-  }
-  const tubeCurve=new T.CatmullRomCurve3(outline,true,"centripetal");
-  const jacket=prop(heart,new T.TubeGeometry(tubeCurve,24,.0155,4,true),pinkJacket,[0,0,0],"malibu_pink_neon_heart");
-  // A tiny warm glass core sits on the front of the saturated pink diffuser;
-  // it uses the same lamp pixels/material bucket as the terrace reading lamp.
-  const core=prop(heart,new T.TubeGeometry(tubeCurve,24,.0048,3,true),m.lampWarm,[0,0,.014],"malibu_neon_lamp_core");
-  jacket.userData.skipVillaPicking=core.userData.skipVillaPicking=true;
+  const fairyDot=prop(wreath,new T.SphereGeometry(.010,6,5),m.lampWarm,[0,.122,.072],"malibu_neon_lamp_core");
+  fairyDot.userData.skipVillaPicking=true;
   return root;
 }

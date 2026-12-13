@@ -34,9 +34,9 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   const [color, radius, weight] = zone;
   return {
     color,
-    intensity: (phase === "day" ? .38 : 1.57) * weight,
-    range: radius+(phase === "day" ? 0 : .20),
-    decay: phase === "day" ? 1.75 : 1.85,
+    intensity: (phase === "day" ? .38 : phase === "morning" ? .58 : 1.57) * weight,
+    range: radius+(phase === "day" ? 0 : phase === "morning" ? .08 : .20),
+    decay: phase === "day" || phase === "morning" ? 1.75 : 1.85,
   };
 }
 
@@ -48,38 +48,85 @@ export function createSunlitSky() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#167bce");
-  sky.addColorStop(.30, "#399ee6");
-  sky.addColorStop(.49, "#54b1f1");
-  sky.addColorStop(.57, "#addcf6");
-  sky.addColorStop(.72, "#b9dce9");
-  sky.addColorStop(1, "#90c1d5");
+  sky.addColorStop(0, "#2380cf");
+  sky.addColorStop(.28, "#4aa8eb");
+  sky.addColorStop(.48, "#72c2f5");
+  sky.addColorStop(.57, "#c0e4f9");
+  sky.addColorStop(.72, "#cce5ef");
+  sky.addColorStop(1, "#9cc8da");
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
-  // Each bank has a flat hazy base and differently sized soft lobes.
-  // The miniature camera looks down; paint the illustrated horizon lower
-  // than physical eye level so the cloud banks survive its default orbit.
+  // Each bank has a flat hazy base and stylized fluffy cumulus lobes.
   const banks = [
-    [.08,.504,35,5], [.295,.489,49,7], [.48,.513,29,5],
-    [.69,.495,43,7], [.875,.508,31,5],
+    [.075,.502,38,6.5], [.285,.485,54,8.5], [.475,.510,33,6.2],
+    [.685,.490,48,8.2], [.875,.504,36,6.4], [.185,.516,24,4.8], [.585,.514,26,5.0],
   ] as const;
   const lobes = [
-    [-.73,.10,.36,.70],[-.47,-.02,.46,.84],[-.17,-.27,.55,1.05],
-    [.13,-.44,.51,1.10],[.36,-.16,.40,.91],[.59,-.04,.38,.68],[.79,.18,.27,.55],
+    [-.75,.10,.38,.74],[-.48,-.05,.48,.92],[-.17,-.32,.58,1.15],
+    [.13,-.49,.55,1.20],[.37,-.20,.43,.96],[.60,-.05,.40,.72],[.80,.16,.29,.58],
   ] as const;
   const soft = (x:number,y:number,rx:number,ry:number,light:boolean) => {
     ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
-    const g=ctx.createRadialGradient(0,0,0,0,0,1);
-    g.addColorStop(0, light?"rgba(255,255,255,.98)":"rgba(204,227,247,.68)");
-    g.addColorStop(.61, light?"rgba(255,254,248,.86)":"rgba(212,232,249,.55)");
-    g.addColorStop(1, "rgba(228,243,255,0)");
+    const g=ctx.createRadialGradient(0,-.12,0,0,0,1);
+    g.addColorStop(0, light?"rgba(255,254,250,.98)":"rgba(198,224,246,.65)");
+    g.addColorStop(.60, light?"rgba(255,252,246,.88)":"rgba(210,231,249,.50)");
+    g.addColorStop(1, "rgba(232,245,255,0)");
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
   };
   for(const [u,v,rx,ry] of banks)for(const dx of [-w,0,w]){
     const x=u*w+dx,y=v*h;
-    soft(x,y+ry*.29,rx*.84,ry*.62,false);
+    soft(x,y+ry*.28,rx*.88,ry*.64,false);
     for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy,true);
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.mapping = T.EquirectangularReflectionMapping;
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+
+/** Pastel rose-apricot sunrise sky over the eastern bay, clearly distinct from crisp high-noon azure. */
+export function createCoastalMorningSky() {
+  const canvas = document.createElement("canvas");
+  const w = canvas.width = 1024, h = canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#6396d4");
+  sky.addColorStop(.26, "#8fc0ec");
+  sky.addColorStop(.43, "#c4dcf5");
+  sky.addColorStop(.51, "#f4d0da");
+  sky.addColorStop(.57, "#ffd9be");
+  sky.addColorStop(.64, "#ffe6c8");
+  sky.addColorStop(.76, "#e8d2d6");
+  sky.addColorStop(1, "#b4cadc");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft rising eastern morning sun glow
+  const sunX = w * 0.78, sunY = h * 0.565;
+  const glow = ctx.createRadialGradient(sunX, sunY, w * 0.008, sunX, sunY, w * 0.25);
+  glow.addColorStop(0, "rgba(255, 250, 230, .92)");
+  glow.addColorStop(.16, "rgba(255, 224, 184, .65)");
+  glow.addColorStop(.48, "rgba(255, 198, 190, .28)");
+  glow.addColorStop(1, "rgba(255, 196, 196, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, h * 0.25, w, h * 0.60);
+
+  // Warm rose-gold rimmed morning mist clouds
+  const clouds = [
+    [.12, .512, 58, 7.5], [.34, .494, 72, 9.0], [.56, .518, 62, 7.2],
+    [.76, .500, 80, 8.8], [.92, .514, 52, 6.8],
+  ] as const;
+  for (const [u, v, rx, ry] of clouds) {
+    for (const dx of [-w, 0, w]) {
+      ctx.save(); ctx.translate(u * w + dx, v * h); ctx.scale(rx, ry);
+      const g = ctx.createRadialGradient(0, -0.15, 0, 0, 0, 1);
+      g.addColorStop(0, "rgba(255, 245, 232, .90)");
+      g.addColorStop(.55, "rgba(255, 212, 206, .58)");
+      g.addColorStop(1, "rgba(255, 204, 210, 0)");
+      ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+    }
   }
   const map = new T.CanvasTexture(canvas);
   map.mapping = T.EquirectangularReflectionMapping;
@@ -89,40 +136,52 @@ export function createSunlitSky() {
 
 const moonU=.5-52.5/360,moonV=.5+6.72/180;
 function paintCrescent(ctx:CanvasRenderingContext2D,w:number,h:number,dusk=false){
-  const radius=w*.00241,offset=radius*.597;
+  const radius=w*.00265,offset=radius*.585;
   const outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
-  ctx.save();ctx.translate(moonU*w,moonV*h);ctx.rotate(.34);
+  ctx.save();ctx.translate(moonU*w,moonV*h);
+  // Subtle silky lunar glow painted right into the sky canvas (zero extra meshes).
+  const aura=ctx.createRadialGradient(0,0,radius*.4,0,0,radius*(dusk?4.5:7.5));
+  aura.addColorStop(0,dusk?"rgba(255,232,196,.24)":"rgba(255,241,206,.30)");
+  aura.addColorStop(.45,dusk?"rgba(255,204,178,.08)":"rgba(210,224,255,.10)");
+  aura.addColorStop(1,"rgba(210,224,255,0)");
+  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,radius*(dusk?4.5:7.5),0,Math.PI*2);ctx.fill();
+  ctx.rotate(.34);
   ctx.beginPath();
   ctx.arc(0,0,radius,-outer,outer,false);
   ctx.arc(-offset,0,radius,inner,-inner,true);
   ctx.closePath();
-  ctx.fillStyle=dusk?"#fff0bf":"#ffe8bc";
+  ctx.fillStyle=dusk?"#fff2c6":"#ffedc2";
   ctx.fill();
   ctx.restore();
 }
 
 /**
- * Dusk has its own sunset, not the night star map over pale daytime fog.
- * Its baked vertical gradient has no light source, glow pass or texture
- * animation; the lower horizon colours meet the mauve distance fog.
+ * Romantic coastal golden-hour dusk sky: soft lavender zenith transitioning
+ * through dusty rose into warm peach-apricot horizon bands.
  */
 export function createCoastalDuskSky(){
   const canvas=document.createElement("canvas");
   const w=canvas.width=1024,h=canvas.height=512,ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const gradient=ctx.createLinearGradient(0,0,0,h);
-  for(const [stop,tint] of [[0,"#202949"],[.26,"#414670"],[.42,"#57537e"],[.503,"#575585"],[.521,"#7a6389"],
-    [.543,PHASE_LOOK.dusk.bg],[.569,PHASE_LOOK.dusk.bg],[.590,"#b98888"],[.633,"#d49884"],[.698,"#b67f81"],[.84,"#615373"],[1,"#3b4668"]] as const){
+  for(const [stop,tint] of [[0,"#242c52"],[.24,"#464878"],[.40,"#6a5686"],[.495,"#86608b"],[.522,"#a8718b"],
+    [.545,PHASE_LOOK.dusk.bg],[.572,"#cf8f8b"],[.600,"#e6a68d"],[.636,"#f2ba96"],[.695,"#cc8a85"],[.83,"#6b5779"],[1,"#3d466a"]] as const){
     gradient.addColorStop(stop,tint);
   }
   ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
-  // Broken warm streaks near the horizon, not a horizontal white fog strip.
-  for(const [u,v,rx,ry] of [[.08,.555,89,7],[.29,.531,118,7],[.52,.552,104,9],[.73,.514,74,6],[.92,.550,84,6]] as const){
+  // Warm western sunset sun-glow tucked softly near the horizon
+  const sunGlow=ctx.createRadialGradient(w*.22,h*.615,w*.01,w*.22,h*.615,w*.22);
+  sunGlow.addColorStop(0,"rgba(255,222,174,.44)");
+  sunGlow.addColorStop(.45,"rgba(248,176,148,.20)");
+  sunGlow.addColorStop(1,"rgba(235,156,148,0)");
+  ctx.fillStyle=sunGlow;ctx.fillRect(0,h*.35,w,h*.52);
+  // Broken peach-gold cloud ribbons near the horizon.
+  for(const [u,v,rx,ry] of [[.08,.552,92,7.5],[.27,.528,126,8.5],[.51,.548,108,9],[.73,.512,78,6.5],[.91,.548,88,6.5]] as const){
     for(const offset of [-w,0,w]){
       ctx.save();ctx.translate(u*w+offset,v*h);ctx.scale(rx,ry);
       const g=ctx.createRadialGradient(0,0,0,0,0,1);
-      g.addColorStop(0,"rgba(220,146,135,.18)");
-      g.addColorStop(.57,"rgba(218,147,140,.10)");
+      g.addColorStop(0,"rgba(255,204,172,.28)");
+      g.addColorStop(.55,"rgba(242,166,154,.14)");
       g.addColorStop(1,"rgba(232,155,150,0)");
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     }
@@ -135,35 +194,37 @@ export function createCoastalDuskSky(){
   return sky;
 }
 
-/** Baked coastal evening sky: one static texture, no light, halo mesh,
- * post-processing or particles. Position uses the renderer's world azimuth. */
+/** Baked coastal evening sky: deep healing indigo with twinkling stars and soft lunar glow. */
 export function createCoastalEveningSky() {
   const canvas = document.createElement("canvas");
   const w=canvas.width=1600,h=canvas.height=800;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#101a39"],[.31,"#1e315b"],[.46,"#324779"],[.52,"#3e5285"],
-    [.55,"#605a86"],[.575,"#73648b"],[.621,"#806989"],[.65,"#6f668a"],[.74,"#4b577a"],[1,"#273453"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#0f1837"],[.30,"#1c2e59"],[.45,"#304578"],[.515,"#3e5285"],
+    [.55,"#5e5986"],[.575,"#70628a"],[.621,"#7e698a"],[.65,"#6c6389"],[.74,"#495579"],[1,"#263352"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  // The cut-down dollhouse view looks slightly down toward the painted skyline.
-  // A fixed moon sits over the mobile panorama's left water gap and the full
-  // desktop panorama's central sky rather than turning into a camera-locked sticker.
   const moonX=moonU*w,moonY=moonV*h;
-  for(let i=0;i<515;i++){
-    // The second, equally sparse band follows the visible low sky around the
-    // whole orbit: after projection/terrain cropping it still leaves pinpoints.
-    const horizonStar=i>=290;
-    const x=rand(i)*w,y=(horizonStar?.498+rand(i+600)*.069:.072+rand(i+600)*.461)*h;
-    if((x-moonX)**2+(y-moonY)**2<49)continue;
-    const bright=i%21===0, r=bright?.87:i%4===0?.70:horizonStar?.64:.55;
-    const opacity=(bright?.88:i%4===0?.72:horizonStar?.68:.59)*(y>h*.542?.86:1);
-    ctx.fillStyle=i%11===0?`rgba(255,222,208,${opacity})`:`rgba(226,234,255,${opacity})`;
+  for(let i=0;i<600;i++){
+    const horizonStar=i>=330;
+    const x=rand(i)*w,y=(horizonStar?.496+rand(i+600)*.070:.065+rand(i+600)*.462)*h;
+    if((x-moonX)**2+(y-moonY)**2<64)continue;
+    const bright=i%19===0, r=bright?.95:i%4===0?.74:horizonStar?.66:.56;
+    const opacity=(bright?.92:i%4===0?.76:horizonStar?.70:.60)*(y>h*.542?.86:1);
+    ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    // Delicate 4-point sparkle on a handful of brightest stars
+    if(bright && i%57===0){
+      ctx.strokeStyle=`rgba(255,244,224,${opacity*.45})`;
+      ctx.lineWidth=.75;
+      ctx.beginPath();
+      ctx.moveTo(x-3.4,y);ctx.lineTo(x+3.4,y);
+      ctx.moveTo(x,y-3.4);ctx.lineTo(x,y+3.4);
+      ctx.stroke();
+    }
   }
-  // Keep the crescent sharp and small: no background halo or 3D orb.
   paintCrescent(ctx,w,h);
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;

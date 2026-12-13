@@ -10,10 +10,10 @@ export const STUDIO_STUDY = {
   matH:.004,
   poufZ:.14,
   stations:[
-    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xe5ccba,cloth:0xe3b7bd,trim:0xe8b8c7},
-    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0xb4c1be,cloth:0xabc7d1,trim:0xe7e1d2},
-    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xded1b7,cloth:0xe5c999,trim:0xbf9f69},
-    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0x967879,cloth:0xb09aaf,trim:0xc69a72},
+    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xf2e6d6,cloth:0xe4bec6,trim:0xe8c8d0},
+    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0xefe4d5,cloth:0xc8d5cf,trim:0xeae2d4},
+    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xf0e4d2,cloth:0xeadac2,trim:0xd4bd96},
+    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0xede0d0,cloth:0xdfccd0,trim:0xd8bea8},
   ],
 } as const;
 
@@ -23,8 +23,8 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
   function mat(color:number,roughness=.80){
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
-  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xe5cfbf:0xc8a17f,.74),
-    topMat=mat(ivory?0xfff8e9:0xd5ac90,.66), brass=mat(ivory?0xc9a778:0xbb9066,.43);
+  const pearl=mat(ivory?0xfff6ea:0xede0cd,.72), rail=mat(ivory?0xebd8e0:0xc8a17f,.74),
+    topMat=mat(ivory?0xfffaf2:0xd5ac90,.66), brass=mat(ivory?0xefd8e2:0xd8c6d0,.34);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
     const o=new T.Mesh(new T.SphereGeometry(r,r<.015?6:10,r<.015?4:7),m);o.position.set(x,y,z);return o;
   }

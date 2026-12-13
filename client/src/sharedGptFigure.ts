@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { seatsOf,seatRotation } from "./house/furnitureConfig";
 // The SDK's GLB asset bundling contract is not present in this repo.
 // Pin the existing public release instead of duplicating a 2.8 MB asset.
+const LOCAL_MODEL="/assets/models/gpt.glb";
 const MODEL="https://raw.githubusercontent.com/jadecoltrane/aihouse/632552a82e1e3e51a6ddb85b52a3786298726a17/assets/models/gpt.glb";
 export function disposeModel(root:THREE.Object3D){
   const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
@@ -62,9 +63,9 @@ export function mountSharedGptFigure(floor:THREE.Group|undefined,working:()=>boo
     }
     if(!visible||loading||performance.now()<retryAfter)return;
     loading=true;
-    void fetchActorFile(MODEL,life.signal,true).then(async bytes=>{
+    void fetchActorFile(LOCAL_MODEL,life.signal,true,MODEL).then(async bytes=>{
       if(disposed)return;
-      const gltf=await new GLTFLoader().parseAsync(bytes,MODEL.slice(0,MODEL.lastIndexOf("/")+1));
+      const gltf=await new GLTFLoader().parseAsync(bytes,LOCAL_MODEL.slice(0,LOCAL_MODEL.lastIndexOf("/")+1));
       if(disposed){disposeModel(gltf.scene);return;}
       root=gltf.scene;clips=gltf.animations;mixer=new THREE.AnimationMixer(root);
       // Visibility is decided with the dining actor on the next paint, not

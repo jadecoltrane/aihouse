@@ -38,10 +38,14 @@ export function loadSavedCameraView(): SavedCameraView | null {
     ) {
       return null;
     }
+    const rawFocus =
+      p.focusRoom === "卧室A" ? "衣帽间" :
+      p.focusRoom === "卧室B" ? "阁楼睡房" :
+      p.focusRoom;
     if (
-      p.focusRoom !== null &&
-      (typeof p.focusRoom !== "string" ||
-        !(ROOM_ORDER as string[]).includes(p.focusRoom))
+      rawFocus !== null &&
+      (typeof rawFocus !== "string" ||
+        !(ROOM_ORDER as string[]).includes(rawFocus))
     ) {
       return null;
     }
@@ -60,7 +64,7 @@ export function loadSavedCameraView(): SavedCameraView | null {
     }
     return {
       floorView: p.floorView as FloorView,
-      focusRoom: p.focusRoom as RoomName | null,
+      focusRoom: rawFocus as RoomName | null,
       position: p.position,
       target: p.target,
       fov: p.fov,

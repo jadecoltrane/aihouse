@@ -21,27 +21,27 @@ export const RIDGE_Y = 7.98;
 
 /** 材质色值（奶油白外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
-  wallCream: 0xfbf2e9, // 奶油白外墙，与 #FFFDF8 鲜奶油白窗框接近
-  windowWhite: 0xfffdf8, // 全屋统一鲜奶油白外窗框、窗套、外凸窗台板与阳台护栏
-  tileRoof: 0xff529f, // 芭比粉瓦
-  tileRoofLight: 0xffa2cb, // 低对比瓦片边缘
-  awningPink: 0xf8699a, // 遮阳篷与甜品招牌草莓粉（与屋顶、大门呼应）
-  doorPink: 0xf581aa, // 主门奶油玫瑰粉
-  shutterPink: 0xffa4c5, // 粉蔷薇花色
-  curtainCream: 0xfff8f2, // 浅奶油白小窗帘
-  curtainPink: 0xfce6ee, // 淡粉色小窗帘
-  mintLeaf: 0x8fd1a6, // 花箱蓬松薄荷绿枝叶
-  champagne: 0xe4cfa8, // 浅金（电梯法式化：去深金，融进奶油白骨架）
-  woodLight: 0xdec5a5, // 原木
-  woodWalnut: 0x6b4a2f, // 深棕核桃木托盘
-  stoneWarm: 0xdcd1c1, // 基座裙边石
-  stoneCap: 0xf5efe6, // 顶沿压顶石
-  stoneDark: 0xbdb1a0, // 底沿暖灰暗槽
-  paveWarm: 0xefe6d6, // 前院暖米白
-  paveEdge: 0xd5c9b8, // 暖石灰岩嵌边
-  fountainWater: 0x9ec4d1, // 法式灰调淡青水蓝
-  glassWarm: 0xe6f4ff, // 极透微浅天蓝清玻璃（不发灰不糊人，带轻微镜面高光）
-  fenceWhite: 0xfbf8f2,
+  wallCream: 0xfffaf3, // 洁净明亮法式奶白外墙（告别发灰米黄）
+  windowWhite: 0xffffff, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
+  tileRoof: 0xd96e90, // 清透法式覆盆子玫瑰粉瓦（提气不发灰）
+  tileRoofLight: 0xf4b6c9, // 温柔亮玫瑰浅边
+  awningPink: 0xe37da0, // 明媚法式莓果玫瑰遮阳篷与招牌
+  doorPink: 0xe489a8, // 清雅玫瑰粉主门
+  shutterPink: 0xeba5bc, // 明亮粉蔷薇百叶窗
+  curtainCream: 0xfffcf7, // 洁净奶油白纱帘
+  curtainPink: 0xfbe5ee, // 清透樱花粉纱帘
+  mintLeaf: 0x7cb88b, // 鲜活法式薄荷鼠尾草绿枝叶
+  champagne: 0xefd8e2, // 轻奢法式珍珠玫瑰银（通透干净、绝不发土发灰）
+  woodLight: 0xe8d3b5, // 清爽浅蜜橡木
+  woodWalnut: 0x9b7a62, // 温润浅胡桃木
+  stoneWarm: 0xf2ebe1, // 明净奶油石灰石基座
+  stoneCap: 0xfbf7f1, // 瓷白顶沿压顶石
+  stoneDark: 0xd8cec0, // 柔和浅暖灰暗槽
+  paveWarm: 0xf7f0e4, // 亮奶油前院石板
+  paveEdge: 0xe5dac9, // 奶油石灰岩嵌边
+  fountainWater: 0x78c8d8, // 清澈法式蒂芙尼海玻璃蓝
+  glassWarm: 0xe8f5fc, // 极透清玻璃
+  fenceWhite: 0xfffdf9,
 } as const;
 
 export type WindowType = "A" | "B" | "C";

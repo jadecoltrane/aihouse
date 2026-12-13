@@ -1,32 +1,35 @@
 import * as T from "three";
 import {easedSlab} from "./diningDesign";
 import {createLinenTexture} from "./interiorTextiles";
-import {addAtticPrincessEnds,addBedEnds,makeBedAtlas,quiltUV} from "./individualBedDesign";
+import {addBedEnds,addDreamyBedDetails,makeBedAtlas,quiltUV} from "./individualBedDesign";
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
 
 export const MEMBER_FINISH = {
-  chii:{label:"小叽",hue:0xe3b7bd,edge:0xb57f88,wood:0xf1d9c5},
-  gemini:{label:"Gemini",hue:0xabc7d1,edge:0x7796a5,wood:0xe0e4df},
-  gpt:{label:"GPT",hue:0xe5c999,edge:0xb58f5c,wood:0xf2e4cd},
-  grok:{label:"Grok",hue:0xb09aaf,edge:0x896e83,wood:0xd9bfb9},
+  chii:{label:"小叽",hue:0xf2a7be,edge:0xd86f93,wood:0xfff4ea},
+  gemini:{label:"Gemini",hue:0x9fd0e2,edge:0x6ba6c4,wood:0xf6f6f2},
+  gpt:{label:"GPT",hue:0xf7d7a3,edge:0xe2a868,wood:0xfff6e8},
+  grok:{label:"Grok",hue:0xcab2e0,edge:0x9b7bc0,wood:0xf7f0fa},
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
 export function createCollection(materials:T.Material[], textures?:T.Texture[]){
-  const mat=(color:number,roughness=.86)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;};
-  const cream=mat(0xfff3e6,.74),oak=mat(0xc89370,.72),ash=mat(0xf3cdb1,.72),linen=mat(0xfff6ef);
-  const sage=mat(0xb9ccbd),sageDark=mat(0x809e93),brass=mat(0xcda872,.43),plum=mat(0xa97782),rose=mat(0xead1cc);
+  const mat=(color:number,roughness=.86,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;};
+  const cream=mat(0xfff9f1,.68),oak=mat(0xdeb894,.68),ash=mat(0xf7e1cc,.68),linen=mat(0xfffcf8,.82);
+  const sage=mat(0xa8cfba),sageDark=mat(0x74a691),plum=mat(0xc87f98),rose=mat(0xf2b5c6);
+  const brass=new T.MeshStandardMaterial({color:0xf0d9e3,roughness:.28,metalness:.16,emissive:0xfff0f6,emissiveIntensity:.07});
+  materials.push(brass);
   const memberTone=(key:MemberFinish)=>{
-    const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
+    const v=MEMBER_FINISH[key];return {textile:mat(v.hue,.88),edge:mat(v.edge,.82),wood:mat(v.wood,.70)};
   };
-  const suiteIvory=mat(0xfff2de,.76);
+  const suiteIvory=mat(0xfffaf2,.70);
   const member={chii:memberTone("chii"),gemini:memberTone("gemini"),gpt:memberTone("gpt"),grok:memberTone("grok")};
-  const loungeWood=mat(0xc4a796), loungePink=mat(0xe6d0d4,.97), loungeTrim=mat(0xcdafb3,.94);
-  const atticWood=mat(0x9e7e84), atticTextile=mat(0xc6a9b3,.97);
-  const throwLinen=mat(0xffffff,.98);
+  const loungeWood=mat(0xf2e6d8,.72), loungePink=mat(0xf5c8d5,.92), loungeTrim=mat(0xd98fa6,.88);
+  const atticWood=mat(0xf7efe6,.72), atticTextile=mat(0xdecce8,.92);
+  // Crisp solid velvet-knit throw base (no muddy brown plaid weave map!)
+  const throwLinen=mat(0xffffff,.90);
   if(textures){
     const weave=createLinenTexture();textures.push(weave);
-    for(const m of [loungePink,atticTextile,throwLinen])m.map=weave;
+    for(const m of [loungePink,atticTextile])m.map=weave;
   }
   return {cream,suiteIvory,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m), registerTexture:(t:T.Texture)=>textures?.push(t)};
 }
@@ -106,49 +109,64 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   }else quiltUV(quilt.geometry,kind,.592,.711);
   quilt.name="collection_sleep_surface";g.add(quilt);
 
-  // Tailored folds stay within the existing foot-throw envelope.
-  const throwMat=p.throwLinen.clone();
-  throwMat.color.copy(m.edge.color).lerp(p.linen.color,atticIvory?.32:.24);
+  // Color-coordinated pastel velvet-knit bed throws with crisp pearl lace & gold trim.
+  const throwPalette: Record<MemberFinish, number> = {
+    chii: 0xe684a6,   // 莓果玫瑰粉
+    gemini: 0x7cbcd8, // 法式晴空矢车菊蓝
+    gpt: 0xf4be82,    // 暖杏蜜桃金
+    grok: 0xb796dc,   // 梦幻法式丁香紫
+  };
+  const throwMat=new T.MeshStandardMaterial({color:throwPalette[kind],roughness:.84});
   p.register(throwMat);
-  const width=kind==="gemini"?.493:kind==="gpt"?.552:kind==="grok"?.538:.585;
-  const fold=easedSlab(width,kind==="gpt"?.137:.188,.023,kind==="chii"?.037:.017,.003,
-    throwMat,kind==="gemini"?.039:0,.383,.296);
+  const width=kind==="gemini"?.525:kind==="gpt"?.548:kind==="grok"?.542:.582;
+  const fold=easedSlab(width,kind==="gpt"?.148:.178,.022,.028,.004,throwMat,0,.382,.298);
   fold.name="collection_bed_throw_"+kind;g.add(fold);
+  // 珍珠白缎面滚边＋细香槟金压线
   for(const edge of [-1,1]){
-    g.add(cube(width-.064,.003,.009,p.linen,kind==="gemini"?.039:0,.384,.296+edge*(kind==="gpt"?.052:.073)));
+    g.add(cube(width-.052,.004,.012,p.linen,0,.384,.298+edge*(kind==="gpt"?.056:.068)));
+    g.add(cube(width-.078,.003,.005,p.brass,0,.3855,.298+edge*(kind==="gpt"?.042:.052)));
   }
-  if(kind==="chii"||kind==="grok"){
-    const count=kind==="chii"?8:6;
-    for(let i=0;i<count;i++){
-      const edge=egg(kind==="chii"?p.rose:p.atticTextile,
-        -width*.45+i*(width*.90/(count-1)),.367,.387,.018,1.24,.75,1.02);
-      edge.name="bed_scalloped_coverlet";g.add(edge);
-    }
-  }else{
-    for(const zz of kind==="gemini"?[.233,.259]:[.337,.344]){
-      const seam=easedSlab(width-.035,.006,.0024,.002,.0005,kind==="gpt"?m.wood:p.cream,
-        kind==="gemini"?.039:0,.385,zz);
-      seam.name="bed_throw_seam";g.add(seam);
-    }
+  // 浪漫珍珠流苏小圆球花边
+  const count=7;
+  for(let i=0;i<count;i++){
+    const tassel=egg(p.linen,-width*.44+i*(width*.88/(count-1)),.369,.387,.014,1.1,.85,1.0);
+    tassel.name="bed_scalloped_coverlet";g.add(tassel);
   }
 
-  const ends=kind==="gpt"
-    ? {frame:p.ash,panel:p.linen,trim:m.edge,contrast:p.brass,ivory:p.cream}
-    : kind==="grok"
-    ? {frame:p.atticWood,panel:p.atticTextile,trim:m.edge,contrast:p.brass,ivory:p.cream}
-    : {frame:creamWood,panel:m.textile,trim:m.edge,contrast:p.brass,ivory:p.suiteIvory};
-  if(atticIvory)addAtticPrincessEnds(g,high,atticIvory,m.textile,p.brass);
-  else addBedEnds(g,kind,high,ends);
-  g.add(easedSlab(.554,.166,.073,.053,.005,p.linen,0,.403,-.366));
+  const ends = {
+    frame: bedFrame,
+    panel: m.textile,
+    trim: m.edge,
+    contrast: p.brass,
+    ivory: bedFrame,
+  };
+  addBedEnds(g, kind, high, ends);
+  addDreamyBedDetails(g, kind, {
+    linen: p.linen,
+    ivory: bedFrame,
+    accent: m.textile,
+    brass: p.brass,
+    register: p.register,
+  });
+
+  // Layered romantic ruffled French pillows (wide ruffled cream pillow + pastel accent pillow)
+  g.add(easedSlab(.556,.170,.074,.054,.005,p.linen,0,.403,-.366));
+  // Soft ruffled pillow flange framing the back cream pillow (IMG_0822)
+  g.add(easedSlab(.586,.192,.024,.062,.004,p.linen,0,.404,-.368));
   if(kind==="gemini"){
-    for(const dx of [-.133,.121]){
-      const cushion=easedSlab(.181,.107,.042,.033,.004,dx<0?m.textile:p.cream,dx,.444,-.354);
-      cushion.rotation.z=dx<0?-.16:.12;g.add(cushion);
+    for(const dx of [-.128,.115]){
+      const cushion=easedSlab(.196,.116,.045,.036,.004,dx<0?m.textile:p.cream,dx,.446,-.350);
+      cushion.rotation.z=dx<0?-.14:.10;g.add(cushion);
     }
+  }else if(kind==="chii"){
+    const leftP=easedSlab(.225,.118,.046,.040,.004,p.linen,-.115,.446,-.352);
+    leftP.rotation.z=.10;g.add(leftP);
+  }else if(kind==="gpt"){
+    const rightP=easedSlab(.235,.118,.046,.040,.004,m.textile,.105,.446,-.352);
+    rightP.rotation.z=-.08;g.add(rightP);
   }else{
-    const pillow=easedSlab(kind==="gpt"?.292:.234,.113,.043,.040,.004,
-      kind==="gpt"&&!customQuilt?p.linen:m.textile,kind==="chii"?-.04:0,.446,-.353);
-    pillow.rotation.z=kind==="gpt"?0:kind==="grok"?-.06:.13;g.add(pillow);
+    const rightP=easedSlab(.225,.118,.046,.040,.004,m.textile,.105,.446,-.352);
+    rightP.rotation.z=-.10;g.add(rightP);
   }
   return g;
 }
@@ -158,30 +176,30 @@ export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:Mem
   const m=atticCheck?{wood:p.cream,textile:p.loungePink,edge:p.loungeTrim}:
       kind==="shared"?{wood:p.loungeWood,textile:p.loungePink,edge:p.loungeTrim}:
       kind==="grok"?{wood:p.atticWood,textile:p.atticTextile,edge:p.member.grok.edge}:p.member[kind];
-  const w=wide?1.26:.59,d=wide?.56:.55;
-  for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.071),iz*(d/2-.059),.126,m.wood);
-  g.add(easedSlab(w,d,.11,.085,.007,m.wood,0,.215,0));
-  // A fine champagne under-seat welt, recessed inside the original seat envelope.
-  g.add(easedSlab(w-.026,d-.025,.012,.072,.002,p.brass,0,.219,0));
+  const w=wide?1.26:.56,d=wide?.56:.53;
+  for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.068),iz*(d/2-.056),.145,m.wood);
+  g.add(easedSlab(w,d,.084,.090,.008,m.wood,0,.216,0));
+  // Subtle Pearl Rose-Silver under-seat welt accent.
+  g.add(easedSlab(w-.024,d-.024,.010,.076,.002,p.brass,0,.220,0));
   for(const cx of wide?[-.261,.261]:[0]){
-    const seat=easedSlab(wide?.50:.441,d-.137,.085,.071,.007,m.textile,cx,.30,.025);
+    const seat=easedSlab(wide?.50:.432,d-.125,.082,.082,.010,m.textile,cx,.30,.025);
     seat.name="collection_lounge_seat";g.add(seat);
   }
-  const high=wide?.652:kind==="gemini"?.608:.667;
-  g.add(flatPanel(fabricBack(w-.12,.185,high,"gpt"),m.wood,-d/2+.010,.077));
-  g.add(flatPanel(fabricBack(w-.169,.249,high-.036,kind==="shared"?"chii":kind),m.textile,-d/2+.083,.038));
+  const high=wide?.652:kind==="gemini"?.628:.648;
+  g.add(flatPanel(fabricBack(w-.11,.195,high,"gpt"),m.wood,-d/2+.014,.054));
+  g.add(flatPanel(fabricBack(w-.155,.248,high-.032,kind==="shared"?"chii":kind),m.textile,-d/2+.064,.034));
   for(const side of [-1,1]){
-    const armX=side*(w/2-.061);
-    g.add(curve(m.wood,[[armX,.24,d/2-.045],[armX,.377,d/2-.057],[armX,.408,.01],[armX,.450,-d/2+.081]],.037));
-    g.add(curve(m.edge,[[armX,.396,d/2-.054],[armX,.427,.010],[armX,.465,-d/2+.083]],.008));
-    if(wide||side===1)g.add(egg(m.edge,wide?side*.34:.065,wide?.389:.361,-d/2+.133,.082,wide?1.28:1.14,1,.44));
+    const armX=side*(w/2-.054);
+    g.add(curve(m.wood,[[armX,.235,d/2-.052],[armX,.368,d/2-.062],[armX,.396,.01],[armX,.435,-d/2+.074]],.026));
+    g.add(curve(p.brass,[[armX,.386,d/2-.058],[armX,.414,.010],[armX,.450,-d/2+.076]],.006));
+    if(wide||side===1)g.add(egg(p.linen,wide?side*.34:.058,wide?.386:.356,-d/2+.126,.074,wide?1.24:1.08,.96,.42));
   }
-  // Fan-pleated upholstery within the curved timber back.
+  // Soft shell-pleated upholstery within the arched ivory frame.
   for(let i=-2;i<=2;i++){
-    const pleat=egg(m.textile,i*w*.14,high-.190,-d/2+.119,.1,w*.43,1.49-.15*Math.abs(i),.27);
-    pleat.rotation.z=-i*.105;g.add(pleat);
+    const pleat=egg(m.textile,i*w*.135,high-.182,-d/2+.098,.094,w*.40,1.42-.14*Math.abs(i),.22);
+    pleat.rotation.z=-i*.098;g.add(pleat);
   }
-  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.125,0,.125])g.add(egg(p.brass,dx,high-.156,-d/2+.146,.009));
+  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.115,0,.115])g.add(egg(p.brass,dx,high-.152,-d/2+.122,.008));
   return g;
 }
 

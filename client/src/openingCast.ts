@@ -12,6 +12,7 @@ import { attachResidentExpression, type ResidentExpressionRig } from "./resident
 import { ResidentBubbleLayer } from "./residentBubbles";
 import { ResidentLifeDirector, type ResidentFloor, type ResidentId } from "./residentLife";
 
+const LOCAL_BASE = "/assets/models/";
 const BASE = "https://raw.githubusercontent.com/jadecoltrane/aihouse/71ee1af5d7f37015b757e26a78bfa9afd20ac52a/assets/models/";
 type Placement = { id: ResidentId; floor: ResidentFloor; x: number; y: number; z: number; yaw: number; clips: readonly string[]; seated?: boolean };
 type Actor = {
@@ -144,7 +145,7 @@ export function mountOpeningCast(
     // and never wait for the camera to orbit into a particular room.
     queueMicrotask(() => {
       if (disposed) return;
-      void fetchActorFile(BASE + p.id + ".glb", life.signal)
+      void fetchActorFile(LOCAL_BASE + p.id + ".glb", life.signal, false, BASE + p.id + ".glb")
         .then((bytes) => {
           if (disposed) return;
           serial = serial.then(() => decode(bytes)).catch(() => {});

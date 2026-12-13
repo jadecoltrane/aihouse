@@ -1,9 +1,9 @@
 import * as T from "three";
 
 type Pt=[number,number,number];
-const cream=0xfff8eb, shell=0xf3dcbe, gold=0xe2ae57, brass=0xb9813a;
+const cream=0xfff8eb, shell=0xf3dcbe, gold=0xf0d9e3, brass=0xd8c2cc;
 const wicker=0xf6d7a2, weave=0xe3bc88, soil=0x866247, sage=0x88b565, leaf=0x477e59;
-const blush=0xffb9cd, rose=0xe85e88, blue=0x84cdc8;
+const blush=0xf2ccd7, rose=0xd8839c, blue=0x96cfc9;
 const tau=2*Math.PI;
 
 /** An open étagère against the 0.45-high dado and small clusters inside
@@ -83,42 +83,42 @@ export function sunroomPlanters(materials:T.Material[]){
         for(let i=0;i<n;i++){
           const b=edge(i),c=edge((i+1)%n);
           tri(single?(i%2?blush:rose):pink?blush:cream,top,c,b);
-          tri(single?rose:pink?0xf397ad:shell,bottom,b,c);
+          tri(single?rose:pink?0xe3a8b9:shell,bottom,b,c);
         }
       }
     }
   }
 
-  // Keep eye level clear in front of the seats; highest leaves hug the west pane.
-  pot(-3.213,0,.969,.15,.32,false,"pink");
-  pot(-3.048,0,1.353,.110,.195,false,"white",true);
-  pot(-1.945,0,2.492,.116,.166,false,"pink",true);
+  // Keep central sunroom-to-dining walkway clear; hug outer curved glass and north dado.
+  pot(-3.26,0,.98,.14,.30,false,"pink");
+  pot(-3.16,0,1.44,.106,.19,false,"white",true);
+  pot(-2.06,0,2.54,.112,.162,false,"pink",true);
   // Lower outer pair stays inside the existing curved planter band.
   pot(-3.68,-.200,1.61,.102,.185,false,"white",true);
   pot(-2.56,-.200,2.89,.110,.205,false,"pink",true);
-  // A narrow pair of overlapping steps, with a clear opening underneath.
-  for(const x of [-2.804,-2.153]){
-    box(cream,x,.284,.618,.034,.568,.034);
-    box(cream,x,.147,.976,.034,.294,.034);
-    rod(cream,[x,.54,.618],[x,.274,.976],.017);
-    solid(gold,new T.IcosahedronGeometry(.027).translate(x,.577,.618));
+  // Slim tiered shelf tucked right against the north dado so characters walk smoothly past.
+  for(const x of [-2.92,-2.28]){
+    box(cream,x,.275,.585,.032,.55,.032);
+    box(cream,x,.142,.855,.032,.284,.032);
+    rod(cream,[x,.525,.585],[x,.264,.855],.016);
+    solid(gold,new T.IcosahedronGeometry(.025).translate(x,.562,.585));
   }
-  for(const [y,z] of [[.515,.708],[.265,.911]] as const){
-    box(cream,-2.48,y-.019,z,.743,.038,.222);
-    box(gold,-2.48,y-.026,z+.112,.732,.008,.004);
+  for(const [y,z] of [[.505,.655],[.255,.815]] as const){
+    box(cream,-2.60,y-.018,z,.72,.034,.195);
+    box(gold,-2.60,y-.024,z+.098,.71,.008,.004);
   }
-  pot(-2.720,.515,.715,.086,.138,false,"rose");
-  pot(-2.23,.515,.714,.081,.120,true,"green");
-  pot(-2.349,.265,.907,.074,.107,false,"pink");
+  pot(-2.83,.505,.660,.082,.132,false,"rose");
+  pot(-2.36,.505,.660,.078,.116,true,"green");
+  pot(-2.47,.255,.812,.070,.104,false,"pink");
   // A sea-glass jar with a pale glint, rendered in the same opaque batch.
-  lathe(-2.473,.515,.714,10,[[0,.049,blue],[.126,.067,blue],[.154,.036,0xa7e5db],[.181,.036,blue],[.196,.045,gold]],gold);
-  box(cream,-2.483,.603,.775,.011,.057,.006);
+  lathe(-2.59,.505,.660,10,[[0,.048,blue],[.124,.064,blue],[.152,.035,0xb6e0da],[.178,.035,blue],[.192,.044,gold]],gold);
+  box(cream,-2.60,.590,.715,.011,.054,.006);
   // Brass watering can, tapered spout, flared rose and an arched handle.
-  lathe(-2.628,.265,.910,10,[[0,.060,brass],[.03,.073,gold],[.113,.069,gold],[.119,.075,brass]],gold);
-  rod(gold,[-2.578,.305,.91],[-2.478,.414,.91],.023,.011);
-  rod(gold,[-2.48,.412,.91],[-2.461,.433,.91],.012,.028);
-  const loop=(i:number):Pt=>[-2.628+.060*Math.cos(i*Math.PI/6),.376+.074*Math.sin(i*Math.PI/6),.91];
-  for(let i=0;i<6;i++)rod(brass,loop(i),loop(i+1),.009);
+  lathe(-2.74,.255,.815,10,[[0,.058,brass],[.03,.070,gold],[.110,.066,gold],[.116,.072,brass]],gold);
+  rod(gold,[-2.69,.295,.815],[-2.59,.400,.815],.021,.010);
+  rod(gold,[-2.59,.398,.815],[-2.57,.420,.815],.011,.026);
+  const loop=(i:number):Pt=>[-2.74+.058*Math.cos(i*Math.PI/6),.365+.072*Math.sin(i*Math.PI/6),.815];
+  for(let i=0;i<6;i++)rod(brass,loop(i),loop(i+1),.008);
   for(const [color,coords] of buckets){
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.Float32BufferAttribute(coords,3));
