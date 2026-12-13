@@ -75,6 +75,26 @@ body {
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 
+/* 禁止把界面当文字选中：整个画面都拦，规则落到每个元素本身
+   （iOS 长按只写外层容器拦不住图片和按钮里的内容）；输入框仍可
+   正常选字改字。放在 theme.css 是因为主视图和小组件都加载它，
+   villaUI.css 只跟主视图走、盖不住小组件。入口 main.tsx 另有
+   selectstart 兜底拦截。 */
+html, body, html *:not(input):not(textarea) {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+img, canvas {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {

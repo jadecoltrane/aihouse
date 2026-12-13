@@ -12,6 +12,15 @@ import { Widget } from "./Widget";
 // v2 清污：版本对不上先清本空间旧 localStorage 键再渲染。
 cleanSpaceStorage();
 
+// 兜底拦文字选中：theme.css 的 user-select 已全画面覆盖，这里再拦
+// selectstart 本身，堵个别浏览器/元素不吃 CSS 的漏网；输入框里
+// 照常选字改字。
+document.addEventListener("selectstart", (e) => {
+  const t = e.target as HTMLElement | null;
+  if (t?.closest("input, textarea")) return;
+  e.preventDefault();
+});
+
 const rootEl = document.querySelector<HTMLElement>("[data-generated-space-root]");
 if (!rootEl) {
   throw new Error("missing generated space root element");
