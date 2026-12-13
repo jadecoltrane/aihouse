@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import {canRevealVilla,advanceActorReveal,OPENING_ACTOR_MAX_WAIT_MS} from "../client/src/openingActorReadiness.ts";
+import {openingActorFallback} from "../client/src/openingActorFallback.ts";
+import {OPENING_ACTOR_PLACEMENTS} from "../client/src/openingActorPlacement.ts";
+import * as T from "three";
+import {mountOpeningCast} from "../client/src/openingCast.ts";
+assert(!canRevealVilla(850,0,3,4));
+assert(canRevealVilla(850,0,4,4));
+assert(!canRevealVilla(OPENING_ACTOR_MAX_WAIT_MS-.001,0,0,4));
+assert(canRevealVilla(OPENING_ACTOR_MAX_WAIT_MS,0,0,4));
+assert(canRevealVilla(5500,3450,2,4));
+assert.equal(advanceActorReveal(0,0,true,true),1);
+assert.equal(advanceActorReveal(0,0,false,false),1);
+assert(advanceActorReveal(0,.1,false,true)>0&&advanceActorReveal(0,.1,false,true)<1);
+assert.equal(advanceActorReveal(.6,.1,false,true),1);
+assert.deepEqual(OPENING_ACTOR_PLACEMENTS.map(p=>p.id).sort(),["chii","gemini","gpt","grok"]);
+for(const p of OPENING_ACTOR_PLACEMENTS){
+ const proxy=openingActorFallback(p.id,p.id==="gpt");
+ const bounds=new T.Box3().setFromObject(proxy);
+ assert(bounds.min.y>=-1e-7&&bounds.min.y<.006,"proxy grounded at its authored placement");
+ let triangles=0,draws=0;
+ proxy.traverse(o=>{assert(!o.isLight&&!o.castShadow);if(o.isMesh){draws++;triangles+=o.geometry.index.count/3;}});
+ assert(draws<=5&&triangles<1300,"fallback is a small temporary personal model");
+}
+const floors={furn_1f:new T.Group(),furn_2f:new T.Group(),furn_3f:new T.Group()};
+const cast=mountOpeningCast(floors);
+assert.equal(cast.total,4,"real furniture group keys mount all four residents");
+assert.equal(cast.readyCount,0);
+assert.equal(floors.furn_1f.children.length,2);
+assert.equal(floors.furn_2f.children.length,1);
+assert.equal(floors.furn_3f.children.length,1);
+cast.dispose();
+assert.equal(Object.values(floors).flatMap(g=>g.children).length,0);
+console.log("Opening cast: bounded curtain, clip-safe unique placements, reduced-motion swap and a low-cost grounded fallback per resident.");

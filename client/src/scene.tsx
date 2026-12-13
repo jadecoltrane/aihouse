@@ -4,8 +4,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { sharedGptFigure } from "../../server/src/figure-state";
-import { mountDiningCast } from "./diningCast";
-import { mountSharedGptFigure } from "./sharedGptFigure";
+import { mountOpeningCast } from "./openingCast";
+import { canRevealVilla } from "./openingActorReadiness";
 import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
@@ -68,7 +68,8 @@ const DEFAULT_TARGET = new THREE.Vector3(
  */
 export const Scene3D = memo(function Scene3D(props: Props) {
   const gptState=useQuery({queryKey:["memberStatus"],queryFn:()=>api.getMemberStatus({}),select:data=>sharedGptFigure(data.members).destination,refetchInterval:TEAM_POLL_MS,refetchOnWindowFocus:false,refetchOnReconnect:false});
-  const gptWorking=useRef(false);gptWorking.current=gptState.data==="desk";
+  const gptWorking=useRef<boolean|undefined>(undefined);
+  gptWorking.current=gptState.data===undefined?undefined:gptState.data==="desk";
   const wrapRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -170,8 +171,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
     bindRoomLightBudget(house.group);
-    const diningCast=mountDiningCast(house.groups.furn_1f);
-    const sharedGpt=mountSharedGptFigure(house.groups.furn_2f,()=>gptWorking.current,requestShadowRefresh);
+    const openingCast=mountOpeningCast(house.groups);
+    const openingStarted=performance.now();
+    let openingReleased=false;
+    const openingCover=document.createElement("div");
+    openingCover.setAttribute("role","status");
+    openingCover.textContent="小屋开门中";
+    openingCover.style.cssText="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;background:#faf0ec;color:#70576c;font-size:13px;letter-spacing:.17em";
+    wrap.dataset.actorStage="loading";
+    wrap.appendChild(openingCover);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
@@ -562,10 +570,19 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion, camera);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        diningCast.tick(camera, propsRef.current.floorView, gptWorking.current, moving, reduceMotion, dt, propsRef.current.dayPhase);
-        const interior=propsRef.current.floorView!=="coast";
-        sharedGpt.tick(reduceMotion ? 0 : dt, interior&&(gptWorking.current||!diningCast.claimsGpt()), propsRef.current.dayPhase, camera);
+        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,gptWorking:gptWorking.current});
         renderer.render(scene, camera);
+        const models=openingCast.readyCount,total=openingCast.total;
+        if(wrap.dataset.actorModels!==String(models))wrap.dataset.actorModels=String(models);
+        if(!openingReleased&&(propsRef.current.floorView==="coast"||canRevealVilla(now,openingStarted,models,total))){
+          openingReleased=true;
+          openingCast.releaseFirstFrame();
+          openingCover.remove();
+        }
+        if(openingReleased){
+          const state=models===total?"ready":"fallback";
+          if(wrap.dataset.actorStage!==state)wrap.dataset.actorStage=state;
+        }
         lastPaint = now;
         resumePaint = false;
       }
@@ -606,8 +623,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       picker.dispose();
       controls.dispose();
-      diningCast.dispose();
-      sharedGpt.dispose();
+      openingCover.remove();
+      delete wrap.dataset.actorStage;delete wrap.dataset.actorModels;
+      openingCast.dispose();
       house.dispose();
       sun.shadow.dispose();
       sunlitSky?.dispose();
