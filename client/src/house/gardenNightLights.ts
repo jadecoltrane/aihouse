@@ -123,16 +123,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   }
   const terrace=positions.length/3;
 
-  // A small champagne wall lantern on the solid pier to the right of the
-  // arched door. Keep the door opening, railing and terrace floor clear.
-  const x=3.156,y=4.376,z=2.975;
-  pool([x,y,z+.012],.221,.486,.56,true);
-  const lampZ=z+.120;
-  geo(new T.BoxGeometry(.064,.21,.147).translate(x,y,z+.066),gold);
-  lantern(x,y-.138,lampZ,.097,.041,.067,gold);
-  lantern(x,y,lampZ,.093,.074,.217,milk);
-  lantern(x,y+.147,lampZ,.015,.120,.079,gold);
-  bead([x,y+.197,lampZ],.023,0xffdd9a);
+  // The balcony sconce is now attached to its wall in shell.ts, including its own halo.
   const count=positions.length/3;
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
@@ -167,14 +158,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     sp.raycast=()=>{}; // 光晕不参与拾取射线（Sprite.raycast 缺 camera 会抛错）
     glows.add(sp);
   };
-  glowAt(3.156,4.376,3.10,.60);   // 露台壁灯
   glowAt(0.55,2.87,3.60,.55);     // 门厅吊灯
-  glowAt(-3.5,4.62,0.58,.50);     // 工作室南墙壁灯一对
-  glowAt(-1.3,4.62,0.58,.50);
-  glowAt(-3.31,4.36,-3.10,.50);   // 北墙香槟壁灯三盏
-  glowAt(1.479,4.36,-3.10,.50);
-  glowAt(3.31,4.36,-3.10,.50);
-  glowAt(-3.76,2.50,-0.5,.50);    // 西墙侧门壁灯
   glowAt(-1.8,1.88,-5.95,.55);    // 后院花架灯串
   glowAt(-1.8,1.88,-6.65,.55);
   glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
