@@ -873,7 +873,7 @@ export function addTieBackCurtains(
  *  光晕面在墙外 0.012——三者皆不与墙面共面。 */
 export function dressLantern(
   parent: THREE.Group, mat: Materials,
-  x: number, y: number, z: number, facing: "n" | "s" | "e" | "w",
+  x: number, y: number, z: number, facing: "n" | "s" | "e" | "w", size = 1,
 ) {
   const alongX = facing === "n" || facing === "s";
   const sign = facing === "s" || facing === "e" ? 1 : -1;
@@ -897,8 +897,12 @@ export function dressLantern(
   finial.position.set(lx, y + 0.122, lz);
   const baseCap = cyl(0.052, 0.024, 0.028, mat.brassMatte, lx, y - 0.102, lz, 6);
   baseCap.castShadow = false;
-  parent.add(mount, arm, shade, cap, finial, baseCap);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), mat.halo);
+  for (const part of [mount, arm, shade, cap, finial, baseCap]) {
+    part.position.sub(new THREE.Vector3(x,y,z)).multiplyScalar(size).add(new THREE.Vector3(x,y,z));
+    part.scale.multiplyScalar(size);
+    parent.add(part);
+  }
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.72 * Math.sqrt(size), 0.72 * Math.sqrt(size)), mat.halo);
   halo.position.set(x + ox * 0.012, y, z + oz * 0.012);
   if (facing === "n") halo.rotation.y = Math.PI;
   else if (facing === "e") halo.rotation.y = Math.PI / 2;
@@ -1209,6 +1213,6 @@ export function dressDoorArchInOpening(
   // 两侧壁灯：v19 P2-1 略微外移（w/2+0.30，主门落在 x=-0.275/+1.375），彻底避开门廊圆柱（-0.05/+1.15）斜向遮挡
   for (const s of [-1, 1]) {
     const lx = cx + s * (w / 2 + lampDx);
-    dressLantern(parent, mat, lx, cy - h / 2 - 0.28, cz + sign * 0.075, facing);
+    dressLantern(parent, mat, lx, cy - h / 2 - 0.28, cz + sign * 0.075, facing, 0.72);
   }
 }
