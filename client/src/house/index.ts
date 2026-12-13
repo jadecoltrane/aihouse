@@ -561,8 +561,8 @@ export function buildVilla(opts?: {
       emissive: facadePaint(mats.sunlitLook), emissiveIntensity: 0.08,
     }),
     frame: new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.5,
-      emissive: 0xffffff, emissiveIntensity: 0.08,
+      color: 0xffffff, vertexColors: true, roughness: 0.82,
+      emissive: mats.windowTrim.emissive.getHex(), emissiveIntensity: 0.08,
     }),
     // 压降：金属桶（柔和缎面珍珠玫瑰银质感，metalness 0.16／roughness 0.30＋微暖珠光，
     // 在无环境贴图场景下始终通透明亮，告别发黑发土）。
