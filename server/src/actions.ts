@@ -75,7 +75,7 @@ async function ensureMilestones(ctx: Ctx) {
     .from(schema.activity)
     .orderBy(asc(schema.activity.id));
   const done = acts.filter(
-    (a) => a.text === "空闲下来" || a.text.startsWith("完成"),
+    (a) => !a.text.includes("别墅派活 T-") && (a.text === "空闲下来" || a.text.startsWith("完成")),
   );
   if (done.length === 0) return;
   await db.insert(schema.milestones).values(
@@ -334,7 +334,9 @@ export const Actions = {
         .where(eq(schema.members.id, args.memberId));
       const finished =
         prev?.status === "working" && args.status === "idle";
-      if (finished) {
+      // Dispatch receipts, not a lease ending, determine whether a named task succeeded.
+      const namedDispatch=prev?.task?.includes("别墅派活 T-")??false;
+      if (finished && !namedDispatch) {
         await db.insert(schema.milestones).values({
           memberId: args.memberId,
           text: prev.task || "完成一项任务",
@@ -344,7 +346,9 @@ export const Actions = {
       await db.insert(schema.activity).values({
         memberId: args.memberId,
         text:
-          finished && prev.task
+          finished && namedDispatch
+            ? `结束：${prev.task}`
+            : finished && prev.task
             ? `完成：${prev.task}`
             : task
               ? `${label}：${task}`

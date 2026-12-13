@@ -40,7 +40,7 @@ export const dispatchActions={
   requireState(row,[...pending,...active]);if(row.state==="stopping")return row;
   return update(ctx,row,{state:active.includes(row.state)?"stopping":"cancelled"});
  }}),
- dispatchTaskHost:defineAction({description:"Host-only durable queue and execution receipts. Requires Chii credential, never exposed to other members.",request:z.object({token:z.string(),op:z.enum(["list","read","preflight","claim","started","handoff","finish","fail","timeout","stopped"]),id:z.string().optional(),revision:z.number().optional(),brief:z.string().trim().max(4000).optional(),risk:z.string().trim().max(500).optional(),result:z.string().trim().max(10000).optional()}),response:z.object({tasks:z.array(taskShape).optional(),task:taskShape.optional()}),privileged:[privileged.verifyMemberToken],async handler(ctx,args){
+ dispatchTaskHost:defineAction({description:"Host-only durable queue and execution receipts. Requires Chii credential, never exposed to other members.",request:z.object({token:z.string(),op:z.enum(["list","read","preflight","claim","started","handoff","finish","fail","timeout","stopped","request_stop"]),id:z.string().optional(),revision:z.number().optional(),brief:z.string().trim().max(4000).optional(),risk:z.string().trim().max(500).optional(),result:z.string().trim().max(10000).optional()}),response:z.object({tasks:z.array(taskShape).optional(),task:taskShape.optional()}),privileged:[privileged.verifyMemberToken],async handler(ctx,args){
   const {ok}=await ctx.executePrivileged(privileged.verifyMemberToken,{actor:"chii",token:args.token});if(!ok)throw Error("host credential rejected");
   if(args.op==="list")return {tasks:await list(ctx)};
   if(!args.id)throw Error("task id required");
@@ -59,9 +59,15 @@ export const dispatchActions={
     patch={state:"done",result:args.result};break;
    case "fail":requireState(row,["starting","running","web_sent"]);patch={state:"failed",result:args.result||"这次没跑成，再试一次。"};break;
    case "timeout":requireState(row,["starting","running","web_sent"]);patch={state:"timeout",result:"等得太久，任务已停止；可以重试。"};break;
+   case "request_stop":requireState(row,["web_sent"]);patch={state:"stopping",result:args.result||"等小叽确认网页已停止。"};break;
    case "stopped":requireState(row,["stopping"]);patch={state:"cancelled",result:"已确认停止。"};break;
    default:throw Error("unsupported host operation");
   }
-  return {task:await update(ctx,row,patch)};
+  const next=await update(ctx,row,patch);
+  if(args.op==="finish"){
+   await ctx.db<typeof schema>().insert(schema.milestones).values({memberId:row.memberId,text:row.task});
+   ctx.invalidateQueries(["team"]);
+  }
+  return {task:next};
  }}),
 };
