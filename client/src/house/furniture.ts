@@ -1,5 +1,6 @@
 import { buildIvoryKitchen } from "./kitchenIvory";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
+import { buildFrenchWardrobe } from "./frenchWardrobe";
 import { addAtticBath } from "./atticBath";
 import { buildAtticWindowNook } from "./atticWindowNook";
 import { addSunroomCanopy } from "./sunroomCanopy";
@@ -21,6 +22,7 @@ import { plant, type PlantForm } from "./botanical";
 import { sunroomPlanters } from "./sunroomPlanters";
 import { createCollection, collectionBed, collectionLounge, collectionTable, collectionCabinet } from "./collectionPieces";
 import { addSharedStudioBoard } from "./sharedStudioBoard";
+import { F2_WARDROBE } from "./secondFloorWardrobe";
 import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
 import { buildStudioStudy, STUDIO_STUDY, buildStudioArchBookcase } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
@@ -1013,6 +1015,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       addFrenchBed(g, fm, bed.x, bed.blueZ, -Math.PI / 2, fm.quilt, fm.sage, true);
       addNightstand(g, fm, m, cabinet.x, cabinet.z, true);
     }
+    if(suite){
+      const v=F2_WARDROBE, wardrobe=buildFrenchWardrobe(suite,v);
+      wardrobe.name="second_floor_french_wardrobe";
+      wardrobe.position.set(v.x,0,v.z);wardrobe.rotation.y=v.turn;g.add(wardrobe);
+    }
     const bedroomPendant = wallLinked(g, "slab_3f");
     bedroomPendant.name = "slab_3f_pendant";
     addRoomPendant(bedroomPendant, m, "princess-bow", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
@@ -1097,6 +1104,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     const atticSouth=wallLinked(g,"wall_3f_s_gable");
     if(warm){
+      const {x,z,w,d,h,turn}=ATTIC_BEDROOM.wardrobe;
+      const cabinet=buildFrenchWardrobe(warm,{w,d,h});
+      cabinet.position.set(x,0,z);cabinet.rotation.y=turn;cabinet.name="attic_pink_bed_wardrobe";
+      g.add(cabinet);
       const {bench,scope}=buildAtticWindowNook(warm);
       g.add(bench,scope);
       atticSouth.name="attic_stars_wall_mount";

@@ -1,3 +1,4 @@
+import { F2_WARDROBE } from "./secondFloorWardrobe";
 import { KITCHEN_LAYOUT, KITCHEN_TARGETS } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
 import { ATTIC_WINDOW_NOOK } from "./atticWindowNookLayout";
@@ -349,6 +350,8 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   obstacle("study_piano_lamp","钢琴旁复古落地灯","书房",2,
     PIANO_NOOK.lamp.x-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.x+PIANO_NOOK.lamp.r,
     PIANO_NOOK.lamp.z-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.z+PIANO_NOOK.lamp.r),
+  {id:"second_floor_french_wardrobe",name:"二楼法式雕花双门衣柜",
+    room:"卧室A",floor:2,tags:["Decor"],blocking:true,footprint:F2_WARDROBE.footprint,slots:[]},
   obstacle("nightstand_a","卧室 A 床头柜","卧室A",2,
     F2_SUITE.cabinet.x-F2_SUITE.cabinet.depth/2,F2_SUITE.cabinet.x+F2_SUITE.cabinet.depth/2,
     F2_SUITE.cabinet.z-F2_SUITE.cabinet.width/2,F2_SUITE.cabinet.z+F2_SUITE.cabinet.width/2),
@@ -382,6 +385,11 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   obstacle("nightstand_b1", "阁楼西床头柜", "卧室B", 3, 0.34, 0.70, 1.07, 1.41),
   obstacle("nightstand_b2", "阁楼东床头柜", "卧室B", 3, 3.10, 3.46, 1.07, 1.41),
+  obstacle("attic_pink_bed_wardrobe","阁楼双开门衣柜","卧室B",3,
+    ATTIC_BEDROOM.wardrobe.x-ATTIC_BEDROOM.wardrobe.d/2,
+    ATTIC_BEDROOM.wardrobe.x+ATTIC_BEDROOM.wardrobe.d/2,
+    ATTIC_BEDROOM.wardrobe.z-ATTIC_BEDROOM.wardrobe.w/2,
+    ATTIC_BEDROOM.wardrobe.z+ATTIC_BEDROOM.wardrobe.w/2),
 
   /* ===================== 室外庭院 ===================== */
   {

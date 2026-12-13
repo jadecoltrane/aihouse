@@ -12,6 +12,7 @@ export const ATTIC_BEDROOM={
     {x:1.390,z:1.705,r:.119,color:0xf1d997},
     {x:1.830,z:1.720,r:.116,color:0xb4d7cc},
   ],
+  wardrobe:{x:3.305,z:1.940,w:.63,d:.29,h:.77,turn:-Math.PI/2},
   nightstands:[
     {x:.52,z:1.24,turn:Math.PI/2},
     {x:3.28,z:1.24,turn:-Math.PI/2},
