@@ -1,4 +1,6 @@
 import { KITCHEN_LAYOUT, KITCHEN_TARGETS } from "./kitchenLayout";
+import { ATTIC_BEDROOM } from "./atticBedroomLayout";
+import { ATTIC_WINDOW_NOOK } from "./atticWindowNookLayout";
 import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
 import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
@@ -353,51 +355,31 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   obstacle("hall_chest","西北窗下花灯斗柜","工作室",2,-1.041,-.219,-2.773,-2.439),
 
   /* ===================== 3F 阁楼 ===================== */
+  ...ATTIC_BEDROOM.beds.map((bed,i):FurnitureItemConfig=>{
+    const id="bed_b"+(i+1), h=ATTIC_BEDROOM.sleepSurface;
+    return {id,name:"阁楼法式单人床"+(i+1),room:"卧室B",floor:3,tags:["Life_Sleep"],blocking:true,
+      footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:bed.z-.35,z1:bed.z+.35},
+      slots:[{id:id+"_slot",x:bed.approachX,y:f3,z:bed.z,facingDeg:bed.facing,action:"Sleep",bedHeight:h,
+        lieTarget:{x:bed.x+Math.sin(bed.turn)*ATTIC_BEDROOM.coverLocalZ,y:f3+h,z:bed.z}}]};
+  }),
+  obstacle("attic_bubble_tub", "阁楼奶白浴缸", "卧室B", 3, 2.042,3.061,-2.529,-1.949),
+  obstacle("attic_bath_washbasin", "阁楼法式盥洗台", "卧室B", 3, 3.063,3.417,-1.69,-1.03),
+  obstacle("attic_bath_towel_rack", "阁楼毛巾架", "卧室B", 3, 3.32,3.424,-2.12,-1.68),
+  obstacle("attic_bath_privacy_screen", "阁楼半透屏风", "卧室B", 3, 2.535,3.450,-1.012,-.861),
+  ...ATTIC_BEDROOM.cushions.map((o,i):FurnitureItemConfig=>({id:"attic_cushion_"+i,
+    name:"阁楼马卡龙坐垫 "+(i+1),room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:{x0:o.x-o.r,x1:o.x+o.r,z0:o.z-o.r,z1:o.z+o.r,radius:o.r},slots:[]})),
+  obstacle("attic_cloud_tea_table","阁楼云朵茶几","卧室B",3,
+    ATTIC_BEDROOM.tea.x-ATTIC_BEDROOM.tea.halfWidth,ATTIC_BEDROOM.tea.x+ATTIC_BEDROOM.tea.halfWidth,
+    ATTIC_BEDROOM.tea.z-ATTIC_BEDROOM.tea.halfDepth,ATTIC_BEDROOM.tea.z+ATTIC_BEDROOM.tea.halfDepth),
   {
-    id: "bed_b1",
-    name: "阁楼法式单人床1",
-    room: "卧室B",
-    floor: 3,
-    tags: ["Life_Sleep"],
-    blocking: true,
-    footprint: { x0: 0.32, x1: 1.42, z0: 0.25, z1: 0.95 },
-    slots: [
-      { id: "bed_b1_slot", x: 1.62, y: f3, z: 0.6, facingDeg: 90, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
-    ],
+    id:"attic_bench",name:"圆窗下奶油长凳",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:rectangle(ATTIC_WINDOW_NOOK.bench),slots:[],
   },
   {
-    id: "bed_b2",
-    name: "阁楼法式单人床2",
-    room: "卧室B",
-    floor: 3,
-    tags: ["Life_Sleep"],
-    blocking: true,
-    footprint: { x0: 2.38, x1: 3.48, z0: 0.25, z1: 0.95 },
-    slots: [
-      { id: "bed_b2_slot", x: 2.18, y: f3, z: 0.6, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
-    ],
+    id:"attic_telescope",name:"圆窗旁复古望远镜",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_WINDOW_NOOK.telescope.footprint,slots:[],
   },
-  {
-    id: "attic_reading_chair",
-    name: "阁楼亚麻休闲椅",
-    room: "卧室B",
-    floor: 3,
-    tags: ["Life_Fun"],
-    blocking: true,
-    footprint: { x0: 2.06, x1: 2.9, z0: -2.27, z1: -1.43 },
-    slots: [
-      { id: "attic_chair_slot", x: 1.85, y: f3, z: -1.75, facingDeg: 320, action: "Rest", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
-  },
-
-  obstacle("attic_low_shelf", "阁楼矮书柜", "卧室B", 3, 3.13, 3.44, -2.545, -1.355),
-  obstacle("attic_plant_lift", "阁楼电梯旁绿植", "卧室B", 3, .385,.555,-1.035,-.865),
-  obstacle("attic_plant_shelf", "阁楼书柜旁绿植", "卧室B", 3, 3.205,3.375,-1.135,-.965),
-  obstacle("attic_side_table", "阁楼阅读小边几", "卧室B", 3, 2.43,2.69,-1.32,-1.06),
-  obstacle("attic_floor_lamp", "阁楼落地灯", "卧室B", 3, 2.74,2.92,-2.54,-2.36),
-  obstacle("attic_cushion_w", "阁楼粉色坐垫", "卧室B", 3, 1.195,1.485,1.525,1.815),
-  obstacle("attic_cushion_e", "阁楼鹅黄坐垫", "卧室B", 3, 2.255,2.545,1.555,1.845),
-  obstacle("attic_bench", "阁楼长凳", "卧室B", 3, 1.455, 2.295, 2.41, 2.75),
   obstacle("nightstand_b1", "阁楼西床头柜", "卧室B", 3, 0.34, 0.70, 1.07, 1.41),
   obstacle("nightstand_b2", "阁楼东床头柜", "卧室B", 3, 3.10, 3.46, 1.07, 1.41),
 

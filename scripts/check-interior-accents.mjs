@@ -24,10 +24,7 @@ for(const [floor,name,cabinet] of [[2,"interior_landing_letters","landing"]]){
  const t=box(top);
  assert(supports(t,bounds) && Math.abs(bounds.min.y-t.max.y)<1e-5,name+" stays on its actual supporting cabinet");
 }
-const reading=box(find(3,"interior_attic_reading_props"));
-assert(Math.abs(reading.min.y-(FLOOR_Y.f3+.600))<.002 && reading.min.x>=3.14 && reading.max.x<=3.43
- && reading.min.z>=-2.545 && reading.max.z<=-1.355 && reading.max.y<FLOOR_Y.f3+.675,
- "attic props stay on shelf and below roof line");
+assert(!furniture.furn_3f.getObjectByName("interior_attic_reading_props"),"deleted reading corner has no floating shelf props");
 const scene=buildVilla();
 assert(scene.stats().drawCalls<=150,"default scene draw budget not exceeded");
 scene.dispose();

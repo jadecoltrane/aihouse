@@ -6,6 +6,7 @@ import { dressEast, teaRoseTrellis } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
 import { cornerPilaster, westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
+import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
   DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS,
@@ -595,7 +596,7 @@ export function buildShell(m: Materials): GroupMap {
     // P1-3：四块板外缘内收至墙内皮（x ±3.525、z ±2.825，3F 西缘收至 0.225），
     // 电梯洞口四边各外扩 0.02（x 0.43~1.37、z -2.62~-1.33，电梯井道零改动）
     g.add(finishSlab(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0), finish.upper)); // 西条 x 0.225~0.43
-    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), finish.upper)); // 东块 x 1.37~3.525
+    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), atticBathFinish(m,finish.upper))); // 东块 x 1.37~3.525
     g.add(finishSlab(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225), finish.upper)); // 北段 z -2.825~-2.62
     g.add(finishSlab(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475), finish.upper)); // 南段 z -1.33~+2.825
   }

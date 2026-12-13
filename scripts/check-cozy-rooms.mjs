@@ -29,15 +29,11 @@ for(const b of [outer,lows[0]])for(const w of northWindows){
 }
 assert(outer.max.y<FLOOR_Y.f2+1.24 && lows.every(b=>b.max.y<FLOOR_Y.f2+.48));
 assert(named(studio,"interior_french_baby_grand"));assert(named(studio,"interior_piano_bench"));
-const bench=named(attic,"collection_cabinet_attic_bench");
-assert.equal(bench.parent,attic,"the window cabinet can't vanish with a cutaway wall");
+const bench=named(attic,"attic_window_bench");
+assert.equal(bench.parent,attic,"the window bench can't vanish with a cutaway wall");
 const b=box(bench);
 assert(b.min.z>=2.40 && b.max.z<2.79 && b.min.x>=1.44 && b.max.x<=2.31);
-for(const id of ["attic_sakura_bouquet","attic_ceramic_rabbit","attic_window_lamp"]){
- const prop=box(named(attic,id));
- assert(Math.abs(b.max.y-prop.min.y)<.0001,id+" must sit on cabinet top");
- assert(prop.min.x>=b.min.x && prop.max.x<=b.max.x && prop.min.z>=b.min.z && prop.max.z<=b.max.z);
-}
+assert(named(attic,"attic_vintage_telescope"));
 const rug=named(attic,"attic_single_pile_rug"),r=box(rug);
 assert(r.min.y>=FLOOR_Y.f3 && r.max.y<=FLOOR_Y.f3+.016 && r.max.z<b.min.z);
 assert(r.min.x>1.0 && r.max.x<2.70 && r.max.z-r.min.z>1.99);

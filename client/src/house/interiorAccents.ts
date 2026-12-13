@@ -61,24 +61,6 @@ export function addLandingLetters(parent:T.Group,m:Palette){
   parent.add(g);
 }
 
-export function addAtticReadingProps(parent:T.Group,m:Palette){
-  const g=placement("interior_attic_reading_props",3.287,.600,-1.63);g.rotation.y=-Math.PI/2;
-  for(const [i,mat] of [m.sage,m.rose,m.plum].entries()){
-    const w=.133-.012*i,d=.091-.005*i,y=.012+i*.021;
-    const b=new T.Group();b.position.set(-.069+i*.013,y,.009);b.rotation.y=.11-i*.15;
-    b.add(block(mat,w,.018,d,0,0,0));
-    b.add(block(m.linen,w-.014,.009,.002,0,.001,d/2+.001));
-    g.add(b);
-  }
-  const jar=new T.Mesh(new T.LatheGeometry([
-    new T.Vector2(.027,.001),new T.Vector2(.029,.024),new T.Vector2(.020,.050),
-    new T.Vector2(.016,.061),new T.Vector2(.019,.069),new T.Vector2(.013,.069),
-    new T.Vector2(.012,.052),
-  ],11),m.cream);
-  jar.position.set(.061,0,-.027);jar.receiveShadow=true;g.add(jar);
-  parent.add(g);
-}
-
 /** A few deliberately grouped books behind a French arched display, not a wall of spines. */
 export function quietBookcase(m:Palette,name:string,x:number,z:number,rotation:number,high:boolean){
   const g=placement(name,x,0,z);g.rotation.y=rotation;

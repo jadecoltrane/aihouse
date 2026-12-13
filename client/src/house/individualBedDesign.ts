@@ -182,3 +182,33 @@ export function quiltUV(geometry:T.BufferGeometry,kind:MemberFinish,width:number
     uv.setXY(j,(x+(.5+p.getX(j)/width)*span)/(2*swatch),(y+(.5+p.getY(j)/length)*span)/(2*swatch));
   }
 }
+
+/** Lightweight carved head and low carved foot for the restored attic set.
+ * Cupboard clearance, headboard limit and existing mattress envelopes remain unchanged.
+ */
+export function addAtticPrincessEnds(g:T.Group,hi:number,ivory:T.Material,pad:T.Material,trim:T.Material){
+  const sill=frameShape(.171,s=>{
+    s.lineTo(.296,hi-.142);
+    s.bezierCurveTo(.211,hi-.152,.149,hi-.037,.097,hi-.048);
+    s.bezierCurveTo(.064,hi-.050,.032,hi-.004,0,hi-.004);
+    s.bezierCurveTo(-.032,hi-.004,-.064,hi-.050,-.097,hi-.048);
+    s.bezierCurveTo(-.149,hi-.037,-.211,hi-.152,-.296,hi-.142);
+  });
+  const panel=frameShape(.272,s=>{
+    s.lineTo(.296,hi-.181);
+    s.bezierCurveTo(.194,hi-.169,.144,hi-.088,0,hi-.065);
+    s.bezierCurveTo(-.144,hi-.088,-.194,hi-.169,-.296,hi-.181);
+  });
+  const cushion=plate(panel,-.466,.024,pad,"attic_princess_padded_inset");
+  cushion.scale.x=.843;
+  g.add(plate(sill,-.515,.051,ivory,"attic_princess_carved_head"),cushion);
+  g.add(line([[-.261,hi-.153],[-.166,hi-.111],[-.084,hi-.068],[0,hi-.030],
+    [.084,hi-.068],[.166,hi-.111],[.261,hi-.153]],-.457,ivory,.008,"attic_princess_raised_bead"));
+  g.add(header(0,hi-.030,-.445,trim,.010));
+  const low=frameShape(.174,s=>{
+    s.lineTo(.296,.239);s.bezierCurveTo(.162,.244,.133,.300,0,.281);
+    s.bezierCurveTo(-.133,.300,-.162,.244,-.296,.239);
+  });
+  g.add(plate(low,.480,.045,ivory,"attic_princess_carved_foot"));
+  g.add(line([[-.247,.234],[-.135,.251],[0,.260],[.135,.251],[.247,.234]],.525,ivory,.004,"attic_princess_low_moulding"));
+}

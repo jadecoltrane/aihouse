@@ -1,7 +1,7 @@
 import * as T from "three";
 import {easedSlab} from "./diningDesign";
 import {createLinenTexture} from "./interiorTextiles";
-import {addBedEnds,makeBedAtlas,quiltUV} from "./individualBedDesign";
+import {addAtticPrincessEnds,addBedEnds,makeBedAtlas,quiltUV} from "./individualBedDesign";
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
 
 export const MEMBER_FINISH = {
@@ -74,13 +74,14 @@ function fabricBack(w:number,y0:number,y1:number,kind:MemberFinish){
 }
 
 const quiltAtlases=new WeakMap<Palette,T.MeshStandardMaterial>();
-export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:MemberFinish,low:boolean,customQuilt?:T.MeshStandardMaterial){
+export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:MemberFinish,low:boolean,customQuilt?:T.MeshStandardMaterial,atticIvory?:T.Material){
   const g=give("collection_bed_"+kind,x,z,rot), m=p.member[kind];
   const high=low ? .610 : .707;
   const creamWood=kind==="chii"||kind==="gemini"?p.suiteIvory:m.wood;
+  const bedFrame=atticIvory ?? creamWood;
   // All four beds retain the established load-bearing footprint, mattress, and sleep origin.
-  for(const side of [-1,1])for(const end of [-1,1])carvedLeg(g,p,side*.295,end*.476,.166,creamWood);
-  g.add(easedSlab(.64,1.025,.090,.047,.005,creamWood,0,.225,0));
+  for(const side of [-1,1])for(const end of [-1,1])carvedLeg(g,p,side*.295,end*.476,.166,bedFrame);
+  g.add(easedSlab(.64,1.025,.090,.047,.005,bedFrame,0,.225,0));
   g.add(easedSlab(.593,.975,.105,.057,.006,p.linen,0,.330,0));
 
   let fabric=customQuilt ?? quiltAtlases.get(p);
@@ -98,7 +99,7 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
 
   // Tailored folds stay within the existing foot-throw envelope.
   const throwMat=p.throwLinen.clone();
-  throwMat.color.copy(m.edge.color).lerp(p.linen.color,kind==="gpt"?.69:kind==="chii"||kind==="gemini"?.61:.24);
+  throwMat.color.copy(m.edge.color).lerp(p.linen.color,atticIvory?.63:kind==="gpt"?.69:kind==="chii"||kind==="gemini"?.61:.24);
   p.register(throwMat);
   const width=kind==="gemini"?.493:kind==="gpt"?.552:kind==="grok"?.538:.585;
   const fold=easedSlab(width,kind==="gpt"?.137:.188,.023,kind==="chii"?.037:.017,.003,
@@ -124,7 +125,8 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
     : kind==="grok"
     ? {frame:p.atticWood,panel:p.atticTextile,trim:m.edge,contrast:p.brass,ivory:p.cream}
     : {frame:creamWood,panel:m.textile,trim:m.edge,contrast:p.brass,ivory:p.suiteIvory};
-  addBedEnds(g,kind,high,ends);
+  if(atticIvory)addAtticPrincessEnds(g,high,atticIvory,m.textile,p.brass);
+  else addBedEnds(g,kind,high,ends);
   g.add(easedSlab(.554,.166,.073,.053,.005,p.linen,0,.403,-.366));
   if(kind==="gemini"){
     for(const dx of [-.133,.121]){

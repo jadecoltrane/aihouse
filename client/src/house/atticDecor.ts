@@ -1,15 +1,11 @@
 import * as T from "three";
 import type { createCollection } from "./collectionPieces";
 import { easedSlab } from "./diningDesign";
+import { ATTIC_BEDROOM } from "./atticBedroomLayout";
 import { ROUND_WINDOWS, FLOOR_Y } from "./villaConfig";
 
 type Palette=ReturnType<typeof createCollection>;
 export const ATTIC_ACCENTS={
-  liftPlant:{x:.47,z:-.95,r:.18},
-  bookPlant:{x:3.29,z:-1.05,r:.17},
-  sideTable:{x:2.56,z:-1.19,r:.13},
-  floorLamp:{x:2.83,z:-2.45,r:.09},
-  pillows:[{x:1.34,z:1.67,r:.145},{x:2.4,z:1.70,r:.145}],
 } as const;
 
 function textile(p:Palette,kind:"pile"|"check"){
@@ -39,21 +35,21 @@ function textile(p:Palette,kind:"pile"|"check"){
   return tex;
 }
 
-export function atticPalette(p:Palette):Palette{
+export function atticPalette(p:Palette){
   const tone=(color:number,map?:T.Texture)=>{
     const m=new T.MeshStandardMaterial({color,map:map??null,roughness:.96});
     p.register(m);return m;
   };
   const cream=tone(0xeedcc1), linen=tone(0xf3e4cf), ash=tone(0xe1bda0), rose=tone(0xe5a8b0);
   return {
-    ...p,cream,linen,ash,rose,
+    ...p,cream,linen,ash,rose,princessIvory:tone(0xfff1df),
     atticWood:cream,atticTextile:rose,
     loungePink:tone(0xffffff,textile(p,"check")),
     loungeTrim:rose,
     member:{
       ...p.member,
-      gpt:{wood:cream,edge:tone(0xe1ba71),textile:tone(0xf3d491)},
-      grok:{wood:cream,edge:tone(0xc98696),textile:rose},
+      gpt:{wood:cream,edge:tone(0xe4c284),textile:tone(0xf5dfa5)},
+      grok:{wood:cream,edge:tone(0xd49aa7),textile:tone(0xefc1cc)},
     },
   };
 }
@@ -63,17 +59,21 @@ export function atticQuilt(p:Palette,warm:boolean){
   if(c){
     c.width=c.height=256;
     const ctx=c.getContext("2d")!;
-    ctx.fillStyle=warm?"#f3e1ad":"#eec6c5";ctx.fillRect(0,0,256,256);
-    ctx.strokeStyle=warm?"#e4c991":"#dda3ab";ctx.lineWidth=1.45;
-    for(let i=-256;i<512;i+=36){
-      ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+256,256);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i-256,256);ctx.stroke();
+    ctx.fillStyle=warm?"#f7e9bd":"#f0ccd5";ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle=warm?"#e7ce92":"#daa6b6";ctx.lineWidth=1.6;
+    ctx.strokeRect(14,15,228,226);
+    ctx.strokeStyle=warm?"#fff5d4":"#fbe4e9";ctx.lineWidth=1.3;
+    for(let y=25;y<240;y+=5){
+      ctx.fillStyle=y%3?"rgba(255,255,244,.17)":"rgba(159,115,96,.075)";
+      ctx.fillRect(18,y,220,1.5);
     }
-    ctx.fillStyle=warm?"#fff0ca":"#fae1d6";
-    for(let row=0;row<256;row+=18)for(let col=0;col<256;col+=36){
-      const x=col+(row%36),y=row;ctx.beginPath();
-      ctx.arc(x,y,1.7,0,Math.PI*2);ctx.fill();
+    for(const direction of [-1,1]){
+      for(let x=19;x<237;x+=14){
+        const y=128+direction*91;ctx.beginPath();
+        ctx.moveTo(x,y);ctx.quadraticCurveTo(x+7,y+direction*8,x+14,y);ctx.stroke();
+      }
     }
+
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;p.registerTexture(map);
   const mat=new T.MeshStandardMaterial({map,roughness:.97});p.register(mat);return mat;
@@ -97,17 +97,53 @@ function dot(g:T.Group,m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=
 export function addAtticRug(g:T.Group,p:Palette){
   const rugMaterial=new T.MeshStandardMaterial({map:textile(p,"pile"),roughness:1});
   p.register(rugMaterial);
-  const rug=easedSlab(1.54,2.01,.011,.235,.003,rugMaterial,1.875,.014,.84);
-  rug.name="attic_single_pile_rug";g.add(rug);
-  for(const [i,s] of ATTIC_ACCENTS.pillows.entries()){
-    const c=placement("attic_floor_cushion_"+i,s.x,.0032,s.z);
-    const m=i?p.member.gpt.textile:p.rose;
-    dot(c,m,0,.050,0,s.r,1,.27,1);
-    const seam=new T.Mesh(new T.TorusGeometry(s.r*.965,.005,6,24),p.linen);
-    seam.rotation.x=-Math.PI/2;seam.position.y=.048;c.add(seam);
-    dot(c,i?p.member.gpt.edge:p.member.grok.edge,0,.088,0,.014,1,.35,1);
+  const {rug,tea,cushions}=ATTIC_BEDROOM;
+  const pile=easedSlab(1.54,2.01,.011,.235,.003,rugMaterial,rug.x,rug.top,rug.z);
+  pile.name="attic_single_pile_rug";g.add(pile);
+  for(const [i,s] of cushions.entries()){
+    const c=placement("attic_floor_cushion_"+i,s.x,rug.top,s.z);
+    const m=std(p,s.color);
+    dot(c,m,0,.034,0,s.r,1,.034/s.r,1,12,8);
+    const seam=new T.Mesh(new T.TorusGeometry(s.r*.964,.004,5,22),p.linen);
+    seam.rotation.x=-Math.PI/2;seam.position.y=.035;c.add(seam);
+    dot(c,m,0,.068,0,.012,1,.34,1,8,5);
     g.add(c);
   }
+  const table=placement("attic_cloud_tea_table",tea.x,rug.top,tea.z);
+  // A single smooth outline, broad lobes rather than intersecting circles.
+  const cloud=new T.Shape();
+  cloud.moveTo(-.202,-.074);
+  cloud.bezierCurveTo(-.218,-.126,-.158,-.156,-.096,-.136);
+  cloud.bezierCurveTo(-.055,-.158,.028,-.159,.059,-.131);
+  cloud.bezierCurveTo(.131,-.150,.192,-.111,.198,-.061);
+  cloud.bezierCurveTo(.237,-.021,.209,.045,.179,.057);
+  cloud.bezierCurveTo(.163,.128,.107,.153,.040,.125);
+  cloud.bezierCurveTo(-.024,.153,-.099,.140,-.119,.105);
+  cloud.bezierCurveTo(-.202,.106,-.224,.056,-.197,.025);
+  cloud.bezierCurveTo(-.218,.008,-.221,-.040,-.202,-.074);cloud.closePath();
+  const top=new T.Mesh(new T.ExtrudeGeometry(cloud,{depth:.027,curveSegments:5,
+    bevelEnabled:true,bevelSegments:1,bevelSize:.003,bevelThickness:.003}),p.linen);
+  top.rotation.x=-Math.PI/2;top.position.y=tea.height-.030;top.name="attic_cloud_tabletop";
+  top.receiveShadow=true;table.add(top);
+  for(const [x,z] of [[-.126,.046],[.005,-.081],[.121,.043]] as const){
+    const foot=cyl(table,p.cream,.029,.022,.131,.0655,9);foot.position.x=x;foot.position.z=z;
+  }
+  const porcelain=p.linen, teaFill=std(p,0xb47a54), cookie=std(p,0xe0ac74);
+  const plate=placement("attic_cloud_cookies",.072,tea.height,-.002);
+  cyl(plate,porcelain,.052,.047,.006,.003,16);
+  for(const [x,z] of [[-.017,-.012],[.011,.012],[.016,-.014]] as const)dot(plate,cookie,x,.010,z,.012,1,.33,1,8,5);
+  const cup=placement("attic_cloud_tea",-.070,tea.height,.034);
+  cyl(cup,p.rose,.045,.038,.007,.0035,16);
+  cyl(cup,porcelain,.029,.024,.036,.024,12);
+  cyl(cup,teaFill,.025,.025,.002,.043,12);
+  const handle=new T.Mesh(new T.TorusGeometry(.014,.0032,5,12),porcelain);handle.position.set(.030,.026,0);cup.add(handle);
+  const pot=placement("attic_cloud_teapot",-.044,tea.height,-.068);
+  dot(pot,p.rose,0,.036,0,.036,1,.9,1,12,8);
+  cyl(pot,porcelain,.021,.029,.009,.063,12);
+  dot(pot,p.rose,0,.071,0,.008);
+  const spout=new T.Mesh(new T.CylinderGeometry(.006,.011,.035,7),p.rose);
+  spout.position.set(.039,.046,0);spout.rotation.z=-.94;pot.add(spout);
+  table.add(cup,plate,pot);g.add(table);
 }
 
 export function addAtticStars(g:T.Group,p:Palette){
@@ -135,78 +171,3 @@ export function addAtticStars(g:T.Group,p:Palette){
   lights.computeBoundingSphere();g.add(lights);
 }
 
-function lamp(p:Palette,name:string,x:number,y:number,z:number,tall:boolean){
-  const g=placement(name,x,y,z);
-  const h=tall?.535:.142,rad=tall?.078:.041;
-  cyl(g,p.brass,rad*.89,rad,.017,.0085);
-  cyl(g,p.brass,tall?.01:.008,tall?.014:.013,h,h*.5);
-  cyl(g,glow(p,0xeecb95),rad*.73,rad*1.36,tall?.13:.072,h,14);
-  cyl(g,p.cream,rad*.72,rad*.72,.007,h+(tall?.068:.039),14);
-  cyl(g,p.cream,rad*1.34,rad*1.34,.005,h-(tall?.065:.036),14);
-  return g;
-}
-
-function broadleaf(g:T.Group,p:Palette,name:string,o:{x:number,z:number},m:T.Material,dark:T.Material){
-  const root=placement(name,o.x,0,o.z);
-  cyl(root,p.cream,.081,.057,.135,.0675);
-  cyl(root,p.rose,.084,.081,.014,.129);
-  cyl(root,p.oak,.072,.072,.005,.135);
-  for(let i=0;i<7;i++){
-    const a=i*2.39996,l=.095+(i%3)*.013,yy=.25+(i%3)*.062;
-    const tip=new T.Vector3(Math.cos(a)*l,yy,Math.sin(a)*l);
-    const center=new T.Vector3(0,.135,0);
-    const mid=tip.clone().lerp(center,.40);mid.y+=.045;
-    const stem=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(center,mid,tip),5,.0031,4,false),dark);
-    root.add(stem);
-    const leaf=dot(root,i%3?m:dark,tip.x,tip.y,tip.z,.073,.67,.21,1.17);
-    leaf.rotation.y=Math.PI*.5-a;leaf.rotation.x=i%2?.36:-.19;
-  }
-  g.add(root);
-}
-
-export function addAtticDecor(g:T.Group,p:Palette){
-  const green=std(p,0x719c63),deep=std(p,0x4b794e);
-  broadleaf(g,p,"attic_plant_shelf",ATTIC_ACCENTS.bookPlant,green,deep);
-  broadleaf(g,p,"attic_plant_lift",ATTIC_ACCENTS.liftPlant,green,deep);
-  const tl=ATTIC_ACCENTS.sideTable;
-  const table=placement("attic_round_side_table",tl.x,0,tl.z);
-  cyl(table,p.cream,.095,.103,.021,.0105);
-  cyl(table,p.cream,.018,.031,.304,.152);
-  cyl(table,p.brass,.129,.129,.014,.308);
-  cyl(table,p.linen,.126,.128,.012,.318);
-  const cup=placement("attic_side_tea",-.035,.324,.025);
-  cyl(cup,p.rose,.029,.03,.006,.003);cyl(cup,p.cream,.020,.014,.026,.018);
-  table.add(cup);g.add(table);
-  g.add(lamp(p,"attic_floor_lamp",ATTIC_ACCENTS.floorLamp.x,0,ATTIC_ACCENTS.floorLamp.z,true));
-}
-
-export function addAtticCabinetDecor(g:T.Group,p:Palette){
-  // Cabinet's own sealed limestone top is h=.34; every object is fixed to that support.
-  const vase=placement("attic_sakura_bouquet",1.63,.34,2.55);
-  const base=new T.Mesh(new T.LatheGeometry([
-    new T.Vector2(.035,0),new T.Vector2(.039,.016),new T.Vector2(.049,.047),
-    new T.Vector2(.043,.086),new T.Vector2(.029,.103),new T.Vector2(.024,.136),
-    new T.Vector2(.027,.142),new T.Vector2(.022,.145),new T.Vector2(.020,.125),
-  ],16),p.rose);
-  base.receiveShadow=true;vase.add(base);
-  const stem=std(p,0x68915b);
-  for(let i=0;i<7;i++){
-    const a=i*2.4,r=.044+(i%3)*.02,h=.216+(i%4)*.028;
-    const v=new T.Vector3(Math.cos(a)*r,h,Math.sin(a)*r);
-    const points=[new T.Vector3(0,.099,0),v.clone().multiplyScalar(.46).add(new T.Vector3(0,.094,0)),v];
-    vase.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),3,.0022,3,false),stem));
-    for(let j=0;j<5;j++){const t=j*2*Math.PI/5;dot(vase,i%3?p.rose:p.linen,v.x+Math.cos(t)*.013,v.y+.004,v.z+Math.sin(t)*.013,.009,1,.55,1,6,4);}
-    dot(vase,p.member.gpt.edge,v.x,v.y+.009,v.z,.008,1,.5,1,6,4);
-  }
-  const rabbit=placement("attic_ceramic_rabbit",1.89,.34,2.54);
-  dot(rabbit,p.linen,0,.034,0,.039,.84,.85,1);
-  dot(rabbit,p.linen,.002,.081,-.002,.026,.91,1,1);
-  for(const a of [-1,1]){
-    const ear=dot(rabbit,p.linen,a*.012,.118,-.004,.015,.51,1.75,.55);
-    ear.rotation.z=-a*.13;
-    dot(rabbit,p.member.grok.edge,a*.009,.087,-.025,.0028);
-  }
-  dot(rabbit,p.linen,0,.022,.034,.016);
-  for(const x of [-.017,.017])dot(rabbit,p.linen,x,.012,-.024,.012,1,1,1.42);
-  g.add(vase,rabbit,lamp(p,"attic_window_lamp",2.125,.34,2.55,false));
-}

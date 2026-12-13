@@ -1,4 +1,7 @@
 import { buildIvoryKitchen } from "./kitchenIvory";
+import { ATTIC_BEDROOM } from "./atticBedroomLayout";
+import { addAtticBath } from "./atticBath";
+import { buildAtticWindowNook } from "./atticWindowNook";
 import { addSunroomCanopy } from "./sunroomCanopy";
 import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
@@ -6,9 +9,9 @@ import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { buildSalonAccents } from "./salonAccents";
 import { buildDressingSalon } from "./dressingSalon";
-import { addAtticCabinetDecor, addAtticDecor, addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
+import { addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
 import { buildBabyGrand } from "./babyGrand";
-import { addAtticReadingProps, addLandingLetters, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
+import { addLandingLetters, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
 import { terraceChair, terraceBistro, terraceAccents, terraceTeaSetting } from "./nearHouse";
 import { buildMalibuTerraceParty } from "./malibuTerraceParty";
@@ -1068,31 +1071,34 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const warm=suite&&atticPalette(suite);
     if(warm) addAtticRug(g,warm);
     else addRug(g,fm.rug,1.875,.84,1.54,2.01,false);
-    if(warm) g.add(collectionBed(warm,.87,.60,Math.PI/2,"gpt",true,atticQuilt(warm,true)));
-    else addFrenchBed(g,fm,.87,.60,Math.PI/2,fm.quilt,fm.blush,true);
-    if(warm) g.add(collectionBed(warm,2.93,.60,-Math.PI/2,"grok",true,atticQuilt(warm,false)));
-    else addFrenchBed(g,fm,2.93,.60,-Math.PI/2,fm.quilt,fm.rose,true);
+    for(const bed of ATTIC_BEDROOM.beds){
+      if(warm)g.add(collectionBed(warm,bed.x,bed.z,bed.turn,bed.identity,true,
+        atticQuilt(warm,bed.warm),warm.princessIvory));
+      else addFrenchBed(g,fm,bed.x,bed.z,bed.turn,fm.quilt,bed.warm?fm.blush:fm.rose,true);
+    }
 
     if(warm){
-      g.add(collectionCabinet(warm,"nightstand_b1",.52,1.24,.34,.325,.412,warm.cream));
-      g.add(collectionCabinet(warm,"nightstand_b2",3.28,1.24,.34,.325,.412,warm.cream));
+      for(const [i,nightstand] of ATTIC_BEDROOM.nightstands.entries()){
+        g.add(collectionCabinet(warm,"nightstand_b"+(i+1),nightstand.x,nightstand.z,
+          .34,.325,.412,warm.princessIvory,nightstand.turn,tabletop,"porcelain"));
+      }
       g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_gpt",.52,.412,1.24,false));
       g.add(cozyBedsideLamp(warm,"attic_bedside_lamp_grok",3.28,.412,1.24,true));
     }else{
       addNightstand(g,fm,m,.52,1.24,true);addNightstand(g,fm,m,3.28,1.24,true);
     }
 
-    addBookcase(g,fm,3.3,-1.95,1.15,.6,.28,-Math.PI/2,83);
     if(warm){
-      addAtticReadingProps(g,warm);
-      g.add(collectionLounge(warm,2.48,-1.85,-Math.PI*.78,"grok",false,true));
-      addAtticDecor(g,warm);
-    }else addWingbackChair(g,fm,2.48,-1.85,-Math.PI*.78,fm.linen,fm.blush);
+      addAtticBath(g,warm,tabletop);
+    }else{
+      addBookcase(g,fm,3.3,-1.95,1.15,.6,.28,-Math.PI/2,83);
+      addWingbackChair(g,fm,2.48,-1.85,-Math.PI*.78,fm.linen,fm.blush);
+    }
 
     const atticSouth=wallLinked(g,"wall_3f_s_gable");
     if(warm){
-      g.add(collectionCabinet(warm,"attic_bench",1.875,2.58,.84,.34,.34,warm.cream,Math.PI,tabletop));
-      addAtticCabinetDecor(g,warm);
+      const {bench,scope}=buildAtticWindowNook(warm);
+      g.add(bench,scope);
       atticSouth.name="attic_stars_wall_mount";
       addAtticStars(atticSouth,warm);
     }else atticSouth.add(box(.84,.34,.34,fm.creamWood,1.875,.17,2.58,false));
