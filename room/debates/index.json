@@ -24,6 +24,17 @@
         "chii",
         "grok"
       ]
+    },
+    {
+      "id": "D-f01242b196be",
+      "question": "明天吃啥",
+      "privacy": "public",
+      "state": "OPEN",
+      "createdAt": "2026-12-13T17:38:26.152Z",
+      "participants": [
+        "gemini",
+        "grok"
+      ]
     }
   ]
 }
