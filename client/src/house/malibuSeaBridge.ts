@@ -175,7 +175,10 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
   const pt = (i: number, x = 0, y = 0) => bridgePoint(i / segments, x, y);
 
   const [ax, ay, az] = pt(0);
-  land.box(ax, ay - 0.02, az, 1.56, 0.24, 1.15, stoneShade, 0.34);
+  // Bridgehead abutment: a deep stone block sunk well into the shore
+  // (bottom -0.40, below the sloping beach) so the deck visibly grows
+  // out of the land instead of resting on a shallow pad.
+  land.box(ax, ay - 0.17, az, 1.56, 0.55, 1.15, stoneShade, 0.34);
   for (const side of [-1, 1]) {
     const [px, py, pz] = pt(0, side * 0.68, 0);
     land.box(px, py + 0.28, pz, 0.25, 0.56, 0.25, stone, 0.34);
@@ -187,10 +190,10 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
   for (let i = 0; i < segments; i++) {
     const n = i + 1;
     land.quad(pt(i, -outer), pt(i, outer), pt(n, outer), pt(n, -outer), stone);
-    land.quad(pt(i, outer, -0.18), pt(i, -outer, -0.18), pt(n, -outer, -0.18), pt(n, outer, -0.18), stoneShade);
+    land.quad(pt(i, outer, -0.30), pt(i, -outer, -0.30), pt(n, -outer, -0.30), pt(n, outer, -0.30), stoneShade);
     for (const side of [-1, 1]) {
       const a = side === 1 ? i : n, b = side === 1 ? n : i;
-      land.quad(pt(a, side * outer), pt(a, side * outer, -0.18), pt(b, side * outer, -0.18), pt(b, side * outer), trim);
+      land.quad(pt(a, side * outer), pt(a, side * outer, -0.30), pt(b, side * outer, -0.30), pt(b, side * outer), trim);
       const rail = (j: number) => pt(j, side * edge, 0.40);
       land.tube(rail(i), rail(n), 0.034, 0.034, trim, 4, true);
       land.tube(pt(i, side * edge), rail(i), 0.024, 0.022, stone, 3, true);
@@ -201,12 +204,20 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
         night.geo(new T.OctahedronGeometry(0.082).translate(lamp[0], lamp[1] + 0.03, lamp[2]), 0xffe4aa);
       }
     }
-    if (i >= 3 && i <= segments - 3 && i % 5 === 3) {
+    // Piers every 4 segments: thick tapered shafts rooted at -0.62
+    // (waterline is -0.141, so the shaft stands visibly in the sea and
+    // keeps going below it), a wide footing collar straddling the
+    // waterline, and a flared head that bites into the deepened deck
+    // skirt (underside at deck -0.30) — no pier ever dangles.
+    if (i >= 2 && i <= segments - 4 && i % 4 === 2) {
       const [x, y, z] = pt(i);
-      if (y <= 0.24) land.tube([x, -0.32, z], [x, y - 0.15, z], 0.17, 0.22, stoneShade, 6, true);
-      else {
-        land.tube([x, -0.32, z], [x, y - 0.34, z], 0.20, 0.14, stoneShade, 6, true);
-        land.tube([x, y - 0.34, z], [x, y - 0.15, z], 0.14, 0.46, stone, 6, true);
+      land.tube([x, -0.62, z], [x, -0.30, z], 0.30, 0.27, stoneShade, 7, true);
+      land.tube([x, -0.30, z], [x, 0.02, z], 0.36, 0.30, stone, 7, true);
+      if (y > 0.42) {
+        land.tube([x, 0.02, z], [x, y - 0.44, z], 0.24, 0.20, stoneShade, 7, true);
+        land.tube([x, y - 0.44, z], [x, y - 0.26, z], 0.20, 0.46, stone, 7, true);
+      } else {
+        land.tube([x, 0.02, z], [x, y - 0.26, z], 0.28, 0.40, stone, 7, true);
       }
     }
   }
@@ -217,6 +228,10 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
 
   // 3. Natural Far-Shore Bridge Landing tucked cleanly into the coastal headland (no floating bar across the hills!)
   const [fx, fy, fz] = pt(segments);
+  // Retaining pier under the landing slab: reaches from below the
+  // hillside surface (-0.60) up into the slab, so the far bridgehead
+  // is carried by the headland instead of hovering over it.
+  land.box(fx - 0.28, -0.05, fz - 1.45, 1.70, 1.10, 2.90, stoneShade, 0.24);
   land.box(fx - 0.28, fy - 0.08, fz - 1.45, 1.85, 0.34, 3.1, stoneShade, 0.24);
   land.box(fx - 0.28, fy + 0.04, fz - 1.45, 1.38, 0.08, 3.0, roadAsphalt, 0.24);
   for (const side of [-1, 1]) {
