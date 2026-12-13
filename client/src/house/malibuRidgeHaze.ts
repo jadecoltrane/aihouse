@@ -5,52 +5,58 @@ import type {PaintBatch} from "./malibu";
 /** A per-vertex mask keeps distant hills readable without brightening the
  * villa, ocean, paths, or nearer foliage. The batched terrain gets no new draw. */
 export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>){
-  const strength={value:0};
+  const strength={value:0},plazaGain={value:0};
   const lilac={value:new T.Color(0x56688e)};
-  land.material.customProgramCacheKey=()=>"malibu-ridge-haze-v1";
+  land.material.customProgramCacheKey=()=>"malibu-ridge-haze-and-island-v2";
   land.material.onBeforeCompile=shader=>{
     shader.uniforms.bayHazeStrength=strength;
     shader.uniforms.bayHazeColor=lilac;
+    shader.uniforms.bayPlazaGain=plazaGain;
     shader.vertexShader=shader.vertexShader
-      .replace("#include <common>","#include <common>\nattribute float bayRidge; varying float vBayRidge;")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\nvBayRidge=bayRidge;");
+      .replace("#include <common>","#include <common>\nattribute float bayRidge; attribute float bayWheelWash; varying vec2 vBayGround;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvBayGround=vec2(bayRidge,bayWheelWash);");
     shader.fragmentShader=shader.fragmentShader
-      .replace("#include <common>","#include <common>\nvarying float vBayRidge; uniform float bayHazeStrength; uniform vec3 bayHazeColor;")
+      .replace("#include <common>","#include <common>\nvarying vec2 vBayGround; uniform float bayHazeStrength; uniform vec3 bayHazeColor; uniform float bayPlazaGain;")
       .replace("#include <opaque_fragment>",
-        `if(vBayRidge > 0.001 && bayHazeStrength > 0.0){
+        `if(vBayGround.x > 0.001 && bayHazeStrength > 0.0){
           float relief=0.86;
           #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
             relief += vColor.g * 0.27;
           #endif
           // Lift shadows instead of flattening the ridge to a solid silhouette.
-          outgoingLight = mix(outgoingLight,bayHazeColor * relief + outgoingLight * 0.33,bayHazeStrength*vBayRidge);
+          outgoingLight = mix(outgoingLight,bayHazeColor * relief + outgoingLight * 0.33,bayHazeStrength*vBayGround.x);
         }
+        // A warm wash baked into this island only. No dynamic light or shadow pass.
+        #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+          outgoingLight += bayPlazaGain * vBayGround.y * vColor.rgb * vec3(1.0,0.81,0.59);
+        #endif
         #include <opaque_fragment>`);
   };
   return (phase:DayPhase)=>{
     strength.value=phase==="day"?0:phase==="dusk"?.36:.57;
+    plazaGain.value=phase==="day"?0:phase==="dusk"?.24:.46;
     lilac.value.setHex(phase==="dusk"?0x8a687e:0x56688e);
   };
 }
 
 // Sparse coastal village lights share the already-existing night-only batch.
 export const MALIBU_FAR_LIGHTS=[
-  [-43,-8],[-35,-22],[-33,-26],[-29,-50],[26.6,-42.2],[29.35,-41.3],
+  [-29,-50],[26.6,-42.2],[29.35,-41.3],
   [32.1,-40.5],[35.2,-40.5],[48,-15],[48.8,-12],[50.8,0],[51.5,20],
 ] as const;
 export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>number){
   // Extra fine points hug the edges of the distant shore, not the villa or
   // open water. Do not turn them into separate new beacons or large sprites.
-  for(const [i,[x,z]] of ([[-37.8,-24.65],[-34.5,-29.1],[30.25,-42.86],[32.9,-42.85],[49.68,-7.2],[50.85,6.2]] as const).entries()){
-    const y=height(x,z);
+  for(const [index,[x,z]] of ([[30.25,-42.86],[32.9,-42.85],[49.68,-7.2],[50.85,6.2]] as const).entries()){
+    const i=index+2,y=height(x,z);
     if(Number.isFinite(y)&&y>.025){
       const r=.068+.013*(i%3);
       night.geo(new T.OctahedronGeometry(1).scale(r,r*.62,r*.68).translate(x,y+.075,z),
         i%3===0?0xf5bf89:0xffda9b);
     }
   }
-  for(const [i,[x,z]] of MALIBU_FAR_LIGHTS.entries()){
-    const y=height(x,z);
+  for(const [index,[x,z]] of MALIBU_FAR_LIGHTS.entries()){
+    const i=index+3,y=height(x,z);
     if(!Number.isFinite(y)||y<-.025)continue;
     const r=.177+(i%3)*.035;
     night.geo(new T.OctahedronGeometry(1).scale(r,.53*r,.75*r).translate(x,y+.110,z),

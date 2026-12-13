@@ -1,5 +1,5 @@
-import {createBayWheel} from "./bayWheel";
-import {addBayWheelPlaza} from "./bayWheelPlaza";
+import {BAY_WHEEL,createBayWheel} from "./bayWheel";
+import {addBayWheelPlaza,addBayWheelTerrain,BAY_WHEEL_PLAZA} from "./bayWheelPlaza";
 import {addBayHamlets} from "./bayHamlets";
 import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
@@ -56,7 +56,8 @@ export class PaintBatch {
     const center=A.lerp(B,.5);
     this.geo(new T.CylinderGeometry(rb,ra,length,n,1,open).applyQuaternion(q).translate(center.x,center.y,center.z),c);
   }
-  mesh(name:string,lit:boolean,ridgeVertices?:readonly [number,number]){
+  mesh(name:string,lit:boolean,ridgeVertices?:readonly [number,number],
+    wheelRanges?:ReadonlyArray<readonly [number,number]>){
     const g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
     g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
@@ -65,6 +66,15 @@ export class PaintBatch {
       const membership=new Float32Array(this.p.length/3);
       membership.fill(1,ridgeVertices[0],ridgeVertices[1]);
       g.setAttribute("bayRidge",new T.BufferAttribute(membership,1));
+    }
+    if(wheelRanges){
+      const relief=new Float32Array(this.p.length/3);
+      for(const [start,end] of wheelRanges)for(let i=start;i<end;i++){
+        const at=i*3,r=Math.hypot(this.p[at]!-BAY_WHEEL.x,this.p[at+2]!-BAY_WHEEL.z);
+        const shore=1-smooth((r-BAY_WHEEL_PLAZA.radius)/(8-BAY_WHEEL_PLAZA.radius));
+        relief[i]=shore*(.68+.32*(1-smooth(r/4.05)));
+      }
+      g.setAttribute("bayWheelWash",new T.BufferAttribute(relief,1));
     }
     const indexed=mergeVertices(g,.00002);g.dispose();
     const mat=lit?new T.MeshLambertMaterial({vertexColors:true}):new T.MeshBasicMaterial({vertexColors:true});
@@ -148,7 +158,6 @@ export function buildMalibuNeighborhood():T.Group {
   // pool sides. Break up the open-water horizon, without walling the villa
   // in with an identical circular tree line.
   const headlands=[
-    [-45,-26,17,13,2.38,.32],[-51,-12,15,11,1.80,-.24],
     [34,-55,20,17.5,2.56,.23],
   ] as const;
   for(const [cx,cz,rx,rz,height,turn] of headlands){
@@ -170,7 +179,9 @@ export function buildMalibuNeighborhood():T.Group {
   // Keep planting and the beacon on the actual faceted slopes, not on a
   // second analytic approximation of the hill. Only sample these land faces.
   addLanding(earth);
-  const terrainEnd=earth.p.length;
+  const ridgeEnd=earth.p.length,wheelTerrainStart=ridgeEnd/3;
+  addBayWheelTerrain(earth,water,waterY);
+  const terrainEnd=earth.p.length,wheelTerrainEnd=terrainEnd/3;
   const ridgeHeight=(x:number,z:number)=>{
     let y=-Infinity;
     const p=earth.p;
@@ -438,7 +449,9 @@ export function buildMalibuNeighborhood():T.Group {
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
   addBayHamlets(earth,night,ridgeHeight);
-  addBayWheelPlaza(earth,night,ridgeHeight);
+  const wheelPropsStart=earth.p.length/3;
+  addBayWheelPlaza(earth,night);
+  const wheelPropsEnd=earth.p.length/3;
   addShoreLightReflections(night,malibuShore,waterY,
     MALIBU_FAR_LIGHTS.filter(([x,z])=>(z<-10 || x>0)&&ridgeHeight(x,z)>=-.025));
   const lightsEnd=night.p.length;
@@ -458,7 +471,7 @@ export function buildMalibuNeighborhood():T.Group {
     breath.install(nightMesh.geometry,nightMesh.material,clock);
   }
   nightMesh.visible=false;
-  const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,terrainEnd/3]);
+  const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,ridgeEnd/3],[[wheelTerrainStart,wheelTerrainEnd],[wheelPropsStart,wheelPropsEnd]]);
   if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
   const sea=water.mesh("malibu_sea_and_pool_batch",false);
@@ -466,8 +479,11 @@ export function buildMalibuNeighborhood():T.Group {
   const setSea=installNightWater(sea.material);
   const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
   sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
-  g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{setSea(phase);poolEffect.setPhase(phase);};
-  land.add(createBayWheel(new PaintBatch(),ridgeHeight));
+  const wheel=createBayWheel(new PaintBatch(),ridgeHeight);
+  land.add(wheel);
+  g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{
+    setSea(phase);poolEffect.setPhase(phase);wheel.userData.setWheelPhase?.(phase);
+  };
   g.add(land,sea,nightMesh);
   return g;
 }

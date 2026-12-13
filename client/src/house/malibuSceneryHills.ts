@@ -6,7 +6,6 @@ const CREAM=0xfff0dd, ROSE=0xef7b9e, CORAL=0xef6495, DARK=0x58847e, STONE=0xe4c3
 export const MALIBU_LIGHTHOUSE={x:27.8,z:-43.8,height:3.68} as const;
 const BELTS=[
   // Broken bands follow the lower shoulders; no isolated trees on the crowns.
-  [-36.1,-24.4,3.1,1.75,4,.10],[-44.7,-7.4,2.5,1.6,3,.57],
   [-38.9,-38.4,3.1,1.85,3,1.12],[-28.5,-51.1,3.1,1.75,4,1.60],
   [26.3,-50.2,3.2,1.65,4,.42],[40.3,-48.8,2.6,1.65,3,2.3],
   [53.1,-15.3,3.25,2.0,4,.47],[56.1,21.6,2.8,1.8,3,2.16],
@@ -54,7 +53,7 @@ export function addMalibuSceneryHills(earth:PaintBatch,night:PaintBatch,height:(
 
   // Low clustered undergrowth on the visible shoulders joins the silhouettes
   // into groves. These four-face wedges are almost free at this distance.
-  for(const [cx,cz,a] of [[-35.5,-23.3,.6],[-44.5,-7.1,2.9],[-27.8,-50.8,1.0],[26.5,-50.8,2.2],[54.8,22.0,2.8]] as const){
+  for(const [cx,cz,a] of [[-27.8,-50.8,1.0],[26.5,-50.8,2.2],[54.8,22.0,2.8]] as const){
     for(let i=0;i<6;i++){
       const q=a+i*2.39996,r=.50+i*.31,x=cx+Math.cos(q)*r,z=cz+Math.sin(q)*r;
       const y=height(x,z);if(!Number.isFinite(y)||y<.19||y>2.02)continue;

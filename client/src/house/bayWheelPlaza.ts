@@ -1,63 +1,210 @@
-import { BAY_WHEEL } from "./bayWheel";
-import type { PaintBatch } from "./malibu";
+import {BAY_WHEEL} from "./bayWheel";
+import * as T from "three";
+import type {PaintBatch} from "./malibu";
 
 type P=[number,number,number];
-const ivory=0xf7eddb,mint=0x9fbfbd,pink=0xe9aaa8;
+const {x,z}=BAY_WHEEL, yaw=Math.atan2(-x,-z),c=Math.cos(yaw),s=Math.sin(yaw), TAU=Math.PI*2;
+const IVORY=0xfff8ee, CREAM=0xf5e9d7, WHITE=0xfffff7, SAND=0xf5dda9, WET=0xe5c49b;
+const Y=.265,R=4.24,LAUNCH=4.08,DOCK_END=7.35,PIER_HALF=.64;
+export const BAY_WHEEL_PLAZA={y:Y,radius:R,dockStart:LAUNCH,dockEnd:DOCK_END,half:PIER_HALF,
+  archDistance:2.24, archHalfWidth:.82, stairEnd:.385,yaw} as const;
+export const bayPlazaPoint=(u:number,y:number,v:number):P=>[x+u*c+v*s,y,z-u*s+v*c];
+const P0=bayPlazaPoint;
+const paint=(base:number,shade:number)=>new T.Color(base).multiplyScalar(shade);
+const slice=(r:number,y:number,a:number):P=>P0(Math.sin(a)*r,y,Math.cos(a)*r);
 
-// Open wheel entry and boardwalk, no hut or permanent buildings on its slope.
-export function addBayWheelPlaza(land:PaintBatch,night:PaintBatch,height:(x:number,z:number)=>number){
-  const {x,z}=BAY_WHEEL,a=Math.atan2(-x,-z),c=Math.cos(a),s=Math.sin(a);
-  const raw=(u:number,v:number):P=>[x+u*c+v*s,0,z-u*s+v*c];
-  const grade=(u:number,v:number)=>{const [xx,,zz]=raw(u,v);return height(xx,zz);};
-  const center=grade(0,0),g=grade(.48,1.82);
-  if(!Number.isFinite(g)||g<-.03)return;
-  const p=(u:number,y:number,v:number):P=>{const q=raw(u,v);q[1]=y;return q;};
-  const beam=(a:P,b:P,r:number,k:number)=>land.tube(a,b,r,r,k,5,true);
-  const archX=.48,archZ=1.82,base=g+.12;
-  // A narrow slatted approach follows real slope. A small raised landing
-  // near the trestle ties the entrance into the rotating wheel platform.
-  const walk=(t:number,side:number):P=>{
-    const u=.48*t+.12*Math.sin(Math.PI*t),v=.375+t*2.305,edge=u+side*.57;
-    const height=Math.max(grade(u,v)+.11,grade(edge,v)+.069,
-      center+.543-t*1.03);
-    return p(edge,height,v);
-  };
-  for(let i=0;i<11;i++){
-    const t=i/11,w=(i+1)/11,A=walk(t,-1),B=walk(w,-1),C=walk(w,1),D=walk(t,1);
-    land.quad(A,B,C,D,[0xd7c1a9,0xe4c9ad,0xe1bfa3][i%3]!);
-    const bottom=(q:P):P=>[q[0],height(q[0],q[2])-.012,q[2]];
-    land.quad(A,bottom(A),bottom(B),B,0xa98c7d);
-    land.quad(C,bottom(C),bottom(D),D,0xa98c7d);
-  }
-  for(const side of [-1,1]){
-    const u=archX+side*.59,landY=grade(u,archZ);
-    beam(p(u,landY-.05,archZ),p(u,base+1.13,archZ),.056,mint);
-    land.box(...p(u,landY+.076,archZ),.172,.19,.188,ivory,a);
-    night.tube(p(u,base+.93,archZ+.060),p(u,base+1.10,archZ+.060),.026,.026,0xffd59b,4);
-  }
-  const curve=(i:number,j=0):P=>{
-    const t=i*Math.PI/12;
-    return p(archX+(.59-j)*Math.cos(t),base+1.12+(.46-j)*Math.sin(t),archZ);
-  };
-  for(let i=0;i<12;i++){
-    beam(curve(i),curve(i+1),.065,ivory);
-    beam(curve(i,.108),curve(i+1,.108),.026,pink);
-    if(i%2===1){
-      const q=curve(i),offset=(y:number):P=>p(archX+.59*Math.cos(i*Math.PI/12),q[1]+y,archZ+.066);
-      night.tube(offset(-.022),offset(.022),.030,.030,0xffd39a,5);
+/** Replace the old western mounds. The wheel samples this actual surface for
+ * each foot; all sand and pavers are part of the existing static batch. */
+export function addBayWheelTerrain(land:PaintBatch,water:PaintBatch,waterY:number){
+  const N=48,theta=(i:number)=>TAU*i/N;
+  const iris=(a:number)=>1+.185*Math.cos(a+.35)+.042*Math.sin(a*3-.1);
+  const surf=(r:number,y:number,i:number)=>slice(r,y,theta(i));
+  for(let i=0;i<N;i++){
+    const a=i,b=i+1;
+    // Small color variations read as laid limestone, not painted pie wedges.
+    for(const [j,r,v] of [[0,0,1.46],[1,1.46,2.82],[2,2.82,3.96],[3,3.96,R]] as const){
+      const shade=paint(j===3?IVORY:CREAM, .97+((Math.floor(i/3)+j*2)%5)*.014);
+      if(r===0)land.tri(P0(0,Y,0),surf(v,Y,a),surf(v,Y,b),shade);
+      else land.quad(surf(r,Y,a),surf(v,Y,a),surf(v,Y,b),surf(r,Y,b),shade);
+    }
+    const sandy=(r:number,y:number,j:number)=>surf(R+(r-R)*iris(theta(j)),y,j);
+    const a0=surf(R,Y,a),b0=surf(R,Y,b), a1=surf(R+.027,Y-.073,a),b1=surf(R+.027,Y-.073,b);
+    land.quad(a0,a1,b1,b0,IVORY,CREAM,CREAM,IVORY);
+    const a2=sandy(R+.20,Y-.127,a),b2=sandy(R+.20,Y-.127,b);
+    land.quad(a1,a2,b2,b1,CREAM);
+    const tiers=[[R+.20,Y-.127,SAND],[5.05,.094,SAND],[5.75,-.056,0xf7e4b3],[6.25,waterY-.062,WET]] as const;
+    for(let j=0;j<tiers.length-1;j++){
+      const [r,Y,U]=tiers[j]!,[d,V,D]=tiers[j+1]!;
+      land.quad(sandy(r,Y,a),sandy(d,V,a),sandy(d,V,b),sandy(r,Y,b),U,D,D,U);
+    }
+    const W=(r:number,i:number,height=0)=>sandy(r,waterY+.002+height,i);
+    water.quad(W(5.94,a),W(6.29,a),W(6.29,b),W(5.94,b),0x91e7d0,0x74d4d5,0x74d4d5,0x91e7d0);
+    water.quad(W(6.29,a),W(7.01,a),W(7.01,b),W(6.29,b),0x74d4d5,0x419ccf,0x419ccf,0x74d4d5);
+    if (i%12<9) {
+      const r=6.12+.038*Math.sin(i*.71);
+      water.quad(W(r,a,.0009),W(r+.036,a,.0009),W(r+.036,b,.0009),W(r,b,.0009),0xe4f4de);
     }
   }
-  const plaque=p(archX,base+1.53,archZ+.025);
-  land.box(...plaque,.36,.148,.078,mint,a);
-  // Two pink bench slats stand to the side of the approach.
-  const benchX=1.47,benchZ=1.30,benY=grade(benchX,benchZ);
-  if(Number.isFinite(benY)&&benY>=-.05){
-    for(const x of [benchX-.35,benchX+.35])
-      beam(p(x,grade(x,benchZ)-.04,benchZ),p(x,benY+.27,benchZ),.035,ivory);
-    for(const v of [benchZ-.07,benchZ+.07])
-      land.box(...p(benchX,benY+.28,v),.94,.061,.119,pink,a);
-    land.box(...p(benchX,benY+.54,benchZ-.105),.91,.107,.062,pink,a);
-    for(const x of [benchX-.36,benchX+.36])
-      beam(p(x,benY+.22,benchZ),p(x,benY+.57,benchZ-.12),.023,ivory);
+}
+
+/** Existing batches only, with a single shoreline gap for the yacht pier. */
+export function addBayWheelPlaza(land:PaintBatch,night:PaintBatch){
+  const pipe=(a:P,b:P,r:number,k=IVORY,n=5,top=r)=>land.tube(a,b,r,top,k,n,true);
+  const light=(p:P,r:number,k=0xffdfab)=>night.geo(new T.OctahedronGeometry(r).translate(...p),k);
+  const box=(u:number,y:number,v:number,w:number,h:number,d:number,k:number,a=0)=>land.box(...P0(u,y,v),w,h,d,k,yaw+a);
+  const n=42, a=(i:number)=>TAU*i/n;
+  const railR=4.045, hand=.455, beam=.225;
+  for(let i=2;i<=n-2;i++){
+    const t=a(i),p=slice(railR,Y,t);p[1]-=.006;
+    pipe(p,slice(railR,Y+hand+.012,t),.034,IVORY,6,.026);
+    if(i%3===2)light(slice(railR,Y+hand+.025,t),.032);
+    if(i===n-2)break;
+    for(const [h,r] of [[hand,.028],[beam,.016]] as const)
+      pipe(slice(railR,Y+h,t),slice(railR,Y+h,a(i+1)),r,WHITE,4);
+    if(i%3!==0){
+      const b=(t+a(i+1))/2,q=slice(railR,Y+hand+.011,b);
+      light(q,.022,0xffe6b9);
+    }
+  }
+  // Two low closing piers bookend the uninterrupted dock opening.
+  for(const j of [2,n-2]){
+    const t=a(j),u=railR*Math.sin(t),v=railR*Math.cos(t);
+    box(u,Y+.075,v,.19,.15,.19,CREAM);
+    box(u,Y+.46,v,.117,.069,.117,WHITE);
+  }
+
+  // Cream boarding stairs join the existing gondola loading deck at +.545.
+  // Use open riser trim and tiny pale-gold collars instead of dark stringers.
+  const stairTop=Y+.545,th=.13625,span=(1.98-.385)/4;
+  for(let i=0;i<4;i++){
+    const hi=stairTop-i*th,va=.385+i*span,vb=va+span;
+    box(0,(Y+hi)/2,(va+vb)/2,1.46,hi-Y,span,i%2?IVORY:0xfdf3e4);
+    box(0,hi-.023,vb-.002,1.52,.045,.08,WHITE);
+  }
+  for(const sign of [-1,1]){
+    const u=sign*.76,st=.47,en=2.01;
+    for(const [v,h] of [[st,stairTop],[1.25,stairTop-2*th],[en,Y]] as const){
+      pipe(P0(u,h-.008,v),P0(u,h+.37,v),.026,IVORY,6,.019);
+      pipe(P0(u,h+.31,v),P0(u,h+.356,v),.028,0xe8cca4,6,.023);
+    }
+    pipe(P0(u,stairTop+.36,st),P0(u,Y+.49,en),.028,WHITE,6);
+  }
+  const gate=BAY_WHEEL_PLAZA.archDistance,gw=.82, spring=Y+1.23;
+  const C=(i:number,v:number=gate)=>P0(gw*Math.cos(i*Math.PI/16),spring+.51*Math.sin(i*Math.PI/16),v);
+  for(const sign of [-1,1]){
+    const u=sign*gw;
+    box(u,Y+.083,gate,.232,.173,.25,IVORY);
+    pipe(P0(u,Y+.126,gate),P0(u,spring,gate),.069,WHITE,8,.06);
+    pipe(P0(u,spring-.085,gate),P0(u,spring-.031,gate),.074,0xf4dfc1,8,.067);
+  }
+  for(let i=0;i<16;i++){
+    pipe(C(i),C(i+1),.061,WHITE,6);
+    if(i%2===0)light(C(i+1,gate+.051),.038,0xffdbae);
+  }
+  for(const side of [-1,1])for(const dy of [.29,.54,.79,1.03])
+    light(P0(side*(gw-.017),Y+dy,gate+.06),.029,0xffe4b8);
+  // Delicate brass inlay on the arch, without a signboard or building roof.
+  box(0,spring+.524,gate,.149,.093,.146,0xf3debd);
+  light(P0(0,spring+.563,gate+.065),.034,0xffe8c1);
+
+  // Two cream benches with neat petal-pink cushions, both facing the sea.
+  const bench=(u:number,v:number,angle:number)=>{
+    const C=Math.cos(angle),S=Math.sin(angle);
+    const b=(x:number,y:number,z:number)=>P0(u+x*C+z*S,y,v-x*S+z*C);
+    const B=(x:number,y:number,z:number,w:number,h:number,d:number,k:number)=>
+      land.box(...b(x,y,z),w,h,d,k,yaw+angle);
+    for(const side of [-1,1]){
+      const xx=side*.45;
+      for(const zz of [-.172,.172])pipe(b(xx,Y+.006,zz),b(xx,Y+.247,zz),.042,IVORY,6,.031);
+      pipe(b(xx,Y+.22,-.17),b(xx,Y+.56,-.203),.031,IVORY,6,.025);
+      pipe(b(side*.50,Y+.27,.20),b(side*.50,Y+.357,-.19),.033,IVORY,6,.028);
+      pipe(b(side*.50,Y+.27,.20),b(side*.50,Y+.334,.20),.033,IVORY,6,.027);
+    }
+    B(0,Y+.235,0,1.16,.091,.42,WHITE);
+    B(0,Y+.295,.014,1.04,.08,.354,0xf1b8c5);
+    for(const dy of [.444,.520])B(0,Y+dy,-.201,1.07,.044,.048,IVORY);
+  };
+  bench(-2.68,1.48,-.83);bench(2.68,1.48,.83);
+  const pot=(u:number,v:number,n:number)=>{
+    const h=.307;
+    pipe(P0(u,Y+.009,v),P0(u,Y+h,v),.15,IVORY,10,.197);
+    pipe(P0(u,Y+h-.057,v),P0(u,Y+h,v),.198,WHITE,10,.209);
+    land.geo(new T.CircleGeometry(.195,10).rotateX(-Math.PI/2).translate(...P0(u,Y+h-.005,v)),0x9a866e);
+    for(let i=0;i<6;i++){
+      const a=2.39996*i+n,du=u+Math.sin(a)*(.107+.016*(i%2)),dv=v+Math.cos(a)*(.107+.024*(i%2));
+      const q=P0(du,Y+h+.137+.04*(i%3),dv),leaf=P0(du,Y+h+.055,dv);
+      land.ball(...leaf,.071,.034,.059,i%2?0x7da279:0x608d68);
+      land.ball(...q,.092,.070,.089,i%2?0xffeee8:0xf4c6d5);
+      for(let j=0;j<2;j++){
+        const p=P0(du+.046*Math.sin(a+j*2.4),q[1]+.041,dv+.043*Math.cos(a+j*2.4));
+        land.ball(...p,.053,.046,.049,i%2?0xfffbef:0xf7d7de);
+      }
+    }
+  };
+  pot(-2.57,2.35,1);pot(2.63,2.38,2);pot(-2.55,-2.1,3);
+
+  // Exactly two palms, beyond the wheel envelope and behind the seating.
+  const palm=(u:number,v:number,h:number,a:number)=>{
+    const base=(t:number):P=>P0(u+.37*Math.sin(a)*t*t,Y+h*t,v+.37*Math.cos(a)*t*t);
+    for(let i=0;i<5;i++)pipe(base(i/5),base((i+1)/5),.093-i*.009,i%2?0xb79168:0xc09d76,6,.083-i*.009);
+    // Flush sandstone tree wells surround the two trunks, not bare poles through tile.
+    const well=P0(u,Y+.017,v);
+    land.geo(new T.CylinderGeometry(.32,.345,.040,12).translate(...well),IVORY);
+    land.geo(new T.CircleGeometry(.266,12).rotateX(-Math.PI/2).translate(...P0(u,Y+.039,v)),0xdbba8f);
+    const tip=base(1);land.ball(...tip,.14,.092,.12,0x63885f);
+    for(let j=0;j<7;j++){
+      const az=a+j*2.39996,L=.83+(j%3)*.13, droop=.23+.07*(j%3);
+      const petal=(t:number,edge:number):P=>{
+        const width=Math.sin(Math.PI*t)*.138,lat=edge*width,H=Math.sin(Math.PI*t)*.34-droop*t*t;
+        return [tip[0]+Math.sin(az)*L*t+Math.cos(az)*lat,tip[1]+H-edge*edge*.05*Math.sin(Math.PI*t),tip[2]+Math.cos(az)*L*t-Math.sin(az)*lat];
+      };
+      for(let k=0;k<4;k++){
+        const a=k/4,b=(k+1)/4;
+        for(const e of [-1,1]){
+          const A=petal(a,0),B=petal(b,0),C=petal(b,e),D=petal(a,e);
+          const K=e<0?0x7eb27d:0x5a976c;
+          if(k===0){land.tri(A,B,C,K);land.tri(A,C,B,0x8cad77);}
+          else if(k===3){land.tri(A,B,D,K);land.tri(A,D,B,0x8cad77);}
+          else {land.quad(A,B,C,D,K);land.quad(A,D,C,B,0x8cad77);}
+        }
+      }
+    }
+  };
+  palm(-3.48,-.74,2.53,-.53);palm(3.48,-1.05,2.24,.65);
+
+  // Pier points toward the villa (+Z in wheel space). Its first board
+  // overlaps the plaza by a small strip and then the deck rests on pilings.
+  const planks=[0xe8c398,0xe2b58b,0xeac49e,0xdcb290,0xeac4a4];
+  const deck=Y+.013;
+  const dock=(a:number,h:number,b:number)=>P0(a,h,b);
+  const N=15, step=(DOCK_END-LAUNCH)/N;
+  for(let i=0;i<N;i++){
+    const v=LAUNCH+i*step,vv=v+step,half=i>=11?PIER_HALF+.15:PIER_HALF;
+    const h=i?deck:Y+.004;
+    land.quad(dock(-half,h,v+.006),dock(-half,deck,vv-.006),dock(half,deck,vv-.006),dock(half,h,v+.006),planks[i%5]!);
+    for(const side of [-1,1]){
+      const w=side*half,A=dock(w,h,v+.006),B=dock(w,deck,vv-.006),
+        C=dock(w,deck-.104,vv-.006),D=dock(w,h-.104,v+.006);
+      if(side<0)land.quad(A,B,C,D,0xc89775);
+      else land.quad(A,D,C,B,0xc89775);
+    }
+  }
+  const halfEnd=PIER_HALF+.15;
+  land.quad(dock(-halfEnd,deck,DOCK_END-.005),dock(halfEnd,deck,DOCK_END-.005),
+    dock(halfEnd,deck-.104,DOCK_END-.005),dock(-halfEnd,deck-.104,DOCK_END-.005),0xc89775);
+  for(const v of [4.47,5.56,6.6,7.20])for(const side of [-1,1]){
+    const half=v>=6.6?PIER_HALF+.15:PIER_HALF,u=side*(half-.071);
+    pipe(dock(u,-.376,v),dock(u,deck+.035,v),.072,0xc39573,7,.051);
+  }
+  const post=(u:number,v:number)=>{
+    pipe(dock(u,deck,v),dock(u,deck+.35,v),.042,IVORY,7,.033);
+    box(u,deck+.314,v,.118,.050,.115,WHITE);
+    light(dock(u,deck+.36,v),.047,0xffd69d);
+  };
+  post(-.55,4.67);post(.55,4.67);post(-.69,7.08);post(.69,7.08);
+  // Seaward landing clear: short mooring cleats, no fence blocking boarding.
+  for(const v of [6.51,7.03])for(const d of [-1,1]){
+    const u=d*.74;
+    pipe(dock(u,deck-.005,v),dock(u,deck+.116,v),.036,0xd3a87d,6,.031);
   }
 }
