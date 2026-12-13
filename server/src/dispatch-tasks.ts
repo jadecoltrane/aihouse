@@ -1,6 +1,6 @@
 import {defineAction,z,type Ctx} from "@hatch/space-sdk";
 import {privileged} from "@space/privileged";
-import {and,desc,eq} from "drizzle-orm";
+import {and,desc,eq,inArray} from "drizzle-orm";
 import * as schema from "./schema";
 const table=schema.dispatchTasks;
 const member=z.enum(["chii","gemini","grok","gpt-chat","gpt-astra"]);
@@ -14,7 +14,11 @@ async function read(ctx:Ctx,id:string):Promise<Task>{
  const [row]=await ctx.db<typeof schema>().select().from(table).where(eq(table.id,id)).limit(1);
  if(!row)throw Error("任务找不到了");return row;
 }
-async function list(ctx:Ctx){return ctx.db<typeof schema>().select().from(table).orderBy(desc(table.createdAt)).limit(100);}
+async function list(ctx:Ctx){
+ const db=ctx.db<typeof schema>();
+ const [live,recent]=await Promise.all([db.select().from(table).where(inArray(table.state,[...pending,...active])),db.select().from(table).orderBy(desc(table.createdAt)).limit(100)]);
+ return [...new Map([...recent,...live].map(t=>[t.id,t])).values()].sort((a,b)=>b.createdAt-a.createdAt);
+}
 async function create(ctx:Ctx,memberId:Task["memberId"],task:string){
  const now=Date.now(),row:Task={id:"T-"+crypto.randomUUID(),memberId,task,state:"queued",risk:"",brief:"",result:"",createdAt:now,updatedAt:now,revision:0};
  await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);return row;

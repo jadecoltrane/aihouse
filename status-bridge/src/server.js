@@ -15,9 +15,10 @@ import { createRoomService } from "../../server/src/room.mjs";
 import { projectBridgeCall,drainWebProjectRequests } from "./project-bridge.mjs";
 import {debateBridgeCall} from "./debate-bridge.mjs";
 import {createHostQueue} from "./host-queue.mjs";
+import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
 const room = createRoomService();
-const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let webJournalTimer;
+const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
+let webJournalTimer,dispatchTimer,dispatchWorker;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -134,6 +135,10 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   log.info(`[status-bridge] listening on http://${HOST}:${PORT} (pid ${process.pid})`);
   bridge.start();
+  if(process.env.ROOM_DISPATCH_TASKS==="1"){
+    try{dispatchWorker=createDispatchWorker({relay:createDispatchRelay(),bridge,log});void dispatchWorker.tick();dispatchTimer=setInterval(()=>void dispatchWorker.tick(),5000);dispatchTimer.unref();}
+    catch{log.warn("dispatch worker not configured");}
+  }
   if(process.env.ROOM_GITHUB_TOKEN){
     // Mechanical conditional Git polling only, never an AI wakeup or lease.
     const drain=()=>{void room.drainWebChat().catch(e=>log.warn("[room-web] request drain failed:",e.message));void drainWebProjectRequests().catch(e=>log.warn("[project-web] request drain failed:",e.message));};
@@ -143,10 +148,9 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(webJournalTimer);
-  bridge.stop();
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 2000).unref();
+  clearInterval(webJournalTimer);clearInterval(dispatchTimer);
+  const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
+  if(dispatchWorker)void dispatchWorker.stop().finally(finish);else finish();
 }
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));

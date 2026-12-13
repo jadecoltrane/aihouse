@@ -6,7 +6,7 @@ import {authenticateProjectActor} from "../../server/src/project-auth.mjs";
 const fail=(message,status)=>Object.assign(Error(message),{status});
 const kindOf=id=>/^[PS]-[0-9a-f]{12}$/.test(id??"")?"project":/^[DV]-[0-9a-f]{12}$/.test(id??"")?"debate":null;
 const privacyOf=id=>/^[SV]-/.test(id)?"private":"public";
-export function createHostQueue({project,debate,dir,env=process.env}){
+export function createHostQueue({project,debate,dispatch,dir,env=process.env}){
   if(!dir)throw Error("host queue directory required");
   let tail=Promise.resolve();
   const serialize=fn=>{const task=tail.then(fn);tail=task.catch(()=>{});return task;};
@@ -24,7 +24,9 @@ export function createHostQueue({project,debate,dir,env=process.env}){
           return rows.filter(x=>x.state==="OPEN"&&kindOf(x.id)===kind&&privacyOf(x.id)===privacy&&!claims.has(x.id+".json"))
             .map(({id,createdAt})=>({id,createdAt,kind,privacy}));
         }));
-        return {items:results.flatMap(x=>x.status==="fulfilled"?x.value:[]).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||a.id.localeCompare(b.id)),unavailable:sources.filter((_,i)=>results[i].status==="rejected")};
+        let dispatchTasks=[],dispatchUnavailable=false;
+        if(dispatch)try{dispatchTasks=(await dispatch("list")).tasks.filter(t=>["queued","web_wait","stopping"].includes(t.state));}catch{dispatchUnavailable=true;}
+        return {dispatchTasks,dispatchUnavailable,items:results.flatMap(x=>x.status==="fulfilled"?x.value:[]).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||a.id.localeCompare(b.id)),unavailable:sources.filter((_,i)=>results[i].status==="rejected")};
       }
       const id=args.id,kind=kindOf(id);
       if(!kind)throw fail("invalid queue id",400);
