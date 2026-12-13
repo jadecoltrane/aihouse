@@ -135,13 +135,17 @@ export const PHASE_LOOK: Record<
   },
   night: {
     bg: "#23304f", fogNear: 58, fogFar: 112,
-    // Keep the blue sky separate from warm champagne illumination on the house.
-    hemiSky: 0xffead6, hemiGround: 0xffead6, hemiIntensity: 0.44,
+    // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
+    // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
+    // 壁炉、灯罩、串灯等局部灯具。夜空与草地颜色（bg/雾）不动。
+    hemiSky: 0xfff8f5, hemiGround: 0xfaf8ff, hemiIntensity: 0.50,
     // 夜里月光几乎不留实影（0.30→0.05，主人 2026-12-14 定）：墙面/门廊/
     // 地板不再出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
-    sunColor: 0xffead6, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0xffead6, fillIntensity: 0.096,
+    sunColor: 0xfff6f0, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0xfaf8ff, fillIntensity: 0.096,
     glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.62,
-    interiorEmissive: 0.052, interiorLightIntensity: 3.15,
+    // 室内整体提亮约 25%（3.15→3.94、0.052→0.065）：深蓝夜色衬出
+    // 清亮通透的奶油糖果盒，不再昏暗发闷。
+    interiorEmissive: 0.065, interiorLightIntensity: 3.94,
     interiorLightRange: 4.80, interiorLightDecay: 1.55, exposure: 1.02,
   },
 };

@@ -190,7 +190,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.position.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]);
       sun.shadow.intensity = look.shadowIntensity;
       renderer.shadowMap.needsUpdate = true;
-      fill.color.setHex(phase === "night" ? 0xffead6 : 0xfff6ee);
+      fill.color.setHex(phase === "night" ? 0xfaf8ff : 0xfff6ee);
       fill.intensity = phase === "night" ? look.fillIntensity : sun.intensity * 0.60;
       setBounce(phase);
       setTerraceGlow(phase);

@@ -79,6 +79,28 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
   });
 }
 
+// 室内夜光去黄提亮（主人 2026-12-14 追加）：夜晚主光/补光改奶白中性，
+// 室内亮度 +20%~30%，暖金只留局部灯具。
+{
+  const { villaRoomLight } = await import("../client/src/house/sunlitSky.ts");
+  const night = PHASE_LOOK.night;
+  assert.equal(night.hemiSky, 0xfff8f5, "night hemi sky is milky white");
+  assert.equal(night.hemiGround, 0xfaf8ff, "night hemi ground is neutral white");
+  assert.equal(night.sunColor, 0xfff6f0, "night moonlight is milky white");
+  assert.equal(night.fillColor, 0xfaf8ff, "night fill is neutral white");
+  assert(night.interiorLightIntensity >= 3.15 * 1.2 && night.interiorLightIntensity <= 3.15 * 1.3,
+    `interior brightness +20-30%, got ${night.interiorLightIntensity}`);
+  for (let i = 0; i < 6; i++) {
+    assert.equal(villaRoomLight("night", i).color, 0xfff8f5, `room ${i} night light is milky white`);
+  }
+  const m = createMaterials(2);
+  applyPhaseToMaterials(m, "night");
+  // 暖金只留灯具：lampWarm 夜间仍是 NIGHT_SILK 暖色，纱帘/地板不再暖橘。
+  assert.equal(m.lampWarm.emissive.getHex(), 0xffdfb9, "lamp shades keep local warm silk");
+  assert.equal(m.curtainCream.emissive.getHex(), 0xfff3ea, "curtains follow milky main light");
+  assert.equal(m.floor.emissive.getHex(), 0xffe4c8, "floor no longer amber at night");
+}
+
 // 月亮抬高（主人 2026-12-14 追加）：moonV 必须在地平线之上至少 10°，
 // 否则又被屋顶挡住看不见。
 {

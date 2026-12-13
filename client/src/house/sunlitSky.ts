@@ -28,7 +28,10 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   const look = phaseLook(phase);
   const zone = ROOM_LIGHTS[index];
   if (phase === "night" || !zone) return {
-    color: phase === "night" ? NIGHT_SILK : 0xffdfb8,
+    // 夜里室内主光改清透奶白 #FFF8F5（主人 2026-12-14 定）：不再用
+    // NIGHT_SILK 暖橘铺满房间，粉白砖/壁纸/白沙发还原本来颜色；
+    // 暖金只留壁炉、灯罩、串灯等局部灯具（lampWarm 仍走 NIGHT_SILK）。
+    color: phase === "night" ? 0xfff8f5 : 0xffdfb8,
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;

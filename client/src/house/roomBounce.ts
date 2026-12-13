@@ -1,13 +1,16 @@
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
-import { NIGHT_SILK, type DayPhase } from "../houseConfig";
+import type { DayPhase } from "../houseConfig";
 
-import {roomEmission,poolVertex} from "./roomLightBudget";
+import { roomEmission, poolVertex } from "./roomLightBudget";
 
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
 // a light strip when a room opens. No new lamps, draw passes or glow sprites.
-const silk=new T.Color(NIGHT_SILK);
+// 室内洗光改清透奶白 #FFF8F5（主人 2026-12-14 定，与房间主光同色）：
+// 原 NIGHT_SILK 暖橘洗光把地板和墙面整片染黄；暖金只保留在花园洗光
+// 与门廊灯等局部（下方 garden/entry 分支各自的颜色不动）。
+const silk=new T.Color(0xfff8f5);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
@@ -65,13 +68,29 @@ const gardenWash=`
 // Reuse the wall's existing slot so the glow leaves with the portico.
 // Shade the flutes by orientation; soften the falloff from the pendant
 // onto the pediment rather than painting the whole frontage yellow.
-const entryWash=(slot:number)=>`
-  vec3 entryP=vRoomP.xyz-vec3(.55,2.56,3.55);
-  float mask=1.-smoothstep(.70,1.82,abs(entryP.x));
-  mask*=smoothstep(2.855,2.99,vRoomP.z);
-  float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.025,0.))));
-  float pool=1.-smoothstep(.18,2.32,length(entryP*vec3(.79,.70,.86)));
-  vRoomP.w=villaWallSlot==${slot}.0 ? mask*.55*(.095+(.16+.09*towardsLamp)*pool) : 0.;
+// The west kitchen side door gets the same treatment from its own wall
+// lamp (shell.ts): a tighter pool around the shade, gated to the west
+// wall's slot so the wash leaves with that wall and never reaches the
+// 2F wall or the sunroom arc beside it.
+const entryWash=(slot:number,sideSlot?:number)=>`
+  float entryGlow=0.;
+  ${slot>=0?`if(villaWallSlot==${slot}.0){
+    vec3 entryP=vRoomP.xyz-vec3(.55,2.56,3.55);
+    float mask=1.-smoothstep(.70,1.82,abs(entryP.x));
+    mask*=smoothstep(2.855,2.99,vRoomP.z);
+    float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.025,0.))));
+    float pool=1.-smoothstep(.18,2.32,length(entryP*vec3(.79,.70,.86)));
+    entryGlow=mask*.55*(.095+(.16+.09*towardsLamp)*pool);
+  }`:""}
+  ${sideSlot!==undefined?`if(villaWallSlot==${sideSlot}.0){
+    vec3 sideP=vRoomP.xyz-vec3(-3.74,2.49,-.5);
+    float mask=1.-smoothstep(.62,1.05,abs(sideP.z));
+    mask*=1.-smoothstep(2.62,2.94,vRoomP.y);
+    float towardsLamp=max(0.,dot(objectNormal,normalize(-sideP)));
+    float pool=1.-smoothstep(.15,1.70,length(sideP*vec3(.80,.75,.80)));
+    entryGlow=mask*.55*(.13+(.15+.07*towardsLamp)*pool);
+  }`:""}
+  vRoomP.w=entryGlow;
 `;
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
@@ -104,9 +123,13 @@ export function bindRoomBounce(root:T.Group){
     // the mouldings and landing lit along with the vertex-colour parts.
     const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xffebd0;
     const liftIvory=mat.emissive.getHex()===0xfff2dc || mat.emissive.getHex()===0xfff0d8;
-    const entrySlot:number|undefined=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
-      ? o.userData.wallRanges?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot : undefined;
-    const pass=entrySlot!==undefined?"entry"
+    const entryRanges=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
+      ? o.userData.wallRanges : undefined;
+    const entrySlot:number|undefined=entryRanges
+      ?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot;
+    const sideSlot:number|undefined=entryRanges
+      ?.find((r:{name:string})=>r.name==="wall_1f_w_cutdecor")?.slot;
+    const pass=entrySlot!==undefined||sideSlot!==undefined?"entry"
       :mat.name==="manor_fountain_water"?"basin"
       :paper?"paper"
       :slab?"floors"
@@ -143,9 +166,13 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const vertex=entrySlot!==undefined?entryWash(entrySlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.44;":"";
+    const vertex=entrySlot!==undefined||sideSlot!==undefined?entryWash(entrySlot??-1,sideSlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.44;":"";
     const indoor=paper||slab||roofCeiling||pass==="furniture";
-    mat.customProgramCacheKey=()=>key+"-room-bounce-v2-"+pass;
+    // The wash code differs per batch (which wall slots its ranges hold),
+    // so the slots ride in the cache key: batches with different code
+    // must never share a compiled program.
+    mat.customProgramCacheKey=()=>key+"-room-bounce-v2-"+pass
+      +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
       shader.uniforms.roomBounceGain=gain;
