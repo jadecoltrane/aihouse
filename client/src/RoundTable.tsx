@@ -2,15 +2,13 @@ import { useEffect,useState } from "react";
 import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { DebatePanel } from "./DebatePanel";
+import { ChatMessage,ChatThread,WaitLine,useReveal } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
 import type { ApiResponse } from "./api";
 
 const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["gpt-chat","GPT Chat · 日常"],["gpt-astra","GPT Astra · 攻坚"]] as const;
 const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",claude:"Claude"};
 const STATES:Record<string,string>={OPEN:"等小叽主持",OPINIONS:"收集意见",DECISION:"等你拍板",EXECUTING:"执行中",REVIEWING:"验收中",SIGN_OFF:"等你收尾",ARCHIVED:"已归档",PAUSED:"已暂停",CANCELLED:"已取消"};
-const PHASES=["提问","大家的意见","拍板","执行","验收"];
-const PHASE_BY_STATE:Record<string,number>={OPEN:0,OPINIONS:1,DECISION:2,EXECUTING:3,REVIEWING:4,SIGN_OFF:4,ARCHIVED:4};
-const phaseFor=(s:string)=>PHASE_BY_STATE[s]??0;
 const useProjects=()=>useQuery({queryKey:["roundTable"],queryFn:()=>api.listRoundTable({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:30000,gcTime:30*60000});
 type Detail=ApiResponse<typeof api,"readRoundTable">;
 function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
@@ -39,13 +37,15 @@ function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
   </form>;
 }
 function OpinionCompare({data}:{data:Detail}){
-  const {meta,opinions,blind}=data;
-  const submitted=meta.timeline.filter(e=>e.kind==="opinion_submitted"&&e.round===1).length;
-  return <div>
-    <p>意见收到了 {submitted} / {meta.participants.length} 份 · 已叫人 {meta.budget.tickets.length} / 4 次</p>
-    {blind?<p className="round-muted">第一轮大家先各自写，谁也看不到别人写的；都交齐后一起公开。</p>:<div className="round-opinions">{Object.entries(opinions).map(([id,o])=><article key={id} className="room-note"><strong>{NAMES[id]??id} · {meta.roles[id]}</strong>{([["first","第一轮"],["challenge","互相回应"]] as const).map(([key,label])=>{const v=o[key];return v&&<div key={key}><h4>{label}</h4><p><b>核心立场</b> {v.stance}</p><p><b>独有论据</b> {v.evidence}</p><p><b>最担心的风险</b> {v.risk}</p></div>;})}</article>)}</div>}
-    <details className="room-count"><summary>谁看过、能看到谁的（记录）</summary>{meta.timeline.filter(e=>e.kind==="view").map((e,i)=><p key={i}>{NAMES[e.member??""]??e.member} · {e.blind?"还没公开":"已公开"} · 能看到：{e.visible?.map(x=>NAMES[x]??x).join("、")||"谁的都看不到"}</p>)}</details>
-  </div>;
+ const {meta,opinions,blind}=data;
+ const submitted=meta.timeline.filter(e=>e.kind==="opinion_submitted"&&e.round===1);
+ const reveal=useReveal(blind);
+ return <div>
+   <p className="round-muted">收到 {submitted.length} / {meta.participants.length} 份意见</p>
+   {blind?<>{submitted.map((e,i)=><ChatMessage key={e.member??i} member={e.member??"chii"} sealed>🔒 意见已密封，等大家到齐再公开</ChatMessage>)}</>:submitted.map((e,i)=>{const id=e.member??"",o=opinions[id];return o?.first&&<ChatMessage key={id} member={id} reveal={reveal} index={i}><p><b>立场：</b>{o.first.stance}</p><p><b>论据：</b>{o.first.evidence}</p><p><b>风险：</b>{o.first.risk}</p></ChatMessage>;})}
+   {!blind&&Object.entries(opinions).map(([id,o])=>o.challenge&&<ChatMessage key={id+"-challenge"} member={id}><b>回应</b><p>{o.challenge.stance}</p><p>{o.challenge.evidence}</p><p>{o.challenge.risk}</p></ChatMessage>)}
+   <details className="room-count"><summary>谁看过、能看到谁的（记录）</summary>{meta.timeline.filter(e=>e.kind==="view").map((e,i)=><p key={i}>{NAMES[e.member??""]??e.member} · {e.blind?"还没公开":"已公开"} · 能看到：{e.visible?.map(x=>NAMES[x]??x).join("、")||"谁的都看不到"}</p>)}</details>
+ </div>;
 }
 function Decision({data,onRefresh}:{data:Detail;onRefresh:()=>Promise<unknown>}){
   const {meta}=data;
@@ -68,10 +68,7 @@ function ProjectDetail({id,onBack}:{id:string;onBack:()=>void}){
   const qc=useQueryClient();
   const detail=useQuery({queryKey:["roundProject",id],queryFn:()=>api.readRoundTable({id}),refetchInterval:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:15000,gcTime:30*60000});
   const data=detail.data;
-  const current=data?phaseFor(data.meta.state):0;
-  const [expanded,setExpanded]=useState<number[]>([]);
   const [stopError,setStopError]=useState("");
-  useEffect(()=>{setExpanded([current]);},[id,current]);
   const refresh=async()=>{await detail.refetch();await qc.invalidateQueries({queryKey:["roundTable"]});};
   async function stop(op:"pause"|"cancel"){
     if(!window.confirm(op==="pause"?"暂停该项目？":"取消该项目？"))return;
@@ -79,7 +76,12 @@ function ProjectDetail({id,onBack}:{id:string;onBack:()=>void}){
   }
   return <><button className="round-back" onClick={onBack}>‹ 返回圆桌</button>{detail.isError&&<p role="alert">暂时无法读取项目。<button onClick={()=>void refresh()}>重试</button></p>}{!data&&!detail.isError&&<SheetSkeleton/>}{data&&<>
     <h3>{data.meta.question}</h3><p className="round-muted">{id} · {data.meta.frozen_spec?"已定下来":STATES[data.meta.state]}</p>
-    {PHASES.map((label,i)=><section key={label} className="round-stage"><button aria-expanded={expanded.includes(i)} onClick={()=>setExpanded(xs=>xs.includes(i)?xs.filter(x=>x!==i):[...xs,i])}><span>{i+1}. {label}</span><span>{expanded.includes(i)?"−":"+"}</span></button>{expanded.includes(i)&&<div className="round-stage-content">{i===0?<><p>{data.meta.question}</p><p>{data.meta.type==="listen"?"先听意见":"立项执行"} · 主持：小叽</p><p>参会：{(data.meta.participants.length?data.meta.participants:data.meta.requested).map(x=>NAMES[x]??x).join("、")||"小叽按题挑人"}</p></>:i===1?<OpinionCompare data={data}/>:i===2?<Decision data={data} onRefresh={refresh}/>:<p className="round-muted">这一步还没开始。</p>}</div>}</section>)}
+    <ChatThread key={id} id={id} count={data.meta.timeline.filter(e=>e.kind==="opinion_submitted"||e.kind==="decision_ready").length}>
+      <ChatMessage member="jade">{data.meta.question}</ChatMessage>
+      <OpinionCompare data={data}/>
+      <WaitLine waiting={["OPEN","OPINIONS"].includes(data.meta.state)} since={data.meta.timeline.filter(e=>e.kind==="dispatch_authorized"||e.kind==="opinion_submitted").at(-1)?.at??data.meta.createdAt}/>
+      {(data.meta.card||data.meta.frozen_spec)&&<ChatMessage member="chii"><strong>来拍板啦</strong><Decision data={data} onRefresh={refresh}/></ChatMessage>}
+    </ChatThread>
     {!data.meta.frozen_spec&&["OPEN","OPINIONS","DECISION"].includes(data.meta.state)&&<div className="round-options"><button onClick={()=>void stop("pause")}>暂停</button><button onClick={()=>void stop("cancel")}>取消</button></div>}{stopError&&<p role="alert">{stopError}</p>}
   </>}</>;
 }
@@ -91,13 +93,13 @@ export function RoundTable({onLongRead}:{onLongRead:()=>void}){
   if(selected)return <ProjectDetail key={selected} id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
   return <div className="round-table">
     <nav className="round-options" aria-label="议事分段"><button aria-pressed={section==="projects"} onClick={()=>setSection("projects")}>大项目</button><button aria-pressed={section==="debates"} onClick={()=>setSection("debates")}>自由辩论</button></nav>
-    {section==="debates"?<DebatePanel onLongRead={onLongRead}/>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);onLongRead();}}/></>:<>
+    {section==="debates"?<DebatePanel onLongRead={onLongRead}/>:creating?<><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回圆桌</button><ProjectForm onCreated={id=>{setCreating(false);setSelected(id);}}/></>:<>
       <div className="round-heading"><div><h3>茶室圆桌</h3><p className="round-muted">各抒所见，由 Jade 拍板。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 新议题</button></div>
       {list.isError&&<p role="alert">记录暂时打不开。<button onClick={()=>void list.refetch()}>重试</button></p>}
       {list.data?.publicUnavailable&&<p className="round-muted">记录暂时打不开。</p>}
       {list.isPending&&<SheetSkeleton/>}
       {list.data?.projects.length===0&&<p className="room-empty">茶室还没有议题。</p>}
-      {list.data?.projects.map(p=><button key={p.id} className="round-project" onClick={()=>{setSelected(p.id);onLongRead();}}><span><strong>{p.question}</strong><small>{p.id} · {p.waitingForJade?"等你拍板":p.state==="DECISION"?"已定下来":STATES[p.state]}</small></span>{(p.waitingForJade||p.state==="SIGN_OFF")&&<span className="round-dot" aria-label="待拍板或收尾"/>}<span>›</span></button>)}
+      {list.data?.projects.map(p=><button key={p.id} className="round-project" onClick={()=>{setSelected(p.id);}}><span><strong>{p.question}</strong><small>{p.id} · {p.waitingForJade?"等你拍板":p.state==="DECISION"?"已定下来":STATES[p.state]}</small></span><span>›</span></button>)}
     </>}
   </div>;
 }

@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {api} from "./api";
+import {ChatMessage,ChatThread,WaitLine,useReveal} from "./VillaChat";
 import {SheetSkeleton} from "./SheetSkeleton";
 import type {ApiResponse} from "./api";
 const MEMBERS=[["chii","小叽"],["gemini","Gemini"],["grok","Grok"],["gpt-chat","GPT Chat"],["gpt-astra","GPT Astra"]] as const;
@@ -52,22 +53,29 @@ function Stances({d}:{d:Detail}){
 function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
   const q=useQuery({queryKey:["debate",id],queryFn:()=>api.readDebate({id}),refetchInterval:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:15000,gcTime:30*60000});
   const d=q.data;
+  const reveal=useReveal(d?.blind??false);
   return <><button className="round-back" onClick={onBack}>‹ 返回自由辩论</button>{q.isError&&<p role="alert">记录暂时打不开 <button onClick={()=>void q.refetch()}>重试</button></p>}{!d&&!q.isError&&<SheetSkeleton/>}{d&&<>
     <h3>{d.question}</h3><p className="round-muted">{d.id} · {label[d.state]}</p>
-    <Summary d={d}/>
     {!d.blind&&<Stances d={d}/>}
     <p className="round-muted">第 {d.round} 轮（共 {d.maxRounds} 轮）· 发言进度 {d.turns.length}/{d.maxTurns} · 已花约 {d.spent.toLocaleString()} / 共 {d.budget.toLocaleString()}</p>
     {d.active_speaker&&<p>正在发言：{names[d.active_speaker]??d.active_speaker}</p>}
     {d.redTeam&&<p>Grok 临时加入，专门唱反调{d.redGuestReplaces?"，顶替 "+(names[d.redGuestReplaces]??d.redGuestReplaces)+" 第二轮的发言":""}</p>}
     {d.blind&&<p>第一轮：大家先各自写，写完再一起公开，现在还看不到彼此写了什么。</p>}
     {d.focus.length>0&&<p>正在争的点：{d.focus.join("；")}</p>}
-    <div className="round-opinions">{d.turns.map(t=><details className="room-note" key={t.id}><summary><strong>第 {t.round} 轮 · {names[t.member]??t.member}</strong> · {t.tldr??(t.status==="TIMEOUT"?"超时没交上，跳过了":"已发言")}</summary>{t.body&&<p className="debate-body">{t.body}</p>}{t.weight===.5&&<small>和上一轮说的差不多，分量减轻了</small>}{t.truncated&&<small>太长了，已截短</small>}{t.challenge&&<small>点名回应：{names[t.challenge]??t.challenge}</small>}</details>)}</div>
+    <ChatThread key={id} id={id} count={d.turns.length+(d.summary?1:0)}>
+      <ChatMessage member="jade">{d.question}</ChatMessage>
+      {d.turns.map((t,i)=><ChatMessage key={t.id} member={t.member} sealed={d.blind&&t.status!=="TIMEOUT"} index={i} reveal={reveal&&t.round===1}>
+        {t.status==="TIMEOUT"?<span>这轮没赶上，先让下一位说。</span>:d.blind?<span>🔒 发言已密封，等第一轮结束</span>:<><small>第 {t.round} 轮</small>{t.tldr&&<strong className="villa-chat-tldr">{t.tldr}</strong>}{t.body&&<p className="debate-body">{t.body}</p>}{t.challenge&&<small>回应：{names[t.challenge]??t.challenge}</small>}{t.weight===.5&&<small>和上一轮说的差不多</small>}{t.truncated&&<small>太长了，已截短</small>}</>}
+      </ChatMessage>)}
+      <WaitLine waiting={d.state!=="DONE"} since={d.createdAt}/>
+      {d.summary&&<ChatMessage member="chii"><Summary d={d}/></ChatMessage>}
+    </ChatThread>
   </>}</>;
 }
-export function DebatePanel({onLongRead}:{onLongRead:()=>void}){
+export function DebatePanel(_props:{onLongRead:()=>void}){
   const qc=useQueryClient(),[selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false);
   const list=useQuery({queryKey,queryFn:()=>api.listDebates({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:30000,gcTime:30*60000});
   if(selected)return <DebateDetail id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
-  if(creating)return <><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回</button><Form onCreated={id=>{setCreating(false);setSelected(id);onLongRead();void qc.invalidateQueries({queryKey});}}/></>;
-  return <><div className="round-heading"><div><h3>自由辩论</h3><p className="round-muted">第一轮各自写，之后轮流发言。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 发起辩论</button></div>{list.isError&&<p role="alert">记录暂时打不开 <button onClick={()=>void list.refetch()}>重试</button></p>}{list.data?.publicUnavailable&&<p className="round-muted">辩论记录暂时打不开。</p>}{list.isPending&&<SheetSkeleton/>}{list.data?.debates.length===0&&<p className="room-empty">茶室还没有辩论。</p>}{list.data?.debates.map(d=><button className="round-project" key={d.id} onClick={()=>{setSelected(d.id);onLongRead();}}><span><strong>{d.question}</strong><small>{label[d.state]}</small></span><span>›</span></button>)}</>;
+  if(creating)return <><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回</button><Form onCreated={id=>{setCreating(false);setSelected(id);void qc.invalidateQueries({queryKey});}}/></>;
+  return <><div className="round-heading"><div><h3>自由辩论</h3><p className="round-muted">第一轮各自写，之后轮流发言。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 发起辩论</button></div>{list.isError&&<p role="alert">记录暂时打不开 <button onClick={()=>void list.refetch()}>重试</button></p>}{list.data?.publicUnavailable&&<p className="round-muted">辩论记录暂时打不开。</p>}{list.isPending&&<SheetSkeleton/>}{list.data?.debates.length===0&&<p className="room-empty">茶室还没有辩论。</p>}{list.data?.debates.map(d=><button className="round-project" key={d.id} onClick={()=>{setSelected(d.id);}}><span><strong>{d.question}</strong><small>{label[d.state]}</small></span><span>›</span></button>)}</>;
 }

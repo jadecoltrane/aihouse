@@ -19,8 +19,8 @@ test("floor double tap same floor, nearby and within time window",()=>{
  d(null,100,10,1050);assert.equal(d("f2",100,10,1100),false);
 });
 test("sheet snaps and dismisses with one gesture policy",()=>{
- assert.equal(defaultSheetHeight("dispatch"),40);assert.equal(defaultSheetHeight("journal"),65);assert.equal(defaultSheetHeight("projects"),65);
- assert.equal(dragSheet(40,-70),65);assert.equal(dragSheet(65,-70),88);assert.equal(dragSheet(88,-70),88);assert.equal(dragSheet(88,70),null);assert.equal(dragSheet(65,20),65);
+ assert.equal(defaultSheetHeight("dispatch"),45);assert.equal(defaultSheetHeight("journal"),65);assert.equal(defaultSheetHeight("projects"),45);
+ assert.equal(dragSheet(45,-70),88);assert.equal(dragSheet(65,-70),88);assert.equal(dragSheet(88,-70),88);assert.equal(dragSheet(88,70),null);assert.equal(dragSheet(65,20),65);
 });
 test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
  let d="auto";for(const expected of ["day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}

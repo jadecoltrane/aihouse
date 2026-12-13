@@ -13,7 +13,7 @@ export function VillaSheet({title,height,onHeight,onClose,children}:{title:strin
           onPointerDown={e=>{if(!e.isPrimary)return;drag.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
           onPointerUp={e=>{const d=drag.current;drag.current=null;if(d?.id!==e.pointerId)return;const dy=e.clientY-d.y;if(Math.abs(dy)<9)onClose();else resize(dy);}}
           onPointerCancel={()=>{drag.current=null;}} onClick={e=>{if(e.detail===0)onClose();}}><span/></button>
-        <div className="villa-sheet-heading"><h2>{title}</h2><button type="button" className="villa-sheet-size" aria-label={height===88?"缩小抽屉":"展开抽屉"} onClick={()=>onHeight(height===88?65:height===40?65:88)}>{height===88?"⌄":"⌃"}</button></div>
+        <div className="villa-sheet-heading"><h2>{title}</h2><button type="button" className="villa-sheet-size" aria-label={height===88?"缩小抽屉":"展开抽屉"} onClick={()=>onHeight(height===88?45:88)}>{height===88?"⌄":"⌃"}</button></div>
       </div>
       <div ref={content} className="villa-sheet-content" onTouchStart={e=>{const t=e.touches[0];touch.current=e.touches.length===1&&t&&(content.current?.scrollTop??0)<=0?{x:t.clientX,y:t.clientY}:null;}} onTouchMove={e=>{if(e.touches.length!==1)touch.current=null;}} onTouchEnd={e=>{const a=touch.current;touch.current=null;const t=e.changedTouches[0];if(a&&t&&Math.abs(t.clientX-a.x)<40&&t.clientY-a.y>72&&(content.current?.scrollTop??0)<=0)onClose();}} onTouchCancel={()=>{touch.current=null;}}>
         {children}

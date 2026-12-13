@@ -1,14 +1,14 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
 export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "restore";
 export type SheetKind = "dispatch" | "journal" | "projects" | "detail";
-export type SheetHeight = 40 | 65 | 88;
+export type SheetHeight = 45 | 65 | 88;
 export const TAP_SLOP = 9;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
-export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="dispatch"?40:65; }
+export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="dispatch"||kind==="projects"?45:65; }
 export function dragSheet(height: SheetHeight, delta: number): SheetHeight | null {
   if(delta>64)return null;
-  if(delta< -48)return height===40?65:88;
+  if(delta< -48)return 88;
   return height;
 }
 type Sample = {id:number;x:number;y:number;time:number};
