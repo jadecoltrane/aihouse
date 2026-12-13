@@ -2,7 +2,8 @@ import { addEntryPortico } from "./entryPortico";
 import { addEntryLights } from "./entryLights";
 import { roofLace } from "./roofLace";
 import { addSunroomFrame } from "./sunroomFrame";
-import { dressEast, teaRoseTrellis } from "./eastElevation";
+import { facadePanel } from "./facadePanel";
+import { dressEast } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
 import { cornerPilaster, westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
@@ -799,7 +800,10 @@ export function buildShell(m: Materials): GroupMap {
     ewWall(g, 3.6, -5.075, -2.975, H, m.wall, winHolesEW("teaE", f1), m.wallInner, -1);
     // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.675，朝东），不加真实点光源，关投影
     dressLantern(decor, m, 3.675, rel(2.7, f1), -4.0, "e");
-    teaRoseTrellis(decor,m);
+    const panel=facadePanel(m,1.22,1.81);
+    panel.rotation.y=Math.PI/2;
+    panel.position.set(3.675,.265,-4);
+    decor.add(panel);
     // 茶室改造第 5 步：玻璃顶正中垂挂暖黄微缩吊灯（x=1.8，z=-4.025），傍晚开灯时整间茶室像发光的水晶盒；
     // 改法一：改挂到新单坡粉瓦顶下，位置不变；随一楼家具显隐，细金杆顶嵌进瓦顶底面，灯罩用 lampWarm（傍晚自发光）
     {

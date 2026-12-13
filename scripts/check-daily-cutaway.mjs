@@ -17,7 +17,7 @@ for(const mobile of [true,false]){
     v.advanceView(performance.now()+500);v.group.updateMatrixWorld(true);
     assert.equal(side.visible,closed);
     // Actual batched draw ranges, including the mobile wall and furnishing indices.
-    assert.equal(ray(4.15,1.46,-4,-1,0,0,.74),closed,"rose trellis wall");
+    assert.equal(ray(4.15,1.46,-4,-1,0,0,.74),closed,"tea room arch wall");
     assert.equal(ray(3.26,1.4,-4,0,-1,0,.55),closed,"tea chest");
     assert.equal(ray(-2.17,1.5,-2.5,0,-1,0,.75),closed,"kitchen run");
     assert.equal(ray(-.63,4,-2.61,0,-1,0,.68),closed,"studio window chest");

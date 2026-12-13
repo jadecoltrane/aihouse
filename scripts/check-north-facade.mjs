@@ -39,7 +39,7 @@ for(const w of rear){
   assert(ray(w.center,w.sillY+w.height+.09).some(t=>t.object.material===m.wall),w.id+" intact header");
 }
 const n2=shell.wall_2f_n.getObjectByName("north_detail_n2");
-assert(n2.children.some(o=>o.position.x===.356&&o.position.z===-.089),"rose trellis remains");
+assert(n2.getObjectByName("manor_blind_arch"),"arched moulding on the pier");
 const lamps=n2.children.filter(o=>o.material===m.lampWarm);
 assert.equal(lamps.length,2);
 assert(!lamps.some(o=>o.isLight));
@@ -57,4 +57,4 @@ for (const x of [1.56,2.04]){
   const hits=new T.Raycaster(new T.Vector3(x,1.63,-5.8),new T.Vector3(0,0,1),0,.8).intersectObject(door,true);
   assert(hits.some(t=>t.object.material===m.glass)&&hits.every(t=>t.object.material!==m.wall),"garden door stays clear");
 }
-console.log("Rear facade: four open arches, intact piers and headers, two lantern pairs and rose trellis, garden door clear.");
+console.log("Rear facade: four open arches, intact piers and headers, two lantern pairs and arched moulding, garden door clear.");

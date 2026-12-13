@@ -80,6 +80,7 @@ export function dayPhaseFor(date: Date): DayPhase {
 }
 
 /** 各时段的光照氛围：背景、环境光/主光强度与颜色、室内暖色展示灯强度（不投阴影）。 */
+export const NIGHT_SILK = 0xffdfb9;
 export const PHASE_LOOK: Record<
   DayPhase,
   {
@@ -91,6 +92,7 @@ export const PHASE_LOOK: Record<
     hemiIntensity: number;
     sunColor: number;
     sunIntensity: number;
+    shadowIntensity: number;
     fillColor: number;
     fillIntensity: number;
     glassEmissive: number;
@@ -106,7 +108,7 @@ export const PHASE_LOOK: Record<
   day: {
     bg: "#e2f0fa", fogNear: 44, fogFar: 84,
     hemiSky: 0xfff9ef, hemiGround: 0xffebd6, hemiIntensity: 1.57,
-    sunColor: 0xffefda, sunIntensity: 1.97, fillColor: 0xffe9d7, fillIntensity: 0.52,
+    sunColor: 0xffefda, sunIntensity: 1.97, shadowIntensity: .55, fillColor: 0xffe9d7, fillIntensity: 0.52,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
     interiorEmissive: 0.012, interiorLightIntensity: 0.27,
     interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.045,
@@ -116,7 +118,7 @@ export const PHASE_LOOK: Record<
     // here used to turn the sea into a white sheet under a purple sky.
     bg: "#ae7b86", fogNear: 52, fogFar: 91,
     hemiSky: 0xffe6d3, hemiGround: 0xf2cead, hemiIntensity: 1.14,
-    sunColor: 0xffd2b0, sunIntensity: 1.27, fillColor: 0xffe1cd, fillIntensity: 0.39,
+    sunColor: 0xffd2b0, sunIntensity: 1.27, shadowIntensity: .48, fillColor: 0xffe1cd, fillIntensity: 0.39,
     glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
     interiorEmissive: 0.075, interiorLightIntensity: 1.28,
     interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.06,
@@ -125,11 +127,11 @@ export const PHASE_LOOK: Record<
     bg: "#344262", fogNear: 42, fogFar: 88,
     // Keep the unlit garden and facade clearly moonlit. The existing warm
     // room pools, not exposure, carry the interior.
-    hemiSky: 0x6b82b8, hemiGround: 0x596c96, hemiIntensity: 0.408,
-    sunColor: 0x8fa8e0, sunIntensity: 0.39, fillColor: 0x7794c7, fillIntensity: 0.16,
-    glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
-    interiorEmissive: 0.035, interiorLightIntensity: 6.0,
-    interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.23,
+    hemiSky: 0xaab9df, hemiGround: 0xa89ab9, hemiIntensity: .72,
+    sunColor: 0x8fa8e0, sunIntensity: .32, shadowIntensity: .32, fillColor: 0xbabfde, fillIntensity: .23,
+    glassEmissive: 0.018, lampEmissive: 1.08, glowOpacity: 0.30,
+    interiorEmissive: 0.035, interiorLightIntensity: 3.35,
+    interiorLightRange: 2.97, interiorLightDecay: 1.65, exposure: 1.18,
   },
 };
 

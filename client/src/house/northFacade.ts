@@ -1,3 +1,4 @@
+import {facadePanel} from "./facadePanel";
 import * as T from "three";
 import {box, dressWindow, type Materials} from "./materials";
 import {WINDOWS} from "./villaConfig";
@@ -117,33 +118,16 @@ export function dressNorthWindows(
     }
   }
   if(wall==="n2"){
-    // Wall pier between the studio and bedroom. Keep the lattice off the
-    // pitched roof, with the climbing roses sweeping up only one edge.
-    for(const x of [.356,.671,.986,1.301])block(x,1.435,.089,.028,1.629,.03);
-    for(let k=0;k<6;k++)block(.828, .705+k*.292,.115,1.069,.025,.023);
+    const panel=facadePanel(m,.94,1.58);
+    panel.position.set(.828,.63,-.075);
+    panel.rotation.y=Math.PI;
+    relief.add(panel);
     // Champagne wall lanterns use the existing phase-controlled lamp shade.
     for(const x of [-3.31,1.479]){
       block(x,1.36,.112,.065,.235,.075,m.brassMatte);
       block(x,1.36,.187,.109,.173,.108,m.lampWarm);
       block(x,1.467,.187,.143,.043,.142,m.brassMatte);
       block(x,1.255,.187,.138,.037,.137,m.brassMatte);
-    }
-    let prevX=.468, prevY=.716;
-    for(let i=1;i<=8;i++){
-      const x=.468+i*.102,y=.716+.367*Math.sin(i*.43)+i*.048;
-      ribbon(m.leaf,prevX,prevY,x,y,.155,.023);
-      sprig(x,y,.161,.113);
-      if(i%2===0)bloom(x-.018,y+.044,.174,.077,i+1);
-      prevX=x;prevY=y;
-    }
-    for(let i=0;i<15;i++){
-      const t=i/14, x=.422+.783*t*t*t+.067*Math.sin(13*t), y=.642+1.447*Math.sin(t*1.78);
-      if(i){
-        const a=(i-1)/14;
-        ribbon(m.leaf,.422+.783*a*a*a+.067*Math.sin(13*a),.642+1.447*Math.sin(a*1.78),x,y,.14,.029);
-      }
-      sprig(x,y,.149,.13);
-      if(i%4!==1)bloom(x+.062*Math.cos(i*2.6),y+.03,.167,.076+.018*Math.cos(i),i);
     }
   }
   for(const [mat,vertices] of faces){

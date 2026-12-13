@@ -9,9 +9,8 @@ assert(day.sunIntensity>day.hemiIntensity && day.fillIntensity<day.hemiIntensity
 assert(day.interiorLightIntensity<.3 && dusk.interiorLightRange<3.5);
 assert(day.exposure<=1.06 && dusk.exposure<=1.08);
 assert(day.fogNear>=42 && dusk.fogNear>=37 && day.fogFar>day.fogNear);
-assert.equal(night.fogNear,26);
-assert.equal(night.fogFar,67);
-assert.equal(night.interiorLightIntensity,6);
+assert(night.fogNear>=40 && night.fogFar>night.fogNear);
+assert(night.interiorLightIntensity>dusk.interiorLightIntensity && night.interiorLightIntensity<4);
 assert(night.exposure<=1.20);
 applyPhaseToMaterials(mats,"day");
 assert(mats.wall.emissiveIntensity<.02 && mats.floor.emissiveIntensity===0);

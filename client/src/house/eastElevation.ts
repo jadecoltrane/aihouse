@@ -97,24 +97,3 @@ export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
   }
   a.finish();
 }
-
-export function teaRoseTrellis(parent:T.Group,m:Materials){
-  const g=new T.Group();g.name="east_tea_rose_trellis";g.position.set(3.675,0,-4);parent.add(g);
-  const a=relief(g,m);
-  for(const z of [-.44,-.22,0,.22,.44])g.add(box(.036,1.72,.029,m.fence,.018,1.08,z,false));
-  for(let j=0;j<8;j++)g.add(box(.025,.026,.975,m.windowTrim,.0485,.296+j*.225,0,false));
-  for(const side of [-1,1]){
-    let last=side*.361,base=.273;
-    for(let i=0;i<13;i++){
-      const u=side*(.332+.077*Math.sin(i*1.15+side)+Math.min(0,8-i)*.070),h=.332+i*.121;
-      a.quad(m.leaf,[.062,base,last-.015],[.062,h,u-.015],[.062,h,u+.015],[.062,base,last+.015]);
-      for(const s of [-1,1])a.leaf(.065,h,u,.068+.069*Math.cos(i*.7+s),(.09+.06*Math.cos(i*1.5))*s,s===side?m.leaf:m.mintLeaf);
-      if((i+side)%3!==0)a.rose(.095,h+.032,u+.04*Math.cos(i),.074+.024*Math.cos(i*1.6),i%4===0?m.shutterPink:m.awningPink,i+side);
-      last=u;base=h;
-    }
-  }
-  // A tapered brass cap above the existing warm diffuser, no second light.
-  const cap=new T.Mesh(new T.ConeGeometry(.117,.093,8,1,true),m.gold);
-  cap.scale.x=.63;cap.position.set(.075,2.4115,0);g.add(cap);
-  a.finish();
-}

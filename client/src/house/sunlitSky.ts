@@ -1,12 +1,12 @@
 import * as T from "three";
-import { PHASE_LOOK, type DayPhase } from "../houseConfig";
+import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 const CLEAR_DAY: typeof PHASE_LOOK.day = {
   ...PHASE_LOOK.day,
   bg: "#b4ddf4", fogNear: 72, fogFar: 100,
-  hemiSky: 0xf4faff, hemiGround: 0xfff2da, hemiIntensity: 1.34,
-  sunColor: 0xfff6e7, sunIntensity: 2.01,
-  fillColor: 0xfff9ed, fillIntensity: .44,
+  hemiSky: 0xf4faff, hemiGround: 0xfff4e8, hemiIntensity: 1.78,
+  sunColor: 0xfff6e7, sunIntensity: 1.47,
+  fillColor: 0xfff9ed, fillIntensity: .54,
   interiorLightIntensity: .23, exposure: 1.025,
 };
 
@@ -14,8 +14,7 @@ export function phaseLook(phase: DayPhase) {
   return phase === "day" ? CLEAR_DAY : PHASE_LOOK[phase];
 }
 
-// Existing ceiling points only: tighter amber pools keep faces and props
-// readable in the cutaways without raising exposure or lighting the façade.
+// Keep the individual daylight and dusk accents. At night all six rooms share one diffuser.
 const ROOM_LIGHTS = [
   [0xffe0ae, 2.32, .90], // kitchen
   [0xffdaaa, 2.66, 1.04], // front salon / dining
@@ -28,18 +27,11 @@ const ROOM_LIGHTS = [
 export function villaRoomLight(phase: DayPhase, index: number) {
   const look = phaseLook(phase);
   const zone = ROOM_LIGHTS[index];
-  if (!zone) return {
-    color: phase === "night" ? 0xffd28e : 0xffdfb8,
+  if (phase === "night" || !zone) return {
+    color: phase === "night" ? NIGHT_SILK : 0xffdfb8,
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;
-  if (phase === "night") {
-    // Broaden the existing pools, retaining less than the previous 6-cd cap.
-    const ground=index<2;
-    const honey=[0xffcd83,0xffd597,0xffd18a,0xffd79b,0xffd18c,0xffcd85] as const;
-    return {color:honey[index]!,intensity:ground ? 5.65 : 5.09 * weight,
-      range:ground ? 2.74 : radius+.20,decay:ground ? 1.55 : 1.73};
-  }
   return {
     color,
     intensity: (phase === "day" ? .38 : 1.57) * weight,

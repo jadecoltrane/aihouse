@@ -2,7 +2,7 @@ import { studioCasement } from "./westStudio";
 import { markBreathingCurtain } from "./indoorLife";
 import * as THREE from "three";
 import { VILLA_COLORS } from "./villaConfig";
-import type { DayPhase } from "../houseConfig";
+import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 export type Phase = DayPhase;
 
@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfffcf8, roof:0xea7ea8, tile:0xffb6cc, shade:0x72bf54, lawn:0x8bd75d } as const;
+const SUNNY = { wall:0xfffcf8, shade:0x72bf54, lawn:0x8bd75d } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -50,18 +50,18 @@ const ROOF_TILE_ROWS = 6; // even repeat: stagger phase stays continuous at wrap
 const ROOF_TILE_U_PERIOD = ROOF_TILE_COLS * 0.30;
 const ROOF_TILE_V_PERIOD = ROOF_TILE_ROWS * 0.24;
 
-function roofTexture(sunlitLook = false) {
+function roofTexture() {
   return canvasTexture(256, (g, s) => {
-    g.fillStyle = hex(sunlitLook ? SUNNY.roof : VILLA_COLORS.tileRoof);
+    g.fillStyle = hex(VILLA_COLORS.tileRoof);
     g.fillRect(0, 0, s, s);
     const rows = ROOF_TILE_ROWS, rh = s / rows, cw = s / ROOF_TILE_COLS;
     for (let r = 0; r < rows; r++) {
       const y = r * rh, off = r % 2 ? cw / 2 : 0;
       for (let i = -1; i < 5; i++) {
         const cx = i * cw + off + cw / 2;
-        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.07)" : "rgba(106,50,61,0.10)";
+        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.07)" : "rgba(202,22,105,0.08)";
         g.beginPath(); g.arc(cx, y, cw / 2, 0, Math.PI); g.fill();
-        g.strokeStyle = hex(sunlitLook ? SUNNY.tile : VILLA_COLORS.tileRoofLight);
+        g.strokeStyle = hex(VILLA_COLORS.tileRoofLight);
         g.lineWidth = 1.7;
         g.beginPath(); g.arc(cx, y, cw / 2 - 1, 0, Math.PI); g.stroke();
       }
@@ -288,7 +288,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
   const haloTex = haloTexture();
   const wallInnerTex = wallpaperTexture();
   wallInnerTex.name="villa_indoor_wallpaper";
-  const textures = [wallTexture(2,2,sunlitLook), roofTexture(sunlitLook), floorTexture(), terraceTile, haloTex, wallInnerTex];
+  const textures = [wallTexture(2,2,sunlitLook), roofTexture(), floorTexture(), terraceTile, haloTex, wallInnerTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -427,10 +427,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.elevatorTrim.emissive.setHex(0xfff0d8);
   m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.025 : 0.025;
   m.entryStrip.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? .21 : .56;
-  m.lampWarm.emissive.setHex(0xffc062);
-  m.lampWarm.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.65 : 1.45;
+  m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
+  m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
-  m.lampElevatorCrown.emissive.setHex(0xffb45e);
+  m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.45 : 0.7;
 }
 

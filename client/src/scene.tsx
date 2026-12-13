@@ -212,6 +212,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       hemi.intensity = look.hemiIntensity;
       sun.color.set(look.sunColor);
       sun.intensity = look.sunIntensity;
+      sun.shadow.intensity = look.shadowIntensity;
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
       setBounce(phase);

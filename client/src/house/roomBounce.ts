@@ -1,19 +1,20 @@
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
-import type { DayPhase } from "../houseConfig";
+import { NIGHT_SILK, type DayPhase } from "../houseConfig";
 
 import {roomEmission,poolVertex} from "./roomLightBudget";
 
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
 // a light strip when a room opens. No new lamps, draw passes or glow sprites.
+const silk=new T.Color(NIGHT_SILK);
 const wallWash=`
   float wallTop = vRoomP.y < 2.96 ? 2.87 : 5.42;
   if (vRoomP.y > 5.54 && vRoomP.x > 0.075)
     wallTop = 7.84 - abs(vRoomP.x-1.875);
   float gap = abs(wallTop-vRoomP.y);
   float cove = 1.0-smoothstep(0.0, .64, gap);
-  float spill = .355 + .125*cove*cove;
+  float spill = .43 + .08*cove*cove;
 `;
 // Two very broad pools tucked under the ground-floor pendants. dot products
 // keep the falloff cheap, even on large floor triangles. Omit the projecting
@@ -23,11 +24,11 @@ const floorWash=`
   vec2 salonDelta = vRoomP.xz - vec2(2.85,-1.02);
   float dining = max(0.,1.-.29*dot(diningDelta,diningDelta));
   float salon = max(0.,1.-.28*dot(salonDelta,salonDelta));
-  float pool = vRoomP.y<.6 ? .21*dining*dining+.20*salon*salon : 0.;
+  float pool = vRoomP.y<.6 ? .09*dining*dining+.09*salon*salon : 0.;
   vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
   float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
-  float base = vRoomP.y<.6 ? .48 : .56;
-  float spill = vRoomP.w > .8 ? base + pool + .16*landing*landing : .105;
+  float base = .49;
+  float spill = vRoomP.w > .8 ? base + pool + .08*landing*landing : .31;
 `;
 // Only upward-facing furnishings take the full downwash. The side falloff
 // keeps the legs and undersides readable without flattening their forms.
@@ -35,11 +36,7 @@ const fabricWash=`
   float upward=max(0.,vRoomP.w);
   float indoor=1.-step(2.825,vRoomP.z);
   if(vRoomP.y>=3. && vRoomP.x < -1.2 && vRoomP.z>.4) indoor=0.;
-  vec2 d=vRoomP.xz-vec2(2.83,-1.10);
-  float lounge=max(0.,1.-.21*dot(d,d));
-  float kitchen=smoothstep(1.1,2.3,-vRoomP.z)*(1.-smoothstep(-.7,-.45,vRoomP.x));
-  float ground=vRoomP.y<2.9 ? .16*lounge+.16*kitchen : 0.;
-  vRoomP.w=indoor*(.36+.18*upward+ground*(.50+.50*upward));
+  vRoomP.w=indoor*(.42+.095*upward);
 `;
 // Light the four existing vertical shaft posts as diffusers. The opaque
 // corner rails follow their storey; glass, openings and moving parts stay clear.
@@ -47,7 +44,7 @@ const el=LAYOUT.elevator;
 const shaftWash=`
   vec2 corner=min(abs(vRoomP.xz-vec2(${el.x0},${el.z0})),abs(vRoomP.xz-vec2(${el.x1},${el.z1})));
   float strip=1.-smoothstep(.021,.024,length(corner));
-  vRoomP.w=.265+.98*strip;
+  vRoomP.w=.34+.44*strip;
 `;
 // Vertex falloff only on the conservatory arc, pergola and front steps.
 // Do not lift the entire garden, sea or sky with a global exposure change.
@@ -140,7 +137,7 @@ export function bindRoomBounce(root:T.Group){
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             outgoingLight += roomBounceGain * spill * diffuseColor.rgb * ${pass==="entry"
               ? "vec3(1.,.604,.195)" // #ffcc7a in linear colour space
-              : pass==="garden" ? "vec3(1.,.76,.54)" : "vec3(1.,.693,.40)"};`}
+              : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
       if(indoor){
         Object.assign(shader.uniforms,emission.uniforms);

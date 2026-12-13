@@ -8,9 +8,9 @@ for(const tint of [night.hemiSky,night.hemiGround,night.fillColor]){
   const [r,g,b]=channels(tint);
   assert(b>r&&b>g,"the secondary light lifts shadows in lavender blue, not amber or white");
 }
-assert(night.hemiIntensity>.40&&night.hemiIntensity<.60);
-assert(night.fillIntensity>.12&&night.fillIntensity<.20);
-assert(night.hemiIntensity<dusk.hemiIntensity*.50&&night.hemiIntensity<day.hemiIntensity*.37);
+assert(night.hemiIntensity>.65&&night.hemiIntensity<.78);
+assert(night.fillIntensity>.20&&night.fillIntensity<.27);
+assert(night.hemiIntensity<dusk.hemiIntensity*.68&&night.hemiIntensity<day.hemiIntensity*.45);
 assert.equal(night.exposure,1.18,"raising ambient light must not brighten the emissive bulbs or sky via exposure");
 assert.equal(PHASE_LOOK.dusk.exposure,1.06);
 assert.equal(day.exposure,1.025);

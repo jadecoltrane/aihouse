@@ -13,10 +13,14 @@ for (const phase of ["day","dusk","night"]) {
   assert.equal(before.range,PHASE_LOOK[phase].interiorLightRange);
   const lights=Array.from({length:6},(_,i)=>villaRoomLight(phase,i));
   assert(lights.every(l=>l.range<3));
-  assert(new Set(lights.map(l=>l.color)).size===6);
-  if(phase==="night") assert(lights.every(l=>l.intensity<before.intensity));
+  if(phase==="night") {
+    for(const light of lights)assert.deepEqual(light,before);
+  } else assert.equal(new Set(lights.map(l=>l.color)).size,6);
 }
+// Limit the direct-light loss on a surface facing the sun, even in full shadow.
+const loss=day.shadowIntensity*day.sunIntensity/(day.sunIntensity+day.hemiIntensity);
+assert(loss>.15&&loss<.28);
 const old=createMaterials(4), bright=createMaterials(4,true);
 assert.notEqual(old.lawn.color.getHex(),bright.lawn.color.getHex());
 assert.equal(old.textures.length,bright.textures.length);
-console.log("Clear daylight palette: calmer localized lights and unchanged global dusk/night exposure.");
+console.log("Clear daylight palette: soft daytime shadows and matching night diffusers.");

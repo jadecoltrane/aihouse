@@ -37,7 +37,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
     wall_1f_tea_nw: "hide",
-    wall_1f_tea: "hide", // 东侧花架墙会挡住从东北看进来的视线
+    wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
     part_1f_int: "cut40",
     wall_2f_n: "cut35",

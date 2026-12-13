@@ -26,7 +26,7 @@ for(const w of targets){
   assert(casts(0,.23).includes(m.windowTrim),"central French bar");
   assert(casts(.10,w.height-.10).includes(m.glass),"raised crown glazed");
 }
-const trellis=shell.wall_1f_tea.getObjectByName("east_tea_rose_trellis");
-const b=new T.Box3().setFromObject(trellis,true);
-assert(trellis.parent.userData.hideWhenCut && b.min.x>=3.674 && b.max.x<3.89 && b.min.z>-5.075 && b.max.z<-2.975);
-console.log("Four east openings: glass, matching arches without shutters; tea trellis on solid wall.");
+const panel=shell.wall_1f_tea.getObjectByName("manor_blind_arch");
+const b=new T.Box3().setFromObject(panel,true);
+assert(panel.parent.userData.hideWhenCut && b.min.x>=3.674 && b.max.x<3.89 && b.min.z>-5.075 && b.max.z<-2.975);
+console.log("Four east openings: glass, matching arches without shutters; tea panel on solid wall.");
