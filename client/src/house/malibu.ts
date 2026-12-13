@@ -1,4 +1,5 @@
 import {createBayWheel} from "./bayWheel";
+import {addBayWheelPlaza} from "./bayWheelPlaza";
 import {addBayHamlets} from "./bayHamlets";
 import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
@@ -18,7 +19,6 @@ import { addFarShoreLights, installFarLightsFog, installRidgeHaze, MALIBU_FAR_LI
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
-import { addMalibuFlankHomes } from "./malibuSceneryFlankHomes";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -438,6 +438,7 @@ export function buildMalibuNeighborhood():T.Group {
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
   addBayHamlets(earth,night,ridgeHeight);
+  addBayWheelPlaza(earth,night,ridgeHeight);
   addShoreLightReflections(night,malibuShore,waterY,
     MALIBU_FAR_LIGHTS.filter(([x,z])=>(z<-10 || x>0)&&ridgeHeight(x,z)>=-.025));
   const lightsEnd=night.p.length;
@@ -448,7 +449,6 @@ export function buildMalibuNeighborhood():T.Group {
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
   addRoseWalk(earth,night,breath);
-  addMalibuFlankHomes(earth,night,islandGrade);
   addBayLounge(earth,night);
   const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
   if(nightMesh.material instanceof T.MeshBasicMaterial){

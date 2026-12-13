@@ -1,46 +1,43 @@
 import type { PaintBatch } from "./malibu";
 type P=[number,number,number];
 
-// Broken clusters of low harbour inns. Eaves step along the real slopes;
-// only a few rooms facing the water are occupied at night.
+// Tiny hamlets step across three distant slopes, not around the villa's island.
+// Irregular elevations, gaps and window occupancy keep the night view starlike.
+export const BAY_HAMLET_HOMES=[
+  [60.4,-40.1,1.04,.55],[64.4,-38.9,1.43,.73],[61.3,-43.9,.95,.61],
+  [67.4,-45.6,1.21,.52],[62.7,-47.6,.92,.55],
+  [31.0,-47.2,1.39,.67],[34.6,-48.7,1.13,.56],[37.2,-49.6,.91,.49],
+  [29.6,-51.0,.95,.64],[33.3,-53.7,1.15,.63],[38.5,-53.1,1.44,.72],
+  [53.7,-22.9,1.08,.56],[48.5,-21.6,1.34,.63],[51.4,-16.6,1.04,.60],
+  [53.4,-10.2,1.42,.71],[55.7,-4.0,.94,.61],
+] as const;
+
 export function addBayHamlets(land:PaintBatch,night:PaintBatch,height:(x:number,z:number)=>number){
-  const buildings=[
-    [-40.4,-16.4,2.14,.83],[-41.8,-14.54,1.66,1.35],[-42.5,-12.92,1.12,.91],
-    [-38.1,-28.5,2.22,.86],[-40.7,-29.42,1.2,1.27],
-    [53.08,3,2.38,1.47],[53.76,5.65,1.74,.82],[53.8,7.32,1.14,1.12],
-    [45.77,47.1,1.67,.83],[43.41,48.14,2.23,1.31],
-  ] as const;
-  for(const [i,[x,z,w,h]] of buildings.entries()){
-    const y=height(x,z),a=Math.atan2(-x,-z),c=Math.cos(a),s=Math.sin(a);
-    if(!Number.isFinite(y)||y<.08)continue;
+  for(const [i,[x,z,w,h]] of BAY_HAMLET_HOMES.entries()){
+    const yaw=Math.atan2(-x,-z)+(i%4-1.5)*.13,c=Math.cos(yaw),s=Math.sin(yaw);
+    const d=.55+(i%4)*.068;
+    const grade=(u:number,v:number)=>height(x+c*u+s*v,z-s*u+c*v);
+    const corners=[grade(0,0),...[-1,1].flatMap(j=>[-1,1].map(k=>grade(j*w/2,k*d/2)))];
+    const bottom=Math.min(...corners),y=Math.max(...corners);
+    if(!Number.isFinite(bottom)||bottom<.11||y-bottom>.64)continue;
     const p=(u:number,l:number,v:number):P=>[x+c*u+s*v,y+l,z-s*u+c*v];
-    const roof=[0xdd9f98,0x95adc2,0xe2ada2][i%3]!;
-    land.box(...p(0,(h-.53)/2,0),w,h+.53,.89,i%2?0xffefdf:0xffedea,a);
-    const e=w/2+.09,top=h+.27+.1*(i%3);
-    for(const side of [-1,1]){
-      land.quad(p(-e*side,h,.53*side),p(e*side,h,.53*side),p(e*side,top,0),p(-e*side,top,0),roof);
-      land.tri(p(e*side,h,.53*side),p(e*side,h,-.53*side),p(e*side,top,0),roof);
-    }
-    const ivory=0xffefd8;
-    // Projecting cornice and occasional ridge stack break up the skyline.
-    land.box(...p(0,h-.024,.455),w+.18,.055,.144,ivory,a);
-    if(i%3!==2){
-      land.box(...p(-w*.28,top-.064,0),.146,.493,.156,ivory,a);
-      land.box(...p(-w*.28,top+.17,0),.19,.075,.204,roof,a);
-    }
-    const n=w>2?4:3;
-    for(let j=0;j<n;j++)for(let k=0;k<(h>1.2?2:1);k++){
-      const u=w*((j+.5)/n-.5),v=h-.39-k*.51;
-      const entry=j===Math.floor(n/2)&&k===(h>1.2?1:0);
-      if(entry){
-        land.quad(p(u-.125,-.29,.452),p(u+.125,-.29,.452),p(u+.125,v+.17,.452),p(u-.125,v+.17,.452),0xac7f75);
-        land.box(...p(u,v+.275,.546),.373,.059,.24,i%2?0xe8a178:0x7bb6b1,a);
-      }else{
-        land.box(...p(u,v-.014,.467),.26,.04,.075,ivory,a);
-      }
-      land.quad(p(u-.106,v,.45),p(u+.106,v,.45),p(u+.106,v+.246,.45),p(u-.106,v+.246,.45),0x708a95);
-      land.quad(p(u-.015,v,.474),p(u+.015,v,.474),p(u+.015,v+.246,.474),p(u-.015,v+.246,.474),ivory);
-      if((j+2*k+i)%3!==1)night.quad(p(u-.10,v,.459),p(u+.10,v,.459),p(u+.10,v+.246,.459),p(u-.10,v+.246,.459),j%2?0xffd787:0xffbc8b);
+    const roof=[0xa0838d,0x7f9ba9,0xbe908a,0x94a1ad][i%4]!;
+    const wall=[0xf4dec5,0xd7e1dc,0xe7d2ca,0xd6dbea][(i*3)%4]!;
+    const lower=y-bottom+.035;
+    land.box(...p(0,(h-lower)/2,0),w,h+lower,d,wall,yaw);
+    const e=w/2+.058,front=d/2+.062,top=h+.19+.052*(i%4);
+    land.tri(p(-e,h,front),p(e,h,front),p(0,top,front),wall);
+    land.tri(p(e,h,-front),p(-e,h,-front),p(0,top,-front),wall);
+    land.quad(p(-e,h,front),p(0,top,front),p(0,top,-front),p(-e,h,-front),roof);
+    land.quad(p(0,top,front),p(e,h,front),p(e,h,-front),p(0,top,-front),roof);
+    if(i%4===1)land.box(...p(-w*.23,top-.025,0),.12,.27,.13,wall,yaw);
+    const v=d/2+.006,lights=i%4===2?1:2;
+    for(let k=0;k<2;k++){
+      const u=(k-.5)*w*.51,base=.22+(i%3)*.036,half=.072+(i%4)*.012;
+      const glass=(batch:PaintBatch,f:number,color:number)=>batch.quad(
+        p(u-half,base,f),p(u+half,base,f),p(u+half,base+.145,f),p(u-half,base+.145,f),color);
+      glass(land,v,0x72839c);
+      if(k<lights)glass(night,v+.009,[0xffcf92,0xffdfa6,0xf3ad79][(i+k)%3]!);
     }
   }
 }
