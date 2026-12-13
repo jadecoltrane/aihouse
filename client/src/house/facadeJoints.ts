@@ -5,8 +5,8 @@ import { box, type Materials } from "./materials";
  * Uses one white-finish batch and replaces the old narrow west trim block. */
 export function westStoneBelt(m:Materials){
   const outline=[
-    [-3.656,.084],[-3.716,.084],[-3.738,.099],[-3.751,.114],
-    [-3.751,.150],[-3.723,.168],[-3.656,.168],
+    [-3.656,.015],[-3.75,.015],[-3.78,.044],[-3.81,.065],
+    [-3.81,.14],[-3.77,.175],[-3.656,.175],
   ] as const;
   const geo=new T.BufferGeometry();
   const p:number[]=[],uv:number[]=[],idx:number[]=[];
@@ -31,7 +31,7 @@ export function westStoneBelt(m:Materials){
 /** Style-matched, shallow pilaster. Owner passes the supporting wall's
  * cutaway decoration node so the added trim never stands in the opening. */
 export function cornerPilaster(parent:T.Group,m:Materials,x:number,z:number,xNormal:boolean){
-  const w=.132,d=.042;
+  const w=.225,d=.09;
   for(const [width,y,h] of [[w,.566,1.098]] as const)void width,void y,void h;
   for(const [width,y,h,extra] of [[w,1.253,2.284,0],[w+.049,.067,.078,.008],[w+.033,2.442,.063,.007]] as const){
     const part=box(xNormal?d+extra:width,h,xNormal?width:d+extra,m.windowTrim,x,y,z,false);
