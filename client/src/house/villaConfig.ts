@@ -21,8 +21,8 @@ export const RIDGE_Y = 7.98;
 
 /** 材质色值（奶油白外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
-  wallCream: 0xfad4de, // 法式奶油粉白外墙（提亮带粉，告别发灰米黄）
-  windowWhite: 0xffffff, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
+  wallCream: 0xffe6eb, // 法式奶油粉白外墙（提亮带粉，告别发灰米黄）
+  windowWhite: 0xfff7ed, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
   tileRoof: 0xe3a7b8, // 柔和浅玫瑰粉瓦（对齐楼下店铺屋顶，不艳不发灰）
   tileRoofLight: 0xf6d3dd, // 浅粉瓦边
   awningPink: 0xe3a7b8, // 柔和浅玫瑰粉遮阳篷（与屋顶瓦同色，不艳不红）
