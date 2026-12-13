@@ -32,9 +32,10 @@ const nextReady=(row:Task):State=>row.memberId==="gpt-chat"?"web_wait":"ready";
 function requireState(row:Task,allowed:State[]){if(!allowed.includes(row.state))throw Error("任务状态已经变了，请刷新");}
 export const dispatchActions={
  listDispatchTasks:defineAction({description:"Read private dispatch receipts; never wakes members.",request:z.object({}),response:z.object({tasks:z.array(taskShape)}),async handler(ctx){return {tasks:await list(ctx)};}}),
- createDispatchTask:defineAction({description:"Jade submits one named task to host preflight; no member status change.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,async handler(ctx,args){return create(ctx,args.memberId,args.task);}}),
- controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,async handler(ctx,args){
+ createDispatchTask:defineAction({description:"Jade submits one named task to host preflight; no member status change.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){const row=await create(ctx,args.memberId,args.task);await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});return row;}}),
+ controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
+  await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
   if(args.op==="approve"){requireState(row,["approval"]);return update(ctx,row,{state:nextReady(row)});}
   if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return create(ctx,row.memberId,row.task);}
   requireState(row,[...pending,...active]);if(row.state==="stopping")return row;

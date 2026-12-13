@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
@@ -146,6 +146,10 @@ export const privileged = definePrivilegedContracts({
     request: z.object({ actor: z.string(), token: z.string() }),
     response: z.object({ ok: z.boolean() }),
   },
+  ringDispatchDoorbell: {
+    request: z.object({}),
+    response: z.object({ ok: z.boolean() }),
+  },
   publicDebateList: {
     request: z.object({}),
     response: z.object({ data: z.unknown() }),
@@ -202,6 +206,17 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   async verifyMemberToken({ actor, token }) {
     try {
       authenticateProjectActor(actor, token);
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  },
+  async ringDispatchDoorbell() {
+    // Doorbell only: timestamp, no task content. Hook script watches this file.
+    try {
+      const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state`;
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(`${dir}/dispatch-doorbell.json`, JSON.stringify({ at: Date.now() }));
       return { ok: true };
     } catch {
       return { ok: false };
