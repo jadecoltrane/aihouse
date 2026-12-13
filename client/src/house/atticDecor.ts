@@ -108,8 +108,8 @@ export function addAtticRug(g:T.Group,p:Palette){
   for(const [i,s] of cushions.entries()){
     const c=placement("attic_floor_cushion_"+i,s.x,rug.top,s.z);
     const m=std(p,s.color);
-    dot(c,m,0,.034,0,s.r,1,.034/s.r,1,12,8);
-    const seam=new T.Mesh(new T.TorusGeometry(s.r*.964,.004,5,22),p.linen);
+    dot(c,m,0,.034,0,s.r,1,.034/s.r,1,12,7);
+    const seam=new T.Mesh(new T.TorusGeometry(s.r*.964,.004,5,18),p.linen);
     seam.rotation.x=-Math.PI/2;seam.position.y=.035;c.add(seam);
     dot(c,m,0,.068,0,.012,1,.34,1,8,5);
     g.add(c);
@@ -131,7 +131,11 @@ export function addAtticRug(g:T.Group,p:Palette){
   top.rotation.x=-Math.PI/2;top.position.y=tea.height-.030;top.name="attic_cloud_tabletop";
   top.receiveShadow=true;table.add(top);
   for(const [x,z] of [[-.126,.046],[.005,-.081],[.121,.043]] as const){
-    const foot=cyl(table,p.cream,.029,.022,.131,.0655,9);foot.position.x=x;foot.position.z=z;
+    const foot=new T.Mesh(new T.LatheGeometry([
+      new T.Vector2(.019,0),new T.Vector2(.022,.012),new T.Vector2(.013,.039),
+      new T.Vector2(.015,.084),new T.Vector2(.028,.112),new T.Vector2(.026,.131)
+    ],8),p.cream);
+    foot.position.set(x,0,z);foot.receiveShadow=true;table.add(foot);
   }
   const porcelain=p.linen, teaFill=std(p,0xb47a54), cookie=std(p,0xe0ac74);
   const plate=placement("attic_cloud_cookies",.072,tea.height,-.002);

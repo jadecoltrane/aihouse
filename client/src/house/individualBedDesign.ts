@@ -129,6 +129,13 @@ export function makeBedAtlas(){
       for(let y=11;y<247;y+=4){
         g.fillStyle=y%3?"rgba(255,245,240,.16)":"rgba(96,72,79,.10)";g.fillRect(9,y,238,1.25);
       }
+      // Double sewn edge and small embroidered corner flourishes use the existing atlas.
+      g.strokeStyle=light;g.lineWidth=1.4;g.strokeRect(12,12,232,232);
+      g.strokeStyle=dark;g.lineWidth=1.1;g.strokeRect(17,17,222,222);
+      for(const x of [24,232])for(const y of [25,231]){
+        g.beginPath();g.moveTo(x-4,y);g.quadraticCurveTo(x,y-7,x+4,y);
+        g.quadraticCurveTo(x,y+7,x-4,y);g.stroke();
+      }
       g.strokeStyle=dark;g.lineWidth=2;
       if(kind==="chii"){
         // Rossignol quilt: repeating miniature roses and a deep scalloped end band.

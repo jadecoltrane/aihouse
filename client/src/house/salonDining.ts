@@ -8,10 +8,10 @@ export const SALON_DINING = {
   table: {x:2.505,z:-.15,width:.85,depth:1.4,top:.50},
   seatHeight:.28,
   chairs: [
-    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xcc9f87,cloth:0xd88ca3,detail:0xf3c6c9},
+    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xd79daf,detail:0xf3d2d8},
     {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xf0e3d0,detail:0xccaa76},
-    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xa4b7bc,cloth:0xe6d3a9,detail:0xc8dbe0},
-    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0x815e63,cloth:0xb38281,detail:0xbe976f},
+    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0xb4c8d2,detail:0xe5e9df},
+    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0x947078,cloth:0xb58b97,detail:0xc7a579},
   ],
 } as const;
 
@@ -23,7 +23,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   const mat = (color:number,roughness=.78) => {
     const m=new THREE.MeshStandardMaterial({color,roughness}); materials.push(m);return m;
   };
-  const edge=mat(round?0xdac19c:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
+  const edge=mat(round?0xc5a778:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
   const linen=mat(round?0xffefd7:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
@@ -34,7 +34,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   };
   const pathTube=(points:number[][],r:number,m:THREE.Material)=>{
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...(p as [number,number,number]))));
-    const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,round?10:14,r,round?6:8,false),m);mesh.receiveShadow=true;return mesh;
+    const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,round?8:12,r,round?5:7,false),m);mesh.receiveShadow=true;return mesh;
   };
   const knob=(x:number,y:number,z:number,r:number,m:THREE.Material)=>{
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,round?6:8,round?4:6),m);mesh.position.set(x,y,z);return mesh;
@@ -66,7 +66,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   const inlayPoints=outline().getSpacedPoints(84).slice(0,-1)
     .map(p=>new THREE.Vector3(x+p.x*.938,top+.0005,z-p.y*.938));
   const inlay=new THREE.Mesh(new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(inlayPoints,true),round?60:84,.0023,round?5:6,true),round?gold:ivory);
+    new THREE.CatmullRomCurve3(inlayPoints,true),round?48:72,.0023,round?5:6,true),round?gold:ivory);
   inlay.name="salon_cream_inlay";group.add(inlay);
   // S-curve legs have a broad foot and neck at the slab; no deep apron through the knees.
   const legCenters=round?[[-.315,0],[.315,0],[0,-.315],[0,.315]]:
@@ -92,9 +92,9 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     // Layered, perforated scallops instead of a transparency texture.
     const lace=new THREE.Group();lace.name="salon_lace_doily";lace.position.set(x,top+.0017,z);
     lace.add(turned([[0,0],[.102,0],[.102,.001],[0,.001]],linen,0,0,0,32));
-    lace.add(loop(.112,.0015,ivory,0,.0025,0,48));
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8;lace.add(loop(.0115,.00135,ivory,Math.cos(a)*.106,.0024,Math.sin(a)*.106,9));
+    lace.add(loop(.112,.0015,ivory,0,.0025,0,36));
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;lace.add(loop(.0145,.0015,ivory,Math.cos(a)*.106,.0024,Math.sin(a)*.106,8));
     }
     group.add(lace);
     // Both ornaments sit clear of the authored cup reaches, in the innermost .12H.

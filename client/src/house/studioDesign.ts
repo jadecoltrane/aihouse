@@ -22,14 +22,14 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
   function mat(color:number,roughness=.80){
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
-  const pearl=mat(ivory?0xfff4df:0xede0cd), rail=mat(ivory?0xf4e5ce:0xc8a17f),
-    topMat=mat(ivory?0xfff8e9:0xd5ac90), brass=mat(ivory?0xd9bd8e:0xbb9066,.49);
+  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xe9d4b8:0xc8a17f,.74),
+    topMat=mat(ivory?0xfff8e9:0xd5ac90,.66), brass=mat(ivory?0xc9a778:0xbb9066,.43);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
     const o=new T.Mesh(new T.SphereGeometry(r,10,7),m);o.position.set(x,y,z);return o;
   }
   function tube(path:number[][],r:number,m:T.Material){
     const pts=path.map(([x,y,z])=>new T.Vector3(x,y,z));
-    return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),12,r,7,false),m);
+    return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),10,r,6,false),m);
   }
   const {x,z,width,depth,top}=STUDIO_STUDY.table;
   const slab=easedSlab(width,depth,.044,.09,.007,topMat,x,top,z);slab.name="studio_writing_surface";slab.castShadow=true;g.add(slab);
@@ -45,6 +45,15 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
     drawer.position.set(x+side*.766,.435,z);g.add(drawer);
     const front=new T.Mesh(new T.BoxGeometry(.012,.060,.408),rail);
     front.position.set(x+side*.849,.435,z);g.add(front);
+    // Framed drawer fronts and paired brass pulls on the short sides; knees remain clear.
+    for(const dy of [-.022,.022]){
+      const bead=new T.Mesh(new T.BoxGeometry(.006,.006,.389),pearl);
+      bead.position.set(x+side*.858,.435+dy,z);g.add(bead);
+    }
+    for(const dz of [-.193,.193]){
+      const bead=new T.Mesh(new T.BoxGeometry(.006,.038,.006),pearl);
+      bead.position.set(x+side*.858,.435,z+dz);g.add(bead);
+    }
     for(const dz of [-.076,.076])g.add(ball(x+side*.860,.436,z+dz,.010,brass));
     for(const end of [-1,1]){
       const xx=x+side*.785, zz=z+end*.358;
@@ -65,6 +74,7 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
       chair.add(ball(xx+ix*.012,.011,zz+iz*.014,.011,frame));
     }
     chair.add(easedSlab(.332,.296,.031,.027,.005,frame,0,.252,0));
+    chair.add(easedSlab(.310,.276,.006,.030,.0015,detail,0,.254,0));
     const seat=easedSlab(.306,.254,.028,.040,.004,linen,0,STUDIO_STUDY.seatHeight,0);seat.name="studio_seat";chair.add(seat);
     for(const side of [-1,1])chair.add(tube([[side*.139,.232,-.124],[side*.137,.331,-.142],[side*.121,.406,-.151]],.011,frame));
     const back=(points:number[][], radius=.008, material=detail)=>chair.add(tube(points,radius,material));
@@ -105,6 +115,7 @@ export function buildStudioArchBookcase(m:CabinetPalette){
   }
   group.add(easedSlab(.99,.273,.044,.021,.002,m.cream,0,.044,0));
   group.add(easedSlab(.99,.273,.027,.021,.002,m.cream,0,.472,0));
+  group.add(easedSlab(.965,.260,.012,.021,.002,m.ash,0,.445,0));
   block(.949,.403,.022,0,.243,-.114,m.linen);
   for(const side of [-1,1])block(.032,.402,.246,side*.457,.243,.001,m.cream);
   block(.907,.018,.208,0,.184,-.003,m.cream);
@@ -127,6 +138,12 @@ export function buildStudioArchBookcase(m:CabinetPalette){
       block(.026,h,.089,x-.094+i*.031,.193+h*.5,.026,material,"quiet_display_book");
     }
     block(.092,.020,.098,x+.078,.105,.024,m.ash);
+    // A low porcelain keepsake, contained entirely in the recessed shelf.
+    const vase=new T.Mesh(new T.LatheGeometry([
+      new T.Vector2(0,0),new T.Vector2(.025,0),new T.Vector2(.031,.026),
+      new T.Vector2(.023,.057),new T.Vector2(.018,.071),new T.Vector2(.023,.074)
+    ],10),x<0?m.linen:m.rose);
+    vase.position.set(x+.078,.115,.024);vase.receiveShadow=true;group.add(vase);
   }
   return group;
 }
