@@ -1,7 +1,7 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
-import {LIVING_SALON,seatRotation} from "../client/src/house/furnitureConfig.ts";
+import {LIVING_SECTIONAL} from "../client/src/house/firstFloorLayout.ts";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {buildCourtyardDecor} from "../client/src/house/courtyardDecor.ts";
 import {buildCourtyard} from "../client/src/house/courtyard.ts";
@@ -21,7 +21,7 @@ for(const [floor,member,max] of beds){
  assert(b.max.x-b.min.x<1.09 && b.max.z-b.min.z<.69,"beds stay inside unchanged footprint");
 }
 for(const [floor,name,support] of [
- [1,"collection_table_island",.58],[1,"collection_table_living_coffee",.30],
+ [1,"collection_table_island",.58],[1,"collection_table_living_coffee",.283],
  [1,"collection_table_sunroom",.436],[1,"collection_table_tea",.28],
  [2,"collection_table_study",.457],[2,"collection_table_terrace",.538],
 ]){
@@ -30,14 +30,13 @@ for(const [floor,name,support] of [
  approx(box(table).min.y,base);
  approx(box(table.getObjectByName("collection_tabletop")).max.y,base+support);
 }
-const entry=box(find(1,"collection_cabinet_entry"));
-assert(entry.min.x>=1.25 && entry.max.z<=2.800);
+assert(!g.furn_1f.getObjectByName("collection_cabinet_entry"),"keep the new foyer uncluttered");
 const tea=box(find(1,"collection_cabinet_tea"));
 assert(tea.min.x>=3.02&&tea.max.x<=3.50&&tea.min.z>=-4.45&&tea.max.z<=-3.55);
-const sofa=find(1,"collection_lounge_shared"), sb=box(sofa);
-const sf=LIVING_SALON.sofa.footprint;
-assert(sb.min.x>=sf.x0&&sb.max.x<=sf.x1&&sb.min.z>=sf.z0&&sb.max.z<=sf.z1);
-assert(Math.abs(sofa.rotation.y-seatRotation(LIVING_SALON.sofa))<1e-9,"salon sofa must face the northeast hearth");
+for(const [id,fp] of [["long",LIVING_SECTIONAL.front],["return",LIVING_SECTIONAL.return]]){
+ const sb=box(find(1,"living_sectional_"+id));
+ assert(sb.min.x>=fp.x0&&sb.max.x<=fp.x1&&sb.min.z>=fp.z0&&sb.max.z<=fp.z1);
+}
 assert(g.furn_1f.getObjectByName("salon_dining_review"),"keep approved dining furniture");
 assert(g.furn_2f.getObjectByName("studio_study_design"),"keep approved workstations");
 const garden=buildCourtyardDecor(m,true).groups.furn_courtyard;garden.updateMatrixWorld(true);

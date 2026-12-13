@@ -14,6 +14,7 @@ const ctxStub = () => ({
   moveTo() {},
   lineTo() {},
   bezierCurveTo() {},
+  quadraticCurveTo() {},
   closePath() {},
   save() {},
   restore() {},

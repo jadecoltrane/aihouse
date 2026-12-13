@@ -4,7 +4,7 @@ import * as T from "three";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
 import {LIVING_JOURNAL_POINT,LIVING_SALON,seatsOf,seatRotation} from "../client/src/house/furnitureConfig.ts";
-import {DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS,SEATED_PULL} from "../client/src/house/firstFloorLayout.ts";
+import {DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL,SEATED_PULL} from "../client/src/house/firstFloorLayout.ts";
 import {buildShell} from "../client/src/house/shell.ts";
 import {buildElevator} from "../client/src/house/elevator.ts";
 import {FLOOR_Y,LAYOUT} from "../client/src/house/villaConfig.ts";
@@ -15,29 +15,25 @@ const box=o=>new T.Box3().setFromObject(o,true);
 const p=o=>o.getWorldPosition(new T.Vector3());
 const near=(a,b)=>Math.abs(a-b)<.00002;
 const y0=FLOOR_Y.f1;
-const sofa=find("collection_lounge_shared"), coffee=find("collection_table_living_coffee"), hearth=find("living_french_hearth");
-const normal=new T.Vector3(0,0,1).transformDirection(sofa.matrixWorld);
-const sofaCenter=p(sofa), hearthCenter=p(hearth);
-assert(near(sofaCenter.x,hearthCenter.x)&&normal.dot(hearthCenter.sub(sofaCenter).normalize())>.999,
- "sofa faces the hearth directly");
-const sofaBox=box(sofa),coffeeBox=box(coffee),hearthBox=box(hearth);
-assert(sofaBox.min.z-coffeeBox.max.z>=.366,"retain usable leg space in front of the sofa");
-assert(sofaBox.min.z-hearthBox.max.z<2.13 && coffeeBox.min.z-hearthBox.max.z>1.15,"pull in the lounge while leaving room before the hearth");
-assert(coffeeBox.min.x>2.4&&hearthBox.min.x>2.54&&sofaBox.max.x<3.525);
-const rug=box(find("interior_rug_living"));assert(rug.min.x>2.);
-for(const name of ["collection_cabinet_entry","salon_french_glazed_display","salon_display_posy"])
- assert(!floor.getObjectByName(name),name+" removed from the approved southeast footprint");
-const accents=[
-  ["chair","salon_rose_armchair"],
-  ["lamp","salon_warm_shaded_floor_lamp"],["plant","salon_tall_lush_plant"]
-].map(([id,name])=>{
-  const object=find(name),bounds=box(object),fp=SALON_ACCENTS[id].footprint;
-  assert(bounds.min.x>=fp.x0&&bounds.max.x<=fp.x1&&bounds.min.z>=fp.z0&&bounds.max.z<=fp.z1,
-    name+" actual mesh fits its navigation footprint");
-  assert(Math.abs(bounds.min.y-y0)<.004,name+" rests on the floor");
-  return bounds;
-});
-const [chair,lamp,plant]=accents;
+const coffee=find("collection_table_living_coffee"),hearth=find("living_french_hearth");
+const coffeeBox=box(coffee),hearthBox=box(hearth);
+const footprint=(name,fp,eps=0)=>{
+ const b=box(find(name));
+ assert(b.min.x>=fp.x0-eps&&b.max.x<=fp.x1+eps&&b.min.z>=fp.z0-eps&&b.max.z<=fp.z1+eps,name+" footprint "+b.min.toArray()+" "+b.max.toArray());
+ assert(Math.abs(b.min.y-y0)<.005,name+" rests on the floor");
+ return b;
+};
+const long=footprint("living_sectional_long",LIVING_SECTIONAL.front);
+const short=footprint("living_sectional_return",LIVING_SECTIONAL.return);
+const lamp=footprint("salon_warm_shaded_floor_lamp",LIVING_SECTIONAL.lamp.footprint);
+assert(long.min.z-coffeeBox.max.z>=.365);
+assert(short.min.z-hearthBox.max.z>.70 && short.max.x<3.525);
+assert(lamp.min.z>long.max.z&&lamp.min.x>3.25);
+const mantel=box(hearth.getObjectByName("living_hearth_rose_posy"));
+assert(mantel.min.y>y0+.84&&mantel.max.y<y0+1.05);
+for(const name of ["collection_cabinet_entry","salon_french_glazed_display","salon_display_posy","salon_rose_armchair",
+ "salon_tall_lush_plant","collection_lounge_shared","interior_rug_living"])
+ assert(!floor.getObjectByName(name),name+" removed");
 const dressing=[
   ["chaise","dressing_tufted_chaise"],["mirror","dressing_arched_mirror"],
   ["rack","dressing_hat_rack"],["lamp","dressing_warm_floor_lamp"]
@@ -49,18 +45,6 @@ const dressing=[
   return b;
 });
 for(let i=0;i<dressing.length;i++)for(let j=i+1;j<dressing.length;j++)assert(!dressing[i].intersectsBox(dressing[j]),"dressing objects remain separate");
-assert(plant.min.z-hearthBox.max.z>.06&&plant.max.z< -1.95&&plant.max.x<3.525&&plant.max.y-y0>1.25,
-  "greenery beside hearth leaves fireplace and east glazing separate");
-assert(sofaBox.min.x-chair.max.x>.12 && chair.max.z<.05 && lamp.min.x>chair.max.x && lamp.max.x<sofaBox.min.x && lamp.min.z<chair.max.z,
-  "lamp sits in the narrow corner between the sofa and armchair");
-const armchair=find("salon_rose_armchair"),seatLine=armchair.localToWorld(new T.Vector3(0,.29,0));
-const teaTarget=new T.Vector3(coffeeBox.getCenter(new T.Vector3()).x,seatLine.y,coffeeBox.getCenter(new T.Vector3()).z);
-const teaDelta=teaTarget.clone().sub(seatLine);
-assert(new T.Vector3(0,0,1).transformDirection(armchair.matrixWorld).dot(teaDelta.clone().normalize())>.995,
-  "chair neatly points toward the coffee table");
-const conversation=new T.Ray(seatLine,teaDelta.normalize());
-assert(!conversation.intersectBox(sofaBox,new T.Vector3()),"conversation to coffee passes in front of sofa arm");
-
 const warmShade=find("salon_warm_lamp_shade");
 let addedLight=false;find("salon_warm_shaded_floor_lamp").traverse(o=>{addedLight||=!!o.isLight;});
 assert(!addedLight&&warmShade.material.emissiveIntensity>.1&&warmShade.material.emissiveIntensity<.23&&!warmShade.castShadow,
@@ -81,7 +65,7 @@ assert(near(top.max.y,y0+.50));
 assert(top.max.x<.075,"round top stays on the kitchen side of the center");
 const consoleDivider=box(find("french_dining_entry_console"));
 assert(near(consoleDivider.min.y,y0)&&consoleDivider.max.x<-.51&&consoleDivider.max.z<.91);
-const collisionParts=[sofaBox,coffeeBox,hearthBox,top,consoleDivider,...accents,...dressing];
+const collisionParts=[long,short,lamp,coffeeBox,hearthBox,top,consoleDivider,...dressing];
 const island=box(find("collection_table_island"));
 const lift=buildElevator(m).elevator_f1;lift.updateMatrixWorld(true);
 const liftBounds=box(lift);
@@ -118,20 +102,28 @@ function route(points,w,label){
 route([[.55,2.76],[.55,1.58],[.88,1.11],[.88,-.92]],.72,"main entry to working lift's landing");
 route([[.55,1.24],[-.44,1.24],[-1.22,1.24]],.66,"left branch toward greenhouse and dining");
 route([[.55,1.24],[-.18,1.24],[-.18,.89]],.66,"approach to southern round table edge");
-route([[.88,-.96],[1.86,-.96],[1.86,-2.55]],.66,"right branch leads to tea-room door, outside lift");
+route([[.88,-.96],[1.75,-.96],[1.75,-2.55]],.66,"right branch leads to tea-room door, outside lift");
 route([[.88,1.34],[2.47,1.34]],.39,"entrance also reaches the front of the dressing chaise");
-for(const slot of seatsOf("living_sofa")){
- assert.equal(sofa.rotation.y,seatRotation(slot));
- assert(!coffeeBox.containsPoint(new T.Vector3(slot.x,slot.y+.15,slot.z)));
- assert(slot.z<sofaBox.min.z&&slot.x>sofaBox.min.x&&slot.x<sofaBox.max.x);
+const livingSeats=seatsOf("living_sofa");
+assert.equal(livingSeats.length,4);
+for(const slot of livingSeats){
+ const seat=find(slot.id), target=slot.seatTarget;
+ assert(target);
+ assert(near(p(seat).x,target.x)&&near(p(seat).z,target.z));
+ const hits=new T.Raycaster(new T.Vector3(target.x,y0+1,target.z),new T.Vector3(0,-1,0)).intersectObject(seat);
+ assert(hits.length&&near(hits[0].point.y,target.y),slot.id+" hits the top face of its own cushion");
+ const approach=new T.Vector3(slot.x,y0+.15,slot.z);
+ assert(!collisionParts.some(o=>o.containsPoint(approach)),slot.id+" standing point is in free floor space");
+ assert(Math.abs(target.y-y0-.3)<.000001);
+ assert.equal(slot.facingDeg,slot.id.includes("return")?270:0);
 }
 const tableTop=box(coffee.getObjectByName("collection_tabletop"));
 const arrangement=find("living_coffee_arrangement");
-for(const name of ["interior_ceramic_lamp","interior_open_book"]){
+for(const name of ["living_afternoon_tea_tray","interior_open_book"]){
  const prop=box(arrangement.getObjectByName(name));
  assert(Math.abs(prop.min.y-tableTop.max.y)<.002&&prop.min.x>=tableTop.min.x&&prop.max.x<=tableTop.max.x);
 }
 const journal=p(arrangement.getObjectByName("interior_open_book"));
 assert(near(journal.x,LIVING_JOURNAL_POINT.x)&&near(journal.z,LIVING_JOURNAL_POINT.z));
 assert(LIVING_JOURNAL_POINT.y>journal.y&&LIVING_JOURNAL_POINT.y<journal.y+.04);
-console.log("Ground layout OK: four original chairs including pull sweep, right salon aligned, entry and two paths clear, working lift unaltered.");
+console.log("Ground layout OK: four dining chair pull sweeps and four exact physical sofa anchors; lift, foyer and dining routes clear.");

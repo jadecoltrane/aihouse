@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Materials } from "./materials";
 import { LAYOUT } from "./villaConfig";
-import { DRESSING_SALON, FIRST_FLOOR_PLAN } from "./firstFloorLayout";
+import { DRESSING_SALON, FIRST_FLOOR_PLAN, LIVING_SECTIONAL } from "./firstFloorLayout";
 
 // Both atlases use the same world-space scale. The room joins sit on the
 // existing partition/threshold center lines, not on separate floor overlays.
@@ -32,6 +32,7 @@ const groundZones: Zone[] = [
 export const F1_INLAID_RUGS = {
   dining: {x:FIRST_FLOOR_PLAN.dining.x, z:FIRST_FLOOR_PLAN.dining.z, rx:.96, rz:.965},
   dressing: DRESSING_SALON.rug,
+  living: LIVING_SECTIONAL.rug,
   entry: {x:.55, z:2.28, w:.65, d:.47},
 } as const;
 
@@ -46,7 +47,7 @@ function paintKitchen(g:CanvasRenderingContext2D, sunny:boolean){
 }
 
 function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
-  const {dining,dressing,entry}=F1_INLAID_RUGS;
+  const {dining,dressing,entry,living}=F1_INLAID_RUGS;
   // Inlaid surface textile: footwear and both pull sweeps still meet the original Y=.45 slab.
   g.save();g.translate(dining.x,dining.z);g.scale(dining.rx,dining.rz);
   const ring=(r:number)=>{
@@ -69,6 +70,23 @@ function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
     g.fillRect(-h,y,h*2,.0045);
   }
   g.restore();
+
+  // Fit the pile inside the edge of the sofa, leaving the lift aisle actual parquet.
+  const lw=living.x1-living.x0,ld=living.z1-living.z0;
+  const lng=(r:number)=>{
+    const x=living.x0+r,z=living.z0+r,w=lw-2*r,d=ld-2*r,corner=.060;
+    g.beginPath();g.moveTo(x+corner,z);g.lineTo(x+w-corner,z);g.quadraticCurveTo(x+w,z,x+w,z+corner);
+    g.lineTo(x+w,z+d-corner);g.quadraticCurveTo(x+w,z+d,x+w-corner,z+d);
+    g.lineTo(x+corner,z+d);g.quadraticCurveTo(x,z+d,x,z+d-corner);
+    g.lineTo(x,z+corner);g.quadraticCurveTo(x,z,x+corner,z);g.closePath();
+  };
+  g.save();
+  lng(0);g.fillStyle=sunny?"#f9efdf":"#efe1d1";g.fill();g.clip?.();
+  for(let i=0;i<95;i++){
+    g.fillStyle=i%3===1?"rgba(170,139,113,.084)":"rgba(255,253,245,.22)";
+    g.fillRect(living.x0+.035,living.z0+.03+i*(ld-.06)/95,lw-.070,.003);
+  }
+  lng(.016);g.lineWidth=.018;g.strokeStyle=sunny?"#dca0b0":"#c898a5";g.stroke();g.restore();
 
   g.save();g.translate(dressing.x,dressing.z);g.rotate?.(dressing.angle);g.scale(dressing.rx,dressing.rz);
   ring(1);g.fillStyle=sunny?"#f9f2e6":"#f0e5d7";g.fill();g.clip?.();

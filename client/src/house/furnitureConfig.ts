@@ -1,5 +1,5 @@
 import { SUNROOM_SEATING } from "./sunroomLayout";
-import { DINING_ENTRY_CONSOLE,DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS } from "./firstFloorLayout";
+import { DINING_ENTRY_CONSOLE,DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y } from "./villaConfig";
 
@@ -37,6 +37,8 @@ export interface FurnitureSlot {
   seatHeight?: number;
   /** Sleep 躺卧落点相对本层楼面高度（H） */
   bedHeight?: number;
+  /** Physical cushion center; the slot x/z remains the approach on walkable floor. */
+  seatTarget?: { x:number; y:number; z:number };
 }
 
 export interface FurnitureItemConfig {
@@ -62,12 +64,12 @@ const {living}=FIRST_FLOOR_PLAN;
 const rectangle=(o:{x:number;z:number;w:number;d:number}) =>
   ({x0:o.x-o.w/2,x1:o.x+o.w/2,z0:o.z-o.d/2,z1:o.z+o.d/2});
 
-/** Keep the entire lounge pointed at the wall-mounted north-east mantel. */
+/** Lounge foot traffic and placed props read the same render coordinates. */
 export const LIVING_SALON = {
-  sofa: { x:living.x, z:living.sofaZ, facingDeg:0, footprint:rectangle({x:living.x,z:living.sofaZ,w:1.30,d:.60}) },
-  coffee: { x:living.x, z:living.coffeeZ, rotation:0, footprint:rectangle({x:living.x,z:living.coffeeZ,w:.90,d:.50}) },
-  rug: { x:2.78, z:living.coffeeZ+.43, w:1.43, d:1.62 },
-  journal: { x:.031, y:.300, z:-.089, rotation:-.23 },
+  sofa: { x:living.x, z:living.sofaZ, facingDeg:0, footprint:LIVING_SECTIONAL.front },
+  coffee: { ...LIVING_SECTIONAL.coffee, rotation:0, footprint:rectangle(LIVING_SECTIONAL.coffee) },
+  rug: LIVING_SECTIONAL.rug,
+  journal: { x:.010, y:.283, z:-.107, rotation:-.23 },
 } as const;
 
 /** One source of truth for the journal model, its marker and its tap hit zone. */
@@ -195,20 +197,22 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   {
     id: "living_sofa",
-    name: "客厅奶油亚麻双人沙发",
+    name: "客厅法式奶油 L 型沙发",
     room: "客厅",
     floor: 1,
     tags: ["Life_Fun"],
     blocking: true,
-    footprint: LIVING_SALON.sofa.footprint,
-    slots: [
-      { id: "living_sofa_l", x: LIVING_SALON.sofa.x-.27, y: f1, z: LIVING_SALON.sofa.z-.51, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
-      { id: "living_sofa_r", x: LIVING_SALON.sofa.x+.27, y: f1, z: LIVING_SALON.sofa.z-.51, facingDeg: LIVING_SALON.sofa.facingDeg, action: "Sit", seatHeight: SEAT_HEIGHTS.sofa },
-    ],
+    footprint: LIVING_SECTIONAL.front,
+    slots: LIVING_SECTIONAL.seats.map(seat=>({
+      id:seat.id,...seat.approach,y:f1,facingDeg:seat.facingDeg,action:"Sit",seatHeight:LIVING_SECTIONAL.seatHeight,
+      seatTarget:{x:seat.x,y:f1+LIVING_SECTIONAL.seatHeight,z:seat.z},
+    })),
   },
+  {id:"living_sectional_return",name:"奶油沙发贴墙转角",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:LIVING_SECTIONAL.return,slots:[]},
   {
     id: "living_coffee_table",
-    name: "客厅原木茶几",
+    name: "白金大理石椭圆茶几",
     room: "客厅",
     floor: 1,
     tags: ["Decor"],
@@ -233,12 +237,8 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   {id:"french_dining_entry_console",name:"餐厅奶油白玫瑰条桌",room:"餐厅",floor:1,tags:["Decor"],
     blocking:true,footprint:rectangle(DINING_ENTRY_CONSOLE),slots:[]},
-  {id:"salon_tall_lush_plant",name:"壁炉旁高盆栽",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:SALON_ACCENTS.plant.footprint,slots:[]},
-  {id:"salon_rose_armchair",name:"豆沙色扶手单椅",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:SALON_ACCENTS.chair.footprint,slots:[]},
-  {id:"salon_warm_shaded_floor_lamp",name:"奶油布罩落地灯",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:SALON_ACCENTS.lamp.footprint,slots:[]},
+  {id:"salon_warm_shaded_floor_lamp",name:"靠墙白金百褶落地灯",room:"客厅",floor:1,tags:["Decor"],
+    blocking:true,footprint:LIVING_SECTIONAL.lamp.footprint,slots:[]},
   {
     id:"sunroom_armchair", name:"花房奶油藤编吊篮", room:"花房", floor:1,
     tags:["Life_Fun"], blocking:true, footprint:SUNROOM_SEATING.chair.footprint,

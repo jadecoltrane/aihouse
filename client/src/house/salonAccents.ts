@@ -1,127 +1,138 @@
 import * as T from "three";
-
-import { SALON_ACCENTS } from "./firstFloorLayout";
-
-type P=[number,number,number];
+import { LIVING_SECTIONAL as plan } from "./firstFloorLayout";
+import { LIVING_SALON } from "./furnitureConfig";
 
 export function buildSalonAccents() {
   const materials:T.Material[]=[];
-  function matte(color:number,roughness=.76) {
-    const m=new T.MeshStandardMaterial({color,roughness});
+  const matte=(color:number,roughness=.85,metalness=0)=>{
+    const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
-  }
-  const cream=matte(0xf0e3cf), ivory=matte(0xfff4e2);
-  const oak=matte(0xbb956d), brass=matte(0xae8858), stem=matte(0x69774b);
-  const rose=matte(0xd7abb3), linen=matte(0xe9c7c6);
-  const creamware=matte(0xf3e4ca,.49);
-  const green=[matte(0x55794e),matte(0x729352),matte(0x73915e),matte(0x90a76d)];
-  const shadeMat=new T.MeshStandardMaterial({color:0xf7dcad,emissive:0xf3c788,emissiveIntensity:.20,roughness:.82});
-  shadeMat.name="salon_lace_glow";
+  };
+  const ivory=matte(0xf5eadb), piping=matte(0xe9d7c6), pink=matte(0xe8b9c9);
+  const lemon=matte(0xf0dead), trim=matte(0xfff5e8), gold=matte(0xd8bc86,.62,.16);
+  const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
+  const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
   materials.push(shadeMat);
-  function group(name:string,x:number,z:number,yaw=0){
-    const g=new T.Group();g.name=name;g.position.set(x,0,z);g.rotation.y=yaw;return g;
+  function group(name:string,x=0,z=0){
+    const g=new T.Group();g.name=name;g.position.set(x,0,z);return g;
   }
   function mesh(g:T.Group,geo:T.BufferGeometry,mat:T.Material,x=0,y=0,z=0,name=""){
     const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.name=name;
-    o.castShadow=false;o.receiveShadow=false;g.add(o);return o;
+    o.castShadow=false;o.receiveShadow=true;g.add(o);return o;
   }
-  const cone=(g:T.Group,rt:number,rb:number,h:number,m:T.Material,x:number,y:number,z:number,n=8,open=false)=>
-    mesh(g,new T.CylinderGeometry(rt,rb,h,n,1,open),m,x,y,z);
-  function line(g:T.Group,a:P,b:P,at:number,bt:number,m:T.Material,n=5){
-    const start=new T.Vector3(...a),v=new T.Vector3(...b).sub(start);
-    const o=cone(g,bt,at,v.length(),m,start.x+v.x*.5,start.y+v.y*.5,start.z+v.z*.5,n,true);
-    o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());
+  const cylinder=(g:T.Group,rt:number,rb:number,h:number,mat:T.Material,x:number,y:number,z:number,n=12,open=false)=>
+    mesh(g,new T.CylinderGeometry(rt,rb,h,n,1,open),mat,x,y,z);
+  function soft(g:T.Group,w:number,d:number,h:number,x:number,base:number,z:number,mat:T.Material,r=.065,b=.014,name=""){
+    const s=new T.Shape(),a=w/2-b,c=d/2-b,rr=Math.min(r,a*.9,c*.9);
+    s.moveTo(-a+rr,-c);s.lineTo(a-rr,-c);s.quadraticCurveTo(a,-c,a,-c+rr);
+    s.lineTo(a,c-rr);s.quadraticCurveTo(a,c,a-rr,c);s.lineTo(-a+rr,c);
+    s.quadraticCurveTo(-a,c,-a,c-rr);s.lineTo(-a,-c+rr);s.quadraticCurveTo(-a,-c,-a+rr,-c);
+    const geo=new T.ExtrudeGeometry(s,{depth:h-2*b,curveSegments:3,bevelEnabled:true,bevelSegments:2,bevelSize:b,bevelThickness:b}).rotateX(-Math.PI/2);
+    return mesh(g,geo,mat,x,base+b,z,name);
   }
-  type XZ=[number,number];
-  function board(g:T.Group,pts:XZ[],depth:number,m:T.Material,x=0,y=0,z=0,name=""){
-    const outline=new T.Shape();outline.moveTo(...pts[0]!);
-    for(const v of pts.slice(1))outline.lineTo(...v);
-    outline.closePath();
-    return mesh(g,new T.ExtrudeGeometry(outline,{depth,bevelEnabled:false}),m,x,y,z,name);
-  }
-  const chamfer=(w:number,h:number,b:number):XZ[]=>[
-    [-w/2+b,-h/2],[w/2-b,-h/2],[w/2,-h/2+b],[w/2,h/2-b],
-    [w/2-b,h/2],[-w/2+b,h/2],[-w/2,h/2-b],[-w/2,-h/2+b],
-  ];
 
-  const plant=group("salon_tall_lush_plant",SALON_ACCENTS.plant.x,SALON_ACCENTS.plant.z);
-  cone(plant,.104,.081,.192,creamware,0,.096,0);
-  cone(plant,.112,.111,.028,ivory,0,.190,0);
-  cone(plant,.092,.092,.009,oak,0,.206,0);
-  function leaf(start:P,end:P,w:number,a:number,mat:T.Material){
-    const pos:number[]=[];
-    const mid:P=[(start[0]+end[0])*.5,(start[1]+end[1])*.5+.030,(start[2]+end[2])*.5];
-    const left:P=[mid[0]+Math.cos(a)*w,mid[1]-.018,mid[2]+Math.sin(a)*w];
-    const right:P=[mid[0]-Math.cos(a)*w,mid[1]-.014,mid[2]-Math.sin(a)*w];
-    const face=(p:P,q:P,r:P)=>pos.push(...p,...q,...r,...p,...r,...q);
-    face(start,left,mid);face(start,mid,right);face(mid,left,end);face(mid,end,right);
-    const geo=new T.BufferGeometry();
-    geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(pos.length/3*2),2));
-    geo.computeVertexNormals();mesh(plant,geo,mat);
+  const sofa=group("living_cream_sectional"), front=group("living_sectional_long"), back=group("living_sectional_return");
+  sofa.add(front,back);
+  // Separate footprints keep wood and rug in the inner L free to walk across.
+  soft(front,1.37,.575,.133,2.823,.064,-.096,ivory,.075,.016,"living_long_base");
+  soft(back,.549,1.475,.133,3.237,.064,-1.132,ivory,.071,.015,"living_return_base");
+  for(const [g,x,z] of [
+    [front,2.235,.125],[front,3.392,.125],[front,2.226,-.276],
+    [back,3.408,-1.751],[back,3.068,-1.755],[back,3.405,-.540],
+  ] as const)cylinder(g,.023,.019,.069,gold,x,.0345,z,8);
+  soft(front,1.331,.178,.413,2.831,.173,.105,ivory,.052,.022,"living_sectional_clean_back");
+  soft(back,.165,1.525,.413,3.422,.173,-1.098,ivory,.052,.021,"living_sectional_wall_back");
+  soft(front,.116,.435,.256,2.201,.167,-.112,ivory,.041,.020,"living_sectional_rounded_arm");
+  soft(back,.446,.128,.258,3.228,.165,-1.797,ivory,.041,.020,"living_return_rounded_end");
+  for(const seat of plan.seats){
+    const isReturn=seat.facingDeg===270, g=isReturn?back:front;
+    soft(g,isReturn?.408:(seat.id==="living_sofa_l"?.448:.514),isReturn?.595:.419,.104,seat.x,.196,seat.z,ivory,.071,.016,seat.id);
+    // One fine welt below the upper cushion edge, not an extra sitting surface.
+    soft(g,isReturn?.413:(seat.id==="living_sofa_l"?.453:.519),isReturn?.600:.424,.014,seat.x,.235,seat.z,piping,.069,.004);
   }
-  for(let i=0;i<5;i++){
-    const t=i*2.4,dx=Math.cos(t),dz=Math.sin(t),h=.77+(i%3)*.131;
-    const a:P=[i%2?.026:-.021,.205,i%3*.016-.016],tip:P=[dx*.138,h+.164,dz*.153];
-    line(plant,a,tip,.011,.004,stem,5);
-    for(let j=0;j<3;j++){
-      const y=.47+j*.186+i%3*.061, b=t+(j%2?.43:-.63), r=.083+(j%2)*.060;
-      const p:P=[dx*(.028+j*.031),y,dz*(.031+j*.028)];
-      leaf(p,[Math.cos(b)*(.209+j%2*.010),y+r,Math.sin(b)*.215],.052+j%2*.014,b+Math.PI*.5,green[(i+j)%green.length]!);
+  soft(front,.505,.452,.10,3.244,.196,-.136,ivory,.066,.016,"living_l_corner_cushion");
+  function pillow(g:T.Group,x:number,y:number,z:number,mat:T.Material,againstWall=false,tilt=0){
+    const q=soft(g,.186,.161,.069,x,0,z,mat,.040,.012);
+    q.geometry.translate(0,-.029,0);
+    q.position.y=y;
+    q.rotation.set(1.37,againstWall?Math.PI/2:0,tilt,"YXZ");
+  }
+  pillow(front,2.291,.418,.005,pink,false,.18);
+  pillow(front,2.989,.424,.012,lemon,false,-.14);
+  pillow(back,3.350,.412,-1.679,pink,true,.15);
+  // Blanket belongs to the unused tip, rather than covering a seat anchor.
+  const throwTop=soft(back,.225,.145,.012,3.275,.329,-1.776,pink,.021,.003);
+  throwTop.rotation.y=-.17;
+  const throwEnd=soft(back,.215,.105,.010,3.270,.279,-1.858,pink,.020,.003);
+  throwEnd.rotation.x=-1.31;
+
+  const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
+  const table=group("collection_table_living_coffee");coffee.add(table);
+  function oval(g:T.Group,mat:T.Material,y:number,h:number,scale:number,name=""){
+    const geo=new T.CylinderGeometry(1,1,h,40).scale(plan.coffee.w*.5*scale,1,plan.coffee.d*.5*scale);
+    return mesh(g,geo,mat,0,y,0,name);
+  }
+  const topY=LIVING_SALON.journal.y;
+  oval(table,gold,topY-.047,.023,.974);
+  oval(table,stone,topY-.022,.044,1,"collection_tabletop");
+  // A few quiet grey-beige veins lie on the polished cream stone course.
+  const lineValues:number[]=[];
+  for(const [start,angle] of [[-.08,.56],[.052,-.34]] as const){
+    for(let n=0;n<7;n++){
+      const a=n/7,b=(n+1)/7,z0=-.264+.528*a,z1=-.264+.528*b;
+      const f=(z:number)=>start+angle*z*.40+Math.sin(z*37+start*51)*.010;
+      const x0=f(z0),x1=f(z1),h0=.0012+(n%3)*.0004;
+      lineValues.push(x0,topY+.00013,z0,x1,topY+.00013,z1,x1+h0,topY+.00013,z1,
+        x0,topY+.00013,z0,x1+h0,topY+.00013,z1,x0+h0,topY+.00013,z0);
     }
-    leaf(tip,[dx*.171,h+.278,dz*.175],.041,t+Math.PI*.5,green[(i+1)%green.length]!);
+  }
+  const veins=new T.BufferGeometry();veins.setAttribute("position",new T.Float32BufferAttribute(lineValues,3));
+  veins.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(lineValues.length/3*2),2));
+  veins.setIndex(Array.from({length:lineValues.length/9},(_,i)=>[i*3,i*3+2,i*3+1]).flat());veins.computeVertexNormals();
+  mesh(table,veins,vein);
+  for(const x of [-.117,.117])for(const z of [-.216,.216]){
+    const toe=new T.Vector3(x*1.14,0,z*1.12),head=new T.Vector3(x,.241,z),v=head.clone().sub(toe);
+    const leg=cylinder(table,.013,.018,v.length(),gold,(toe.x+head.x)/2,.12275,z*1.06,9);
+    leg.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());
+  }
+  const tray=group("living_afternoon_tea_tray",-.023,.106);coffee.add(tray);
+  soft(tray,.212,.176,.013,0,topY,0,gold,.031,.003);
+  soft(tray,.193,.157,.007,0,topY+.012,0,pink,.028,.002);
+  for(const x of [-.047,.041]){
+    cylinder(tray,.031,.037,.007,trim,x,topY+.022,.015,11);
+    cylinder(tray,.020,.014,.024,trim,x,topY+.036,.015,10,true);
+    const handle=mesh(tray,new T.TorusGeometry(.008,.0025,4,9),gold,x+.020,topY+.037,.015);
+    handle.rotation.y=.3;
+    cylinder(tray,.017,.017,.003,vein,x,topY+.046,.015,10);
   }
 
-  for(let i=0;i<5;i++){
-    const t=.84+i*2.3999,z=Math.sin(t),x=Math.cos(t),h=.53+i*.087;
-    leaf([x*.017,h,z*.025],[x*.146,h+.113,z*.153],.062,t+Math.PI*.5,green[(i+1)%green.length]!);
-  }
-
-  const c=SALON_ACCENTS.chair;
-  const chair=group("salon_rose_armchair",c.x,c.z,c.yaw);
-  for(const x of [-.146,.146])for(const z of [-.138,.144])
-    line(chair,[x*1.07,0,z*1.10],[x,.148,z],.017,.031,oak,6);
-  const seat=board(chair,chamfer(.365,.347,.041),.067,cream,0,.079,.000);
-  seat.rotation.x=-Math.PI/2;
-  const pad=board(chair,chamfer(.339,.317,.042),.071,rose,0,.146,.000,"salon_chair_cushion");
-  pad.rotation.x=-Math.PI/2;
-  const back:XZ[]=[[-.163,.135],[.163,.135],[.163,.410],[.122,.505],[.061,.548],[-.061,.548],[-.126,.499],[-.163,.410]];
-  board(chair,back,.066,cream,0,0,-.180);
-  board(chair,[[-.136,.181],[.136,.181],[.136,.403],[.094,.477],[.044,.51],[-.048,.51],[-.103,.470],[-.136,.399]],.029,rose,0,0,-.115);
-  for(const x of [-.167,.167]){
-    const arm=board(chair,[[-.132,.235],[-.122,.312],[.104,.307],[.156,.284],[.161,.245],[.126,.224]],.051,cream,x-.026,0,0);
-    arm.rotation.y=-Math.PI/2;arm.position.x=x+.026;
-    line(chair,[x,.139,.121],[x,.251,.129],.019,.020,oak,5);
-  }
-  const pillow=board(chair,chamfer(.133,.111,.023),.051,linen,.061,.247,-.098);
-  pillow.rotation.z=-.17;
-
-  const p=SALON_ACCENTS.lamp;
+  const p=plan.lamp;
   const lamp=group("salon_warm_shaded_floor_lamp",p.x,p.z);
-  cone(lamp,.080,.102,.028,brass,0,.014,0,10);
-  cone(lamp,.012,.022,.685,brass,0,.362,0,6,true);
-  cone(lamp,.024,.014,.046,oak,0,.709,0,6);
-  // Pleated linen bell; the scalloped trim is cut into the lower skirt.
-  // Its widest fold is still inside the original .24 x .24 placement.
-  const pleats = new T.CylinderGeometry(.066,.117,.188,32,2,true);
+  cylinder(lamp,.066,.092,.027,ivory,0,.0135,0);
+  cylinder(lamp,.056,.059,.014,gold,0,.028,0);
+  cylinder(lamp,.011,.016,.790,trim,0,.426,0,8,true);
+  cylinder(lamp,.020,.013,.042,gold,0,.831,0,8);
+  const pleats=new T.CylinderGeometry(.061,.108,.176,24,2,true);
   const pos=pleats.getAttribute("position");
   for(let i=0;i<pos.count;i++){
-    const k=i%33,row=Math.floor(i/33);
-    const f=(k%2?.91:1)*(row===1?.91:1);
+    const f=(i%25)%2?.89:1;
     pos.setXYZ(i,pos.getX(i)*f,pos.getY(i),pos.getZ(i)*f);
   }
-  pleats.computeVertexNormals();
-  mesh(lamp,pleats,shadeMat,0,.809,0,"salon_warm_lamp_shade");
-  const lace=new T.CylinderGeometry(.117,.119,.025,32,1,true);
-  const edge=lace.getAttribute("position");
-  for(let i=0;i<edge.count;i++){
-    const k=i%33,scale=k%2?.91:1;
-    edge.setXYZ(i,edge.getX(i)*scale,edge.getY(i)+(i>=33&&k%2?.014:0),edge.getZ(i)*scale);
-  }
-  lace.computeVertexNormals();
-  mesh(lamp,lace,ivory,0,.704,0,"salon_scalloped_lace");
-  cone(lamp,.067,.066,.011,brass,0,.901,0,12);
-  cone(lamp,.013,.014,.023,brass,0,.912,0,6);
+  pleats.computeVertexNormals();mesh(lamp,pleats,shadeMat,0,.922,0,"salon_warm_lamp_shade");
+  cylinder(lamp,.061,.061,.010,gold,0,1.010,0);
 
-  return {objects:[plant,chair,lamp],materials};
+  // The hearth's original structure is untouched. Its small vase lands on the actual mantel.
+  const vase=group("living_hearth_rose_posy",-.148,.153);
+  vase.position.y=.856;
+  const profile=[new T.Vector2(0,0),new T.Vector2(.028,0),new T.Vector2(.041,.017),
+    new T.Vector2(.042,.045),new T.Vector2(.026,.065),new T.Vector2(.023,.077),new T.Vector2(.028,.081)];
+  mesh(vase,new T.LatheGeometry(profile,11),stone);
+  cylinder(vase,.026,.024,.008,gold,0,.080,0);
+  for(const [x,y,z] of [[-.022,.121,.018],[.013,.145,0],[.032,.118,-.019]] as const){
+    cylinder(vase,.0024,.003,y-.073,green,x*.7,(y+.073)/2,z*.66,5);
+    const flower=new T.SphereGeometry(.020,8,5).scale(1,.72,.93);
+    mesh(vase,flower,y>.13?pink:trim,x,y,z);
+    mesh(vase,new T.SphereGeometry(.009,6,4).scale(1,.61,1),pink,x,y+.009,z);
+  }
+  return {objects:[sofa,coffee,lamp],vase,coffee,materials};
 }

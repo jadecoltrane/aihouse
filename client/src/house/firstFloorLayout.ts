@@ -24,11 +24,20 @@ export const ROUND_DINING={
   ],
 } as const;
 
-/** Presentation furniture has physical footprints but no new character slots. */
-export const SALON_ACCENTS={
-  plant:{x:3.318,z:-2.399,footprint:{x0:3.105,x1:3.522,z0:-2.592,z1:-2.183}},
-  chair:{x:1.75,z:-.36,yaw:Math.atan2(2.87-1.75,-1.19+.36),footprint:{x0:1.496,x1:2.009,z0:-.622,z1:-.106}},
-  lamp:{x:2.115,z:-.14,footprint:{x0:1.995,x1:2.235,z0:-.260,z1:-.020}},
+/** A genuine L: keep the two blockers separate so the inner floor stays navigable. */
+export const LIVING_SECTIONAL={
+  front:{x0:2.13,x1:3.515,z0:-.395,z1:.204},
+  return:{x0:2.957,x1:3.515,z0:-1.881,z1:-.330},
+  rug:{x0:2.13,x1:3.516,z0:-1.96,z1:.245},
+  lamp:{x:3.365,z:.371,footprint:{x0:3.252,x1:3.478,z0:.258,z1:.484}},
+  coffee:{x:2.358,z:-1.09,w:.416,d:.660},
+  seatHeight:.30,
+  seats:[
+    {id:"living_sofa_l",x:2.36,z:-.13,facingDeg:0,approach:{x:2.36,z:-.57}},
+    {id:"living_sofa_r",x:2.92,z:-.13,facingDeg:0,approach:{x:2.761,z:-.56}},
+    {id:"living_sofa_return_near",x:3.225,z:-.90,facingDeg:270,approach:{x:2.741,z:-.90}},
+    {id:"living_sofa_return_far",x:3.225,z:-1.54,facingDeg:270,approach:{x:2.741,z:-1.54}},
+  ],
 } as const;
 
 /** Right of the entry door. Keep every solid beyond the main foyer lane. */
