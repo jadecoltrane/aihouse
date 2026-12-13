@@ -48,6 +48,7 @@ export function addEntryLights(parent:T.Group, m:Materials) {
     const wall=new T.Group();
     wall.name="portico_jamb_lamp";
     wall.position.set(.55+side*.585,1.29,3.04);
+    wall.scale.setScalar(.78);
     wall.add(box(.055,.29,.022,ivory,0,0,.01,false),
       box(.041,.262,.015,brass,0,0,.027,false));
     for(const s of [-1,1]){
