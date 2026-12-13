@@ -132,8 +132,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     sun.target.position.set(0, 4.5, 0);
     scene.add(sun, sun.target);
     const fill = new THREE.DirectionalLight(day.fillColor, day.fillIntensity);
-    fill.position.set(-10, 7, -8);
-    scene.add(fill);
+    fill.name = "villa_warm_back_fill";
+    fill.position.set(-10, 10, -13);
+    fill.target.position.set(0, 4.5, 0);
+    fill.castShadow = false;
+    scene.add(fill, fill.target);
 
     // P0-6：把渲染器最大各向异性传进 buildVilla→createMaterials；
     // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
@@ -186,8 +189,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.position.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]);
       sun.shadow.intensity = look.shadowIntensity;
       renderer.shadowMap.needsUpdate = true;
-      fill.color.set(look.fillColor);
-      fill.intensity = look.fillIntensity;
+      fill.color.setHex(phase === "night" ? 0xffead6 : 0xfff6ee);
+      fill.intensity = sun.intensity * 0.60;
       setBounce(phase);
       setTerraceGlow(phase);
       house.setPhase(phase);
