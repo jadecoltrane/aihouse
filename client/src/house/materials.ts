@@ -271,6 +271,12 @@ export interface Materials {
   leaf: THREE.MeshStandardMaterial;
   gold: THREE.MeshStandardMaterial;
   pinkDoor: THREE.MeshStandardMaterial;
+  /** 厨房侧门专用暖奶白 #FFF7ED（与西棚廊柱同色）：同色自发光 0.05 托底，夜里不发黑发脏；只用于这扇门，不动全屋 trim/fence。 */
+  sideDoorCream: THREE.MeshStandardMaterial;
+  /** 厨房侧门下半门板专用奶油浅粉 #FADBE2（呼应正门粉）：同色自发光 0.05 托底。 */
+  sideDoorPink: THREE.MeshStandardMaterial;
+  /** 厨房侧门把手专用香槟金。 */
+  sideDoorGold: THREE.MeshStandardMaterial;
   shutterPink: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
   walnut: THREE.MeshStandardMaterial;
@@ -383,6 +389,18 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       emissive: 0xfff2f7, emissiveIntensity: 0.09,
     }),
     pinkDoor: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.doorPink, roughness: 0.6 }),
+    sideDoorCream: new THREE.MeshStandardMaterial({
+      color: 0xfff7ed, roughness: 0.6,
+      emissive: 0xfff7ed, emissiveIntensity: 0.05,
+    }),
+    sideDoorPink: new THREE.MeshStandardMaterial({
+      color: 0xfadbe2, roughness: 0.62,
+      emissive: 0xfadbe2, emissiveIntensity: 0.05,
+    }),
+    sideDoorGold: new THREE.MeshStandardMaterial({
+      color: 0xe9c893, roughness: 0.3, metalness: 0.7,
+      emissive: 0xffe9c4, emissiveIntensity: 0.05,
+    }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),

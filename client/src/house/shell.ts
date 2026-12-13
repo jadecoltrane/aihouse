@@ -1,4 +1,4 @@
-import {addResidentDoorLeaf} from "./residentDoors";
+import { addResidentDoorLeaf } from "./residentDoors";
 import { addEntryPortico } from "./entryPortico";
 import { addEntryLights } from "./entryLights";
 import { roofLace } from "./roofLace";
@@ -11,11 +11,11 @@ import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
-  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS,
+DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
-  cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
-  type Materials,
+cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
+type Materials,
 } from "./materials";
 import { dressNorthWindows } from "./northFacade";
 
@@ -746,32 +746,56 @@ export function buildShell(m: Materials): GroupMap {
       { c: -0.5, w: 0.9, y0: 0, y1: DOOR_H },
     ], m.wallInner, 1);
     const decor = makeCutDecor(g);
-    // 侧门原地法式化（v12）：外凸奶油门套 #fbf8f2＋石门槛＋上 58% 格栅玻璃／
-    // 下 42% 线脚门板＋北侧金把＋扁平门楣＋门顶壁灯（无拱形亮子，净空不够）
+    // 侧门法式化：门套／门扇框／格栅统一专用暖奶白 #FFF7ED（sideDoorCream，
+    // 与西棚廊柱同色、同色自发光 0.05 托底，夜里不发黑）；下半门板奶油
+    // 浅粉 #FADBE2＋奶白回字线脚＋香槟金把手（见下）。无拱形亮子，净空不够；
+    // 门顶不挂壁灯（主人 2026-12-14 撤下），门廊夜光由西棚檐下串灯承担。
     // 门套：两竖挺（z -1.02~-0.95 / -0.05~+0.02）＋顶横档，外凸至 x=-3.735
-    for (const z of [-0.985, -0.015]) decor.add(box(0.059, 1.865, 0.07, m.fence, -3.7055, 0.9875, z));
-    decor.add(box(0.06, 0.07, 0.90, m.fence, -3.705, 1.885, -0.5));
+    for (const z of [-0.985, -0.015]) decor.add(box(0.059, 1.865, 0.07, m.sideDoorCream, -3.7055, 0.9875, z));
+    decor.add(box(0.06, 0.07, 0.90, m.sideDoorCream, -3.705, 1.885, -0.5));
     // 石门槛 #dcd1c1：0.92×0.06，外凸 0.04 至 x=-3.715，绝对 y 0.45~0.51
     g.add(box(0.04, 0.06, 0.92, m.stone, -3.695, 0.024, -0.5));
     // 门扇框：两侧竖挺（z -0.95~-0.90 / -0.10~-0.05）＋顶/中横档（rel 1.79~1.85 / 0.78~0.84）
-    for (const z of [-0.925, -0.075]) decor.add(box(0.04, DOOR_H, 0.05, m.trim, -3.6, DOOR_H / 2, z));
-    decor.add(box(0.04, 0.06, 0.80, m.trim, -3.6, 1.82, -0.5));
-    decor.add(box(0.04, 0.06, 0.80, m.trim, -3.6, 0.81, -0.5));
-    // 上 58% 透明玻璃＋2×3 法式六格栅（净 0.74×0.95，rel y 0.84~1.79）
+    for (const z of [-0.925, -0.075]) decor.add(box(0.04, DOOR_H, 0.05, m.sideDoorCream, -3.6, DOOR_H / 2, z));
+    decor.add(box(0.04, 0.06, 0.80, m.sideDoorCream, -3.6, 1.82, -0.5));
+    decor.add(box(0.04, 0.06, 0.80, m.sideDoorCream, -3.6, 0.81, -0.5));
+    // 上 58% 透明玻璃＋2×3 法式六格栅（净 0.74×0.95，rel y 0.84~1.79）；
+    // 格栅棂改细至 0.018，去掉老式纱门的粗方感
     // P1-4：侧门上玻璃改单面 Plane（原 0.03 厚盒体），外玻璃 renderOrder=10
     decor.add(glassPlane(0.74, 0.95, m.glass, -3.6, 1.315, -0.5, Math.PI / 2));
-    decor.add(box(0.03, 0.95, 0.03, m.trim, -3.62, 1.315, -0.5)); // 格栅竖棂
+    decor.add(box(0.02, 0.95, 0.018, m.sideDoorCream, -3.62, 1.315, -0.5)); // 格栅竖棂
     for (const y of [1.157, 1.473]) for (const z of [-0.6925, -0.3075]) {
-      decor.add(box(0.03, 0.03, 0.355, m.trim, -3.62, y, z));
+      decor.add(box(0.02, 0.018, 0.355, m.sideDoorCream, -3.62, y, z));
     } // 格栅横棂
-    // 下 42% 立体线脚门板：内芯＋奶油回字线脚（rel y 0.02~0.78）
-    decor.add(box(0.03, 0.7, 0.76, m.stone, -3.6, 0.4, -0.5));
-    for (const y of [0.06, 0.74]) decor.add(box(0.02, 0.04, 0.8, m.fence, -3.615, y, -0.5));
-    for (const z of [-0.89, -0.11]) decor.add(box(0.02, 0.64, 0.04, m.fence, -3.615, 0.4, z));
-    // 北侧浅香槟金门把（z=-0.85，rel y=0.92）；P1-5：门把关投影
-    decor.add(box(0.03, 0.14, 0.03, m.gold, -3.64, 0.92, -0.85, false));
-    // 扁平奶油门楣（rel y 1.92~1.98）＋门顶暖光壁灯（中心 y=2.50，总高 ≤0.14）
-    decor.add(box(0.06, 0.06, 1.04, m.fence, -3.705, 1.95, -0.5));
+    // 玻璃上部内嵌一道压扁微弧线脚，呼应全屋拱窗（弧顶 rel y≈1.66）
+    {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.008, 6, 32, Math.PI), m.sideDoorCream);
+      arc.rotation.y = Math.PI / 2;
+      arc.scale.y = 0.62;
+      arc.position.set(-3.622, 1.50, -0.5);
+      arc.castShadow = false;
+      arc.receiveShadow = true;
+      decor.add(arc);
+    }
+    // 下 42% 门板：奶油浅粉芯板＋暖奶白双层回字线脚（外框＋内框，rel y 0.01~0.79）。
+    // 芯板加高至 0.79、咬入中横档底 0.78，堵住玻璃与门板交界的细条破缝。
+    decor.add(box(0.03, 0.78, 0.76, m.sideDoorPink, -3.6, 0.4, -0.5));
+    for (const y of [0.06, 0.74]) decor.add(box(0.02, 0.04, 0.8, m.sideDoorCream, -3.615, y, -0.5));
+    for (const z of [-0.89, -0.11]) decor.add(box(0.02, 0.64, 0.04, m.sideDoorCream, -3.615, 0.4, z));
+    for (const y of [0.18, 0.62]) decor.add(box(0.018, 0.03, 0.56, m.sideDoorCream, -3.616, y, -0.5));
+    for (const z of [-0.765, -0.235]) decor.add(box(0.018, 0.41, 0.03, m.sideDoorCream, -3.616, 0.4, z));
+    // 北侧香槟金门把（z=-0.85，rel y=0.92）：小背板＋短颈＋圆钮；关投影
+    decor.add(box(0.015, 0.16, 0.035, m.sideDoorGold, -3.627, 0.92, -0.85, false));
+    decor.add(box(0.03, 0.018, 0.018, m.sideDoorGold, -3.643, 0.92, -0.85, false));
+    {
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), m.sideDoorGold);
+      knob.position.set(-3.662, 0.92, -0.85);
+      knob.castShadow = false;
+      knob.receiveShadow = true;
+      decor.add(knob);
+    }
+    // 扁平奶油门楣（rel y 1.92~1.98）
+    decor.add(box(0.06, 0.06, 1.04, m.sideDoorCream, -3.705, 1.95, -0.5));
     // Keep the exterior side-door plaster clear of climbing plants.
     // v16：撤下北段假窗尺寸浮雕，保持干净实墙面（避让室内冰箱与西棚玫瑰藤）
     // 西墙玫瑰藤已随 v12 移至西棚中柱 -1.25／南柱 +0.35／北柱 -2.85＋顶西梁（见 courtyard.ts），墙面不再挂藤

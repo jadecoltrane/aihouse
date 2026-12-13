@@ -109,6 +109,24 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     const py = 2.90 - 0.13 * Math.sin(Math.PI * ((u * 2) % 1));
     breath.mark(pz * 0.37, () => bead([-3.74, py, pz], i % 2 ? .020 : .025, i % 3 === 0 ? 0xffcc84 : milk));
   }
+  // Side-porch eave garland: same cord-and-bead make as the sunroom garland
+  // above, slung under the west lean-to's outer beam (x≈-5.02, beam soffit
+  // y≈2.46) across all three bays, so the side door sits in the same warm
+  // string-light family as the greenhouse. Beads + cord only, no point light.
+  {
+    const porchPt=(u:number):Pt=>[-5.02, 2.44 - 0.06 * Math.abs(Math.sin(Math.PI * u * 3)), -2.80 + u * 3.10];
+    for(let i=0;i<=30;i++){
+      const a=porchPt(i/30);
+      if(i){
+        const b=porchPt((i-1)/30),p=new T.Vector3(...a),q=new T.Vector3(...b);
+        const dir=new T.Vector3().subVectors(q,p);
+        const chain=new T.CylinderGeometry(.0045,.0045,dir.length(),3,1,true);
+        chain.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
+        geo(chain.translate(...p.lerp(q,.5).toArray()),gold);
+      }
+      bead([a[0],a[1]-.019,a[2]],i%5?.020:.028,i%3?milk:0xffcc84);
+    }
+  }
   const count=positions.length/3;
   // The balcony sconce is attached to its wall in shell.ts.
   const geometry=new T.BufferGeometry();
@@ -150,6 +168,9 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   glowAt(-1.8,1.88,-5.95,.55);    // 后院花架灯串
   glowAt(-1.8,1.88,-6.65,.55);
   glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
+  glowAt(-5.05,2.36,-2.2,.48);    // 西棚檐下串灯柔光
+  glowAt(-5.05,2.36,-1.25,.48);
+  glowAt(-5.05,2.36,-0.3,.48);
   glows.visible=false;
   root.add(glows);
   // Fence lights stay with the neighborhood. Courtyard and wall-dependent
