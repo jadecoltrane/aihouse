@@ -15,17 +15,17 @@ import { bindIndoorLife } from "./house/indoorLife";
 import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
-import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
-import {createVillaPicking} from "./villaPicking";
+import { createTapTracker, createFloorDoubleTap, type SceneAction } from "./villaInteraction";
+import { createVillaPicking } from "./villaPicking";
 import {
-  CAMERA_CONFIG,
-  PHASE_LOOK,
-  ROOM_FOCUS,
-  VIEW_CAMERA,
-  coastCamera,
-  type DayPhase,
-  type FloorView,
-  type RoomName,
+CAMERA_CONFIG,
+PHASE_LOOK,
+ROOM_FOCUS,
+VIEW_CAMERA,
+coastCamera,
+type DayPhase,
+type FloorView,
+type RoomName,
 } from "./houseConfig";
 
 /**
@@ -98,7 +98,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = PHASE_LOOK.day.exposure;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    // 柔边阴影（PCFSoft）：细构件与屋檐的影边不再是生硬锯齿硬块。
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 房子是静态壳：阴影图只渲一次，旋转不重算。
     renderer.shadowMap.autoUpdate = false;
     renderer.domElement.style.touchAction = "none";

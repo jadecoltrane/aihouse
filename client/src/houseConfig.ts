@@ -137,7 +137,9 @@ export const PHASE_LOOK: Record<
     bg: "#23304f", fogNear: 58, fogFar: 112,
     // Keep the blue sky separate from warm champagne illumination on the house.
     hemiSky: 0xffead6, hemiGround: 0xffead6, hemiIntensity: 0.44,
-    sunColor: 0xffead6, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.30, fillColor: 0xffead6, fillIntensity: 0.096,
+    // 夜里月光几乎不留实影（0.30→0.05，主人 2026-12-14 定）：墙面/门廊/
+    // 地板不再出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
+    sunColor: 0xffead6, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0xffead6, fillIntensity: 0.096,
     glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.62,
     interiorEmissive: 0.052, interiorLightIntensity: 3.15,
     interiorLightRange: 4.80, interiorLightDecay: 1.55, exposure: 1.02,

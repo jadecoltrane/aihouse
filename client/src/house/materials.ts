@@ -451,9 +451,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   m.wallInner.emissiveIntensity = phase === "day" ? 0.004 : phase === "morning" ? 0.010 : phase === "dusk" ? 0.024 : 0.036;
   m.trim.emissive.setHex(VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = m.wall.emissiveIntensity;
+  // 白柱/窗框夜间单独托底 0.08（主人 2026-12-14 定 0.06~0.10）：不再随
+  // 墙面 0.045 一起发灰，与一楼花房立柱通透一致；其余时段仍随墙面。
+  m.trim.emissiveIntensity = phase === "night" ? 0.08 : m.wall.emissiveIntensity;
   m.windowTrim.emissive.setHex(VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = m.wall.emissiveIntensity;
+  m.windowTrim.emissiveIntensity = phase === "night" ? 0.08 : m.wall.emissiveIntensity;
   // Sheer indoor window curtains pick up warm room glow at dusk/night instead of dropping into dark blue-grey shadow.
   m.curtainCream.emissive.setHex(0xffe6c6);
   m.curtainCream.emissiveIntensity = phase === "night" ? 0.30 : phase === "dusk" ? 0.10 : 0;

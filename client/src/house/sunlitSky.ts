@@ -134,7 +134,10 @@ export function createCoastalMorningSky() {
   return map;
 }
 
-const moonU=.5-52.5/360,moonV=.5+6.72/180;
+// 月亮位置（等距圆柱画布比例）：原 moonV=.5+6.72/180 把月牙压到
+// 地平线以下（仰角约 -6.7°），晚上被屋顶挡死看不见（主人 2026-12-14
+// 指出）。抬到仰角约 +14.4°：越过屋脊、落在深蓝星空里，黄昏/夜空共用。
+const moonU=.5-52.5/360,moonV=.5-14.4/180;
 function paintCrescent(ctx:CanvasRenderingContext2D,w:number,h:number,dusk=false){
   const radius=w*.00265,offset=radius*.585;
   const outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));

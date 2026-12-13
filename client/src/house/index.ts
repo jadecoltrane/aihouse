@@ -1,5 +1,5 @@
-import {RESIDENT_DOOR_LEAF} from "./residentDoors";
-import {overviewIndices} from "./overviewIndices";
+import { RESIDENT_DOOR_LEAF } from "./residentDoors";
+import { overviewIndices } from "./overviewIndices";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } from "./materials";
@@ -14,6 +14,7 @@ import { buildFurniture } from "./furniture";
 import { buildCourtyardDecor } from "./courtyardDecor";
 import { createViewController } from "./views";
 import { batchWalls } from "./wallBatches";
+import { LAYOUT } from "./villaConfig";
 import type { DayPhase, FloorView, RoomName } from "../houseConfig";
 
 /**
@@ -174,6 +175,43 @@ function classifyMaterial(
 }
 
 /**
+ * 细长构件阴影策略（主人 2026-12-14 定，合批前统一执行）：
+ * 几何本质是细杆/细条的件（两个较小维度都 ≤0.105、最长维度 ≥0.30，
+ * 即立柱/斜撑/棂条/栏杆/窗框条这类）一律不投影——细柱子不再往粉墙
+ * 和门廊地面泼杂乱暗灰影，只剩墙体与屋顶这些大面参与投影。墙/板/
+ * 瓦都是「一维薄、两维大」，不会被误伤；树干直径 0.19 也不在内。
+ * 其中白色饰条（trim/windowTrim）细件若落在西侧门廊或花房弧圈
+ * （含正上方二楼弧圈）范围内，再关受影：檐影不再把白柱切成黑灰
+ * 一截。合批键对 vc-frame 桶带受影维度（见 mergeGroupMeshes），
+ * 关掉的受影不会被同桶大件的 receiveShadow 传染回来。
+ */
+function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
+  const size = new THREE.Vector3();
+  const wp = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+    const geo = o.geometry;
+    if (!geo) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    geo.boundingBox!.getSize(size);
+    size.x *= Math.abs(o.scale.x);
+    size.y *= Math.abs(o.scale.y);
+    size.z *= Math.abs(o.scale.z);
+    const sorted = [size.x, size.y, size.z].sort((a, b) => a - b);
+    if (!(sorted[1]! <= 0.105 && sorted[2]! >= 0.30)) return;
+    o.castShadow = false;
+    const mat = o.material as THREE.Material;
+    if ((mat === mats.trim || mat === mats.windowTrim) && o.receiveShadow) {
+      o.getWorldPosition(wp);
+      const ring = Math.hypot(wp.x - LAYOUT.sunroom.cx, wp.z - LAYOUT.sunroom.cz);
+      const inSunroomArc = ring >= 2.1 && ring <= 2.7 && wp.y <= 4.1;
+      const inWestPorch = wp.x <= -3.55 && wp.y <= 3.1;
+      if (inSunroomArc || inWestPorch) o.receiveShadow = false;
+    }
+  });
+}
+
+/**
  * 按材质合并静态几何（勘误 S3 / §E2）：每 Group 内同材质的 Mesh
  * 合并为 1 个；再按绘制桶合批（见第二步），实例化网格按实例矩阵
  * 展开后同样烘进顶点色桶。玻璃也按材质合并（已分外/内/电梯三
@@ -196,7 +234,13 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
     // Keep the shadow pass for the silhouette, portico and courtyard.
     if(vc.mobile && /^(furn_|slab_|part_|study_|exterior_tray)/.test(group.name))child.castShadow=false;
-    const key = `${mat.uuid}:c${child.castShadow ? 1 : 0}`;
+    // 白色饰条（trim/windowTrim）合批键带受影维度：关受影的白柱细件
+    // 单独成键，不被同材质受影大件在合并时传染回 receiveShadow=true。
+    // 只在有关受影白柱的组启用（西棚/花房所在的 courtyard、二楼弧圈
+    // 所在的 slab_2f），其余组维持旧键、不增绘制。
+    const whiteTrim = (mat === vc.trimMat || mat === vc.frameMat)
+      && (group.name === "courtyard" || group.name === "slab_2f");
+    const key = `${mat.uuid}:c${child.castShadow ? 1 : 0}` + (whiteTrim ? `:r${child.receiveShadow ? 1 : 0}` : "");
     const entry: { mat: THREE.Material; meshes: THREE.Mesh[] } = byMat.get(key) ?? { mat, meshes: [] };
     entry.meshes.push(child);
     byMat.set(key, entry);
@@ -248,7 +292,8 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // 窗框/百叶/草坪/铺装等薄片小件合批后全被静默翻回 true。
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
     const c = classifyMaterial(mat, vc);
-    const key = `${c.key}:c${child.castShadow ? 1 : 0}`;
+    // vc-frame（白饰条）桶同样带受影维度，与第一步合并键一致（同组限定）。
+    const key = `${c.key}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" && (group.name === "courtyard" || group.name === "slab_2f") ? `:r${child.receiveShadow ? 1 : 0}` : "");
     let b = buckets.get(key);
     if (!b) {
       b = { material: c.material, geos: [], meshes: [], castShadow: false, receiveShadow: false, renderOrder: 0 };
@@ -271,20 +316,24 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
       const inst = m instanceof THREE.InstancedMesh ? m.count : 1;
       return sum + (count / 3) * inst;
     }, 0);
+    // 配对键：去掉 :c 位、保留可选的 :r 位（vc-frame 白饰条桶），
+    // 同一受影档内才做小桶合并，受影不同的两桶永不互并。
     const bases = new Set<string>();
     for (const key of buckets.keys()) {
-      const idx = key.lastIndexOf(":c");
-      if (idx > 0) bases.add(key.slice(0, idx));
+      const m = /^(.*):c[01]((?::r[01])?)$/.exec(key);
+      if (m) bases.add(m[1]! + m[2]!);
     }
     for (const base of bases) {
-      const c0 = buckets.get(`${base}:c0`);
-      const c1 = buckets.get(`${base}:c1`);
+      const rSuffix = base.match(/:r[01]$/)?.[0] ?? "";
+      const stem = rSuffix ? base.slice(0, -rSuffix.length) : base;
+      const c0 = buckets.get(`${stem}:c0${rSuffix}`);
+      const c1 = buckets.get(`${stem}:c1${rSuffix}`);
       if (!c0 || !c1) continue;
       const t0 = trisOf(c0.meshes);
       const t1 = trisOf(c1.meshes);
       const [small, big, smallKey] = t0 <= t1
-        ? [c0, c1, `${base}:c0`] as const
-        : [c1, c0, `${base}:c1`] as const;
+        ? [c0, c1, `${stem}:c0${rSuffix}`] as const
+        : [c1, c0, `${stem}:c1${rSuffix}`] as const;
       if (Math.min(t0, t1) >= 100) continue;
       big.meshes.push(...small.meshes);
       big.receiveShadow ||= small.receiveShadow;
@@ -579,6 +628,8 @@ export function buildVilla(opts?: {
     frameMat: mats.windowTrim,
   };
   // Preserve the authored chair pivots and movable lift car; pieces remain batched per group.
+  root.updateMatrixWorld(true);
+  applySlimShadowPolicy(root, mats);
   mergeGroupMeshes(root, new Set([...Object.keys(groups), "salon_chair_gemini", "salon_chair_grok", "paris_lift_car", RESIDENT_DOOR_LEAF]), vcBatch);
 
   // 透明排序：外玻璃 → 内玻璃 → 电梯玻璃。优先按 mesh 的

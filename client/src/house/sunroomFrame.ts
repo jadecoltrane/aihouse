@@ -54,10 +54,14 @@ export function addSunroomFrame(g:T.Group,m:Materials,H:number){
     const post=add("sunroom_slim_mullion",new T.BoxGeometry(.053,spring-.055,.071),m.windowTrim);
     post.rotation.y=-a-Math.PI/2;
     post.position.copy(p);
+    // 弧柱不受影（主人 2026-12-14 定）：檐影不再把白柱切成黑灰一截；
+    // 投影本就关（Mesh 默认 false），这里只补受影。
+    post.receiveShadow=false;
     const cap=point(u,spring+.007,glazeR);
     const capital=add("sunroom_mullion_cap",new T.BoxGeometry(.079,.063,.087),m.trim);
     capital.rotation.y=post.rotation.y;
     capital.position.copy(cap);
+    capital.receiveShadow=false;
   }
   for(let i=0;i<nBay;i++){
     const u0=i/nBay,u1=(i+1)/nBay;
@@ -67,6 +71,7 @@ export function addSunroomFrame(g:T.Group,m:Materials,H:number){
       const middle=(upper+spring)/2, p=point(u,middle,glazeR-.001);
       const above=add("sunroom_glass_transom_post",new T.BoxGeometry(.033,upper-spring,.044),m.windowTrim);
       above.rotation.y=-(start+u*span)-Math.PI/2;above.position.copy(p);
+      above.receiveShadow=false;
     }
     const key=point((u0+u1)/2,spring+.418,rGlass-.006);
     const detail=add("sunroom_arch_keystone",new T.BoxGeometry(.069,.069,.033),m.trim);

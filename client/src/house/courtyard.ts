@@ -267,14 +267,23 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     g.add(box(.194,.126,3.35,m.trim,-5.018,2.524,-1.25));
     g.add(box(.086,.053,3.414,m.windowTrim,-5.142,2.529,-1.25));
     g.add(box(.106,.118,3.3,m.trim,-3.725,2.88,-1.25));
+    // 西棚立柱/斜撑不投影也不受影（主人 2026-12-14 定）：细柱子不再往
+    // 粉墙和门廊地面泼脏影，柱身也不被屋檐影切成黑灰一截。
     for (const z of [-2.85, -1.25, .35]) {
-      g.add(box(.1,1.94,.1,m.trim,-4.95,1.50,z));
-      g.add(box(.16,.08,.16,m.trim,-4.95,.49,z));
+      const post = box(.1,1.94,.1,m.trim,-4.95,1.50,z);
+      post.castShadow = false; post.receiveShadow = false;
+      g.add(post);
+      const postBase = box(.16,.08,.16,m.trim,-4.95,.49,z);
+      postBase.castShadow = false;
+      g.add(postBase);
       const brace = box(.054,.39,.054,m.trim,-4.95,2.335,z+(z<0?.102:-.102));
       brace.rotation.x=z<0?.61:-.61;
+      brace.castShadow = false; brace.receiveShadow = false;
       g.add(brace);
     }
-    g.add(box(.1,2.38,.1,m.trim,-3.725,1.64,.4));
+    const wallPost = box(.1,2.38,.1,m.trim,-3.725,1.64,.4);
+    wallPost.castShadow = false; wallPost.receiveShadow = false;
+    g.add(wallPost);
 
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
