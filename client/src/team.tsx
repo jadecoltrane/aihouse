@@ -1,10 +1,6 @@
 import { memo } from "react";
 import type { ApiResponse } from "./api";
 import type { api } from "./api";
-import chiiAvatar from "./assets/chii-white-dress.jpg";
-import geminiAvatar from "./assets/gemini-stand.png";
-import grokAvatar from "./assets/grok-stand.png";
-import codexAvatar from "./assets/codex-stand.png";
 
 export type Member = ApiResponse<typeof api, "getTeam">["members"][number];
 export type Status = Member["status"];
@@ -41,40 +37,27 @@ export function relTime(iso: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-/** Preserve the crop used by the team bar, member panels, and Widget. */
-const AVATARS: Record<
-  Figure,
-  { image: string; tile: string; scale: number; shiftX: string; shiftY: string }
-> = {
-  chick: { image: chiiAvatar, tile: "#fdeedd", scale: 1.2, shiftX: "-50%", shiftY: "-8%" },
-  gemini: { image: geminiAvatar, tile: "#ece7fb", scale: 1.52, shiftX: "-49%", shiftY: "-10.7%" },
-  grok: { image: grokAvatar, tile: "#f3e9dc", scale: 1.56, shiftX: "-49%", shiftY: "-13%" },
-  codex: { image: codexAvatar, tile: "#dfe4f3", scale: 2.1, shiftX: "-43%", shiftY: "-11%" },
+/** Member discs: the character portraits were removed with the old
+ *  resident models, so the bar/panels/widget use a plain initial disc
+ *  in each member's tile colour. Memoized: status refreshes re-render
+ *  the member bar, and the disc must not be repainted when only the
+ *  status dot changed. */
+const AVATARS: Record<Figure, { label: string; tile: string }> = {
+  chick: { label: "叽", tile: "#fdeedd" },
+  gemini: { label: "Ge", tile: "#ece7fb" },
+  grok: { label: "Gr", tile: "#f3e9dc" },
+  codex: { label: "GPT", tile: "#dfe4f3" },
 };
 
-/** Round clay-face avatar, for the widget. Memoized: status
- *  refreshes re-render the member bar, and the avatar <img>
- *  must not be touched (no re-decode/repaint) when only the
- *  status dot changed. */
 export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
   const avatar = AVATARS[figure];
   return (
     <span
-      className="relative block shrink-0 overflow-hidden rounded-full"
-      style={{ width: size, height: size, background: avatar.tile }}
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-[var(--dim)]"
+      style={{ width: size, height: size, background: avatar.tile, fontSize: size * (avatar.label.length > 2 ? 0.3 : 0.38) }}
       aria-hidden="true"
     >
-      <img
-        src={avatar.image}
-        alt=""
-        draggable={false}
-        className="absolute left-1/2 top-0 h-auto max-w-none object-contain"
-        style={{
-          width: size * avatar.scale,
-          maxWidth: "none",
-          transform: `translate(${avatar.shiftX}, ${avatar.shiftY})`,
-        }}
-      />
+      {avatar.label}
     </span>
   );
 },(a,b)=>a.figure===b.figure&&a.size===b.size);

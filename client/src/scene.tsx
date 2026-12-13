@@ -1,12 +1,7 @@
 import { memo, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
-import { sharedGptFigure } from "../../server/src/figure-state";
-import { mountOpeningCast } from "./openingCast";
-import { canRevealVilla } from "./openingActorReadiness";
-import { coastalHorizon, TEAM_POLL_MS } from "./houseConfig";
+import { coastalHorizon } from "./houseConfig";
 import { buildVilla } from "./house/index";
 import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
@@ -67,25 +62,6 @@ const DEFAULT_TARGET = new THREE.Vector3(
  * 相机／渲染器常驻，不随状态刷新。
  */
 export const Scene3D = memo(function Scene3D(props: Props) {
-  const workFlags=useQuery({
-    queryKey:["memberStatus"],
-    queryFn:()=>api.getMemberStatus({}),
-    select:(data)=>{
-      const on=(id:string)=>data.members.some(m=>m.id===id&&m.status==="working")?"1":"0";
-      const gptOn=sharedGptFigure(data.members).destination==="desk"?"1":"0";
-      return `${on("chii")}${on("gemini")}${on("grok")}${gptOn}`;
-    },
-    refetchInterval:TEAM_POLL_MS,
-    refetchOnWindowFocus:false,
-    refetchOnReconnect:false,
-  });
-  const residentWorking=useRef<{chii?:boolean;gemini?:boolean;grok?:boolean;gpt?:boolean}>({});
-  if(workFlags.data){
-    residentWorking.current.chii=workFlags.data[0]==="1";
-    residentWorking.current.gemini=workFlags.data[1]==="1";
-    residentWorking.current.grok=workFlags.data[2]==="1";
-    residentWorking.current.gpt=workFlags.data[3]==="1";
-  }
   const wrapRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -178,15 +154,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
-    const openingCast=mountOpeningCast(house.groups,undefined,wrap);
-    const openingStarted=performance.now();
-    let openingReleased=false;
-    const openingCover=document.createElement("div");
-    openingCover.setAttribute("role","status");
-    openingCover.textContent="小屋开门中";
-    openingCover.style.cssText="position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;background:#faf0ec;color:#70576c;font-size:13px;letter-spacing:.17em";
-    wrap.dataset.actorStage="loading";
-    wrap.appendChild(openingCover);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
@@ -573,19 +540,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickBayWheel(dt, reduceMotion, camera);
         tickCoastalLife(dt, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,pure:propsRef.current.pure,working:residentWorking.current});
         renderer.render(scene, camera);
-        const models=openingCast.readyCount,total=openingCast.total;
-        if(wrap.dataset.actorModels!==String(models))wrap.dataset.actorModels=String(models);
-        if(!openingReleased&&(propsRef.current.floorView==="coast"||canRevealVilla(now,openingStarted,models,total))){
-          openingReleased=true;
-          openingCast.releaseFirstFrame();
-          openingCover.remove();
-        }
-        if(openingReleased){
-          const state=models===total?"ready":"fallback";
-          if(wrap.dataset.actorStage!==state)wrap.dataset.actorStage=state;
-        }
         lastPaint = now;
         resumePaint = false;
       }
@@ -626,9 +581,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       picker.dispose();
       controls.dispose();
-      openingCover.remove();
-      delete wrap.dataset.actorStage;delete wrap.dataset.actorModels;
-      openingCast.dispose();
       house.dispose();
       sun.shadow.dispose();
       sunlitSky?.dispose();

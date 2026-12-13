@@ -9,7 +9,6 @@ import {
 } from "./eventBus";
 import * as schema from "./schema";
 import { privileged } from "@space/privileged";
-import { sharedGptFigure } from "./figure-state";
 import { indexShape,createShape,detailShape,agentShape,listForJade,createForJade,readForJade,chooseForJade,stopForJade,agentCall } from "./projects-space";
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
 const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
@@ -131,7 +130,6 @@ export const Actions = {
   createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,privileged:[privileged.publicDebateCreate],handler:createDebateForJade}),
   readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string()}),response:debateViewShape,privileged:[privileged.publicDebateRead],async handler(ctx,args){return readDebateForJade(ctx,args.id);}}),
   debateAgent:defineAction({description:"Host credential only, single microphone operations.",request:debateAgentShape,response:z.object({data:z.unknown()}),privileged:[privileged.verifyMemberToken,privileged.publicDebateList,privileged.publicDebateRead,privileged.publicDebateChange],handler:debateAgent}),
-  getGptFigureState: defineAction({description:"Single GPT figure projection for the future 3D character runtime; either GPT working maps to desk.",request:z.object({}),response:z.object({figure:z.literal("codex"),destination:z.enum(["desk","idle"]),activity:z.enum(["self","delegated"]).nullable(),activeMembers:z.array(z.string())}),async handler(ctx){await ensureTeam(ctx);return sharedGptFigure(await ctx.db<typeof schema>().select().from(schema.members));}}),
   listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicProjectList],handler:listForJade}),
   createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,privileged:[privileged.publicProjectCreate],handler:createForJade}),
   readRoundTable: defineAction({description:"Owner project view; blind votes filtered until reveal.",request:z.object({id:z.string()}),response:detailShape,privileged:[privileged.publicProjectRead],async handler(ctx,args){return readForJade(ctx,args.id);}}),
