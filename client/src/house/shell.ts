@@ -757,7 +757,6 @@ export function buildShell(m: Materials): GroupMap {
     dressWallWindows(g, m, "e1", f1, "e", 0, 3.6);
     const dgE1 = makeCutDecor(g);
     dressEast(dgE1,m,"e1",f1);
-    // 东侧转角柱与西侧同款（原先只有西墙有，东南/东北角光秃秃）
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE1, m, 3.525, rel(2.05, f1), -2.4, "w");
 
@@ -800,7 +799,6 @@ export function buildShell(m: Materials): GroupMap {
     decor.add(box(0.03, 0.14, 0.03, m.gold, -3.64, 0.92, -0.85, false));
     // 扁平奶油门楣（rel y 1.92~1.98）＋门顶暖光壁灯（中心 y=2.50，总高 ≤0.14）
     decor.add(box(0.06, 0.06, 1.04, m.fence, -3.705, 1.95, -0.5));
-    // 门顶壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=-3.675，朝西）
     // 一楼西墙攀墙蔷薇：主藤在侧门北侧墙面，花簇贴墙散开（浅粉玫瑰＋深绿叶）
     {
       const vineFlowers: [number, number, number][] = [];
@@ -889,7 +887,6 @@ export function buildShell(m: Materials): GroupMap {
     dressDoorArchInOpening(makeCutDecor(gNW), m, { cx: 1.8, cy: DOOR_H + 0.23, cz: -5.15, w: 1.0, h: 0.42, facing: "n", frameMat: m.windowTrim, lampDx: 0.15 });
     // 东墙：实心奶油墙（v14：B 窗 w1f_tea_e 已删；v19 P1-2：南止于 -2.975 紧顶主楼北墙外皮，零重叠）
     ewWall(g, 3.6, -5.075, -2.975, H, m.wall, winHolesEW("teaE", f1), m.wallInner, -1);
-    // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.675，朝东），不加真实点光源，关投影
     const panel=facadePanel(m,1.22,1.81);
     panel.rotation.y=Math.PI/2;
     panel.position.set(3.675,.265,-4);
@@ -1029,8 +1026,7 @@ export function buildShell(m: Materials): GroupMap {
     g.add(studioSouthWall);
     const studioSouthInner = splitFaceByLocalNormal(studioSouthWall, 0, 0, -1, m.wallInner);
     if (studioSouthInner) g.add(studioSouthInner);
-    // 工作室南外墙一对自发光复古壁灯（z=0.49，P1-17）；黄标闪烁次修：灯体 castShadow=false，与全屋其他壁灯一致，消灯周阴影 acne
-    // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=0.475，朝南）
+    // 工作室南外墙不再挂重复壁灯。
     // 2F 西南露台檐口：原红白条纹遮阳篷已删，改纯白檐口板＋细檐线，
     // 贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空。
     {
