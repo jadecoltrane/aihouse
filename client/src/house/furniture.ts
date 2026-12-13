@@ -1,3 +1,4 @@
+import { buildIvoryKitchen } from "./kitchenIvory";
 import { addSunroomCanopy } from "./sunroomCanopy";
 import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
@@ -674,44 +675,12 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const g = makeFloorGroup(G, "furn_1f", FLOOR_Y.f1);
 
     /* ---------- 1F 厨房（西北 x -3.525~-0.46, z -2.825~0.44） ---------- */
-    // 1. 北墙法式奶油白橱柜（x -3.45~-0.55, z -2.79~-2.25, 高 0.62）
-    g.add(box(2.9, 0.56, 0.54, fm.creamWood, -2.0, 0.28, -2.52, true));
-    // 沿灶台与水槽边缘分段。v19 两扇北窗下只留低柜和水槽。
-    for(const [x,w] of [[-3.365,.17],[-2.69,.26],[-1.205,1.31]] as const){
-      const board=box(w,.06,.56,fm.oak,x,.59,-2.51,false);
-      board.name="kitchen_honed_worktop";
-      if(suite&&tabletop)applyTopFinish(board,tabletop,"honed-cream",{x0:-3.45,x1:-.55,z0:-2.79,z1:-2.23});
-      g.add(board);
-    }
-    // 农舍白色陶瓷水槽（x -2.56~-1.86，居中 x=-2.21 正对厨房北窗 w1f_n_kitchen1）
-    g.add(box(0.7, 0.08, 0.56, fm.ceramic, -2.21, 0.6, -2.51, false));
-    g.add(box(0.58, 0.03, 0.42, fm.oat, -2.21, 0.655, -2.51, false)); // 槽底微凹视觉
-    // 黄铜复古水龙头
-    const faucet = cyl(0.014, 0.014, 0.16, fm.brass, -2.21, 0.72, -2.72, 6);
-    faucet.castShadow = false;
-    g.add(faucet);
-    const spout = cyl(0.012, 0.012, 0.1, fm.brass, -2.21, 0.78, -2.67, 6);
-    spout.rotation.x = Math.PI / 2;
-    spout.castShadow = false;
-    g.add(spout);
-
-    // v19 仅最西墙垛 x=-3.40~-2.70 可挂柜。烟机、吊柜与灶台同轴，不遮窗。
-    g.add(box(0.46, 0.06, 0.56, fm.oakDark, STOVE_X, 0.59, -2.51, false));
-    for (const dx of [-0.11, 0.11]) {
-      for (const z of [-2.6, -2.42]) {
-        const burner = cyl(0.06, 0.06, 0.03, fm.copper, STOVE_X + dx, 0.635, z, 8);
-        burner.castShadow = false;
-        g.add(burner);
-      }
-    }
-    // 铜锅和珐琅壶随灶眼对齐。
-    g.add(cyl(0.11, 0.1, 0.08, fm.copper, STOVE_X - 0.11, 0.69, -2.42, 12));
-    const panHandle = cyl(0.012, 0.012, 0.16, fm.brass, STOVE_X + 0.05, 0.71, -2.42, 6);
-    panHandle.rotation.z = Math.PI / 2;
-    panHandle.castShadow = false;
-    g.add(panHandle);
-    g.add(cyl(0.085, 0.1, 0.12, fm.ceramicBlue, STOVE_X + 0.11, 0.71, -2.6, 12));
-    const kitchenNorth = wallLinked(g, "wall_1f_n_w");
+    const kitchen=buildIvoryKitchen(tabletop);
+    const kitchenNorth=wallLinked(g,"wall_1f_n_w");
+    const kitchenWest=wallLinked(g,"wall_1f_w");
+    kitchenNorth.add(kitchen.hood);kitchenWest.add(kitchen.fridge);
+    g.add(kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso,kitchen.island);
+    extraMaterials.push(...kitchen.materials);
     // Solid pier between the two arched kitchen windows. Bind these directly
     // to the existing furniture batches so a lowered wall leaves no sconce.
     const taskX=-1.565;
@@ -729,60 +698,6 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       part.userData.mountSupport="wall_1f_n_w";
       g.add(part);
     }
-    kitchenNorth.add(box(0.56, 0.16, 0.42, fm.creamWood, STOVE_X, 1.46, -2.58, false));
-    kitchenNorth.add(box(0.58, 0.036, 0.44, fm.oak, STOVE_X, 1.362, -2.58, false));
-    kitchenNorth.add(box(0.66, 0.56, 0.3, fm.creamWood, STOVE_X, 1.82, -2.64, false));
-    kitchenNorth.add(box(0.68, 0.036, 0.32, fm.oak, STOVE_X, 2.118, -2.64, false));
-
-    if(suite){
-      for(const [x,w] of [[-3.08,.53],[-2.41,.49],[-1.85,.49],[-1.28,.50],[-.78,.37]] as const){
-        g.add(box(w,.38,.013,suite.sage,x,.319,-2.248,false));
-        for(const side of [-1,1]){
-          g.add(box(w-.048,.006,.003,suite.cream,x,.319+side*.159,-2.240,false));
-          g.add(box(.006,.315,.003,suite.cream,x+side*(w/2-.025),.319,-2.240,false));
-        }
-        for(const dx of [-.055,.055])g.add(box(.018,.018,.014,suite.brass,x+dx,.460,-2.231,false));
-        g.add(box(.11,.014,.012,suite.brass,x,.46,-2.222,false));
-      }
-      kitchenNorth.add(box(.548,.39,.011,suite.sage,STOVE_X,1.821,-2.484,false));
-      kitchenNorth.add(box(.48,.335,.004,suite.cream,STOVE_X,1.821,-2.477,false));
-      kitchenNorth.add(box(.16,.018,.014,suite.brass,STOVE_X,1.708,-2.465,false));
-    }
-
-    // 2. 冰箱收至 v14 的 z=-1.625~-1.025，灶前留出站位，南端不压侧门。
-    const kitchenWest = wallLinked(g, "wall_1f_w");
-    kitchenWest.add(box(0.56, 1.46, 0.6, fm.ceramic, -3.21, 0.73, -1.325, true));
-    kitchenWest.add(box(0.03, 0.03, 0.56, fm.oat, -2.915, 0.96, -1.325, false));
-    kitchenWest.add(box(0.03, 0.22, 0.03, m.gold, -2.915, 1.16, -1.12, false));
-    kitchenWest.add(box(0.03, 0.18, 0.03, m.gold, -2.915, 0.76, -1.12, false));
-
-    // 3. 中央原木法式岛台（IMG_0316.JPG 灵魂！x -2.25~-1.35, z -1.35~-0.75, 高 0.58）
-    if(suite) g.add(collectionTable(suite,"island",-1.8,-1.05,.9,.6,.58,"island",tabletop)); else {
-      g.add(box(0.9, 0.06, 0.6, fm.oak, -1.8, 0.55, -1.05, true)); // 厚实蜂蜜木台面
-      for (const dx of [-0.4, 0.4]) {
-        for (const dz of [-0.25, 0.25]) {
-          g.add(box(0.06, 0.52, 0.06, fm.oak, -1.8 + dx, 0.26, -1.05 + dz, false));
-        }
-      }
-      g.add(box(0.74, 0.036, 0.5, fm.oak, -1.8, 0.16, -1.05, false)); // 下层置物格
-    }
-    // 下层藤编收纳篮 ×2
-    g.add(box(0.28, 0.15, 0.34, fm.oat, -2.02, 0.253, -1.05, false));
-    g.add(box(0.28, 0.15, 0.34, fm.oat, -1.58, 0.253, -1.05, false));
-    // 台面面包篮与新鲜法棍面包（IMG_0316.JPG 细节）
-    g.add(box(0.26, 0.07, 0.2, fm.oat, -1.72, 0.615, -1.05, false));
-    const bread1 = cyl(0.032, 0.032, 0.22, fm.bread, -1.75, 0.67, -1.05, 8);
-    bread1.rotation.z = Math.PI / 2.6;
-    bread1.castShadow = false;
-    g.add(bread1);
-    const bread2 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), fm.bread);
-    bread2.scale.set(1.2, 0.75, 1);
-    bread2.position.set(-1.67, 0.665, -1.03);
-    bread2.castShadow = false;
-    g.add(bread2);
-    // 砧板＋小陶碗
-    g.add(box(0.22, 0.028, 0.16, fm.oakDark, -2.04, 0.594, -1.05, false));
-
     // 4. 法式瓶罐多层开放储物架（IMG_0316.JPG 标志性细节！贴花房北隔断北侧 x -2.45~-1.45, z 0.14~0.41）
     g.add(box(1.0, 0.04, 0.26, fm.creamWood, -1.95, 0.02, 0.275, false));
     for (const sx of [-2.43, -1.47]) g.add(box(0.04, 1.24, 0.26, fm.creamWood, sx, 0.66, 0.275, false));

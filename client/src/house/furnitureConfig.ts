@@ -1,3 +1,4 @@
+import { KITCHEN_LAYOUT, KITCHEN_TARGETS } from "./kitchenLayout";
 import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
 import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
@@ -41,6 +42,8 @@ export interface FurnitureSlot {
   bedHeight?: number;
   /** Physical cushion center; the slot x/z remains the approach on walkable floor. */
   seatTarget?: { x:number; y:number; z:number };
+  /** Reach point on the rendered fixture, independent of the walkable standing slot. */
+  interactTarget?: { x:number; y:number; z:number };
   /** Physical coverlet center. x/z above still names the walkable approach. */
   lieTarget?: { x:number; y:number; z:number };
 }
@@ -136,7 +139,7 @@ export const FURNITURE_COLORS = {
 } as const;
 
 /** v19 厨房北墙仅最西 0.70H 为实墙，灶、烟机、吊柜和操作位共轴。 */
-export const STOVE_X = -3.05;
+export const STOVE_X = KITCHEN_LAYOUT.range.x;
 
 function obstacle(
   id: string, name: string, room: FurnitureItemConfig["room"], floor: FurnitureItemConfig["floor"],
@@ -154,39 +157,39 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   /* ===================== 1F ===================== */
   {
     id: "kitchen_counter_n",
-    name: "法式L型厨房橱柜与灶台",
+    name: "奶油法式橱柜与珐琅燃气灶",
     room: "厨房",
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: -3.45, x1: -0.55, z0: -2.79, z1: -2.23 },
+    footprint: { ...KITCHEN_LAYOUT.counter, z1:-2.19 },
     slots: [
-      { id: "kitchen_stove_slot", x: STOVE_X, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
-      { id: "kitchen_sink_slot", x: -2.2, y: f1, z: -1.96, facingDeg: 0, action: "Cooking" },
+      { id: "kitchen_stove_slot", x: STOVE_X, y: f1, z: -1.96, facingDeg: 0, action: "Cooking", interactTarget:KITCHEN_TARGETS.stove },
+      { id: "kitchen_sink_slot", x: KITCHEN_LAYOUT.sink.x, y: f1, z: -1.96, facingDeg: 0, action: "Cooking", interactTarget:KITCHEN_TARGETS.sink },
     ],
   },
   {
     id: "kitchen_fridge",
-    name: "法式复古奶油冰箱",
+    name: "樱花粉法式复古冰箱",
     room: "厨房",
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: -3.49, x1: -2.89, z0: -1.625, z1: -1.025 },
+    footprint: KITCHEN_LAYOUT.fridge.footprint,
     slots: [
-      { id: "kitchen_fridge_slot", x: -2.61, y: f1, z: -1.325, facingDeg: 270, action: "Eat" },
+      { id: "kitchen_fridge_slot", x: -2.61, y: f1, z: -1.325, facingDeg: 270, action: "Eat", interactTarget:KITCHEN_TARGETS.fridge },
     ],
   },
   {
     id: "kitchen_island",
-    name: "原木法式厨房岛台",
+    name: "奶油法式实心岛台",
     room: "厨房",
     floor: 1,
     tags: ["Life_Food"],
     blocking: true,
-    footprint: { x0: -2.25, x1: -1.35, z0: -1.35, z1: -0.75 },
+    footprint: KITCHEN_LAYOUT.island.footprint,
     slots: [
-      { id: "kitchen_island_slot", x: -1.8, y: f1, z: -0.48, facingDeg: 0, action: "Eat" },
+      { id: "kitchen_island_slot", x: KITCHEN_LAYOUT.island.x, y: f1, z: -0.48, facingDeg: 0, action: "Eat", interactTarget:KITCHEN_TARGETS.island },
     ],
   },
   {

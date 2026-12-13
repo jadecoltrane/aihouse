@@ -8,10 +8,13 @@ import { DRESSING_SALON, FIRST_FLOOR_PLAN, LIVING_SECTIONAL } from "./firstFloor
 const X0 = -4.25, Z0 = -5.35, SPAN = 8.5;
 const SIZE = 1024;
 export const FLOOR_FINISH = {
+  // At the right, the join steps back to the island edge, not the dining zone.
   kitchenX: -.49,
-  kitchenIslandX: -1.305,
-  kitchenStepZ: -1.55,
-  kitchenSouth: -.63,
+  kitchenIslandX: -1.28,
+  kitchenStepZ: -1.59,
+  kitchenSouth: -.665,
+  kitchenTile: .309,
+  kitchenBorder: .032,
   sunroomX: LAYOUT.sunroom.cx,
   sunroomNorth: LAYOUT.sunroom.cz,
   teaNorth: -2.9,
@@ -22,7 +25,7 @@ const oak: Palette = ["#d5c0ad", "#dbc6b4", "#ceb8a6", "#d7bfaf", "#dfc9b7"];
 const broadOak: Palette = ["#d8c6b9", "#ddccbe", "#d3c0b4", "#d9c6ba", "#e2d0c2"];
 const limestone: Palette = ["#e1d4c6", "#e2d6ca", "#ded1c4", "#e8dace", "#ebded2"];
 const teaStone: Palette = ["#e3d0c5", "#e6d6cc", "#ddc9be", "#e3d1c2", "#e8d4c8"];
-type Kind = "parquet" | "check" | "flags" | "tea" | "boards";
+type Kind = "parquet" | "flags" | "tea" | "boards";
 type Zone = { type: Kind; x0: number; x1: number; z0: number; z1: number };
 const groundZones: Zone[] = [
   { type: "flags", x0: X0, x1: FLOOR_FINISH.sunroomX, z0: FLOOR_FINISH.sunroomNorth, z1: Z0 + SPAN },
@@ -36,14 +39,69 @@ export const F1_INLAID_RUGS = {
   entry: {x:.55, z:2.28, w:.65, d:.47},
 } as const;
 
-/** One continuous, stepped kitchen perimeter; the southern elbow stops just after the island. */
-function paintKitchen(g:CanvasRenderingContext2D, sunny:boolean){
-  const {kitchenX, kitchenIslandX, kitchenStepZ, kitchenSouth, teaNorth}=FLOOR_FINISH;
+/** Walkable cabinet/aisle/island zone. Its z step follows the east side of the island. */
+export function isKitchenFinish(x:number,z:number){
+  const {kitchenX,kitchenIslandX,kitchenStepZ,kitchenSouth,teaNorth}=FLOOR_FINISH;
+  return x>=X0 && x<=(z<kitchenStepZ?kitchenX:kitchenIslandX) && z>=teaNorth && z<=kitchenSouth;
+}
+
+function paintKitchen(g:CanvasRenderingContext2D,sunny:boolean){
+  const {kitchenX, kitchenIslandX, kitchenStepZ, kitchenSouth, teaNorth,
+    kitchenTile:d,kitchenBorder}=FLOOR_FINISH;
   g.save();g.beginPath();
   g.moveTo(X0,teaNorth);g.lineTo(kitchenX,teaNorth);g.lineTo(kitchenX,kitchenStepZ);
   g.lineTo(kitchenIslandX,kitchenStepZ);g.lineTo(kitchenIslandX,kitchenSouth);
   g.lineTo(X0,kitchenSouth);g.closePath();g.clip?.();
-  drawFloor("check",g,sunny);g.restore();
+
+  const porcelain=sunny?["#faf2e5","#f7eee0","#fcf4e8","#f8f0e4"]:["#f5e9dc","#f1e3d5","#f6ede2","#f3e7db"];
+  const seam=.005;
+  g.fillStyle=sunny?"#e6d6c5":"#e3d2c3";
+  g.fillRect(X0,teaNorth,kitchenX-X0,kitchenSouth-teaNorth);
+  for(let ix=-13;ix<=0;ix++)for(let iz=-8;iz<=0;iz++){
+    const x=kitchenX+ix*d,z=kitchenSouth+iz*d;
+    if(z>=kitchenSouth || x>=kitchenX || (z>=kitchenStepZ&&x>=kitchenIslandX))continue;
+    const h=variant(ix,iz,16),flip=h%2===0?-1:1, a=(h%6)*.028;
+    g.fillStyle=porcelain[h%porcelain.length]!;
+    g.fillRect(x+seam,z+seam,d-2*seam,d-2*seam);
+
+    // A little in-tile variation and some almost blank stones. Hairlines
+    // die into a wide pale calcite cloud before they reach the next joint.
+    if(h%7===0)continue;
+    g.save();g.translate(x+d*.5,z+d*.5);g.scale(flip,1);
+    g.rotate((h%5-2)*.14);
+    g.beginPath();
+    if(h%4===0){
+      g.moveTo(-d*.41,-d*(.16+a));
+      g.bezierCurveTo(-d*.25,-d*.20,-d*.12,-d*.02,d*.02,-d*.07);
+      g.bezierCurveTo(d*.17,-d*.10,d*.27,d*.20,d*.37,d*.21);
+    }else if(h%4===1){
+      g.moveTo(-d*.30,d*.35);
+      g.bezierCurveTo(-d*.17,d*.28,-d*.25,d*.02,-d*.10,-d*.03);
+      g.bezierCurveTo(d*.04,-d*.04,d*.05,-d*.17,d*.13,-d*.28);
+    }else{
+      g.moveTo(-d*.41,d*(.17+a));
+      g.bezierCurveTo(-d*.22,d*.18,-d*.15,-d*(.10+a),d*.02,-d*.06);
+      g.bezierCurveTo(d*.16,-d*.04,d*.19,-d*(.34-a),d*.31,-d*.29);
+    }
+    g.strokeStyle="rgba(182,154,134,.058)";g.lineWidth=.019;g.stroke();
+    g.strokeStyle="rgba(159,133,115,.104)";g.lineWidth=.004;g.stroke();
+    if(h%6===3){
+      g.beginPath();g.moveTo(d*.02,-d*.06);g.bezierCurveTo(d*.10,-d*.06,d*.13,d*.06,d*.30,d*.035);
+      g.strokeStyle="rgba(175,151,134,.085)";g.lineWidth=.004;g.stroke();
+    }
+    g.restore();
+  }
+  // A single matte champagne seam at the parquet interface; no extra floor
+  // geometry, bright metal reflection or shadow pass.
+  const rim=kitchenBorder*.5;
+  g.beginPath();
+  g.moveTo(kitchenX-rim,teaNorth);g.lineTo(kitchenX-rim,kitchenStepZ-rim);
+  g.lineTo(kitchenIslandX-rim,kitchenStepZ-rim);g.lineTo(kitchenIslandX-rim,kitchenSouth-rim);
+  g.lineTo(X0,kitchenSouth-rim);
+  g.lineJoin="miter";g.lineWidth=kitchenBorder;
+  g.strokeStyle=sunny?"#c4a784":"#bc9d7d";g.stroke();
+  g.lineWidth=.007;g.strokeStyle=sunny?"#d7bfa1":"#ceb599";g.stroke();
+  g.restore();
 }
 
 function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
@@ -194,16 +252,6 @@ function drawFloor(kind: Kind, g: CanvasRenderingContext2D, sunny: boolean) {
       const board = variant(col,row,broadOak.length);
       plank(g,col*1.44+mod(row,3)*.48,row*.28,1.44,.28,"x",(sunny?sunnyBoards:broadOak)[board]!,
         variant(col+3,row+5,64),.0045);
-    }
-  } else if (kind === "check") {
-    const d=.285;
-    g.fillStyle=sunny?"#e3c7bd":"#d5b8af";g.fillRect(X0,Z0,SPAN,SPAN);
-    const chalk=sunny?["#faf2e8","#fdf6ee","#f9f0e9"]:["#f2e4d5","#f4e6db","#f0e2d6"];
-    const rose=sunny?["#efb9ca","#f5c5d2","#f2bfce"]:["#e4c1c7","#ebc8ca","#e8c4c8"];
-    for(let ix=-17;ix<=16;ix++)for(let iz=-12;iz<=2;iz++){
-      const n=variant(ix,iz,3);
-      g.fillStyle=(mod(ix+iz,2)===0?chalk:rose)[n]!;
-      g.fillRect(FLOOR_FINISH.kitchenX+ix*d+.006,FLOOR_FINISH.kitchenSouth+iz*d+.006,d-.012,d-.012);
     }
   } else {
     const tileW=kind==="flags"?.55:.47, tileH=kind==="flags"?.375:.47;

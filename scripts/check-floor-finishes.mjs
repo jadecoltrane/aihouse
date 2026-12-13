@@ -2,7 +2,7 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { buildVilla } from "../client/src/house/index.ts";
-import { FLOOR_FINISH,floorFinishUv } from "../client/src/house/floorFinishes.ts";
+import { FLOOR_FINISH,floorFinishUv,isKitchenFinish } from "../client/src/house/floorFinishes.ts";
 import { FLOOR_Y } from "../client/src/house/villaConfig.ts";
 
 globalThis.requestAnimationFrame=()=>0;
@@ -23,9 +23,19 @@ function surface(f,x,z,tex){
 }
 const ground="villa_partitioned_ground_floors", upper="villa_greige_wide_oak";
 const seam=FLOOR_FINISH.kitchenX;
-const a=surface("f1",seam-.02,-1.17,ground); // kitchen side of existing threshold
-const b=surface("f1",seam+.02,-1.17,ground); // dining side, same projected atlas
+const a=surface("f1",seam-.02,-1.92,ground); // kitchen side of existing threshold
+const b=surface("f1",seam+.02,-1.92,ground); // dining side, same projected atlas
 assert.equal(a,b);
+for(const [x0,x1,z0,z1] of [
+  [-3.45,-.55,-2.79,-2.23], // range, sink and north base cabinet
+  [-3.49,-2.89,-1.625,-1.025], // fridge and western task access
+  [-2.25,-1.35,-1.35,-.75], // island
+]){
+  for(const x of [x0,x1])for(const z of [z0,z1])assert(isKitchenFinish(x,z),[x,z]);
+}
+for(const [x,z] of [[-.5,-1.5],[-1.25,-1.1],[-1.34,-.63],[-.39,-.21],[-.889,-.709],[-2.7,-.54]])
+  assert(!isKitchenFinish(x,z),[x,z]); // dining chair pull area stays parquet
+assert(FLOOR_FINISH.kitchenBorder<=.035);
 surface("f1",-1.82,.58,ground); // sunroom; keep its arc geometry
 surface("f1",2.5,1.48,ground); // dining/living
 surface("f1",1.93,-4.04,ground); // tea extension shares world projection
