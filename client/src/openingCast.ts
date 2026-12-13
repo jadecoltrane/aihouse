@@ -8,6 +8,8 @@ import type { DayPhase, FloorView } from "./houseConfig";
 import { openingActorFallback, bindOpeningActorReveal } from "./openingActorFallback";
 import { advanceActorReveal } from "./openingActorReadiness";
 import { prepareResidentMotion } from "./residentWalk";
+import { attachResidentExpression, type ResidentExpressionRig } from "./residentExpressions";
+import { ResidentBubbleLayer } from "./residentBubbles";
 import { ResidentLifeDirector, type ResidentFloor, type ResidentId } from "./residentLife";
 
 const BASE = "https://raw.githubusercontent.com/jadecoltrane/aihouse/71ee1af5d7f37015b757e26a78bfa9afd20ac52a/assets/models/";
@@ -21,23 +23,48 @@ type Actor = {
   revealed: boolean;
   mixer?: T.AnimationMixer;
   model?: T.Group;
+  expression?: ResidentExpressionRig;
 };
 type PhaseOptions = {
   reduced: boolean;
   moving: boolean;
   phase: DayPhase;
   view: FloorView;
+  pure?: boolean;
   gptWorking?: boolean;
   working?: Partial<Record<ResidentId, boolean>>;
 };
 
-export function mountOpeningCast(groups: Record<string, T.Group | undefined>, placements: readonly Placement[] = OPENING_ACTOR_PLACEMENTS) {
+function mapMemberToResident(memberId: string): ResidentId | null {
+  if (memberId === "chii" || memberId === "gemini" || memberId === "grok" || memberId === "gpt") {
+    return memberId;
+  }
+  if (memberId === "gpt-chat" || memberId === "gpt-astra") return "gpt";
+  return null;
+}
+
+export function mountOpeningCast(
+  groups: Record<string, T.Group | undefined>,
+  placements: readonly Placement[] = OPENING_ACTOR_PLACEMENTS,
+  overlay?: HTMLElement | null,
+) {
   const life = new AbortController(), actors: Actor[] = [], ids = new Set<ResidentId>();
   const light = actorLight();
   const loader = new GLTFLoader();
-  const director = new ResidentLifeDirector(groups);
+  const bubbles = new ResidentBubbleLayer(overlay);
+  const director = new ResidentLifeDirector(groups, bubbles);
   const matrix = new T.Matrix4(), frustum = new T.Frustum();
+  const bubbleAnchors = new Map<ResidentId, { anchor: T.Group; visible: boolean }>();
   let firstFramePending = true, disposed = false, serial = Promise.resolve();
+
+  const onDispatch = (event: Event) => {
+    const detail = (event as CustomEvent<{ memberId?: string }>).detail;
+    const residentId = detail?.memberId ? mapMemberToResident(detail.memberId) : null;
+    if (residentId) director.notifyDispatch(residentId);
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("villa:dispatch", onDispatch);
+  }
 
   for (const p of placements) {
     const floor = groups[({ f1: "furn_1f", f2: "furn_2f", f3: "furn_3f" } as const)[p.floor]];
@@ -63,6 +90,7 @@ export function mountOpeningCast(groups: Record<string, T.Group | undefined>, pl
       revealed: false,
     };
     actors.push(actor);
+    bubbleAnchors.set(p.id, { anchor, visible: false });
 
     async function decode(bytes: ArrayBuffer) {
       if (disposed) return;
@@ -84,14 +112,16 @@ export function mountOpeningCast(groups: Record<string, T.Group | undefined>, pl
         const mixer = new T.AnimationMixer(model);
         const clipMap = new Map<string, T.AnimationClip>();
         for (const c of clips) clipMap.set(c.name, c);
+        const expression = attachResidentExpression(p.id, model);
         bindOpeningActorReveal(model, reveal);
         light.bind(model);
         actor.mixer = mixer;
         actor.model = model;
+        actor.expression = expression;
         anchor.add(model);
         model = undefined;
         director.register(
-          { id: p.id, anchor, point: actor.point, reveal, mixer, clips: clipMap },
+          { id: p.id, anchor, point: actor.point, reveal, mixer, clips: clipMap, expression },
           p.floor,
           initialSeated,
           initialClip.name,
@@ -138,13 +168,22 @@ export function mountOpeningCast(groups: Record<string, T.Group | undefined>, pl
     releaseFirstFrame() {
       firstFramePending = false;
     },
-    tick(camera: T.PerspectiveCamera, dt: number, { reduced, moving, phase, view, gptWorking, working }: PhaseOptions) {
+    tick(camera: T.PerspectiveCamera, dt: number, { reduced, moving, phase, view, pure, gptWorking, working }: PhaseOptions) {
       light.set(phase);
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      director.setCameraPosition(camera.position.x, camera.position.z);
+
+      const canSimulate = !reduced && !moving && !firstFramePending;
+      if (canSimulate) {
+        director.tickShared(dt);
+      }
+
       for (const a of actors) {
         const visible = view !== "coast" && a.anchor.parent?.visible !== false && frustum.intersectsSphere(a.point);
         a.anchor.visible = visible;
+        const bEntry = bubbleAnchors.get(a.id);
+        if (bEntry) bEntry.visible = visible && a.revealed;
         if (!a.model) continue;
         if (!a.revealed) {
           a.reveal.value = advanceActorReveal(a.reveal.value, dt, reduced, visible);
@@ -156,17 +195,24 @@ export function mountOpeningCast(groups: Record<string, T.Group | undefined>, pl
           director.freezeSafe(a.id);
           continue;
         }
-        if (!moving && !firstFramePending) {
+        if (canSimulate) {
           const isWorking = working ? working[a.id] : a.id === "gpt" ? gptWorking : undefined;
           director.tickResident(a.id, dt, visible, isWorking);
         }
       }
+
+      bubbles.tick(dt, camera, bubbleAnchors, Boolean(pure || view === "coast" || firstFramePending));
     },
     dispose() {
       disposed = true;
       life.abort();
+      if (typeof window !== "undefined") {
+        window.removeEventListener("villa:dispatch", onDispatch);
+      }
+      bubbles.dispose();
       for (const a of actors) {
         director.unregister(a.id);
+        a.expression?.dispose();
         a.mixer?.stopAllAction();
         if (a.model) {
           a.mixer?.uncacheRoot(a.model);

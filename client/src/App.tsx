@@ -150,6 +150,7 @@ function DispatchCard({ memberId }: { memberId: string }) {
       if (args.status === "working") {
         setSentTask(args.task);
         setDraft("");
+        window.dispatchEvent(new CustomEvent("villa:dispatch", { detail: { memberId: args.memberId } }));
       } else {
         setSentTask(null);
       }

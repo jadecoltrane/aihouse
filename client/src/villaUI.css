@@ -25,6 +25,12 @@
 .villa-hotspot[hidden],.villa-pure .villa-hotspot,main[inert] .villa-hotspot{display:none}
 .villa-hotspot:focus-visible{outline:2px solid #b27c37;opacity:1}
 @keyframes villa-hotspot-breath{0%,100%{opacity:.3}50%{opacity:.88}}
+.villa-bubbles{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}
+.villa-bubble{position:absolute;left:0;top:0;max-width:min(48vw,178px);padding:4px 9px;border-radius:13px;background:#fffaf4eb;border:1px solid #f4d8df;box-shadow:0 3px 10px #704b5322;color:#62463c;font-size:11px;line-height:1.35;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity;pointer-events:none}
+.villa-bubble[data-tone="social"]{background:#fff6f9ee;border-color:#f2bfd0;color:#734254}
+.villa-bubble[data-tone="work"]{background:#f5fbf7ee;border-color:#b7e3c9;color:#2f5e47}
+.villa-bubble[data-badge="1"]{background:linear-gradient(135deg,#fffbf0f5,#fff0f6f5);border-color:#e9be69;box-shadow:0 0 12px #f6cc707a,0 3px 10px #704b5324;color:#7b4d2b}
+.villa-bubble[hidden],.villa-pure .villa-bubbles,main[inert] .villa-bubbles{display:none}
 .villa-sheet-overlay{position:absolute;inset:0;z-index:100;isolation:isolate;touch-action:pan-y;color:#594333}
 .villa-sheet-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#4c30241c;touch-action:manipulation}
 .villa-sheet{position:absolute;inset:auto 0 0;margin:auto;width:100%;max-width:640px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:25px 25px 0 0;border:1px solid #fff9;border-bottom:0;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 -8px 32px #59433326;transition:height .22s ease;animation:villa-sheet-in .22s ease-out;--surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;--border:#f0e2d0;--accent:#e8798a;color-scheme:light}

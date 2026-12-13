@@ -576,8 +576,8 @@ export function buildVilla(opts?: {
     trimMat: mats.trim,
     frameMat: mats.windowTrim,
   };
-  // Preserve the two authored chair pivots; pieces remain batched per chair.
-  mergeGroupMeshes(root, new Set([...Object.keys(groups), "salon_chair_gemini", "salon_chair_grok"]), vcBatch);
+  // Preserve the authored chair pivots and movable lift car; pieces remain batched per group.
+  mergeGroupMeshes(root, new Set([...Object.keys(groups), "salon_chair_gemini", "salon_chair_grok", "paris_lift_car"]), vcBatch);
 
   // 透明排序：外玻璃 → 内玻璃 → 电梯玻璃。优先按 mesh 的
   // userData.glassLayer 分层（P1-14），未标注的再按材质实例兜底。

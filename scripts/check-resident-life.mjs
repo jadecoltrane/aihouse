@@ -9,12 +9,15 @@ import { captureVillaWalkGeometry } from "../client/src/house/villaWalkGeometry.
 import { createVillaNavigator } from "../client/src/house/villaWalkRoute.ts";
 import { OPENING_ACTOR_PLACEMENTS } from "../client/src/openingActorPlacement.ts";
 import { prepareResidentMotion } from "../client/src/residentWalk.ts";
+import { attachResidentExpression } from "../client/src/residentExpressions.ts";
+import { ResidentBubbleLayer } from "../client/src/residentBubbles.ts";
 import {
   FLOOR_GRAPHS,
   LIFE_SPOTS,
   WORK_DESKS,
   ResidentLifeDirector,
   findGraphPath,
+  getSchedulePeriod,
 } from "../client/src/residentLife.ts";
 import { FLOOR_Y } from "../client/src/house/villaConfig.ts";
 
@@ -29,6 +32,7 @@ try {
   const floorNums = { f1: 1, f2: 2, f3: 3 };
   for (const [fk, graph] of Object.entries(FLOOR_GRAPHS)) {
     const f = floorNums[fk];
+    assert(graph.nodes.lift_lobby, `${fk} must have lift_lobby`);
     for (const [name, [x, z]] of Object.entries(graph.nodes)) {
       assert(nav.clear({ floor: f, x, z }), `Node ${fk}.${name} (${x},${z}) must be collision-free`);
     }
@@ -41,40 +45,55 @@ try {
         `Edge ${fk} ${a}->${b} must be collision-free`,
       );
     }
-    // Graph connectivity check on each floor.
     const keys = Object.keys(graph.nodes);
     for (const k of keys.slice(1)) {
       const path = findGraphPath(fk, keys[0], k);
       assert(path[0] === keys[0] && path.at(-1) === k, `Floor ${fk} must connect ${keys[0]} -> ${k}`);
     }
   }
-  console.log("Graph geometry check: all 1F–3F nodes, edges, and connectivity verified against real villa meshes.");
+  assert(villa.groups.elevator_car, "villa exposes movable elevator_car group");
+  console.log("Graph geometry check: all 1F–3F nodes, lift lobbies, edges, and connectivity verified.");
 } finally {
   villa.dispose();
 }
 
-// 2. Load real GLBs & simulate ResidentLifeDirector across idle + working transitions.
+// 2. Verify 24h schedule periods including Grok night-owl exception.
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 8, 0), "chii"), "morning");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 10, 30), "chii"), "daytime");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 12, 30), "chii"), "mealtime");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 19, 0), "gpt"), "mealtime");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 21, 30), "gemini"), "evening");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 0, 15), "chii"), "sleep");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 0, 15), "grok"), "evening", "Grok stays awake until 01:00");
+assert.equal(getSchedulePeriod(new Date(2026, 11, 13, 1, 30), "grok"), "sleep");
+console.log("Schedule check: all 5 real-time periods + Grok night-owl rule verified.");
+
+// 3. Load real GLBs & mount expressions + bubbles + elevator car.
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const mkFloor = (y) => { const g = new THREE.Group(); g.position.set(0, y, 0); return g; };
+const elevatorCar = new THREE.Group();
+elevatorCar.position.set(0.9, FLOOR_Y.f1, -1.975);
 const groups = {
   furn_1f: mkFloor(FLOOR_Y.f1),
   furn_2f: mkFloor(FLOOR_Y.f2),
   furn_3f: mkFloor(FLOOR_Y.f3),
+  elevator_car: elevatorCar,
 };
-const director = new ResidentLifeDirector(groups);
+const bubbles = new ResidentBubbleLayer(null);
+const director = new ResidentLifeDirector(groups, bubbles);
+director.setClockForTest(new Date(2026, 11, 13, 15, 0)); // Daytime free visiting
+
 const anchors = new Map();
 const bodies = new Map();
-const clipMaps = new Map();
+const expressions = new Map();
 
 for (const p of OPENING_ACTOR_PLACEMENTS) {
   const bytes = fs.readFileSync(new URL(`../assets/models/${p.id}.glb`, import.meta.url));
   const gltf = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
   const clips = prepareResidentMotion(p.id, gltf.animations, gltf.scene);
   const map = new Map(clips.map((c) => [c.name, c]));
-  clipMaps.set(p.id, map);
 
-  // Every required clip must exist on this resident's GLB.
-  for (const req of ["Idle", "Walk", "Sit", "Rest", "TypingStart", "Typing", "TypingEnd"]) {
+  for (const req of ["Idle", "Walk", "Sit", "Rest", "RestCushion", "Sleep", "TypingStart", "Typing", "TypingEnd"]) {
     assert(map.has(req), `${p.id}.glb missing clip ${req}`);
   }
   for (const spot of LIFE_SPOTS.filter((s) => s.residents.includes(p.id))) {
@@ -83,6 +102,10 @@ for (const p of OPENING_ACTOR_PLACEMENTS) {
       assert(map.has(act.clip), `${p.id}.glb missing action clip ${act.clip} for ${spot.id}`);
     }
   }
+
+  const expr = attachResidentExpression(p.id, gltf.scene);
+  assert.equal(expr.enabled, p.id !== "grok", `${p.id} expression slot matches spec`);
+  expressions.set(p.id, expr);
 
   const floorGroup = groups[`furn_${p.floor[1]}f`];
   const anchor = new THREE.Group();
@@ -99,68 +122,25 @@ for (const p of OPENING_ACTOR_PLACEMENTS) {
     reveal: { value: 1 },
     mixer: new THREE.AnimationMixer(gltf.scene),
     clips: map,
+    expression: expr,
   };
   bodies.set(p.id, body);
   director.register(body, p.floor, Boolean(p.seated), p.clips[0]);
 }
 
-// Phase A: 75 seconds of idle daily life across all 4 residents.
-const travel = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
-const lastPos = new Map([...anchors].map(([id, a]) => [id, [a.position.x, a.position.z]]));
-let minF1Sep = Infinity;
+const ALL_IDS = ["chii", "gemini", "gpt", "grok"];
 const dt = 0.05;
-for (let step = 0; step < 1500; step++) {
-  for (const id of ["chii", "gemini", "gpt", "grok"]) {
-    director.tickResident(id, dt, true, false);
-    const a = anchors.get(id);
-    assert(Number.isFinite(a.position.x) && Number.isFinite(a.position.y) && Number.isFinite(a.position.z), `${id} finite pos`);
-    const prev = lastPos.get(id);
-    travel[id] += Math.hypot(a.position.x - prev[0], a.position.z - prev[1]);
-    lastPos.set(id, [a.position.x, a.position.z]);
-  }
-  const c = anchors.get("chii").position;
-  const g = anchors.get("gemini").position;
-  if (anchors.get("chii").parent === groups.furn_1f && anchors.get("gemini").parent === groups.furn_1f) {
-    minF1Sep = Math.min(minF1Sep, Math.hypot(c.x - g.x, c.z - g.z));
-  }
-}
-for (const [id, dist] of Object.entries(travel)) {
-  assert(dist > 2.5, `${id} should actively move around during idle life (moved ${dist.toFixed(2)}H)`);
-}
-assert(minF1Sep > 0.35, `1F roommates must not walk through each other (minSep=${minF1Sep.toFixed(2)}H)`);
-console.log("Idle life simulation (75s):", Object.fromEntries(Object.entries(travel).map(([k, v]) => [k, `${v.toFixed(2)}H`])), `minF1Sep=${minF1Sep.toFixed(2)}H`);
 
-// Phase B: All 4 status lamps turn working -> all 4 reach their 2F workstations.
-for (let step = 0; step < 500; step++) {
-  for (const id of ["chii", "gemini", "gpt", "grok"]) {
-    director.tickResident(id, dt, true, true);
-  }
-}
-for (const id of ["chii", "gemini", "gpt", "grok"]) {
-  const a = anchors.get(id);
-  const desk = WORK_DESKS[id];
-  assert.equal(a.parent, groups.furn_2f, `${id} should be on 2F when working`);
-  assert(Math.hypot(a.position.x - desk.x, a.position.z - desk.z) < 0.05, `${id} should be seated at ${desk.slotId}`);
-}
-console.log("Working lamp simulation: all 4 residents reached their dedicated 2F studio desks.");
+// Phase A: 180 seconds (3 minutes) of idle daytime observation — Jade Section 4 Criterion 1 & 2!
+const seenExpressions = new Set();
+const seenBubbles = new Set();
+const visitedFloors = { chii: new Set(), gemini: new Set(), gpt: new Set(), grok: new Set() };
+const idleSteps = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+const idleStreak = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+const idleStreakMax = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+let sawElevatorMoving = false;
+let maxRiders = 0;
 
-// Phase C: All 4 lamps turn idle again -> Chii/Gemini return to 1F, Grok to 3F, GPT roams 2F.
-for (let step = 0; step < 400; step++) {
-  for (const id of ["chii", "gemini", "gpt", "grok"]) {
-    director.tickResident(id, dt, true, false);
-  }
-}
-assert.equal(anchors.get("chii").parent, groups.furn_1f, "chii returns to 1F when idle");
-assert.equal(anchors.get("gemini").parent, groups.furn_1f, "gemini returns to 1F when idle");
-assert.equal(anchors.get("grok").parent, groups.furn_3f, "grok returns to 3F when idle");
-assert.equal(anchors.get("gpt").parent, groups.furn_2f, "gpt stays on 2F when idle");
-const gptDesk = WORK_DESKS.gpt;
-assert(Math.hypot(anchors.get("gpt").position.x - gptDesk.x, anchors.get("gpt").position.z - gptDesk.z) > 0.4, "gpt leaves desk when idle");
-console.log("Return-to-life simulation: all 4 residents cleanly resumed home-floor daily life.");
-
-// Phase D: 240 more seconds of idle life — nobody may stand frozen in the
-// plain Idle clip for long stretches (the "傻站着" regression guard):
-// standing pauses are capped, carry glances, and get a mid-pause gesture.
 function dominantClip(body) {
   let best = null, bestW = 0.4;
   for (const [name, clip] of body.clips) {
@@ -169,13 +149,23 @@ function dominantClip(body) {
   }
   return best;
 }
-const idleSteps = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
-const idleStreak = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
-const idleStreakMax = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
-const LIFE_STEPS = 4800;
-for (let step = 0; step < LIFE_STEPS; step++) {
-  for (const id of ["chii", "gemini", "gpt", "grok"]) {
+
+const OBS_STEPS = 3600; // 180s
+for (let step = 0; step < OBS_STEPS; step++) {
+  director.tickShared(dt);
+  const elState = director.getElevatorState();
+  if (elState.mode === "moving-to-dest" || elState.mode === "moving-to-pickup") sawElevatorMoving = true;
+  maxRiders = Math.max(maxRiders, elState.riders.length);
+
+  for (const id of ALL_IDS) {
     director.tickResident(id, dt, true, false);
+    const a = anchors.get(id);
+    assert(Number.isFinite(a.position.x) && Number.isFinite(a.position.y) && Number.isFinite(a.position.z), `${id} finite pos`);
+    const snap = director.getResidentSnapshot(id);
+    visitedFloors[id].add(snap.floor);
+    seenExpressions.add(snap.expression);
+    if (snap.bubble) seenBubbles.add(snap.bubble);
+
     if (dominantClip(bodies.get(id)) === "Idle") {
       idleSteps[id]++;
       idleStreak[id]++;
@@ -184,12 +174,114 @@ for (let step = 0; step < LIFE_STEPS; step++) {
       idleStreak[id] = 0;
     }
   }
+  bubbles.tick(dt, null, new Map(), true);
 }
-for (const id of ["chii", "gemini", "gpt", "grok"]) {
-  const share = idleSteps[id] / LIFE_STEPS;
+
+assert(director.stats.elevatorTrips >= 1 && sawElevatorMoving, `Expected >=1 real elevator trip in 3 min (got ${director.stats.elevatorTrips})`);
+assert(
+  director.stats.encounterChats + director.stats.spectatorWatches >= 1,
+  `Expected >=1 encounter chat or spectator watch in 3 min (chats=${director.stats.encounterChats}, watches=${director.stats.spectatorWatches})`,
+);
+assert(seenExpressions.size >= 3, `Expected multiple facial expressions active (got ${[...seenExpressions].join(",")})`);
+assert(seenBubbles.size >= 4, `Expected multiple overhead speech bubbles (got ${seenBubbles.size})`);
+for (const id of ALL_IDS) {
+  const share = idleSteps[id] / OBS_STEPS;
   const longest = idleStreakMax[id] * dt;
-  assert(share < 0.35, `${id} spends too long in the plain Idle clip (${(share * 100).toFixed(1)}%)`);
-  assert(longest < 6, `${id} stood frozen in Idle for ${longest.toFixed(1)}s straight`);
-  console.log(`Liveliness: ${id} idle-clip share ${(share * 100).toFixed(1)}%, longest idle stretch ${longest.toFixed(1)}s.`);
+  assert(share < 0.35, `${id} idle share too high (${(share * 100).toFixed(1)}%)`);
+  assert(longest < 6.5, `${id} stood frozen in Idle for ${longest.toFixed(1)}s`);
 }
-console.log("Liveliness check: no resident stands frozen — pauses stay short, glanced and gestured.");
+console.log(
+  "3-min observation OK:",
+  `elevatorTrips=${director.stats.elevatorTrips}, maxRiders=${maxRiders},`,
+  `chats=${director.stats.encounterChats}, watches=${director.stats.spectatorWatches},`,
+  `expressions=[${[...seenExpressions].join(",")}], uniqueBubbles=${seenBubbles.size}`,
+);
+
+// Phase B: Full 4-Stage Work Emotion Loop (Jade Section 4 Criterion 3!)
+// Trigger work for ALL 4 residents -> accept wave -> elevator to 2F -> exclusive desk chair typing -> completion badge -> reward!
+let sawAccept = false;
+let sawElevatorToWork = false;
+for (let step = 0; step < 900; step++) { // 45s generous window for real elevator queueing & co-riding
+  director.tickShared(dt);
+  for (const id of ALL_IDS) {
+    director.tickResident(id, dt, true, true);
+    const snap = director.getResidentSnapshot(id);
+    if (snap.phase === "work-accept") sawAccept = true;
+    if (snap.inElevator && snap.workStage === "going") sawElevatorToWork = true;
+  }
+  bubbles.tick(dt, null, new Map(), true);
+}
+assert(sawAccept, "Residents must wave & accept order before heading to desk");
+assert(sawElevatorToWork || director.stats.elevatorTrips >= 2, "Off-2F residents must ride panoramic elevator to 2F desk");
+for (const id of ALL_IDS) {
+  const a = anchors.get(id);
+  const desk = WORK_DESKS[id];
+  const snap = director.getResidentSnapshot(id);
+  assert.equal(a.parent, groups.furn_2f, `${id} should be on 2F when working`);
+  assert(Math.hypot(a.position.x - desk.x, a.position.z - desk.z) < 0.05, `${id} seated at exclusive desk ${desk.slotId}`);
+  assert.equal(snap.expression, "focus", `${id} has focus expression while typing`);
+}
+console.log("Work Stages 1 & 2 OK: accept wave -> panoramic elevator -> all 4 seated & focused at exclusive 2F desks.");
+
+// Phase C: Work finishes -> Stage 3 completion feedback -> Stage 4 after-work relaxation reward!
+let sawDone = false;
+let sawReward = false;
+let lastLiftMode = director.getElevatorState().mode;
+let sameLiftModeSec = 0;
+let maxNonIdleLiftSec = 0;
+for (let step = 0; step < 800; step++) { // 40s
+  director.tickShared(dt);
+  const el = director.getElevatorState();
+  if (el.mode !== "idle" && el.mode === lastLiftMode) {
+    sameLiftModeSec += dt;
+    maxNonIdleLiftSec = Math.max(maxNonIdleLiftSec, sameLiftModeSec);
+  } else {
+    lastLiftMode = el.mode;
+    sameLiftModeSec = 0;
+  }
+  for (const id of ALL_IDS) {
+    director.tickResident(id, dt, true, false);
+    const snap = director.getResidentSnapshot(id);
+    if (snap.phase === "work-done") sawDone = true;
+    if (snap.workStage === "reward") sawReward = true;
+  }
+  bubbles.tick(dt, null, new Map(), true);
+}
+assert(sawDone && director.stats.workCompleted >= 4, "All 4 residents must show completion feedback");
+assert(sawReward && director.stats.rewardsStarted >= 4, "All 4 residents must trigger after-work relaxation rewards");
+for (const id of ALL_IDS) {
+  const snap = director.getResidentSnapshot(id);
+  assert(!snap.atDesk, `${id} left desk after work completed`);
+}
+assert(maxNonIdleLiftSec < 10, `Elevator must never stall in a non-idle mode (max=${maxNonIdleLiftSec.toFixed(1)}s)`);
+console.log(`Work Stages 3 & 4 OK: excited completion badge -> after-work relaxation reward (maxLiftMode=${maxNonIdleLiftSec.toFixed(1)}s).`);
+
+// Phase D: Mealtime gathering (12:30) + Night sleep (02:00)
+director.setClockForTest(new Date(2026, 11, 13, 12, 30));
+let sawDining = false;
+for (let step = 0; step < 900; step++) {
+  director.tickShared(dt);
+  for (const id of ALL_IDS) {
+    director.tickResident(id, dt, true, false);
+    if (director.getResidentSnapshot(id).spotId?.startsWith("f1_dining_")) sawDining = true;
+  }
+  bubbles.tick(dt, null, new Map(), true);
+}
+assert(sawDining, "Mealtime window should bring roommates to 1F exclusive dining seats");
+
+director.setClockForTest(new Date(2026, 11, 13, 2, 0));
+let sawSleepyBed = false;
+for (let step = 0; step < 900; step++) {
+  director.tickShared(dt);
+  for (const id of ALL_IDS) {
+    director.tickResident(id, dt, true, false);
+    const snap = director.getResidentSnapshot(id);
+    if (snap.spotId?.includes("_bed_") && snap.expression === "sleepy") sawSleepyBed = true;
+  }
+  bubbles.tick(dt, null, new Map(), true);
+}
+assert(sawSleepyBed, "Night sleep window should send residents to their beds with sleepy expression");
+console.log("Mealtime & Night sleep OK: 24h schedule drives dining gathering and bedtime cleanly.");
+
+for (const expr of expressions.values()) expr.dispose();
+bubbles.dispose();

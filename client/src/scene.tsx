@@ -175,7 +175,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
-    const openingCast=mountOpeningCast(house.groups);
+    const openingCast=mountOpeningCast(house.groups,undefined,wrap);
     const openingStarted=performance.now();
     let openingReleased=false;
     const openingCover=document.createElement("div");
@@ -566,7 +566,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion, camera);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,working:residentWorking.current});
+        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,pure:propsRef.current.pure,working:residentWorking.current});
         renderer.render(scene, camera);
         const models=openingCast.readyCount,total=openingCast.total;
         if(wrap.dataset.actorModels!==String(models))wrap.dataset.actorModels=String(models);
