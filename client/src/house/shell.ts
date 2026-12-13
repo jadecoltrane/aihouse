@@ -564,37 +564,24 @@ export function buildShell(m: Materials): GroupMap {
     seBracket.castShadow = false;
     g.add(seBracket);
     for (const x of [1.57, 3.13]) g.add(box(0.05, 0.08, 0.05, m.windowTrim, x, 0.0, 2.9, false));
-    // 2F 西南 1/4 圆弧露台法式护栏（v17：平滑加粗圆润顶扶手＋法式上装饰带＋圆柱细竖栏，保持镂空通透）
+    // 2F southwest terrace: the same simple white vertical guard as the small balcony.
     const arcPos: [number, number, number][] = [];
-    const gilt=new THREE.MeshStandardMaterial({color:0xeeb455,roughness:.48});
-    for(const [y,r,mat] of [[.85,.029,m.windowTrim],[.736,.014,gilt],[.15,.021,m.windowTrim]] as const){
+    for(const [y,r] of [[.85,.029],[.15,.021]] as const){
       const arc=new THREE.TorusGeometry(2.4,r,6,30,Math.PI/2);
       arc.rotateZ(Math.PI/2).rotateX(Math.PI/2);
-      const rail=new THREE.Mesh(arc,mat);
+      const rail=new THREE.Mesh(arc,m.windowTrim);
       rail.position.set(-1.2,y,.5);g.add(rail);
     }
-    for(let i=0;i<=10;i++){
-      const a=Math.PI/2+i*Math.PI/20;
+    // Use fine bars in the former medallion bays and retain the original footprint.
+    for(let i=1;i<20;i++){
+      const a=Math.PI/2+i*Math.PI/40;
       arcPos.push([-1.2+2.4*Math.cos(a),.12,.5+2.4*Math.sin(a)]);
-      if(i===10)break;
-      // A gold oval in each bay; its tips touch both rails without obstructing the heart.
-      const mid=a+Math.PI/40;
-      const oval=new THREE.Mesh(new THREE.TorusGeometry(1,.045,4,12),gilt);
-      oval.rotation.y=Math.PI/2-mid;
-      oval.scale.set(.133,.288,.188);
-      oval.position.set(-1.2+2.4*Math.cos(mid),.443,.5+2.4*Math.sin(mid));
-      g.add(oval);
     }
-    g.add(roundBalusterMesh(arcPos.slice(1,-1),.73,m.windowTrim,.017));
-    // 两端圆润端柱＋小球柱头
+    g.add(roundBalusterMesh(arcPos,.73,m.windowTrim,.013));
     for (const [px, pz] of [[-1.2, 2.9], [-3.6, 0.5]] as const) {
       const post = cyl(0.032, 0.032, 0.76, m.windowTrim, px, 0.50, pz, 10);
       post.castShadow = false;
       g.add(post);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), gilt);
-      cap.position.set(px, 0.9, pz);
-      cap.castShadow = false;
-      g.add(cap);
     }
     // 西端 0.08H 短直扶手接墙（止于 z=0.48，与角柱圆柱 (-3.6,0.5) 零共面）
     g.add(box(0.056, 0.06, 0.08, m.windowTrim, -3.6, 0.853, 0.44, false));
