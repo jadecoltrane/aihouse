@@ -7,7 +7,7 @@ export function facadePanel(m:Materials,width:number,height:number,allWhite=fals
   panel.name="manor_blind_arch";
   const spring=height-width/2;
   for(const [inset,band,depth,finish] of [
-    [0,allWhite?.083:.054,allWhite?.065:.048,m.windowTrim],[.092,.026,.028,allWhite?m.windowTrim:m.brassMatte],
+    [0,allWhite?.065:.054,allWhite?.045:.048,m.windowTrim],[.092,.020,.022,allWhite?m.windowTrim:m.brassMatte],
   ] as const){
     const r=width/2-inset;
     const arch=new T.Mesh(new T.RingGeometry(r-band,r,20,1,0,Math.PI),finish);
