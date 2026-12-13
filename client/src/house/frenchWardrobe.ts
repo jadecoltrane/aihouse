@@ -41,7 +41,20 @@ export function buildFrenchWardrobe(p:Palette,{w,d,h}:{w:number;d:number;h:numbe
     recess.bezierCurveTo(-.121,.294,-.043,.315,0,.339);
     recess.bezierCurveTo(.043,.315,.121,.294,.121,.231);
     recess.lineTo(.121,-.348);recess.closePath();
+    // Silk-lined door with a fan of ivory ribs rising from the lower rail.
+    const lining=new T.Shape(recess.getPoints(8));
+    profile(lining,.005,p.rose,x,.535,.150);
     panel.holes.push(recess);
+    for(let i=-2;i<=2;i++){
+      const ray=new T.Shape();
+      const end=i*.052, high=.234-.022*Math.abs(i);
+      ray.moveTo(-.005,-.229);ray.lineTo(end-.007,high);
+      ray.lineTo(end+.007,high);ray.lineTo(.005,-.229);ray.closePath();
+      profile(ray,.005,carving,x,.535,.155);
+    }
+    const seal=put(new T.SphereGeometry(.028,8,5),p.brass,x,.305,.161);
+    seal.scale.set(1,1.34,.35);
+    block(.236,.012,.007,x,.242,.158,p.brass);
     profile(panel,.008,carving,x,.535,.151).name="french_wardrobe_carved_panel";
     const handleX=s*.066;
     const handle=put(new T.CapsuleGeometry(.010,.048,3,8),p.brass,handleX,.494,.169);

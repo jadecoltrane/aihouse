@@ -203,5 +203,5 @@ export function buildSalonAccents() {
     mesh(vase,flower,y>.13?pink:trim,x,y,z);
     mesh(vase,new T.SphereGeometry(.009,6,4).scale(1,.61,1),pink,x,y+.009,z);
   }
-  return {objects:[sofa,coffee,lamp],vase,coffee,materials};
+  return {objects:[sofa,coffee,lamp],vase,coffee,lamp,materials};
 }

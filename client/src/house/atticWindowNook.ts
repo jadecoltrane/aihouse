@@ -35,6 +35,18 @@ export function buildAtticWindowNook(p:Palette){
   const cushion=easedSlab(.811,.279,.049,.073,.008,p.linen,0,a.height,0);
   cushion.name="attic_window_bench_cream_seat";bench.add(cushion);
 
+  // Boudoir window seat with two tied silk bolsters below the oculus.
+  for(const sign of [-1,1]){
+    const x=sign*.351,y=a.height+.042;
+    const bolster=cyl(bench,p.rose,.054,.054,.241,y,16);
+    bolster.rotation.x=Math.PI/2;bolster.position.x=x;
+    for(const end of [-1,1]){
+      const band=cyl(bench,p.brass,.055,.055,.010,y,16);
+      band.rotation.x=Math.PI/2;band.position.set(x,y,end*.095);
+      const button=new T.Mesh(new T.SphereGeometry(.015,8,4),cream);
+      button.position.set(x,y,end*.119);bench.add(button);
+    }
+  }
   const t=nook.telescope;
   const scope=new T.Group();scope.name="attic_vintage_telescope";scope.position.set(t.x,0,t.z);
   const pivot=at(0,t.pivotY,0),hub=at(0,.651,0);

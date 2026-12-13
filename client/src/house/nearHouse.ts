@@ -20,11 +20,22 @@ function bench(m:Materials,length:number,depth:number,top:number){
   const g=new T.Group();
   const rail=top-.042;
   g.add(easedSlab(length,depth,.043,.032,.005,m.windowTrim,0,top,0));
-  g.add(box(length-.068,.043,depth-.051,m.trim,0,rail-.020,0,false));
+  // A shaped apron with a centre scallop replaces the straight skirt.
+  const a=length/2-.049,skirt=new T.Shape();
+  skirt.moveTo(-a,0);skirt.lineTo(a,0);skirt.lineTo(a,-.076);
+  skirt.bezierCurveTo(a*.83,-.022,a*.46,-.028,0,-.074);
+  skirt.bezierCurveTo(-a*.46,-.028,-a*.83,-.022,-a,-.076);skirt.closePath();
+  for(const side of [-1,1]){
+    const apron=new T.Mesh(new T.ExtrudeGeometry(skirt,{depth:.019,curveSegments:5,bevelEnabled:false}),m.windowTrim);
+    apron.position.set(0,rail,side*(depth/2-.031)-.0095);g.add(apron);
+    g.add(box(length-.053,.011,.014,m.brassMatte,0,rail-.008,side*(depth/2-.021),false));
+    const stud=box(.029,.029,.013,m.pinkDoor,0,rail-.042,side*(depth/2-.019),false);
+    stud.rotation.z=Math.PI/4;g.add(stud);
+  }
   for(const s of [-1,1]) for(const t of [-1,1]){
     const x=s*(length/2-.065),z=t*(depth/2-.032);
     g.add(curve([[x+s*.013,.015,z],[x-s*.013,.105,z],[x,.19,z],[x,rail-.023,z]],.012,m.windowTrim,8));
-    g.add(cyl(.015,.016,.024,m.windowTrim,x+s*.013,.012,z,8));
+    g.add(cyl(.015,.016,.024,m.brassMatte,x+s*.013,.012,z,8));
   }
   return g;
 }
@@ -74,6 +85,13 @@ export function verandaAccents(m:Materials){
   const seat=bench(m,.925,.235,.329);
   seat.name="near_house_veranda_bench";
   seat.add(easedSlab(.615,.183,.040,.045,.004,m.pinkDoor,-.107,.369,.008));
+  // Open scroll back on the wall side; the reading ledge remains clear.
+  for(const s of [-1,1]){
+    seat.add(curve([[s*.408,.318,.09],[s*.407,.455,.09],[s*.343,.561,.09],
+      [s*.193,.549,.09],[0,.606,.09]],.016,m.windowTrim,10));
+    seat.add(curve([[s*.30,.329,.09],[s*.193,.51,.09],[0,.422,.09],
+      [s*.09,.344,.09],[s*.156,.4,.09]],.009,m.brassMatte,10));
+  }
   const book=openBook(m);
   book.position.set(.336,.329,-.008);book.rotation.y=-.20;
   seat.add(book);g.add(seat);

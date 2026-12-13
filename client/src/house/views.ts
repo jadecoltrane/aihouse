@@ -13,7 +13,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
  * wall_1f_tea_nw；不再整组压 wall_3f_gables /
- * wall_3f_knees。daily 只藏北山墙＋茶室北/西墙，留南山墙与东墙。
+ * wall_3f_knees。daily 从北侧看入茶室时，三面外墙一起收起。
  * P1-R3：focus 不再是 open 的复刻——带房间目标参数（见 ROOM_FOCUS／
  * focusRules）：按房间楼层取对应单层规则（f1/f2/f3），
  * 隐藏该房间上方全部楼板与屋顶＋其余楼层，相机飞向房间目标；
@@ -36,7 +36,8 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
-    wall_1f_tea_nw: "hide", // 藏北/西实墙，北面看进茶室
+    wall_1f_tea_nw: "hide",
+    wall_1f_tea: "hide", // 东侧花架墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
     part_1f_int: "cut40",
     wall_2f_n: "cut35",
@@ -253,7 +254,7 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
 /** 日常南北翻转联动的北侧墙组：转到南面（az∈[125°,235°]）自动升起；
  * 屋顶不纳入联动，日常视图下始终保持盖合。 */
 const NORTH_GROUPS = [
-  "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw",
+  "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
 ];
 

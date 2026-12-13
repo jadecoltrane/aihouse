@@ -209,27 +209,48 @@ export function collectionTable(p:Palette,name:string,x:number,z:number,w:number
   return g;
 }
 
-/** Inset doors and restrained brass; their profiles stay inside the old footprint. */
+/** Bow-front commodes. The stone cap is the outer limit for all hardware. */
 export function collectionCabinet(p:Palette,name:string,x:number,z:number,w:number,d:number,h:number,tint:T.Material=p.cream,rot=0,surface?:T.MeshStandardMaterial,finish:TopFinish="limestone"){
-  const g=give("collection_cabinet_"+name,x,z,rot), drawers=w>=.60?3:2;
-  for(const ix of [-1,1])for(const iz of [-1,1])carvedLeg(g,p,ix*(w/2-.040),iz*(d/2-.033),.078,tint);
-  g.add(easedSlab(w-.025,d-.024,h-.098,.031,.004,tint,0,h-.029,0));
-  const board=easedSlab(w,d,.029,.035,.004,p.ash,0,h,0);
-  board.name="collection_cabinet_top";g.add(board);
-  if(surface)applyTopFinish(board,surface,finish);
-  for(let i=0;i<drawers;i++){
-    const hh=(h-.149)/drawers, yy=.102+hh*(i+.5);
-    // Waterfall pulls framed by lacquer reeds at either side.
-    for(const side of [-1,1])for(const offset of [.029,.041]){
-      g.add(cube(.007,hh-.008,.009,p.brass,side*(w/2-offset),yy,d/2-.008));
+  const g=give("collection_cabinet_"+name,x,z,rot);
+  const small=w<.6,tea=name==="tea";
+  const lacquer=tea?p.sage:name==="nightstand_b1"?p.member.gpt.textile:
+    name==="nightstand_b2"?p.member.grok.textile:p.rose;
+  const front=d/2, bow=small?.025:.042;
+  const half=w/2-.046;
+  for(const side of [-1,1]){
+    for(const end of [-1,1])carvedLeg(g,p,side*(half+.004),end*(front-.057),.092,tint);
+  }
+  const cap=easedSlab(w,d,.029,.057,.004,p.ash,0,h,0);
+  cap.name="collection_cabinet_top";g.add(cap);
+  if(surface)applyTopFinish(cap,surface,finish);
+  g.add(easedSlab(w-.026,d-.028,.012,.05,.002,p.brass,0,h-.029,0));
+  g.add(easedSlab(w-.034,d-bow-.046,h-.116,.038,.004,tint,0,h-.039,-bow/2-.01));
+
+  // A bowed drawer skin in plan, with a shallow ogee at either end.
+  const edge=front-bow-.032;
+  const face=new T.Shape();
+  face.moveTo(-half,-edge+.019);face.lineTo(-half,-edge);
+  face.bezierCurveTo(-half*.60,-edge+.012,-half*.57,-edge-bow,0,-edge-bow);
+  face.bezierCurveTo(half*.57,-edge-bow,half*.60,-edge+.012,half,-edge);
+  face.lineTo(half,-edge+.019);face.closePath();
+  const rows=small?2:3,step=(h-.137)/rows;
+  for(let i=0;i<rows;i++){
+    const base=.086+step*i;
+    const drawer=new T.Mesh(new T.ExtrudeGeometry(face,{depth:step-.007,curveSegments:6,bevelEnabled:false}),lacquer);
+    drawer.name="manor_bowed_drawer";drawer.rotation.x=-Math.PI/2;
+    drawer.position.y=base;drawer.receiveShadow=true;g.add(drawer);
+    for(const x of small?[0]:[-half*.45,half*.45]){
+      const y=base+step*.60,z=front-(small?.034:.048);
+      g.add(egg(p.brass,x,y,z,.015,1.35,1,.65));
+      const ring=new T.Mesh(new T.TorusGeometry(small?.019:.025,.004,4,12),p.brass);
+      ring.position.set(x,y-(small?.018:.024),z+.011);g.add(ring);
     }
-    g.add(cube(w-.082,hh-.011,.012,name==="tea"?p.sageDark:p.linen,0,yy,d/2-.011));
-    for(const side of [-1,1]){
-      g.add(cube(w-.108,.007,.006,p.ash,0,yy+side*(hh/2-.015),d/2-.003));
-      g.add(cube(.007,hh-.037,.006,p.ash,side*(w-.115)/2,yy,d/2-.003));
-      g.add(egg(p.brass,side*w*.17,yy,d/2-.001,.008));
-    }
-    g.add(curve(p.brass,[[-w*.17,yy,d/2-.002],[0,yy-.012,d/2+.004],[w*.17,yy,d/2-.002]],.0037));
+  }
+  for(const side of [-1,1]){
+    const x=side*(half+.013);
+    const pillar=new T.Mesh(new T.CylinderGeometry(.016,.011,h-.126,8),tint);
+    pillar.position.set(x,(h+.041)/2,edge-.008);g.add(pillar);
+    for(const y of [.094,h-.063])g.add(egg(p.brass,x,y,edge-.008,.018,1,.58,1));
   }
   return g;
 }

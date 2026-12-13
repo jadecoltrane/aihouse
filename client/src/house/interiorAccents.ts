@@ -83,14 +83,25 @@ export function quietBookcase(m:Palette,name:string,x:number,z:number,rotation:n
     for(const side of [-1,1]){
       g.add(block(m.cream,.037,.849,depth-.021,side*.304,.772,-.006));
     }
-    g.add(block(m.linen,.584,.848,.018,0,.772,-.113));
-    g.add(easedSlab(width,depth,.039,.020,.002,m.ash,0,height,0));
-    for(const y of [.366,.677])g.add(easedSlab(.603,.244,.025,.013,.002,m.cream,0,y,-.001));
-    // Accent moulding traces the curved front opening, without blocking daylight.
-    g.add(detail(m.ash,[
-      [-.284,.894,.121],[-.263,1.014,.121],[-.143,1.117,.121],[0,1.150,.121],
-      [.143,1.117,.121],[.263,1.014,.121],[.284,.894,.121],
-    ],.010,14));
+    // Recessed arched library with a fluted frieze and a blush back.
+    const head=new T.Shape();
+    head.moveTo(-.323,.895);head.lineTo(-.323,1.196);head.lineTo(.323,1.196);
+    head.lineTo(.323,.895);head.lineTo(.285,.895);
+    head.bezierCurveTo(.26,1.222,-.26,1.222,-.285,.895);head.closePath();
+    const surround=new T.Mesh(new T.ExtrudeGeometry(head,{depth:.024,bevelEnabled:false,curveSegments:14}),m.cream);
+    surround.position.z=.089;g.add(surround);
+    g.add(block(m.rose,.584,.848,.018,0,.772,-.113));
+    g.add(easedSlab(width,depth,.039,.020,.002,m.cream,0,height,0));
+    g.add(block(m.brass,width-.018,.013,.25,0,1.19,0));
+    for(const y of [.366,.677]){
+      g.add(easedSlab(.603,.244,.025,.013,.002,m.cream,0,y,-.001));
+      g.add(block(m.brass,.582,.009,.007,0,y-.014,.12));
+    }
+    for(const x of [-.303,.303]){
+      for(const dx of [-.009,.009])g.add(block(m.brass,.005,.488,.011,x+dx,.625,.118));
+    }
+    g.add(detail(m.brass,[[-.285,.895,.115],[-.232,1.036,.115],[-.125,1.116,.115],
+      [0,1.14,.115],[.125,1.116,.115],[.232,1.036,.115],[.285,.895,.115]],.009,14));
     displayBooks(g,m,-.125,.367,.047,5);
     displayBooks(g,m,.106,.678,.052,3);
     const vase=new T.Mesh(new T.LatheGeometry([

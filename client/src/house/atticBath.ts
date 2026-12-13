@@ -105,13 +105,20 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   counter.name="attic_ivory_sink_counter";
   if(tabletop)applyTopFinish(counter,tabletop,"honed-cream");
   wash.add(counter);
-  box(wash,p.linen,0,.239,.008,.515,.438,.239);
-  const plinth=easedSlab(.544,.250,.034,.028,.003,p.linen,0,.035,.003);
-  wash.add(plinth);
+  // Open console with porcelain balusters and a low towel shelf.
+  wash.add(easedSlab(.564,.279,.107,.047,.006,powder,0,.459,0));
+  wash.add(easedSlab(.578,.292,.013,.042,.002,paleGold,0,.354,0));
+  wash.add(easedSlab(.526,.254,.024,.038,.003,enamel,0,.128,0));
+  const spindle=[[.015,0],[.022,.02],[.012,.075],[.019,.119],[.012,.271],[.026,.31],[.022,.35]];
   for(const s of [-1,1]){
-    box(wash,enamel,s*.123,.259,.125,.230,.314,.018);
-    box(wash,p.cream,s*.123,.266,.136,.172,.241,.008);
-    oval(wash,paleGold,s*.049,.269,.146,.011);
+    for(const end of [-1,1]){
+      const x=s*.231,z=end*.099;
+      mesh(wash,new T.LatheGeometry(spindle.map(([r,y])=>new T.Vector2(r,y)),8),enamel,x,0,z);
+      cylinder(wash,paleGold,x,.323,z,.027,.027,.012);
+    }
+    const roll=cylinder(wash,s<0?p.sage:p.linen,s*.064,.176,0,.048,.048,.209,12);
+    roll.rotation.x=Math.PI/2;
+    oval(wash,paleGold,s*.109,.403,.139,.012,2,1,1);
   }
   bowl(wash,"attic_marble_vessel_sink",[
     [.078,.054,.494],[.120,.085,.500],[.153,.099,.545],[.149,.098,.565],
@@ -171,4 +178,5 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     box(screen,paleGold,s*.302,.034,0,.018,.068,.028);
     box(screen,paleGold,s*.302,.009,0,.033,.018,.065);
   }
+  return {tub,screen,mat,wash,rack};
 }

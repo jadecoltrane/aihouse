@@ -117,5 +117,5 @@ export function buildDressingSalon(m:Materials){
   lampCloth.computeVertexNormals();
   mesh(lamp,lampCloth,shade,0,1.003,0,"dressing_lamp_shade");
   cone(lamp,.062,.061,.012,ivory,0,1.098,0,14);
-  return {objects:[chaise,mirror,rack,lamp],materials};
+  return {objects:[chaise,mirror,rack,lamp],mirror,rack,lamp,materials};
 }

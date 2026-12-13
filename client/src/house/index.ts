@@ -342,6 +342,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     mesh.receiveShadow = b.receiveShadow;
     mesh.renderOrder = b.renderOrder;
     if (mounted) {
+      if(b.meshes.length===1)mesh.name=b.meshes[0]!.name;
       const indices = new (offset > 65535 ? Uint32Array : Uint16Array)(offset);
       for (let i = 0; i < offset; i++) indices[i] = i;
       merged.setIndex(new THREE.BufferAttribute(indices, 1).setUsage(THREE.DynamicDrawUsage));
