@@ -100,7 +100,7 @@ export function bindRoomBounce(root:T.Group){
     const parent=o.parent?.name??"";
     // A single unbaked windowTrim mesh can remain in either batch. Keep
     // the mouldings and landing lit along with the vertex-colour parts.
-    const trim=mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xffebd0;
+    const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xffebd0;
     const liftIvory=mat.emissive.getHex()===0xfff2dc || mat.emissive.getHex()===0xfff0d8;
     const entrySlot:number|undefined=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
       ? o.userData.wallRanges?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot : undefined;
