@@ -2,7 +2,7 @@ import * as T from "three";
 import type {Materials} from "./materials";
 
 /** Local X follows the sill, Z points west. All pieces share the existing
- * wall-cut parent (including the gable ornament and cascading planter). */
+ * wall-cut parent (including the gable ornament and compact planter). */
 export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz:number,
     width:number,height:number,rise:number) {
   const hw=width/2, hh=height/2;
@@ -107,13 +107,5 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     const rose=faceted(bloom,petals);
     add("rose",rose,i%3===1?sakura:m.windowTrim,x,y,.266);
     add("rose_heart",new T.OctahedronGeometry(.028),i%3===1?m.shutterPink:m.trim,x,y+.004,.312);
-    if(i%2===0){
-      const count=i%4===0?3:2;
-      for(let j=0;j<count;j++){
-        const leaf=surface([0,.052,0,-.042,.01,.012,0,-.057,.018,.042,.01,.012],[0,1,2,0,2,3]);
-        leaf.rotateZ(j%2?.49:-.49);
-        add("ivy",leaf,j%2?m.mintLeaf:m.leaf,x+.021*j*Math.cos(i),y-.065-.063*j,.289+.009*j);
-      }
-    }
   }
 }
