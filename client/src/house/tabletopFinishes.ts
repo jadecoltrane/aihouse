@@ -1,14 +1,14 @@
 import * as T from "three";
 
-export type TopFinish = "round-marquetry" | "marquetry" | "honed-cream" | "satin-ash" | "porcelain" | "limestone" | "opal";
+export type TopFinish = "french-ivory" | "round-marquetry" | "marquetry" | "honed-cream" | "satin-ash" | "porcelain" | "limestone" | "opal";
 const ATLAS = 1024, CELL = 320, PAD = 12;
 const CELLS: Record<TopFinish, readonly [number,number]> = {
   marquetry:[0,0], "honed-cream":[1,0], "satin-ash":[2,0],
-  porcelain:[0,1], limestone:[1,1], opal:[2,1], "round-marquetry":[0,2],
+  porcelain:[0,1], limestone:[1,1], opal:[2,1], "round-marquetry":[0,2], "french-ivory":[1,2],
 };
 const EDGE: Record<TopFinish,string> = {
   marquetry:"#b9907d", "honed-cream":"#dbd0bd", "satin-ash":"#d0b49c",
-  porcelain:"#dbc9bd", limestone:"#d7c7b6", opal:"#c4c9bb", "round-marquetry":"#b9907d",
+  porcelain:"#dbc9bd", limestone:"#d7c7b6", opal:"#c4c9bb", "round-marquetry":"#b9907d", "french-ivory":"#f2dfc6",
 };
 
 const fract=(seed:number)=>{
@@ -96,6 +96,16 @@ export function createTabletopFinishes(materials:T.Material[],textures:T.Texture
     const n=CELL-PAD*2;
     g.beginPath();g.moveTo(0,0);g.lineTo(n,0);g.lineTo(n,n);g.lineTo(0,n);g.closePath();g.clip?.();
     if(kind==="marquetry"||kind==="round-marquetry"||kind==="satin-ash")wood(g,n,kind!=="satin-ash",kind==="round-marquetry");
+    else if(kind==="french-ivory"){
+      wash(g,n,"#fff8e9","#f7ead7");
+      // Barely visible lacquer grain, not the dark wood of the original table.
+      for(let i=0;i<35;i++){
+        const y=n*fract(i*9+17), v=fract(i*11+7);
+        g.strokeStyle=v>.6?"rgba(197,153,106,.065)":"rgba(255,255,255,.30)";
+        g.lineWidth=v>.6?.8:1.15;g.beginPath();g.moveTo(0,y);
+        g.bezierCurveTo(n*.32,y-n*.036,n*.69,y+n*.028,n,y-n*.013);g.stroke();
+      }
+    }
     else if(kind==="honed-cream"||kind==="limestone")stone(g,n,kind==="limestone");
     else ceramics(g,n,kind==="opal");
     g.restore();

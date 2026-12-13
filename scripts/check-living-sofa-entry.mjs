@@ -43,8 +43,8 @@ assert(cabinet.min.z>1.95&&cabinet.max.x<3.525&&cabinet.max.z<2.825,
   "display stays in the southeast bay and does not cover the side window");
 assert(plant.min.z-hearthBox.max.z>.06&&plant.max.z< -1.95&&plant.max.x<3.525&&plant.max.y-y0>1.25,
   "greenery beside hearth leaves fireplace and east glazing separate");
-assert(sofaBox.min.x-chair.max.x>.12&&chair.max.z<.05&&lamp.min.z-chair.max.z>.27,
-  "small chair wraps lounge on west flank and lamp stays behind it");
+assert(sofaBox.min.x-chair.max.x>.12 && chair.max.z<.05 && lamp.min.x>chair.max.x && lamp.max.x<sofaBox.min.x && lamp.min.z<chair.max.z,
+  "lamp sits in the narrow corner between the sofa and armchair");
 const armchair=find("salon_rose_armchair"),seatLine=armchair.localToWorld(new T.Vector3(0,.29,0));
 const teaTarget=new T.Vector3(coffeeBox.getCenter(new T.Vector3()).x,seatLine.y,coffeeBox.getCenter(new T.Vector3()).z);
 const teaDelta=teaTarget.clone().sub(seatLine);
@@ -72,7 +72,9 @@ assert(Math.abs((top.max.x-top.min.x)-ROUND_DINING.diameter)<.035);
 assert(Math.abs((top.max.z-top.min.z)-ROUND_DINING.diameter)<.035);
 assert(near(top.max.y,y0+.50));
 assert(top.max.x<.075,"round top stays on the kitchen side of the center");
-const collisionParts=[sofaBox,coffeeBox,hearthBox,entry,top,...accents];
+const consoleDivider=box(find("french_dining_entry_console"));
+assert(near(consoleDivider.min.y,y0)&&consoleDivider.max.x<-.51&&consoleDivider.max.z<.91);
+const collisionParts=[sofaBox,coffeeBox,hearthBox,entry,top,consoleDivider,...accents];
 const island=box(find("collection_table_island"));
 const lift=buildElevator(m).elevator_f1;lift.updateMatrixWorld(true);
 const liftBounds=box(lift);
@@ -109,7 +111,7 @@ function route(points,w,label){
 route([[.55,2.76],[.55,1.58],[.88,1.11],[.88,-.92]],.72,"main entry to working lift's landing");
 route([[.55,1.24],[-.44,1.24],[-1.22,1.24]],.66,"left branch toward greenhouse and dining");
 route([[.55,1.24],[-.18,1.24],[-.18,.89]],.66,"approach to southern round table edge");
-route([[.88,-.82],[1.86,-.85],[1.86,-2.55]],.66,"right branch leads to tea-room door, outside lift");
+route([[.88,-.96],[1.86,-.96],[1.86,-2.55]],.66,"right branch leads to tea-room door, outside lift");
 route([[.88,1.37],[2.52,1.37],[2.52,2.1]],.39,"entrance also reaches display-side browsing area");
 for(const slot of seatsOf("living_sofa")){
  assert.equal(sofa.rotation.y,seatRotation(slot));

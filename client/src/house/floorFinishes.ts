@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import type { Materials } from "./materials";
 import { LAYOUT } from "./villaConfig";
+import { FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 
 // Both atlases use the same world-space scale. The room joins sit on the
 // existing partition/threshold center lines, not on separate floor overlays.
 const X0 = -4.25, Z0 = -5.35, SPAN = 8.5;
 const SIZE = 1024;
 export const FLOOR_FINISH = {
-  kitchenX: -.4,
-  kitchenSouth: .5,
+  kitchenX: -.49,
+  kitchenIslandX: -1.305,
+  kitchenStepZ: -1.55,
+  kitchenSouth: -.63,
   sunroomX: LAYOUT.sunroom.cx,
   sunroomNorth: LAYOUT.sunroom.cz,
   teaNorth: -2.9,
@@ -22,10 +25,73 @@ const teaStone: Palette = ["#e3d0c5", "#e6d6cc", "#ddc9be", "#e3d1c2", "#e8d4c8"
 type Kind = "parquet" | "check" | "flags" | "tea" | "boards";
 type Zone = { type: Kind; x0: number; x1: number; z0: number; z1: number };
 const groundZones: Zone[] = [
-  { type: "check", x0: X0, x1: FLOOR_FINISH.kitchenX, z0: FLOOR_FINISH.teaNorth, z1: FLOOR_FINISH.kitchenSouth },
   { type: "flags", x0: X0, x1: FLOOR_FINISH.sunroomX, z0: FLOOR_FINISH.sunroomNorth, z1: Z0 + SPAN },
   { type: "tea", x0: X0, x1: X0 + SPAN, z0: Z0, z1: FLOOR_FINISH.teaNorth },
 ];
+
+export const F1_INLAID_RUGS = {
+  dining: {x:FIRST_FLOOR_PLAN.dining.x, z:FIRST_FLOOR_PLAN.dining.z, rx:.96, rz:.965},
+  entry: {x:.55, z:2.28, w:.65, d:.47},
+} as const;
+
+/** One continuous, stepped kitchen perimeter; the southern elbow stops just after the island. */
+function paintKitchen(g:CanvasRenderingContext2D, sunny:boolean){
+  const {kitchenX, kitchenIslandX, kitchenStepZ, kitchenSouth, teaNorth}=FLOOR_FINISH;
+  g.save();g.beginPath();
+  g.moveTo(X0,teaNorth);g.lineTo(kitchenX,teaNorth);g.lineTo(kitchenX,kitchenStepZ);
+  g.lineTo(kitchenIslandX,kitchenStepZ);g.lineTo(kitchenIslandX,kitchenSouth);
+  g.lineTo(X0,kitchenSouth);g.closePath();g.clip?.();
+  drawFloor("check",g,sunny);g.restore();
+}
+
+function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
+  const {dining,entry}=F1_INLAID_RUGS;
+  // Inlaid surface textile: footwear and both pull sweeps still meet the original Y=.45 slab.
+  g.save();g.translate(dining.x,dining.z);g.scale(dining.rx,dining.rz);
+  const ring=(r:number)=>{
+    g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.closePath();
+  };
+  const ivory=sunny?"#faf0e1":"#f1e3d4",edge=sunny?"#d492a7":"#c293a1";
+  ring(1);g.fillStyle=ivory;g.fill();g.clip?.();
+  // A restrained blush fabric binding, a cream hand-stitch, and a soft woven center.
+  g.strokeStyle=edge;g.lineWidth=.035;ring(.980);g.stroke();
+  g.strokeStyle=sunny?"#edc1ca":"#dab2ba";g.lineWidth=.011;ring(.937);g.stroke();
+  for(let i=0;i<132;i++){
+    const t=i*(Math.PI*2/132);
+    g.fillStyle=i%2===0?"rgba(255,250,234,.74)":"rgba(180,127,142,.31)";
+    g.beginPath();g.arc(.969*Math.cos(t),.969*Math.sin(t),.0045,0,Math.PI*2);g.fill();
+  }
+  for(let i=0;i<54;i++){
+    const y=(i-26.5)*.033,h=Math.sqrt(Math.max(0,.916**2-y*y));
+    if(h===0)continue;
+    g.fillStyle=i%3===0?"rgba(185,143,129,.11)":"rgba(255,253,242,.24)";
+    g.fillRect(-h,y,h*2,.0045);
+  }
+  g.restore();
+
+  // A small old-footprint doormat: ivory pile, blush edging and paired ornamental scallops.
+  g.save();g.translate(entry.x,entry.z);g.scale(entry.w/2,entry.d/2);
+  const rounded=(x:number,y:number,r:number)=>{
+    const a=x-r,b=y-r;
+    g.beginPath();g.moveTo(-a,-y);g.lineTo(a,-y);
+    g.bezierCurveTo(x,-y,x,-y,x,-b);g.lineTo(x,b);g.bezierCurveTo(x,y,x,y,a,y);
+    g.lineTo(-a,y);g.bezierCurveTo(-x,y,-x,y,-x,b);g.lineTo(-x,-b);
+    g.bezierCurveTo(-x,-y,-x,-y,-a,-y);g.closePath();
+  };
+  rounded(1,1,.20);g.fillStyle=edge;g.fill();
+  rounded(.934,.918,.17);g.fillStyle=ivory;g.fill();
+  g.strokeStyle=sunny?"#d59aad":"#c79aaa";g.lineWidth=.021;
+  for(const side of [-1,1]){
+    for(let i=0;i<12;i++){
+      const x=-.80+i*(1.60/12),w=1.60/12;
+      g.beginPath();g.moveTo(x,side*.803);
+      g.bezierCurveTo(x+.041,side*.681,x+w-.041,side*.681,x+w,side*.803);g.stroke();
+    }
+  }
+  g.strokeStyle=sunny?"#e6b7c7":"#d8b2bc";g.lineWidth=.011;rounded(.818,.69,.125);g.stroke();
+  g.restore();
+}
+
 const mod = (n: number, m: number) => (n % m + m) % m;
 function variant(a: number, b: number, size: number): number {
   const hash = Math.imul(a, 371497237) ^ Math.imul(b, 668265263);
@@ -133,7 +199,11 @@ function floorMap(m: Materials, upper: boolean) {
   const p=SIZE/SPAN;
   g.setTransform(p,0,0,p,-X0*p,-Z0*p);
   drawFloor(upper?"boards":"parquet",g,m.sunlitLook);
-  if(!upper)for(const zone of groundZones)paintRegion(g,zone,()=>drawFloor(zone.type,g,m.sunlitLook));
+  if(!upper){
+    paintKitchen(g,m.sunlitLook);
+    for(const zone of groundZones)paintRegion(g,zone,()=>drawFloor(zone.type,g,m.sunlitLook));
+    paintF1Rugs(g,m.sunlitLook);
+  }
   g.setTransform(1,0,0,1,0,0);
   // Untextured slab edges and undersides remain quiet cream. The strip is
   // outside all slab XZ footprint UVs, with clearance for texture filtering.

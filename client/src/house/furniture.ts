@@ -17,6 +17,7 @@ import { createCollection, collectionBed, collectionLounge, collectionTable, col
 import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
+import { buildDiningEntryConsole } from "./diningEntryConsole";
 import * as THREE from "three";
 import { FLOOR_Y, LAYOUT, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
@@ -967,9 +968,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
       inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold}));
 
-    // 5. 玄关小圆地毯＋南墙东侧窄边柜（留出主门 x 0.025~1.075 完整进门缓冲）
-    if(designedRug)addRug(g,designedRug,.55,2.28,.65,.47,false,.003,"entry");
-    else addRug(g, fm.rug, 0.55, 2.28, 0.82, 0.58, true);
+    // 5. 玄关毯由地板贴图绘制；南墙东侧窄边柜与入门通道不动。
     const entry=FIRST_FLOOR_PLAN.entry;
     if(suite)g.add(collectionCabinet(suite,"entry",entry.x,entry.z,entry.w,entry.d,entry.h,suite.cream,Math.PI,tabletop,"satin-ash"));
     else{
@@ -989,6 +988,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if (preview?.salonDining) {
       const salon = buildSalonDining(tabletop,"round");
       dining.add(salon.group);
+      g.add(buildDiningEntryConsole(m));
       extraMaterials.push(...salon.materials);
     } else {
       // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
