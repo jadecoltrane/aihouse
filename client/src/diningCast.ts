@@ -9,7 +9,7 @@ import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { makeSalonProp, type SalonDiningProp } from "./salonProp";
 import { disposeModel } from "./sharedGptFigure";
 
-const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/6f08d6680ce45cfb3bd4340f38ae6da3734f976b/assets/dining-cast/v1/";
+const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/a59ea37fa16713e30bbb26748d1a55858c018a61/assets/dining-cast/v1/";
 type Seat=typeof ROUND_DINING.seats[number];
 type Member=Seat["member"];
 type Actor={
@@ -183,7 +183,9 @@ export function mountDiningCast(floor:T.Group|undefined){
     if(routes.size){
       for(const route of routes.values()){
         route.actor.mixer.update(dt);
-        route.chair.position.copy(route.parked).addScaledVector(route.back,T.MathUtils.clamp(-route.pull.position.z,0,.07));
+        // Grok gets more space at the aisle-side chair instead of compressing her standing skirt.
+        const maxPull=route.id==="grok"?.29:.07;
+        route.chair.position.copy(route.parked).addScaledVector(route.back,T.MathUtils.clamp(-route.pull.position.z,0,maxPull));
         if(!route.action.isRunning()){
           // Departure hands directly into the corresponding arrival clip.
           // Begin it next frame, not in the same Map iteration.

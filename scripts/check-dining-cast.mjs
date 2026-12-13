@@ -212,7 +212,7 @@ for(const reduced of [false,true]){
     if(grokMoved>.06&&g<1e-6&&chair.position.distanceTo(parked)<1e-6){stopped=true;break;}
     if(!held||!f1.getObjectByName("dining_gpt"))await Bun.sleep(3);
   }
-  assert(held&&simultaneous&&stopped&&grokMoved<=.070001);
+  assert(held&&simultaneous&&stopped&&grokMoved>.285&&grokMoved<=.290001);
   assert(f1.getObjectByName("dining_grok").getObjectByName("Promenade").position.length()<1e-6);
   drive(true);cast.dispose();
   assert(grokChair.position.distanceTo(grokPark)<1e-6&&chair.position.distanceTo(parked)<1e-6);
