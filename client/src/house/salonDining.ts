@@ -25,7 +25,6 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   };
   const edge=mat(round?0xdac19c:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
   const linen=mat(round?0xffefd7:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
-  const velvet=round?mat(0xe7a9ba,.94):null;
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
   if(flame)materials.push(flame);
@@ -136,12 +135,14 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   }
   const goblet=round?mat(0xe0e8e1,.28):null;
   const satinGold=round?mat(0xe3cfa9,.40):null;
+  const chairIvory=round?mat(0xefddc7):ivory, chairGold=round?mat(0xc8a376,.46):gold;
+  // Restore the individual back and upholstery designs without moving the fitted anchors.
   for(const originals of SALON_DINING.chairs) {
     const move=ROUND_DINING.seats.find(seat=>seat.member===originals.key)!;
     const c=round?{...originals,x:x+move.dx,z:z+move.dz,face:move.face}:originals;
     const chair=new THREE.Group();chair.name="salon_chair_"+c.key;chair.position.set(c.x,0,c.z);
     chair.rotation.y=(180-c.face)*Math.PI/180;
-    const frame=round?ivory:mat(c.wood), textile=round?velvet!:mat(c.cloth,.94), detail=round?gold:mat(c.detail);
+    const frame=mat(c.wood), textile=mat(c.cloth,.94), detail=mat(c.detail);
     const skin=SALON_DINING.seatHeight;
     for (const side of [-1,1]) for(const fore of [-1,1]){
       const base=side*.126, zz=fore*.113;
@@ -155,28 +156,21 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
       chair.add(pathTube([[side*.14,.226,-.128],[side*.138,.321,-.14],[side*.104,.409,-.147]],.011,frame));
     }
     const rail=(nodes:number[][],r=.009,m=detail)=>chair.add(pathTube(nodes,r,m));
-    if(round){
-      // One French chair set: linen-white open crest, compact champagne bead, pink velvet.
-      // Rear rail stays in the old .147H back plane and below the highest previous crowns.
-      rail([[-.105,.407,-.147],[-.058,.417,-.147],[0,.422,-.147],[.058,.417,-.147],[.105,.407,-.147]],.008,frame);
-      for(const sign of [-1,1]){
-        rail([[sign*.105,.408,-.149],[sign*.072,.383,-.149],[sign*.042,.394,-.148]],.004,detail);
-      }
-    }else if (c.key==="chii") {
+    if (c.key==="chii") {
       // Split bow with an open center, not a solid panel against long hair.
       for(const side of [-1,1]) rail([[side*.103,.411,-.147],[side*.062,.426,-.146],[side*.036,.400,-.144],[side*.104,.409,-.147]]);
     } else if(c.key==="gemini") {
       rail([[-.105,.408,-.146],[-.055,.425,-.146],[0,.429,-.147],[.055,.425,-.146],[.105,.408,-.146]]);
       rail([[-.135,.335,-.140],[0,.332,-.142],[.135,.335,-.140]],.0065,frame);
-      for(const i of [-1,0,1])rail([[i*.045,.335,-.14],[i*.035,.38,-.144],[i*.042,.424,-.147]],.0045,ivory);
+      for(const i of [-1,0,1])rail([[i*.045,.335,-.14],[i*.035,.38,-.144],[i*.042,.424,-.147]],.0045,chairIvory);
     } else if(c.key==="gpt") {
       rail([[-.105,.407,-.146],[0,.426,-.146],[.105,.407,-.146]]);
       rail([[-.126,.355,-.148],[0,.354,-.147],[.126,.355,-.148]],.008,frame);
       // Pearl tuft on a very low narrow upholstered lumbar roll (no tall slab).
-      const roll=knob(0,.355,-.141,.025,textile);roll.scale.x=3.25;roll.scale.y=.65;chair.add(roll,knob(0,.356,-.12,.008,gold));
+      const roll=knob(0,.355,-.141,.025,textile);roll.scale.x=3.25;roll.scale.y=.65;chair.add(roll,knob(0,.356,-.12,.008,chairGold));
     } else {
       rail([[-.104,.410,-.147],[0,.385,-.145],[.104,.410,-.147]],.010,frame);
-      for(const i of [-1,1])rail([[i*.130,.342,-.143],[i*.030,.365,-.146],[-i*.111,.398,-.147]],.0045,gold);
+      for(const i of [-1,1])rail([[i*.130,.342,-.143],[i*.030,.365,-.146],[-i*.111,.398,-.147]],.0045,chairGold);
     }
     group.add(chair);
     const scale=.328/Math.hypot(move.dx,move.dz);
