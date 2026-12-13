@@ -15,7 +15,7 @@ assert(life.teaSteam && steam?.isMesh);
 assert.equal(steam.parent,house.groups.furn_1f);
 assert.equal(steam.visible,false);
 assert.equal(steam.frustumCulled,true);
-assert(Math.abs(steam.position.y-.3255)<1e-6 && steam.position.x===1.23 && steam.position.z===-3.87);
+assert(Math.abs(steam.position.y-.338)<1e-6 && steam.position.x===1.23 && steam.position.z===-3.87);
 assert(!steam.castShadow && !steam.receiveShadow && !steam.material.depthWrite);
 assert.equal(steam.geometry.getIndex().count,12,"one four-triangle draw");
 const mats=new Set();

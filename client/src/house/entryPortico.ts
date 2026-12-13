@@ -15,7 +15,7 @@ function profile(points:Outline,depth:number){
 export function addEntryPortico(g:T.Group,m:Materials){
   const paint=(color:number)=>new T.MeshStandardMaterial({color,roughness:.68});
   const white=m.windowTrim, ivory=paint(0xfff6e7), recess=paint(0xe2ccb1);
-  const blush=paint(0xffcad2), petal=paint(0xffe3df);
+  const blush=paint(0xff9fbe), petal=paint(0xffdee9);
   function add(name:string,mesh:T.Mesh){
     mesh.name="entry_"+name;mesh.castShadow=false;
     mesh.receiveShadow=mesh.material!==m.glass;
@@ -35,7 +35,7 @@ export function addEntryPortico(g:T.Group,m:Materials){
     const x=cx+s*.81, at=3.765;
     slab("plinth",.36,.094,.36,ivory,x,.047,at);
     slab("base",.33,.154,.33,white,x,.171,at);
-    slab("base_lip",.352,.048,.352,ivory,x,.272,at);
+    slab("base_lip",.352,.048,.352,m.brassMatte,x,.272,at);
     const turned=(name:string,points:Outline)=>
       part(name,new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),12),white,x,0,at);
     turned("foot",[[.165,.296],[.163,.324],[.131,.352],[.143,.369],[.127,.394]]);

@@ -95,7 +95,7 @@ export function terraceChair(m:Materials,name:string,x:number,z:number,angle:num
   chair.add(curve([[-.12,.29,-.106],[-.153,.428,-.171],[-.107,.574,-.198],
     [0,.603,-.204],[.107,.574,-.198],[.153,.428,-.171],[.12,.29,-.106]],.014,cream,16));
   chair.add(curve([[-.143,.36,-.147],[0,.337,-.152],[.143,.36,-.147]],.011,cream,5));
-  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xe7b2c1,roughness:.89}),0,.322,0,18);
+  const seat=cyl(.149,.158,.036,new T.MeshStandardMaterial({color:0xff91b9,roughness:.89}),0,.322,0,18);
   seat.name="collection_outdoor_seat";
   chair.add(cyl(.171,.161,.023,cream,0,.2935,0,18),seat);
   return noShadow(chair);

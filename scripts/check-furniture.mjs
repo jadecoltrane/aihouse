@@ -37,7 +37,10 @@ for (const item of FURNITURE_CATALOG) {
     slots.push(slot);
   }
 }
-assert.equal(slots.filter(s => s.action === "Sleep" && !s.lieTarget).length, 4);
+const beds=slots.filter(s=>s.action==="Sleep" && s.id.startsWith("bed_"));
+assert.deepEqual(beds.map(s=>s.resident).sort(),["chii","gemini","gpt","grok"]);
+assert(beds.every(s=>s.lieTarget));
+assert.equal(new Set(beds.map(s=>JSON.stringify(s.lieTarget))).size,4);
 assert.equal(seatsOf("studio_work_table").length, 4);
 assert.equal(seatsOf("courtyard_meeting_table").length, 4);
 assert.equal(slots.find(s => s.id === "kitchen_stove_slot").x, STOVE_X);
@@ -63,10 +66,9 @@ const studioBoxes=asBoxes(activeFloors.furn_2f);
 const near = (a, b) => Math.abs(a - b) < 1e-5;
 const covers = (box, x, z) => box.min.x < x && x < box.max.x && box.min.z < z && z < box.max.z;
 for (const item of FURNITURE_CATALOG) {
-  const { x0, x1, z0, z1 } = item.footprint;
   for (const slot of item.slots) {
     if (slot.action === "Sleep") {
-      assert(boxes[item.floor].some(b => covers(b, (x0+x1)/2, (z0+z1)/2)
+      assert(asBoxes(activeFloors["furn_"+item.floor+"f"]).some(b => covers(b, slot.lieTarget.x, slot.lieTarget.z)
         && near(b.max.y, slot.y + slot.bedHeight)), slot.id);
     } else if (slot.seatHeight && item.id.endsWith("table")) {
       assert((item.id==="dining_table"?diningBoxes:item.id==="studio_work_table"?studioBoxes:boxes[item.floor]).some(b => covers(b, slot.x, slot.z)
@@ -81,7 +83,7 @@ for (const slot of seatsOf("tea_low_table")) {
 }
 for (const { min, max } of boxes[1]) {
   if (min.z < -2.3 && min.x < -0.5 && max.y > FLOOR_Y.f1 + 0.90) {
-    assert(min.x >= -3.401 && max.x <= -2.699, "kitchen window");
+    assert((min.x >= -3.401 && max.x <= -2.699) || min.x >= -.73, "kitchen window");
   }
   if (min.z < -3 && max.y > FLOOR_Y.f1 + 0.04) {
     assert(max.x <= 2.00001 || min.x >= 3.02499, "tea room aisle");
@@ -104,7 +106,7 @@ for (const [floor, name, x0, x1, z0, z1] of entrances) {
     assert(!overlap({ x0, x1, z0, z1 }, { x0: min.x, x1: max.x, z0: min.z, z1: max.z }), name);
   }
 }
-const trees = floors[0].children.filter(o => o.isGroup && o.position.y === 0);
+const trees = floors[0].children.filter(o => o.name==="courtyard_specimen_tree");
 assert.equal(trees.length, 4);
 for (const tree of trees) {
   const { min, max } = new THREE.Box3().setFromObject(tree, true);

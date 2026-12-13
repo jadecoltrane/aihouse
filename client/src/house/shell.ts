@@ -411,6 +411,16 @@ export function flowerBox(
     alongX ? len + 0.045 : depth + 0.036, rimH, alongX ? depth + 0.036 : len + 0.045,
     m.windowTrim, cx, cy + h / 2 - rimH / 2, cz, false,
   ));
+  const out=sign*(depth/2+.004);
+  const relief=(w:number,height:number,offset:number,y:number,finish:THREE.Material)=>{
+    g.add(box(alongX?w:.012,height,alongX?.012:w,finish,
+      cx+(alongX?offset:out),cy+y,cz+(alongX?out:offset),false));
+  };
+  relief(len+.012,.014,0,h/2-rimH-.008,m.brassMatte);
+  const flutes=Math.floor(len/.068);
+  for(let i=0;i<flutes;i++){
+    relief(.030,bodyH-.055,(i-(flutes-1)/2)*.068,-.021,m.pinkDoor);
+  }
   // 3. 顶沿深色培养土（抬高 0.01 防共面）
   g.add(box(
     alongX ? len - 0.05 : depth - 0.05, 0.02, alongX ? depth - 0.05 : len - 0.05,
@@ -541,7 +551,7 @@ export function buildShell(m: Materials): GroupMap {
     seRail.position.set(2.35, 0.84, 2.9);
     seRail.castShadow = false;
     g.add(seRail);
-    const seFrieze = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.016, 8, 24, Math.PI), m.windowTrim);
+    const seFrieze = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.016, 6, 24, Math.PI), m.brassMatte);
     seFrieze.rotation.x = Math.PI / 2;
     seFrieze.position.set(2.35, 0.73, 2.9);
     seFrieze.castShadow = false;
@@ -552,7 +562,14 @@ export function buildShell(m: Materials): GroupMap {
     seBotRail.castShadow = false;
     g.add(seBotRail);
     {
-      const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 7, 5), m.windowTrim, seBeads.length);
+      // Eight open gilt ovals between the balusters leave the balcony transparent.
+      for(const [x,,z] of seBeads){
+        const oval=new THREE.Mesh(new THREE.TorusGeometry(.111,.011,4,14),m.brassMatte);
+        oval.position.set(x,.44,z);oval.scale.y=1.87;
+        oval.rotation.y=Math.atan2(x-2.35,z-2.9);
+        g.add(oval);
+      }
+      const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.032, 6, 4), m.pinkDoor, seBeads.length);
       const m4 = new THREE.Matrix4();
       seBeads.forEach((p, i) => { m4.makeTranslation(p[0], p[1], p[2]); beads.setMatrixAt(i, m4); });
       beads.castShadow = false;

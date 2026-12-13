@@ -44,6 +44,8 @@ export interface FurnitureSlot {
   seatHeight?: number;
   /** Sleep 躺卧落点相对本层楼面高度（H） */
   bedHeight?: number;
+  /** Dedicated beds have a resident. The shared chaise has none. */
+  resident?: "chii"|"gemini"|"gpt"|"grok";
   /** Physical cushion center; the slot x/z remains the approach on walkable floor. */
   seatTarget?: { x:number; y:number; z:number };
   /** Reach point on the rendered fixture, independent of the walkable standing slot. */
@@ -311,13 +313,13 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
         seatTarget:{...seat,y:f2+seatHeight}}]};
   }),
   ...([
-    {id:"bed_a1",name:"卧室A法式单人床1",z:F2_SUITE.bed.roseZ},
-    {id:"bed_a2",name:"卧室A法式单人床2",z:F2_SUITE.bed.blueZ},
-  ] as const).map(({id,name,z}):FurnitureItemConfig=>{
+    {id:"bed_a1",name:"小叽的玫瑰床",resident:"chii",z:F2_SUITE.bed.roseZ},
+    {id:"bed_a2",name:"Gemini 的晴空床",resident:"gemini",z:F2_SUITE.bed.blueZ},
+  ] as const).map(({id,name,z,resident}):FurnitureItemConfig=>{
     const bed=F2_SUITE.bed;
     return {id,name,room:"卧室A",floor:2,tags:["Life_Sleep"],blocking:true,
       footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:z-.35,z1:z+.35},
-      slots:[{id:id+"_slot",x:bed.approachX,y:f2,z,facingDeg:270,action:"Sleep",bedHeight:bed.surfaceY,
+      slots:[{id:id+"_slot",x:bed.approachX,y:f2,z,facingDeg:270,action:"Sleep",resident,bedHeight:bed.surfaceY,
         lieTarget:{x:bed.x-bed.coverLocalZ,y:f2+bed.surfaceY,z}}]};
   }),
   {
@@ -360,9 +362,9 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   /* ===================== 3F 阁楼 ===================== */
   ...ATTIC_BEDROOM.beds.map((bed,i):FurnitureItemConfig=>{
     const id="bed_b"+(i+1), h=ATTIC_BEDROOM.sleepSurface;
-    return {id,name:"阁楼法式单人床"+(i+1),room:"卧室B",floor:3,tags:["Life_Sleep"],blocking:true,
+    return {id,name:bed.identity==="gpt"?"GPT 的晨光床":"Grok 的星光床",room:"卧室B",floor:3,tags:["Life_Sleep"],blocking:true,
       footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:bed.z-.35,z1:bed.z+.35},
-      slots:[{id:id+"_slot",x:bed.approachX,y:f3,z:bed.z,facingDeg:bed.facing,action:"Sleep",bedHeight:h,
+      slots:[{id:id+"_slot",x:bed.approachX,y:f3,z:bed.z,facingDeg:bed.facing,action:"Sleep",resident:bed.identity,bedHeight:h,
         lieTarget:{x:bed.x+Math.sin(bed.turn)*ATTIC_BEDROOM.coverLocalZ,y:f3+h,z:bed.z}}]};
   }),
   {id:"attic_bubble_tub",name:"阁楼奶白浴缸",room:"卧室B",floor:3,tags:["Decor"],blocking:true,

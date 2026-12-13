@@ -43,7 +43,7 @@ function eggSwing(group:T.Group,p:Finish,pink:T.Material){
   const front=(a:number,depth=0):XYZ=>[.337*Math.cos(a)*(1-.18*Math.sin(a)),.818+.504*Math.sin(a),.084+depth];
   const ring=Array.from({length:25},(_,i)=>front(Math.PI*2*i/24));
   reed(chair,p.cream,ring,.020,26);
-  reed(chair,p.linen,Array.from({length:25},(_,i)=>front(Math.PI*2*i/24,.015)),.008,24);
+  reed(chair,p.brass,Array.from({length:25},(_,i)=>front(Math.PI*2*i/24,.015)),.008,24);
   // Sturdy ribs form a rounded open basket. Woven rings stay behind the sitter
   // and are spaced so the background still reads through the cream cane.
   const n=8;
@@ -59,7 +59,7 @@ function eggSwing(group:T.Group,p:Finish,pink:T.Material){
   for(let j=1;j<=5;j++){
     const t=.15+j*.115;
     const path=ribs.map(rib=>new T.CatmullRomCurve3(rib.map(v=>new T.Vector3(...v))).getPoint(t).toArray() as XYZ);
-    reed(chair,j%2?p.cream:p.linen,path,.006,8);
+    reed(chair,j%2?p.cream:p.sage,path,.006,8);
   }
   chair.add(easedSlab(.489,.382,.065,.087,.016,p.linen,0,seatHeight-.0325,-.015));
   const pillow=(m:T.Material,x:number,y:number,z:number,w:number,h:number,angle:number)=>{
@@ -159,11 +159,13 @@ export function addSunroomTea(root:T.Group,p:Finish){
   const {x,z,w,d}=SUNROOM_SEATING.tea;
   table.position.set(x,0,z);
   root.add(table);
-  table.add(easedSlab(w,d,.028,.06,.009,p.cream,0,.422,0));
-  piece(table,new T.BoxGeometry(w-.033,.044,d-.034),p.cream,0,.386,0);
+  const top=easedSlab(w,d,.028,.06,.009,p.cream,0,.422,0);
+  top.name="collection_tabletop";table.add(top);
+  piece(table,new T.BoxGeometry(w-.033,.037,d-.034),p.sage,0,.3755,0);
+  piece(table,new T.BoxGeometry(w-.026,.009,d-.028),p.brass,0,.353,0);
   for(const x of [-.184,.184])for(const z of [-.159,.159]){
-    reed(table,p.cream,[[x*.915,.383,z*.92],[x,.285,z],[x*.94,.119,z],[x*1.06,.013,z*1.07]],.017,6);
-    piece(table,new T.SphereGeometry(.019,6,4),p.brass,x*1.06,.015,z*1.07);
+    reed(table,p.cream,[[x*.915,.383,z*.92],[x,.285,z],[x*.94,.119,z],[x*1.06,.019,z*1.07]],.017,6);
+    piece(table,new T.SphereGeometry(.019,6,4),p.brass,x*1.06,.019,z*1.07);
   }
   teaService(table,p,pink);
   eggSwing(root,p,pink);

@@ -9,10 +9,10 @@ export const STUDIO_STUDY = {
   matH:.004,
   poufZ:.14,
   stations:[
-    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xc59686,cloth:0xce8fa6,trim:0xe8b8c7},
-    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0x9daeb6,cloth:0xb5c9d3,trim:0xe7e1d2},
-    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xded1b7,cloth:0xece0c5,trim:0xbf9f69},
-    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0x79575c,cloth:0xa47179,trim:0xc69a72},
+    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xf3afa9,cloth:0xff85b3,trim:0xe8b8c7},
+    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0x93bdce,cloth:0x99daf7,trim:0xe7e1d2},
+    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xded1b7,cloth:0xffdd92,trim:0xbf9f69},
+    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0xb37598,cloth:0xdf9bdd,trim:0xc69a72},
   ],
 } as const;
 
@@ -22,14 +22,14 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
   function mat(color:number,roughness=.80){
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
-  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xe9d4b8:0xc8a17f,.74),
+  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xffb7cb:0xc8a17f,.74),
     topMat=mat(ivory?0xfff8e9:0xd5ac90,.66), brass=mat(ivory?0xc9a778:0xbb9066,.43);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
-    const o=new T.Mesh(new T.SphereGeometry(r,10,7),m);o.position.set(x,y,z);return o;
+    const o=new T.Mesh(new T.SphereGeometry(r,r<.015?6:10,r<.015?4:7),m);o.position.set(x,y,z);return o;
   }
   function tube(path:number[][],r:number,m:T.Material){
     const pts=path.map(([x,y,z])=>new T.Vector3(x,y,z));
-    return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),10,r,6,false),m);
+    return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),r<.015?6:10,r,5,false),m);
   }
   const {x,z,width,depth,top}=STUDIO_STUDY.table;
   const slab=easedSlab(width,depth,.044,.09,.007,topMat,x,top,z);slab.name="studio_writing_surface";slab.castShadow=true;g.add(slab);
@@ -98,6 +98,11 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
     // A small notebook per user, outside the keyboard or wrist area.
     const notebook=easedSlab(.072,.138,.009,.008,.001,detail,c.x+.242,top+.009,c.laptopZ);
     g.add(notebook);
+    // Foil spine and elastic clasp in the same station colour as the seat.
+    for(const dx of [-.030,.022]){
+      const band=new T.Mesh(new T.BoxGeometry(.005,.002,.133),brass);
+      band.position.set(c.x+.242+dx,top+.010,c.laptopZ);g.add(band);
+    }
   }
   return {group:g,materials};
 }

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
-import {bindRoomLightBudget} from "../client/src/house/roomLightBudget.ts";
 import {bindTerraceGlow} from "../client/src/house/terraceGlow.ts";
 
 for(const lowCostGlass of [true,false]){
@@ -13,7 +12,6 @@ for(const lowCostGlass of [true,false]){
   const downstairs=new Map();
   villa.groups.furn_1f.traverse(o=>{if(o.isMesh)downstairs.set(o,o.material);});
   const phase=bindTerraceGlow(root);
-  bindRoomLightBudget(root);
   for(const [node,material] of downstairs)assert.equal(node.material,material);
   const roles=new Set(),controls=new Set();
   root.traverse(o=>{

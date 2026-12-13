@@ -1,7 +1,7 @@
 /** Private first-floor furniture trial; world +x east, +z south. */
 export const FIRST_FLOOR_PLAN={
   dining:{x:-.39,z:-.21,originalX:2.505,originalZ:-.15},
-  living:{x:2.87,fireplaceZ:-2.902,sofaZ:-.29,coffeeZ:-1.19},
+  living:{x:2.87,fireplaceZ:-2.902,sofaZ:-.29},
 } as const;
 // Dining-side accent only; western end of the foyer, outside all entrance/seat routes.
 const d=FIRST_FLOOR_PLAN.dining;
@@ -29,7 +29,7 @@ export const LIVING_SECTIONAL={
   return:{x0:2.957,x1:3.515,z0:-1.670,z1:-.358},
   rug:{x0:2.13,x1:3.516,z0:-1.96,z1:.245},
   lamp:{x:3.365,z:.371,footprint:{x0:3.252,x1:3.478,z0:.258,z1:.484}},
-  coffee:{x:2.358,z:-1.09,w:.416,d:.660},
+  coffee:{x:2.318,z:-1.22,w:.416,d:.660},
   seatHeight:.30,
   chaise:{depth:1.214,top:.327},
   seats:[

@@ -8,11 +8,11 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
   };
-  const ivory=matte(0xf5e8d8,.92), pink=matte(0xdfa7b9,.91);
-  const lemon=matte(0xe8d3a8), trim=matte(0xfff4e3,.76), gold=matte(0xc8a878,.43,.25);
+  const ivory=matte(0xfff1ed,.92), pink=matte(0xff77a9,.91);
+  const lemon=matte(0xffcf79), trim=matte(0xfff4e3,.76), gold=matte(0xe2ad64,.43,.25);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
-  materials.push(shadeMat);
+  shadeMat.name="salon_lace_glow";materials.push(shadeMat);
   function group(name:string,x=0,z=0){
     const g=new T.Group();g.name=name;g.position.set(x,0,z);return g;
   }
@@ -74,6 +74,13 @@ export function buildSalonAccents() {
     return mesh(g,geo,mat,x,base,z,name);
   }
   soft(front,1.292,.134,.342,2.822,.183,.119,ivory,.057,.025,"living_foyer_clean_back");
+  // A scalloped, channel-upholstered back reads from both the foyer and the salon.
+  for(let i=-4;i<=4;i++){
+    const x=2.822+i*.14;
+    const channel=puff(front,.156,.147,.35-.005*i*i,x,.209,.119,pink,"living_velvet_channel",12,.72);
+    channel.receiveShadow=true;
+    mesh(front,new T.SphereGeometry(.009,6,4),gold,x,.37,.193);
+  }
   plan.seats.forEach((s,i)=>{
     const chaise=i===3;
     puff(chaise?back:front,chaise?.492:.414,chaise?plan.chaise.depth:.408,chaise?plan.chaise.top-.167:.133,s.x,.167,s.z,ivory,s.id,20,chaise?.69:.45);
@@ -123,7 +130,7 @@ export function buildSalonAccents() {
   const knit=new T.BufferGeometry();knit.setAttribute("position",new T.Float32BufferAttribute(cp,3));
   knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));
   knit.setIndex(ci);knit.computeVertexNormals();
-  const blanket=new T.MeshStandardMaterial({color:0xe5b0c3,roughness:.94,side:T.DoubleSide});materials.push(blanket);
+  const blanket=new T.MeshStandardMaterial({color:0xf586b3,roughness:.94,side:T.DoubleSide});materials.push(blanket);
   mesh(back,knit,blanket,0,0,0,"living_knit_throw");
 
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
@@ -150,6 +157,8 @@ export function buildSalonAccents() {
   veins.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(lineValues.length/3*2),2));
   veins.setIndex(Array.from({length:lineValues.length/9},(_,i)=>[i*3,i*3+2,i*3+1]).flat());veins.computeVertexNormals();
   mesh(table,veins,vein);
+  oval(table,trim,.078,.018,.81,"living_oval_shelf");
+  oval(table,gold,.065,.008,.818);
   for(const x of [-.117,.117])for(const z of [-.216,.216]){
     const toe=new T.Vector3(x*1.14,0,z*1.12),head=new T.Vector3(x,.241,z),v=head.clone().sub(toe);
     const leg=cylinder(table,.013,.018,v.length(),gold,(toe.x+head.x)/2,.12275,z*1.06,9);

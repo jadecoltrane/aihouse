@@ -22,11 +22,11 @@ for(const [floor,member,max] of beds){
 }
 for(const [floor,name,support] of [
  [1,"collection_table_island",.58],[1,"collection_table_living_coffee",.283],
- [1,"collection_table_sunroom",.436],[1,"collection_table_tea",.28],
- [2,"collection_table_study",.457],[2,"collection_table_terrace",.538],
+ [1,"sunroom_preserved_afternoon_tea",.422],[1,"collection_table_tea",.28],
+ [2,"collection_table_terrace_reading",.360],[2,"collection_table_terrace",.538],
 ]){
  const table=find(floor,name);
- const base=g["furn_"+floor+"f"].position.y+(name==="collection_table_study"?.003:0);
+ const base=g["furn_"+floor+"f"].position.y+(name==="collection_table_terrace_reading"?.003:0);
  approx(box(table).min.y,base);
  approx(box(table.getObjectByName("collection_tabletop")).max.y,base+support);
 }

@@ -112,8 +112,8 @@ export function addBedEnds(g:T.Group,kind:MemberFinish,hi:number,m:Metalwork){
 
 const swatch=256, gap=8;
 const quiltPalettes:Record<MemberFinish,readonly [string,string,string,string]>={
-  chii:["#efd0d9","#cf9aaf","#f9e8eb","#b9b89f"],
-  gemini:["#cadfe9","#98b6ca","#e7eff4","#dbe8ed"],
+  chii:["#ffbfd7","#e3548b","#fff8f5","#69ac93"],
+  gemini:["#c2ebff","#569acc","#ffffff","#84c7e8"],
   gpt:["#d7cbb6","#b4a79a","#eddfcb","#c1b3a1"],
   grok:["#bc929f","#926c81","#d6afb9","#a07c8d"],
 };

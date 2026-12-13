@@ -30,7 +30,7 @@ import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
 import { FLOOR_Y, LAYOUT, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
-import { box, cyl, type Materials } from "./materials";
+import { archRingMesh, box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
   easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish } from "./diningDesign";
@@ -687,9 +687,9 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     kitchenNorth.add(kitchen.hood);kitchenWest.add(kitchen.fridge);
     g.add(kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso,kitchen.island);
     extraMaterials.push(...kitchen.materials);
-    // Solid pier between the two arched kitchen windows. Bind these directly
+    // Solid pier east of the single broad kitchen arch. Bind these directly
     // to the existing furniture batches so a lowered wall leaves no sconce.
-    const taskX=-1.565;
+    const taskX=-.54;
     const taskLight=[
       box(.086,.163,.037,m.gold,taskX,1.34,-2.811,false),
       box(.023,.025,.192,m.gold,taskX,1.394,-2.713,false),
@@ -704,29 +704,35 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       part.userData.mountSupport="wall_1f_n_w";
       g.add(part);
     }
-    // A shallow built-in porcelain dresser, with a stepped crown instead of an exposed shelf frame.
+    // Recessed dresser with a pair of arched porcelain niches above closed storage.
     const pantry=KITCHEN_LAYOUT.pantry;
-    g.add(box(pantry.w, .06, pantry.d, fm.creamWood, pantry.x, .03, pantry.z, false));
-    for (const side of [-1,1]) g.add(box(.045,1.24,pantry.d,fm.creamWood,pantry.x+side*(pantry.w/2-.0225),.66,pantry.z,false));
-    g.add(box(.91,1.20,.018,fm.oat,pantry.x,.65,pantry.z+pantry.d/2-.009,false));
-    for (const sy of [.34,.68,1.02]) {
-      g.add(box(.91,.032,pantry.d-.018,fm.creamWood,pantry.x,sy,pantry.z-.009,false));
+    const dresser=new THREE.Group();
+    dresser.name="kitchen_porcelain_dresser";
+    dresser.position.set(pantry.x,0,pantry.z);
+    g.add(dresser);
+    const w=pantry.w,d=pantry.d,h=pantry.height;
+    dresser.add(box(w-.04,.34,d-.026,fm.creamWood,0,.17,.01,false),
+      box(w,.028,d,fm.brass,0,.354,0,false),
+      box(w-.06,h-.41,.018,fm.blush,0,(h+.326)/2,d/2-.009,false),
+      box(w,.04,d,fm.creamWood,0,h-.02,0,false));
+    for(const x of [-w/2+.016,0,w/2-.016]){
+      dresser.add(box(.032,h-.408,d,fm.creamWood,x,(h+.328)/2,0,false));
     }
-    g.add(box(pantry.w,.045,pantry.d,fm.creamWood,pantry.x,1.296,pantry.z,false));
-    g.add(box(.96,.021,pantry.d-.02,fm.brass,pantry.x,1.329,pantry.z,false));
-    // 隔板上的玻璃罐／调味罐／收纳篮
-    for (let row = 0; row < 3; row++) {
-      const baseY = [0.356, 0.696, 1.036][row]!;
-      for (let i = 0; i < 4; i++) {
-        const jx = -2.3 + i * 0.22;
-        const jh = 0.11 + ((row + i) % 3) * 0.025;
-        const jMat = (row + i) % 3 === 0 ? fm.ceramic : (row + i) % 3 === 1 ? fm.blush : fm.oat;
-        const jar = cyl(0.042, 0.044, jh, jMat, jx, baseY + jh / 2, pantry.z-.012, 8);
-        jar.castShadow = false;
-        g.add(jar);
-        const lid = cyl(0.036, 0.036, 0.028, fm.brass, jx, baseY + jh + 0.014, pantry.z-.012, 8);
-        lid.castShadow = false;
-        g.add(lid);
+    for(const side of [-1,1]){
+      const x=side*w/4;
+      dresser.add(box(w/2-.056,.255,.017,fm.blush,x,.17,-.083,false),
+        box(.087,.012,.013,fm.brass,x,.241,-.093,false));
+      const arch=archRingMesh(w/2-.025,1.01,h-.033,w/2-.077,1.026,h-.059,.025,m.windowTrim,8);
+      arch.position.set(x,0,-d/2);dresser.add(arch);
+      for(const y of [.656,.96]){
+        dresser.add(box(w/2-.042,.022,d-.022,fm.creamWood,x,y,-.01,false));
+      }
+      for(const [i,y] of [.368,.667,.971].entries()){
+        const r=i===2?.102:.117;
+        const plate=cyl(r,r,.017,i===1?fm.sage:fm.ceramic,x,y+r,.034,16);
+        plate.rotation.x=Math.PI/2;plate.castShadow=false;dresser.add(plate);
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(r*.8,.005,4,16),fm.brass);
+        rim.position.set(x,y+r,.024);dresser.add(rim);
       }
     }
     // 厨房暖色地毯＋顶挂黄铜小吊灯
@@ -735,7 +741,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     slabPendants.name = "slab_2f_pendants";
     const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
     addSunroomCanopy(slabPendants,m,ceilingY);
-    addRoomPendant(slabPendants, m, "macaron-kitchen", -1.8, ceilingY, -1.05, 0.36);
+    addRoomPendant(slabPendants, m, "macaron-kitchen", KITCHEN_LAYOUT.island.x, ceilingY, KITCHEN_LAYOUT.island.z, 0.36);
 
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     const setting=LIVING_SALON;
@@ -860,17 +866,29 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         }
       }
     }
-    // 瓷茶壶＋茶杯
-    const teaPot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), fm.ceramic);
-    teaPot.position.set(1.02, 0.33, -4);
-    teaPot.castShadow = false;
-    g.add(teaPot);
-    for (const [cx, cz] of [[1.23, -4.13], [1.23, -3.87]] as const) {
-      const cup = cyl(0.028, 0.022, 0.045, fm.blush, cx, 0.303, cz, 8);
-      cup.castShadow = false;
-      g.add(cup);
-      // One breathable wisp at the visible front cup, not the opaque teapot lid.
-      if(suite&&cz===-3.87)g.add(makeTeaSteam(cx,cup.position.y+.0225,cz));
+    // Fluted porcelain service. The spout points toward the two cups.
+    const pot=new THREE.Group();
+    pot.name="tea_rose_service";pot.position.set(1.02,.28,-4);g.add(pot);
+    const body=[[0,0],[.051,0],[.048,.012],[.074,.032],[.078,.068],[.061,.098],[.042,.104],[0,.104]];
+    pot.add(new THREE.Mesh(new THREE.LatheGeometry(body.map(([r,y])=>new THREE.Vector2(r,y)),16),fm.ceramic));
+    const handle=new THREE.Mesh(new THREE.TorusGeometry(.044,.008,5,12),fm.brass);
+    handle.position.set(-.078,.061,0);pot.add(handle);
+    const spout=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(.054,.042,0),new THREE.Vector3(.101,.059,0),new THREE.Vector3(.129,.107,0)
+    ]),7,.014,7,false),fm.ceramic);
+    pot.add(spout);
+    const porcelain=(parent:THREE.Group,rt:number,rb:number,h:number,mat:THREE.Material,x:number,y:number,z:number)=>{
+      const part=cyl(rt,rb,h,mat,x,y,z,14);part.castShadow=false;parent.add(part);
+    };
+    porcelain(pot,.023,.05,.015,fm.blush,0,.1115,0);
+    porcelain(pot,.012,.009,.017,fm.brass,0,.127,0);
+    for(const cz of [-4.13,-3.87]){
+      const cx=1.23;
+      porcelain(g,.060,.047,.008,fm.ceramic,cx,.284,cz);
+      porcelain(g,.039,.024,.043,fm.blush,cx,.3095,cz);
+      porcelain(g,.040,.039,.005,fm.brass,cx,.3335,cz);
+      porcelain(g,.035,.035,.002,fm.oak,cx,.337,cz);
+      if(suite&&cz===-3.87)g.add(makeTeaSteam(cx,.338,cz));
     }
     for (const slot of seatsOf("tea_low_table")) {
       const mat = slot.facingDeg === 90 ? fm.blush : fm.sage;

@@ -67,6 +67,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
   ];
   for (const t of treeSpecs) {
     const tree = new THREE.Group();
+    tree.name="courtyard_specimen_tree";
     tree.position.set(t.x, 0, t.z);
     tree.scale.setScalar(t.scale);
     if (t.seed === 23 || t.seed === 53) { tree.scale.x *= .91; tree.scale.z *= .91; }

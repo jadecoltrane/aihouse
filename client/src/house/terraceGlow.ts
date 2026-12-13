@@ -39,7 +39,7 @@ const trim=`
   vVeranda = vec3(.26*balcony+.17*skylight+.18*dormer+.155*reading);
 `;
 
-/** Bind once, after bindRoomBounce and before bindRoomLightBudget. Night only. */
+/** Bind once, after bindRoomBounce. Night only. */
 export function bindTerraceGlow(root:T.Object3D){
   const night={value:0};
   const variants=new Map<T.Material,T.Material>();

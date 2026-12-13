@@ -14,8 +14,8 @@ assert(.451-.28>.17,"knee room above the 0.28 seat, before action fitting");
 const obstacles=[{x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z}];
 // Retain the original rectangular approval fixture, including its own
 // archived furniture footprints. The round preview has a dedicated audit.
-const excludes=new Set(["dining_table","living_sofa","living_coffee_table","living_console","dining_sideboard"]);
-const data=FURNITURE_CATALOG.filter(x=>x.floor===1&&x.blocking&&!excludes.has(x.id)&&!x.id.startsWith("salon_"));
+const excludes=new Set(["dining_table","living_sofa","living_sectional_return","living_coffee_table","living_console","dining_sideboard"]);
+const data=FURNITURE_CATALOG.filter(x=>x.floor===1&&x.blocking&&!excludes.has(x.id)&&!x.id.startsWith("salon_")&&!x.id.startsWith("dressing_"));
 obstacles.push(...data.map(x=>x.footprint),
  {x0:-.54,x1:.76,z0:-.10,z1:.50},{x0:-.34,x1:.56,z0:.90,z1:1.40},
  {x0:1.28,x1:1.78,z0:2.52,z1:2.79},{x0:2.6,x1:3.49,z0:-2.79,z1:-2.225});

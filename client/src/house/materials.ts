@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfffcf8, roof:0xd78ea6, tile:0xefb4c4, shade:0x72bf54, lawn:0x8bd75d } as const;
+const SUNNY = { wall:0xfffcf8, roof:0xea7ea8, tile:0xffb6cc, shade:0x72bf54, lawn:0x8bd75d } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -410,7 +410,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.072;
-  // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合 6 盏室内点光源形成参考图般的温馨金光
+  // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合室内材质暖光形成参考图般的温馨金光
   m.floor.emissive.setHex(0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.018 : 0.045;
   m.roofInner.emissive.setHex(0xffdda8);
@@ -929,12 +929,17 @@ export function dressWindow(
   );
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
-  // Shallow ivory key stone, outside the opening and on the wall's cut-away group.
-  // Use the existing opaque trim batch; the pane stays a single transparent surface.
-  if (facing !== "n") {
-    const key = box(.085,.080,.039,mat.windowTrim,0,0,0,false);
-    placeOnWall(key,cx,cy+h/2+.043,cz,facing,.117);
-    parent.add(key);
+  // Flared keystone with an inset rose lozenge, carried by the cutaway wall.
+  if(facing!=="n"){
+    const outline=new THREE.Shape();
+    outline.moveTo(-.043,0);outline.lineTo(.043,0);
+    outline.lineTo(.069,.087);outline.lineTo(-.069,.087);outline.closePath();
+    const key=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.040,bevelEnabled:false}),mat.windowTrim);
+    placeOnWall(key,cx,cy+h/2,cz,facing,opts.raisedCasing?.119:.098);
+    const gem=box(.043,.043,.013,mat.pinkDoor,0,0,0,false);
+    placeOnWall(gem,cx,cy+h/2+.044,cz,facing,opts.raisedCasing?.162:.141);
+    gem.rotateZ(Math.PI/4);
+    parent.add(key,gem);
   }
 
   // 4. 拱顶装饰样式：archTop 只在顶部半圆弧内留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透；
@@ -987,6 +992,29 @@ export function dressWindow(
         cx + (alongX ? 0 : sign * outA), cy + springY + barThick / 2 + topH / 2, cz + (alongX ? sign * outA : 0),
         false,
       ));
+    }
+  }
+
+  // Keep all of the metalwork inside the fanlight. No additional glass layers.
+  if(facing!=="n"&&w>=.64){
+    const spring=cy+(h-w)/2;
+    const r=w/2-.025;
+    const light=new THREE.Group();light.name="manor_fanlight";
+    parent.add(light);
+    const angles=style==="plain"?[-60,-30,0,30,60]:[-60,-30,30,60];
+    for(const deg of angles){
+      const rad=THREE.MathUtils.degToRad(deg);
+      const ray=box(.013,r-.056,.014,mat.brassMatte,0,0,0,false);
+      placeOnWall(ray,cx,spring,cz,facing,.013);
+      ray.rotateZ(rad);ray.translateY((r+.056)/2);light.add(ray);
+    }
+    const boss=new THREE.Mesh(new THREE.CircleGeometry(.069,12,0,Math.PI),mat.brassMatte);
+    placeOnWall(boss,cx,spring,cz,facing,.022);light.add(boss);
+    const pearl=new THREE.Mesh(new THREE.SphereGeometry(.027,8,4),mat.windowTrim);
+    placeOnWall(pearl,cx,spring+.026,cz,facing,.024);light.add(pearl);
+    if(style==="plain"){
+      const bar=box(w-.058,.018,.019,mat.windowTrim,0,0,0,false);
+      placeOnWall(bar,cx,spring,cz,facing,.008);light.add(bar);
     }
   }
 

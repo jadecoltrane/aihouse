@@ -4,7 +4,8 @@ import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
-import {bindRoomBounce,ROOM_POINTS} from "../client/src/house/roomBounce.ts";
+import {ROOM_POINTS} from "../client/src/house/roomLightBudget.ts";
+import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
 import {villaRoomLight} from "../client/src/house/sunlitSky.ts";
 const raw=buildFurniture(createMaterials(2,true),{fullCollection:true}).groups.furn_1f;
 raw.updateMatrixWorld(true);
@@ -14,7 +15,7 @@ for(const tag of ["kitchen_pier_light_0","kitchen_pier_light_3","stove_hood_ligh
   assert(lamp?.isMesh && !lamp.castShadow && !lamp.isLight);
   assert.equal(lamp.userData.mountSupport,support);
   const b=new T.Box3().setFromObject(lamp,true);
-  if(tag.startsWith("kitchen"))assert(b.min.x>-1.75&&b.max.x< -1.38,"clear of both arched windows");
+  if(tag.startsWith("kitchen"))assert(b.min.x>-.73&&b.max.x< -.4,"clear of both arched windows");
   else assert(Math.abs(b.max.y-1.795)<.002,"strip against the hood underside");
 }
 assert.equal(ROOM_POINTS.length,6);
@@ -83,4 +84,4 @@ for(const [view,expected] of [["show",true],["open",false],["show",true]]){
   v.setView(view);v.setAzimuth(0);v.advanceView(performance.now()+700);assert.equal(mounted()>0,expected,view);
 }
 assert.deepEqual(v.stats(),prior);v.dispose();
-console.log("Interior bounce: six unshadowed points, restored day/dusk, no new wash draw, kitchen lights track cutaway.",prior);
+console.log("Interior bounce: six emissive pools, restored day/dusk, no new wash draw, kitchen lights track cutaway.",prior);

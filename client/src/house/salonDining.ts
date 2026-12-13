@@ -8,10 +8,10 @@ export const SALON_DINING = {
   table: {x:2.505,z:-.15,width:.85,depth:1.4,top:.50},
   seatHeight:.28,
   chairs: [
-    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xd79daf,detail:0xf3d2d8},
-    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xf0e3d0,detail:0xccaa76},
-    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0xb4c8d2,detail:0xe5e9df},
-    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0x947078,cloth:0xb58b97,detail:0xc7a579},
+    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xff87b4,detail:0xf3d2d8},
+    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xffdf99,detail:0xccaa76},
+    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0x9adbf7,detail:0xe5e9df},
+    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0xbe85a5,cloth:0xdb9bda,detail:0xc7a579},
   ],
 } as const;
 
@@ -23,8 +23,8 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   const mat = (color:number,roughness=.78) => {
     const m=new THREE.MeshStandardMaterial({color,roughness}); materials.push(m);return m;
   };
-  const edge=mat(round?0xc5a778:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
-  const linen=mat(round?0xffefd7:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
+  const edge=mat(round?0xdfa657:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
+  const linen=mat(round?0xffd8e6:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
   if(flame)materials.push(flame);
@@ -102,7 +102,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     bouquet.add(turned([[0,0],[.024,0],[.026,.006],[.024,.018],[.035,.028],[.034,.036],[.030,.036],
       [.030,.028],[.021,.021],[0,.021]],glazed,0,0,0));
     bouquet.add(loop(.033,.0015,gold,0,.033,0));
-    const petal=mat(0xdc9aa8,.82), petalLight=mat(0xf4c4cb,.8),leaf=mat(0x8fa086,.89);
+    const petal=mat(0xf55b94,.82), petalLight=mat(0xffb7da,.8),leaf=mat(0x8fa086,.89);
     for(const [i,ox,oz] of [[0,-.020,.009],[1,.018,.014],[2,-.001,-.019]] as const){
       for(let k=0;k<6;k++){
         const a=k*Math.PI/3+i*.23,p=knob(ox+Math.cos(a)*.006,.043,oz+Math.sin(a)*.006,.008,i===1?petalLight:petal);

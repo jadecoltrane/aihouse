@@ -20,7 +20,10 @@ for(const [id,name,dir] of [
  for(const dx of [-side,-.32,0,.32,side]){
   for(const level of [y,w.sillY+.50,w.sillY+.95]){
    const hs=hits(dx,level);
-   assert(hs.length>0&&hs.every(h=>h.object.material===m.glass),id+" single clear pane "+dx+" "+level);
+   const glazed=hs.filter(h=>h.object.material===m.glass);
+   const dressingTrim=o=>dir==="south"&&(o.parent.name==="dressing_garden_window_grid"||o.material===m.curtainPink);
+   assert.equal(new Set(glazed.map(h=>h.object)).size,1,id+" single pane");
+   assert(hs.every(h=>h.object.material===m.glass||dressingTrim(h.object)),id+" clear opening "+dx+" "+level);
   }
  }
  for(const [offset,Y] of [[0,w.sillY-.07],[w.width/2+.085,y],[0,w.sillY+w.height+.08]]) {

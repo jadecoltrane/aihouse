@@ -104,7 +104,8 @@ for(const [i,seat] of ROUND_DINING.seats.entries()){
  assert(dish.min.x>top.min.x&&dish.max.x<top.max.x&&dish.min.z>top.min.z&&dish.max.z<top.max.z);
  collisionParts.push(sweep);
 }
-collisionParts.push(island,oldBacking,liftBounds);
+collisionParts.push(island,oldBacking,liftBounds,box(find("kitchen_porcelain_dresser")),
+  box(find("kitchen_vintage_blush_fridge")),box(find("ivory_kitchen_cabinetry")));
 function route(points,w,label){
  for(let j=1;j<points.length;j++)for(let i=0;i<=30;i++){
   const t=i/30,x=points[j-1][0]*(1-t)+points[j][0]*t,z=points[j-1][1]*(1-t)+points[j][1]*t;
@@ -112,6 +113,9 @@ function route(points,w,label){
   assert(!collisionParts.some(o=>o.intersectsBox(b)),label+" "+[x,z]);
  }
 }
+// Check a continuous body-width sweep with all four chair pull zones occupied.
+route([[-3.48,-.48],[-1.37,-.48],[-1.37,-1.70],[-2.59,-1.70],[-2.59,-.48]],.49,"kitchen loop");
+route([[-1.37,-.48],[-1.37,.85]],.49,"kitchen to foyer");
 route([[.55,2.76],[.55,1.58],[.88,1.11],[.88,-.92]],.72,"main entry to working lift's landing");
 route([[.55,1.24],[-.44,1.24],[-1.22,1.24]],.66,"left branch toward greenhouse and dining");
 route([[.55,1.24],[-.18,1.24],[-.18,.89]],.66,"approach to southern round table edge");

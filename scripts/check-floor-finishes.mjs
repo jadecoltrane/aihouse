@@ -1,3 +1,4 @@
+import {KITCHEN_LAYOUT} from "../client/src/house/kitchenLayout.ts";
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
@@ -27,10 +28,8 @@ const seam=FLOOR_FINISH.kitchenX;
 const a=surface("f1",seam-.02,-1.92,ground); // kitchen side of existing threshold
 const b=surface("f1",seam+.02,-1.92,ground); // dining side, same projected atlas
 assert.equal(a,b);
-for(const [x0,x1,z0,z1] of [
-  [-3.45,-.55,-2.79,-2.23], // range, sink and north base cabinet
-  [-3.49,-2.89,-1.625,-1.025], // fridge and western task access
-  [-2.25,-1.35,-1.35,-.75], // island
+for(const {x0,x1,z0,z1} of [
+  KITCHEN_LAYOUT.counter,KITCHEN_LAYOUT.fridge.footprint,KITCHEN_LAYOUT.island.footprint,
 ]){
   for(const x of [x0,x1])for(const z of [z0,z1])assert(isKitchenFinish(x,z),[x,z]);
 }

@@ -10,8 +10,8 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     const m=new T.MeshStandardMaterial({color,roughness,metalness,emissive:glow?color:0,emissiveIntensity:glow});
     p.register(m);return m;
   }
-  const enamel=tone(0xfff5e4,.31), paleGold=p.brass, powder=tone(0xf3c7d4,.89);
-  const water=tone(0xc0dfda,.29), suds=tone(0xfffaf0,.88), mirror=tone(0xcbdadd,.32,.18);
+  const enamel=tone(0xfff5e4,.31), paleGold=p.brass, powder=tone(0xffa2c9,.89);
+  const water=tone(0xa5e5eb,.29), suds=tone(0xfffaf0,.88), mirror=tone(0xbfe2f2,.32,.18);
   const amber=tone(0xffce8a,.7,0,.45);
   function group(name:string,x:number,z:number,ry=0){
     const g=new T.Group();g.name=name;g.position.set(x,0,z);g.rotation.y=ry;parent.add(g);return g;

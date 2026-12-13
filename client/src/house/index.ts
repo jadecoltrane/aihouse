@@ -1,3 +1,4 @@
+import {overviewIndices} from "./overviewIndices";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } from "./materials";
@@ -44,6 +45,7 @@ function hoistAnonymousGroups(group: THREE.Group, controlled: Set<string>) {
  * 原值保留）。颜色仍由逐顶点色承载；金／暖光／水面等真特殊件不动。
  */
 type VertexColorBatch = {
+  mobile:boolean;
   single: THREE.MeshStandardMaterial;
   double: THREE.MeshStandardMaterial;
   warm: THREE.MeshStandardMaterial;
@@ -134,6 +136,11 @@ function classifyMaterial(
   // 压降：墙（wall，带墙贴图）与饰条（trim）同色 f5efe6、同系自发光，进 warm 桶；
   // 窗框（windowTrim）单走 frame 桶（粗糙／自发光原值保留）。颜色由逐顶点色承载。
   // 单 Mesh 桶不强制烘（isVc 只认 single/double），1 个件时留原材质、0 外观变化。
+  // On phones the small metal and lacquer accents share a satin finish.
+  if(vc.mobile && !std.map && !std.transparent && std.side===THREE.FrontSide &&
+    (mat===vc.frameMat || mat===vc.trimMat || !std.emissive.getHex())){
+    return {key:"vc-s",material:vc.single,bakeColor:std.color,uvRepeat:null};
+  }
   if (mat === vc.wallMat || mat === vc.trimMat) {
     return { key: "vc-warm", material: vc.warm, bakeColor: std.map ? vc.wallColor : std.color, uvRepeat: null };
   }
@@ -186,6 +193,8 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     const mat = mats[0]!;
     // noShadow 材质（roofInner）与透明玻璃兜底：进桶前先强制关投影
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
+    // Keep the shadow pass for the silhouette, portico and courtyard.
+    if(vc.mobile && /^(furn_|slab_|part_|study_|exterior_tray)/.test(group.name))child.castShadow=false;
     const key = `${mat.uuid}:c${child.castShadow ? 1 : 0}`;
     const entry: { mat: THREE.Material; meshes: THREE.Mesh[] } = byMat.get(key) ?? { mat, meshes: [] };
     entry.meshes.push(child);
@@ -347,30 +356,49 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
   }
 }
 
-type MountRange = { start: number; count: number; support?: string };
+type MountRange = { start: number; count: number; support?: string; distant?:Uint32Array };
 
-function createMountSync(root: THREE.Group, groups: GroupMap) {
+function createMountSync(root: THREE.Group, groups: GroupMap, mobile:boolean) {
   const batches: { mesh: THREE.Mesh; ranges: MountRange[]; state: string }[] = [];
   root.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.userData.mountRanges) {
+    if(!(o instanceof THREE.Mesh))return;
+    const geo=o.geometry;
+    if(mobile && (o.parent?.name==="courtyard"||o.parent?.name.startsWith("furn_")) &&
+       geo.attributes.color && geo.attributes.position.count>6000 && (!geo.index||o.userData.mountRanges)){
+      const count=geo.attributes.position.count;
+      if(!geo.index){
+        geo.setIndex(new THREE.BufferAttribute(new Uint32Array(count),1).setUsage(THREE.DynamicDrawUsage));
+        o.userData.mountRanges=[{start:0,count}];
+      }
+      for(const range of o.userData.mountRanges as MountRange[]){
+        range.distant=overviewIndices(geo,range.start,range.count);
+      }
+    }
+    if (o.userData.mountRanges) {
       batches.push({ mesh: o, ranges: o.userData.mountRanges as MountRange[], state: "" });
     }
   });
+  const floors=[groups.furn_1f,groups.furn_2f,groups.furn_3f];
   return () => {
+    // Both storeys can be visible during a cut. Restore full detail only
+    // once the outgoing floor is actually hidden, including rapid reversals.
+    const overview=mobile && floors.filter(floor=>floor?.visible).length>1;
     for (const batch of batches) {
       const visible = batch.ranges.map(({ support }) => {
         if (!support) return true;
         const g = groups[support];
         return !!g && g.visible && g.scale.y >= 0.85;
       });
-      const state = visible.map((flag) => flag ? "1" : "0").join("");
+      const state = (overview ? "far:" : "full:")+visible.map((flag) => flag ? "1" : "0").join("");
       if (batch.state === state) continue;
       batch.state = state;
       const geo = batch.mesh.geometry, index = geo.index!;
       let offset = 0;
-      for (const [i, { start, count }] of batch.ranges.entries()) {
+      for (const [i, { start, count,distant }] of batch.ranges.entries()) {
         if (!visible[i]) continue;
-        for (let k = 0; k < count; k++) index.setX(offset++, start + k);
+        if(overview&&distant){
+          index.array.set(distant,offset);offset+=distant.length;
+        }else for (let k = 0; k < count; k++) index.setX(offset++, start + k);
       }
       index.needsUpdate = true;
       geo.setDrawRange(0, offset);
@@ -440,6 +468,7 @@ export function buildVilla(opts?: {
   maxAniso?: number;
   /** Keep translucent architecture on a one-pass, unlit shader on touch devices. */
   lowCostGlass?: boolean;
+  mobile?: boolean;
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
   /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
@@ -521,7 +550,8 @@ export function buildVilla(opts?: {
   mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "furn_courtyard"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
-    single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
+    mobile:!!opts?.mobile,
+    single: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: opts?.mobile ? .64 : .85 }),
     double: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
     // 压降：warm（墙＋饰条，r0.8/e#f5efe6@0.11）、frame（窗框，r0.5/e#fffdf8@0.1）
     warm: new THREE.MeshStandardMaterial({
@@ -567,8 +597,8 @@ export function buildVilla(opts?: {
     }
   });
 
-  const syncWalls = batchWalls(root, groups);
-  const syncMounts = createMountSync(root, groups);
+  const syncWalls = batchWalls(root, groups,opts?.mobile);
+  const syncMounts = createMountSync(root, groups,!!opts?.mobile);
   const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups) : undefined;
   const syncVisibility = () => { syncWalls(); syncMounts(); gardenLights?.sync(); };
   const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
@@ -590,6 +620,7 @@ export function buildVilla(opts?: {
     coastalWaterMaterial?.color.setScalar(phase === "day" ? 1 : phase === "dusk" ? .64 : .115);
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
+    if(opts?.mobile)syncWalls();
     vcBatch.warm.emissiveIntensity = (mats.wall.emissiveIntensity + mats.trim.emissiveIntensity) / 2;
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
   };

@@ -40,7 +40,7 @@ export function atticPalette(p:Palette){
     const m=new T.MeshStandardMaterial({color,map:map??null,roughness:.96});
     p.register(m);return m;
   };
-  const cream=tone(0xeedcc1), linen=tone(0xf3e4cf), ash=tone(0xe1bda0), rose=tone(0xe5a8b0);
+  const cream=tone(0xfff2df), linen=tone(0xfff6ed), ash=tone(0xe1bda0), rose=tone(0xfc9fbe);
   return {
     ...p,cream,linen,ash,rose,princessIvory:tone(0xfff1df),
     atticWood:cream,atticTextile:rose,
@@ -48,8 +48,8 @@ export function atticPalette(p:Palette){
     loungeTrim:rose,
     member:{
       ...p.member,
-      gpt:{wood:cream,edge:tone(0xd3b17b),textile:tone(0xf0dfb3)},
-      grok:{wood:cream,edge:tone(0xb67c91),textile:tone(0xe7b9c8)},
+      gpt:{wood:cream,edge:tone(0xd3b17b),textile:tone(0xffdb86)},
+      grok:{wood:cream,edge:tone(0xa65b9c),textile:tone(0xdfa3df)},
     },
   };
 }
@@ -59,15 +59,27 @@ export function atticQuilt(p:Palette,warm:boolean){
   if(c){
     c.width=c.height=256;
     const ctx=c.getContext("2d")!;
-    ctx.fillStyle=warm?"#f7e9bd":"#f0ccd5";ctx.fillRect(0,0,256,256);
-    ctx.strokeStyle=warm?"#e7ce92":"#daa6b6";ctx.lineWidth=1.6;
+    ctx.fillStyle=warm?"#f7e9bd":"#f6c7eb";ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle=warm?"#d89a4c":"#bc78b5";ctx.lineWidth=1.6;
     ctx.strokeRect(14,15,228,226);
+    // Sunbursts on the honey silk, four-point stars on the lilac silk.
+    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+      const x=56+col*46+(row%2)*8,y=59+row*45;
+      const n=warm?12:4;
+      ctx.beginPath();
+      for(let i=0;i<n*2;i++){
+        const a=i*Math.PI/n,r=i%2?(warm?7:4):14;
+        const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
+        if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+      }
+      ctx.closePath();ctx.fillStyle=warm?"#fffaf0":"#fff3fe";ctx.fill();ctx.stroke();
+    }
     // The embroidered border is painted on the existing quilt atlas, not extra geometry.
     ctx.strokeRect(20,21,216,214);
     for(const yy of [29,227])for(let x=30;x<240;x+=14){
       ctx.beginPath();ctx.moveTo(x-4,yy);ctx.quadraticCurveTo(x,yy-5,x+4,yy);ctx.quadraticCurveTo(x,yy+5,x-4,yy);ctx.stroke();
     }
-    ctx.strokeStyle=warm?"#fff5d4":"#fbe4e9";ctx.lineWidth=1.3;
+    ctx.strokeStyle=warm?"#fff5d4":"#fff1ff";ctx.lineWidth=1.3;
     for(let y=25;y<240;y+=5){
       ctx.fillStyle=y%3?"rgba(255,255,244,.17)":"rgba(159,115,96,.075)";
       ctx.fillRect(18,y,220,1.5);

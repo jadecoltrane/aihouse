@@ -1,18 +1,18 @@
 import * as T from "three";
 
 const textiles = {
-  living:  { ground:"#ecdbcf", line:"#c7a79d", hues:["#b98195","#9aab91","#c6a68d"], pattern:"floral" },
+  living:  { ground:"#fff1eb", line:"#eb9fba", hues:["#ed679a","#9aab91","#c6a68d"], pattern:"floral" },
   study:   { ground:"#a5ad9b", line:"#798a78", hues:["#c9cbbb","#819781"], pattern:"striped" },
   chii:    { ground:"#e7bac9", line:"#c68fa3", hues:["#e9d9ca","#aa8a9a","#988b78"], pattern:"floral" },
   gemini:  { ground:"#b4bfbd", line:"#8eaaa9", hues:["#d7cbb6","#93adae"], pattern:"checked" },
   gpt:     { ground:"#e4d2c9", line:"#bcaaa0", hues:["#b9a797","#dcd1c5"], pattern:"striped" },
   grok:    { ground:"#b7a2af", line:"#917c8d", hues:["#d2bcca","#9d8195"], pattern:"diamond" },
   entry:   { ground:"#b7a693", line:"#94856c", hues:["#d5c3aa","#a4957c"], pattern:"striped" },
-  sunroom: { ground:"#a6ac93", line:"#8d9981", hues:["#bec2ac","#b59c97","#d0bca2"], pattern:"floral" },
-  tea:     { ground:"#c5b9a4", line:"#a1988c", hues:["#d5c9b5","#aca493"], pattern:"diamond" },
+  sunroom: { ground:"#caf0de", line:"#69ae96", hues:["#bec2ac","#b59c97","#d0bca2"], pattern:"floral" },
+  tea:     { ground:"#d5f2ea", line:"#69adac", hues:["#fff6e3","#89c7b8"], pattern:"diamond" },
   attic:   { ground:"#b5a5aa", line:"#9a828b", hues:["#a28f9d","#ccbcc1"], pattern:"checked" },
-  workroom: { ground:"#fcf2e2", line:"#dec49a", hues:[], pattern:"cream-plush" },
-  twin: { ground:"#f1e6d9", line:"#cfb6aa", hues:["#d59fac","#96a99e","#c7ad8e"], pattern:"floral" },
+  workroom: { ground:"#ffefe9", line:"#d8a76b", hues:[], pattern:"cream-plush" },
+  twin: { ground:"#ffefe6", line:"#ec94b6", hues:["#ed729e","#72b6cf","#c7ad8e"], pattern:"floral" },
   terrace_lounge: { ground:"#fbf1e3", line:"#e0cbb0", hues:["#f8ead9","#e6d4bc"], pattern:"plainRound" },
 } as const;
 

@@ -51,7 +51,7 @@ export function easedSlab(
   shape.lineTo(-hw,-hd+r); shape.quadraticCurveTo(-hw,-hd,-hw+r,-hd);
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth:thickness-2*edge, bevelEnabled:true, bevelSize:edge, bevelThickness:edge, bevelSegments:2, curveSegments:5,
+    depth:thickness-2*edge, bevelEnabled:true, bevelSize:edge, bevelThickness:edge, bevelSegments:edge<.006?1:2, curveSegments:radius<.04?2:4,
   });
   const mesh = new THREE.Mesh(geo,material);
   mesh.rotation.x = -Math.PI/2;

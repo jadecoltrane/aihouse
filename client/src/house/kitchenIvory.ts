@@ -49,8 +49,8 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const mat=(color:number,roughness=.85,metalness=0)=>{
     const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;
   };
-  const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xe9dac7,.78),gold=mat(0xc4a477,.43,.22);
-  const blush=mat(0xe3a6b5,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
+  const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xf9d8dc,.78),gold=mat(0xe0ac69,.43,.22);
+  const blush=mat(0xff8fb7,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
   const fixtures=place("ivory_kitchen_cabinetry");
   const sinkX=l.sink.x,stoveX=l.range.x,zc=l.range.z;
   // The three countertop slabs abut the apron sink and freestanding range, as in the prior plan.
@@ -128,6 +128,11 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
     const x=-.185;
     tube(face,gold,[[x,y-.062,.276],[x,y-.046,.289],[x,y+.051,.289],[x,y+.067,.276]],.010,8);
   }
+  box(face,gold,.498,.012,.014,0,.985,.252);
+  for(const side of [-1,1]){
+    const wing=box(face,porcelain,.066,.014,.012,.095+side*.033,1.302,.279);
+    wing.rotation.z=side*.32;
+  }
   target(fridge,"fridge");
 
   const espresso=place("kitchen_ivory_espresso_station",-1.022,.620,-2.545);
@@ -148,8 +153,10 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   cup(espresso,.184,0,.067);
 
   const island=place("collection_table_island",l.island.x,0,l.island.z);
-  box(island,panel,.783,.072,.477,0,.036,0,"kitchen_island_toe_kick");
-  box(island,cream,.813,.465,.496,0,.297,0,"kitchen_island_solid_base");
+  box(island,gold,.783,.072,.477,0,.036,0,"kitchen_island_toe_kick");
+  box(island,blush,.813,.465,.496,0,.297,0,"kitchen_island_solid_base");
+  // Rounded lacquer ends with vertical ivory flutes and a recessed gold collar.
+  box(island,gold,.843,.018,.516,0,.514,0);
   for(const dx of [-.196,.196]){
     front(island,cream,panel,.343,.365,dx,.308,.252);
     pull(island,gold,dx,.432,.274,.085);
@@ -158,7 +165,9 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   front(rear,cream,panel,.727,.376,0,.302,.251);
   for(const sign of [-1,1]){
     const end=place("kitchen_island_end_panel");end.rotation.y=sign*Math.PI/2;island.add(end);
-    front(end,cream,panel,.445,.369,0,.302,.410);
+    for(let i=-4;i<=4;i++){
+      cyl(end,cream,.023,.023,.367,i*.047,.294,.402,8);
+    }
   }
   // Keep the differentiated honed-marble finish in the existing batch atlas.
   const top=softFront(island,porcelain,.90,.60,.058,.056,.006,0,0,0);

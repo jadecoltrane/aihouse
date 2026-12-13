@@ -5,17 +5,17 @@ import {addAtticPrincessEnds,addBedEnds,makeBedAtlas,quiltUV} from "./individual
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
 
 export const MEMBER_FINISH = {
-  chii:{label:"小叽",hue:0xdba8b5,edge:0xb17c91,wood:0xf1d9c5},
-  gemini:{label:"Gemini",hue:0xb4c6cf,edge:0x7e9ba9,wood:0xe0e4df},
-  gpt:{label:"GPT",hue:0xead7a8,edge:0xbc9c69,wood:0xf2e4cd},
-  grok:{label:"Grok",hue:0xb18493,edge:0x876074,wood:0xb48d8c},
+  chii:{label:"小叽",hue:0xff93b9,edge:0xcd5084,wood:0xf1d9c5},
+  gemini:{label:"Gemini",hue:0x9dd9ef,edge:0x528bb8,wood:0xe0e4df},
+  gpt:{label:"GPT",hue:0xffdc8f,edge:0xc68944,wood:0xf2e4cd},
+  grok:{label:"Grok",hue:0xdaa3dc,edge:0x9e5b97,wood:0xebc6d8},
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
 export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const mat=(color:number,roughness=.86)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;};
-  const cream=mat(0xf2e4cf,.74),oak=mat(0xb58f75,.72),ash=mat(0xddbfa6,.72),linen=mat(0xf2e7d9);
-  const sage=mat(0xa5b49d),sageDark=mat(0x7c8f7a),brass=mat(0xc6a779,.43),plum=mat(0xa97782),rose=mat(0xe0b9bd);
+  const cream=mat(0xfff3e6,.74),oak=mat(0xc89370,.72),ash=mat(0xf3cdb1,.72),linen=mat(0xfff6ef);
+  const sage=mat(0x9fdac5),sageDark=mat(0x589e92),brass=mat(0xdfa954,.43),plum=mat(0xa97782),rose=mat(0xffadc8);
   const memberTone=(key:MemberFinish)=>{
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
   };
@@ -38,11 +38,11 @@ const cube=(w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number)=
   const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;return o;
 };
 const egg=(m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=1,sz=1)=>{
-  const o=new T.Mesh(new T.SphereGeometry(r,10,7),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;
+  const o=new T.Mesh(new T.SphereGeometry(r,r<.02?6:10,r<.02?4:7),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;
 };
 const curve=(m:T.Material,points:number[][],r:number)=>{
   const pts=points.map(([x,y,z])=>new T.Vector3(x,y,z));
-  const o=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),10,r,6,false),m);o.receiveShadow=true;return o;
+  const o=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),r<.016?6:10,r,r<.016?5:6,false),m);o.receiveShadow=true;return o;
 };
 function carvedLeg(g:T.Group,p:Palette,x:number,z:number,h:number,tint:T.Material=p.cream){
   const sign=x<0?-1:1, fore=z<0?-1:1;
@@ -82,6 +82,15 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   // All four beds retain the established load-bearing footprint, mattress, and sleep origin.
   for(const side of [-1,1])for(const end of [-1,1])carvedLeg(g,p,side*.295,end*.476,.166,bedFrame);
   g.add(easedSlab(.64,1.025,.090,.047,.005,bedFrame,0,.225,0));
+  // Gold reveal and matching inset side rails under the upholstered mattress.
+  for(const side of [-1,1]){
+    g.add(cube(.012,.064,.876,m.textile,side*.319,.181,0));
+    g.add(cube(.015,.011,.887,p.brass,side*.319,.213,0));
+    for(let i=-3;i<=3;i++){
+      const stud=cube(.008,.025,.025,p.brass,side*.326,.178,i*.124);
+      stud.rotation.x=Math.PI/4;g.add(stud);
+    }
+  }
   g.add(easedSlab(.593,.975,.105,.057,.006,p.linen,0,.330,0));
 
   let fabric=customQuilt ?? quiltAtlases.get(p);
@@ -99,12 +108,15 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
 
   // Tailored folds stay within the existing foot-throw envelope.
   const throwMat=p.throwLinen.clone();
-  throwMat.color.copy(m.edge.color).lerp(p.linen.color,atticIvory?.63:kind==="gpt"?.69:kind==="chii"||kind==="gemini"?.61:.24);
+  throwMat.color.copy(m.edge.color).lerp(p.linen.color,atticIvory?.32:.24);
   p.register(throwMat);
   const width=kind==="gemini"?.493:kind==="gpt"?.552:kind==="grok"?.538:.585;
   const fold=easedSlab(width,kind==="gpt"?.137:.188,.023,kind==="chii"?.037:.017,.003,
     throwMat,kind==="gemini"?.039:0,.383,.296);
   fold.name="collection_bed_throw_"+kind;g.add(fold);
+  for(const edge of [-1,1]){
+    g.add(cube(width-.064,.003,.009,p.linen,kind==="gemini"?.039:0,.384,.296+edge*(kind==="gpt"?.052:.073)));
+  }
   if(kind==="chii"||kind==="grok"){
     const count=kind==="chii"?8:6;
     for(let i=0;i<count;i++){
@@ -162,9 +174,14 @@ export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:Mem
     const armX=side*(w/2-.061);
     g.add(curve(m.wood,[[armX,.24,d/2-.045],[armX,.377,d/2-.057],[armX,.408,.01],[armX,.450,-d/2+.081]],.037));
     g.add(curve(m.edge,[[armX,.396,d/2-.054],[armX,.427,.010],[armX,.465,-d/2+.083]],.008));
-    g.add(egg(m.edge,wide?side*.34:.065,wide?.389:.361,-d/2+.133,.082,wide?1.28:1.14,1,.44));
+    if(wide||side===1)g.add(egg(m.edge,wide?side*.34:.065,wide?.389:.361,-d/2+.133,.082,wide?1.28:1.14,1,.44));
   }
-  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.125,0,.125])g.add(egg(p.brass,dx,high-.156,-d/2+.125,.009));
+  // Fan-pleated upholstery within the curved timber back.
+  for(let i=-2;i<=2;i++){
+    const pleat=egg(m.textile,i*w*.14,high-.190,-d/2+.119,.1,w*.43,1.49-.15*Math.abs(i),.27);
+    pleat.rotation.z=-i*.105;g.add(pleat);
+  }
+  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.125,0,.125])g.add(egg(p.brass,dx,high-.156,-d/2+.146,.009));
   return g;
 }
 
@@ -175,7 +192,7 @@ export function collectionTable(p:Palette,name:string,x:number,z:number,w:number
   const finish:TopFinish|undefined=style==="island"?"honed-cream":name==="living_coffee"?"limestone":name==="sunroom"?"opal":
     name==="tea"||name==="study"?"porcelain":undefined;
   if(surface&&finish)applyTopFinish(board,surface,finish);
-  if(style!=="island")g.add(oval(style==="metal"?p.sageDark:name==="terrace_reading"?p.brass:p.cream,w*.966,d*.966,.011,0,top-.0415,0));
+  if(style!=="island")g.add(oval(style==="metal"?p.sageDark:name==="terrace_reading"||name==="tea"?p.brass:p.cream,w*.966,d*.966,.011,0,top-.0415,0));
   if(style==="petal"||style==="metal"){
     const wood=style==="metal"?p.sageDark:p.cream;
     g.add(curve(wood,[[0,.027,0],[0,top*.27,0],[0,top*.66,0],[0,top-.046,0]],w*.052));
@@ -202,8 +219,11 @@ export function collectionCabinet(p:Palette,name:string,x:number,z:number,w:numb
   if(surface)applyTopFinish(board,surface,finish);
   for(let i=0;i<drawers;i++){
     const hh=(h-.149)/drawers, yy=.102+hh*(i+.5);
-    // Recessed panel with four fine moulding rails; retain the original drawer envelope.
-    g.add(cube(w-.082,hh-.011,.012,tint,0,yy,d/2-.011));
+    // Waterfall pulls framed by lacquer reeds at either side.
+    for(const side of [-1,1])for(const offset of [.029,.041]){
+      g.add(cube(.007,hh-.008,.009,p.brass,side*(w/2-offset),yy,d/2-.008));
+    }
+    g.add(cube(w-.082,hh-.011,.012,name==="tea"?p.sageDark:p.linen,0,yy,d/2-.011));
     for(const side of [-1,1]){
       g.add(cube(w-.108,.007,.006,p.ash,0,yy+side*(hh/2-.015),d/2-.003));
       g.add(cube(.007,hh-.037,.006,p.ash,side*(w-.115)/2,yy,d/2-.003));

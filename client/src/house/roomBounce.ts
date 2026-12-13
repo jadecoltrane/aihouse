@@ -2,16 +2,7 @@ import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
 
-/** Two positions per existing point: leave the daytime/dusk lighting untouched.
- * At night, shift the ground pools closer to the counter and the salon. */
-export const ROOM_POINTS = [
-  [[-2,2.3,-1.2],[-2.04,2.39,-1.60]],
-  [[1.6,2.3,.7],[2.18,2.39,-.07]],
-  [[1.8,2.3,-4],[1.8,2.34,-4]],
-  [[-1.9,4.78,-1.1],[-1.83,4.91,-1.10]],
-  [[2.2,4.78,.2],[2.35,4.89,.42]],
-  [[1.875,6.85,-.1],[1.875,6.99,.04]],
-] as const;
+import {roomEmission,poolVertex} from "./roomLightBudget";
 
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
@@ -89,6 +80,7 @@ const basinWash=`
   outgoingLight += roomBounceGain*vec3(.074,.304,.44)*(1.-.53*shallow);
 `;
 export function bindRoomBounce(root:T.Group){
+  const emission=roomEmission();
   const gain={value:0};
   let lace:T.MeshStandardMaterial|undefined;
   const dressed=new Set<T.Material>();
@@ -133,6 +125,7 @@ export function bindRoomBounce(root:T.Group){
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
     const vertex=entrySlot!==undefined?entryWash(entrySlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:"";
+    const indoor=paper||slab||pass==="furniture";
     mat.customProgramCacheKey=()=>key+"-room-bounce-v1-"+pass;
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -149,10 +142,18 @@ export function bindRoomBounce(root:T.Group){
               ? "vec3(1.,.604,.195)" // #ffcc7a in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : "vec3(1.,.693,.40)"};`}
           #include <opaque_fragment>`);
+      if(indoor){
+        Object.assign(shader.uniforms,emission.uniforms);
+        shader.vertexShader=poolVertex+shader.vertexShader.replace("#include <project_vertex>",
+          "#include <project_vertex>\n vRoomGlow=localGlow((modelMatrix*vec4(transformed,1.)).xyz);");
+        shader.fragmentShader="varying vec3 vRoomGlow;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",
+          "outgoingLight+=vRoomGlow*diffuseColor.rgb;\n #include <opaque_fragment>");
+      }
     };
   });
   const originalShade=lace?.emissiveIntensity;
   return (phase:DayPhase)=>{
+    emission.setPhase(phase);
     gain.value=phase==="night"?1:0;
     if(lace && originalShade!==undefined)lace.emissiveIntensity=phase==="night" ? .79 : originalShade;
   };

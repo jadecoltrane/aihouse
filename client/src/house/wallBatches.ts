@@ -4,9 +4,9 @@ import type { GroupMap } from "./shell";
 
 /**
  * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset；
- * 遮挡索引仅在可见性确实变化时重排。透明墙仍由原 Group 正常控制。
+ * 遮挡索引仅在可见性确实变化时重排。手机按相同材质和渲染顺序合并透明窗饰。
  */
-export function batchWalls(root: THREE.Group, groups: GroupMap): () => void {
+export function batchWalls(root: THREE.Group, groups: GroupMap,mobile=false): () => void {
   type Part = {
     mesh: THREE.Mesh;
     wall: THREE.Group;
@@ -46,7 +46,7 @@ uniform vec2 villaWallTransform[${walls.length}];
     for (const parent of parents) {
       for (const mesh of parent.children) {
         if (!(mesh instanceof THREE.Mesh) || mesh instanceof THREE.InstancedMesh ||
-            Array.isArray(mesh.material) || mesh.material.transparent) continue;
+            Array.isArray(mesh.material) || (!mobile && mesh.material.transparent)) continue;
         const key = [mesh.material.uuid, mesh.castShadow, mesh.receiveShadow, mesh.renderOrder].join(":");
         const parts = buckets.get(key) ?? [];
         const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
@@ -80,6 +80,10 @@ uniform vec2 villaWallTransform[${walls.length}];
     const baseMaterial = first.mesh.material as THREE.Material;
     const drawMaterial = install(baseMaterial.clone());
     const batch = new THREE.Mesh(geometry, drawMaterial);
+    batch.userData.glassLayer=first.mesh.userData.glassLayer;
+    if(baseMaterial instanceof THREE.MeshBasicMaterial && drawMaterial instanceof THREE.MeshBasicMaterial){
+      drawMaterial.color=baseMaterial.color;
+    }
     batch.name = "wall_batch";
     batch.castShadow = first.mesh.castShadow;
     batch.receiveShadow = first.mesh.receiveShadow;
@@ -120,6 +124,10 @@ uniform vec2 villaWallTransform[${walls.length}];
     });
     geometry.setAttribute("villaWallSlot",new THREE.BufferAttribute(ids,1));
     updates.push(() => {
+      if(baseMaterial.transparent){
+        drawMaterial.opacity=baseMaterial.opacity;
+        drawMaterial.visible=baseMaterial.visible;
+      }
       let reindex = false;
       for (const r of ranges) {
         const visible = r.wall.visible && r.parent.visible;

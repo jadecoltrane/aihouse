@@ -14,10 +14,9 @@ import { bindBayWheel } from "./house/bayWheel";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
-import { bindRoomLightBudget } from "./house/roomLightBudget";
-import { bindRoomBounce, ROOM_POINTS } from "./house/roomBounce";
+import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
-import { createCoastalDuskSky, createCoastalEveningSky, createSunlitSky, phaseLook, villaRoomLight } from "./house/sunlitSky";
+import { createCoastalDuskSky, createCoastalEveningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import {createTapTracker,createFloorDoubleTap,type SceneAction} from "./villaInteraction";
@@ -126,7 +125,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
     sun.position.set(9, 15, 11);
     sun.castShadow = true;
-    const shadowSize = mobileBudget ? 1536 : 2048;
+    const shadowSize = mobileBudget ? 1024 : 2048;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.camera.left = -11;
     sun.shadow.camera.right = 10;
@@ -142,23 +141,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     fill.position.set(-10, 7, -8);
     scene.add(fill);
 
-    // 室内暖金微缩娃娃屋橱窗照明：6 盏无阴影柔光点光源覆盖 1F 厨房/客餐厅/茶室、2F 工作室/书房卧室、3F 阁楼，
-    // 让每个房间像参考图一样散发温暖柔和的琥珀色灯光，清晰映照室内小人与法式家具。
-    const interiorLights = ROOM_POINTS.map(([[x,y,z]]) => {
-      const pt = new THREE.PointLight(0xffdfb8, day.interiorLightIntensity, day.interiorLightRange, day.interiorLightDecay);
-      pt.position.set(x, y, z);
-      pt.castShadow = false;
-      scene.add(pt);
-      return pt;
-    });
-
     // P0-6：把渲染器最大各向异性传进 buildVilla→createMaterials；
     // P0-4：视角动画完成且隐藏集变化时补烘一次阴影图（views.ts 回调），autoUpdate=false 保留。
     let shadowRefreshQueued = false;
     const requestShadowRefresh = () => { shadowRefreshQueued = true; };
     const house = buildVilla({
       maxAniso: renderer.capabilities.getMaxAnisotropy(),
-      lowCostGlass:mobileBudget,
+      mobile:mobileBudget,lowCostGlass:mobileBudget,
       manualViewAnimation:true,
       onShadowRefresh: requestShadowRefresh,
     });
@@ -170,7 +159,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
-    bindRoomLightBudget(house.group);
     const openingCast=mountOpeningCast(house.groups);
     const openingStarted=performance.now();
     let openingReleased=false;
@@ -210,15 +198,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.intensity = look.sunIntensity;
       fill.color.set(look.fillColor);
       fill.intensity = look.fillIntensity;
-      for (const [index,point] of interiorLights.entries()) {
-        const room = villaRoomLight(phase,index);
-        point.position.fromArray(ROOM_POINTS[index]![phase === "night" ? 1 : 0]);
-        point.color.setHex(room.color);
-        point.intensity = room.intensity;
-        // Keep artificial fill local so it does not wash out neighboring floors.
-        point.distance = room.range;
-        point.decay = room.decay;
-      }
       setBounce(phase);
       setTerraceGlow(phase);
       house.setPhase(phase);
