@@ -76,19 +76,7 @@ export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
       g.add(box(.074,.065,.10,m.windowTrim,3.732,y+rise,z+s*(r+.025),false));
     }
     if(wall==="e2")g.add(roses(m,w.id,z,y));
-    // Single café awning on the tea side. The hem is above the spring line.
-    if(wall==="e1"&&z<0){
-      for(let i=0;i<9;i++){
-        const l=z-.81+i*.18,b=l+.18,mat=i%2?m.fence:m.awningPink;
-        const top=y+w.height+.197,edge=top-.161;
-        a.quad(mat,[3.675,top,l],[3.675,top,b],[4.07,edge,b],[4.07,edge,l]);
-        a.quad(mat,[4.07,edge-.063,l],[4.07,edge,l],[4.07,edge,b],[4.07,edge-.063,b]);
-        for(let k=0;k<5;k++){
-          const pt=(j:number):P=>[4.07,edge-.063-.064*Math.sin(j*Math.PI/5),l+.09-.09*Math.cos(j*Math.PI/5)];
-          a.tri(mat,[4.07,edge-.063,l+.09],pt(k+1),pt(k));
-        }
-      }
-    }
+    // All east windows retain only their sculpted white arched casing.
   }
   for(const z of [-2.745,2.745]){
     const start=wall==="e1"?0:.05, end=wall==="e1"?2.518:2.55;
