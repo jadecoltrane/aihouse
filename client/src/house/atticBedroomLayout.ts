@@ -2,7 +2,7 @@
 export const ATTIC_BEDROOM={
   beds:[
     {x:.87,z:.60,turn:Math.PI/2,approachX:1.62,facing:90,identity:"gpt",warm:true},
-    {x:2.93,z:.60,turn:-Math.PI/2,approachX:2.18,facing:270,identity:"grok",warm:false},
+    {x:2.93,z:.60,turn:-Math.PI/2,approachX:2.06,facing:270,identity:"grok",warm:false},
   ],
   coverLocalZ:.087,sleepSurface:.360,
   rug:{x:1.875,z:.84,top:.014},

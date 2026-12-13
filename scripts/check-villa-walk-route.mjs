@@ -70,6 +70,8 @@ try {
   walk(actual,"grok",p(1,.55,1.8),p(1,.9,-.79),2);
   walk(actual,"gpt",p(2,.9,-.79),p(2,-.4,-1.8),3);
   walk(actual,"gemini",p(3,2,-.55),p(3,2,.8),2);
+  assert(!actual.clear(p(3,2.18,.60)),"old pink-bed approach is too close to the fixture");
+  assert(actual.planSlot("grok",p(3,2,-.55),"bed_b2_slot").ok,"pink-bed entry now has a reachable stand point");
   const doorInside=p(1,2.03,-2.50),doorOutside=p(1,2.03,-3.27);
   assert(actual.clear(doorInside)&&actual.clear(doorOutside));
   assert.equal(actual.plan("chii",doorInside,doorOutside).reason,"unreachable","closed real tea door survives cutaway");
