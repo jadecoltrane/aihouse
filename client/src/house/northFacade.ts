@@ -122,6 +122,18 @@ export function dressNorthWindows(
     panel.position.set(.828,.63,-.075);
     panel.rotation.y=Math.PI;
     relief.add(panel);
+    // 空拱槽内补一圈白粉浮雕玫瑰花环（走既有 relief 合批，零新网格）：
+    // 环心对齐拱槽圆心，8 朵小玫瑰围环＋叶芽间插，槽底留一朵中心花。
+    const wreathX=.828, wreathY=.63+1.02, wreathD=.148;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+.39;
+      const bx=wreathX+Math.cos(a)*.225, by=wreathY+Math.sin(a)*.225;
+      bloom(bx,by,wreathD,.072,i+1);
+      sprig(bx+Math.cos(a+.39)*.05,by+Math.sin(a+.39)*.05,wreathD-.012,.055);
+    }
+    bloom(wreathX,wreathY,wreathD+.012,.058,2);
+    sprig(wreathX-.07,wreathY-.1,wreathD-.012,.06);
+    sprig(wreathX+.07,wreathY-.1,wreathD-.012,.06);
     // Champagne carriage lanterns balanced across the north 2F facade.
     for(const x of [-3.31,1.479,3.31]){
       block(x,1.36,.112,.062,.235,.072,m.brassMatte);

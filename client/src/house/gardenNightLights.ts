@@ -2,7 +2,7 @@ import { BreathingLights } from "./breathingLights";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
-import type { DayPhase } from "../houseConfig";
+import { PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 type Pt=[number,number,number];
 const tau=2*Math.PI;
@@ -114,6 +114,13 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   const outside=positions.length/3;
   stake(-.61,7.86,.016);
   stake(1.70,7.86,.016);
+  // Warm string swags along the 1F west wall, above the climbing roses.
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14;
+    const pz = -2.55 + u * 2.9;
+    const py = 2.90 - 0.13 * Math.sin(Math.PI * ((u * 2) % 1));
+    breath.mark(pz * 0.37, () => bead([-3.74, py, pz], i % 2 ? .020 : .025, i % 3 === 0 ? 0xffcc84 : milk));
+  }
   const terrace=positions.length/3;
 
   // A small champagne wall lantern on the solid pier to the right of the
@@ -137,6 +144,42 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   mesh.name="night_garden_and_conservatory";mesh.renderOrder=13;
   mesh.userData.skipVillaPicking=true;mesh.visible=false;
   root.add(mesh);
+  // 暖金光晕（Glow Sprite）：壁灯、花架与灯串处各团一团柔光，加色混合、
+  // 程序纹理＋共享材质，只在傍晚/夜晚随 glowOpacity 淡入；不加光源不投阴影。
+  const glowTex=(()=>{
+    const s=64,data=new Uint8Array(s*s*4);
+    for(let y=0;y<s;y++)for(let x=0;x<s;x++){
+      const d=Math.hypot(x-s/2,y-s/2)/(s/2), a=Math.max(0,1-d)**2, i=(y*s+x)*4;
+      data[i]=255;data[i+1]=214;data[i+2]=150;data[i+3]=Math.round(a*255);
+    }
+    const tex=new T.DataTexture(data,s,s);
+    tex.needsUpdate=true;
+    return tex;
+  })();
+  const glowMat=new T.SpriteMaterial({map:glowTex,color:0xffc978,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+  const glows=new T.Group();
+  glows.name="night_glow_sprites";
+  const glowAt=(x:number,y:number,z:number,s:number)=>{
+    const sp=new T.Sprite(glowMat);
+    sp.position.set(x,y,z);
+    sp.scale.setScalar(s);
+    sp.userData.skipVillaPicking=true;
+    sp.raycast=()=>{}; // 光晕不参与拾取射线（Sprite.raycast 缺 camera 会抛错）
+    glows.add(sp);
+  };
+  glowAt(3.156,4.376,3.10,.60);   // 露台壁灯
+  glowAt(0.55,2.87,3.60,.55);     // 门厅吊灯
+  glowAt(-3.5,4.62,0.58,.50);     // 工作室南墙壁灯一对
+  glowAt(-1.3,4.62,0.58,.50);
+  glowAt(-3.31,4.36,-3.10,.50);   // 北墙香槟壁灯三盏
+  glowAt(1.479,4.36,-3.10,.50);
+  glowAt(3.31,4.36,-3.10,.50);
+  glowAt(-3.76,2.50,-0.5,.50);    // 西墙侧门壁灯
+  glowAt(-1.8,1.88,-5.95,.55);    // 后院花架灯串
+  glowAt(-1.8,1.88,-6.65,.55);
+  glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
+  glows.visible=false;
+  root.add(glows);
   // Fence lights stay with the neighborhood. Courtyard and wall-dependent
   // sections bookend them, so cutaways need only change a single drawRange.
   const sync=()=>{
@@ -150,6 +193,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
       material.opacity=phase==="dusk"?0.52:1;
+      glows.visible=mesh.visible;
+      glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
     },
   };
 }

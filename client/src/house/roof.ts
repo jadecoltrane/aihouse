@@ -288,7 +288,10 @@ export function buildRoof(m: Materials): GroupMap {
         south.add(wall);
       }
     }
-    roofLace(north,m,[-3.683,6.216,-1.25],[.041,6.216,-1.25],true,.066);
+    // 脊花边东尾原伸到 x=.041，主西坡瓦面在 x≈-0.11 起爬过花边基线，
+    // 花边东端一半露出一半埋进瓦面（穿模）。收尾到 x=-0.17 停在坡面前，
+    // 与老虎窗裙边「停在颊板接缝前」同一处理；裸脊板仍与坡面正相交收口。
+    roofLace(north,m,[-3.683,6.216,-1.25],[-.17,6.216,-1.25],true,.066);
     roofLace(north,m,[-3.683,nEaveY+.04,-3.075],[.044,nEaveY+.04,-3.075]);
     // End before the glass return; the narrow lip stays wholly on the tiled side.
     roofLace(south,m,[-3.698,5.462,.569],[-1.254,5.462,.569],false,.032);

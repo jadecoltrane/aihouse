@@ -30,7 +30,7 @@ export function roofLace(g:T.Group,m:Materials,from:P,to:P,crown=false,depth=.04
   profile.closePath();
   const geo=new T.ExtrudeGeometry(profile,{depth,bevelEnabled:false});
   geo.translate(0,0,-depth/2).rotateY(-Math.atan2(dz,dx)).translate(x,y,z);
-  const trim=new T.Mesh(geo,m.trim);
+  const trim=new T.Mesh(geo,m.windowTrim); // 檐口/脊花边统一纯白 #FFFFFF
   trim.name=crown?"ridge_lace":"eave_lace";
   g.add(trim);
 }

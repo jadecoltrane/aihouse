@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfcf6ee, shade:0x7da470, lawn:0x99bc82 } as const;
+const SUNNY = { wall:0xfff5f0, shade:0x7da470, lawn:0x99bc82 } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {

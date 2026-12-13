@@ -16,7 +16,6 @@ export function addEntryPortico(g: T.Group, m: Materials) {
   const paint = (color: number) => new T.MeshStandardMaterial({ color, roughness: 0.62 });
   const white = m.windowTrim;
   const cream = paint(0xfffdf8);
-  const blush = paint(0xe889a8);
   const petal = paint(0xfde6ef);
   const pearl = m.gold;
 
@@ -183,7 +182,8 @@ export function addEntryPortico(g: T.Group, m: Materials) {
     }
   }
 
-  // 4. 保留原有精雕细琢的法式拱顶双开玫瑰粉门＋放射状扇形亮子窗
+  // 4. 奶白法式拱顶双开门＋香槟金雕花门板＋放射状扇形亮子窗
+  // （原玫瑰粉门扇换奶白，雕花板框换香槟金，芯板留浅樱粉）
   const r = 0.525, spring = DOOR_H + 0.44 - r;
   function surround(inner: number, outer: number, back: number, front: number, mat: T.Material) {
     const a = new T.Shape();
@@ -212,14 +212,14 @@ export function addEntryPortico(g: T.Group, m: Materials) {
   const panelH = 0.84, upperH = spring - 0.054 - panelH;
   for (const s of [-1, 1]) {
     const x = cx + s * r / 2;
-    slab("leaf", r, panelH, 0.065, blush, x, panelH / 2, z);
+    slab("leaf", r, panelH, 0.065, cream, x, panelH / 2, z);
     const field = new T.Shape();
     field.moveTo(-0.135, -0.315); field.lineTo(0.135, -0.315);
     field.lineTo(0.169, -0.281); field.lineTo(0.169, 0.281);
     field.lineTo(0.135, 0.315); field.lineTo(-0.135, 0.315);
     field.lineTo(-0.169, 0.281); field.lineTo(-0.169, -0.281); field.closePath();
-    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), petal, x, 0.42, 2.9445);
-    slab("field", 0.255, 0.516, 0.028, blush, x, 0.42, 2.9875);
+    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), pearl, x, 0.42, 2.9445);
+    slab("field", 0.255, 0.516, 0.028, petal, x, 0.42, 2.9875);
     const cy = panelH + upperH / 2;
     for (const dir of [-1, 1]) slab("stile", 0.045, upperH, 0.068, white, x + dir * 0.24, cy, z);
     slab("rail", 0.435, 0.048, 0.068, white, x, panelH + 0.024, z);

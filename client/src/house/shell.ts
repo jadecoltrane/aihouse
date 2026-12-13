@@ -478,6 +478,34 @@ export function flowerBox(
   };
   addBlooms(pinkPts, m.shutterPink);
   addBlooms(whitePts, m.windowTrim);
+  // 6. 前沿垂坠花串：3 串粉白玫瑰顺箱前唇垂下，蓬松不贴箱（浅粉白交替）
+  const droopLeaf: [number, number, number][] = [];
+  const droopBloom: [number, number, number][] = [];
+  for (const k of [-0.26, 0, 0.26]) {
+    const kk = k * (len - 0.22);
+    for (let j = 0; j < 3; j++) {
+      const outOff = sign * (depth / 2 + 0.028 + j * 0.014);
+      const pt: [number, number, number] = [
+        alongX ? cx + kk : cx + outOff,
+        cy + h / 2 - 0.045 - j * 0.078,
+        alongX ? cz + outOff : cz + kk,
+      ];
+      (j === 1 ? droopBloom : droopLeaf).push(pt);
+    }
+  }
+  const addDroop = (pts: [number, number, number][], mat: THREE.Material, r: number) => {
+    if (!pts.length) return;
+    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 6, 5), mat, pts.length);
+    pts.forEach((p, i) => {
+      m4.makeScale(1, 1.18, 1);
+      m4.setPosition(p[0], p[1], p[2]);
+      inst.setMatrixAt(i, m4);
+    });
+    inst.castShadow = false;
+    g.add(inst);
+  };
+  addDroop(droopLeaf, m.mintLeaf, 0.05);
+  addDroop(droopBloom, m.shutterPink, 0.042);
 }
 
 /** Keep both rakes with their cut-dependent gable, not the roof slab. */
@@ -529,6 +557,8 @@ export function buildShell(m: Materials): GroupMap {
     // A single mitred cream moulding on the approved front and east faces.
     g.add(frontRightBelt(m));
     g.add(box(3.67, 0.065, 0.06, m.windowTrim, -1.835, 0.12, -3.0, false));
+    // 背面腰线补齐东半段，与西半段同高同厚，整圈拉通（原先只到 x=0 为止）
+    g.add(box(3.67, 0.065, 0.06, m.windowTrim, 1.835, 0.12, -3.0, false));
     g.add(westStoneBelt(m));
     // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.03 奶油石门槛压条（y 3.00~3.03），
     // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
@@ -705,6 +735,9 @@ export function buildShell(m: Materials): GroupMap {
     dressWallWindows(g, m, "e1", f1, "e", 0, 3.6);
     const dgE1 = makeCutDecor(g);
     dressEast(dgE1,m,"e1",f1);
+    // 东侧转角柱与西侧同款（原先只有西墙有，东南/东北角光秃秃）
+    cornerPilaster(dgE1,m,3.688,-2.745,true);
+    cornerPilaster(dgE1,m,3.688,2.745,true);
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE1, m, 3.525, rel(2.05, f1), -2.4, "w");
 
@@ -751,6 +784,15 @@ export function buildShell(m: Materials): GroupMap {
     cornerPilaster(decor,m,-3.688,.392,true);
     // 门顶壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=-3.675，朝西）
     dressLantern(decor, m, -3.678, 2.05, -0.5, "w");
+    // 一楼西墙攀墙蔷薇：主藤在侧门北侧墙面，花簇贴墙散开（浅粉玫瑰＋深绿叶）
+    {
+      const vineFlowers: [number, number, number][] = [];
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        vineFlowers.push([-3.735, 0.35 + t * 2.0, -1.95 + Math.sin(t * 5.2) * 0.34 + (i % 3 - 1) * 0.09]);
+      }
+      roseVine(decor, m, [[-3.70, 1.32, -1.92, 2.35]], vineFlowers);
+    }
     // v16：撤下北段假窗尺寸浮雕，保持干净实墙面（避让室内冰箱与西棚玫瑰藤）
     // 西墙玫瑰藤已随 v12 移至西棚中柱 -1.25／南柱 +0.35／北柱 -2.85＋顶西梁（见 courtyard.ts），墙面不再挂藤
   }
@@ -952,46 +994,35 @@ export function buildShell(m: Materials): GroupMap {
     // 工作室南外墙一对自发光复古壁灯（z=0.49，P1-17）；黄标闪烁次修：灯体 castShadow=false，与全屋其他壁灯一致，消灯周阴影 acne
     // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=0.475，朝南）
     for (const x of [-3.5, -1.3]) dressLantern(dgS2, m, x, 1.6, 0.475, "s");
-    // 2F 西南露台法式轻盈遮阳篷（贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空）
+    // 2F 西南露台檐口：原红白条纹遮阳篷已删，改纯白檐口板＋细檐线，
+    // 贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空。
     {
-      const awning = new THREE.Group();
-      awning.name = "terrace_french_awning";
+      const eave = new THREE.Group();
+      eave.name = "terrace_white_eave";
       const ax0 = -3.34, ax1 = -1.36, span = ax1 - ax0, cx = (ax0 + ax1) / 2;
-      const depth = 0.88, yTop = 2.24, yFront = 1.98;
-      const slopeLen = Math.hypot(depth, yTop - yFront);
-      const slopeAng = Math.atan2(yTop - yFront, depth);
-      const stripes = 9, sw = span / stripes;
-      for (let i = 0; i < stripes; i++) {
-        const sx = ax0 + (i + 0.5) * sw;
-        const mat = i % 2 === 0 ? m.awningPink : m.windowTrim;
-        const panel = box(sw + 0.002, 0.022, slopeLen, mat, sx, (yTop + yFront) / 2, 0.475 + depth / 2, false);
-        panel.rotation.x = slopeAng;
-        panel.userData.skipVillaPicking = true;
-        awning.add(panel);
-        // 轻盈扇贝前垂边（scalloped valance）
-        const tab = box(sw * 0.96, 0.11, 0.016, mat, sx, yFront - 0.055, 0.475 + depth, false);
-        tab.userData.skipVillaPicking = true;
-        awning.add(tab);
-        const drop = cyl(sw * 0.46, sw * 0.46, 0.016, mat, sx, yFront - 0.11, 0.475 + depth, 10);
-        drop.rotation.x = Math.PI / 2;
-        drop.castShadow = false;
-        drop.userData.skipVillaPicking = true;
-        awning.add(drop);
-      }
-      // 墙面滚筒盒＋两侧纤细香槟金支臂
-      awning.add(box(span + 0.08, 0.065, 0.07, m.windowTrim, cx, yTop + 0.015, 0.505, false));
-      for (const bx of [ax0 + 0.08, ax1 - 0.08]) {
-        const arm = box(0.022, 0.022, depth * 0.96, m.brassMatte, bx, (yTop + yFront) / 2 - 0.03, 0.475 + depth * 0.48, false);
-        arm.rotation.x = slopeAng;
-        awning.add(arm);
-        const brace = box(0.018, 0.018, 0.46, m.brassMatte, bx, yFront - 0.16, 0.475 + 0.22, false);
-        brace.rotation.x = -0.68;
-        awning.add(brace);
-      }
-      dgS2.add(awning);
+      // 纯白檐口板（微出墙面收边）＋板下细线脚＋墙面收口条
+      const slabE = box(span + 0.10, 0.055, 0.30, m.windowTrim, cx, 2.26, 0.475 + 0.135, false);
+      slabE.userData.skipVillaPicking = true;
+      eave.add(slabE);
+      const bead = box(span + 0.10, 0.035, 0.035, m.windowTrim, cx, 2.215, 0.475 + 0.272, false);
+      bead.userData.skipVillaPicking = true;
+      eave.add(bead);
+      eave.add(box(span + 0.08, 0.065, 0.07, m.windowTrim, cx, 2.315, 0.505, false));
+      dgS2.add(eave);
     }
     // 露台玻璃门（P0-11）：x=-1.20 沿 z 向——两道拱形柱廊＋内侧 z 0.85~2.45 双开透明玻璃门
     for (const z of [0.85, 2.45]) g.add(cyl(0.09, 0.09, H - 0.12, m.trim, -1.2, (H - 0.12) / 2, z, 10));
+    // 花房露台白柱缠浅粉蔷薇藤：藤贴柱面螺旋而上，花簇绕柱散开
+    {
+      const colFlowers: [number, number, number][] = [];
+      for (const cz of [0.85, 2.45]) {
+        for (let i = 0; i < 9; i++) {
+          const a = i * 1.15 + cz;
+          colFlowers.push([-1.2 + Math.cos(a) * 0.125, 0.3 + i * 0.24, cz + Math.sin(a) * 0.125]);
+        }
+      }
+      roseVine(dgS2, m, [[-1.09, 1.22, 2.45, 2.3], [-1.09, 1.22, 0.85, 2.3]], colFlowers);
+    }
     for (const s of [-1, 1]) {
       // P1-4：露台玻璃门扇改单面 Plane（原 0.04 厚盒体，细框 0.05 厚仍包住玻璃、双向留 0.025 间隙）
       dgS2.add(glassPlane(0.61, DOOR_H - 0.10, m.glass, -1.2, (DOOR_H + 0.05) / 2, 1.65 + s * 0.34, Math.PI / 2));
@@ -1038,6 +1069,8 @@ export function buildShell(m: Materials): GroupMap {
     dressWallWindows(g, m, "e2", f2, "e", 0, 3.6);
     const dgE2 = makeCutDecor(g);
     dressEast(dgE2,m,"e2",f2);
+    cornerPilaster(dgE2,m,3.688,-2.739,true);
+    cornerPilaster(dgE2,m,3.688,2.739,true);
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE2, m, 3.525, rel(4.6, f2), -2.4, "w");
 

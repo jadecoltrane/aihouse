@@ -56,7 +56,9 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     const head=hh-.032-rise*(1-Math.sqrt(1-(x/(hw-.039))**2));
     block("mullion",x,(head-hh+.035)/2,.035,.025,head+hh-.035,.045);
     const sx=side*(hw+.318), sy=-rise/2;
-    block("shutter",sx,sy,.099,.358,height-rise,.052,m.shutterPink);
+    // 百叶板加厚（.052→.068）并整体外移，背板仍嵌墙 .002 不变，
+    // 正面多出 .016 的实体厚度，远看不再像贴纸贴墙。
+    block("shutter",sx,sy,.107,.358,height-rise,.068,m.shutterPink);
     // Raked slats read as separate louvers while only exposing their fronts.
     const slats:number[]=[], faces:number[]=[];
     for(let i=0;i<10;i++){
@@ -65,7 +67,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
       const k=i*4;
       faces.push(k,k+1,k+2,k+2,k+1,k+3);
     }
-    add("louvers",surface(slats,faces),sakura,sx,sy,.124);
+    add("louvers",surface(slats,faces),sakura,sx,sy,.140);
   }
   // Small circular rosette carved into the pediment.
   const rosetteY=hh+.81;
