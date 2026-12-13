@@ -628,6 +628,7 @@ export function buildVilla(opts?: {
     vcBatch.warm.emissiveIntensity = mats.wall.emissiveIntensity;
     vcBatch.frame.emissive.copy(mats.windowTrim.emissive);
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
+    vcBatch.metal.emissiveIntensity = phase === "night" ? 0.05 : 0.07;
     if(opts?.mobile)syncWalls();
   };
 
