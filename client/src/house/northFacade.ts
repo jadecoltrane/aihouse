@@ -108,10 +108,8 @@ export function dressNorthWindows(
     }
   }
   if(wall==="n1w"||wall==="n2"){
-    const upper=wall==="n2", cap=upper?2.381:2.449;
-    block(-3.555,cap/2,.13,.23,cap,.11);
-    block(-3.555,cap-.052,.144,.208,.079,.073);
-    block(-3.555,.085,.146,.21,.151,.079);
+    const upper=wall==="n2";
+    // No vertical corner fittings: leave the plaster surface continuous.
     if(!upper){
       block(-1.868,2.41,.14,3.557,.12,.13);
       block(-1.868,2.50,.18,3.557,.05,.10);
@@ -130,40 +128,7 @@ export function dressNorthWindows(
     panel.position.set(.828,.63,-.075);
     panel.rotation.y=Math.PI;
     relief.add(panel);
-    // White French wooden lattice within the existing solid blind arch.
-    const cx=.828, bottom=.70, spring=1.74, radius=.40;
-    for(let i=-3;i<=3;i++){
-      const dx=i*.11, top=spring+Math.sqrt(radius*radius-dx*dx);
-      block(cx+dx,(bottom+top)/2,.149,.027,top-bottom,.035);
-    }
-    for(let y=bottom+.14;y<spring+radius-.04;y+=.15){
-      const r=y<=spring?radius:Math.sqrt(radius*radius-(y-spring)**2);
-      block(cx,y,.174,2*r,.026,.028);
-    }
-    // Dense, irregular rose sprays follow the outer arch and trail down both jambs.
-    for(const side of [-1,1]){
-      for(let i=0;i<13;i++){
-        const u=i/12, x=cx+side*(.40+.065*Math.sin(i*2.1)), y=.76+u*1.03;
-        sprig(x,y,.225,.10); bloom(x,y+.02,.257,.078+(i%3)*.012,i);
-        if(i%2===0)bloom(x-side*.075,y-.035,.275,.059,i+1);
-      }
-    }
-    for(let i=0;i<=14;i++){
-      const a=i*Math.PI/14, x=cx+.45*Math.cos(a),y=spring+.45*Math.sin(a);
-      sprig(x,y,.23,.095);bloom(x,y,.265,.088,i+1);
-      if(i%2===0)bloom(x+.045,y-.06,.285,.057,i);
-      if(i%2===0)block(x,y+.04,.302,.033,.033,.027,m.lampWarm);
-    }
-    for(const side of [-1,1])for(let i=0;i<5;i++)
-      block(cx+side*.45,.88+i*.21,.30,.031,.031,.027,m.lampWarm);
-    // Champagne carriage lanterns balanced across the north 2F facade.
-    for(const x of [-3.31,1.479,3.31]){
-      block(x,1.36,.112,.062,.235,.072,m.brassMatte);
-      block(x,1.36,.187,.104,.168,.104,m.lampWarm);
-      block(x,1.464,.187,.142,.034,.140,m.brassMatte);
-      block(x,1.494,.187,.090,.028,.090,m.brassMatte);
-      block(x,1.258,.187,.132,.032,.132,m.brassMatte);
-    }
+    // Keep only the shallow blind arch: no lattice, wreath, rose dots or lamps.
   }
   for(const [mat,vertices] of faces){
     const geo=new T.BufferGeometry();
