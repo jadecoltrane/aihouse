@@ -2,12 +2,12 @@ import * as T from "three";
 import {box,type Materials} from "./materials";
 
 // A blind arch on the existing solid pier. Local +Z points out of the house.
-export function facadePanel(m:Materials,width:number,height:number){
+export function facadePanel(m:Materials,width:number,height:number,allWhite=false){
   const panel=new T.Group();
   panel.name="manor_blind_arch";
   const spring=height-width/2;
   for(const [inset,band,depth,finish] of [
-    [0,.054,.048,m.windowTrim],[.092,.014,.022,m.brassMatte],
+    [0,allWhite?.083:.054,allWhite?.065:.048,m.windowTrim],[.092,.026,.028,allWhite?m.windowTrim:m.brassMatte],
   ] as const){
     const r=width/2-inset;
     const arch=new T.Mesh(new T.RingGeometry(r-band,r,20,1,0,Math.PI),finish);
@@ -19,6 +19,6 @@ export function facadePanel(m:Materials,width:number,height:number){
     panel.add(box(2*(r-band),band,depth,finish,0,inset+band/2,depth/2,false));
   }
   panel.add(box(.108,.095,.065,m.windowTrim,0,height-.027,.0325,false));
-  panel.add(box(.054,.054,.012,m.brassMatte,0,height-.027,.071,false));
+  panel.add(box(.054,.054,.012,allWhite?m.windowTrim:m.brassMatte,0,height-.027,.081,false));
   return panel;
 }
