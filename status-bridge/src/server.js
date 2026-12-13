@@ -17,9 +17,11 @@ import {debateBridgeCall} from "./debate-bridge.mjs";
 import {createHostQueue} from "./host-queue.mjs";
 import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
 import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
+import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
+import {createHostAutostart} from "./host-autostart.mjs";
 const room = createRoomService();
 const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases;
+let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -136,9 +138,18 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   log.info(`[status-bridge] listening on http://${HOST}:${PORT} (pid ${process.pid})`);
   bridge.start();
+  // 本地文件队列执行器无条件启动（主人 2026-12-14 定）：空间把任务写进
+  // state/dispatch-queue/，这里直接跑，结果写 state/dispatch-results/。
+  localQueue=createLocalDispatchQueue({bridge,log,stateDir:join(ROOT,"state")});
+  void localQueue.tick();
+  localQueueTimer=setInterval(()=>void localQueue.tick(),5000);localQueueTimer.unref();
+  // 议事/辩论自动触发：每 60 秒 poll 公开 OPEN 档案并 spawn runner。
+  hostAutostart=createHostAutostart({hostQueue,token:process.env.ROUND_TABLE_TOKEN_CHII});
+  void hostAutostart.tick();
+  autoTimer=setInterval(()=>void hostAutostart.tick(),60000);autoTimer.unref();
   if(process.env.ROOM_DISPATCH_TASKS==="1"){
     try{const relay=createDispatchRelay();dispatchWorker=createDispatchWorker({relay,bridge,log});dispatchWebLeases=createDispatchWebLeases({relay,bridge,token:process.env.ROUND_TABLE_TOKEN_CHII,log});const tick=()=>{void dispatchWorker.tick();void dispatchWebLeases.tick();};tick();dispatchTimer=setInterval(tick,5000);dispatchTimer.unref();}
-    catch{log.warn("dispatch worker not configured");}
+    catch{/* 旧 relay worker 保留，缺配置时静默（本地队列已接管派活）。 */}
   }
   if(process.env.ROOM_GITHUB_TOKEN){
     // Mechanical conditional Git polling only, never an AI wakeup or lease.
@@ -149,9 +160,10 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(webJournalTimer);clearInterval(dispatchTimer);dispatchWebLeases?.stop();
+  clearInterval(webJournalTimer);clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
-  if(dispatchWorker)void dispatchWorker.stop().finally(finish);else finish();
+  const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
+  if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();
 }
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));

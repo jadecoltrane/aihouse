@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
@@ -147,8 +147,22 @@ export const privileged = definePrivilegedContracts({
     response: z.object({ ok: z.boolean() }),
   },
   ringDispatchDoorbell: {
-    request: z.object({}),
+    // 带 task 时把任务 JSON 落进桥的本地队列目录（dispatch-queue/），
+    // 桥的本地执行器扫到就直接跑，不再经小叽预检中转；无 task 只写门铃时间戳。
+    request: z.object({
+      task: z
+        .object({ id: z.string(), memberId: z.string(), task: z.string() })
+        .optional(),
+    }),
     response: z.object({ ok: z.boolean() }),
+  },
+  readDispatchResults: {
+    request: z.object({}),
+    response: z.object({
+      results: z.array(
+        z.object({ id: z.string(), state: z.string(), result: z.string() }),
+      ),
+    }),
   },
   publicDebateList: {
     request: z.object({}),
@@ -211,16 +225,54 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       return { ok: false };
     }
   },
-  async ringDispatchDoorbell() {
-    // Doorbell only: timestamp, no task content. Hook script watches this file.
+  async ringDispatchDoorbell(args) {
+    // Doorbell timestamp always; with a task, also drop the task JSON into
+    // the bridge's local dispatch queue for the on-host executor to run.
     try {
       const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state`;
       mkdirSync(dir, { recursive: true });
       writeFileSync(`${dir}/dispatch-doorbell.json`, JSON.stringify({ at: Date.now() }));
+      if (args.task) {
+        const queueDir = `${dir}/dispatch-queue`;
+        mkdirSync(queueDir, { recursive: true });
+        writeFileSync(
+          `${queueDir}/${args.task.id}.json`,
+          JSON.stringify({ ...args.task, at: Date.now() }),
+        );
+      }
       return { ok: true };
     } catch {
       return { ok: false };
     }
+  },
+  async readDispatchResults() {
+    // Read-only merge source for listDispatchTasks; the bridge owns
+    // cleanup/overwrite of these files, the space never deletes them.
+    const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state/dispatch-results`;
+    const results: { id: string; state: string; result: string }[] = [];
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir).filter((n) => n.endsWith(".json"));
+    } catch {
+      return { results };
+    }
+    for (const name of names) {
+      try {
+        const parsed = JSON.parse(readFileSync(`${dir}/${name}`, "utf8")) as {
+          id?: unknown; state?: unknown; result?: unknown;
+        };
+        if (typeof parsed.id === "string" && typeof parsed.state === "string") {
+          results.push({
+            id: parsed.id,
+            state: parsed.state,
+            result: typeof parsed.result === "string" ? parsed.result : "",
+          });
+        }
+      } catch {
+        // 半写/损坏的结果文件跳过，下一轮再读。
+      }
+    }
+    return { results };
   },
   async publicDebateList() {
     return { data: await publicDebates.list() };

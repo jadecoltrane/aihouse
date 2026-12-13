@@ -1,6 +1,6 @@
-import {defineAction,z,type Ctx} from "@hatch/space-sdk";
-import {privileged} from "@space/privileged";
-import {and,desc,eq,inArray} from "drizzle-orm";
+import { defineAction, z, type Ctx } from "@hatch/space-sdk";
+import { privileged } from "@space/privileged";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 const table=schema.dispatchTasks;
 const member=z.enum(["chii","gemini","grok","gpt-chat","gpt-astra"]);
@@ -23,6 +23,46 @@ async function create(ctx:Ctx,memberId:Task["memberId"],task:string){
  const now=Date.now(),row:Task={id:"T-"+crypto.randomUUID(),memberId,task,state:"queued",risk:"",brief:"",result:"",createdAt:now,updatedAt:now,revision:0};
  await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);return row;
 }
+/** 本地队列直跑成员（主人 2026-12-14 定，取消排队等小叽预检）：
+ *  CLI 成员建单即 ready、brief=原任务、risk=""，门铃带任务 JSON 落桥的
+ *  本地队列由执行器直接跑；gpt-chat 仍走 web_wait 人工转交（不带任务）；
+ *  chii 是主持人本人，保持 queued 旧流程。 */
+const CLI_DIRECT:Task["memberId"][]=["gemini","grok","gpt-astra"];
+async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string){
+ const now=Date.now();
+ const direct=CLI_DIRECT.includes(memberId);
+ const row:Task={id:"T-"+crypto.randomUUID(),memberId,task,
+  state:direct?"ready":memberId==="gpt-chat"?"web_wait":"queued",
+  risk:"",brief:direct?task:"",result:"",createdAt:now,updatedAt:now,revision:0};
+ await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);
+ await ctx.executePrivileged(privileged.ringDispatchDoorbell,direct?{task:{id:row.id,memberId,task}}:{}).catch(()=>{});
+ return row;
+}
+/** 把桥本地执行器的结果文件合并进 DB（list 时先合并再返回）：
+ *  running→running；done→done+result+完成记录（只在首次转 done 时加一次）；
+ *  failed→failed+result。已是终态的行不再动。 */
+async function mergeDispatchResults(ctx:Ctx){
+ let results:{id:string,state:string,result:string}[]=[];
+ try{results=(await ctx.executePrivileged(privileged.readDispatchResults,{})).results;}catch{return;}
+ const db=ctx.db<typeof schema>();
+ for(const r of results){
+  if(r.state!=="running"&&r.state!=="done"&&r.state!=="failed")continue;
+  const [row]=await db.select().from(table).where(eq(table.id,r.id)).limit(1);
+  if(!row)continue;
+  if(row.state==="done"||row.state==="failed"||row.state==="cancelled"||row.state==="timeout")continue;
+  try{
+   if(r.state==="running"){
+    if(row.state!=="running")await update(ctx,row,{state:"running"});
+   }else if(r.state==="done"){
+    await update(ctx,row,{state:"done",result:r.result});
+    await db.insert(schema.milestones).values({memberId:row.memberId,text:row.task});
+    ctx.invalidateQueries(["team"]);
+   }else{
+    await update(ctx,row,{state:"failed",result:r.result||"这次没跑成，再试一次。"});
+   }
+  }catch{/* revision 已被别的写者推进，下一轮 list 再合并 */}
+ }
+}
 async function update(ctx:Ctx,row:Task,patch:Partial<Pick<Task,"state"|"risk"|"brief"|"result">>){
  const [next]=await ctx.db<typeof schema>().update(table).set({...patch,updatedAt:Date.now(),revision:row.revision+1}).where(and(eq(table.id,row.id),eq(table.revision,row.revision))).returning();
  if(!next)throw Error("任务已更新，请刷新后再试");
@@ -31,13 +71,16 @@ async function update(ctx:Ctx,row:Task,patch:Partial<Pick<Task,"state"|"risk"|"b
 const nextReady=(row:Task):State=>row.memberId==="gpt-chat"?"web_wait":"ready";
 function requireState(row:Task,allowed:State[]){if(!allowed.includes(row.state))throw Error("任务状态已经变了，请刷新");}
 export const dispatchActions={
- listDispatchTasks:defineAction({description:"Read private dispatch receipts; never wakes members.",request:z.object({}),response:z.object({tasks:z.array(taskShape)}),async handler(ctx){return {tasks:await list(ctx)};}}),
- createDispatchTask:defineAction({description:"Jade submits one named task to host preflight; no member status change.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){const row=await create(ctx,args.memberId,args.task);await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});return row;}}),
+ listDispatchTasks:defineAction({description:"Read private dispatch receipts, merging local executor results first; never wakes members.",request:z.object({}),response:z.object({tasks:z.array(taskShape)}),privileged:[privileged.readDispatchResults],async handler(ctx){await mergeDispatchResults(ctx);return {tasks:await list(ctx)};}}),
+ createDispatchTask:defineAction({description:"Jade submits one named task: CLI members go straight to the local queue and run without Chii preflight; GPT Chat waits for web handoff; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task);}}),
  controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
+  if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:nextReady(row)});
+   if(CLI_DIRECT.includes(row.memberId))await ctx.executePrivileged(privileged.ringDispatchDoorbell,{task:{id:row.id,memberId:row.memberId,task:row.brief||row.task}}).catch(()=>{});
+   else await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
+   return next;}
+  if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return createAndRing(ctx,row.memberId,row.task);}
   await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
-  if(args.op==="approve"){requireState(row,["approval"]);return update(ctx,row,{state:nextReady(row)});}
-  if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return create(ctx,row.memberId,row.task);}
   requireState(row,[...pending,...active]);if(row.state==="stopping")return row;
   return update(ctx,row,{state:active.includes(row.state)?"stopping":"cancelled"});
  }}),

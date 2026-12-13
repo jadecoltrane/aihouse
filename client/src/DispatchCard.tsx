@@ -1,12 +1,12 @@
-import {useEffect,useMemo,useState} from "react";
-import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {api,type ApiResponse} from "./api";
-import {MemberHead} from "./team";
-import {defaultGptTarget} from "./teamSeats";
-import {TEAM_POLL_MS} from "./houseConfig";
-import {ChatMessage,WaitLine} from "./VillaChat";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type ApiResponse } from "./api";
+import { MemberHead } from "./team";
+import { defaultGptTarget } from "./teamSeats";
+import { TEAM_POLL_MS } from "./houseConfig";
+import { ChatMessage, WaitLine } from "./VillaChat";
 type Task=ApiResponse<typeof api,"listDispatchTasks">["tasks"][number];
-const labels:Record<Task["state"],string>={queued:"等小叽预检",approval:"等你拍板",ready:"等执行",web_wait:"待小叽转交",starting:"正在启动",running:"执行中",web_sent:"已转交网页",stopping:"正在叫停",done:"已交差",failed:"没跑成",timeout:"超时已停",cancelled:"已取消"};
+const labels:Record<Task["state"],string>={queued:"排队中",approval:"等你拍板",ready:"等执行",web_wait:"待小叽转交",starting:"正在启动",running:"执行中",web_sent:"已转交网页",stopping:"正在叫停",done:"已交差",failed:"没跑成",timeout:"超时已停",cancelled:"已取消"};
 const terminal=new Set<Task["state"]>(["done","failed","timeout","cancelled"]);
 export function useDispatchTasks(){
  return useQuery({queryKey:["dispatchTasks"],queryFn:()=>api.listDispatchTasks({}),refetchInterval:15000,staleTime:10000,refetchOnWindowFocus:false,refetchOnReconnect:false});
