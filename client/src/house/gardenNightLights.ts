@@ -28,18 +28,6 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   function lantern(x:number,y:number,z:number,top:number,base:number,h:number,tint:number){
     geo(new T.CylinderGeometry(top,base,h,6,1,true).translate(x,y,z),tint);
   }
-  function pool([x,y,z]:Pt,rx:number,ry:number,power:number,wall=false){
-    const ring=(i:number,u:number):Pt=>{
-      const a=i*tau/12,dx=rx*Math.cos(a)*u,d=ry*Math.sin(a)*u;
-      return wall?[x+dx,y+d,z]:[x+dx,y,z-d];
-    };
-    for(let i=0;i<12;i++){
-      const A=ring(i,.43),B=ring(i+1,.43),C=ring(i+1,1),D=ring(i,1);
-      v([x,y,z],milk,power);v(A,honey,power*.43);v(B,honey,power*.43);
-      v(A,honey,power*.43);v(D,honey,0);v(C,honey,0);
-      v(A,honey,power*.43);v(C,honey,0);v(B,honey,power*.43);
-    }
-  }
   // The top garland is the only light decoration on the greenhouse frame.
   // Its ends sit against the cream cornice; the short swags clear the glass.
   const {cx,cz,rGlass}=LAYOUT.sunroom;
@@ -121,10 +109,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     const py = 2.90 - 0.13 * Math.sin(Math.PI * ((u * 2) % 1));
     breath.mark(pz * 0.37, () => bead([-3.74, py, pz], i % 2 ? .020 : .025, i % 3 === 0 ? 0xffcc84 : milk));
   }
-  const terrace=positions.length/3;
-
-  // The balcony sconce is now attached to its wall in shell.ts, including its own halo.
   const count=positions.length/3;
+  // The balcony sconce is attached to its wall in shell.ts.
   const geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute("color",new T.Float32BufferAttribute(rgba,4));
@@ -168,9 +154,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   // sections bookend them, so cutaways need only change a single drawRange.
   const sync=()=>{
     const start=groups.courtyard?.visible?0:outside;
-    const wall=groups.wall_2f_s;
-    const end=wall?.visible&&wall.scale.y>=1&&groups.slab_2f?.visible?count:terrace;
-    geometry.setDrawRange(start,end-start);
+    geometry.setDrawRange(start,count-start);
   };
   return {
     sync,
