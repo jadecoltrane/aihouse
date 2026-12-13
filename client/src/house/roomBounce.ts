@@ -28,7 +28,7 @@ const floorWash=`
   vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
   float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
   float base = .49;
-  float spill = vRoomP.w > .8 ? base + pool + .08*landing*landing : .31;
+  float spill = vRoomP.w > .8 ? base + pool + .08*landing*landing : (vRoomP.w < -.8 ? .48 : .31);
 `;
 // Only upward-facing furnishings take the full downwash. The side falloff
 // keeps the legs and undersides readable without flattening their forms.
@@ -135,6 +135,7 @@ export function bindRoomBounce(root:T.Group){
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
+            ${slab?"if(vRoomP.w < -.8) outgoingLight += .17*(1.-roomBounceGain)*diffuseColor.rgb;":""}
             outgoingLight += roomBounceGain * spill * diffuseColor.rgb * ${pass==="entry"
               ? "vec3(1.,.604,.195)" // #ffcc7a in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}

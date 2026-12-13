@@ -48,7 +48,8 @@ for(const [id,z] of [["crescent",-.75],["star",1.15]]){
   const stem=bounds(g.children[0]);
   assert(Math.abs(stem.max.y-top.y)<.0001&&Math.abs(stem.min.y-7.385)<.0001,id+" fixed lower hanger");
 }
-assert(root.getObjectByName("salon_scalloped_lace"));
+assert.equal(root.getObjectByName("salon_warm_lamp_shade").material.name,"salon_lace_glow");
+assert.equal(root.getObjectsByProperty("name","plaster_ceiling_rose").length,4);
 assert.equal(onDesk.length,2);
 const top=bounds(root.getObjectByName("studio_writing_surface"));
 for(const l of onDesk){

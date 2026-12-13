@@ -11,7 +11,7 @@ export function addSharedStudioBoard(host:T.Group,m:Materials){
   const g=new T.Group();g.name="studio_shared_whiteboard";
   g.position.set(x,y,z);g.rotation.y=Math.PI;
   host.add(g);
-  const back=box(w,h,.034,m.shutterPink,0,0,.015,false);
+  const back=box(w,h,.034,m.stoneCap,0,0,.015,false);
   back.name="whiteboard_blush_frame";
   const enamel=box(w-.042,h-.042,.021,m.windowTrim,0,0,.031,false);
   enamel.name="whiteboard_enamel_surface";

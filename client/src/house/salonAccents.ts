@@ -8,7 +8,7 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
   };
-  const ivory=matte(0xfff1ed,.92), pink=matte(0xff77a9,.91);
+  const ivory=matte(0xfff1ed,.92), pink=matte(0xd4a2a6,.91);
   const lemon=matte(0xffcf79), trim=matte(0xfff4e3,.76), gold=matte(0xe2ad64,.43,.25);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
@@ -130,7 +130,7 @@ export function buildSalonAccents() {
   const knit=new T.BufferGeometry();knit.setAttribute("position",new T.Float32BufferAttribute(cp,3));
   knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));
   knit.setIndex(ci);knit.computeVertexNormals();
-  const blanket=new T.MeshStandardMaterial({color:0xf586b3,roughness:.94,side:T.DoubleSide});materials.push(blanket);
+  const blanket=new T.MeshStandardMaterial({color:0xc9a2ac,roughness:.94,side:T.DoubleSide});materials.push(blanket);
   mesh(back,knit,blanket,0,0,0,"living_knit_throw");
 
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);

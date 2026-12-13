@@ -26,7 +26,7 @@ bounds("kitchen_fridge","kitchen_vintage_blush_fridge");
 bounds("kitchen_island","collection_table_island");
 const hood=find("kitchen_curved_plaster_hood");
 assert.equal(hood.parent.userData.hideWithWall,"wall_1f_n_w");
-assert.equal(fridge.parent.userData.hideWithWall,"wall_1f_w");
+assert.equal(fridge.parent.name,"furn_1f","freestanding fridge stays visible");
 assert(box(hood).max.x< -2.72 && box(hood).min.z< -2.82,"wall fitted and clear of kitchen windows");
 const lens=find("stove_hood_light");
 assert.equal(lens.userData.mountSupport,hood.parent.userData.hideWithWall);

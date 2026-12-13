@@ -18,16 +18,20 @@ for(const mobile of [true,false]){
     assert.equal(side.visible,closed);
     // Actual batched draw ranges, including the mobile wall and furnishing indices.
     assert.equal(ray(4.15,1.46,-4,-1,0,0,.74),closed,"tea room arch wall");
-    assert.equal(ray(3.26,1.4,-4,0,-1,0,.55),closed,"tea chest");
-    assert.equal(ray(-2.17,1.5,-2.5,0,-1,0,.75),closed,"kitchen run");
-    assert.equal(ray(-.63,4,-2.61,0,-1,0,.68),closed,"studio window chest");
-    assert.equal(ray(2.55,6.3,-2.24,0,-1,0,.7),closed,"attic tub");
+    assert.equal(ray(3.26,1.4,-4,0,-1,0,.55),true,"tea chest");
+    assert(ray(-3.21,2.5,-1.325,0,-1,0,1.38),"fridge stays");
+    assert.equal(ray(-2.17,1.5,-2.5,0,-1,0,.75),true,"kitchen run");
+    assert.equal(ray(-.63,4,-2.61,0,-1,0,.68),true,"studio window chest");
+    assert.equal(ray(2.55,6.3,-2.24,0,-1,0,.7),true,"attic tub");
     assert(ray(1.1,1,-4,0,-1,0,.34),"tea table remains");
     assert(ray(-1.94,1.4,-1.06,0,-1,0,.49),"island remains");
   }
   v.setPhase("night");v.setView("daily");
-  check(10.5,false);check(180,true);check(40,false);
+  check(10.5,false);
+  // Small direction reversals at the boundary must not strobe mounted objects.
+  check(124,false);check(126,false);check(129,true);check(124,true);
+  check(180,true);check(40,false);
   v.setView("show");check(10.5,true);
   v.dispose();
 }
-console.log("Daily cutaway: tea wall and perimeter pieces disappear and return, central furniture stays.");
+console.log("Daily cutaway: tea wall disappears and returns, low and freestanding furniture stays.");

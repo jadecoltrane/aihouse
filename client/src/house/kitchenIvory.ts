@@ -49,8 +49,8 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const mat=(color:number,roughness=.85,metalness=0)=>{
     const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;
   };
-  const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xf9d8dc,.78),gold=mat(0xe0ac69,.43,.22);
-  const blush=mat(0xff8fb7,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
+  const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xf6e7dc,.78),gold=mat(0xe0ac69,.43,.22);
+  const blush=mat(0xead2c8,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
   const fixtures=place("ivory_kitchen_cabinetry");
   const sinkX=l.sink.x,stoveX=l.range.x,zc=l.range.z;
   // The three countertop slabs abut the apron sink and freestanding range, as in the prior plan.

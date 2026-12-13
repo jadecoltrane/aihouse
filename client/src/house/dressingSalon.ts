@@ -10,7 +10,7 @@ export function buildDressingSalon(m:Materials){
     const mat=new T.MeshStandardMaterial({color,roughness});
     materials.push(mat);return mat;
   };
-  const velvet=matte(0xfff1ec),pink=matte(0xff85b6),straw=matte(0xd0ac71);
+  const velvet=matte(0xfff1ec),pink=matte(0xd7abb0),straw=matte(0xd0ac71);
   const mirrorTint=matte(0xc2e3f1,.34);
   const shade=new T.MeshStandardMaterial({color:0xf7e3c8,emissive:0xffcd91,emissiveIntensity:.14,roughness:.91});
   shade.name="dressing_soft_lamp_shade";materials.push(shade);

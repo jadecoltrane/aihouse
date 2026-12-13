@@ -5,17 +5,17 @@ import {addAtticPrincessEnds,addBedEnds,makeBedAtlas,quiltUV} from "./individual
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
 
 export const MEMBER_FINISH = {
-  chii:{label:"小叽",hue:0xff93b9,edge:0xcd5084,wood:0xf1d9c5},
-  gemini:{label:"Gemini",hue:0x9dd9ef,edge:0x528bb8,wood:0xe0e4df},
-  gpt:{label:"GPT",hue:0xffdc8f,edge:0xc68944,wood:0xf2e4cd},
-  grok:{label:"Grok",hue:0xdaa3dc,edge:0x9e5b97,wood:0xebc6d8},
+  chii:{label:"小叽",hue:0xe3b7bd,edge:0xb57f88,wood:0xf1d9c5},
+  gemini:{label:"Gemini",hue:0xabc7d1,edge:0x7796a5,wood:0xe0e4df},
+  gpt:{label:"GPT",hue:0xe5c999,edge:0xb58f5c,wood:0xf2e4cd},
+  grok:{label:"Grok",hue:0xb09aaf,edge:0x896e83,wood:0xd9bfb9},
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
 export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const mat=(color:number,roughness=.86)=>{const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;};
   const cream=mat(0xfff3e6,.74),oak=mat(0xc89370,.72),ash=mat(0xf3cdb1,.72),linen=mat(0xfff6ef);
-  const sage=mat(0x9fdac5),sageDark=mat(0x589e92),brass=mat(0xdfa954,.43),plum=mat(0xa97782),rose=mat(0xffadc8);
+  const sage=mat(0xb9ccbd),sageDark=mat(0x809e93),brass=mat(0xcda872,.43),plum=mat(0xa97782),rose=mat(0xead1cc);
   const memberTone=(key:MemberFinish)=>{
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
   };

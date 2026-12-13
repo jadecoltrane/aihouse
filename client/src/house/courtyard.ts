@@ -109,7 +109,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         const dx = 2 * mt * (P1.x - P0.x) + 2 * t * (P2.x - P1.x);
         const dz = 2 * mt * (P1.z - P0.z) + 2 * t * (P2.z - P1.z);
         const len = Math.hypot(dx, dz) || 1;
-        const nx = -dz / len, nz = dx / len;
+        const nx = i===N ? 0 : -dz / len, nz = i===N ? 1 : dx / len;
         left.push([x + (nx * W) / 2, z + (nz * W) / 2]);
         right.push([x - (nx * W) / 2, z - (nz * W) / 2]);
       }

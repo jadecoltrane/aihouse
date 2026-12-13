@@ -1,3 +1,4 @@
+import {ceilingRose} from "./ceiling";
 import * as T from "three";
 import type { Materials } from "./materials";
 
@@ -64,11 +65,13 @@ export function addRoomPendant(
         "#include <emissivemap_fragment>",`#include <emissivemap_fragment>
         if(vLampLinen.x <= -40.5 && vLampLinen.x >= -42.5) {
           bool rose = vLampLinen.x > -41.5;
-          diffuseColor.rgb *= rose ? vec3(1.0,.43,.67) : vec3(1.,.97,1.);
-          totalEmissiveRadiance *= vLampLinen.y * (rose ? vec3(.72,.35,1.62) : vec3(.79,1.0,1.23));
+          diffuseColor.rgb *= rose ? vec3(1.,.75,.73) : vec3(1.,.97,1.);
+          totalEmissiveRadiance *= vLampLinen.y * (rose ? vec3(.91,.81,.84) : vec3(.79,1.0,1.23));
         }`);
     };
   }
+  if(style==="rose-bouquet"||style==="rose-crystal"||style==="macaron-kitchen"||style==="princess-bow")
+    ceilingRose(parent,m,x,ceiling-.005,z);
   const g=new T.Group();g.name="room_pendant_"+style;
   g.position.set(x,ceiling,z);parent.add(g);
   const {mesh,cylinder,lathe,disc,pipe,crystal,fold}=fittings(g,m);
@@ -88,7 +91,7 @@ export function addRoomPendant(
       for(let j=1;j<path.length;j++)pipe(path[j-1]!,path[j]!,.008);
       const cup=(r:number,h:number)=>{
         const [xx,yy,zz]=at(r,h);
-        cylinder(.043,.019,.034,yy,m.shutterPink,7,xx,zz);
+        cylinder(.043,.019,.034,yy,m.windowTrim,7,xx,zz);
         cylinder(.045,.045,.010,yy+.016,m.gold,7,xx,zz);
         crystal([xx,yy+.045,zz],.024,.053);
       };
@@ -102,7 +105,7 @@ export function addRoomPendant(
       pipe(swag,radial(a+turn/6,.280,.010),.004,3);
       crystal([swag[0],swag[1]-.037,swag[2]],.021,.043,m.stoneCap);
       pipe(at(.116,-.112),at(.116,-.155),.004,3);
-      crystal(at(.116,-.175),.022,.039,i%2?m.shutterPink:m.lampWarm);
+      crystal(at(.116,-.175),.022,.039,i%2?m.windowTrim:m.lampWarm);
     }
     crystal(atCenter(-.176),.043,.075);
     return g;
@@ -111,8 +114,8 @@ export function addRoomPendant(
   if(style==="macaron-kitchen"){
     const r=.092,h=y-.065;
     cylinder(.012,r*.332,.017,y-.002,m.gold,8);
-    lathe([[r*.92,-.016],[r,.003],[r*.93,.032],[r*.33,.063]],m.pinkDoor,8,0,h);
-    lathe([[r*.45,-.060],[r*.88,-.044],[r*.95,-.027]],m.shutterPink,8,0,h);
+    lathe([[r*.92,-.016],[r,.003],[r*.93,.032],[r*.33,.063]],m.stoneCap,8,0,h);
+    lathe([[r*.45,-.060],[r*.88,-.044],[r*.95,-.027]],m.windowTrim,8,0,h);
     cylinder(r*.942,r*.95,.010,h-.022,m.stoneCap,8);
     disc(r*.44,h-.058,m.lampWarm,8);
     return g;
@@ -199,7 +202,7 @@ export function addRoomPendant(
     const px=side*.157,level=side>0?-.070:-.123;
     pipe(atCenter(.122),[px,y+.084,0],.006);
     pipe([px,y+.084,0],[px,y+level+.043,0],.0035,3);
-    silhouette(star(.049),px,y+level,0,1,.016,side>0?m.lampWarm:m.shutterPink);
+    silhouette(star(.049),px,y+level,0,1,.016,side>0?m.lampWarm:m.windowTrim);
     crystal([px,y+level-.056,0],.015,.030,m.stoneCap);
   }
   return g;
@@ -210,10 +213,10 @@ export function addStudioLamp(parent:T.Group,m:Materials,x:number,top:number,z:n
   const g=new T.Group();g.name="studio_vintage_desk_lamp";g.position.set(x,top,z);parent.add(g);
   const {lathe,disc,cylinder,crystal}=fittings(g,m);
   lathe([[.056,0],[.056,.010],[.034,.020],[.013,.030],[.010,.105],[.024,.124],[.013,.166],[.012,.241]],m.gold,9);
-  cylinder(.012,.016,.055,.209,m.pinkDoor,8);
+  cylinder(.012,.016,.055,.209,m.stoneCap,8);
   lathe([[.111,.215],[.106,.247],[.067,.310],[.023,.325]],m.stoneCap,12);
   cylinder(.111,.111,.010,.215,m.gold,12);
   disc(.109,.216,m.lampWarm,12);
   cylinder(.025,.026,.014,.325,m.gold,8);
-  crystal([0,.342,0],.015,.022,m.shutterPink);
+  crystal([0,.342,0],.015,.022,m.windowTrim);
 }

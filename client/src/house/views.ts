@@ -287,13 +287,20 @@ function dynamicNames(view: FloorView, room: RoomName | null): string[] {
 /* ---------- 插值动画（setView / setAzimuth 共用一张目标表） ---------- */
 
 type Target = { from: number; to: number; visible: boolean; started: number };
-const northTurn = (az:number) => az >= 125 && az <= 235;
-const signed = (a:number) => a > 0 ? 1 : a < 0 ? -1 : 0;
-function directions(view:FloorView, degrees:number){
+// A small dead band keeps the walls still when a finger or orbit damping
+// rocks the camera around a cut boundary. Presets start without history.
+function directions(view:FloorView,degrees:number,previous=-1){
   const az=((degrees%360)+360)%360;
   const rad=THREE.MathUtils.degToRad(az);
-  const x=Math.sin(rad), z=-Math.cos(rad);
-  return { x, z, north:northTurn(az), key:view==="daily" ? Number(northTurn(az)) : 4*(1+signed(x))+(1+signed(z)) };
+  const axis=(component:number,prior:number)=>{
+    if(previous>=0 && Math.abs(component)<.05234)return prior;
+    return Math.sign(component);
+  };
+  const x=axis(Math.sin(rad),Math.floor(previous/4)-1);
+  const z=axis(-Math.cos(rad),previous%4-1);
+  const margin=previous<0 ? 0 : previous===1 ? 3 : -3;
+  const north=Math.abs(az-180)<=55+margin;
+  return {x,z,north,key:view==="daily"?Number(north):4*(1+x)+(1+z)};
 }
 
 /** 每个场景单独持有动画与房间状态，销毁时不影响其他实例。 */
@@ -410,7 +417,7 @@ export function createViewController(
   }
 
   function setAzimuth(azimuthDeg:number){
-    const d=directions(activeView,azimuthDeg);
+    const d=directions(activeView,azimuthDeg,sector);
     // A wall's cut rule only changes when the camera crosses a side.
     // Orbiting within a quadrant must not scan targets or restart easing.
     if(sector===d.key)return;

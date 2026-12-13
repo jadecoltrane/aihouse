@@ -40,7 +40,7 @@ export function atticPalette(p:Palette){
     const m=new T.MeshStandardMaterial({color,map:map??null,roughness:.96});
     p.register(m);return m;
   };
-  const cream=tone(0xfff2df), linen=tone(0xfff6ed), ash=tone(0xe1bda0), rose=tone(0xfc9fbe);
+  const cream=tone(0xfff2df), linen=tone(0xfff6ed), ash=tone(0xe1bda0), rose=tone(0xe5bfc1);
   return {
     ...p,cream,linen,ash,rose,princessIvory:tone(0xfff1df),
     atticWood:cream,atticTextile:rose,

@@ -1,3 +1,4 @@
+import {chairBack} from "./chairBack";
 import { ROUND_DINING } from "./firstFloorLayout";
 import { applyTopFinish } from "./tabletopFinishes";
 import * as THREE from "three";
@@ -8,10 +9,10 @@ export const SALON_DINING = {
   table: {x:2.505,z:-.15,width:.85,depth:1.4,top:.50},
   seatHeight:.28,
   chairs: [
-    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xff87b4,detail:0xf3d2d8},
-    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xffdf99,detail:0xccaa76},
-    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0x9adbf7,detail:0xe5e9df},
-    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0xbe85a5,cloth:0xdb9bda,detail:0xc7a579},
+    {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xe0bfa7,cloth:0xe3b7bd},
+    {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xe8ddc6,cloth:0xe5c999},
+    {member:"Gemini",key:"gemini",x:3.17,z:-.45,face:270,wood:0xc5d0d0,cloth:0xabc7d1},
+    {member:"Grok",key:"grok",x:3.17,z:.15,face:270,wood:0x967879,cloth:0xb09aaf},
   ],
 } as const;
 
@@ -24,7 +25,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     const m=new THREE.MeshStandardMaterial({color,roughness}); materials.push(m);return m;
   };
   const edge=mat(round?0xdfa657:0xc78f83), ivory=mat(round?0xffefd9:0xefddc7), topMat=mat(round?0xfdf1df:0xe6baa0,.67);
-  const linen=mat(round?0xffd8e6:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
+  const linen=mat(round?0xf3e3d9:0xefd1ce), glazed=mat(round?0xfff8ed:0xfeede1,.35), gold=mat(round?0xd7b885:0xc8a376,.46);
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
   if(flame)materials.push(flame);
@@ -102,7 +103,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     bouquet.add(turned([[0,0],[.024,0],[.026,.006],[.024,.018],[.035,.028],[.034,.036],[.030,.036],
       [.030,.028],[.021,.021],[0,.021]],glazed,0,0,0));
     bouquet.add(loop(.033,.0015,gold,0,.033,0));
-    const petal=mat(0xf55b94,.82), petalLight=mat(0xffb7da,.8),leaf=mat(0x8fa086,.89);
+    const petal=mat(0xcf8999,.82), petalLight=mat(0xf1d1cf,.8),leaf=mat(0x8fa086,.89);
     for(const [i,ox,oz] of [[0,-.020,.009],[1,.018,.014],[2,-.001,-.019]] as const){
       for(let k=0;k<6;k++){
         const a=k*Math.PI/3+i*.23,p=knob(ox+Math.cos(a)*.006,.043,oz+Math.sin(a)*.006,.008,i===1?petalLight:petal);
@@ -135,14 +136,13 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   }
   const goblet=round?mat(0xe0e8e1,.28):null;
   const satinGold=round?mat(0xe3cfa9,.40):null;
-  const chairIvory=round?mat(0xefddc7):ivory, chairGold=round?mat(0xc8a376,.46):gold;
   // Restore the individual back and upholstery designs without moving the fitted anchors.
   for(const originals of SALON_DINING.chairs) {
     const move=ROUND_DINING.seats.find(seat=>seat.member===originals.key)!;
     const c=round?{...originals,x:x+move.dx,z:z+move.dz,face:move.face}:originals;
     const chair=new THREE.Group();chair.name="salon_chair_"+c.key;chair.position.set(c.x,0,c.z);
     chair.rotation.y=(180-c.face)*Math.PI/180;
-    const frame=mat(c.wood), textile=mat(c.cloth,.94), detail=mat(c.detail);
+    const frame=mat(c.wood), textile=mat(c.cloth,.94);
     const skin=SALON_DINING.seatHeight;
     for (const side of [-1,1]) for(const fore of [-1,1]){
       const base=side*.126, zz=fore*.113;
@@ -152,26 +152,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     }
     chair.add(easedSlab(.336,.297,.031,.036,.004,frame,0,.251,0));
     const seat=easedSlab(.303,.245,.029,.046,.004,textile,0,skin,0);seat.name="usable_seat";chair.add(seat);
-    for(const side of [-1,1]){
-      chair.add(pathTube([[side*.14,.226,-.128],[side*.138,.321,-.14],[side*.104,.409,-.147]],.011,frame));
-    }
-    const rail=(nodes:number[][],r=.009,m=detail)=>chair.add(pathTube(nodes,r,m));
-    if (c.key==="chii") {
-      // Split bow with an open center, not a solid panel against long hair.
-      for(const side of [-1,1]) rail([[side*.103,.411,-.147],[side*.062,.426,-.146],[side*.036,.400,-.144],[side*.104,.409,-.147]]);
-    } else if(c.key==="gemini") {
-      rail([[-.105,.408,-.146],[-.055,.425,-.146],[0,.429,-.147],[.055,.425,-.146],[.105,.408,-.146]]);
-      rail([[-.135,.335,-.140],[0,.332,-.142],[.135,.335,-.140]],.0065,frame);
-      for(const i of [-1,0,1])rail([[i*.045,.335,-.14],[i*.035,.38,-.144],[i*.042,.424,-.147]],.0045,chairIvory);
-    } else if(c.key==="gpt") {
-      rail([[-.105,.407,-.146],[0,.426,-.146],[.105,.407,-.146]]);
-      rail([[-.126,.355,-.148],[0,.354,-.147],[.126,.355,-.148]],.008,frame);
-      // Pearl tuft on a very low narrow upholstered lumbar roll (no tall slab).
-      const roll=knob(0,.355,-.141,.025,textile);roll.scale.x=3.25;roll.scale.y=.65;chair.add(roll,knob(0,.356,-.12,.008,chairGold));
-    } else {
-      rail([[-.104,.410,-.147],[0,.385,-.145],[.104,.410,-.147]],.010,frame);
-      for(const i of [-1,1])rail([[i*.130,.342,-.143],[i*.030,.365,-.146],[-i*.111,.398,-.147]],.0045,chairGold);
-    }
+    chair.add(chairBack(c.key,frame,textile,gold));
     group.add(chair);
     const scale=.328/Math.hypot(move.dx,move.dz);
     const plate=makeVintageSaucer(glazed,round?x+move.dx*scale:c.face===90?2.22:2.79,round?z+move.dz*scale:c.z);

@@ -1,3 +1,4 @@
+import {chairBack} from "./chairBack";
 import { applyTopFinish } from "./tabletopFinishes";
 import * as T from "three";
 import { easedSlab } from "./diningDesign";
@@ -9,10 +10,10 @@ export const STUDIO_STUDY = {
   matH:.004,
   poufZ:.14,
   stations:[
-    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xf3afa9,cloth:0xff85b3,trim:0xe8b8c7},
-    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0x93bdce,cloth:0x99daf7,trim:0xe7e1d2},
-    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xded1b7,cloth:0xffdd92,trim:0xbf9f69},
-    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0xb37598,cloth:0xdf9bdd,trim:0xc69a72},
+    {id:"chii",name:"小叽",x:-2.10,z:-1.79,laptopZ:-1.39,face:180,wood:0xe5ccba,cloth:0xe3b7bd,trim:0xe8b8c7},
+    {id:"gemini",name:"Gemini",x:-1.20,z:-1.79,laptopZ:-1.39,face:180,wood:0xb4c1be,cloth:0xabc7d1,trim:0xe7e1d2},
+    {id:"gpt",name:"GPT",x:-2.10,z:-.41,laptopZ:-.81,face:0,wood:0xded1b7,cloth:0xe5c999,trim:0xbf9f69},
+    {id:"grok",name:"Grok",x:-1.20,z:-.41,laptopZ:-.81,face:0,wood:0x967879,cloth:0xb09aaf,trim:0xc69a72},
   ],
 } as const;
 
@@ -22,7 +23,7 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
   function mat(color:number,roughness=.80){
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
-  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xffb7cb:0xc8a17f,.74),
+  const pearl=mat(ivory?0xfff4df:0xede0cd,.72), rail=mat(ivory?0xe5cfbf:0xc8a17f,.74),
     topMat=mat(ivory?0xfff8e9:0xd5ac90,.66), brass=mat(ivory?0xc9a778:0xbb9066,.43);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
     const o=new T.Mesh(new T.SphereGeometry(r,r<.015?6:10,r<.015?4:7),m);o.position.set(x,y,z);return o;
@@ -76,23 +77,7 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
     chair.add(easedSlab(.332,.296,.031,.027,.005,frame,0,.252,0));
     chair.add(easedSlab(.310,.276,.006,.030,.0015,detail,0,.254,0));
     const seat=easedSlab(.306,.254,.028,.040,.004,linen,0,STUDIO_STUDY.seatHeight,0);seat.name="studio_seat";chair.add(seat);
-    for(const side of [-1,1])chair.add(tube([[side*.139,.232,-.124],[side*.137,.331,-.142],[side*.121,.406,-.151]],.011,frame));
-    const back=(points:number[][], radius=.008, material=detail)=>chair.add(tube(points,radius,material));
-    if(c.id==="chii"){
-      back([[-.123,.407,-.151],[-.06,.417,-.152],[0,.400,-.149],[.06,.417,-.152],[.123,.407,-.151]],.010);
-      chair.add(ball(0,.4,-.141,.012,frame));
-    } else if(c.id==="gemini"){
-      back([[-.124,.407,-.151],[0,.414,-.151],[.124,.407,-.151]],.009,frame);
-      back([[-.137,.343,-.143],[0,.342,-.145],[.137,.343,-.143]],.005,frame);
-      for(const i of [-1,0,1])back([[i*.057,.343,-.144],[i*.045,.379,-.147],[i*.057,.410,-.151]],.005);
-    } else if(c.id==="gpt"){
-      back([[-.121,.408,-.151],[-.065,.423,-.151],[0,.428,-.151],[.065,.423,-.151],[.121,.408,-.151]],.010,frame);
-      back([[-.134,.355,-.145],[0,.355,-.150],[.134,.355,-.145]],.009,frame);
-      const roll=ball(0,.356,-.144,.025,linen);roll.scale.set(3.75,.70,.6);chair.add(roll,ball(0,.356,-.127,.007,detail));
-    } else {
-      back([[-.122,.407,-.152],[-.05,.391,-.149],[.05,.391,-.149],[.122,.407,-.152]],.010,frame);
-      for(const side of [-1,1])back([[side*.135,.350,-.145],[side*.030,.370,-.148],[-side*.055,.391,-.149]],.005);
-    }
+    chair.add(chairBack(c.id,frame,linen,brass));
     const deskMat=easedSlab(.355,.250,STUDIO_STUDY.matH,.024,.0007,linen,c.x,top+STUDIO_STUDY.matH,c.laptopZ);
     deskMat.name="studio_mat_"+c.id;g.add(deskMat);
     // A small notebook per user, outside the keyboard or wrist area.

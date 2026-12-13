@@ -79,7 +79,7 @@ export function buildManorSteps(m:Materials){
   g.add(box(width,.04,.974,m.windowTrim,x,.43,3.463));
   g.add(stairSolid([[3.951,0],[3.951,.3375],[4.135,.3375],[4.135,.225],[4.32,.225],
     [4.32,.1125],[4.505,.1125],[4.505,0]],left,width,m.trim));
-  for(const [z,y] of front)g.add(box(width,.024,.033,m.windowTrim,x,y-.012,z-.0065));
+  for(const [z,y] of front)g.add(box(width-.008,.024,.018,m.windowTrim,x,y-.012,z+.009));
   for(const [i,u] of urns.entries()){
     const dir=i?1:-1,inner=i?right+.001:left-.001;
     const near=dir>0?inner:inner-.245;

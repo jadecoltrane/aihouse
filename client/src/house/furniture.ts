@@ -1,3 +1,4 @@
+import {ceilingPanels} from "./ceiling";
 import { buildIvoryKitchen } from "./kitchenIvory";
 import { KITCHEN_LAYOUT } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
@@ -193,7 +194,7 @@ function createFurnMats(m: Materials) {
     linen: std({ color: C.linenCream, roughness: 0.9, emissive: 0xfff0d8, emissiveIntensity: 0.05 }),
     oat: std({ color: m.sunlitLook ? 0xf1ddc7 : C.linenOat, roughness: 0.88, emissive: 0xffe8cc, emissiveIntensity: 0.05 }),
     blush: std({ color: C.blushPink, roughness: 0.86, emissive: 0xffd8e0, emissiveIntensity: 0.04 }),
-    rose: std({ color: m.sunlitLook ? 0xe39ab2 : C.dustyRose, roughness: 0.84 }),
+    rose: std({ color: m.sunlitLook ? 0xcea6ab : C.dustyRose, roughness: 0.84 }),
     sage: std({ color: m.sunlitLook ? 0x9acdaf : C.sageFabric, roughness: 0.88 }),
     butter: std({ color: m.sunlitLook ? 0xf8d28d : C.butterYellow, roughness: 0.86 }),
     brass: std({ color: C.brassAntique, roughness: 0.35, metalness: 0.35 }),
@@ -569,7 +570,7 @@ function addDeskLamp(parent:THREE.Group,m:Materials,x:number,y:number,z:number){
   lamp.position.set(x,y,z);parent.add(lamp);
   const profile=[[0,0],[.047,0],[.049,.012],[.027,.024],[.049,.059],
     [.044,.096],[.018,.119],[.014,.154],[0,.154]];
-  lamp.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),10),m.pinkDoor));
+  lamp.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),10),m.windowTrim));
   for(const [at,r] of [[.015,.044],[.133,.022],[.266,.013]] as const){
     const band=cyl(r,r,.012,m.gold,0,at,0,10);band.castShadow=false;lamp.add(band);
   }
@@ -700,11 +701,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     /* ---------- 1F 厨房（西北 x -3.525~-0.46, z -2.825~0.44） ---------- */
     const kitchen=buildIvoryKitchen(tabletop);
     const kitchenNorth=wallLinked(g,"wall_1f_n_w");
-    const kitchenWest=wallLinked(g,"wall_1f_w");
-    kitchenNorth.add(kitchen.hood);kitchenWest.add(kitchen.fridge);
-    const backCounter=[kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso];
-    followsWall("wall_1f_n_w",...backCounter,kitchen.fridge);
-    g.add(...backCounter,kitchen.island);
+    kitchenNorth.add(kitchen.hood);
+    g.add(kitchen.fridge,kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso,kitchen.island);
     extraMaterials.push(...kitchen.materials);
     // Solid pier east of the single broad kitchen arch. Bind these directly
     // to the existing furniture batches so a lowered wall leaves no sconce.
@@ -732,7 +730,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const w=pantry.w,d=pantry.d,h=pantry.height;
     dresser.add(box(w-.04,.34,d-.026,fm.creamWood,0,.17,.01,false),
       box(w,.028,d,fm.brass,0,.354,0,false),
-      box(w-.06,h-.41,.018,fm.blush,0,(h+.326)/2,d/2-.009,false),
+      box(w-.06,h-.41,.018,fm.blush,0,(h+.326)/2,d/2-.015,false),
       box(w,.04,d,fm.creamWood,0,h-.02,0,false));
     for(const x of [-w/2+.016,0,w/2-.016]){
       dresser.add(box(.032,h-.408,d,fm.creamWood,x,(h+.328)/2,0,false));
@@ -742,7 +740,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       dresser.add(box(w/2-.056,.255,.017,fm.blush,x,.17,-.083,false),
         box(.087,.012,.013,fm.brass,x,.241,-.093,false));
       const arch=archRingMesh(w/2-.025,1.01,h-.033,w/2-.077,1.026,h-.059,.025,m.windowTrim,8);
-      arch.position.set(x,0,-d/2);dresser.add(arch);
+      arch.position.set(x,0,-d/2-.006);dresser.add(arch);
       for(const y of [.656,.96]){
         dresser.add(box(w/2-.042,.022,d-.022,fm.creamWood,x,y,-.01,false));
       }
@@ -759,6 +757,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const slabPendants = wallLinked(g, "slab_2f");
     slabPendants.name = "slab_2f_pendants";
     const ceilingY = (FLOOR_Y.f2 - 0.12) - FLOOR_Y.f1 + 0.005;
+    ceilingPanels(slabPendants,m,ceilingY-.005);
     addSunroomCanopy(slabPendants,m,ceilingY);
     addRoomPendant(slabPendants, m, "macaron-kitchen", KITCHEN_LAYOUT.island.x, ceilingY, KITCHEN_LAYOUT.island.z, 0.36);
 
@@ -778,14 +777,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
       inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold});
     hearth.add(lounge.vase);g.add(hearth);
-    followsWall("wall_1f_n_e",hearth);
-    followsWall("wall_1f_e",lounge.lamp);
 
     // The right foyer is one restrained dressing vignette; preserve the traffic lane.
     const dressing=buildDressingSalon(m);
     g.add(...dressing.objects);
-    followsWall("wall_1f_e",dressing.mirror,dressing.rack);
-    followsWall("wall_1f_s",dressing.lamp);
     extraMaterials.push(...dressing.materials);
     addRoomPendant(slabPendants,m,"rose-crystal",setting.coffee.x,ceilingY,setting.coffee.z,.38);
 
@@ -932,7 +927,6 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const teaCaddy = cyl(0.055, 0.055, 0.13, fm.sage, 3.26, 0.701, -3.78, 8);
     teaCaddy.castShadow = false;
     teaSide.add(teaCaddy);
-    followsWall("wall_1f_tea",teaSide);
   }
 
   /* ========================================================================
@@ -1084,13 +1078,13 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
     const bedroomPendant = wallLinked(g, "slab_3f");
     bedroomPendant.name = "slab_3f_pendant";
+    ceilingPanels(bedroomPendant,m,FLOOR_Y.f3-.12-FLOOR_Y.f2,true);
     addRoomPendant(bedroomPendant, m, "princess-bow", 2.45, (FLOOR_Y.f3 - 0.12) - FLOOR_Y.f2 + 0.005, 0.96, 0.38);
 
     // Keep the keyboard and bench facing the east-study aisle, clear of lift and bedroom.
     if(suite){
       const {piano,bench,rug,lamp,materials}=buildBabyGrand(suite);
       g.add(rug,piano,bench,lamp);
-      followsWall("wall_2f_n",lamp);
       extraMaterials.push(...materials);
     }
 
@@ -1102,7 +1096,6 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       mount.add(collectionCabinet(suite,"landing",.35,2.64,.82,.325,.596,suite.cream,Math.PI));
       addPottedPlant(mount,fm,m,.12,.596,2.64,.7,"rose");
       addDeskLamp(mount,m,.58,.596,2.64);addLandingLetters(mount,suite);
-      followsWall("wall_2f_n",chest);
     }else{
       g.add(box(0.78, 0.56, 0.3, fm.creamWood, 0.35, 0.28, 2.64, false));
       g.add(box(0.82, 0.036, 0.33, fm.oak, 0.35, 0.578, 2.64, false));
@@ -1160,9 +1153,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
 
     if(warm){
-      const bath=addAtticBath(g,warm,tabletop);
-      followsWall("wall_3f_n_gable",bath.tub,bath.screen,bath.mat);
-      followsWall("wall_3f_e_knee",bath.wash,bath.rack);
+      addAtticBath(g,warm,tabletop);
     }else{
       addBookcase(g,fm,3.3,-1.95,1.15,.6,.28,-Math.PI/2,83);
       addWingbackChair(g,fm,2.48,-1.85,-Math.PI*.78,fm.linen,fm.blush);
@@ -1175,7 +1166,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       cabinet.position.set(x,0,z);cabinet.rotation.y=turn;cabinet.name="attic_pink_bed_wardrobe";
       followsWall("wall_3f_e_knee",cabinet);g.add(cabinet);
       const {bench,scope}=buildAtticWindowNook(warm);
-      followsWall("wall_3f_s_gable",scope);g.add(bench,scope);
+      g.add(bench,scope);
       atticSouth.name="attic_stars_wall_mount";
       addAtticStars(atticSouth,warm);
     }else atticSouth.add(box(.84,.34,.34,fm.creamWood,1.875,.17,2.58,false));
