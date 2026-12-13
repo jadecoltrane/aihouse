@@ -15,7 +15,7 @@ type Outline = readonly (readonly [number, number])[];
 export function addEntryPortico(g: T.Group, m: Materials) {
   const paint = (color: number) => new T.MeshStandardMaterial({ color, roughness: 0.62 });
   const white = m.windowTrim;
-  const cream = paint(0xfffdf8);
+  const cream = m.trim; // Same warm ivory as the entrance steps and urns.
   const petal = paint(0xfde6ef);
   const pearl = m.gold;
 
