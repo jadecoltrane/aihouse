@@ -318,17 +318,25 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
   const roof = new THREE.MeshStandardMaterial({
     map: textures[1], roughness: 0.85,
     emissive: VILLA_COLORS.tileRoof, emissiveIntensity: 0.06,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
   });
   roof.userData.roofTile = true;
+  // 防闪系统层（2026-12-13 统一处理）：大基面材质（外墙/内墙/屋顶瓦/
+  // 地板/露台面）统一 polygonOffset 推后 1 档——贴在这些面上的百叶、
+  // 雨棚、门框、墙饰、屋顶花边、天窗框深度判定确定性胜出，不再与基面
+  // 共面抢深度闪烁。基面之间不贴合，不受影响。
+  const baseSurfaceOffset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } as const;
   return {
     sunlitLook,
     wall: new THREE.MeshStandardMaterial({
       map: textures[0], roughness: 0.82,
       emissive: VILLA_COLORS.wallCream, emissiveIntensity: 0.12,
+      ...baseSurfaceOffset,
     }),
     wallInner: new THREE.MeshStandardMaterial({
       map: wallInnerTex, color: 0xffffff, roughness: 0.86,
       emissive: 0xffe4be, emissiveIntensity: 0.04,
+      ...baseSurfaceOffset,
     }),
     trim: new THREE.MeshStandardMaterial({
       color: facadePaint(sunlitLook), roughness: 0.72,
@@ -354,8 +362,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
     roof,
     roofInner,
-    floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85 }),
-    terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85 }),
+    floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85, ...baseSurfaceOffset }),
+    terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85, ...baseSurfaceOffset }),
     glass,
     glassInner,
     glassElevator,
