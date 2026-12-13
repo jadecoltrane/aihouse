@@ -4,8 +4,9 @@ import { addRoomPendant, addStudioLamp } from "./roomPendants";
 import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { buildSalonAccents } from "./salonAccents";
+import { buildDressingSalon } from "./dressingSalon";
 import { addAtticCabinetDecor, addAtticDecor, addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
-import { addAtticReadingProps, addEntryKeyDish, addLandingLetters, buildPianoNook, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
+import { addAtticReadingProps, addLandingLetters, buildPianoNook, cozyBedsideLamp, quietBookcase } from "./interiorAccents";
 import { makeTeaSteam } from "./indoorLife";
 import { terraceChair, terraceBistro, terraceAccents, terraceTeaSetting } from "./nearHouse";
 import { buildMalibuTerraceParty } from "./malibuTerraceParty";
@@ -968,16 +969,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
       inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold}));
 
-    // 5. 玄关毯由地板贴图绘制；南墙东侧窄边柜与入门通道不动。
-    const entry=FIRST_FLOOR_PLAN.entry;
-    if(suite)g.add(collectionCabinet(suite,"entry",entry.x,entry.z,entry.w,entry.d,entry.h,suite.cream,Math.PI,tabletop,"satin-ash"));
-    else{
-      g.add(box(entry.w-.02,entry.h-.036,entry.d-.03,fm.creamWood,entry.x,(entry.h-.036)/2,entry.z,false));
-      g.add(box(entry.w,.036,entry.d,fm.oak,entry.x,entry.h-.018,entry.z,false));
-    }
-    addDeskLamp(g,m,entry.x-.245,entry.h,entry.z);
-    addPottedPlant(g,fm,m,entry.x+.265,entry.h,entry.z,.72,"olive");
-    if(suite)addEntryKeyDish(g,suite,entry.x+.04,entry.h,entry.z+.02);
+    // The right foyer is one restrained dressing vignette; preserve the traffic lane.
+    const dressing=buildDressingSalon(m);
+    g.add(...dressing.objects);
+    extraMaterials.push(...dressing.materials);
     addRoomPendant(slabPendants,m,"rose-crystal",setting.coffee.x,ceilingY,setting.coffee.z,.38);
 
     // Keep furniture models, plates, chairs and fitting geometry in one
@@ -1052,7 +1047,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         else addMedallionChair(dining, fm, slot.x, slot.z, seatRotation(slot));
       }
     }
-    // Replace only the former spare east console, retaining the entry drawer.
+    // Keep the existing living chair and its lamp separate from the dressing corner.
     const roomAccents=buildSalonAccents();
     g.add(...roomAccents.objects);
     extraMaterials.push(...roomAccents.materials);

@@ -215,7 +215,7 @@ function dressWallWindows(
     const cx = alongX ? w.center : xc!;
     const cz = alongX ? zc : w.center;
     if (w.picture) {
-      dressPictureWindow(dg, m, cx, cy, cz, w.width, w.height, facing, w.picture.rise);
+      dressPictureWindow(dg, m, cx, cy, cz, w.width, w.height, facing, w.picture.rise, w.id==="w1f_s_dining");
     } else {
       const east = wall === "e1" || wall === "e2";
       dressWindow(dg, m, {cx, cy, cz, w:w.width, h:w.height, facing, type:w.type, curtain,

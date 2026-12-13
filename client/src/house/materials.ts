@@ -1000,6 +1000,7 @@ export function dressPictureWindow(
   parent: THREE.Group, m: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
   facing: "n" | "s" | "e" | "w", rise: number,
+  dressingGrid = false,
 ) {
   const trace = (path: THREE.Path, width: number, bottom: number, top: number) => {
     const rx = width / 2;
@@ -1034,6 +1035,27 @@ export function dressPictureWindow(
   pane.renderOrder = 10;
   pane.userData.glassLayer = "outer";
   parent.add(pane);
+  if(dressingGrid){
+    const grid=new THREE.Group();grid.name="dressing_garden_window_grid";parent.add(grid);
+    const thick=.016,bottom=-h/2+.04,spring=h/2-rise;
+    const bar=(width:number,height:number,x:number,y:number)=>{
+      const o=box(width,height,.015,m.windowTrim,0,0,0,false);
+      placeOnWall(o,cx,cy,cz,facing,-.035);
+      o.translateX(x);o.position.y+=y;grid.add(o);
+    };
+    const rows=[bottom+(spring-bottom)*.53,spring];
+    for(const y of rows)bar(w-.076,thick,0,y);
+    for(const u of [-.25,0,.25]){
+      const x=w*u,peak=spring+rise*Math.sqrt(1-(2*u)**2)-.041;
+      const intervals=[bottom,rows[0]!-thick/2,rows[0]!+thick/2,spring-thick/2,spring+thick/2,peak];
+      for(let j=0;j<intervals.length;j+=2){
+        const from=intervals[j]!,to=intervals[j+1]!;
+        if(to-from>.02)bar(thick,to-from,x,(to+from)/2);
+      }
+    }
+    addTieBackCurtains(grid,m,cx,cy,cz,w,h,facing,"pink");
+  }
+
 }
 
 /** v17 唯一圆窗 C（3F 正面尖顶）：内凹极透清玻璃＋鲜奶油白双层圆窗套＋精致细十字窗格。 */

@@ -4,7 +4,7 @@ import * as T from "three";
 import {buildFurniture} from "../client/src/house/furniture.ts";
 import {createMaterials} from "../client/src/house/materials.ts";
 import {LIVING_JOURNAL_POINT,LIVING_SALON,seatsOf,seatRotation} from "../client/src/house/furnitureConfig.ts";
-import {FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS,SEATED_PULL} from "../client/src/house/firstFloorLayout.ts";
+import {DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS,SEATED_PULL} from "../client/src/house/firstFloorLayout.ts";
 import {buildShell} from "../client/src/house/shell.ts";
 import {buildElevator} from "../client/src/house/elevator.ts";
 import {FLOOR_Y,LAYOUT} from "../client/src/house/villaConfig.ts";
@@ -25,22 +25,30 @@ assert(sofaBox.min.z-coffeeBox.max.z>=.366,"retain usable leg space in front of 
 assert(sofaBox.min.z-hearthBox.max.z<2.13 && coffeeBox.min.z-hearthBox.max.z>1.15,"pull in the lounge while leaving room before the hearth");
 assert(coffeeBox.min.x>2.4&&hearthBox.min.x>2.54&&sofaBox.max.x<3.525);
 const rug=box(find("interior_rug_living"));assert(rug.min.x>2.);
-const entry=box(find("collection_cabinet_entry"));
-assert(entry.min.x>1.20&&entry.max.z<2.8,"entry cabinet east of arch and anchored along south wall");
-assert(near(entry.max.x-entry.min.x,.87)&&near(entry.min.y,y0),"old .87H cabinet, not resized");
+for(const name of ["collection_cabinet_entry","salon_french_glazed_display","salon_display_posy"])
+ assert(!floor.getObjectByName(name),name+" removed from the approved southeast footprint");
 const accents=[
-  ["cabinet","salon_french_glazed_display"],["chair","salon_rose_armchair"],
-  ["lamp","salon_warm_shaded_floor_lamp"],["plant","salon_tall_lush_plant"],["posy","salon_display_posy"]
+  ["chair","salon_rose_armchair"],
+  ["lamp","salon_warm_shaded_floor_lamp"],["plant","salon_tall_lush_plant"]
 ].map(([id,name])=>{
-  const object=find(name), bounds=box(object), fp=SALON_ACCENTS[id].footprint;
+  const object=find(name),bounds=box(object),fp=SALON_ACCENTS[id].footprint;
   assert(bounds.min.x>=fp.x0&&bounds.max.x<=fp.x1&&bounds.min.z>=fp.z0&&bounds.max.z<=fp.z1,
     name+" actual mesh fits its navigation footprint");
   assert(Math.abs(bounds.min.y-y0)<.004,name+" rests on the floor");
   return bounds;
 });
-const [cabinet,chair,lamp,plant,posy]=accents;
-assert(cabinet.min.z>1.95&&cabinet.max.x<3.525&&cabinet.max.z<2.825,
-  "display stays in the southeast bay and does not cover the side window");
+const [chair,lamp,plant]=accents;
+const dressing=[
+  ["chaise","dressing_tufted_chaise"],["mirror","dressing_arched_mirror"],
+  ["rack","dressing_hat_rack"],["lamp","dressing_warm_floor_lamp"]
+].map(([id,name])=>{
+  const o=find(name),b=box(o),fp=DRESSING_SALON[id].footprint;
+  assert(b.min.x>=fp.x0&&b.max.x<=fp.x1&&b.min.z>=fp.z0&&b.max.z<=fp.z1,name+" footprint "+b.min.toArray()+" "+b.max.toArray());
+  assert(b.min.y-y0<.02&&b.max.z<2.825&&b.max.x<3.525,name+" is grounded and clear of exterior wall structures");
+  let lights=0;o.traverse(obj=>{lights+=Number(!!obj.isLight);});assert(!lights);
+  return b;
+});
+for(let i=0;i<dressing.length;i++)for(let j=i+1;j<dressing.length;j++)assert(!dressing[i].intersectsBox(dressing[j]),"dressing objects remain separate");
 assert(plant.min.z-hearthBox.max.z>.06&&plant.max.z< -1.95&&plant.max.x<3.525&&plant.max.y-y0>1.25,
   "greenery beside hearth leaves fireplace and east glazing separate");
 assert(sofaBox.min.x-chair.max.x>.12 && chair.max.z<.05 && lamp.min.x>chair.max.x && lamp.max.x<sofaBox.min.x && lamp.min.z<chair.max.z,
@@ -53,20 +61,19 @@ assert(new T.Vector3(0,0,1).transformDirection(armchair.matrixWorld).dot(teaDelt
 const conversation=new T.Ray(seatLine,teaDelta.normalize());
 assert(!conversation.intersectBox(sofaBox,new T.Vector3()),"conversation to coffee passes in front of sofa arm");
 
-assert(!posy.intersectsBox(entry)&&!cabinet.intersectsBox(entry),"original entry cabinet kept uncluttered");
 const warmShade=find("salon_warm_lamp_shade");
 let addedLight=false;find("salon_warm_shaded_floor_lamp").traverse(o=>{addedLight||=!!o.isLight;});
 assert(!addedLight&&warmShade.material.emissiveIntensity>.1&&warmShade.material.emissiveIntensity<.23&&!warmShade.castShadow,
   "fabric shade softly glows without a light source, shadows, or brighter room");
 const architecturalSouth=buildShell(m).wall_1f_s;architecturalSouth.updateMatrixWorld(true);
-const glass=find("salon_display_glass");
-assert(glass.material.transparent&&glass.material.side===T.FrontSide&&!glass.material.depthWrite&&!glass.castShadow);
-const eye=new T.Vector3(2.27,1.31,3.89),target=glass.localToWorld(new T.Vector3(.085,.115,0));
+const grid=architecturalSouth.getObjectByName("dressing_garden_window_grid");
+assert(grid?.children.length>=12,"arched opening has coordinated lattice and pink tieback curtains");
+assert(!buildShell(m).wall_1f_e.getObjectByName(grid.name),"pool-side window is not decorated twice");
+const eye=new T.Vector3(2.50,1.33,3.89),target=new T.Vector3(2.50,1.33,2.35);
 const rayDirection=target.clone().sub(eye);
 const view=new T.Raycaster(eye,rayDirection.clone().normalize(),.01,rayDirection.length()+.006);
 const entryGlazing=view.intersectObject(architecturalSouth,true);
-assert(entryGlazing.length>0&&entryGlazing.every(i=>i.object.material.transparent),"viewer looks through the actual front window, never through its frame/wall");
-assert(view.intersectObject(find("salon_french_glazed_display"),true)[0]?.object===glass,"actual display pane visible through the front window");
+assert(entryGlazing.length>0&&entryGlazing.every(i=>i.object.material.transparent),"viewer sees through garden glazing between thin bars");
 const top=box(find("salon_tabletop"));
 assert(Math.abs((top.max.x-top.min.x)-ROUND_DINING.diameter)<.035);
 assert(Math.abs((top.max.z-top.min.z)-ROUND_DINING.diameter)<.035);
@@ -74,7 +81,7 @@ assert(near(top.max.y,y0+.50));
 assert(top.max.x<.075,"round top stays on the kitchen side of the center");
 const consoleDivider=box(find("french_dining_entry_console"));
 assert(near(consoleDivider.min.y,y0)&&consoleDivider.max.x<-.51&&consoleDivider.max.z<.91);
-const collisionParts=[sofaBox,coffeeBox,hearthBox,entry,top,consoleDivider,...accents];
+const collisionParts=[sofaBox,coffeeBox,hearthBox,top,consoleDivider,...accents,...dressing];
 const island=box(find("collection_table_island"));
 const lift=buildElevator(m).elevator_f1;lift.updateMatrixWorld(true);
 const liftBounds=box(lift);
@@ -112,7 +119,7 @@ route([[.55,2.76],[.55,1.58],[.88,1.11],[.88,-.92]],.72,"main entry to working l
 route([[.55,1.24],[-.44,1.24],[-1.22,1.24]],.66,"left branch toward greenhouse and dining");
 route([[.55,1.24],[-.18,1.24],[-.18,.89]],.66,"approach to southern round table edge");
 route([[.88,-.96],[1.86,-.96],[1.86,-2.55]],.66,"right branch leads to tea-room door, outside lift");
-route([[.88,1.37],[2.52,1.37],[2.52,2.1]],.39,"entrance also reaches display-side browsing area");
+route([[.88,1.34],[2.47,1.34]],.39,"entrance also reaches the front of the dressing chaise");
 for(const slot of seatsOf("living_sofa")){
  assert.equal(sofa.rotation.y,seatRotation(slot));
  assert(!coffeeBox.containsPoint(new T.Vector3(slot.x,slot.y+.15,slot.z)));

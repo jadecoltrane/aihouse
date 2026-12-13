@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Materials } from "./materials";
 import { LAYOUT } from "./villaConfig";
-import { FIRST_FLOOR_PLAN } from "./firstFloorLayout";
+import { DRESSING_SALON, FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 
 // Both atlases use the same world-space scale. The room joins sit on the
 // existing partition/threshold center lines, not on separate floor overlays.
@@ -31,6 +31,7 @@ const groundZones: Zone[] = [
 
 export const F1_INLAID_RUGS = {
   dining: {x:FIRST_FLOOR_PLAN.dining.x, z:FIRST_FLOOR_PLAN.dining.z, rx:.96, rz:.965},
+  dressing: DRESSING_SALON.rug,
   entry: {x:.55, z:2.28, w:.65, d:.47},
 } as const;
 
@@ -45,7 +46,7 @@ function paintKitchen(g:CanvasRenderingContext2D, sunny:boolean){
 }
 
 function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
-  const {dining,entry}=F1_INLAID_RUGS;
+  const {dining,dressing,entry}=F1_INLAID_RUGS;
   // Inlaid surface textile: footwear and both pull sweeps still meet the original Y=.45 slab.
   g.save();g.translate(dining.x,dining.z);g.scale(dining.rx,dining.rz);
   const ring=(r:number)=>{
@@ -66,6 +67,18 @@ function paintF1Rugs(g:CanvasRenderingContext2D, sunny:boolean){
     if(h===0)continue;
     g.fillStyle=i%3===0?"rgba(185,143,129,.11)":"rgba(255,253,242,.24)";
     g.fillRect(-h,y,h*2,.0045);
+  }
+  g.restore();
+
+  g.save();g.translate(dressing.x,dressing.z);g.rotate?.(dressing.angle);g.scale(dressing.rx,dressing.rz);
+  ring(1);g.fillStyle=sunny?"#f9f2e6":"#f0e5d7";g.fill();g.clip?.();
+  ring(.972);g.strokeStyle=sunny?"#d5a2b2":"#c295a4";g.lineWidth=.021;g.stroke();
+  ring(.921);g.strokeStyle=sunny?"#ebc9d0":"#d8b4bd";g.lineWidth=.008;g.stroke();
+  for(let i=0;i<41;i++){
+    const z=(i-20)*.042;
+    const extent=Math.sqrt(Math.max(0,.902*.902-z*z));
+    g.fillStyle=i%3===0?"rgba(170,132,112,.09)":"rgba(255,251,237,.21)";
+    g.fillRect(-extent,z,2*extent,.004);
   }
   g.restore();
 

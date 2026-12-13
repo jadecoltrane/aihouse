@@ -10,14 +10,11 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness});
     materials.push(m);return m;
   }
-  const cream=matte(0xf0e3cf), ivory=matte(0xfff4e2), underset=matte(0xe8d4b9);
+  const cream=matte(0xf0e3cf), ivory=matte(0xfff4e2);
   const oak=matte(0xbb956d), brass=matte(0xae8858), stem=matte(0x69774b);
-  const rose=matte(0xd7abb3), linen=matte(0xe9c7c6), coral=matte(0xd798a7);
-  const mint=matte(0xc0c9aa), creamware=matte(0xf3e4ca,.49);
+  const rose=matte(0xd7abb3), linen=matte(0xe9c7c6);
+  const creamware=matte(0xf3e4ca,.49);
   const green=[matte(0x55794e),matte(0x729352),matte(0x73915e),matte(0x90a76d)];
-  const glass=new T.MeshStandardMaterial({color:0xdde7dc,roughness:.37,transparent:true,
-    opacity:.17,depthWrite:false,side:T.FrontSide});
-  glass.userData.noShadow=true;materials.push(glass);
   const shadeMat=new T.MeshStandardMaterial({color:0xf7dcad,emissive:0xf3c788,emissiveIntensity:.20,roughness:.82});
   shadeMat.name="salon_lace_glow";
   materials.push(shadeMat);
@@ -28,8 +25,6 @@ export function buildSalonAccents() {
     const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.name=name;
     o.castShadow=false;o.receiveShadow=false;g.add(o);return o;
   }
-  const block=(g:T.Group,w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number,name="")=>
-    mesh(g,new T.BoxGeometry(w,h,d),m,x,y,z,name);
   const cone=(g:T.Group,rt:number,rb:number,h:number,m:T.Material,x:number,y:number,z:number,n=8,open=false)=>
     mesh(g,new T.CylinderGeometry(rt,rb,h,n,1,open),m,x,y,z);
   function line(g:T.Group,a:P,b:P,at:number,bt:number,m:T.Material,n=5){
@@ -128,59 +123,5 @@ export function buildSalonAccents() {
   cone(lamp,.067,.066,.011,brass,0,.901,0,12);
   cone(lamp,.013,.014,.023,brass,0,.912,0,6);
 
-  const d=SALON_ACCENTS.cabinet;
-  const cabinet=group("salon_french_glazed_display",d.x,d.z,d.yaw);
-  block(cabinet,.52,.027,.25,underset,0,.036,0);
-  for(const x of [-.214,.214])for(const z of [-.096,.094])
-    line(cabinet,[x,.00,z],[x,.092,z],.018,.023,cream,5);
-  block(cabinet,.52,.19,.244,cream,0,.140,0);
-  block(cabinet,.438,.135,.012,ivory,0,.146,.128);
-  block(cabinet,.071,.014,.014,brass,0,.166,.139);
-  block(cabinet,.50,.672,.020,underset,0,.559,-.111);
-  for(const x of [-.245,.245]){
-    block(cabinet,.033,.655,.218,cream,x,.559,0);
-    block(cabinet,.033,.668,.026,ivory,x,.559,.115);
-  }
-  for(const y of [.252,.478,.687,.866])
-    block(cabinet,.492,.021,.240,y===.866?underset:cream,0,y,0);
-  for(const x of [-.228,0,.228])block(cabinet,.020,.607,.022,ivory,x,.557,.121);
-  for(const y of [.261,.862])block(cabinet,.467,.024,.024,ivory,0,y,.122);
-  // Shallow molded crest has a boned central arch and two lower curved sides.
-  board(cabinet,[[-.269,.866],[.269,.866],[.264,.913],[.158,.920],[.091,.957],[.045,.976],[-.049,.976],[-.106,.954],[-.163,.923],[-.264,.913]],.033,ivory,0,0,.106);
-  block(cabinet,.535,.021,.248,cream,0,.889,-.001);
-  for(const x of [-.021,.021])block(cabinet,.012,.044,.015,brass,x,.522,.135);
-  const pane=mesh(cabinet,new T.PlaneGeometry(.455,.598),glass,0,.561,.123,"salon_display_glass");
-  pane.renderOrder=9;
-  // Shelf 1: cream teapot (body, angular spout, handle) and two pastel cups.
-  function cup(x:number,y:number,z:number,mat:T.Material){
-    cone(cabinet,.038,.042,.010,creamware,x,y+.005,z,7,true);
-    cone(cabinet,.028,.022,.041,mat,x,y+.025,z,7,true);
-    line(cabinet,[x+.024,y+.047,z],[x+.041,y+.037,z],.005,.005,mat,4);
-    line(cabinet,[x+.041,y+.037,z],[x+.026,y+.020,z],.005,.005,mat,4);
-  }
-  cone(cabinet,.046,.038,.039,creamware,-.131,.514,.026,7);
-  cone(cabinet,.026,.046,.029,creamware,-.131,.548,.026,7);
-  line(cabinet,[-.091,.532,.029],[-.068,.556,.029],.013,.007,creamware,5);
-  line(cabinet,[-.170,.522,.029],[-.187,.542,.029],.006,.006,creamware,4);
-  line(cabinet,[-.187,.542,.029],[-.165,.554,.029],.006,.006,creamware,4);
-  cup(.017,.489,.037,rose);cup(.128,.489,.021,mint);
-  // Top shelf: blush and pistachio macarons; lower shelf a tiny ribbon box.
-  for(const [x,z,m] of [[-.132,.038,rose],[-.022,.048,mint],[.103,.023,coral]] as const){
-    cone(cabinet,.039,.038,.011,creamware,x,.704,z,7,true);
-    cone(cabinet,.028,.029,.025,m,x,.718,z,7);
-    cone(cabinet,.030,.030,.006,ivory,x,.721,z,7,true);
-  }
-  block(cabinet,.104,.068,.080,linen,-.088,.297,.023);
-  block(cabinet,.117,.017,.088,rose,-.088,.333,.023);
-  block(cabinet,.013,.018,.088,ivory,-.088,.342,.023);
-  cup(.097,.263,.031,creamware);
-  // A low posy beside the cabinet, not on the entrance drawer.
-  const flowers=group("salon_display_posy",SALON_ACCENTS.posy.x,SALON_ACCENTS.posy.z);
-  cone(flowers,.075,.087,.205,ivory,0,.103,0,8);
-  cone(flowers,.081,.075,.021,creamware,0,.212,0,7);
-  for(const [i,x,y,z] of [[0,-.051,.344,.024],[1,.029,.367,-.039],[2,.064,.302,.036],[3,-.038,.315,-.056]] as const){
-    line(flowers,[0,.214,0],[x,y,z],.005,.004,stem,4);
-    mesh(flowers,new T.OctahedronGeometry(.048).scale(1.08,.68,1.04),i%2?rose:creamware,x,y,z);
-  }
-  return {objects:[plant,chair,lamp,cabinet,flowers],materials};
+  return {objects:[plant,chair,lamp],materials};
 }

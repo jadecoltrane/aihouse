@@ -1,5 +1,5 @@
 import { SUNROOM_SEATING } from "./sunroomLayout";
-import { DINING_ENTRY_CONSOLE,FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS } from "./firstFloorLayout";
+import { DINING_ENTRY_CONSOLE,DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,SALON_ACCENTS } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y } from "./villaConfig";
 
@@ -58,7 +58,7 @@ export const SEAT_HEIGHTS = {
   bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
 } as const;
 
-const {living,entry}=FIRST_FLOOR_PLAN;
+const {living}=FIRST_FLOOR_PLAN;
 const rectangle=(o:{x:number;z:number;w:number;d:number}) =>
   ({x0:o.x-o.w/2,x1:o.x+o.w/2,z0:o.z-o.d/2,z1:o.z+o.d/2});
 
@@ -216,16 +216,10 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     footprint: LIVING_SALON.coffee.footprint,
     slots: [],
   },
-  {
-    id: "living_console",
-    name: "玄关奶油白窄边柜",
-    room: "客厅",
-    floor: 1,
-    tags: ["Decor"],
-    blocking: true,
-    footprint: rectangle(entry),
-    slots: [],
-  },
+  {id:"dressing_tufted_chaise",name:"法式换装贵妃榻",room:"客厅",floor:1,tags:["Decor"],blocking:true,footprint:DRESSING_SALON.chaise.footprint,slots:[]},
+  {id:"dressing_arched_mirror",name:"白金拱形穿衣镜",room:"客厅",floor:1,tags:["Decor"],blocking:true,footprint:DRESSING_SALON.mirror.footprint,slots:[]},
+  {id:"dressing_hat_rack",name:"奶白衣帽架",room:"客厅",floor:1,tags:["Decor"],blocking:true,footprint:DRESSING_SALON.rack.footprint,slots:[]},
+  {id:"dressing_warm_floor_lamp",name:"换装角暖光落地灯",room:"客厅",floor:1,tags:["Decor"],blocking:true,footprint:DRESSING_SALON.lamp.footprint,slots:[]},
   {
     id: "dining_table",
     name: "餐厅法式原木长餐桌",
@@ -239,16 +233,12 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   {id:"french_dining_entry_console",name:"餐厅奶油白玫瑰条桌",room:"餐厅",floor:1,tags:["Decor"],
     blocking:true,footprint:rectangle(DINING_ENTRY_CONSOLE),slots:[]},
-  {id:"dining_sideboard",name:"法式玻璃点心柜",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:SALON_ACCENTS.cabinet.footprint,slots:[]},
   {id:"salon_tall_lush_plant",name:"壁炉旁高盆栽",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:SALON_ACCENTS.plant.footprint,slots:[]},
   {id:"salon_rose_armchair",name:"豆沙色扶手单椅",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:SALON_ACCENTS.chair.footprint,slots:[]},
   {id:"salon_warm_shaded_floor_lamp",name:"奶油布罩落地灯",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:SALON_ACCENTS.lamp.footprint,slots:[]},
-  {id:"salon_display_posy",name:"玻璃柜旁花瓶",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:SALON_ACCENTS.posy.footprint,slots:[]},
   {
     id:"sunroom_armchair", name:"花房奶油藤编吊篮", room:"花房", floor:1,
     tags:["Life_Fun"], blocking:true, footprint:SUNROOM_SEATING.chair.footprint,
