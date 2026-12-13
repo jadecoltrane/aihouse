@@ -434,9 +434,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.035;
-  // Fence is non-emissive in daylight; keep only a faint warm ivory lift at night.
-  m.fence.emissive.setHex(phase === "night" ? m.fence.color.getHex() : 0x000000);
-  m.fence.emissiveIntensity = phase === "night" ? 0.03 : 0;
+  // The fence is already non-emissive; do not introduce a new night glow.
   m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内暖光层次
   m.floor.emissive.setHex(phase === "morning" ? 0xffdfb8 : 0xffcf88);
