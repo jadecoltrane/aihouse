@@ -96,12 +96,12 @@ export function projectPitchedRoof(mesh: THREE.Mesh, axis: "x" | "z", angle: num
 }
 
 /** 壁灯暖光晕：径向渐变（中心暖金→边缘透明），贴在灯后墙面，renderOrder 9。 */
-export function haloTexture() {
+export function haloTexture(rgb = "255,196,110") {
   return canvasTexture(256, (g, s) => {
     const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    grad.addColorStop(0, "rgba(255,196,110,0.6)");
-    grad.addColorStop(0.5, "rgba(255,196,110,0.22)");
-    grad.addColorStop(1, "rgba(255,196,110,0)");
+    grad.addColorStop(0, `rgba(${rgb},0.6)`);
+    grad.addColorStop(0.5, `rgba(${rgb},0.22)`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = grad;
     g.fillRect(0, 0, s, s);
   }, 1, 1);
@@ -263,6 +263,7 @@ export interface Materials {
   glassDark: GlassMaterial;
   /** v15 方案 A：壁灯暖光晕（径向渐变贴图，MeshBasic，双面）。 */
   halo: THREE.MeshBasicMaterial;
+  entryHalo: THREE.MeshBasicMaterial;
   /** v15 屋顶修：按坡克隆的瓦片材质（贴图已记入 textures，随场景 dispose）。 */
   /** 法式草坪共享材质（M-R8）：原 courtyard.ts 内联新建，合批后丢弃未 dispose，改用它。 */
   lawn: THREE.MeshStandardMaterial;
@@ -281,6 +282,7 @@ export interface Materials {
   water: THREE.MeshStandardMaterial;
   fence: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshStandardMaterial;
+  entryLamp: THREE.MeshStandardMaterial;
   entryStrip: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
   lampElevatorCrown: THREE.MeshStandardMaterial;
@@ -290,9 +292,10 @@ export interface Materials {
 export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass = false): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
+  const entryHaloTex = haloTexture("255,242,228");
   const wallInnerTex = wallpaperTexture();
   wallInnerTex.name="villa_indoor_wallpaper";
-  const textures = [wallTexture(2,2,sunlitLook), roofTexture(), floorTexture(), terraceTile, haloTex, wallInnerTex];
+  const textures = [wallTexture(2,2,sunlitLook), roofTexture(), floorTexture(), terraceTile, haloTex, wallInnerTex, entryHaloTex];
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -369,6 +372,10 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     glassElevator,
     glassDark,
     halo,
+    entryHalo: new THREE.MeshBasicMaterial({
+      map:entryHaloTex,transparent:true,opacity:0,visible:false,depthWrite:false,
+      side:THREE.DoubleSide,forceSinglePass:true,
+    }),
     lawn: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.lawn : 0xa9c08a, roughness: 1 }),
     leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x76a26c, roughness: 0.88 }),
     gold: new THREE.MeshStandardMaterial({
@@ -391,6 +398,9 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     }),
     lampWarm: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
+    }),
+    entryLamp: new THREE.MeshStandardMaterial({
+      color: 0xfff5e6, emissive: 0xfff5e6, emissiveIntensity: 0.55, roughness: 0.4,
     }),
     // 顶冠灯：与 lampWarm 同底色，夜里单独调暗（壁灯仍要 1.9）。
     lampElevatorCrown: new THREE.MeshStandardMaterial({
@@ -443,6 +453,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.roofInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.07 : 0.11;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
+  m.entryHalo.visible = !isBright;
+  m.entryHalo.opacity = m.halo.opacity * 0.55;
   m.gold.emissive.setHex(0xfff0f5);
   m.gold.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
@@ -459,6 +471,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
+  m.entryLamp.emissiveIntensity = PHASE_LOOK[phase].lampEmissive * 0.55;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "morning" ? 0.16 : phase === "dusk" ? 0.45 : 0.72;
