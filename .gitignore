@@ -24,3 +24,5 @@ app.db-wal
 # 本地工具产物（不进仓库）
 .xmds-icon
 client/.tsbuildinfo.client
+.space-build-staging/
+.space-build-cvm-staging/
