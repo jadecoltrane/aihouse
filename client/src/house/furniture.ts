@@ -12,7 +12,7 @@ import { addAtticReadingProps, addLandingLetters, cozyBedsideLamp, quietBookcase
 import { makeTeaSteam } from "./indoorLife";
 import { terraceChair, terraceBistro, terraceAccents, terraceTeaSetting } from "./nearHouse";
 import { buildMalibuTerraceParty } from "./malibuTerraceParty";
-import { applyTopFinish,createTabletopFinishes } from "./tabletopFinishes";
+import { createTabletopFinishes } from "./tabletopFinishes";
 import { createRugAtlas, rugUV, type RugPattern } from "./interiorTextiles";
 import { plant, type PlantForm } from "./botanical";
 import { sunroomPlanters } from "./sunroomPlanters";

@@ -57,7 +57,7 @@ export function buildSalonAccents() {
   // Rings of changing width/depth produce sewn bulges, not bevelled flat tops.
   // The final top pole is directly over the documented interaction point.
   function puff(g:T.Group,w:number,d:number,h:number,x:number,base:number,z:number,mat:T.Material,name:string,n=20){
-    const profile=[[.0,.76],[.09,.91],[.27,1],[.53,1],[.78,.96],[.93,.76],[.985,.38],[1,.0]];
+    const profile=[[.0,.76],[.09,.91],[.27,1],[.53,1],[.78,.96],[.93,.76],[.985,.38],[1,.0]] as const;
     const v:number[]=[],uv:number[]=[],idx:number[]=[];
     const expo=(t:number)=>Math.sign(t)*Math.pow(Math.abs(t),.45);
     for(const [height,s] of profile)for(let i=0;i<n;i++){
@@ -104,9 +104,9 @@ export function buildSalonAccents() {
   const clothSections=[
     [-1.459,.307],[-1.547,.306],[-1.627,.300],[-1.722,.282],
     [-1.791,.253],[-1.873,.219],[-1.873,.171],[-1.875,.126],[-1.878,.089],
-  ];
+  ] as const;
   const clothPoint=(i:number,u:number)=>{
-    const [z,y]=clothSections[i], k=.007*Math.cos(u*5*Math.PI)+.004*Math.sin(u*12*Math.PI);
+    const [z,y]=clothSections[i]!, k=.007*Math.cos(u*5*Math.PI)+.004*Math.sin(u*12*Math.PI);
     return new T.Vector3(3.202+.241*u + i*.004,y+(i>=5?k*.7:k*.35),z+(i>=4?k*.8:k*.33));
   };
   const cp:number[]=[],ct:number[]=[],ci:number[]=[];

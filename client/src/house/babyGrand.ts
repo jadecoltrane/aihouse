@@ -34,10 +34,10 @@ function caseLayer(g:T.Group,m:T.Material,h:number,y:number,scale=1, ring=false,
 }
 function cabriole(g:T.Group,m:T.Material,x:number,z:number,top:number,name:string,sz=1){
   const points:XYZ[]=[[x,.009,z],[x*.98,.039,z-.012],[x*.91,top*.54,z-.021],[x,top*.88,z],[x,top,z]];
-  const rings=[[.011,.012],[.015,.018],[.016,.019],[.030,.027],[.025,.023]];
+  const rings=[[.011,.012],[.015,.018],[.016,.019],[.030,.027],[.025,.023]] as const;
   const vertices:number[]=[],indices:number[]=[];
   points.forEach(([u,y,v],j)=>{
-    for(let i=0;i<8;i++){const a=i*Math.PI/4;vertices.push(u+Math.cos(a)*rings[j][0]*sz,y,v+Math.sin(a)*rings[j][1]*sz);}
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;vertices.push(u+Math.cos(a)*rings[j]![0]*sz,y,v+Math.sin(a)*rings[j]![1]*sz);}
   });
   for(let j=0;j<4;j++)for(let i=0;i<8;i++){
     const a=j*8+i,b=j*8+(i+1)%8;indices.push(a,a+8,b,b,a+8,b+8);
@@ -66,7 +66,7 @@ export function buildBabyGrand(m:Palette){
   caseLayer(piano,soundboard,.006,.455,.94,false,"piano_soundboard");
   caseLayer(piano,lacquer,.060,.452,1,true,"piano_curved_case");
   caseLayer(piano,champagne,.008,.512,1.005,true,"piano_champagne_case_rim");
-  for(const [x,z] of [[-.354,.053],[.347,.055],[-.140,-.456]]){
+  for(const [x,z] of [[-.354,.053],[.347,.055],[-.140,-.456]] as const){
     cabriole(piano,lacquer,x,z,.436,"piano_cabriole_leg");
     add(piano,new T.CylinderGeometry(.020,.022,.012,8),champagne,x,.006,z,"piano_caster");
   }

@@ -55,18 +55,18 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const sinkX=l.sink.x,stoveX=l.range.x,zc=l.range.z;
   // The three countertop slabs abut the apron sink and freestanding range, as in the prior plan.
   const tops:T.Mesh[]=[];
-  for(const [x,w] of [[-3.365,.17],[-2.69,.26],[-1.205,1.31]]){
+  for(const [x,w] of [[-3.365,.17],[-2.69,.26],[-1.205,1.31]] as const){
     const temp=new T.Group();
     const m=box(temp,porcelain,w,.06,.56,x,.59,zc,"kitchen_honed_worktop");
     if(atlas)applyTopFinish(m,atlas,"honed-cream",l.counter);
     tops.push(m);
   }
-  for(const [left,right,topY] of [[-3.45,-3.28,.559],[-2.82,-2.56,.559],[-2.56,-1.86,.521],[-1.86,-.55,.559]]){
+  for(const [left,right,topY] of [[-3.45,-3.28,.559],[-2.82,-2.56,.559],[-2.56,-1.86,.521],[-1.86,-.55,.559]] as const){
     const width=right-left, center=(left+right)/2, h=topY-.078;
     box(fixtures,cream,width,h,.516,center,.078+h/2,-2.529,"kitchen_cabinet_body");
     box(fixtures,panel,width-.008,.078,.475,center,.039,-2.543,"kitchen_recessed_plinth");
   }
-  for(const [x,w] of [[-2.684,.197],[-2.312,.52],[-1.750,.52],[-1.190,.52],[-.732,.36]]){
+  for(const [x,w] of [[-2.684,.197],[-2.312,.52],[-1.750,.52],[-1.190,.52],[-.732,.36]] as const){
     front(fixtures,cream,panel,w,.396,x,.313,-2.250);
     pull(fixtures,gold,x,.457,-2.224,w<.25?.067:.108);
   }
@@ -167,7 +167,7 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const stand=place("kitchen_island_tiered_dessert_stand",-.189,l.island.height,-.025);
   cyl(stand,gold,.080,.084,.012,0,.006,0);
   cyl(stand,gold,.009,.017,.188,0,.100,0);
-  for(const [dy,r] of [[.078,.103],[.144,.075]]){
+  for(const [dy,r] of [[.078,.103],[.144,.075]] as const){
     cyl(stand,porcelain,r,r-.008,.009,0,dy,0);
     mesh(stand,new T.TorusGeometry(r-.002,.0035,4,10),gold,0,dy+.004,0).rotation.x=-Math.PI/2;
     for(let i=0;i<2;i++){
