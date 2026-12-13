@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfffcf8, shade:0x72bf54, lawn:0x8bd75d } as const;
+const SUNNY = { wall:0xfcf6ee, shade:0x7da470, lawn:0x99bc82 } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -59,7 +59,7 @@ function roofTexture() {
       const y = r * rh, off = r % 2 ? cw / 2 : 0;
       for (let i = -1; i < 5; i++) {
         const cx = i * cw + off + cw / 2;
-        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.07)" : "rgba(202,22,105,0.08)";
+        g.fillStyle = (r + i) % 2 ? "rgba(255,255,255,0.06)" : "rgba(155,74,98,0.09)";
         g.beginPath(); g.arc(cx, y, cw / 2, 0, Math.PI); g.fill();
         g.strokeStyle = hex(VILLA_COLORS.tileRoofLight);
         g.lineWidth = 1.7;
@@ -134,27 +134,31 @@ export function floorTexture(rx = 1, ry = 1) {
   }, rx, ry);
 }
 
-/** 法式室内暗纹条纹小碎花墙纸（香草奶白底＋淡蔷薇粉条纹＋小碎花），告别纯平单调内墙。 */
+/** 柔和法式奶油肌理暗纹壁纸（暖奶油底＋极淡燕麦暗条＋微缩干枯玫瑰小碎花，消除眩晕竖条纹）。 */
 export function wallpaperTexture(rx = 2, ry = 2) {
   return canvasTexture(256, (g, s) => {
-    g.fillStyle = "#fff5eb";
+    g.fillStyle = "#fbf4ea";
     g.fillRect(0, 0, s, s);
+    // 极柔和低对比暗纹（不抢家具层次）
     const stripes = 8, sw = s / stripes;
     for (let i = 0; i < stripes; i++) {
       if (i % 2 === 0) {
-        g.fillStyle = "rgba(236,179,193,0.28)";
+        g.fillStyle = "rgba(222,196,184,0.09)";
         g.fillRect(i * sw, 0, sw, s);
       }
+      g.fillStyle = "rgba(255,252,246,0.18)";
+      g.fillRect(i * sw, 0, 1.5, s);
     }
+    // 细腻法式淡粉玫瑰＋鼠尾草小叶点缀
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
         const cx = (c + (r % 2 ? 0.5 : 0)) * (s / 4) + 16;
         const cy = r * (s / 4) + 24;
-        g.fillStyle = "rgba(219,144,164,0.30)";
-        g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "rgba(166,180,147,0.22)";
-        g.beginPath(); g.arc(cx - 5, cy + 4, 2.8, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(cx + 5, cy + 4, 2.8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(214,162,175,0.16)";
+        g.beginPath(); g.arc(cx, cy, 3.6, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(164,182,150,0.14)";
+        g.beginPath(); g.arc(cx - 4.5, cy + 3.5, 2.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(cx + 4.5, cy + 3.5, 2.2, 0, Math.PI * 2); g.fill();
       }
     }
   }, rx, ry);
@@ -305,9 +309,10 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
   // ＋polygonOffset 推后 2 档防与外瓦共面；userData.noShadow 令合批时强制关投影、
   // 且不进顶点色桶（保留原材质，polygonOffset/FrontSide 合批后仍有效）。
   const roofInner = new THREE.MeshStandardMaterial({
-    color: 0xfff0dc, roughness: 0.95, side: THREE.FrontSide,
+    color: 0xffffff, roughness: 0.88, side: THREE.FrontSide,
     polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
+  roofInner.name = "villa_roof_inner";
   roofInner.userData.noShadow = true;
   // Shared opaque roof material; per-slope UVs already use scene metres.
   const roof = new THREE.MeshStandardMaterial({
@@ -337,10 +342,13 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
-    brassMatte: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.62 }),
+    brassMatte: new THREE.MeshStandardMaterial({
+      color: 0xefd8e2, roughness: 0.30, metalness: 0.16,
+      emissive: 0xfff0f5, emissiveIntensity: 0.08,
+    }),
     elevatorTrim: new THREE.MeshStandardMaterial({
-      color: 0xf7f0e4, roughness: 0.65, metalness: 0,
-      emissive: 0xfff0d8, emissiveIntensity: 0,
+      color: 0xfbf6ee, roughness: 0.58, metalness: 0,
+      emissive: 0xfff2dc, emissiveIntensity: 0,
     }),
     // 2026-12-11 屋顶返修 P1：共用瓦片材质同样带极轻微暖粉漫反射（白天 0.06），
     // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
@@ -354,8 +362,11 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     glassDark,
     halo,
     lawn: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.lawn : 0xa9c08a, roughness: 1 }),
-    leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x7d966b, roughness: 0.9 }),
-    gold: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.champagne, roughness: 0.35, metalness: 0.25 }), // 浅金低金属度，不抢奶油白骨架
+    leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x76a26c, roughness: 0.88 }),
+    gold: new THREE.MeshStandardMaterial({
+      color: 0xf3dde6, roughness: 0.24, metalness: 0.18,
+      emissive: 0xfff2f7, emissiveIntensity: 0.09,
+    }),
     pinkDoor: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.doorPink, roughness: 0.6 }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
@@ -383,55 +394,64 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
 
 /** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
-  const k = phase === "day" ? 0.18 : phase === "dusk" ? 0.95 : 1.55;
+  const isBright = phase === "day" || phase === "morning";
+  const k = phase === "day" ? 0.18 : phase === "morning" ? 0.28 : phase === "dusk" ? 0.95 : 1.55;
   // v17：玻璃本身压至极低自发光（不发白发灰糊住视线），室内由香草奶白内墙＋暖黄点光源形成微缩甜品橱窗感
   const tintGlass=(mat:GlassMaterial,color:number,baseGain:number)=>{
     if(mat instanceof THREE.MeshStandardMaterial){
       mat.emissive.setHex(color);
       mat.emissiveIntensity=baseGain;
     }else{
-      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="dusk"?0x918794:0x596571);
+      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="morning"?0xdce2e8:phase==="dusk"?0x918794:0x596571);
     }
   };
-  tintGlass(m.glass,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.018);
-  tintGlass(m.glassInner,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
-  tintGlass(m.glassDark,0xffd8a8,phase==="day"?0:phase==="dusk"?.012:.016);
+  tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.012:.018);
+  tintGlass(m.glassInner,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
+  tintGlass(m.glassDark,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
-  // Low, matte diffuse lift on the exterior pigments only. Interior
-  // wallpaper, trim, glass and every fixture keep their own phase values.
-  m.wall.emissive.setHex(phase === "night" ? 0x9baacb : facadePaint(m.sunlitLook));
-  m.wall.emissiveIntensity = phase === "day" ? 0.015 : phase === "dusk" ? 0.028 : 0.105;
-  m.wallInner.emissive.setHex(0xffece1);
-  m.wallInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.025 : 0.035;
-  m.trim.emissive.setHex(facadePaint(m.sunlitLook));
-  m.trim.emissiveIntensity = phase === "day" ? 0.012 : phase === "dusk" ? 0.025 : 0.018;
-  m.windowTrim.emissive.setHex(0xfffdf8);
-  m.windowTrim.emissiveIntensity = phase === "day" ? 0.014 : phase === "dusk" ? 0.027 : 0.02;
+  // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
+  m.wall.emissive.setHex(phase === "night" ? 0x7b8db8 : phase === "morning" ? 0xffe4d8 : facadePaint(m.sunlitLook));
+  m.wall.emissiveIntensity = phase === "day" ? 0.008 : phase === "morning" ? 0.014 : phase === "dusk" ? 0.020 : 0.042;
+  m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
+  m.wallInner.emissiveIntensity = phase === "day" ? 0.004 : phase === "morning" ? 0.010 : phase === "dusk" ? 0.024 : 0.036;
+  m.trim.emissive.setHex(phase === "night" ? 0x909fc4 : phase === "morning" ? 0xffe8de : facadePaint(m.sunlitLook));
+  m.trim.emissiveIntensity = phase === "day" ? 0.008 : phase === "morning" ? 0.014 : phase === "dusk" ? 0.020 : 0.040;
+  m.windowTrim.emissive.setHex(phase === "night" ? 0xffebd0 : 0xfffdf8);
+  m.windowTrim.emissiveIntensity = phase === "day" ? 0.008 : phase === "morning" ? 0.012 : phase === "dusk" ? 0.032 : 0.14;
+  // Sheer indoor window curtains pick up warm room glow at dusk/night instead of dropping into dark blue-grey shadow.
+  m.curtainCream.emissive.setHex(0xffe6c6);
+  m.curtainCream.emissiveIntensity = phase === "night" ? 0.30 : phase === "dusk" ? 0.10 : 0;
+  m.curtainPink.emissive.setHex(0xffe0d0);
+  m.curtainPink.emissiveIntensity = phase === "night" ? 0.28 : phase === "dusk" ? 0.10 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? 0.06 : phase === "dusk" ? 0.045 : 0.072;
-  // 室内地板与屋顶内衬叠加暖金橱窗漫反射，配合室内材质暖光形成参考图般的温馨金光
-  m.floor.emissive.setHex(0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.018 : 0.045;
-  m.roofInner.emissive.setHex(0xffdda8);
-  m.roofInner.emissiveIntensity = phase === "day" ? 0.005 : phase === "dusk" ? 0.022 : 0.035;
-  m.halo.visible = phase !== "day";
-  m.halo.opacity = phase === "day" ? 0 : phase === "dusk" ? 0.24 : 0.30;
-  m.gold.emissive.setHex(0xe8b96a);
-  m.gold.emissiveIntensity = 0;
+  m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.042;
+  // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内暖光层次
+  m.floor.emissive.setHex(phase === "morning" ? 0xffdfb8 : 0xffcf88);
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? 0.018 : 0.032;
+  m.roofInner.emissive.setHex(0xffffff);
+  m.roofInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.07 : 0.11;
+  m.halo.visible = !isBright;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.24 : 0.30;
+  m.gold.emissive.setHex(0xfff0f5);
+  m.gold.emissiveIntensity = phase === "night" ? 0.14 : 0.08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
-  m.shutterPink.emissiveIntensity = phase === "day" ? 0.04 : phase === "dusk" ? 0.04 : 0.025;
-  // 电梯骨架夜景微暖自发光：夜里读作奶油法式柱廊，不再冷灰铁架；
-  // 夜里 0.14 太亮（比周围墙亮 30~40%），降到 0.05，黄昏 0.08→0.03
+  m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
+  // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
+  m.leaf.emissive.setHex(0x375646);
+  m.leaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;
+  m.mintLeaf.emissive.setHex(0x4d725f);
+  m.mintLeaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;
+  // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
-  m.elevatorTrim.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? 0.025 : 0.025;
-  m.entryStrip.emissiveIntensity = phase === "day" ? 0 : phase === "dusk" ? .21 : .56;
+  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? 0.04 : 0.09;
+  m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
-  m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "dusk" ? 0.45 : 0.7;
+  m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "morning" ? 0.16 : phase === "dusk" ? 0.45 : 0.72;
 }
 
 /* ---------- 几何助手 ---------- */
@@ -851,18 +871,25 @@ export function dressLantern(
   const sign = facing === "s" || facing === "e" ? 1 : -1;
   const ox = alongX ? 0 : sign;
   const oz = alongX ? sign : 0;
+  // 法式香槟金复古马车壁灯：精致背板＋悬挑支臂＋六角锥形磨砂灯罩＋塔尖帽盖＋底饰珠
   const mount = box(
-    alongX ? 0.05 : 0.04, 0.2, alongX ? 0.04 : 0.05,
-    mat.gold, x + ox * 0.02, y, z + oz * 0.02,
+    alongX ? 0.048 : 0.032, 0.21, alongX ? 0.032 : 0.048,
+    mat.brassMatte, x + ox * 0.018, y, z + oz * 0.018, false,
   );
-  mount.castShadow = false;
-  parent.add(mount);
-  const shade = cyl(0.07, 0.07, 0.16, mat.lampWarm, x + ox * 0.075, y, z + oz * 0.075, 6);
+  const arm = box(
+    alongX ? 0.022 : 0.068, 0.022, alongX ? 0.068 : 0.022,
+    mat.brassMatte, x + ox * 0.052, y + 0.075, z + oz * 0.052, false,
+  );
+  const lx = x + ox * 0.088, lz = z + oz * 0.088;
+  const shade = cyl(0.068, 0.048, 0.155, mat.lampWarm, lx, y - 0.012, lz, 6);
   shade.castShadow = false;
-  parent.add(shade);
-  const cap = box(0.1, 0.03, 0.1, mat.gold, x + ox * 0.075, y + 0.1, z + oz * 0.075);
+  const cap = cyl(0.026, 0.082, 0.048, mat.brassMatte, lx, y + 0.088, lz, 6);
   cap.castShadow = false;
-  parent.add(cap);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), mat.brassMatte);
+  finial.position.set(lx, y + 0.122, lz);
+  const baseCap = cyl(0.052, 0.024, 0.028, mat.brassMatte, lx, y - 0.102, lz, 6);
+  baseCap.castShadow = false;
+  parent.add(mount, arm, shade, cap, finial, baseCap);
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), mat.halo);
   halo.position.set(x + ox * 0.012, y, z + oz * 0.012);
   if (facing === "n") halo.rotation.y = Math.PI;

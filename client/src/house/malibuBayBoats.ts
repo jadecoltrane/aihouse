@@ -3,10 +3,15 @@ import type { PaintBatch } from "./malibu";
 
 type Point=[number,number,number];
 const ivory=0xfff9ed, rose=0xf681a2, timber=0xcc9167, brass=0xe9b477, warm=0xffd49b;
-export const BAY_BOATS=[
-  {kind:"sloop",x:-8.76,z:-21.99,angle:-.36,scale:1},
+export const BAY_BOATS: readonly {
+  readonly kind: "sloop" | "launch";
+  readonly x: number;
+  readonly z: number;
+  readonly angle: number;
+  readonly scale: number;
+}[] = [
   {kind:"launch",x:14.04,z:-22.85,angle:Math.PI+.45,scale:1.15},
-] as const;
+];
 
 /** The two lee coves, not the two existing marinas. Everything shares
  * the coastal draws; the reflection fragments turn off with their lamps. */
@@ -86,16 +91,6 @@ export function addBayBoats(earth:PaintBatch,water:PaintBatch,night:PaintBatch,t
       }
       rail(p(1.109,.314),p(1.109,.455));lamp(p(1.109,.455),.041);
       earth.box(...p(-.788,.329),.28*scale,.117*scale,.50*scale,timber,-angle);
-    }
-
-    // Four broken pin-light streaks, feathered into the sea toward the villa.
-    const len=Math.hypot(x,z),dx=x/len,dz=z/len;
-    for(let j=0;j<4;j++){
-      const gap=.58*scale+j*.19,drift=.063*Math.sin(j*4+angle),w=.25-.027*j;
-      const pt=(a:number,b:number):Point=>[x-dx*(gap-b)-dz*(a+drift),tide+.009,z-dz*(gap-b)+dx*(a+drift)];
-      const rim=[pt(-w,0),pt(0,-.052),pt(w,0),pt(.026,.058)];
-      const edge=0x275274,center=new T.Color(0xf4be92).lerp(new T.Color(edge),.14+.14*j);
-      for(let i=0;i<4;i++)night.tri(pt(0,0),rim[i]!,rim[(i+1)%4]!,center,edge,edge);
     }
   }
 }

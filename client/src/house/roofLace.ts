@@ -21,8 +21,8 @@ export function roofLace(g:T.Group,m:Materials,from:P,to:P,crown=false,depth=.04
     point((j+.76)/n,.076);
     point((j+1)/n,.041);
     const u=(j+.5)/n;
-    const jewel=new T.Mesh(new T.OctahedronGeometry(.036),m.lampWarm);
-    jewel.name="roof_amber_pearl";
+    const jewel=new T.Mesh(new T.OctahedronGeometry(.032),m.windowTrim);
+    jewel.name="roof_porcelain_pearl";
     jewel.position.set(x+u*dx,y+u*dy+up*.086,z+u*dz);
     g.add(jewel);
   }

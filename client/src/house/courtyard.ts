@@ -282,6 +282,32 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       fountain.castShadow = true;
       fountain.receiveShadow = true;
       g.add(fountain, makeGardenWaterfall(fp.cx, fp.cz, fp.r - .15));
+      // Low floral border accents tucked on the outer rim of the fountain terrace
+      for (const [i, ang] of [2.15, 2.75, 3.35, 3.95].entries()) {
+        const fx = fp.cx + Math.cos(ang) * (fp.r + 0.72);
+        const fz = fp.cz + Math.sin(ang) * (fp.r + 0.72);
+        g.add(plant(i % 2 === 0 ? "rose" : "hydrangea", fx, 0.028, fz, 0.32, 0.26, 71 + i * 19,
+          { leaf: m.leaf, tip: m.mintLeaf, bloom: i % 2 === 0 ? m.shutterPink : m.windowTrim }, 0.32));
+      }
+      // Petite French cream wrought-iron bench tucked cleanly on the SE lawn rim facing the fountain (zero walkway blockage)
+      const fb = new THREE.Group();
+      fb.name = "fountain_french_bench";
+      fb.position.set(fp.cx + 1.48, 0.04, fp.cz + 0.92);
+      fb.rotation.y = Math.PI * 0.68;
+      fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
+      fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));
+      for (const sx of [-0.36, 0.36]) {
+        for (const sz of [-0.12, 0.12]) fb.add(cyl(0.015, 0.013, 0.32, m.windowTrim, sx, 0.16, sz, 6));
+        fb.add(cyl(0.014, 0.014, 0.56, m.windowTrim, sx, 0.28, -0.14, 6));
+      }
+      const arc = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.36, 0.54, -0.14),
+        new THREE.Vector3(0, 0.65, -0.14),
+        new THREE.Vector3(0.36, 0.54, -0.14),
+      ]);
+      fb.add(new THREE.Mesh(new THREE.TubeGeometry(arc, 14, 0.014, 6, false), m.windowTrim));
+      for (const bx of [-0.18, 0, 0.18]) fb.add(cyl(0.008, 0.008, 0.24, m.windowTrim, bx, 0.46, -0.14, 6));
+      g.add(fb);
     }
 
     // 西翼 1F 北墙墙脚花境（v13）：封实奶油墙（x -3.6~0）北侧墙脚

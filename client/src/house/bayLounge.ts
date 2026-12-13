@@ -65,11 +65,6 @@ export function addBayLounge(land:PaintBatch,night:PaintBatch){
     const a=i*Math.PI/3, dx=.262*Math.cos(a), dz=.262*Math.sin(a), y=.135+i*.027;
     land.tube([X-dx,y,Z-dz],[X+dx,y+.029,Z+dz],.053,.05,0xbd7651,5);
   }
-  // A small ground gradient instead of an extra point light or alpha quad.
-  for(let j=0;j<14;j++){
-    const rim=(i:number):P=>[X+.66*Math.cos(i*Math.PI/7),.036,Z+.66*Math.sin(i*Math.PI/7)];
-    night.tri([X,.036,Z],rim(j+1),rim(j),0xf7994b,0x284525,0x284525);
-  }
   for(const [dx,dz,h,r] of [[0,0,.525,.151],[-.139,.051,.295,.087],[.115,.061,.362,.096],[.076,-.13,.275,.082]] as const){
     const foot=(i:number):P=>[X+dx+r*Math.cos(i*Math.PI/3),.177,Z+dz+r*Math.sin(i*Math.PI/3)];
     for(let j=0;j<6;j++)night.tri(foot(j),[X+dx*.76,.177+h,Z+dz*.76],foot(j+1),

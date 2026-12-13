@@ -284,9 +284,8 @@ function floorMap(m: Materials, upper: boolean) {
     paintF1Rugs(g,m.sunlitLook);
   }
   g.setTransform(1,0,0,1,0,0);
-  // Untextured slab edges and undersides remain quiet cream. The strip is
-  // outside all slab XZ footprint UVs, with clearance for texture filtering.
-  g.fillStyle=upper?"#fffaf0":"#eee3d7";g.fillRect(0,0,SIZE,14);
+  // Untextured slab edges and undersides stay crisp bright white ceilings.
+  g.fillStyle="#ffffff";g.fillRect(0,0,SIZE,14);
   const texture=new THREE.CanvasTexture(canvas);
   texture.name=upper?"villa_greige_wide_oak":"villa_partitioned_ground_floors";
   texture.colorSpace=THREE.SRGBColorSpace;

@@ -159,10 +159,11 @@ export function buildElevator(m: Materials): GroupMap {
   car.position.set(cx,FLOOR_Y.f1,cz);
   car.userData={neverCut:true,liftCar:true};
   car.add(box(.85,.055,1.20,ivory,0,.028,0));
-  // Recess the old opaque canopy so that the shaft reads airy in the cutaway.
-  car.add(box(.77,.026,1.10,ivory,0,1.881,0));
+  // Size the cabin to 1.46m so it clears all chibi figures while tucking cleanly under the 3F 1.531m canopy.
+  car.add(box(.77,.026,1.10,ivory,0,1.46,0));
+  car.add(cyl(.15,.15,.012,m.lampElevatorCrown,0,1.442,0,14));
   for(const [x,z] of [[-.37,-.55],[.37,-.55],[-.37,.55],[.37,.55]] as const)
-    car.add(cyl(.009,.009,1.81,ivory,x,.961,z,8));
+    car.add(cyl(.009,.009,1.40,ivory,x,.745,z,8));
   for(const z of [-.55,.55]) car.add(box(.73,.018,.018,ivory,0,.35,z));
   G.elevator_car = car;
 

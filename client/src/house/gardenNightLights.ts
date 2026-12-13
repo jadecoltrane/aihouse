@@ -65,16 +65,52 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   // Keep the gate centre and the paved approach entirely free of hardware.
   function stake(x:number,z:number,base:number){
     const h=.32,phase=x*.162+z*.087;
-    // Spread the four lawn lamps softly over the grass, retaining the
-    // narrower pools beside the outer fence. Same triangles and draw.
-    const lawn=base===.025;
-    breath.mark(phase,()=>pool([x,base+.006,z],lawn?.83:.46,lawn?.72:.43,lawn?.38:.41));
     lantern(x,base+h/2,z,.014,.024,h,0x906b48);
     lantern(x,base+h-.019,z,.056,.027,.037,gold);
     breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
     lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
   for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
+
+  // NW rose pergola warm fairy light swags along both eaves beams (x -2.6..-1.0, z -5.95 / -6.65)
+  for (const pz of [-5.95, -6.65]) {
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8;
+      const px = -2.6 + u * 1.6;
+      const py = 1.93 - 0.11 * Math.sin(Math.PI * u);
+      breath.mark(px * 0.42 + pz * 0.23, () => bead([px, py, pz], i % 2 === 0 ? .025 : .020, i % 3 === 0 ? 0xffcc84 : milk));
+    }
+  }
+  // Fairy light beads draping over the east pool rose gate & north pergola rose gate arches
+  const gateArcLights = (cx: number, cz: number, span: number, alongZ: boolean) => {
+    const half = span / 2 - 0.02;
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 8, a = Math.PI * (1 - t);
+      const localX = Math.cos(a) * half, py = 1.94 + Math.sin(a) * 0.56 - 0.03;
+      const pt: Pt = alongZ ? [cx, py, cz - localX] : [cx + localX, py, cz];
+      breath.mark(pt[0] * 0.3 + pt[2] * 0.3, () => bead(pt, i % 2 ? .024 : .019, i % 3 === 0 ? 0xffcc84 : milk));
+    }
+  };
+  gateArcLights(LAYOUT.fence.x1, 2.375, 1.45, true);
+  gateArcLights(-1.8, LAYOUT.fence.z0, 1.40, false);
+
+  // Soft underwater evening glow inside the courtyard fountain basin
+  {
+    const fp = LAYOUT.fountain;
+    const fRing = (i: number, u: number): Pt => {
+      const a = i * tau / 16, r = (fp.r - .20) * u;
+      return [fp.cx + r * Math.cos(a), .204, fp.cz + r * Math.sin(a)];
+    };
+    breath.mark(1.4, () => {
+      for (let i = 0; i < 16; i++) {
+        const A = fRing(i, .48), B = fRing(i + 1, .48), C = fRing(i + 1, 1), D = fRing(i, 1);
+        v([fp.cx, .204, fp.cz], 0xd6f6f2, .44); v(A, 0x9ce3e0, .24); v(B, 0x9ce3e0, .24);
+        v(A, 0x9ce3e0, .24); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
+        v(A, 0x9ce3e0, .24); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .24);
+      }
+    });
+  }
+
   const outside=positions.length/3;
   stake(-.61,7.86,.016);
   stake(1.70,7.86,.016);

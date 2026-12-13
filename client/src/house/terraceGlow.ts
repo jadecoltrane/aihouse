@@ -12,8 +12,8 @@ const wash=`
       *(1.-smoothstep(2.58,2.94,p.z));
     vec2 d = vec2(abs(p.x+2.4)-1.1,(p.y-4.52)*.58);
     float pool = 1.-smoothstep(.12,1.56,length(d));
-    float gain = plaster*(.085+.21*pool)+door*.165;
-    outgoingLight += gain * diffuseColor.rgb * vec3(1.,.604,.195);
+    float gain = plaster*(.05+.12*pool)+door*.10;
+    outgoingLight += gain * diffuseColor.rgb * vec3(1.,.94,.86);
   }`;
 
 // Roof panes and their muntins are already on the single roof_main batch.

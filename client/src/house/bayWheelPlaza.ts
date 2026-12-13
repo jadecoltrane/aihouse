@@ -57,14 +57,10 @@ export function addBayWheelPlaza(land:PaintBatch,night:PaintBatch){
   for(let i=2;i<=n-2;i++){
     const t=a(i),p=slice(railR,Y,t);p[1]-=.006;
     pipe(p,slice(railR,Y+hand+.012,t),.034,IVORY,6,.026);
-    if(i%3===2)light(slice(railR,Y+hand+.025,t),.032);
+    if(i%6===2)light(slice(railR,Y+hand+.025,t),.026,0xdcb680);
     if(i===n-2)break;
     for(const [h,r] of [[hand,.028],[beam,.016]] as const)
       pipe(slice(railR,Y+h,t),slice(railR,Y+h,a(i+1)),r,WHITE,4);
-    if(i%3!==0){
-      const b=(t+a(i+1))/2,q=slice(railR,Y+hand+.011,b);
-      light(q,.022,0xffe6b9);
-    }
   }
   // Two low closing piers bookend the uninterrupted dock opening.
   for(const j of [2,n-2]){
@@ -99,13 +95,11 @@ export function addBayWheelPlaza(land:PaintBatch,night:PaintBatch){
   }
   for(let i=0;i<16;i++){
     pipe(C(i),C(i+1),.061,WHITE,6);
-    if(i%2===0)light(C(i+1,gate+.051),.038,0xffdbae);
+    if(i%4===2)light(C(i+1,gate+.051),.028,0xe2bc88);
   }
-  for(const side of [-1,1])for(const dy of [.29,.54,.79,1.03])
-    light(P0(side*(gw-.017),Y+dy,gate+.06),.029,0xffe4b8);
   // Delicate brass inlay on the arch, without a signboard or building roof.
   box(0,spring+.524,gate,.149,.093,.146,0xf3debd);
-  light(P0(0,spring+.563,gate+.065),.034,0xffe8c1);
+  light(P0(0,spring+.563,gate+.065),.028,0xe8c490);
 
   // Two cream benches with neat petal-pink cushions, both facing the sea.
   const bench=(u:number,v:number,angle:number)=>{

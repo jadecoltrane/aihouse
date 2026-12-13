@@ -8,7 +8,7 @@ const SEA_Y=-.141;
 export const MALIBU_WEST_DOCK={
   angle:2.77,landBack:2.22,len:4.86,half:.64,headY:.135,
   walkStart:[-6.53,14.49],launch:[3.54,1.51],
-  sails:[[-27.6,9.0],[-32.7,13.6]],
+  sails:[] as readonly (readonly [number,number])[],
 } as const;
 
 export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{

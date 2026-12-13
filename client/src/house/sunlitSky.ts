@@ -3,11 +3,11 @@ import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 const CLEAR_DAY: typeof PHASE_LOOK.day = {
   ...PHASE_LOOK.day,
-  bg: "#b4ddf4", fogNear: 72, fogFar: 100,
-  hemiSky: 0xf4faff, hemiGround: 0xfff4e8, hemiIntensity: 1.78,
-  sunColor: 0xfff6e7, sunIntensity: 1.47,
-  fillColor: 0xfff9ed, fillIntensity: .54,
-  interiorLightIntensity: .23, exposure: 1.025,
+  bg: "#9fd4f2", fogNear: 88, fogFar: 146,
+  hemiSky: 0xeef8ff, hemiGround: 0xf0e0cc, hemiIntensity: 1.24,
+  sunColor: 0xfff5e2, sunIntensity: 1.92, shadowIntensity: .64,
+  fillColor: 0xeaf4ff, fillIntensity: .28,
+  interiorLightIntensity: .22, exposure: 1.00,
 };
 
 export function phaseLook(phase: DayPhase) {

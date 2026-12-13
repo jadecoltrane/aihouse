@@ -72,7 +72,8 @@ export function createBayWheel(batch:PaintBatch,ground:(x:number,z:number)=>numb
         vWheelGlowWeight=wheelGlowWeight;
         transformed.xy += (wheelTurn.x-1.)*wheelPivot + wheelTurn.y*vec2(-wheelPivot.y,wheelPivot.x);`);
     shader.fragmentShader="uniform float wheelNight; varying float vWheelGlowWeight;\n"+shader.fragmentShader.replace(
-      "#include <opaque_fragment>",`outgoingLight += wheelNight*vWheelGlowWeight*vec3(.24,.18,.09);
+      "#include <opaque_fragment>",`float nightDim = mix(1.0, 0.42, wheelNight * (1.0 - vWheelGlowWeight * 0.65));
+        outgoingLight = outgoingLight * nightDim + wheelNight * vWheelGlowWeight * vec3(.11, .08, .035);
         #include <opaque_fragment>`);
   };
   const mesh=new T.Mesh(geometry,mat);
@@ -80,7 +81,7 @@ export function createBayWheel(batch:PaintBatch,ground:(x:number,z:number)=>numb
   mesh.name="bay_observation_wheel";
   mesh.userData.skipVillaPicking=true;
   mesh.userData.wheelTurn=turn;
-  mesh.userData.setWheelPhase=(phase:DayPhase)=>{night.value=phase==="night"?1:0;};
+  mesh.userData.setWheelPhase=(phase:DayPhase)=>{night.value=phase==="night"?1:phase==="dusk"?0.35:0;};
   return mesh;
 }
 

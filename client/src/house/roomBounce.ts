@@ -28,7 +28,7 @@ const floorWash=`
   vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
   float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
   float base = .49;
-  float spill = vRoomP.w > .8 ? base + pool + .08*landing*landing : (vRoomP.w < -.8 ? .48 : .31);
+  float spill = vRoomP.w > .8 ? base + pool + .08*landing*landing : (vRoomP.w < -.8 ? .50 : .42);
 `;
 // Only upward-facing furnishings take the full downwash. The side falloff
 // keeps the legs and undersides readable without flattening their forms.
@@ -86,23 +86,43 @@ export function bindRoomBounce(root:T.Group){
     lift:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
     garden:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
   };
+  const hasAncestor=(o:T.Object3D,re:RegExp)=>{
+    for(let p=o.parent;p;p=p.parent) if(re.test(p.name)) return true;
+    return false;
+  };
   root.traverse(o=>{
     if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
     let mat:T.MeshStandardMaterial=o.material;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
     const paper=mat.map?.name==="villa_indoor_wallpaper";
-    const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak";
+    const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak"||mat.name==="villa_greige_oak_with_attic_bath";
+    const roofCeiling=mat.name==="villa_roof_inner";
     const parent=o.parent?.name??"";
     // A single unbaked windowTrim mesh can remain in either batch. Keep
     // the mouldings and landing lit along with the vertex-colour parts.
-    const trim=mat.emissive.getHex()===0xfffdf8;
+    const trim=mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xffebd0;
+    const liftIvory=mat.emissive.getHex()===0xfff2dc || mat.emissive.getHex()===0xfff0d8;
     const entrySlot:number|undefined=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
       ? o.userData.wallRanges?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot : undefined;
-    const pass=entrySlot!==undefined?"entry":mat.name==="manor_fountain_water"?"basin":paper?"paper":slab?"floors":/^elevator_f[123]$/.test(parent)?"lift":
-      parent==="courtyard"?"garden":/^furn_[123]f$/.test(parent)?"furniture":null;
+    const pass=entrySlot!==undefined?"entry"
+      :mat.name==="manor_fountain_water"?"basin"
+      :paper?"paper"
+      :slab?"floors"
+      :roofCeiling?"ceiling"
+      :hasAncestor(o,/^(elevator_f[123]|paris_lift_car)$/)?"lift"
+      :parent==="courtyard"?"garden"
+      :hasAncestor(o,/^furn_[123]f$/)?"furniture"
+      :null;
     if(!pass)return;
     if(pass==="garden"||pass==="lift"||pass==="furniture"){
-      if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && (mat.vertexColors||trim))))return;
+      const isGlowingLamp = mat.emissive.getHex()!==0 && mat.emissiveIntensity>0.22;
+      if(pass==="furniture"){
+        if(mat.metalness>0.55 || isGlowingLamp)return;
+      } else if(pass==="lift"){
+        if(mat.metalness>0.35 || (mat.emissive.getHex()!==0 && !liftIvory))return;
+      } else {
+        if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && (mat.vertexColors||trim))))return;
+      }
       // Batches share materials across the house and town. Keep each mask
       // local and let phase changes still reach the original trim material.
       const local=variants[pass];
@@ -110,7 +130,7 @@ export function bindRoomBounce(root:T.Group){
       if(!variant){
         variant=mat.clone();
         const source=mat,copy=variant;
-        if(source.emissive.getHex()!==0)copy.onBeforeRender=()=>{copy.emissiveIntensity=source.emissiveIntensity;};
+        if(source.emissive.getHex()!==0)copy.onBeforeRender=()=>{copy.emissive.copy(source.emissive);copy.emissiveIntensity=source.emissiveIntensity;};
         variant.onBeforeCompile=mat.onBeforeCompile;
         variant.customProgramCacheKey=mat.customProgramCacheKey.bind(mat);
         local.set(mat,variant);
@@ -121,9 +141,9 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const vertex=entrySlot!==undefined?entryWash(entrySlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:"";
-    const indoor=paper||slab||pass==="furniture";
-    mat.customProgramCacheKey=()=>key+"-room-bounce-v1-"+pass;
+    const vertex=entrySlot!==undefined?entryWash(entrySlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.44;":"";
+    const indoor=paper||slab||roofCeiling||pass==="furniture";
+    mat.customProgramCacheKey=()=>key+"-room-bounce-v2-"+pass;
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
       shader.uniforms.roomBounceGain=gain;

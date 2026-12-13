@@ -38,7 +38,7 @@ export const FLOOR_VIEW_ORDER: FloorView[] = [
 /**
  * 房间聚焦目标（P1-R3）：中文房间名（按 v11 图）→ 所在楼层／相机目标／
  * 方位角／仰角。1F：客厅中南、餐厅东北、厨房西北、花房西南弧、茶室东北（v13 镜像）；
- * 2F：书房东北、卧室A 东南、工作室西；3F：卧室B 东块。
+ * 2F：书房东北、衣帽间东南、工作室西；3F：阁楼睡房东块。
  * 方位角取房间外向一侧，相机从该侧看进房间。
  */
 export type RoomName =
@@ -69,12 +69,13 @@ export const ROOM_ORDER: RoomName[] = [
   "客厅", "餐厅", "厨房", "花房", "茶室", "书房", "工作室", "卧室A", "卧室B",
 ];
 
-/** 昼夜时段：白天 6:00–17:00、傍晚 17:00–19:30、夜晚其余。 */
-export type DayPhase = "day" | "dusk" | "night";
+/** 昼夜时段：清晨 5:30–10:30、正午 10:30–17:00、傍晚 17:00–19:30、夜晚其余。 */
+export type DayPhase = "morning" | "day" | "dusk" | "night";
 
 export function dayPhaseFor(date: Date): DayPhase {
   const mins = date.getHours() * 60 + date.getMinutes();
-  if (mins >= 6 * 60 && mins < 17 * 60) return "day";
+  if (mins >= 5 * 60 + 30 && mins < 10 * 60 + 30) return "morning";
+  if (mins >= 10 * 60 + 30 && mins < 17 * 60) return "day";
   if (mins >= 17 * 60 && mins < 19 * 60 + 30) return "dusk";
   return "night";
 }
@@ -92,6 +93,7 @@ export const PHASE_LOOK: Record<
     hemiIntensity: number;
     sunColor: number;
     sunIntensity: number;
+    sunPos: readonly [number, number, number];
     shadowIntensity: number;
     fillColor: number;
     fillIntensity: number;
@@ -105,33 +107,40 @@ export const PHASE_LOOK: Record<
     exposure: number;
   }
 > = {
+  morning: {
+    // Low eastern apricot-rose sunrise light, crisp long shadows, clear air with gentle peach horizon.
+    bg: "#efc8ce", fogNear: 68, fogFar: 122,
+    hemiSky: 0xffe6da, hemiGround: 0xecc6b2, hemiIntensity: 1.08,
+    sunColor: 0xffc694, sunIntensity: 1.92, sunPos: [16.5, 6.2, -5.8], shadowIntensity: .65, fillColor: 0xcbe5ff, fillIntensity: 0.30,
+    glassEmissive: 0.004, lampEmissive: 0.16, glowOpacity: 0,
+    interiorEmissive: 0.012, interiorLightIntensity: 0.36,
+    interiorLightRange: 2.65, interiorLightDecay: 1.75, exposure: 1.00,
+  },
   day: {
-    bg: "#e2f0fa", fogNear: 44, fogFar: 84,
-    hemiSky: 0xfff9ef, hemiGround: 0xffebd6, hemiIntensity: 1.57,
-    sunColor: 0xffefda, sunIntensity: 1.97, shadowIntensity: .55, fillColor: 0xffe9d7, fillIntensity: 0.52,
+    bg: "#b8dff7", fogNear: 78, fogFar: 134,
+    hemiSky: 0xf4faff, hemiGround: 0xf0dec8, hemiIntensity: 1.20,
+    sunColor: 0xfff3de, sunIntensity: 1.98, sunPos: [9, 15, 11], shadowIntensity: .64, fillColor: 0xe8f3ff, fillIntensity: 0.30,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
-    interiorEmissive: 0.012, interiorLightIntensity: 0.27,
-    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.045,
+    interiorEmissive: 0.008, interiorLightIntensity: 0.24,
+    interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
   },
   dusk: {
-    // Dusk fog is a mid-value mauve close to the painted horizon. A pale cream
-    // here used to turn the sea into a white sheet under a purple sky.
-    bg: "#ae7b86", fogNear: 52, fogFar: 91,
-    hemiSky: 0xffe6d3, hemiGround: 0xf2cead, hemiIntensity: 1.14,
-    sunColor: 0xffd2b0, sunIntensity: 1.27, shadowIntensity: .48, fillColor: 0xffe1cd, fillIntensity: 0.39,
-    glassEmissive: 0.012, lampEmissive: 0.65, glowOpacity: 0.14,
-    interiorEmissive: 0.075, interiorLightIntensity: 1.28,
-    interiorLightRange: 3.25, interiorLightDecay: 1.65, exposure: 1.06,
+    // Romantic peach-mauve sunset with clean warm contrast and deep twilight shadows.
+    bg: "#ad7480", fogNear: 66, fogFar: 118,
+    hemiSky: 0xffd8be, hemiGround: 0xdca98a, hemiIntensity: 0.90,
+    sunColor: 0xffb67e, sunIntensity: 1.54, sunPos: [-15.5, 7.6, 8.8], shadowIntensity: .52, fillColor: 0xf0c2b8, fillIntensity: 0.28,
+    glassEmissive: 0.014, lampEmissive: 0.85, glowOpacity: 0.19,
+    interiorEmissive: 0.056, interiorLightIntensity: 1.32,
+    interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    bg: "#344262", fogNear: 42, fogFar: 88,
-    // Keep the unlit garden and facade clearly moonlit. The existing warm
-    // room pools, not exposure, carry the interior.
-    hemiSky: 0xaab9df, hemiGround: 0xa89ab9, hemiIntensity: .72,
-    sunColor: 0x8fa8e0, sunIntensity: .32, shadowIntensity: .32, fillColor: 0xbabfde, fillIntensity: .23,
-    glassEmissive: 0.018, lampEmissive: 1.08, glowOpacity: 0.30,
-    interiorEmissive: 0.035, interiorLightIntensity: 3.35,
-    interiorLightRange: 2.97, interiorLightDecay: 1.65, exposure: 1.18,
+    bg: "#23304f", fogNear: 58, fogFar: 112,
+    // Deep, romantic moonlit indigo exterior contrasting with warm golden room bounce inside.
+    hemiSky: 0x748ec4, hemiGround: 0x625a82, hemiIntensity: 0.54,
+    sunColor: 0x88a8e4, sunIntensity: 0.34, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.30, fillColor: 0x90a0d2, fillIntensity: 0.22,
+    glassEmissive: 0.018, lampEmissive: 1.15, glowOpacity: 0.32,
+    interiorEmissive: 0.032, interiorLightIntensity: 2.65,
+    interiorLightRange: 4.80, interiorLightDecay: 1.55, exposure: 1.02,
   },
 };
 
@@ -140,9 +149,10 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+15,far:far+20,color:"#4c5779"} :
-    phase==="dusk" ? {near:near+10,far:far+23,color:bg} :
-    {near:near+19,far:far+35,color:bg};
+    {near:near+18,far:far+28,color:"#2c3858"} :
+    phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
+    phase==="morning" ? {near:near+16,far:far+30,color:bg} :
+    {near:near+22,far:far+38,color:bg};
 }
 
 /** 相机参数（按新屋重算：屋脊 7.98）。

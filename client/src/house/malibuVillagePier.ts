@@ -3,10 +3,10 @@ import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
 const C=Math.cos,S=Math.sin,lerp=T.MathUtils.lerp;
-const CREAM=0xfff7ea, PINK=0xf49db5, GOLD=0xffcf9d, WATER_Y=-.141;
+const CREAM=0xfff7ea, GOLD=0xffcf9d;
 export const MALIBU_VILLAGE_PIER={angle:.52,landBack:2.06,len:7.24,deckY:.19,half:.84,extraHead:1.24} as const;
 
-export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
+export function addVillagePier(earth:PaintBatch,_water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
   const {angle,landBack,len,deckY,half,extraHead}=MALIBU_VILLAGE_PIER;
   // Posts/rigging end inside decks, rail corners or shore; omit the hidden
   // tube caps to give the mobile geometry budget back to nearby detail.
@@ -204,25 +204,4 @@ export function addVillagePier(earth:PaintBatch,water:PaintBatch,night:PaintBatc
   pipe(P(4.57,half+.03,deckY+.11),local(-1.34,-.59,.293),.011,.011,0xd8b596,4);
   pipe(P(6.57,half+.03,deckY+.11),local(1.07,-.54,.293),.011,.011,0xd8b596,4);
   ink(deck(1.83,0,.155),.037,.029,.040,0xa9e3ca);
-
-  // Far sailboats have proper waterline hulls and paired fabric sails. These
-  // are static horizon landmarks, not pickable or animated scene objects.
-  for(const [x,z,k,a] of [[-8,31,.83,.36],[7,30,1.10,-.21],[8,40,.93,-.48],[31,22,.79,.40]] as const){
-    const c=C(a),s=S(a),P=(u:number,v:number,y:number):P=>[x+(u*c-v*s)*k,y,z+(u*s+v*c)*k];
-    const A=P(-.65,-.23,.079),B=P(-.65,.23,.079),F=P(.83,0,.114),D=P(.0,-.29,.079),E=P(.0,.29,.079);
-    earth.tri(A,B,F,CREAM);
-    earth.quad(A,D,P(0,-.19,-.202),P(-.61,-.149,-.19),0xffead6);
-    earth.quad(E,B,P(-.61,.149,-.19),P(0,.19,-.202),0xffead6);
-    earth.tri(F,D,P(0,-.19,-.202),PINK);
-    earth.tri(E,F,P(0,.19,-.202),PINK);
-    earth.quad(A,B,P(-.61,.149,-.19),P(-.61,-.149,-.19),CREAM);
-    pipe(P(-.13,0,.05),P(-.13,0,1.29*k),.016,.009,0xc8a48a,4);
-    const sailA=P(-.15,.007,1.232*k),sailB=P(-.15,.026,.226*k),sailC=P(-.67,.105,.204*k);
-    earth.tri(sailA,sailB,sailC,CREAM);earth.tri(sailA,sailC,sailB,0xffefe8);
-    const f0=P(-.111,-.005,1.11*k),f1=P(-.04,-.044,.266*k),f2=P(.58,-.14,.196*k);
-    earth.tri(f0,f1,f2,0xfff8ed);earth.tri(f0,f2,f1,0xf2dade);
-    ink(P(.5,0,.099),.025,.024,.025,GOLD);
-    const W=WATER_Y+.0074;
-    water.quad(P(-1.64,-.05,W),P(-1.05,.045,W),P(-.57,.11,W),P(-.8,-.069,W),0x9aeadc);
-  }
 }

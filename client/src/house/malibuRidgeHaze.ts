@@ -33,42 +33,32 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #include <opaque_fragment>`);
   };
   return (phase:DayPhase)=>{
-    strength.value=phase==="day"?0:phase==="dusk"?.36:.57;
-    plazaGain.value=phase==="day"?0:phase==="dusk"?.24:.46;
-    lilac.value.setHex(phase==="dusk"?0x8a687e:0x56688e);
+    strength.value=phase==="day"?0:phase==="morning"?.18:phase==="dusk"?.34:.52;
+    plazaGain.value=phase==="day"||phase==="morning"?0:phase==="dusk"?.09:.15;
+    lilac.value.setHex(phase==="morning"?0xe8b8be:phase==="dusk"?0x8a687e:0x56688e);
   };
 }
 
-// Sparse coastal village lights share the already-existing night-only batch.
+// Sparse distant hill lights share the already-existing night-only batch.
 export const MALIBU_FAR_LIGHTS=[
-  [-29,-50],[26.6,-42.2],[29.35,-41.3],
+  [26.6,-42.2],[29.35,-41.3],
   [32.1,-40.5],[35.2,-40.5],[48,-15],[48.8,-12],[50.8,0],[51.5,20],
 ] as const;
 export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>number){
-  // Extra fine points hug the edges of the distant shore, not the villa or
-  // open water. Do not turn them into separate new beacons or large sprites.
-  for(const [index,[x,z]] of ([[30.25,-42.86],[32.9,-42.85],[49.68,-7.2],[50.85,6.2]] as const).entries()){
-    const i=index+2,y=height(x,z);
-    if(Number.isFinite(y)&&y>.025){
-      const r=.068+.013*(i%3);
-      night.geo(new T.OctahedronGeometry(1).scale(r,r*.62,r*.68).translate(x,y+.075,z),
-        i%3===0?0xf5bf89:0xffda9b);
-    }
-  }
+  // Subtle fine pin-lights strictly on elevated distant hills (never floating over water).
   for(const [index,[x,z]] of MALIBU_FAR_LIGHTS.entries()){
     const i=index+3,y=height(x,z);
-    if(!Number.isFinite(y)||y<-.025)continue;
-    const r=.177+(i%3)*.035;
-    night.geo(new T.OctahedronGeometry(1).scale(r,.53*r,.75*r).translate(x,y+.110,z),
+    if(!Number.isFinite(y)||y<.12)continue;
+    const r=.095+(i%3)*.018;
+    night.geo(new T.OctahedronGeometry(1).scale(r,.60*r,.75*r).translate(x,y+.085,z),
       [0xffd7a2,0xf7bd8c,0xffe0b7][i%3]!);
-    // Offset neighbouring windows in groups rather than evenly spacing them.
-    for(const [j,[dx,dz]] of ([[.48,.23],[-.77,-.35],[.31,-.57]] as const).entries()){
-      if((i+j)%4===2)continue;
+    for(const [j,[dx,dz]] of ([[.52,.25],[-.72,-.34]] as const).entries()){
+      if((i+j)%3===1)continue;
       const u=x+dx,v=z+dz,ground=height(u,v);
-      if(!Number.isFinite(ground)||ground<.035)continue;
-      const size=.084+.018*((i+j*2)%4);
-      night.geo(new T.OctahedronGeometry(1).scale(size,size*.54,size*.68)
-        .translate(u,ground+.087,v),j===1?0xf3b084:0xffd8a0);
+      if(!Number.isFinite(ground)||ground<.12)continue;
+      const size=.068+.014*((i+j)%3);
+      night.geo(new T.OctahedronGeometry(1).scale(size,size*.58,size*.68)
+        .translate(u,ground+.075,v),j===1?0xf3b084:0xffd8a0);
     }
   }
 }
