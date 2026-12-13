@@ -55,13 +55,7 @@ function roses(m:Materials,id:string,z:number,y:number){
     for(const s of [-1,1])a.leaf(.275,-.15,u,.074,.078*s,s===1?m.leaf:m.mintLeaf);
     a.rose(.311,h,u,.058+.005*Math.cos(i),i%3===1?m.fence:i%3?m.shutterPink:m.awningPink,i);
   }
-  for(const u of [-.39,-.14,.215,.407]){
-    for(let j=0;j<4;j++){
-      const side=j%2?-1:1;
-      a.leaf(.316,-.135-j*.05,u,-.086,.053*side,j%3?m.leaf:m.mintLeaf);
-    }
-    a.rose(.334,-.205,u-.021,.042,u>0?m.shutterPink:m.fence,u*5);
-  }
+  // Keep the compact top blooms only, with no trailing foliage.
   a.finish();return g;
 }
 
