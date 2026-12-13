@@ -22,8 +22,8 @@ export function dressNorthWindows(
     material.color.multiplyScalar(light);
     return material;
   };
-  const trim=paint(0xfffdf6,1.62);
-  const rose=paint(0xd18ca2,1.45), petal=paint(0xf2c1cc,1.62);
+  const trim=m.windowTrim;
+  const rose=paint(0xf4b8cb,1.15), petal=paint(0xffe5ef,1.12);
   const rear={...m,windowTrim:trim};
   const block=(x:number,y:number,d:number,w:number,h:number,t:number,mat:T.Material=trim)=>{
     const mesh=box(w,h,t,mat,x,y,-d,false);
@@ -109,12 +109,20 @@ export function dressNorthWindows(
   }
   if(wall==="n1w"||wall==="n2"){
     const upper=wall==="n2", cap=upper?2.381:2.449;
-    block(-3.555,cap/2,.115,.161,cap,.080);
+    block(-3.555,cap/2,.13,.23,cap,.11);
     block(-3.555,cap-.052,.144,.208,.079,.073);
     block(-3.555,.085,.146,.21,.151,.079);
     if(!upper){
-      block(-1.868,2.48,.122,3.557,.062,.095);
-      block(-1.868,2.526,.152,3.557,.028,.071);
+      block(-1.868,2.41,.14,3.557,.12,.13);
+      block(-1.868,2.50,.18,3.557,.05,.10);
+    }
+  }
+  if(wall==="n1w"){
+    // Matching rose sprays on the solid rear porch piers; no changes to the door or glazing.
+    for(const cx of [-3.28,-.28])for(let i=0;i<12;i++){
+      const y=.28+i*.17,x=cx+.085*Math.sin(i*1.65);
+      sprig(x,y,.16,.10);bloom(x,y+.027,.194,.075,i);
+      if(i%3===0)bloom(x+.065,y-.04,.215,.052,i+1);
     }
   }
   if(wall==="n2"){
@@ -122,18 +130,32 @@ export function dressNorthWindows(
     panel.position.set(.828,.63,-.075);
     panel.rotation.y=Math.PI;
     relief.add(panel);
-    // 空拱槽内补一圈白粉浮雕玫瑰花环（走既有 relief 合批，零新网格）：
-    // 环心对齐拱槽圆心，8 朵小玫瑰围环＋叶芽间插，槽底留一朵中心花。
-    const wreathX=.828, wreathY=.63+1.02, wreathD=.148;
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4+.39;
-      const bx=wreathX+Math.cos(a)*.225, by=wreathY+Math.sin(a)*.225;
-      bloom(bx,by,wreathD,.072,i+1);
-      sprig(bx+Math.cos(a+.39)*.05,by+Math.sin(a+.39)*.05,wreathD-.012,.055);
+    // White French wooden lattice within the existing solid blind arch.
+    const cx=.828, bottom=.70, spring=1.74, radius=.40;
+    for(let i=-3;i<=3;i++){
+      const dx=i*.11, top=spring+Math.sqrt(radius*radius-dx*dx);
+      block(cx+dx,(bottom+top)/2,.149,.027,top-bottom,.035);
     }
-    bloom(wreathX,wreathY,wreathD+.012,.058,2);
-    sprig(wreathX-.07,wreathY-.1,wreathD-.012,.06);
-    sprig(wreathX+.07,wreathY-.1,wreathD-.012,.06);
+    for(let y=bottom+.14;y<spring+radius-.04;y+=.15){
+      const r=y<=spring?radius:Math.sqrt(radius*radius-(y-spring)**2);
+      block(cx,y,.174,2*r,.026,.028);
+    }
+    // Dense, irregular rose sprays follow the outer arch and trail down both jambs.
+    for(const side of [-1,1]){
+      for(let i=0;i<13;i++){
+        const u=i/12, x=cx+side*(.40+.065*Math.sin(i*2.1)), y=.76+u*1.03;
+        sprig(x,y,.225,.10); bloom(x,y+.02,.257,.078+(i%3)*.012,i);
+        if(i%2===0)bloom(x-side*.075,y-.035,.275,.059,i+1);
+      }
+    }
+    for(let i=0;i<=14;i++){
+      const a=i*Math.PI/14, x=cx+.45*Math.cos(a),y=spring+.45*Math.sin(a);
+      sprig(x,y,.23,.095);bloom(x,y,.265,.088,i+1);
+      if(i%2===0)bloom(x+.045,y-.06,.285,.057,i);
+      if(i%2===0)block(x,y+.04,.302,.033,.033,.027,m.lampWarm);
+    }
+    for(const side of [-1,1])for(let i=0;i<5;i++)
+      block(cx+side*.45,.88+i*.21,.30,.031,.031,.027,m.lampWarm);
     // Champagne carriage lanterns balanced across the north 2F facade.
     for(const x of [-3.31,1.479,3.31]){
       block(x,1.36,.112,.062,.235,.072,m.brassMatte);
