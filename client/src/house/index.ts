@@ -602,7 +602,7 @@ export function buildVilla(opts?: {
 
   const syncWalls = batchWalls(root, groups,opts?.mobile);
   const syncMounts = createMountSync(root, groups,!!opts?.mobile);
-  const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups) : undefined;
+  const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups,mats.entryHalo.map!) : undefined;
   const syncVisibility = () => { syncWalls(); syncMounts(); gardenLights?.sync(); };
   const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
@@ -657,6 +657,7 @@ export function buildVilla(opts?: {
 
   const dispose = () => {
     cancel();
+    gardenLights?.dispose();
     root.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();
