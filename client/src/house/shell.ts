@@ -979,7 +979,7 @@ export function buildShell(m: Materials): GroupMap {
     // Decorative blind arch: solid wall stays intact, centred over the portico.
     const blind = new THREE.Group(); blind.name = "front_french_blind_window";
     blind.position.set(.72,.52,2.985); dgS2.add(blind);
-    blind.add(facadePanel(m,1.02,1.49));
+    blind.add(facadePanel(m,1.02,1.49,true));
     for (const side of [-1,1]) {
       const bx=side*.215;
       blind.add(box(.405,.88,.038,m.windowTrim,bx,.53,.049,false));
