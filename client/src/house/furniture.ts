@@ -18,7 +18,6 @@ import { createCollection, collectionBed, collectionLounge, collectionTable, col
 import { addSharedStudioBoard } from "./sharedStudioBoard";
 import { buildStudioStudy, STUDIO_STUDY } from "./studioDesign";
 import { buildSalonDining } from "./salonDining";
-import { buildDiningEntryConsole } from "./diningEntryConsole";
 import * as THREE from "three";
 import { FLOOR_Y, LAYOUT, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
@@ -885,7 +884,6 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if (preview?.salonDining) {
       const salon = buildSalonDining(tabletop,"round");
       dining.add(salon.group);
-      g.add(buildDiningEntryConsole(m));
       extraMaterials.push(...salon.materials);
     } else {
       // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）

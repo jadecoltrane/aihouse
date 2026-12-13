@@ -1,5 +1,5 @@
 import { SUNROOM_SEATING } from "./sunroomLayout";
-import { DINING_ENTRY_CONSOLE,DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
+import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y } from "./villaConfig";
 
@@ -235,8 +235,6 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     slots: ROUND_DINING.seats.map(s=>({id:s.id,x:FIRST_FLOOR_PLAN.dining.x+s.dx,y:f1,
       z:FIRST_FLOOR_PLAN.dining.z+s.dz,facingDeg:s.face,action:"Eat",seatHeight:.28})),
   },
-  {id:"french_dining_entry_console",name:"餐厅奶油白玫瑰条桌",room:"餐厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:rectangle(DINING_ENTRY_CONSOLE),slots:[]},
   {id:"salon_warm_shaded_floor_lamp",name:"靠墙白金百褶落地灯",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:LIVING_SECTIONAL.lamp.footprint,slots:[]},
   {

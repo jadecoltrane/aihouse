@@ -4,7 +4,6 @@ export const FIRST_FLOOR_PLAN={
   living:{x:2.87,fireplaceZ:-2.902,sofaZ:-.29,coffeeZ:-1.19},
 } as const;
 // Dining-side accent only; western end of the foyer, outside all entrance/seat routes.
-export const DINING_ENTRY_CONSOLE={x:-.99,z:.793,w:.78,d:.154,h:.416} as const;
 const d=FIRST_FLOOR_PLAN.dining;
 export const DINING_SHIFT={x:d.x-d.originalX,z:d.z-d.originalZ} as const;
 
