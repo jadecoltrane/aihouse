@@ -39,7 +39,7 @@ export function addEntryLights(parent:T.Group, m:Materials) {
     rib.rotation.set(Math.atan2(.039,.212),a,0,"YXZ");
     lamp.add(rib);
   }
-  const bulb=new T.Mesh(new T.SphereGeometry(.078,8,5),m.lampWarm);
+  const bulb=new T.Mesh(new T.SphereGeometry(.078,8,5),m.entryLamp);
   bulb.scale.y=1.24;
   bulb.position.y=-.31;
   lamp.add(tube(.024,.027,.023,brass,0,-.212,0,7),bulb);
@@ -57,8 +57,8 @@ export function addEntryLights(parent:T.Group, m:Materials) {
         tube(s>0?.017:.053,s>0?.053:.017,.048,ivory,0,s*.173,.114,6),
         cyl(.019,.019,.027,brass,0,s*.208,.114,5));
     }
-    wall.add(tube(.043,.043,.26,m.lampWarm,0,0,.114,6));
-    const halo=new T.Mesh(new T.PlaneGeometry(.42,.65),m.halo);
+    wall.add(tube(.043,.043,.26,m.entryLamp,0,0,.114,6));
+    const halo=new T.Mesh(new T.PlaneGeometry(.48,.74),m.entryHalo);
     halo.position.z=.005;
     halo.renderOrder=9;
     wall.add(halo);
