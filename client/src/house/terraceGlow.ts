@@ -6,12 +6,14 @@ import type { DayPhase } from "../houseConfig";
 const wash=`
   if (terraceNight > 0. && vVeranda.y >= 2.999 && vVeranda.y < 5.5) {
     vec3 p = vVeranda.xyz;
-    float plaster = step(-3.69,p.x)*step(p.x,-1.17)*step(abs(p.z-.475),.078);
-    float door = step(abs(p.x+1.2),.105)*step(.43,p.z)*step(p.z,2.9);
-    vec2 d = vec2(abs(p.x+2.4)-1.1,(p.y-4.60)*.80);
-    float pool = max(0.,1.-.70*dot(d,d));
-    float gain = plaster*(.175+.35*pool*pool)+door*.23;
-    outgoingLight += gain * diffuseColor.rgb * vec3(1.,.755,.48);
+    float plaster = smoothstep(-3.72,-3.56,p.x)*(1.-smoothstep(-1.36,-1.14,p.x))
+      *(1.-smoothstep(.045,.125,abs(p.z-.475)));
+    float door = (1.-smoothstep(.06,.14,abs(p.x+1.2)))*smoothstep(.43,.59,p.z)
+      *(1.-smoothstep(2.58,2.94,p.z));
+    vec2 d = vec2(abs(p.x+2.4)-1.1,(p.y-4.52)*.58);
+    float pool = 1.-smoothstep(.12,1.56,length(d));
+    float gain = plaster*(.085+.21*pool)+door*.165;
+    outgoingLight += gain * diffuseColor.rgb * vec3(1.,.604,.195);
   }`;
 
 // Roof panes and their muntins are already on the single roof_main batch.

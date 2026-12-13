@@ -123,10 +123,10 @@ export const PHASE_LOOK: Record<
   },
   night: {
     bg: "#344262", fogNear: 42, fogFar: 88,
-    // Pearl-blue moonlight lifts shadowed chalk and pink tiles without an
-    // extra light or a new shadow render. Local warm room lights stay intact.
-    hemiSky: 0xe0e4f1, hemiGround: 0xaba297, hemiIntensity: 0.68,
-    sunColor: 0xddd8ec, sunIntensity: 0.32, fillColor: 0xd0d6eb, fillIntensity: 0.20,
+    // Keep the unlit garden and facade clearly moonlit. The existing warm
+    // room pools, not exposure, carry the interior.
+    hemiSky: 0x6b82b8, hemiGround: 0x596c96, hemiIntensity: 0.408,
+    sunColor: 0x8fa8e0, sunIntensity: 0.39, fillColor: 0x7794c7, fillIntensity: 0.16,
     glassEmissive: 0.018, lampEmissive: 1.45, glowOpacity: 0.30,
     interiorEmissive: 0.035, interiorLightIntensity: 6.0,
     interiorLightRange: 3.2, interiorLightDecay: 1.65, exposure: 1.23,

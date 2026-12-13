@@ -36,8 +36,9 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   if (phase === "night") {
     // Broaden the existing pools, retaining less than the previous 6-cd cap.
     const ground=index<2;
-    return {color,intensity:ground ? 5.87 : 5.09 * weight,
-      range:ground ? 2.97 : radius+.32,decay:ground ? 1.55 : 1.73};
+    const honey=[0xffcd83,0xffd597,0xffd18a,0xffd79b,0xffd18c,0xffcd85] as const;
+    return {color:honey[index]!,intensity:ground ? 5.65 : 5.09 * weight,
+      range:ground ? 2.74 : radius+.20,decay:ground ? 1.55 : 1.73};
   }
   return {
     color,

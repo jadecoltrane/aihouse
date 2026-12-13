@@ -22,7 +22,7 @@ const wallWash=`
     wallTop = 7.84 - abs(vRoomP.x-1.875);
   float gap = abs(wallTop-vRoomP.y);
   float cove = 1.0-smoothstep(0.0, .64, gap);
-  float spill = .245 + .17*cove*cove;
+  float spill = .355 + .125*cove*cove;
 `;
 // Two very broad pools tucked under the ground-floor pendants. dot products
 // keep the falloff cheap, even on large floor triangles. Omit the projecting
@@ -35,7 +35,7 @@ const floorWash=`
   float pool = vRoomP.y<.6 ? .21*dining*dining+.20*salon*salon : 0.;
   vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
   float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
-  float base = vRoomP.y<.6 ? .36 : .48;
+  float base = vRoomP.y<.6 ? .48 : .56;
   float spill = vRoomP.w > .8 ? base + pool + .16*landing*landing : .105;
 `;
 // Only upward-facing furnishings take the full downwash. The side falloff
@@ -48,7 +48,7 @@ const fabricWash=`
   float lounge=max(0.,1.-.21*dot(d,d));
   float kitchen=smoothstep(1.1,2.3,-vRoomP.z)*(1.-smoothstep(-.7,-.45,vRoomP.x));
   float ground=vRoomP.y<2.9 ? .16*lounge+.16*kitchen : 0.;
-  vRoomP.w=indoor*(.265+.155*upward+ground*(.50+.50*upward));
+  vRoomP.w=indoor*(.36+.18*upward+ground*(.50+.50*upward));
 `;
 // Light the four existing vertical shaft posts as diffusers. The opaque
 // corner rails follow their storey; glass, openings and moving parts stay clear.
@@ -76,12 +76,12 @@ const gardenWash=`
 // Shade the flutes by orientation; soften the falloff from the pendant
 // onto the pediment rather than painting the whole frontage yellow.
 const entryWash=(slot:number)=>`
-  vec3 entryP=vRoomP.xyz-vec3(.55,2.55,3.55);
-  float mask=1.-smoothstep(1.12,1.48,abs(entryP.x));
-  mask*=smoothstep(2.855,2.93,vRoomP.z);
-  float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.01,0.))));
-  float doorDownlight=1.-smoothstep(.04,1.12,abs(entryP.x));
-  vRoomP.w=villaWallSlot==${slot}.0 ? mask*(.21+.13*doorDownlight+.19*towardsLamp+.055*max(0.,objectNormal.z)) : 0.;
+  vec3 entryP=vRoomP.xyz-vec3(.55,2.60,3.75);
+  float mask=1.-smoothstep(.70,1.67,abs(entryP.x));
+  mask*=smoothstep(2.855,2.99,vRoomP.z);
+  float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.025,0.))));
+  float pool=1.-smoothstep(.23,1.99,length(entryP*vec3(.79,.70,.86)));
+  vRoomP.w=villaWallSlot==${slot}.0 ? mask*(.095+(.16+.09*towardsLamp)*pool) : 0.;
 `;
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
@@ -145,7 +145,9 @@ export function bindRoomBounce(root:T.Group){
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-            outgoingLight += roomBounceGain * spill * diffuseColor.rgb * vec3(1.,.813,.614);`}
+            outgoingLight += roomBounceGain * spill * diffuseColor.rgb * ${pass==="entry"
+              ? "vec3(1.,.604,.195)" // #ffcc7a in linear colour space
+              : pass==="garden" ? "vec3(1.,.76,.54)" : "vec3(1.,.693,.40)"};`}
           #include <opaque_fragment>`);
     };
   });

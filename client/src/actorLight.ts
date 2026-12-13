@@ -20,11 +20,11 @@ export function actorLight(){
           shader.fragmentShader="uniform float actorBounce;\n"+shader.fragmentShader.replace(
             "#include <opaque_fragment>",`
               float softbox=.68+.32*max(0.,dot(normal,vec3(-.24,.37,.897)));
-              outgoingLight+=actorBounce*softbox*diffuseColor.rgb*vec3(1.,.886,.775);
+              outgoingLight+=actorBounce*softbox*diffuseColor.rgb*mix(vec3(1.,.886,.775),vec3(1.,.77,.57),step(.5,actorBounce));
               #include <opaque_fragment>`);
         };
       }
     });
   }
-  return {bind,set(phase:DayPhase){gain.value=phase==="night" ? .64 : phase==="dusk" ? .21 : 0;}};
+  return {bind,set(phase:DayPhase){gain.value=phase==="night" ? .75 : phase==="dusk" ? .21 : 0;}};
 }
