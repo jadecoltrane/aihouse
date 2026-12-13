@@ -10,7 +10,7 @@ const gold=0xd39b56, honey=0xffbf66, milk=0xffe3a2;
 
 /** A single night-only vertex-colour pass. The faint parts lie on the
  * receiving surfaces; no point lights, sprites, shadows or camera copies. */
-export function installGardenLights(root:T.Group,groups:GroupMap) {
+export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.Texture) {
   const positions:number[]=[],rgba:number[]=[],colour=new T.Color();
   const breath=new BreathingLights(positions);
   function v(p:Pt,tint:number,alpha=1){
@@ -134,17 +134,19 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
     return tex;
   })();
   const glowMat=new T.SpriteMaterial({map:glowTex,color:0xffc978,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+  // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
+  const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();
   glows.name="night_glow_sprites";
-  const glowAt=(x:number,y:number,z:number,s:number)=>{
-    const sp=new T.Sprite(glowMat);
+  const glowAt=(x:number,y:number,z:number,s:number,mat=glowMat)=>{
+    const sp=new T.Sprite(mat);
     sp.position.set(x,y,z);
     sp.scale.setScalar(s);
     sp.userData.skipVillaPicking=true;
     sp.raycast=()=>{}; // 光晕不参与拾取射线（Sprite.raycast 缺 camera 会抛错）
     glows.add(sp);
   };
-  glowAt(0.55,2.87,3.60,.55);     // 门厅吊灯
+  glowAt(0.55,2.87,3.60,.63,entryGlowMat);     // 门厅吊灯
   glowAt(-1.8,1.88,-5.95,.55);    // 后院花架灯串
   glowAt(-1.8,1.88,-6.65,.55);
   glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
@@ -158,11 +160,13 @@ export function installGardenLights(root:T.Group,groups:GroupMap) {
   };
   return {
     sync,
+    dispose(){entryGlowMat.dispose();},
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
       material.opacity=phase==="dusk"?0.52:1;
       glows.visible=mesh.visible;
       glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
+      entryGlowMat.opacity=glowMat.opacity*.55;
     },
   };
 }
