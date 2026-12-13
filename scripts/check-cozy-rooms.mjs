@@ -28,7 +28,7 @@ for(const b of [outer,lows[0]])for(const w of northWindows){
  assert(b.max.y<w.sillY,"new furniture must stay below the actual window opening");
 }
 assert(outer.max.y<FLOOR_Y.f2+1.24 && lows.every(b=>b.max.y<FLOOR_Y.f2+.48));
-assert(named(studio,"interior_french_upright"));assert(named(studio,"interior_piano_bench"));
+assert(named(studio,"interior_french_baby_grand"));assert(named(studio,"interior_piano_bench"));
 const bench=named(attic,"collection_cabinet_attic_bench");
 assert.equal(bench.parent,attic,"the window cabinet can't vanish with a cutaway wall");
 const b=box(bench);

@@ -13,7 +13,6 @@ const doors=[
   ["wall_1f_tea_nw","z",-5.15,[1.43,1.75,1.86,2.15],0],
   ["wall_2f_s","z",2.90,[1.98,2.305,2.35,2.395,2.71],180],
   ["wall_2f_s","x",-1.20,[1.31,1.58,1.65,1.72,1.99],180],
-  ["part_2f_int","x",1.35,[1.96,2.30,2.64],180],
 ];
 const finish=ms=>{v.advanceView(performance.now()+ms);v.group.updateMatrixWorld(true)};
 for(const [key,axis,plane,offsets,az] of doors){
@@ -35,8 +34,7 @@ for(const [key,axis,plane,offsets,az] of doors){
     v.setView("show");finish(300);
     assert(wall.visible&&wall.scale.y===1);
     assert(hit(offsets[0],2.38),key+" full door head");
-    if(key!=="part_2f_int")assert(hit(offsets[0],1.12),key+" full leaf");
-    else assert(hit(1.40,.95),"parked slider returns");
+    assert(hit(offsets[0],1.12),key+" full leaf");
   };
   full();
   v.setView("open");v.setAzimuth(az);
@@ -50,5 +48,5 @@ for(const [key,axis,plane,offsets,az] of doors){
   }
   full();
 }
-console.log("All seven openings clear in transition and cutaway; full geometry returns.");
+console.log("All six exterior openings clear in transition and cutaway; full geometry returns.");
 v.dispose();

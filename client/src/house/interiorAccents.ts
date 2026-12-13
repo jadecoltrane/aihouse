@@ -4,12 +4,6 @@ type Palette={
   cream:T.Material; linen:T.Material; ash:T.Material; oak:T.Material; rose:T.Material;
   brass:T.Material; sage:T.Material; sageDark:T.Material; plum:T.Material;
 };
-export const PIANO_NOOK = {
-  // East study bay, set clear of the window sill; +local Z faces the existing bench.
-  x:3.17,z:-1.58,benchX:2.67,angle:-Math.PI/2,
-  bodyBounds:{x0:2.965,x1:3.39,z0:-2.08,z1:-1.08},
-  benchBounds:{x0:2.52,x1:2.82,z0:-1.81,z1:-1.35},
-} as const;
 
 // Small props use a single bevel ring rather than the larger furniture tessellation.
 function easedSlab(w:number,d:number,h:number,r:number,bevel:number,mat:T.Material,x:number,top:number,z:number){
@@ -37,94 +31,6 @@ const pearl=(mat:T.Material,x:number,y:number,z:number,r:number)=>{
   const mesh=new T.Mesh(new T.SphereGeometry(r,7,5),mat);
   mesh.position.set(x,y,z);mesh.receiveShadow=true;return mesh;
 };
-
-function foot(x:number,z:number,mat:T.Material,top:number){
-  const foot=detail(mat,[[x,.007,z],[x*.965,.044,z],[x*.926,top*.63,z],[x,top,z]],.010,6);
-  return foot;
-}
-function carvedPanel(width:number,bottom:number,top:number,z:number,m:T.Material){
-  const w=width/2;
-  const s=new T.Shape();
-  s.moveTo(-w,bottom+.011);s.quadraticCurveTo(-w,bottom,-w+.013,bottom);
-  s.lineTo(w-.013,bottom);s.quadraticCurveTo(w,bottom,w,bottom+.011);
-  s.lineTo(w,top-.040);
-  s.bezierCurveTo(w*.80,top-.045,w*.37,top,0,top);s.bezierCurveTo(-w*.37,top,-w*.80,top-.045,-w,top-.040);
-  s.closePath();
-  const part=new T.Mesh(new T.ExtrudeGeometry(s,{depth:.008,bevelEnabled:false,curveSegments:5}),m);
-  part.position.z=z;part.receiveShadow=true;return part;
-}
-function musicLeaves(mat:Palette,dark:T.Material){
-  const g=new T.Group();g.name="piano_score";
-  g.position.set(.006,.494,.121);g.rotation.x=-.15;g.rotation.z=-.040;
-  g.add(block(mat.rose,.23,.131,.012,0,.065,0));
-  for(const side of [-1,1]){
-    g.add(block(mat.linen,.108,.121,.006,side*.054,.066,.008));
-    for(let i=0;i<5;i++){
-      g.add(block(mat.oak,.079,.0011,.0019,side*.054,.038+i*.012,.012));
-    }
-    for(const [j,v] of [-.009,.009,.020,-.014].entries()){
-      const x=side*.054-.029+j*.017,y=.062+v;
-      const head=pearl(dark,x,y,.013,.0027);head.scale.set(1.35,.80,.50);g.add(head);
-      g.add(block(dark,.0014,.012,.0018,x+.0023,y+.005,.014));
-    }
-  }
-  return g;
-}
-
-export function buildPianoNook(m:Palette, keysDark:T.Material){
-  const {x,z,angle,benchX}=PIANO_NOOK;
-  const piano=new T.Group();piano.name="interior_french_upright";
-  piano.rotation.y=angle;piano.position.set(x,0,z);
-  // Rounded cabinet, classic legs, two inset French raised panels and a piano crown.
-  for(const sx of [-1,1])for(const sz of [-1,1])piano.add(block(m.ash,.054,.022,.048,sx*.410,.011,sz*.090));
-  piano.add(easedSlab(.972,.294,.061,.038,.004,m.cream,0,.079,-.047));
-  piano.add(easedSlab(.924,.249,.330,.033,.004,m.cream,0,.345,-.065));
-  piano.add(easedSlab(.938,.255,.340,.033,.004,m.cream,0,.718,-.063));
-  piano.add(easedSlab(.982,.318,.035,.042,.004,m.cream,0,.756,-.055));
-  piano.add(easedSlab(.915,.278,.010,.034,.002,m.ash,0,.719,-.059));
-  piano.add(carvedPanel(.737,.112,.278,.064,m.ash));
-  const lowerPanel=carvedPanel(.692,.122,.261,.073,m.linen);
-  lowerPanel.name="piano_lower_inlay";piano.add(lowerPanel);
-  piano.add(carvedPanel(.760,.470,.687,.066,m.ash));
-  const upperPanel=carvedPanel(.719,.483,.672,.075,m.cream);
-  upperPanel.name="piano_upper_inlay";piano.add(upperPanel);
-  // Front side cheeks and curved ivory supports leave the dark key bed unambiguous.
-  for(const s of [-1,1]){
-    const xx=s*.449;
-    piano.add(easedSlab(.064,.159,.064,.021,.003,m.cream,xx,.445,.102));
-    piano.add(detail(m.cream,[[xx,.048,.101],[xx*.97,.134,.124],[xx*.96,.233,.108],[xx,.395,.127]],.021,12));
-    piano.add(detail(m.ash,[[xx,.488,.055],[xx*.99,.566,.055],[xx,.687,.051]],.009,8));
-    const handle=pearl(m.brass,s*.394,.566,.075,.013);handle.scale.set(.72,1.32,.64);piano.add(handle);
-  }
-  const keyShelf=easedSlab(.876,.193,.033,.018,.002,m.cream,0,.402,.101);
-  keyShelf.name="piano_key_shelf";piano.add(keyShelf);
-  piano.add(block(keysDark,.821,.006,.142,0,.405,.099,"piano_dark_keybed"));
-  const nWhite=37, span=.808,step=span/nWhite;
-  for(let i=0;i<nWhite;i++){
-    const xx=-span/2+(i+.5)*step;
-    piano.add(block(m.linen,step-.0015,.009,.129,xx,.412,.103,"piano_ivory_key"));
-    if(i===nWhite-1||i%7===2||i%7===6)continue; // two and three raised notes per octave
-    piano.add(block(keysDark,step*.54,.013,.084,xx+step*.5,.424,.076,"piano_dark_key"));
-  }
-  piano.add(easedSlab(.848,.027,.014,.010,.002,m.ash,0,.427,.028)); // fallboard rail behind the notes
-  piano.add(easedSlab(.271,.072,.015,.010,.002,m.ash,0,.494,.106)); // score ledge
-  piano.add(musicLeaves(m,keysDark));
-  for(const dx of [-.054,0,.054]){
-    piano.add(detail(m.brass,[[dx,.042,.076],[dx,.040,.107],[dx,.028,.145]],.009,6));
-    const pedal=pearl(m.brass,dx,.029,.147,.013);pedal.scale.set(1,.41,1.42);piano.add(pedal);
-  }
-  const bench=new T.Group();bench.name="interior_piano_bench";
-  bench.rotation.y=angle;bench.position.set(benchX,0,z);
-  for(const sx of [-1,1])for(const sz of [-1,1]){
-    bench.add(foot(sx*.159,sz*.094,m.cream,.194));
-    // Ground contact is a slim solid foot, rather than depending on a tube's endcap.
-    bench.add(block(m.cream,.023,.018,.023,sx*.159,.009,sz*.094));
-  }
-  bench.add(easedSlab(.451,.287,.040,.042,.004,m.cream,0,.225,0));
-  bench.add(easedSlab(.398,.247,.046,.045,.005,m.rose,0,.271,0));
-  bench.add(easedSlab(.379,.228,.007,.04,.002,m.linen,0,.275,0));
-  return {piano,bench};
-}
 
 function placement(name:string,x:number,y:number,z:number){
   const g=new T.Group();g.name=name;g.position.set(x,y,z);return g;

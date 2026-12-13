@@ -8,7 +8,7 @@ import { cornerPilaster, westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import * as THREE from "three";
 import {
-  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_NET_H, WALL_T, WINDOWS, Z_EPS,
+  DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS,
 } from "./villaConfig";
 import {
   cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
@@ -972,24 +972,14 @@ export function buildShell(m: Materials): GroupMap {
     if (gable2fIn) g.add(gable2fIn);
   }
 
-  /* ---------- 2F 内隔断（part_2f_int）：卧室 A 西隔断＋书房半高墙 ---------- */
+  /* ---------- 2F: retain only the short study screen, not the divider at the beds. ---------- */
   {
     const g = makeGroup(G, "part_2f_int", f2, H);
-    // v16 穿帮修：卧室 A 西隔断起于 z=-0.30（与平面图一致，原 -1.33 堵死书房入口且从正中横切西 2F 工作室主窗）
-    ewWall(g, 1.35, -0.3, 2.75, WALL_NET_H, m.wallInner, [
-      { c: 2.3, w: 0.9, y0: 0, y1: DOOR_H }, // 卧室 A 移门 z 1.85~2.75
-    ]);
-    // 隐轨移门板（全开贴墙：墙东面 x=1.425，移门西面 1.455 离墙 0.030 ≥ 0.025 消共面闪烁）
-    const slider=new THREE.Group();
-    slider.name="bedroom_slider";
-    slider.userData={hideWhenCut:true,minCutScale:1};
-    g.add(slider);
-    slider.add(box(0.08, DOOR_H, 0.9, m.trim, 1.495, DOOR_H / 2, 1.4, false));
     // 书房南侧半高墙：x 1.35~2.0 / z=-0.36，高 1.10H
     const studyDivider = box(0.65, 1.1, 0.12, m.wallInner, 1.675, 0.55, -0.36);
     if(m.sunlitLook){
       // Only the short study screen disappears in cutaways. Its original
-      // mesh is still present in full view; the bedroom wall stays intact.
+      // mesh is still present in full view; the bedroom passage stays open.
       const viewingScreen = new THREE.Group();
       viewingScreen.name = "study_halfwall_cutaway";
       viewingScreen.userData = {hideWhenCut:true,minCutScale:.87};

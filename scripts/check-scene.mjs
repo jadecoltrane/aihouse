@@ -193,11 +193,11 @@ function mountVisible(support) {
   return false;
 }
 villa.setView("show"); step();
-for (const support of ["roof_tea","roof_main","slab_2f","slab_3f","part_2f_int"]) {
+for (const support of ["roof_tea","roof_main","slab_2f","slab_3f"]) {
   assert(mountVisible(support), support + " support active in show");
 }
 villa.setView("open"); step();
-for (const support of ["roof_tea","roof_main","part_2f_int"]) {
+for (const support of ["roof_tea","roof_main"]) {
   assert(!mountVisible(support), support + " hidden/reduced in open");
 }
 assert(mountVisible("slab_2f"));

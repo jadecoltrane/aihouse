@@ -16,13 +16,14 @@ export const STUDIO_STUDY = {
   ],
 } as const;
 
-export function buildStudioStudy(surface?:T.MeshStandardMaterial) {
+export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false) {
   const g=new T.Group();g.name="studio_study_design";
   const materials:T.Material[]=[];
   function mat(color:number,roughness=.80){
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
-  const pearl=mat(0xede0cd), rail=mat(0xc8a17f), topMat=mat(0xd5ac90), brass=mat(0xbb9066,.49);
+  const pearl=mat(ivory?0xfff4df:0xede0cd), rail=mat(ivory?0xf4e5ce:0xc8a17f),
+    topMat=mat(ivory?0xfff8e9:0xd5ac90), brass=mat(ivory?0xd9bd8e:0xbb9066,.49);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
     const o=new T.Mesh(new T.SphereGeometry(r,10,7),m);o.position.set(x,y,z);return o;
   }
@@ -32,8 +33,12 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial) {
   }
   const {x,z,width,depth,top}=STUDIO_STUDY.table;
   const slab=easedSlab(width,depth,.044,.09,.007,topMat,x,top,z);slab.name="studio_writing_surface";slab.castShadow=true;g.add(slab);
-  if(surface)applyTopFinish(slab,surface,"satin-ash");
+  if(surface)applyTopFinish(slab,surface,ivory?"french-ivory":"satin-ash");
   g.add(easedSlab(1.758,.858,.012,.083,.003,pearl,x,top-.044,z));
+  if(ivory){
+    // A hairline champagne inlay on the tabletop fascia, not a thick band or a new elevation.
+    g.add(easedSlab(1.802,.902,.003,.091,.0007,brass,x,top-.023,z));
+  }
   for(const side of [-1,1]){
     // Drawers are in the short ends only, leaving both seated long edges open.
     const drawer=new T.Mesh(new T.BoxGeometry(.155,.074,.47),pearl);
@@ -85,4 +90,43 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial) {
     g.add(notebook);
   }
   return {group:g,materials};
+}
+
+type CabinetPalette = { cream:T.Material; ash:T.Material; linen:T.Material; rose:T.Material; sage:T.Material };
+
+/** Arched under-window case; deliberately stays within the previous cabinet footprint and sill height. */
+export function buildStudioArchBookcase(m:CabinetPalette){
+  const group=new T.Group();
+  group.name="studio_low_cream_storage";
+  group.position.set(-1.67,0,-2.61);
+  function block(w:number,h:number,d:number,x:number,y:number,z:number,material:T.Material,name=""){
+    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+    mesh.position.set(x,y,z);mesh.name=name;mesh.receiveShadow=true;group.add(mesh);
+  }
+  group.add(easedSlab(.99,.273,.044,.021,.002,m.cream,0,.044,0));
+  group.add(easedSlab(.99,.273,.027,.021,.002,m.cream,0,.472,0));
+  block(.949,.403,.022,0,.243,-.114,m.linen);
+  for(const side of [-1,1])block(.032,.402,.246,side*.457,.243,.001,m.cream);
+  block(.907,.018,.208,0,.184,-.003,m.cream);
+
+  // Two real recessed arched openings; the shallow face casts no additional shadows.
+  for(const x of [-.237,.237]){
+    const face=new T.Shape();
+    face.moveTo(-.237,.044);face.lineTo(.237,.044);face.lineTo(.237,.447);face.lineTo(-.237,.447);face.closePath();
+    const hole=new T.Path();
+    hole.moveTo(-.180,.082);hole.lineTo(-.180,.307);
+    hole.bezierCurveTo(-.180,.414,.180,.414,.180,.307);
+    hole.lineTo(.180,.082);hole.closePath();
+    face.holes.push(hole);
+    const trim=new T.Mesh(new T.ExtrudeGeometry(face,{depth:.018,bevelEnabled:false,curveSegments:8}),m.cream);
+    trim.name="studio_arch_bookcase_face";
+    trim.position.set(x,.0,.108);trim.receiveShadow=true;group.add(trim);
+    const books=x<0?[m.rose,m.sage]:[m.linen];
+    for(const [i,material] of books.entries()){
+      const h=.086+i*.013;
+      block(.026,h,.089,x-.094+i*.031,.193+h*.5,.026,material,"quiet_display_book");
+    }
+    block(.092,.020,.098,x+.078,.105,.024,m.ash);
+  }
+  return group;
 }

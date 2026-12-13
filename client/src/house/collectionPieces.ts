@@ -19,6 +19,7 @@ export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const memberTone=(key:MemberFinish)=>{
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue),edge:mat(v.edge),wood:mat(v.wood)};
   };
+  const suiteIvory=mat(0xfff2de,.76);
   const member={chii:memberTone("chii"),gemini:memberTone("gemini"),gpt:memberTone("gpt"),grok:memberTone("grok")};
   const loungeWood=mat(0xc4a796), loungePink=mat(0xe6d0d4,.97), loungeTrim=mat(0xcdafb3,.94);
   const atticWood=mat(0x9e7e84), atticTextile=mat(0xc6a9b3,.97);
@@ -27,7 +28,7 @@ export function createCollection(materials:T.Material[], textures?:T.Texture[]){
     const weave=createLinenTexture();textures.push(weave);
     for(const m of [loungePink,atticTextile,throwLinen])m.map=weave;
   }
-  return {cream,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m), registerTexture:(t:T.Texture)=>textures?.push(t)};
+  return {cream,suiteIvory,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m), registerTexture:(t:T.Texture)=>textures?.push(t)};
 }
 type Palette=ReturnType<typeof createCollection>;
 const give=(name:string,x:number,z:number,rot=0)=>{
@@ -76,7 +77,7 @@ const quiltAtlases=new WeakMap<Palette,T.MeshStandardMaterial>();
 export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:MemberFinish,low:boolean,customQuilt?:T.MeshStandardMaterial){
   const g=give("collection_bed_"+kind,x,z,rot), m=p.member[kind];
   const high=low ? .610 : .707;
-  const creamWood=kind==="chii"?p.cream:m.wood;
+  const creamWood=kind==="chii"||kind==="gemini"?p.suiteIvory:m.wood;
   // All four beds retain the established load-bearing footprint, mattress, and sleep origin.
   for(const side of [-1,1])for(const end of [-1,1])carvedLeg(g,p,side*.295,end*.476,.166,creamWood);
   g.add(easedSlab(.64,1.025,.090,.047,.005,creamWood,0,.225,0));
@@ -97,7 +98,7 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
 
   // Tailored folds stay within the existing foot-throw envelope.
   const throwMat=p.throwLinen.clone();
-  throwMat.color.copy(m.edge.color).lerp(p.linen.color,kind==="gpt"?.69:.24);
+  throwMat.color.copy(m.edge.color).lerp(p.linen.color,kind==="gpt"?.69:kind==="chii"||kind==="gemini"?.61:.24);
   p.register(throwMat);
   const width=kind==="gemini"?.493:kind==="gpt"?.552:kind==="grok"?.538:.585;
   const fold=easedSlab(width,kind==="gpt"?.137:.188,.023,kind==="chii"?.037:.017,.003,
@@ -122,7 +123,7 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
     ? {frame:p.ash,panel:p.linen,trim:m.edge,contrast:p.brass,ivory:p.cream}
     : kind==="grok"
     ? {frame:p.atticWood,panel:p.atticTextile,trim:m.edge,contrast:p.brass,ivory:p.cream}
-    : {frame:creamWood,panel:m.textile,trim:m.edge,contrast:kind==="chii"?m.edge:p.brass,ivory:p.cream};
+    : {frame:creamWood,panel:m.textile,trim:m.edge,contrast:p.brass,ivory:p.suiteIvory};
   addBedEnds(g,kind,high,ends);
   g.add(easedSlab(.554,.166,.073,.053,.005,p.linen,0,.403,-.366));
   if(kind==="gemini"){
@@ -165,12 +166,12 @@ export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:Mem
 
 export function collectionTable(p:Palette,name:string,x:number,z:number,w:number,d:number,top:number,style:"oval"|"petal"|"island"|"metal",surface?:T.MeshStandardMaterial){
   const g=give("collection_table_"+name,x,z);
-  const board=style==="island"?easedSlab(w,d,.050,.066,.006,p.ash,0,top,0):oval(style==="metal"?p.sage:p.ash,w,d,.036,0,top-.018,0);
+  const board=style==="island"?easedSlab(w,d,.050,.066,.006,p.ash,0,top,0):oval(style==="metal"?p.sage:name==="terrace_reading"?p.suiteIvory:p.ash,w,d,.036,0,top-.018,0);
   board.name="collection_tabletop";g.add(board);
   const finish:TopFinish|undefined=style==="island"?"honed-cream":name==="living_coffee"?"limestone":name==="sunroom"?"opal":
     name==="tea"||name==="study"?"porcelain":undefined;
   if(surface&&finish)applyTopFinish(board,surface,finish);
-  if(style!=="island")g.add(oval(style==="metal"?p.sageDark:p.cream,w*.966,d*.966,.011,0,top-.0415,0));
+  if(style!=="island")g.add(oval(style==="metal"?p.sageDark:name==="terrace_reading"?p.brass:p.cream,w*.966,d*.966,.011,0,top-.0415,0));
   if(style==="petal"||style==="metal"){
     const wood=style==="metal"?p.sageDark:p.cream;
     g.add(curve(wood,[[0,.027,0],[0,top*.27,0],[0,top*.66,0],[0,top-.046,0]],w*.052));

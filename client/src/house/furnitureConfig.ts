@@ -1,3 +1,5 @@
+import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
+import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
 import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
@@ -39,6 +41,8 @@ export interface FurnitureSlot {
   bedHeight?: number;
   /** Physical cushion center; the slot x/z remains the approach on walkable floor. */
   seatTarget?: { x:number; y:number; z:number };
+  /** Physical coverlet center. x/z above still names the walkable approach. */
+  lieTarget?: { x:number; y:number; z:number };
 }
 
 export interface FurnitureItemConfig {
@@ -285,41 +289,27 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
   },
   obstacle("studio_bookcase_nw","西北拱形陈列柜","工作室",2,-3.481,-2.799,-2.744,-2.461),
   obstacle("studio_bookcase_ne","窗下书柜","工作室",2,-2.166,-1.174,-2.748,-2.46),
-  {
-    id:"studio_reading_chair",name:"露台旁粉色阅读椅",room:"走廊",floor:2,tags:["Life_Fun"],blocking:true,
-    footprint:{x0:.603,x1:1.227,z0:1.097,z1:1.753},
-    slots:[{id:"studio_lounge_slot",x:.41,y:f2,z:1.62,facingDeg:281,action:"Rest",seatHeight:.303}],
-  },
-  {
-    id:"study_armchair",name:"露台旁亚麻阅读椅",room:"走廊",floor:2,tags:["Life_Fun"],blocking:true,
-    footprint:{x0:.544,x1:1.156,z0:.217,z1:.863},
-    slots:[{id:"study_chair_slot",x:.34,y:f2,z:.615,facingDeg:261,action:"Rest",seatHeight:.303}],
-  },
+  ...([
+    {id:"studio_reading_chair",name:"露台旁粉色阅读椅",slotId:"studio_lounge_slot",chair:F2_SUITE.chairs.rose},
+    {id:"study_armchair",name:"露台旁亚麻阅读椅",slotId:"study_chair_slot",chair:F2_SUITE.chairs.linen},
+  ] as const).map(({id,name,slotId,chair}):FurnitureItemConfig=>{
+    const {footprint,seat,approach}=loungePlacement(chair);
+    const seatHeight=F2_SUITE.chairBase+F2_SUITE.cushionHeight;
+    return {id,name,room:"走廊",floor:2,tags:["Life_Fun"],blocking:true,footprint,
+      slots:[{id:slotId,...approach,y:f2,facingDeg:chair.facingDeg,action:"Rest",seatHeight,
+        seatTarget:{...seat,y:f2+seatHeight}}]};
+  }),
   obstacle("study_bookcase","北窗下矮书柜","书房",2,1.874,2.866,-2.748,-2.46),
-  {
-    id: "bed_a1",
-    name: "卧室A法式单人床1",
-    room: "卧室A",
-    floor: 2,
-    tags: ["Life_Sleep"],
-    blocking: true,
-    footprint: { x0: 2.38, x1: 3.48, z0: 0.05, z1: 0.75 },
-    slots: [
-      { id: "bed_a1_slot", x: 2.15, y: f2, z: 0.4, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
-    ],
-  },
-  {
-    id: "bed_a2",
-    name: "卧室A法式单人床2",
-    room: "卧室A",
-    floor: 2,
-    tags: ["Life_Sleep"],
-    blocking: true,
-    footprint: { x0: 2.38, x1: 3.48, z0: 1.18, z1: 1.88 },
-    slots: [
-      { id: "bed_a2_slot", x: 2.15, y: f2, z: 1.53, facingDeg: 270, action: "Sleep", bedHeight: SEAT_HEIGHTS.bed },
-    ],
-  },
+  ...([
+    {id:"bed_a1",name:"卧室A法式单人床1",z:F2_SUITE.bed.roseZ},
+    {id:"bed_a2",name:"卧室A法式单人床2",z:F2_SUITE.bed.blueZ},
+  ] as const).map(({id,name,z}):FurnitureItemConfig=>{
+    const bed=F2_SUITE.bed;
+    return {id,name,room:"卧室A",floor:2,tags:["Life_Sleep"],blocking:true,
+      footprint:{x0:bed.x-.55,x1:bed.x+.55,z0:z-.35,z1:z+.35},
+      slots:[{id:id+"_slot",x:bed.approachX,y:f2,z,facingDeg:270,action:"Sleep",bedHeight:bed.surfaceY,
+        lieTarget:{x:bed.x-bed.coverLocalZ,y:f2+bed.surfaceY,z}}]};
+  }),
   {
     id: "terrace_bistro_table",
     name: "2F弧形露台咖啡圆桌",
@@ -334,13 +324,25 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     ],
   },
 
-  obstacle("studio_pouf","阅读脚凳","走廊",2,.209,.561,1.135,1.497),
   obstacle("studio_basket","工作室收纳篮","工作室",2,-3.34,-3.06,-.31,-.03),
-  // Tight post + foot footprint: the 0.36H circular top fits between the angled chair backs.
-  obstacle("study_side_table","阅读圆几","走廊",2,.923,1.127,.866,1.094),
-  obstacle("study_upright","立式钢琴","书房",2,2.965,3.39,-2.08,-1.08),
-  obstacle("study_bench","琴凳","书房",2,2.52,2.82,-1.81,-1.35),
-  obstacle("nightstand_a", "卧室 A 床头柜", "卧室A", 2, 3.12, 3.48, 0.79, 1.13),
+  {id:"study_side_table",name:"阅读圆几",room:"走廊",floor:2,tags:["Decor"],blocking:true,
+    footprint:{...rectangle({...F2_SUITE.sideTable,w:F2_SUITE.sideTable.diameter,d:F2_SUITE.sideTable.diameter}),
+      radius:F2_SUITE.sideTable.diameter/2},slots:[]},
+  {
+    id:"study_baby_grand",name:"珍珠白三角钢琴",room:"书房",floor:2,tags:["Life_Fun"],blocking:true,
+    footprint:PIANO_NOOK.bodyBounds,
+    slots:[{
+      id:"study_piano_slot",...PIANO_NOOK.approach,facingDeg:PIANO_NOOK.facingDeg,action:"Sit",
+      seatHeight:PIANO_NOOK.seatHeight,seatTarget:PIANO_NOOK.seat,
+    }],
+  },
+  {id:"study_bench",name:"粉色丝绒琴凳",room:"书房",floor:2,tags:["Decor"],blocking:true,footprint:PIANO_NOOK.benchBounds,slots:[]},
+  obstacle("study_piano_lamp","钢琴旁复古落地灯","书房",2,
+    PIANO_NOOK.lamp.x-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.x+PIANO_NOOK.lamp.r,
+    PIANO_NOOK.lamp.z-PIANO_NOOK.lamp.r,PIANO_NOOK.lamp.z+PIANO_NOOK.lamp.r),
+  obstacle("nightstand_a","卧室 A 床头柜","卧室A",2,
+    F2_SUITE.cabinet.x-F2_SUITE.cabinet.depth/2,F2_SUITE.cabinet.x+F2_SUITE.cabinet.depth/2,
+    F2_SUITE.cabinet.z-F2_SUITE.cabinet.width/2,F2_SUITE.cabinet.z+F2_SUITE.cabinet.width/2),
   obstacle("hall_chest","西北窗下花灯斗柜","工作室",2,-1.041,-.219,-2.773,-2.439),
 
   /* ===================== 3F 阁楼 ===================== */

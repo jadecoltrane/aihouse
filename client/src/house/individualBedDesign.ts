@@ -112,8 +112,8 @@ export function addBedEnds(g:T.Group,kind:MemberFinish,hi:number,m:Metalwork){
 
 const swatch=256, gap=8;
 const quiltPalettes:Record<MemberFinish,readonly [string,string,string,string]>={
-  chii:["#d9a1b3","#b67691","#f1d5d9","#a4a287"],
-  gemini:["#b6c2bf","#8fa9ae","#e7dcc4","#d5bfc5"],
+  chii:["#efd0d9","#cf9aaf","#f9e8eb","#b9b89f"],
+  gemini:["#cadfe9","#98b6ca","#e7eff4","#dbe8ed"],
   gpt:["#d7cbb6","#b4a79a","#eddfcb","#c1b3a1"],
   grok:["#bc929f","#926c81","#d6afb9","#a07c8d"],
 };
@@ -142,15 +142,15 @@ export function makeBedAtlas(){
         for(let x=10;x<=220;x+=26)g.bezierCurveTo(x+6,192,x+20,192,x+26,205);
         g.lineTo(246,230);g.closePath();g.fill();
       }else if(kind==="gemini"){
-        // Small offset patchwork squares, hand-stitched stars and alternating colors.
-        for(let y=22;y<232;y+=35)for(let x=22;x<232;x+=35){
-          const a=Math.floor(x/35)+Math.floor(y/35);
-          if(a%3){g.fillStyle=a%2===0?light:accent;g.fillRect(x,y,33,33);}
-          if(a%4===1){
-            g.fillStyle=dark;g.beginPath();g.moveTo(x+16,y+6);g.lineTo(x+18,y+13);
-            g.lineTo(x+25,y+16);g.lineTo(x+18,y+19);g.lineTo(x+16,y+26);g.lineTo(x+13,y+19);
-            g.lineTo(x+7,y+16);g.lineTo(x+13,y+13);g.closePath();g.fill();
-          }
+        // Fine satin seams and a soft blue tonal hem, without an oversized check print.
+        g.strokeRect(15,17,226,221);
+        g.strokeStyle=light;g.strokeRect(21,23,214,209);
+        for(let y=36;y<216;y+=27){
+          g.strokeStyle=accent;g.beginPath();g.moveTo(25,y);
+          g.bezierCurveTo(81,y-5,170,y+4,231,y);g.stroke();
+        }
+        for(let x=31;x<230;x+=19){
+          g.fillStyle=light;g.beginPath();g.arc(x,222,2.1,0,Math.PI*2);g.fill();
         }
       }else if(kind==="gpt"){
         // A quiet fine herringbone-sewn hem, plain warm linen center.

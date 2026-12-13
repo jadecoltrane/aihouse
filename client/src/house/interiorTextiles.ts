@@ -11,8 +11,9 @@ const textiles = {
   sunroom: { ground:"#a6ac93", line:"#8d9981", hues:["#bec2ac","#b59c97","#d0bca2"], pattern:"floral" },
   tea:     { ground:"#c5b9a4", line:"#a1988c", hues:["#d5c9b5","#aca493"], pattern:"diamond" },
   attic:   { ground:"#b5a5aa", line:"#9a828b", hues:["#a28f9d","#ccbcc1"], pattern:"checked" },
-  workroom: { ground:"#f0e7d9", line:"#c9b4a2", hues:["#d5c0b1","#a7b4a7"], pattern:"gingham" },
+  workroom: { ground:"#fcf2e2", line:"#dec49a", hues:[], pattern:"cream-plush" },
   twin: { ground:"#f1e6d9", line:"#cfb6aa", hues:["#d59fac","#96a99e","#c7ad8e"], pattern:"floral" },
+  terrace_lounge: { ground:"#fbf1e3", line:"#e0cbb0", hues:["#f8ead9","#e6d4bc"], pattern:"plainRound" },
 } as const;
 
 export type RugPattern = keyof typeof textiles;
@@ -32,13 +33,18 @@ export function createRugAtlas(){
       const s=textiles[key], random=rng(i+8952);
       g.save();g.translate((i%across)*size,Math.floor(i/across)*size);
       g.fillStyle=s.ground;g.fillRect(0,0,size,size);
-      if(s.pattern==="gingham"){
-        g.save();g.globalAlpha=.40;
-        for(let a=20;a<230;a+=24){
-          g.fillStyle=s.hues[0];g.fillRect(a,20,10,216);g.fillRect(20,a,216,10);
-          g.fillStyle=s.hues[1];g.fillRect(a+14,20,1.5,216);g.fillRect(20,a+14,216,1.5);
+      if(s.pattern==="cream-plush"){
+        // Very fine, varied pile and one pale-gold stitched edge within the existing atlas.
+        for(let thread=0;thread<3400;thread++){
+          g.fillStyle=random()<.5?"rgba(143,105,64,.055)":"rgba(255,255,255,.27)";
+          g.fillRect(7+random()*242,7+random()*242,.45+random()*1.1,.65+random()*1.25);
         }
-        g.restore();g.strokeStyle=s.line;g.lineWidth=2;g.strokeRect(16,16,224,224);
+        g.strokeStyle=s.line;g.lineWidth=1.25;g.strokeRect(10,10,236,236);
+      }else if(s.pattern==="plainRound"){
+        for(const r of [114,117]){
+          g.strokeStyle=r===114?s.hues[1]:s.line;g.lineWidth=r===114?1:2;
+          g.beginPath();g.arc(128,128,r,0,Math.PI*2);g.stroke();
+        }
       }else if(s.pattern==="floral"){
         // Time-softened sprigs rather than one high-contrast pink border in every room.
         for(let row=0;row<5;row++)for(let col=0;col<5;col++){
@@ -77,11 +83,11 @@ export function createRugAtlas(){
         g.strokeStyle=s.line;g.lineWidth=1.5;g.strokeRect(20,20,216,216);
       }
       // Low amplitude irregular threads soften procedural pattern and survive mobile mipmaps.
-      for(let y=10;y<249;y+=3){
+      if(s.pattern!=="cream-plush" && s.pattern!=="plainRound")for(let y=10;y<249;y+=3){
         g.fillStyle=y%2?"rgba(250,246,236,.21)":"rgba(77,59,52,.10)";
         g.fillRect(9+random()*4,y,234,1);
       }
-      for(let x=11;x<245;x+=4){
+      if(s.pattern!=="cream-plush" && s.pattern!=="plainRound")for(let x=11;x<245;x+=4){
         g.fillStyle=x%3?"rgba(249,242,233,.12)":"rgba(61,43,39,.08)";
         g.fillRect(x,11,1,233);
       }
