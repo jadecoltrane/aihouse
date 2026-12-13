@@ -4,9 +4,9 @@ import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 const CLEAR_DAY: typeof PHASE_LOOK.day = {
   ...PHASE_LOOK.day,
   bg: "#9fd4f2", fogNear: 88, fogFar: 146,
-  hemiSky: 0xeef8ff, hemiGround: 0xf0e0cc, hemiIntensity: 1.24,
+  hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.24,
   sunColor: 0xfff5e2, sunIntensity: 1.92, shadowIntensity: .64,
-  fillColor: 0xeaf4ff, fillIntensity: .28,
+  fillColor: 0xfff6ee, fillIntensity: 1.152,
   interiorLightIntensity: .22, exposure: 1.00,
 };
 
