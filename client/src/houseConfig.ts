@@ -154,11 +154,12 @@ export const CAMERA_CONFIG = {
    *  高 8.5（屋脊 7.98＋余量）。 */
   fit: { houseW: 14, houseH: 8.5, margin: 0.95, widthCrop: 0.675 },
   fov: 44,
-  near: 1.5, // 已是收紧值：相机最近距目标 9.5，勿降到 0.5（会恶化 far/near 比、反降精度）
+  near: 1.5, // Keep depth precision even at the tighter manual zoom limit.
   far: 100, // 远景在雾中淡出，不扩大深度范围。
   polarMinDeg: 35, // P1-13：放宽至 35°，允许 55° 俯角（f1/f2/f3 的 46°~48° 不再被夹扁）
   polarMaxDeg: 90,
-  zoom: { minDistance: 9.5, maxDefaultScale: 1.45 },
+  // Only the interactive dolly limit changes; the fit and preset distances stay the same.
+  zoom: { minDistance: 6.75, maxDefaultScale: 1.45 },
   /** 平移边界：目标可在默认目标半径 4.6 内、高度 1.0~9.5。
    * P1-R3b：茶室目标距中心 4.386H，半径 3.5 会在 tween 结束单帧跳回 0.886H，
    * 放宽至 4.6 覆盖并留余量。 */
