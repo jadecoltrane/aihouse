@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Actions } from "../../server/src/actions";
-import { MemberHead, STATUS_META, relTime, statusDotColor, type Member, type Status } from "./team";
+import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
 import { TeamBar } from "./TeamBar";
-import { displaySeats, defaultGptTarget } from "./teamSeats";
+import { DispatchCard } from "./DispatchCard";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
@@ -24,11 +22,6 @@ import {
 
 // App owns only camera, HUD and one drawer selection. Member status queries
 // remain in TeamBar and mounted drawer content, never in the whole villa.
-/** 输入框限制直接读服务端 schema（任务最长 120 字）。 */
-const FIELDS = actionFields<typeof Actions>();
-
-type MemberId = "chii" | "gemini" | "grok" | "gpt-chat" | "gpt-astra";
-
 function elapsedText(iso: string): string {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "刚开始";
@@ -113,146 +106,6 @@ export function App() {
       {sheet.kind==="dispatch"?<DispatchCard key={sheet.memberId} memberId={sheet.memberId}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead}/>}
     </VillaSheet>}
   </div>;
-}
-
-/**
- * 派活卡：打开才挂载，自己订阅轻量状态。关着时不存在，
- * 状态刷新不会连带 App 整树重渲染（防整屏闪，见文件头）。
- * key 按成员 id，换人打开时输入草稿自动重置。
- */
-function DispatchCard({ memberId }: { memberId: string }) {
-  const memberStatus = useQuery({
-    queryKey: ["memberStatus"],
-    queryFn: () => api.getMemberStatus({}),
-    refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: true,
-    // 推送失效＋轮询已覆盖更新，不再靠窗口聚焦/重连多刷一次。
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const members = memberStatus.data?.members ?? [];
-  const combined=memberId==="gpt";
-  const gptRows=useMemo(()=> (memberStatus.data?.members??[]).filter(m=>m.id==="gpt-chat"||m.id==="gpt-astra").sort((a,b)=>a.id==="gpt-chat"?-1:b.id==="gpt-chat"?1:0),[memberStatus.data?.members]);
-  const gptSeat=useMemo(()=>displaySeats(memberStatus.data?.members??[]).find(m=>m.id==="gpt"),[memberStatus.data?.members]);
-  const [target,setTarget]=useState<string|null>(null);
-  const defaultTarget=useMemo(()=>defaultGptTarget(gptRows),[gptRows]);
-  const member=combined?(gptRows.find(m=>m.id===target)??defaultTarget):members.find(m=>m.id===memberId)??null;
-  const idleCardLine = useIdleCardLines(members);
-
-  const [draft, setDraft] = useState("");
-  const [draftError, setDraftError] = useState<string | null>(null);
-  const [sentTask, setSentTask] = useState<string | null>(null);
-  const queryClient = useQueryClient();
-  const statusMutation = useMutation({
-    mutationFn: (args: { memberId: MemberId; status: Status; task: string }) =>
-      api.setMemberStatus(args),
-    onSuccess: async (_data, args) => {
-      if (args.status === "working") {
-        setSentTask(args.task);
-        setDraft("");
-        window.dispatchEvent(new CustomEvent("villa:dispatch", { detail: { memberId: args.memberId } }));
-      } else {
-        setSentTask(null);
-      }
-      // 本地立即刷新：轻量状态（成员栏）；抽屉数据标脏，
-      // 下次打开重读（抽屉关着时没有活跃订阅，不会多刷）。
-      await queryClient.invalidateQueries({ queryKey: ["memberStatus"] });
-      await queryClient.invalidateQueries({ queryKey: ["team"] });
-    },
-    onError: (error) => {
-      setDraftError(error instanceof Error ? error.message : "没发出去，再试一次");
-    },
-  });
-  const sendDispatch = () => {
-    if (!member) return;
-    const task = draft.trim();
-    if (!task) {
-      setDraftError("先写一句要她做的事~");
-      return;
-    }
-    setDraftError(null);
-    if(combined)setTarget(member.id);
-    statusMutation.mutate({
-      memberId: member.id as MemberId,
-      status: "working",
-      task,
-    });
-  };
-
-  if (!member) return null;
-  return (
-      <div className="villa-dispatch-content">
-          <div className="flex items-center gap-3">
-            <MemberHead figure={member.animal} status={gptSeat&&combined?gptSeat.status:member.status} size={44} />
-            <div className="min-w-0 flex-1">
-              <h2 className="text-base font-bold text-[var(--text)]">
-                {combined?"GPT":member.name}
-                <span className="ml-2 text-xs font-semibold text-[var(--dim)]">
-                  {combined?"Chat / Astra":member.role}
-                </span>
-              </h2>
-              <p className="truncate text-[13px] text-[var(--dim)]">
-                {combined?(gptSeat?.status==="working"?"工作中":"休息中"):member.status === "working"
-                  ? `工作中：${member.task || STATUS_META.working.hint} · ${elapsedText(member.updated_at)}`
-                  : `休息中 · ${idleCardLine[member.id] ?? ""}`}
-              </p>
-            </div>
-          </div>
-          {combined&&<div className="mt-3 space-y-1" role="group" aria-label="选择 GPT 派活对象">{gptRows.map(m=><button type="button" key={m.id} aria-pressed={member.id===m.id} disabled={statusMutation.isPending} onClick={()=>{setTarget(m.id);setSentTask(null);setDraftError(null);}} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm ${member.id===m.id?"ring-1 ring-[var(--accent)]":"bg-[var(--bg)]/80"}`}><span className="h-2 w-2 shrink-0 rounded-full" style={{background:statusDotColor(m.status,"self")}}/><b className="shrink-0">{m.id==="gpt-chat"?"Chat":"Astra"}</b><span className="min-w-0 flex-1 break-words">{STATUS_META[m.status].label}{m.task?" · "+m.task:""}</span>{member.id===m.id&&<small>已选</small>}</button>)}</div>}
-          {sentTask && (
-            <p role="status" className="mt-3 rounded-2xl bg-[var(--bg)]/80 px-3 py-2 text-sm text-[var(--text)]">
-              已派发 ✓ {sentTask}
-            </p>
-          )}
-          <div className="mt-3 flex items-center gap-2">
-            <input
-              {...FIELDS.setMemberStatus.task}
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setDraftError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") sendDispatch();
-              }}
-              placeholder={`给${member.name}派个活儿…`}
-              aria-label={`给${member.name}的任务`}
-              className="min-w-0 flex-1 rounded-full bg-[var(--bg)]/80 px-4 py-2.5 text-sm text-[var(--text)] outline-none placeholder:text-[var(--dim)]"
-            />
-            <button
-              type="button"
-              onClick={sendDispatch}
-              disabled={statusMutation.isPending}
-              aria-label={`派活给${member.name}`}
-              className="shrink-0 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-white shadow-md disabled:opacity-60"
-            >
-              派活
-            </button>
-          </div>
-          {draftError && (
-            <p role="alert" className="mt-2 text-[13px] font-semibold text-[#c0392b]">
-              {draftError}
-            </p>
-          )}
-          {member.status === "working" && (
-            <button
-              type="button"
-              disabled={statusMutation.isPending}
-              onClick={() =>
-                statusMutation.mutate({
-                  memberId: member.id as MemberId,
-                  status: "idle",
-                  task: "",
-                })
-              }
-              aria-label={`让${member.name}完成当前任务，休息一下`}
-              className="mt-3 w-full rounded-full bg-[var(--bg)]/80 px-5 py-2.5 text-sm font-bold text-[var(--dim)] shadow-sm disabled:opacity-60"
-            >
-              完成，休息一下
-            </button>
-          )}
-      </div>
-  );
 }
 
 /**

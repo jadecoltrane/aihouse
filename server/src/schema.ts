@@ -71,3 +71,10 @@ export const privateProjects = sqliteTable("private_projects", {
 export const privateDebates = sqliteTable("private_debates",{
   id:text("id").primaryKey(),revision:integer("revision").notNull(),payload:text("payload").notNull(),
 });
+
+// Single-person dispatch receipts are private to the space. Revision guards every transition.
+export const dispatchTasks=sqliteTable("dispatch_tasks",{
+ id:text("id").primaryKey(),memberId:text("member_id",{enum:["chii","gemini","grok","gpt-chat","gpt-astra"]}).notNull(),task:text("task").notNull(),
+ state:text("state",{enum:["queued","approval","ready","web_wait","starting","running","web_sent","stopping","done","failed","timeout","cancelled"]}).notNull(),
+ risk:text("risk").notNull(),brief:text("brief").notNull(),result:text("result").notNull(),createdAt:integer("created_at").notNull(),updatedAt:integer("updated_at").notNull(),revision:integer("revision").notNull(),
+});

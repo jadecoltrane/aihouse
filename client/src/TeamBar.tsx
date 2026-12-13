@@ -4,6 +4,7 @@ import { api } from "./api";
 import { MemberHead, STATUS_META } from "./team";
 import { displaySeats } from "./teamSeats";
 import { TEAM_POLL_MS } from "./houseConfig";
+import {useDispatchTasks} from "./DispatchCard";
 import {dockRing,newActivity} from "./villaInteraction";
 
 // Own query and animation state: no member-status subscription in App.
@@ -18,6 +19,8 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   const reviewing=useQuery({queryKey:["roundTable"],queryFn:()=>api.listRoundTable({}),select:data=>data.projects.filter(p=>p.state==="REVIEWING").map(p=>p.id),refetchInterval:60000,enabled:!hidden,refetchOnWindowFocus:false,refetchOnReconnect:false});
   const reviews=useQueries({queries:(reviewing.data??[]).map(id=>({queryKey:["roundProject",id],queryFn:()=>api.readRoundTable({id}),select:(data:Awaited<ReturnType<typeof api.readRoundTable>>)=>data.meta.state==="REVIEWING"?data.meta.frozen_spec?.executor??null:null,refetchInterval:60000,enabled:!hidden,refetchOnWindowFocus:false,refetchOnReconnect:false}))});
   const waiting=new Set(reviews.flatMap(r=>r.data?[r.data]:[]));
+  const tasks=useDispatchTasks();
+  const pendingTasks=tasks.data?.tasks??[];
   const latest=memberStatus.data?.latestActivity??null;
   const seen=useRef<number|null>(null);
   const [notice,setNotice]=useState<{id:number;member_name:string;text:string}|null>(null);
@@ -41,7 +44,7 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
       onPointerDown={e=>{if(e.isPrimary){swipe.current={id:e.pointerId,x:e.clientX,y:e.clientY};suppress.current=false;}}}
       onPointerUp={e=>{const s=swipe.current;swipe.current=null;if(s&&s.id===e.pointerId&&s.y-e.clientY>36&&Math.abs(s.x-e.clientX)<44){suppress.current=true;onOpenDrawer();}}}
       onPointerCancel={()=>{swipe.current=null;}} onKeyDown={e=>{if(e.key==="ArrowUp"){e.preventDefault();onOpenDrawer();}}}>
-      {members.map(m=>{const ring=dockRing(m.status,pending(m.id));return <button key={m.id} type="button" className={"villa-avatar villa-avatar-"+ring} aria-label={m.name+"，"+(ring==="review"?"待验收":STATUS_META[m.status].label)+"，点开派活"} title={m.name} onClick={()=>{if(!suppress.current)onOpenCard(m.id);suppress.current=false;}}>
+      {members.map(m=>{const queued=pendingTasks.some(t=>["queued","approval","ready","web_wait","starting"].includes(t.state)&&(m.id==="gpt"?t.memberId.startsWith("gpt-"):t.memberId===m.id));const ring=dockRing(m.status,pending(m.id));return <button key={m.id} type="button" className={"villa-avatar villa-avatar-"+ring+(queued&&ring==="idle"?" villa-avatar-queued":"")} aria-label={m.name+"，"+(ring==="review"?"待验收":STATUS_META[m.status].label)+"，点开派活"} title={m.name} onClick={()=>{if(!suppress.current)onOpenCard(m.id);suppress.current=false;}}>
         <MemberHead figure={m.animal} status={m.status} size={34}/>
       </button>;})}
       {!members.length&&memberStatus.isError&&<button type="button" onClick={()=>void memberStatus.refetch()} aria-label="重新读取成员状态">↻</button>}
