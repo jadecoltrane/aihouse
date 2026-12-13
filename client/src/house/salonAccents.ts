@@ -33,38 +33,102 @@ export function buildSalonAccents() {
 
   const sofa=group("living_cream_sectional"), front=group("living_sectional_long"), back=group("living_sectional_return");
   sofa.add(front,back);
-  // Separate footprints keep wood and rug in the inner L free to walk across.
-  soft(front,1.37,.575,.133,2.823,.064,-.096,ivory,.075,.016,"living_long_base");
-  soft(back,.549,1.475,.133,3.237,.064,-1.132,ivory,.071,.015,"living_return_base");
+  // Upholstered base is a single extrusion of the L perimeter. Its concave
+  // elbow turns inward with a cove, leaving the coffee/aisle floor untouched.
+  const body=new T.Shape(), X=(x:number,z:number)=>body.lineTo(x,-z),
+    Q=(x:number,z:number,a:number,b:number)=>body.quadraticCurveTo(x,-z,a,-b);
+  body.moveTo(2.228,-.177);X(3.415,.177);Q(3.482,.177,3.482,.101);
+  X(3.482,-1.768);Q(3.482,-1.846,3.400,-1.846);
+  X(3.066,-1.846);Q(2.987,-1.846,2.987,-1.765);
+  X(2.987,-.438);Q(2.987,-.357,2.905,-.357);
+  X(2.228,-.357);Q(2.161,-.357,2.161,-.281);
+  X(2.161,.099);Q(2.161,.177,2.228,.177);
+  const rail=new T.ExtrudeGeometry(body,{depth:.066,bevelEnabled:true,bevelThickness:.020,bevelSize:.020,
+    bevelSegments:2,curveSegments:3}).rotateX(-Math.PI/2);
+  mesh(sofa,rail,ivory,0,.125,0,"living_one_piece_l_frame");
   for(const [g,x,z] of [
-    [front,2.235,.125],[front,3.392,.125],[front,2.226,-.276],
-    [back,3.408,-1.751],[back,3.068,-1.755],[back,3.405,-.540],
-  ] as const)cylinder(g,.023,.019,.069,gold,x,.0345,z,8);
-  soft(front,1.331,.178,.413,2.831,.173,.105,ivory,.052,.022,"living_sectional_clean_back");
-  soft(back,.165,1.525,.413,3.422,.173,-1.098,ivory,.052,.021,"living_sectional_wall_back");
-  soft(front,.116,.435,.256,2.201,.167,-.112,ivory,.041,.020,"living_sectional_rounded_arm");
-  soft(back,.446,.128,.258,3.228,.165,-1.797,ivory,.041,.020,"living_return_rounded_end");
-  for(const seat of plan.seats){
-    const isReturn=seat.facingDeg===270, g=isReturn?back:front;
-    soft(g,isReturn?.408:(seat.id==="living_sofa_l"?.448:.514),isReturn?.595:.419,.104,seat.x,.196,seat.z,ivory,.071,.016,seat.id);
-    // One fine welt below the upper cushion edge, not an extra sitting surface.
-    soft(g,isReturn?.413:(seat.id==="living_sofa_l"?.453:.519),isReturn?.600:.424,.014,seat.x,.235,seat.z,piping,.069,.004);
+    [front,2.220,.12],[front,2.789,.13],[front,3.409,.123],[front,2.243,-.262],[front,2.790,-.269],
+    [back,3.066,-1.735],[back,3.398,-1.735],[back,3.403,-.678],
+  ] as const){
+    cylinder(g,.019,.012,.089,trim,x,.0745,z,8,true);
+    cylinder(g,.0125,.011,.031,gold,x,.0155,z,8);
   }
-  soft(front,.505,.452,.10,3.244,.196,-.136,ivory,.066,.016,"living_l_corner_cushion");
-  function pillow(g:T.Group,x:number,y:number,z:number,mat:T.Material,againstWall=false,tilt=0){
-    const q=soft(g,.186,.161,.069,x,0,z,mat,.040,.012);
-    q.geometry.translate(0,-.029,0);
-    q.position.y=y;
-    q.rotation.set(1.37,againstWall?Math.PI/2:0,tilt,"YXZ");
+
+  // Rings of changing width/depth produce sewn bulges, not bevelled flat tops.
+  // The final top pole is directly over the documented interaction point.
+  function puff(g:T.Group,w:number,d:number,h:number,x:number,base:number,z:number,mat:T.Material,name:string,n=20){
+    const profile=[[.0,.76],[.09,.91],[.27,1],[.53,1],[.78,.96],[.93,.76],[.985,.38],[1,.0]];
+    const v:number[]=[],uv:number[]=[],idx:number[]=[];
+    const expo=(t:number)=>Math.sign(t)*Math.pow(Math.abs(t),.45);
+    for(const [height,s] of profile)for(let i=0;i<n;i++){
+      const a=2*Math.PI*i/n,c=expo(Math.cos(a)),k=expo(Math.sin(a));
+      v.push(c*w*s/2,height*h,k*d*s/2);uv.push(i/n,height);
+    }
+    for(let j=0;j<profile.length-1;j++)for(let i=0;i<n;i++){
+      const a=j*n+i,b=j*n+(i+1)%n,c=b+n,d=a+n;idx.push(a,d,b,b,d,c);
+    }
+    for(let i=1;i<n-1;i++)idx.push(0,i,i+1);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute("position",new T.Float32BufferAttribute(v,3));
+    geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+    return mesh(g,geo,mat,x,base,z,name);
   }
-  pillow(front,2.291,.418,.005,pink,false,.18);
-  pillow(front,2.989,.424,.012,lemon,false,-.14);
-  pillow(back,3.350,.412,-1.679,pink,true,.15);
-  // Blanket belongs to the unused tip, rather than covering a seat anchor.
-  const throwTop=soft(back,.225,.145,.012,3.275,.329,-1.776,pink,.021,.003);
-  throwTop.rotation.y=-.17;
-  const throwEnd=soft(back,.215,.105,.010,3.270,.279,-1.858,pink,.020,.003);
-  throwEnd.rotation.x=-1.31;
+  soft(front,1.292,.134,.342,2.822,.183,.119,ivory,.057,.025,"living_foyer_clean_back");
+  plan.seats.forEach((s,i)=>{
+    const chaise=i===3;
+    puff(chaise?back:front,chaise?.492:.414,chaise?1.430:.408,.133,s.x,.167,s.z,ivory,s.id);
+    if(!chaise){
+      const lumbar=puff(front,.410,.334,.113,s.x,.352,.019,trim,"living_loose_lumbar_"+i,16);
+      lumbar.geometry.translate(0,-.051,0);lumbar.rotation.x=1.37;
+    }
+  });
+  // The only projecting arm is the foyer-side end; the chaise stays open to its view.
+  const arm=mesh(front,new T.CapsuleGeometry(.055,.294,4,12),ivory,2.207,.340,-.092,"living_rolled_arm");
+  arm.rotation.x=Math.PI/2;
+  mesh(front,new T.SphereGeometry(.044,10,6).scale(.96,1,.37),trim,2.207,.340,-.279);
+  const shoulder=mesh(front,new T.CapsuleGeometry(.051,.186,4,12),ivory,3.432,.348,-.027,"living_chaise_short_rolled_shoulder");
+  shoulder.rotation.x=Math.PI/2;
+
+  for(const [x,y,z,tilt,mat] of [
+    [2.318,.459,-.014,-.22,pink],[2.571,.441,-.005,.18,ivory],
+    [2.835,.461,-.021,-.12,lemon],[3.099,.444,-.01,.25,trim],[3.324,.457,-.015,-.17,pink],
+  ] as const){
+    const p=puff(front,.205,.206,.073,x,y-.020,z-.065,mat,"living_plush_scatter",14);
+    p.geometry.translate(0,-.037,0);p.rotation.set(1.30,tilt*.34,tilt,"YXZ");
+  }
+  const bolster=mesh(front,new T.CapsuleGeometry(.040,.126,4,10),pink,3.338,.349,-.294,"living_round_bolster");
+  bolster.rotation.z=1.32;bolster.rotation.y=-.31;
+
+  // One continuous knit sheet rolls over the chaise nose. The pleated
+  // cross-section stays continuous across both the flat and hanging parts.
+  const clothSections=[
+    [-1.459,.307],[-1.547,.306],[-1.627,.300],[-1.722,.282],
+    [-1.791,.253],[-1.873,.219],[-1.873,.171],[-1.875,.126],[-1.878,.089],
+  ];
+  const clothPoint=(i:number,u:number)=>{
+    const [z,y]=clothSections[i], k=.007*Math.cos(u*5*Math.PI)+.004*Math.sin(u*12*Math.PI);
+    return new T.Vector3(3.202+.241*u + i*.004,y+(i>=5?k*.7:k*.35),z+(i>=4?k*.8:k*.33));
+  };
+  const cp:number[]=[],ct:number[]=[],ci:number[]=[];
+  for(let i=0;i<clothSections.length;i++)for(let j=0;j<=8;j++){
+    const u=j/4-1,p=clothPoint(i,u);
+    cp.push(p.x,p.y,p.z);ct.push(j/8,i/8);
+    if(i&&j){const a=i*9+j;ci.push(a-10,a-9,a,a-10,a,a-1);}
+  }
+  const knit=new T.BufferGeometry();knit.setAttribute("position",new T.Float32BufferAttribute(cp,3));
+  knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));knit.setIndex(ci);knit.computeVertexNormals();
+  const blanket=pink.clone();blanket.side=T.DoubleSide;materials.push(blanket);
+  mesh(back,knit,blanket,0,0,0,"living_knit_throw");
+  const stitches:number[]=[],stitchUV:number[]=[];
+  for(let i=0;i<clothSections.length-1;i++)for(let j=1;j<=7;j++){
+    const u=j/4-1,a=clothPoint(i,u-.012),b=clothPoint(i+1,u-.012),
+      c=clothPoint(i+1,u+.012),d=clothPoint(i,u+.012);
+    for(const v of [a,b,c,a,c,d]){stitches.push(v.x,v.y+.0009,v.z-.0009);stitchUV.push(0,0);}
+  }
+  const yarn=new T.BufferGeometry();yarn.setAttribute("position",new T.Float32BufferAttribute(stitches,3));
+  yarn.setAttribute("uv",new T.Float32BufferAttribute(stitchUV,2));yarn.computeVertexNormals();
+  const yarnMat=piping.clone();yarnMat.side=T.DoubleSide;materials.push(yarnMat);
+  mesh(back,yarn,yarnMat,0,0,0,"living_knit_stitches");
 
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
   const table=group("collection_table_living_coffee");coffee.add(table);

@@ -23,6 +23,12 @@ const footprint=(name,fp,eps=0)=>{
  assert(Math.abs(b.min.y-y0)<.005,name+" rests on the floor");
  return b;
 };
+const frame=find("living_one_piece_l_frame"), rail=box(frame);
+assert(frame.isMesh&&near(rail.min.y,y0+.105)&&rail.max.y<y0+.223);
+const floorRay=(x,z,o)=>new T.Raycaster(new T.Vector3(x,y0+1,z),new T.Vector3(0,-1,0)).intersectObject(o);
+for(const [x,z] of [[2.35,-.1],[3.26,-.1],[3.2,-1.4],[3.2,-.38]])assert(floorRay(x,z,frame).length,"this exact frame supports both wings without a gap");
+assert(!floorRay(2.43,-.82,frame).length,"frame does not bridge over the L's empty interior");
+assert(box(find("living_rolled_arm")).max.y<y0+.42&&box(find("living_knit_throw")).min.y<rail.min.y);
 const long=footprint("living_sectional_long",LIVING_SECTIONAL.front);
 const short=footprint("living_sectional_return",LIVING_SECTIONAL.return);
 const lamp=footprint("salon_warm_shaded_floor_lamp",LIVING_SECTIONAL.lamp.footprint);
@@ -114,8 +120,15 @@ for(const slot of livingSeats){
  const approach=new T.Vector3(slot.x,y0+.15,slot.z);
  assert(!collisionParts.some(o=>o.containsPoint(approach)),slot.id+" standing point is in free floor space");
  assert(Math.abs(target.y-y0-.3)<.000001);
- assert.equal(slot.facingDeg,slot.id.includes("return")?270:0);
+ assert.equal(slot.facingDeg,slot.id.endsWith("chaise")?270:0);
 }
+assert(livingSeats.slice(1,3).every((s,i)=>s.seatTarget.x-livingSeats[i].seatTarget.x>.43));
+const lying=seatsOf("living_sectional_return")[0];
+assert.equal(lying.action,"Sleep");
+assert.equal(lying.facingDeg,0);
+const chaise=find("living_sofa_chaise");
+assert(near(floorRay(lying.lieTarget.x,lying.lieTarget.z,chaise)[0].point.y,lying.lieTarget.y));
+assert(box(chaise).max.z-box(chaise).min.z>1.4&&short.max.y<y0+.33,"an open low chaise actually supports lying down");
 const tableTop=box(coffee.getObjectByName("collection_tabletop"));
 const arrangement=find("living_coffee_arrangement");
 for(const name of ["living_afternoon_tea_tray","interior_open_book"]){

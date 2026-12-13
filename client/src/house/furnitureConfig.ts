@@ -212,8 +212,12 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
       seatTarget:{x:seat.x,y:f1+LIVING_SECTIONAL.seatHeight,z:seat.z},
     })),
   },
-  {id:"living_sectional_return",name:"奶油沙发贴墙转角",room:"客厅",floor:1,tags:["Decor"],
-    blocking:true,footprint:LIVING_SECTIONAL.return,slots:[]},
+  {id:"living_sectional_return",name:"奶油沙发开放贵妃位",room:"客厅",floor:1,tags:["Life_Fun","Life_Sleep"],
+    blocking:true,footprint:LIVING_SECTIONAL.return,slots:[{
+      id:"living_chaise_lie",...LIVING_SECTIONAL.chaiseLie.approach,y:f1,facingDeg:LIVING_SECTIONAL.chaiseLie.facingDeg,
+      action:"Sleep",bedHeight:LIVING_SECTIONAL.seatHeight,
+      lieTarget:{x:LIVING_SECTIONAL.chaiseLie.x,y:f1+LIVING_SECTIONAL.seatHeight,z:LIVING_SECTIONAL.chaiseLie.z},
+    }]},
   {
     id: "living_coffee_table",
     name: "白金大理石椭圆茶几",

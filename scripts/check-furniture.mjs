@@ -37,7 +37,7 @@ for (const item of FURNITURE_CATALOG) {
     slots.push(slot);
   }
 }
-assert.equal(slots.filter(s => s.action === "Sleep").length, 4);
+assert.equal(slots.filter(s => s.action === "Sleep" && !s.lieTarget).length, 4);
 assert.equal(seatsOf("studio_work_table").length, 4);
 assert.equal(seatsOf("courtyard_meeting_table").length, 4);
 assert.equal(slots.find(s => s.id === "kitchen_stove_slot").x, STOVE_X);

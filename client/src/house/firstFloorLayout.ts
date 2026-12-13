@@ -25,18 +25,19 @@ export const ROUND_DINING={
 
 /** A genuine L: keep the two blockers separate so the inner floor stays navigable. */
 export const LIVING_SECTIONAL={
-  front:{x0:2.13,x1:3.515,z0:-.395,z1:.204},
-  return:{x0:2.957,x1:3.515,z0:-1.881,z1:-.330},
+  front:{x0:2.13,x1:3.515,z0:-.358,z1:.204},
+  return:{x0:2.957,x1:3.515,z0:-1.892,z1:-.358},
   rug:{x0:2.13,x1:3.516,z0:-1.96,z1:.245},
   lamp:{x:3.365,z:.371,footprint:{x0:3.252,x1:3.478,z0:.258,z1:.484}},
   coffee:{x:2.358,z:-1.09,w:.416,d:.660},
   seatHeight:.30,
   seats:[
-    {id:"living_sofa_l",x:2.36,z:-.13,facingDeg:0,approach:{x:2.36,z:-.57}},
-    {id:"living_sofa_r",x:2.92,z:-.13,facingDeg:0,approach:{x:2.761,z:-.56}},
-    {id:"living_sofa_return_near",x:3.225,z:-.90,facingDeg:270,approach:{x:2.741,z:-.90}},
-    {id:"living_sofa_return_far",x:3.225,z:-1.54,facingDeg:270,approach:{x:2.741,z:-1.54}},
+    {id:"living_sofa_l",x:2.370,z:-.123,facingDeg:0,approach:{x:2.37,z:-.56}},
+    {id:"living_sofa_m",x:2.815,z:-.123,facingDeg:0,approach:{x:2.815,z:-.56}},
+    {id:"living_sofa_r",x:3.260,z:-.123,facingDeg:0,approach:{x:2.815,z:-.64}},
+    {id:"living_sofa_chaise",x:3.230,z:-1.075,facingDeg:270,approach:{x:2.76,z:-1.075}},
   ],
+  chaiseLie:{x:3.23,z:-1.075,facingDeg:0,approach:{x:2.76,z:-1.075}},
 } as const;
 
 /** Right of the entry door. Keep every solid beyond the main foyer lane. */
