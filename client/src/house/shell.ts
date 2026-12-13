@@ -235,7 +235,7 @@ function dressWallWindows(
         cx + (alongX ? 0 : sign * fbOut),
         rel(w.sillY + 0.113, baseY),
         cz + (alongX ? sign * fbOut : 0),
-        w.width + 0.02, 0.19, 0.16, alongX, sign,
+        w.width + 0.08, 0.22, 0.18, alongX, sign,
       );
     }
   }
@@ -421,7 +421,7 @@ export function flowerBox(
   relief(len+.012,.014,0,h/2-rimH-.008,m.brassMatte);
   const flutes=Math.floor(len/.068);
   for(let i=0;i<flutes;i++){
-    relief(.030,bodyH-.055,(i-(flutes-1)/2)*.068,-.021,m.pinkDoor);
+    relief(.030,bodyH-.055,(i-(flutes-1)/2)*.068,-.021,m.windowTrim);
   }
   // 3. 顶沿深色培养土（抬高 0.01 防共面）
   g.add(box(
@@ -451,13 +451,13 @@ export function flowerBox(
   leaves.castShadow = false;
   g.add(leaves);
   // 5. 少量粉白小花自然嵌于薄荷绿枝叶中（柔粉＋鲜奶油白交替，彻底告别窗台碎红点）
-  const bloomN = Math.max(4, Math.min(6, Math.round(len / 0.24)));
+  const bloomN = Math.max(9, Math.min(16, Math.round(len / 0.085)));
   const pinkPts: [number, number, number][] = [];
   const whitePts: [number, number, number][] = [];
   for (let i = 0; i < bloomN; i++) {
     const k = bloomN === 1 ? 0 : (i / (bloomN - 1) - 0.5) * (len - 0.22);
     const outOff = (i % 2 === 0 ? 0.038 : -0.012) * sign;
-    const yOff = i % 2 === 0 ? 0.102 : 0.092;
+    const yOff = i % 2 === 0 ? 0.118 : 0.094;
     const pt: [number, number, number] = [
       alongX ? cx + k : cx + outOff,
       cy + h / 2 + yOff,
@@ -468,7 +468,7 @@ export function flowerBox(
   }
   const addBlooms = (pts: [number, number, number][], mat: THREE.Material) => {
     if (!pts.length) return;
-    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.044, 6, 5), mat, pts.length);
+    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.065, 8, 6), mat, pts.length);
     pts.forEach((p, i) => {
       m4.makeTranslation(p[0], p[1], p[2]);
       inst.setMatrixAt(i, m4);
@@ -509,9 +509,29 @@ export function flowerBox(
 }
 
 /** Keep both rakes with their cut-dependent gable, not the roof slab. */
+// Batched beads and soft planes reuse existing phase-driven emissive and halo materials.
+function facadeFairyLine(g: THREE.Group,m: Materials,a:[number,number,number],b:[number,number,number],yaw:number){
+  const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.13)+1);
+  const beads=new THREE.InstancedMesh(new THREE.SphereGeometry(.022,6,4),m.lampWarm,n);
+  const halos=new THREE.InstancedMesh(new THREE.PlaneGeometry(.17,.17),m.halo,n);
+  const matrix=new THREE.Matrix4(), q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  const scale=new THREE.Vector3(1,1,1);
+  for(let i=0;i<n;i++){
+    const t=i/(n-1), p=new THREE.Vector3(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t);
+    beads.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z));
+    p.x+=Math.sin(yaw)*.027; p.z+=Math.cos(yaw)*.027;
+    halos.setMatrixAt(i,matrix.compose(p,q,scale));
+  }
+  beads.castShadow=false;beads.receiveShadow=false;halos.castShadow=false;halos.receiveShadow=false;
+  beads.name="facade_fairy_beads";halos.name="facade_fairy_halos";halos.renderOrder=13;
+  beads.userData.skipVillaPicking=true;halos.userData.skipVillaPicking=true;g.add(beads,halos);
+}
 function gableLace(g: THREE.Group, m: Materials, z: number): void {
   roofLace(g,m,[.15,.742,z],[1.871,2.468,z],false,.066);
   roofLace(g,m,[1.879,2.468,z],[3.6,.742,z],false,.066);
+  const out=z+Math.sign(z)*.067, yaw=z>0?0:Math.PI;
+  facadeFairyLine(g,m,[.16,.65,out],[1.875,2.37,out],yaw);
+  facadeFairyLine(g,m,[1.89,2.35,out],[3.59,.65,out],yaw);
 }
 
 export function buildShell(m: Materials): GroupMap {
@@ -556,15 +576,19 @@ export function buildShell(m: Materials): GroupMap {
     }
     // A single mitred cream moulding on the approved front and east faces.
     g.add(frontRightBelt(m));
-    g.add(box(3.67, 0.065, 0.06, m.windowTrim, -1.835, 0.12, -3.0, false));
+    g.add(box(3.67, 0.15, 0.14, m.windowTrim, -1.835, 0.095, -3.035, false));
     // 背面腰线补齐东半段，与西半段同高同厚，整圈拉通（原先只到 x=0 为止）
-    g.add(box(3.67, 0.065, 0.06, m.windowTrim, 1.835, 0.12, -3.0, false));
+    g.add(box(3.67, 0.15, 0.14, m.windowTrim, 1.835, 0.095, -3.035, false));
     g.add(westStoneBelt(m));
     // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.03 奶油石门槛压条（y 3.00~3.03），
     // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
     // 2026-12-11 系统性防闪：原 0.02 厚时顶面距楼板顶仅 0.02（近共面），加厚到 0.03 拉开到 0.03
     g.add(box(1.0, 0.03, 0.15, m.stoneCap, 2.35, 0.135, 2.9, false));
     // 东南法式半圆阳台：洁净瓷白阶梯雕花底座（告别棕色厚底），上层微嵌奶油石踏面，整体融入奶油白立面
+    for(let i=0;i<18;i++){
+      const a=-Math.PI/2+i*Math.PI/18,b=-Math.PI/2+(i+1)*Math.PI/18;
+      facadeFairyLine(g,m,[2.35+.83*Math.sin(a),.035,2.9+.83*Math.cos(a)],[2.35+.83*Math.sin(b),.035,2.9+.83*Math.cos(b)],(a+b)/2);
+    }
     const se = new THREE.Mesh(new THREE.CylinderGeometry(0.80, 0.78, 0.082, 24, 1, false, -Math.PI / 2, Math.PI), m.windowTrim);
     se.position.set(2.35, 0.058, 2.9);
     se.castShadow = true; se.receiveShadow = true;
@@ -935,6 +959,8 @@ export function buildShell(m: Materials): GroupMap {
     loftBond.name="north_roof_wall_bond";
     g.add(loftBond);
     dressNorthWindows(makeCutDecor(g), m, "n2", f2, -2.9);
+    const northLights=makeCutDecor(g);
+    facadeFairyLine(northLights,m,[-3.58,2.36,-3.10],[3.58,2.36,-3.10],Math.PI);
   }
 
   /* ---------- 2F 南墙（含工作室南外墙 z=0.40、v17 删正中窗改甜品招牌、左侧大厅方窗＋右侧阳台门） ---------- */
@@ -950,6 +976,24 @@ export function buildShell(m: Materials): GroupMap {
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
     const dgS2 = makeCutDecor(g);
+    // Decorative blind arch: solid wall stays intact, centred over the portico.
+    const blind = new THREE.Group(); blind.name = "front_french_blind_window";
+    blind.position.set(.72,.52,2.985); dgS2.add(blind);
+    blind.add(facadePanel(m,1.02,1.49));
+    for (const side of [-1,1]) {
+      const bx=side*.215;
+      blind.add(box(.405,.88,.038,m.windowTrim,bx,.53,.049,false));
+      for(let j=0;j<10;j++){
+        const louver=box(.335,.028,.036,m.windowTrim,bx,.17+j*.075,.083,false);
+        louver.rotation.x=-.43; blind.add(louver);
+      }
+      blind.add(box(.035,.90,.052,m.windowTrim,bx+side*.19,.53,.079,false));
+    }
+    blind.add(box(.14,.12,.075,m.windowTrim,0,1.42,.078,false));
+    flowerBox(blind,m,0,.02,.16,.97,.18,.19,true,1);
+    // Lower roof edge, attached to the cutaway wall rather than floating in world space.
+    facadeFairyLine(dgS2,m,[-3.35,2.19,.77],[-1.35,2.19,.77],0);
+    facadeFairyLine(dgS2,m,[-1.12,2.44,3.095],[3.58,2.44,3.095],0);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
     placeOnWall(doorGlass, 2.35, balconyDoorH / 2, 2.9, "s", -0.03);
@@ -1069,6 +1113,7 @@ export function buildShell(m: Materials): GroupMap {
     dressWallWindows(g, m, "e2", f2, "e", 0, 3.6);
     const dgE2 = makeCutDecor(g);
     dressEast(dgE2,m,"e2",f2);
+    facadeFairyLine(dgE2,m,[3.78,2.40,-2.82],[3.78,2.40,2.82],Math.PI/2);
     cornerPilaster(dgE2,m,3.688,-2.739,true);
     cornerPilaster(dgE2,m,3.688,2.739,true);
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
@@ -1193,6 +1238,7 @@ export function buildShell(m: Materials): GroupMap {
     if (nIn) g.add(nIn);
     dressNorthWindows(makeCutDecor(g), m, "gableN", f3, -2.9);
     gableLace(makeCutDecor(g), m, -3.002);
+    g.add(box(3.53,.16,.15,m.windowTrim,1.875,.08,-3.035,false));
   }
   {
     const g = makeGroup(G, "wall_3f_s_gable", f3, RIDGE_Y - f3);
@@ -1205,6 +1251,7 @@ export function buildShell(m: Materials): GroupMap {
     if (sIn) g.add(sIn);
     dressRoundWindow(makeCutDecor(g), m, rw.center, rw.y - f3, 2.9, rw.r, "s");
     gableLace(makeCutDecor(g), m, 3.002);
+    g.add(box(3.53,.16,.15,m.windowTrim,1.875,.08,3.035,false));
   }
   {
     const g = makeGroup(G, "wall_3f_e_knee", f3, 0.67);
@@ -1215,7 +1262,7 @@ export function buildShell(m: Materials): GroupMap {
     const eKneeIn = splitFaceByLocalNormal(eKnee, -1, 0, 0, m.wallInner);
     if (eKneeIn) g.add(eKneeIn);
     // v19 P1-2：3F 东檐底线脚延至 ±2.975 与南北山墙外皮齐平收口（y 5.90~5.98）
-    g.add(box(0.08, 0.08, 5.95, m.windowTrim, 3.715, 0.39, 0, false));
+    g.add(box(0.15, 0.16, 5.95, m.windowTrim, 3.735, 0.12, 0, false));
   }
   {
     const g = makeGroup(G, "wall_3f_w_knee", f3, 0.67);
