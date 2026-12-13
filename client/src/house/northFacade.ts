@@ -38,11 +38,6 @@ export function dressNorthWindows(
     if(!q){q=[];faces.set(mat,q);}
     for(const [x,y,d] of [a,b,c])q.push(x,y,-d);
   }
-  function ribbon(mat:T.Material,x:number,y:number,x2:number,y2:number,d:number,width:number){
-    const s=width/(2*Math.hypot(x2-x,y2-y)), dx=(y2-y)*s, dy=(x-x2)*s;
-    const a:Pt=[x+dx,y+dy,d], b:Pt=[x-dx,y-dy,d], c:Pt=[x2-dx,y2-dy,d], e:Pt=[x2+dx,y2+dy,d];
-    tri(mat,a,b,c);tri(mat,a,c,e);
-  }
   function bloom(x:number,y:number,d:number,r:number,seed:number){
     const hue=[rose,petal,trim][seed%3]!;
     const rim=(i:number):Pt=>{
@@ -68,10 +63,6 @@ export function dressNorthWindows(
       const x=cx+(i-(count-1)/2)*w/(count+.25), cy=y-.125+.015*Math.cos(i*3.6);
       sprig(x,cy-.048,.318,.121);
       bloom(x,cy,.343+.008*Math.sin(i),i%3===0?.082:.069,i);
-      if(i%3===1){
-        ribbon(m.leaf,x,cy-.04,x+.039,y-.297,.335,.014);
-        sprig(x+.025,y-.258,.341,.065);sprig(x+.036,y-.301,.347,.042);
-      }
     }
   }
   for(const w of WINDOWS.filter(item=>item.wall===wall)){
@@ -113,14 +104,6 @@ export function dressNorthWindows(
     if(!upper){
       block(-1.868,2.41,.14,3.557,.12,.13);
       block(-1.868,2.50,.18,3.557,.05,.10);
-    }
-  }
-  if(wall==="n1w"){
-    // Matching rose sprays on the solid rear porch piers; no changes to the door or glazing.
-    for(const cx of [-3.28,-.28])for(let i=0;i<12;i++){
-      const y=.28+i*.17,x=cx+.085*Math.sin(i*1.65);
-      sprig(x,y,.16,.10);bloom(x,y+.027,.194,.075,i);
-      if(i%3===0)bloom(x+.065,y-.04,.215,.052,i+1);
     }
   }
   if(wall==="n2"){
