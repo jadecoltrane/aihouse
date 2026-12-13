@@ -8,8 +8,8 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
   };
-  const ivory=matte(0xf5eadb), pink=matte(0xe8b9c9);
-  const lemon=matte(0xf0dead), trim=matte(0xfff5e8), gold=matte(0xd8bc86,.62,.16);
+  const ivory=matte(0xf5e8d8,.92), pink=matte(0xdfa7b9,.91);
+  const lemon=matte(0xe8d3a8), trim=matte(0xfff4e3,.76), gold=matte(0xc8a878,.43,.25);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
   materials.push(shadeMat);
@@ -45,7 +45,7 @@ export function buildSalonAccents() {
   X(2.161,.099);Q(2.161,.177,2.228,.177);
   const rail=new T.ExtrudeGeometry(body,{depth:.066,bevelEnabled:true,bevelThickness:.020,bevelSize:.020,
     bevelSegments:2,curveSegments:3}).rotateX(-Math.PI/2);
-  mesh(sofa,rail,ivory,0,.125,0,"living_one_piece_l_frame");
+  mesh(sofa,rail,trim,0,.125,0,"living_one_piece_l_frame");
   for(const [g,x,z] of [
     [front,2.220,.12],[front,2.789,.13],[front,3.409,.123],[front,2.243,-.262],[front,2.790,-.269],
     [back,3.066,-1.505],[back,3.398,-1.505],[back,3.403,-.678],
@@ -108,7 +108,7 @@ export function buildSalonAccents() {
     [-1.575,.250],[-1.619,.238],[-1.652,.226],[-1.658,.186],[-1.661,.138],[-1.661,.098],
   ] as const;
   const cp:number[]=[],ct:number[]=[],ci:number[]=[];
-  const columns=30;
+  const columns=20;
   for(let i=0;i<rows.length;i++)for(let j=0;j<=columns;j++){
     const u=2*j/columns-1,[rowZ,rowY]=rows[i]!;
     const ripple=Math.cos(j*Math.PI/3)*.0025+Math.cos(u*2*Math.PI)*.0016;
@@ -129,7 +129,7 @@ export function buildSalonAccents() {
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
   const table=group("collection_table_living_coffee");coffee.add(table);
   function oval(g:T.Group,mat:T.Material,y:number,h:number,scale:number,name=""){
-    const geo=new T.CylinderGeometry(1,1,h,40).scale(plan.coffee.w*.5*scale,1,plan.coffee.d*.5*scale);
+    const geo=new T.CylinderGeometry(1,1,h,28).scale(plan.coffee.w*.5*scale,1,plan.coffee.d*.5*scale);
     return mesh(g,geo,mat,0,y,0,name);
   }
   const topY=LIVING_SALON.journal.y;

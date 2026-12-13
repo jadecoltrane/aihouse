@@ -48,8 +48,8 @@ export function atticPalette(p:Palette){
     loungeTrim:rose,
     member:{
       ...p.member,
-      gpt:{wood:cream,edge:tone(0xe4c284),textile:tone(0xf5dfa5)},
-      grok:{wood:cream,edge:tone(0xd49aa7),textile:tone(0xefc1cc)},
+      gpt:{wood:cream,edge:tone(0xd3b17b),textile:tone(0xf0dfb3)},
+      grok:{wood:cream,edge:tone(0xb67c91),textile:tone(0xe7b9c8)},
     },
   };
 }
@@ -62,6 +62,11 @@ export function atticQuilt(p:Palette,warm:boolean){
     ctx.fillStyle=warm?"#f7e9bd":"#f0ccd5";ctx.fillRect(0,0,256,256);
     ctx.strokeStyle=warm?"#e7ce92":"#daa6b6";ctx.lineWidth=1.6;
     ctx.strokeRect(14,15,228,226);
+    // The embroidered border is painted on the existing quilt atlas, not extra geometry.
+    ctx.strokeRect(20,21,216,214);
+    for(const yy of [29,227])for(let x=30;x<240;x+=14){
+      ctx.beginPath();ctx.moveTo(x-4,yy);ctx.quadraticCurveTo(x,yy-5,x+4,yy);ctx.quadraticCurveTo(x,yy+5,x-4,yy);ctx.stroke();
+    }
     ctx.strokeStyle=warm?"#fff5d4":"#fbe4e9";ctx.lineWidth=1.3;
     for(let y=25;y<240;y+=5){
       ctx.fillStyle=y%3?"rgba(255,255,244,.17)":"rgba(159,115,96,.075)";

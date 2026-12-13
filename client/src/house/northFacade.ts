@@ -22,7 +22,7 @@ export function dressNorthWindows(
     return material;
   };
   const trim=paint(0xfffdf6,1.62);
-  const rose=paint(0xff669f,1.45), petal=paint(0xffbad7,1.62);
+  const rose=paint(0xd18ca2,1.45), petal=paint(0xf2c1cc,1.62);
   const rear={...m,windowTrim:trim};
   const block=(x:number,y:number,d:number,w:number,h:number,t:number,mat:T.Material=trim)=>{
     const mesh=box(w,h,t,mat,x,y,-d,false);
@@ -80,6 +80,7 @@ export function dressNorthWindows(
     dressWindow(group,rear,{cx:x,cy:y+h/2,cz:z,w:span,h,facing:"n",type:"B",
       mullionStyle:"cross",raisedCasing:true,casingSegments:wide?14:wall==="gableN"?8:7,curtain:wall==="gableN"?false:"cream"});
     block(x,y+h+.052,.149,.117,.078,.034);
+    block(x,y+h+.052,.173,.072,.040,.012,m.brassMatte);
     for(const side of [-1,1]){
       const edge=x+side*(span/2+.036);
       block(edge,spring,.148,.091,.047,.033);
