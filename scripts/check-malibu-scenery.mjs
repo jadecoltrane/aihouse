@@ -5,8 +5,6 @@ import {buildVilla} from "../client/src/house/index.ts";
 import {malibuShore} from "../client/src/house/malibu.ts";
 import {MALIBU_WEST_DOCK as pier} from "../client/src/house/malibuSceneryWestDock.ts";
 import {MALIBU_LIGHTHOUSE as beacon} from "../client/src/house/malibuSceneryHills.ts";
-import {BAY_HAMLET_HOMES as hamlets} from "../client/src/house/bayHamlets.ts";
-import {BAY_WHEEL} from "../client/src/house/bayWheel.ts";
 import {BAY_WHEEL_PLAZA as plaza,bayPlazaPoint} from "../client/src/house/bayWheelPlaza.ts";
 import {coastCamera,FLOOR_VIEW_LABELS} from "../client/src/houseConfig.ts";
 
@@ -33,12 +31,13 @@ for(const [x,z] of pier.sails){
 }
 for(const [x,z] of [[-9.65,2.54],[12.67,-4.20]])
   assert(h(x,z)<.70,"near island no longer contains cottages");
-for(const [x,z] of hamlets){
-  const hits=ray(x,z,ground);
-  assert(hits.length>=3,"roof, wall and terrain are present under every distant home");
-  const top=hits[0].point.y,bottom=hits.at(-1).point.y;
-  assert(top-bottom>.62&&top-bottom<1.5,"homes remain miniature and grounded");
-  assert(Math.hypot(x-BAY_WHEEL.x,z-BAY_WHEEL.z)>4,"no residential homes in the wheel's plaza");
+// Former hamlet coordinates expose only continuous terrain. Check around
+// each former center too: no walls or roofs left over between the probes.
+for(const [x,z] of [[60.4,-40.1],[64.4,-38.9],[62.7,-47.6],[31,-47.2],[37.2,-49.6],[33.3,-53.7],[53.7,-22.9],[48.5,-21.6],[53.4,-10.2],[55.7,-4.0]]){
+ for(const [dx,dz] of [[0,0],[.27,0],[-.24,.16],[.21,-.19]]){
+  const hits=ray(x+dx,z+dz,ground);
+  assert(hits.length&&hits[0].point.y-hits.at(-1).point.y<.40,"only the far slope remains at former cottage sites");
+ }
 }
 const wheel=ground.getObjectByName("bay_observation_wheel");
 assert(wheel?.isMesh,"the existing wheel remains in its batched land group");
@@ -82,5 +81,5 @@ assert(!night.visible,"decorative lights do not render during clear day");
 villa.setPhase("night");
 assert(night.visible,"landmark and harbor glow share the single nighttime batch");
 assert(villa.stats().triangles<=300000&&villa.stats().drawCalls<=150,"keeps the accepted static cap");
-console.log("Malibu scenery OK: western pier and sails, distant hillside cottages and ivory wheel island, stairs and dock, grounded beacon and an independent coastal camera.");
+console.log("Malibu scenery OK: western pier and sails, open distant hills and ivory wheel island, stairs and dock, grounded beacon and an independent coastal camera.");
 villa.dispose();

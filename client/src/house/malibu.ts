@@ -1,6 +1,5 @@
 import {BAY_WHEEL,createBayWheel} from "./bayWheel";
 import {addBayWheelPlaza,addBayWheelTerrain,BAY_WHEEL_PLAZA} from "./bayWheelPlaza";
-import {addBayHamlets} from "./bayHamlets";
 import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
@@ -448,7 +447,6 @@ export function buildMalibuNeighborhood():T.Group {
   addSeaBridge(earth,night);
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);
-  addBayHamlets(earth,night,ridgeHeight);
   const wheelPropsStart=earth.p.length/3;
   addBayWheelPlaza(earth,night);
   const wheelPropsEnd=earth.p.length/3;

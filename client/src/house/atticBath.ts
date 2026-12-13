@@ -2,6 +2,7 @@ import * as T from "three";
 import type { createCollection } from "./collectionPieces";
 import { easedSlab } from "./diningDesign";
 import { applyTopFinish } from "./tabletopFinishes";
+import { ATTIC_BATH_LAYOUT } from "./atticBathLayout";
 
 type Palette=ReturnType<typeof createCollection>;
 export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMaterial){
@@ -43,7 +44,8 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
       .setAttribute("uv",new T.Float32BufferAttribute(uv,2)).setIndex(indices);
     geo.computeVertexNormals();mesh(g,geo,enamel,0,0,0,name);
   }
-  const tub=group("attic_bubble_tub",2.55,-2.24);
+  const {tub:t,wash:w,towels,screen:sl,mat:ml}=ATTIC_BATH_LAYOUT;
+  const tub=group("attic_bubble_tub",t.x,t.z);
   bowl(tub,"attic_tub_rolled_enamel",[
     [.392,.188,.100],[.436,.223,.135],[.483,.250,.302],[.505,.270,.352],[.501,.271,.371],
     [.484,.255,.379],[.464,.237,.368],[.454,.224,.345],[.413,.188,.250],[.382,.147,.179],
@@ -70,10 +72,16 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   for(const [i,[x,z]] of ([[-.079,.080],[.153,-.044],[.251,.074],[-.147,-.112],[.319,-.075]] as const).entries()){
     oval(tub,powder,x,.378,z,.020,.71,.27,.44).rotation.y=i*1.16;
   }
-  pipe(tub,paleGold,.010,[[.385,.335,-.159],[.385,.472,-.165],[.387,.532,-.142],[.386,.534,-.100],[.386,.504,-.080]],12);
-  cylinder(tub,paleGold,.386,.497,-.079,.016,.021,.014);
-  pipe(tub,paleGold,.006,[[.428,.360,-.146],[.453,.392,-.159],[.461,.494,-.182],[.445,.528,-.156]],8);
-  oval(tub,paleGold,.444,.533,-.153,.017,1,1,.73);
+  // Invisible beneath the opaque water, but a real supporting bowl surface for authored pose contacts.
+  const tubFloor=mesh(tub,new T.CircleGeometry(1,24),enamel,0,.179,0,"attic_tub_contact_floor");
+  tubFloor.rotation.x=-Math.PI/2;tubFloor.scale.set(.383,.147,1);
+  // The deck ring is centered on the end rim, with both the faucet and hand-shower holder grounded on it.
+  cylinder(tub,paleGold,.482,.381,0,.020,.023,.012,12,"attic_tub_faucet_deck");
+  pipe(tub,paleGold,.010,[[.482,.386,0],[.482,.487,0],[.467,.535,0],[.414,.545,0],[.385,.521,0]],12);
+  cylinder(tub,paleGold,.384,.517,0,.013,.017,.012,12,"attic_tub_faucet_spout");
+  cylinder(tub,paleGold,.480,.381,-.067,.011,.015,.009);
+  pipe(tub,paleGold,.005,[[.480,.385,-.067],[.481,.415,-.066],[.474,.475,-.065],[.449,.494,-.064]],8);
+  oval(tub,paleGold,.449,.497,-.063,.013,1.32,.70,.83);
   const tray=easedSlab(.139,.577,.019,.034,.003,p.linen,-.178,.401,0);
   tray.name="attic_bath_caddy";tub.add(tray);
   cylinder(tub,powder,-.179,.431,.093,.026,.023,.060,10,"attic_bath_candle");
@@ -81,7 +89,7 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   cylinder(tub,suds,-.178,.425,-.075,.021,.026,.048,9,"attic_bath_salts");
   cylinder(tub,paleGold,-.178,.451,-.075,.024,.024,.007,9);
 
-  const mat=group("attic_cloud_bath_mat",2.55,-1.62);
+  const mat=group("attic_cloud_bath_mat",ml.x,ml.z);
   const cloud=new T.Shape();
   for(let i=0;i<64;i++){
     const a=2*Math.PI*i/64, r=1+.052*Math.sin(7*a)+.032*Math.sin(5*a+.9);
@@ -92,13 +100,13 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   const matMesh=mesh(mat,new T.ExtrudeGeometry(cloud,{depth:.007,bevelEnabled:false}),powder,0,.0015);
   matMesh.rotation.x=-Math.PI/2;
 
-  const wash=group("attic_bath_washbasin",3.24,-1.36,-Math.PI/2);
+  const wash=group("attic_bath_washbasin",w.x,w.z,-Math.PI/2);
   const counter=easedSlab(.653,.350,.036,.042,.004,enamel,0,.494,0);
   counter.name="attic_ivory_sink_counter";
   if(tabletop)applyTopFinish(counter,tabletop,"honed-cream");
   wash.add(counter);
-  box(wash,p.linen,0,.239,-.014,.515,.438,.269);
-  const plinth=easedSlab(.544,.291,.034,.028,.003,p.linen,0,.035,-.014);
+  box(wash,p.linen,0,.239,.008,.515,.438,.239);
+  const plinth=easedSlab(.544,.250,.034,.028,.003,p.linen,0,.035,.003);
   wash.add(plinth);
   for(const s of [-1,1]){
     box(wash,enamel,s*.123,.259,.125,.230,.314,.018);
@@ -120,40 +128,47 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     a.quadraticCurveTo(width,spring+width*.84,0,spring+width*.88);
     a.quadraticCurveTo(-width,spring+width*.84,-width,spring);a.closePath();return a;
   };
-  mesh(wash,new T.ExtrudeGeometry(arch(.132,.619,.738),{depth:.012,curveSegments:10,bevelEnabled:false}),p.linen,0,0,-.115);
-  mesh(wash,new T.ShapeGeometry(arch(.119,.628,.739),11),amber,0,0,-.102);
-  mesh(wash,new T.ShapeGeometry(arch(.112,.635,.738),11),mirror,0,0,-.101,"attic_bath_arched_mirror");
+  // The knee wall ends below the arch; a rear pedestal on the countertop supports the lit mirror.
+  box(wash,enamel,0,.542,-.071,.032,.096,.039);
+  mesh(wash,new T.ExtrudeGeometry(arch(.128,.582,.674),{depth:.011,curveSegments:10,bevelEnabled:false}),p.linen,0,0,-.085);
+  mesh(wash,new T.ShapeGeometry(arch(.116,.588,.674),11),amber,0,0,-.073);
+  mesh(wash,new T.ShapeGeometry(arch(.110,.594,.674),11),mirror,0,0,-.072,"attic_bath_arched_mirror");
 
-  const rack=group("attic_bath_towel_rack",3.397,-1.90,-Math.PI/2);
+  const rack=group("attic_bath_towel_rack",towels.x,towels.z,-Math.PI/2);
   for(const x of [-.202,.202]){
-    box(rack,paleGold,x,.641,0,.023,.044,.054);
-    oval(rack,paleGold,x,.642,.049,.016);
+    box(rack,paleGold,x,.608,0,.023,.044,.054);
+    oval(rack,paleGold,x,.608,.049,.016);
   }
-  const bar=cylinder(rack,paleGold,0,.646,.05,.009,.009,.408,9);
+  const bar=cylinder(rack,paleGold,0,.612,.05,.009,.009,.408,9);
   bar.rotation.z=Math.PI/2;
   for(const [x,m,h] of [[-.103,powder,.177],[.085,suds,.150]] as const){
-    box(rack,m,x,.639-h/2,.046,.140,h,.027);
-    box(rack,p.linen,x,.649-h,.063,.135,.019,.003);
+    box(rack,m,x,.605-h/2,.046,.140,h,.027);
+    box(rack,p.linen,x,.615-h,.063,.135,.019,.003);
   }
 
-  const screen=group("attic_bath_privacy_screen",2.975,-.94);
-  const screenPane=arch(.424,.172,.591);
-  const curve=(x:number)=> .591+.376*Math.sqrt(1-(x/.424)**2);
-  // Keep high point central and arch ends below the attic rafter.
-  const outline=screenPane.getPoints(12);
-  const glass=new T.MeshStandardMaterial({color:0xf5e3d9,transparent:true,opacity:.40,roughness:.88,depthWrite:false,
-    side:T.DoubleSide,forceSinglePass:true});
-  p.register(glass);
-  mesh(screen,new T.ShapeGeometry(screenPane,10),glass,0,0,0,"attic_bath_fluted_translucent_pane").receiveShadow=false;
-  pipe(screen,enamel,.014,outline.map(v=>[v.x,v.y,.007]),36);
-  box(screen,p.linen,0,.164,0,.863,.094,.042);
-  for(const s of [-1,1]){
-    box(screen,p.linen,s*.376,.068,0,.047,.136,.115);
-    oval(screen,paleGold,s*.376,.050,.051,.018,1,.54,1.52);
+  const screen=group("attic_bath_privacy_screen",sl.x,sl.z,Math.PI/2);
+  const pane=arch(.350,.061,.581);
+  // One sheet and one draw; normal ripples suggest reeded glass without parallel bars.
+  const pixels=new Uint8Array(64*4);
+  for(let i=0;i<64;i++){
+    const bend=.33*Math.sin(i/64*2*Math.PI), a=i*4;
+    pixels[a]=128+Math.round(127*bend);pixels[a+1]=128;
+    pixels[a+2]=128+Math.round(127*Math.sqrt(1-bend*bend));pixels[a+3]=255;
   }
-  for(let i=-8;i<=8;i++){
-    const x=i*.044, yTop=curve(x)-.080;
-    if(yTop<.223)continue;
-    box(screen,p.linen,x,(yTop+.214)/2,.003,.0054,yTop-.214,.008);
+  const normals=new T.DataTexture(pixels,64,1);
+  normals.wrapS=T.RepeatWrapping;normals.repeat.set(19,1);normals.needsUpdate=true;
+  p.registerTexture(normals);
+  const glass=new T.MeshStandardMaterial({color:0xe9e4dc,transparent:true,opacity:.34,roughness:.49,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true,normalMap:normals,normalScale:new T.Vector2(.7,1)});
+  p.register(glass);
+  const geom=new T.ShapeGeometry(pane,8), position=geom.getAttribute("position"),uv=geom.getAttribute("uv");
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(position.getX(i)+.350)/.700,position.getY(i));
+  mesh(screen,geom,glass,0,0,0,"attic_bath_fluted_translucent_pane").receiveShadow=false;
+  const frame=arch(.358,.054,.583);
+  frame.holes.push(new T.Path(arch(.345,.067,.575).getPoints(8)));
+  mesh(screen,new T.ExtrudeGeometry(frame,{depth:.009,curveSegments:8,bevelEnabled:false}),paleGold,0,0,-.0045);
+  for(const s of [-1,1]){
+    box(screen,paleGold,s*.302,.034,0,.018,.068,.028);
+    box(screen,paleGold,s*.302,.009,0,.033,.018,.065);
   }
 }

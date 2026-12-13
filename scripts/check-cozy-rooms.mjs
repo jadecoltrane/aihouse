@@ -16,10 +16,11 @@ const named=(root,name)=>{
  const node=root.getObjectByName(name);
  assert(node,name);return node;
 };
-const cases=["studio_compact_arch_shelf","studio_low_cream_storage","study_low_cream_storage"].map(n=>named(studio,n));
+const cases=["studio_compact_arch_shelf","studio_low_cream_storage"].map(n=>named(studio,n));
 let displayed=0;
 for(const g of cases)g.traverse(m=>{if(m.name==="quiet_display_book")displayed++;});
-assert.equal(displayed,14);
+assert.equal(displayed,11);
+assert(!studio.getObjectByName("study_low_cream_storage"),"old piano-side beige cabinet removed");
 const outer=box(cases[0]), lows=cases.slice(1).map(box);
 assert([outer,...lows].every(b=>Math.abs(b.min.y-FLOOR_Y.f2)<1e-5),"all cabinetry sits on the floor");
 const northWindows=WINDOWS.filter(w=>w.wall==="n2");

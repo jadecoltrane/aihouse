@@ -1,3 +1,4 @@
+import { ATTIC_BATH_LAYOUT } from "./atticBathLayout";
 import { F2_WARDROBE } from "./secondFloorWardrobe";
 import { KITCHEN_LAYOUT, KITCHEN_TARGETS } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
@@ -214,15 +215,15 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking: true,
     footprint: LIVING_SECTIONAL.front,
     slots: LIVING_SECTIONAL.seats.map(seat=>({
-      id:seat.id,...seat.approach,y:f1,facingDeg:seat.facingDeg,action:"Sit",seatHeight:LIVING_SECTIONAL.seatHeight,
-      seatTarget:{x:seat.x,y:f1+LIVING_SECTIONAL.seatHeight,z:seat.z},
+      id:seat.id,...seat.approach,y:f1,facingDeg:seat.facingDeg,action:"Sit",seatHeight:seat.id==="living_sofa_chaise"?LIVING_SECTIONAL.chaise.top:LIVING_SECTIONAL.seatHeight,
+      seatTarget:{x:seat.x,y:f1+(seat.id==="living_sofa_chaise"?LIVING_SECTIONAL.chaise.top:LIVING_SECTIONAL.seatHeight),z:seat.z},
     })),
   },
   {id:"living_sectional_return",name:"奶油沙发开放贵妃位",room:"客厅",floor:1,tags:["Life_Fun","Life_Sleep"],
     blocking:true,footprint:LIVING_SECTIONAL.return,slots:[{
       id:"living_chaise_lie",...LIVING_SECTIONAL.chaiseLie.approach,y:f1,facingDeg:LIVING_SECTIONAL.chaiseLie.facingDeg,
-      action:"Sleep",bedHeight:LIVING_SECTIONAL.seatHeight,
-      lieTarget:{x:LIVING_SECTIONAL.chaiseLie.x,y:f1+LIVING_SECTIONAL.seatHeight,z:LIVING_SECTIONAL.chaiseLie.z},
+      action:"Sleep",bedHeight:LIVING_SECTIONAL.chaise.top,
+      lieTarget:{x:LIVING_SECTIONAL.chaiseLie.x,y:f1+LIVING_SECTIONAL.chaise.top,z:LIVING_SECTIONAL.chaiseLie.z},
     }]},
   {
     id: "living_coffee_table",
@@ -309,7 +310,6 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
       slots:[{id:slotId,...approach,y:f2,facingDeg:chair.facingDeg,action:"Rest",seatHeight,
         seatTarget:{...seat,y:f2+seatHeight}}]};
   }),
-  obstacle("study_bookcase","北窗下矮书柜","书房",2,1.874,2.866,-2.748,-2.46),
   ...([
     {id:"bed_a1",name:"卧室A法式单人床1",z:F2_SUITE.bed.roseZ},
     {id:"bed_a2",name:"卧室A法式单人床2",z:F2_SUITE.bed.blueZ},
@@ -343,7 +343,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     footprint:PIANO_NOOK.bodyBounds,
     slots:[{
       id:"study_piano_slot",...PIANO_NOOK.approach,facingDeg:PIANO_NOOK.facingDeg,action:"Sit",
-      seatHeight:PIANO_NOOK.seatHeight,seatTarget:PIANO_NOOK.seat,
+      seatHeight:PIANO_NOOK.seatHeight,seatTarget:PIANO_NOOK.seat,interactTarget:PIANO_NOOK.keyboard,
     }],
   },
   {id:"study_bench",name:"粉色丝绒琴凳",room:"书房",floor:2,tags:["Decor"],blocking:true,footprint:PIANO_NOOK.benchBounds,slots:[]},
@@ -365,10 +365,14 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
       slots:[{id:id+"_slot",x:bed.approachX,y:f3,z:bed.z,facingDeg:bed.facing,action:"Sleep",bedHeight:h,
         lieTarget:{x:bed.x+Math.sin(bed.turn)*ATTIC_BEDROOM.coverLocalZ,y:f3+h,z:bed.z}}]};
   }),
-  obstacle("attic_bubble_tub", "阁楼奶白浴缸", "卧室B", 3, 2.042,3.061,-2.529,-1.949),
-  obstacle("attic_bath_washbasin", "阁楼法式盥洗台", "卧室B", 3, 3.063,3.417,-1.69,-1.03),
-  obstacle("attic_bath_towel_rack", "阁楼毛巾架", "卧室B", 3, 3.32,3.424,-2.12,-1.68),
-  obstacle("attic_bath_privacy_screen", "阁楼半透屏风", "卧室B", 3, 2.535,3.450,-1.012,-.861),
+  {id:"attic_bubble_tub",name:"阁楼奶白浴缸",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.tub.footprint,slots:[]},
+  {id:"attic_bath_washbasin",name:"阁楼法式盥洗台",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.wash.footprint,slots:[]},
+  {id:"attic_bath_towel_rack",name:"阁楼毛巾架",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.towels.footprint,slots:[]},
+  {id:"attic_bath_privacy_screen",name:"阁楼半透屏风",room:"卧室B",floor:3,tags:["Decor"],blocking:true,
+    footprint:ATTIC_BATH_LAYOUT.screen.footprint,slots:[]},
   ...ATTIC_BEDROOM.cushions.map((o,i):FurnitureItemConfig=>({id:"attic_cushion_"+i,
     name:"阁楼马卡龙坐垫 "+(i+1),room:"卧室B",floor:3,tags:["Decor"],blocking:true,
     footprint:{x0:o.x-o.r,x1:o.x+o.r,z0:o.z-o.r,z1:o.z+o.r,radius:o.r},slots:[]})),

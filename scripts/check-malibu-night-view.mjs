@@ -20,7 +20,7 @@ for(let i=0;i<mask.count;i++){
 assert(tinted>400&&foyer>1000,"shade applies selectively to distant ridges");
 const shader={uniforms:{},vertexShader:"#include <common>\n#include <begin_vertex>",fragmentShader:"#include <common>\n#include <opaque_fragment>"};
 land.material.onBeforeCompile(shader);
-assert(/vBayRidge/.test(shader.vertexShader)&&/outgoingLight = mix/.test(shader.fragmentShader));
+assert(/vBayGround/.test(shader.vertexShader)&&/outgoingLight = mix/.test(shader.fragmentShader));
 const haze=shader.uniforms.bayHazeStrength;
 villa.setPhase("day");
 assert.equal(haze.value,0);assert(!night.visible);

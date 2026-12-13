@@ -9,9 +9,9 @@ function add(g:T.Group,geo:T.BufferGeometry,m:T.Material,x=0,y=0,z=0,name=""){
 function box(g:T.Group,m:T.Material,w:number,h:number,d:number,x:number,y:number,z:number,name=""){
   return add(g,new T.BoxGeometry(w,h,d),m,x,y,z,name);
 }
-function rod(g:T.Group,m:T.Material,a:XYZ,b:XYZ,r:number,r2=r,name=""){
+function rod(g:T.Group,m:T.Material,a:XYZ,b:XYZ,r:number,r2=r,name="",facets=6){
   const A=new T.Vector3(...a), B=new T.Vector3(...b), d=B.clone().sub(A), mid=A.clone().lerp(B,.5);
-  const o=add(g,new T.CylinderGeometry(r2,r,d.length(),6),m,mid.x,mid.y,mid.z,name);
+  const o=add(g,new T.CylinderGeometry(r2,r,d.length(),facets),m,mid.x,mid.y,mid.z,name);
   o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;
 }
 // Sweeping bass shoulder with a tapered tail and concave treble side, not an upright case.
@@ -51,7 +51,8 @@ function rounded(g:T.Group,m:T.Material,w:number,d:number,h:number,r:number,y:nu
   s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);s.lineTo(a,b-r);
   s.quadraticCurveTo(a,b,a-r,b);s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r);
   s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);
-  add(g,new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:3}),m,0,y,0,name).rotation.x=-Math.PI/2;
+  const mesh=add(g,new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:3}),m,0,y,0,name);
+  mesh.rotation.x=-Math.PI/2;return mesh;
 }
 
 export function buildBabyGrand(m:Palette){
@@ -60,8 +61,8 @@ export function buildBabyGrand(m:Palette){
   const blush=new T.MeshStandardMaterial({color:0xf4bdce,roughness:.90});
   const black=new T.MeshStandardMaterial({color:0x26222a,roughness:.55});
   const soundboard=new T.MeshStandardMaterial({color:0xbf8954,roughness:.65});
-  const lamplight=new T.MeshStandardMaterial({color:0xffebd3,emissive:0xeeb27a,emissiveIntensity:.19,roughness:.86,side:T.DoubleSide});
-  const piano=new T.Group();piano.name="interior_french_baby_grand";piano.position.set(plan.x,0,plan.z);piano.rotation.y=plan.angle;
+  const lamplight=new T.MeshStandardMaterial({color:0xffebd3,emissive:0xeeb27a,emissiveIntensity:.27,roughness:.86,side:T.DoubleSide});
+  const piano=new T.Group();piano.name="interior_french_baby_grand";piano.position.set(plan.x,0,plan.z);piano.rotation.y=plan.angle;piano.scale.setScalar(plan.scale);
   caseLayer(piano,lacquer,.029,.423,1,false,"piano_case_base");
   caseLayer(piano,soundboard,.006,.455,.94,false,"piano_soundboard");
   caseLayer(piano,lacquer,.060,.452,1,true,"piano_curved_case");
@@ -78,7 +79,7 @@ export function buildBabyGrand(m:Palette){
   for(let i=0;i<17;i++){
     const a=-.326+i*.038;
     const t=-.308+i*.018;
-    rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0013,.0013,"piano_string");
+    rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0013,.0013,"piano_string",4);
   }
   box(piano,lacquer,.879,.039,.153,0,.423,.134,"piano_key_shelf");
   box(piano,black,.774,.008,.129,0,.447,.129,"piano_dark_keybed");
@@ -89,11 +90,27 @@ export function buildBabyGrand(m:Palette){
   }
   for(const x of [-.415,.415]) box(piano,lacquer,.049,.025,.132,x,.453,.131,"piano_key_cheek");
   box(piano,champagne,.790,.008,.010,0,.469,.077,"piano_fallboard_gold_line");
-  rod(piano,lacquer,[-.051,.018,.112],[-.057,.409,.095],.010);
-  rod(piano,lacquer,[.051,.018,.112],[.057,.409,.095],.010);
-  for(const x of [-.034,0,.034]){
-    rod(piano,champagne,[x,.055,.096],[x,.035,.155],.008,.007);
-    box(piano,champagne,.017,.013,.043,x,.032,.164,"piano_pedal");
+  const lyre=new T.Group();lyre.name="piano_ornate_pedal_lyre";piano.add(lyre);
+  const scroll=(mat:T.Material,points:XYZ[],r:number,n:number)=>
+    add(lyre,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),n,r,5,false),mat);
+  // Ivory lyre shoulders meet the key shelf and curve into a scalloped gold pedal rail.
+  rounded(lyre,lacquer,.206,.080,.026,.022,.379,"piano_lyre_crown").position.z=.124;
+  rounded(lyre,champagne,.201,.079,.007,.020,.378,"piano_lyre_crown_inlay").position.z=.124;
+  for(const sign of [-1,1]){
+    scroll(lacquer,[[sign*.096,.37,.123],[sign*.099,.302,.131],[sign*.089,.254,.147],
+      [sign*.061,.207,.147],[sign*.073,.136,.151],[sign*.069,.064,.157]],.013,11);
+    scroll(champagne,[[sign*.072,.351,.140],[sign*.081,.294,.147],[sign*.052,.238,.158],
+      [sign*.038,.205,.162],[sign*.053,.173,.163],[sign*.061,.106,.165]],.005,12);
+  }
+  scroll(champagne,[[-.080,.068,.166],[-.035,.058,.167],[0,.064,.167],[.035,.058,.167],[.080,.068,.166]],.006,8);
+  rounded(lyre,lacquer,.174,.067,.031,.020,.024,"piano_carved_pedal_shoe").position.z=.158;
+  add(lyre,new T.SphereGeometry(.013,8,5),champagne,0,.269,.155).scale.set(.66,1.45,.47);
+  for(const [i,p] of plan.pedalLocal.entries()){
+    rod(lyre,champagne,[p.x,.355,.121],[p.x,.069,.165],.003,.003);
+    rod(lyre,champagne,[p.x,.063,.154],[p.x,.039,.211],.006,.010);
+    const pedal=rounded(lyre,champagne,.027,.064,.014,.012,.032,"piano_pedal");
+    pedal.position.x=p.x;pedal.position.z=.220;
+    const anchor=new T.Object3D();anchor.name="piano_pedal_target_"+i;anchor.position.set(p.x,p.y,p.z);lyre.add(anchor);
   }
   const score=new T.Group();score.name="piano_score";score.position.set(0,.512,.057);score.rotation.x=-.25;piano.add(score);
   box(score,lacquer,.267,.016,.048,0,.018,0,"piano_music_rest");
@@ -101,16 +118,17 @@ export function buildBabyGrand(m:Palette){
     const page=new T.Group();page.rotation.y=s*.12;score.add(page);
     box(page,blush,.119,.130,.007,s*.060,.084,.000);
     box(page,m.linen,.115,.125,.006,s*.058,.085,.006);
+    const ink=(m:T.Material,w:number,h:number,x:number,y:number,z:number)=>add(page,new T.PlaneGeometry(w,h),m,x,y,z);
     for(let row=0;row<2;row++){
-      for(let line=0;line<5;line++)box(page,m.ash,.086,.0011,.001,s*.058,.063+row*.046+line*.004,.010);
+      for(let line=0;line<5;line++)ink(m.ash,.086,.0011,s*.058,.063+row*.046+line*.004,.010);
       for(let note=0;note<4;note++){
         const x=s*.058-.030+note*.017,y=.066+row*.046+(note*3%5)*.0035;
-        box(page,black,.004,.0025,.001,x,y,.011);box(page,black,.001,.010,.001,x+.0017,y+.005,.011);
+        ink(black,.004,.0025,x,y,.011);ink(black,.001,.010,x+.0017,y+.005,.011);
       }
     }
   }
 
-  const keysAnchor=new T.Object3D();keysAnchor.name="piano_keyboard_target";keysAnchor.position.set(0,plan.keyboard.height,.159);piano.add(keysAnchor);
+  const keysAnchor=new T.Object3D();keysAnchor.name="piano_keyboard_target";keysAnchor.position.set(plan.keyboardLocal.x,plan.keyboardLocal.y,plan.keyboardLocal.z);piano.add(keysAnchor);
   const bench=new T.Group();bench.name="interior_piano_bench";bench.position.set(plan.seat.x,0,plan.seat.z);bench.rotation.y=plan.angle;
   for(const x of [-.190,.190])for(const z of [-.092,.092]){
     cabriole(bench,lacquer,x,z,.231,"piano_bench_cabriole_leg",.76);
@@ -118,7 +136,7 @@ export function buildBabyGrand(m:Palette){
   }
   rounded(bench,lacquer,.494,.263,.038,.036,.195,"piano_bench_ivory_apron");
   rounded(bench,champagne,.475,.247,.006,.035,.230,"piano_bench_piping");
-  rounded(bench,blush,.462,.238,plan.seatHeight-.234,.047,.234,"piano_bench_blush_cushion");
+  rounded(bench,blush,.462,.238,plan.seatLocal-.234,.047,.234,"piano_bench_blush_cushion");
 
   const rug=new T.Group();rug.name="interior_piano_cream_rug";rug.position.set(plan.rug.x,0,plan.rug.z);
   add(rug,new T.CylinderGeometry(plan.rug.radius,plan.rug.radius,.004,40),m.ash,0,.002,0,"piano_rug_binding");
@@ -127,8 +145,23 @@ export function buildBabyGrand(m:Palette){
   const lamp=new T.Group();lamp.name="interior_piano_floor_lamp";lamp.position.set(plan.lamp.x,0,plan.lamp.z);
   add(lamp,new T.CylinderGeometry(.080,.088,.019,16),lacquer,0,.0095,0);
   add(lamp,new T.CylinderGeometry(.049,.071,.015,12),champagne,0,.026,0);
-  rod(lamp,champagne,[0,.029,0],[0,.778,0],.009,.007);
-  add(lamp,new T.LatheGeometry([new T.Vector2(.144,.715),new T.Vector2(.109,.782),new T.Vector2(.077,.825)],20),lamplight);
-  add(lamp,new T.SphereGeometry(.015,8,5),champagne,0,.834,0);
+  rod(lamp,champagne,[0,.029,0],[0,.832,0],.009,.0055,"piano_lamp_slender_stem");
+  const folds=56, vertices:number[]=[], uv:number[]=[], idx:number[]=[];
+  const profile=[[.152,.754],[.132,.798],[.090,.885]] as const;
+  for(const [j,[r,y]] of profile.entries())for(let i=0;i<=folds;i++){
+    const a=i/folds*Math.PI*2,rad=r+(i%2?.0055:-.0055);
+    vertices.push(rad*Math.cos(a),y,rad*Math.sin(a));uv.push(i/folds,j/(profile.length-1));
+  }
+  for(let j=0;j<profile.length-1;j++)for(let i=0;i<folds;i++){
+    const a=j*(folds+1)+i,b=a+folds+1;idx.push(a,a+1,b,a+1,b+1,b);
+  }
+  const pleat=new T.BufferGeometry();
+  pleat.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+  pleat.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  pleat.setIndex(idx);pleat.computeVertexNormals();
+  add(lamp,pleat,lamplight,0,0,0,"piano_lamp_pleated_ivory_shade");
+  add(lamp,new T.TorusGeometry(.152,.0025,4,28),lacquer,0,.754,0).rotation.x=-Math.PI/2;
+  add(lamp,new T.CylinderGeometry(.090,.090,.008,18),lacquer,0,.884,0);
+  add(lamp,new T.SphereGeometry(.012,8,5),champagne,0,.896,0);
   return {piano,bench,rug,lamp,materials:[lacquer,champagne,blush,black,soundboard,lamplight]};
 }

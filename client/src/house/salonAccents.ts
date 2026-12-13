@@ -8,7 +8,7 @@ export function buildSalonAccents() {
     const m=new T.MeshStandardMaterial({color,roughness,metalness});
     materials.push(m);return m;
   };
-  const ivory=matte(0xf5eadb), piping=matte(0xe9d7c6), pink=matte(0xe8b9c9);
+  const ivory=matte(0xf5eadb), pink=matte(0xe8b9c9);
   const lemon=matte(0xf0dead), trim=matte(0xfff5e8), gold=matte(0xd8bc86,.62,.16);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});
@@ -38,8 +38,8 @@ export function buildSalonAccents() {
   const body=new T.Shape(), X=(x:number,z:number)=>body.lineTo(x,-z),
     Q=(x:number,z:number,a:number,b:number)=>body.quadraticCurveTo(x,-z,a,-b);
   body.moveTo(2.228,-.177);X(3.415,.177);Q(3.482,.177,3.482,.101);
-  X(3.482,-1.768);Q(3.482,-1.846,3.400,-1.846);
-  X(3.066,-1.846);Q(2.987,-1.846,2.987,-1.765);
+  X(3.482,-1.541);Q(3.482,-1.619,3.400,-1.619);
+  X(3.066,-1.619);Q(2.987,-1.619,2.987,-1.538);
   X(2.987,-.438);Q(2.987,-.357,2.905,-.357);
   X(2.228,-.357);Q(2.161,-.357,2.161,-.281);
   X(2.161,.099);Q(2.161,.177,2.228,.177);
@@ -48,7 +48,7 @@ export function buildSalonAccents() {
   mesh(sofa,rail,ivory,0,.125,0,"living_one_piece_l_frame");
   for(const [g,x,z] of [
     [front,2.220,.12],[front,2.789,.13],[front,3.409,.123],[front,2.243,-.262],[front,2.790,-.269],
-    [back,3.066,-1.735],[back,3.398,-1.735],[back,3.403,-.678],
+    [back,3.066,-1.505],[back,3.398,-1.505],[back,3.403,-.678],
   ] as const){
     cylinder(g,.019,.012,.089,trim,x,.0745,z,8,true);
     cylinder(g,.0125,.011,.031,gold,x,.0155,z,8);
@@ -56,10 +56,10 @@ export function buildSalonAccents() {
 
   // Rings of changing width/depth produce sewn bulges, not bevelled flat tops.
   // The final top pole is directly over the documented interaction point.
-  function puff(g:T.Group,w:number,d:number,h:number,x:number,base:number,z:number,mat:T.Material,name:string,n=20){
+  function puff(g:T.Group,w:number,d:number,h:number,x:number,base:number,z:number,mat:T.Material,name:string,n=20,cornerPower=.45){
     const profile=[[.0,.76],[.09,.91],[.27,1],[.53,1],[.78,.96],[.93,.76],[.985,.38],[1,.0]] as const;
     const v:number[]=[],uv:number[]=[],idx:number[]=[];
-    const expo=(t:number)=>Math.sign(t)*Math.pow(Math.abs(t),.45);
+    const expo=(t:number)=>Math.sign(t)*Math.pow(Math.abs(t),cornerPower);
     for(const [height,s] of profile)for(let i=0;i<n;i++){
       const a=2*Math.PI*i/n,c=expo(Math.cos(a)),k=expo(Math.sin(a));
       v.push(c*w*s/2,height*h,k*d*s/2);uv.push(i/n,height);
@@ -76,7 +76,7 @@ export function buildSalonAccents() {
   soft(front,1.292,.134,.342,2.822,.183,.119,ivory,.057,.025,"living_foyer_clean_back");
   plan.seats.forEach((s,i)=>{
     const chaise=i===3;
-    puff(chaise?back:front,chaise?.492:.414,chaise?1.430:.408,.133,s.x,.167,s.z,ivory,s.id);
+    puff(chaise?back:front,chaise?.492:.414,chaise?plan.chaise.depth:.408,chaise?plan.chaise.top-.167:.133,s.x,.167,s.z,ivory,s.id,20,chaise?.69:.45);
     if(!chaise){
       const lumbar=puff(front,.410,.334,.113,s.x,.352,.019,trim,"living_loose_lumbar_"+i,16);
       lumbar.geometry.translate(0,-.051,0);lumbar.rotation.x=1.37;
@@ -93,42 +93,38 @@ export function buildSalonAccents() {
     [2.318,.459,-.014,-.22,pink],[2.571,.441,-.005,.18,ivory],
     [2.835,.461,-.021,-.12,lemon],[3.099,.444,-.01,.25,trim],[3.324,.457,-.015,-.17,pink],
   ] as const){
-    const p=puff(front,.205,.206,.073,x,y-.020,z-.065,mat,"living_plush_scatter",14);
-    p.geometry.translate(0,-.037,0);p.rotation.set(1.30,tilt*.34,tilt,"YXZ");
+    const p=puff(front,.231,.236,.089,x,y-.048,z-.083,mat,"living_plush_scatter",14);
+    p.geometry.translate(0,-.044,0);p.rotation.set(1.31,tilt*.34,tilt,"YXZ");
   }
-  const bolster=mesh(front,new T.CapsuleGeometry(.040,.126,4,10),pink,3.338,.349,-.294,"living_round_bolster");
-  bolster.rotation.z=1.32;bolster.rotation.y=-.31;
 
-  // One continuous knit sheet rolls over the chaise nose. The pleated
-  // cross-section stays continuous across both the flat and hanging parts.
-  const clothSections=[
-    [-1.459,.307],[-1.547,.306],[-1.627,.300],[-1.722,.282],
-    [-1.791,.253],[-1.873,.219],[-1.873,.171],[-1.875,.126],[-1.878,.089],
+  // One continuous knit skin with shallow folded ribs, without the old stitched
+  // overlay fighting the cloth in the depth buffer.
+  const cushion=back.getObjectByName("living_sofa_chaise")!;
+  sofa.updateMatrixWorld(true);
+  const clothRay=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+  const support=[cushion,sofa.getObjectByName("living_one_piece_l_frame")!];
+  const rows=[
+    [-1.255,0],[-1.330,0],[-1.405,0],[-1.455,0],[-1.491,0],[-1.521,0],[-1.548,.270],
+    [-1.575,.250],[-1.619,.238],[-1.652,.226],[-1.658,.186],[-1.661,.138],[-1.661,.098],
   ] as const;
-  const clothPoint=(i:number,u:number)=>{
-    const [z,y]=clothSections[i]!, k=.007*Math.cos(u*5*Math.PI)+.004*Math.sin(u*12*Math.PI);
-    return new T.Vector3(3.202+.241*u + i*.004,y+(i>=5?k*.7:k*.35),z+(i>=4?k*.8:k*.33));
-  };
   const cp:number[]=[],ct:number[]=[],ci:number[]=[];
-  for(let i=0;i<clothSections.length;i++)for(let j=0;j<=8;j++){
-    const u=j/4-1,p=clothPoint(i,u);
-    cp.push(p.x,p.y,p.z);ct.push(j/8,i/8);
-    if(i&&j){const a=i*9+j;ci.push(a-10,a-9,a,a-10,a,a-1);}
+  const columns=30;
+  for(let i=0;i<rows.length;i++)for(let j=0;j<=columns;j++){
+    const u=2*j/columns-1,[rowZ,rowY]=rows[i]!;
+    const ripple=Math.cos(j*Math.PI/3)*.0025+Math.cos(u*2*Math.PI)*.0016;
+    const x=3.224+u*.177+i*.0012;
+    const z=rowZ+(rowZ<=-1.652?Math.abs(ripple)*-.60:ripple);
+    clothRay.ray.origin.set(x,1,z);
+    const top=clothRay.intersectObjects(support,false)[0]?.point.y;
+    const y=Math.max(rowY+ripple*.66,top===undefined?0:top+.023+Math.abs(ripple)+.004*Math.abs(u));
+    cp.push(x,y,z);ct.push(j/columns,i/(rows.length-1));
+    if(i&&j){const a=i*(columns+1)+j;ci.push(a-columns-2,a-columns-1,a,a-columns-2,a,a-1);}
   }
   const knit=new T.BufferGeometry();knit.setAttribute("position",new T.Float32BufferAttribute(cp,3));
-  knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));knit.setIndex(ci);knit.computeVertexNormals();
-  const blanket=pink.clone();blanket.side=T.DoubleSide;materials.push(blanket);
+  knit.setAttribute("uv",new T.Float32BufferAttribute(ct,2));
+  knit.setIndex(ci);knit.computeVertexNormals();
+  const blanket=new T.MeshStandardMaterial({color:0xe5b0c3,roughness:.94,side:T.DoubleSide});materials.push(blanket);
   mesh(back,knit,blanket,0,0,0,"living_knit_throw");
-  const stitches:number[]=[],stitchUV:number[]=[];
-  for(let i=0;i<clothSections.length-1;i++)for(let j=1;j<=7;j++){
-    const u=j/4-1,a=clothPoint(i,u-.012),b=clothPoint(i+1,u-.012),
-      c=clothPoint(i+1,u+.012),d=clothPoint(i,u+.012);
-    for(const v of [a,b,c,a,c,d]){stitches.push(v.x,v.y+.0009,v.z-.0009);stitchUV.push(0,0);}
-  }
-  const yarn=new T.BufferGeometry();yarn.setAttribute("position",new T.Float32BufferAttribute(stitches,3));
-  yarn.setAttribute("uv",new T.Float32BufferAttribute(stitchUV,2));yarn.computeVertexNormals();
-  const yarnMat=piping.clone();yarnMat.side=T.DoubleSide;materials.push(yarnMat);
-  mesh(back,yarn,yarnMat,0,0,0,"living_knit_stitches");
 
   const coffee=group("living_coffee_arrangement",plan.coffee.x,plan.coffee.z);
   const table=group("collection_table_living_coffee");coffee.add(table);
@@ -172,10 +168,10 @@ export function buildSalonAccents() {
 
   const p=plan.lamp;
   const lamp=group("salon_warm_shaded_floor_lamp",p.x,p.z);
-  cylinder(lamp,.066,.092,.027,ivory,0,.0135,0);
-  cylinder(lamp,.056,.059,.014,gold,0,.028,0);
-  cylinder(lamp,.011,.016,.790,trim,0,.426,0,8,true);
-  cylinder(lamp,.020,.013,.042,gold,0,.831,0,8);
+  // One champagne pedestal from its circular foot to the actual shade socket.
+  const pedestal=[[0,0],[.088,0],[.088,.013],[.077,.024],[.036,.028],[.026,.041],
+    [.021,.057],[.018,.831],[.026,.858],[.027,.905],[.019,.926],[0,.926]];
+  mesh(lamp,new T.LatheGeometry(pedestal.map(([r,y])=>new T.Vector2(r!,y!))),gold,0,0,0,"salon_floor_lamp_pedestal");
   const pleats=new T.CylinderGeometry(.061,.108,.176,24,2,true);
   const pos=pleats.getAttribute("position");
   for(let i=0;i<pos.count;i++){

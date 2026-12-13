@@ -981,8 +981,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     addRoomPendant(studioPendant, m, "brass-bud", suite?-1.77:-1.65, studioMountY, suite?-1.132:-1.1, studioMountY - 2.05);
 
     /* ---------- 2F 东北书房／阅读角（x 1.45~3.525, z -2.825~-0.45） ---------- */
-    if(suite)g.add(quietBookcase(suite,"study_low_cream_storage",2.37,-2.61,0,false));
-    else{
+    if(!suite){
       addBookcase(wallLinked(g, "wall_2f_e"), fm, 3.32, -2.4, 0.76, 1.12, 0.3, -Math.PI / 2, 51);
       addBookcase(g, fm, 3.33, -1.45, 0.96, 0.56, 0.28, -Math.PI / 2, 67);
     }

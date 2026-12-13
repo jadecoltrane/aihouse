@@ -51,6 +51,14 @@ const dressing=[
   return b;
 });
 for(let i=0;i<dressing.length;i++)for(let j=i+1;j<dressing.length;j++)assert(!dressing[i].intersectsBox(dressing[j]),"dressing objects remain separate");
+const pedestal=find("salon_floor_lamp_pedestal");
+const pedestalBox=box(pedestal);
+assert(near(pedestalBox.min.y,y0)&&near(pedestalBox.max.y,y0+.926));
+for(const h of [.009,.091,.39,.62,.856,.91]){
+ const origin=new T.Vector3(LIVING_SECTIONAL.lamp.x-.13,y0+h,LIVING_SECTIONAL.lamp.z);
+ assert(new T.Raycaster(origin,new T.Vector3(1,0,0)).intersectObject(pedestal).length,"pedestal joins floor, rod and shade continuously");
+}
+assert(!floor.getObjectByName("living_round_bolster")&&!floor.getObjectByName("living_knit_stitches"));
 const warmShade=find("salon_warm_lamp_shade");
 let addedLight=false;find("salon_warm_shaded_floor_lamp").traverse(o=>{addedLight||=!!o.isLight;});
 assert(!addedLight&&warmShade.material.emissiveIntensity>.1&&warmShade.material.emissiveIntensity<.23&&!warmShade.castShadow,
@@ -119,7 +127,7 @@ for(const slot of livingSeats){
  assert(hits.length&&near(hits[0].point.y,target.y),slot.id+" hits the top face of its own cushion");
  const approach=new T.Vector3(slot.x,y0+.15,slot.z);
  assert(!collisionParts.some(o=>o.containsPoint(approach)),slot.id+" standing point is in free floor space");
- assert(Math.abs(target.y-y0-.3)<.000001);
+ assert(Math.abs(target.y-y0-slot.seatHeight)<.000001);
  assert.equal(slot.facingDeg,slot.id.endsWith("chaise")?270:0);
 }
 assert(livingSeats.slice(1,3).every((s,i)=>s.seatTarget.x-livingSeats[i].seatTarget.x>.43));
@@ -128,7 +136,7 @@ assert.equal(lying.action,"Sleep");
 assert.equal(lying.facingDeg,0);
 const chaise=find("living_sofa_chaise");
 assert(near(floorRay(lying.lieTarget.x,lying.lieTarget.z,chaise)[0].point.y,lying.lieTarget.y));
-assert(box(chaise).max.z-box(chaise).min.z>1.4&&short.max.y<y0+.33,"an open low chaise actually supports lying down");
+assert(Math.abs(box(chaise).max.z-box(chaise).min.z-1.214)<.001&&near(box(chaise).max.y,y0+LIVING_SECTIONAL.chaise.top)&&short.max.y<y0+.36,"an open low chaise actually supports lying down");
 const tableTop=box(coffee.getObjectByName("collection_tabletop"));
 const arrangement=find("living_coffee_arrangement");
 for(const name of ["living_afternoon_tea_tray","interior_open_book"]){
