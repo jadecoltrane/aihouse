@@ -478,34 +478,7 @@ export function flowerBox(
   };
   addBlooms(pinkPts, m.shutterPink);
   addBlooms(whitePts, m.windowTrim);
-  // 6. 前沿垂坠花串：3 串粉白玫瑰顺箱前唇垂下，蓬松不贴箱（浅粉白交替）
-  const droopLeaf: [number, number, number][] = [];
-  const droopBloom: [number, number, number][] = [];
-  for (const k of [-0.26, 0, 0.26]) {
-    const kk = k * (len - 0.22);
-    for (let j = 0; j < 3; j++) {
-      const outOff = sign * (depth / 2 + 0.028 + j * 0.014);
-      const pt: [number, number, number] = [
-        alongX ? cx + kk : cx + outOff,
-        cy + h / 2 - 0.045 - j * 0.078,
-        alongX ? cz + outOff : cz + kk,
-      ];
-      (j === 1 ? droopBloom : droopLeaf).push(pt);
-    }
-  }
-  const addDroop = (pts: [number, number, number][], mat: THREE.Material, r: number) => {
-    if (!pts.length) return;
-    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 6, 5), mat, pts.length);
-    pts.forEach((p, i) => {
-      m4.makeScale(1, 1.18, 1);
-      m4.setPosition(p[0], p[1], p[2]);
-      inst.setMatrixAt(i, m4);
-    });
-    inst.castShadow = false;
-    g.add(inst);
-  };
-  addDroop(droopLeaf, m.mintLeaf, 0.05);
-  addDroop(droopBloom, m.shutterPink, 0.042);
+  // Keep all foliage and blooms above the planter lip; no trailing strands.
 }
 
 /** Keep both rakes with their cut-dependent gable, not the roof slab. */
@@ -799,15 +772,7 @@ export function buildShell(m: Materials): GroupMap {
     decor.add(box(0.03, 0.14, 0.03, m.gold, -3.64, 0.92, -0.85, false));
     // 扁平奶油门楣（rel y 1.92~1.98）＋门顶暖光壁灯（中心 y=2.50，总高 ≤0.14）
     decor.add(box(0.06, 0.06, 1.04, m.fence, -3.705, 1.95, -0.5));
-    // 一楼西墙攀墙蔷薇：主藤在侧门北侧墙面，花簇贴墙散开（浅粉玫瑰＋深绿叶）
-    {
-      const vineFlowers: [number, number, number][] = [];
-      for (let i = 0; i < 11; i++) {
-        const t = i / 10;
-        vineFlowers.push([-3.735, 0.35 + t * 2.0, -1.95 + Math.sin(t * 5.2) * 0.34 + (i % 3 - 1) * 0.09]);
-      }
-      roseVine(decor, m, [[-3.70, 1.32, -1.92, 2.35]], vineFlowers);
-    }
+    // Keep the exterior side-door plaster clear of climbing plants.
     // v16：撤下北段假窗尺寸浮雕，保持干净实墙面（避让室内冰箱与西棚玫瑰藤）
     // 西墙玫瑰藤已随 v12 移至西棚中柱 -1.25／南柱 +0.35／北柱 -2.85＋顶西梁（见 courtyard.ts），墙面不再挂藤
   }
@@ -965,21 +930,7 @@ export function buildShell(m: Materials): GroupMap {
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
     dressWallWindows(g, m, "s2", f2, "s", 2.9);
     const dgS2 = makeCutDecor(g);
-    // Decorative blind arch: solid wall stays intact, centred over the portico.
-    const blind = new THREE.Group(); blind.name = "front_french_blind_window";
-    blind.position.set(.72,.52,2.985); dgS2.add(blind);
-    blind.add(facadePanel(m,1.02,1.49,true));
-    for (const side of [-1,1]) {
-      const bx=side*.215;
-      blind.add(box(.405,.88,.038,m.windowTrim,bx,.53,.049,false));
-      for(let j=0;j<10;j++){
-        const louver=box(.335,.028,.036,m.windowTrim,bx,.17+j*.075,.083,false);
-        louver.rotation.x=-.43; blind.add(louver);
-      }
-      blind.add(box(.035,.90,.052,m.windowTrim,bx+side*.19,.53,.079,false));
-    }
-    blind.add(box(.14,.12,.075,m.windowTrim,0,1.42,.078,false));
-    flowerBox(blind,m,0,.02,.16,.97,.18,.19,true,1);
+    // Solid pink central wall above the portico; keep the horizontal cornice only.
     // Lower roof edge, attached to the cutaway wall rather than floating in world space.
     facadeFairyLine(dgS2,m,[-3.35,2.19,.77],[-1.35,2.19,.77],0);
     facadeFairyLine(dgS2,m,[-1.12,2.44,3.095],[3.58,2.44,3.095],0);
@@ -1045,17 +996,7 @@ export function buildShell(m: Materials): GroupMap {
     }
     // 露台玻璃门（P0-11）：x=-1.20 沿 z 向——两道拱形柱廊＋内侧 z 0.85~2.45 双开透明玻璃门
     for (const z of [0.85, 2.45]) g.add(cyl(0.09, 0.09, H - 0.12, m.trim, -1.2, (H - 0.12) / 2, z, 10));
-    // 花房露台白柱缠浅粉蔷薇藤：藤贴柱面螺旋而上，花簇绕柱散开
-    {
-      const colFlowers: [number, number, number][] = [];
-      for (const cz of [0.85, 2.45]) {
-        for (let i = 0; i < 9; i++) {
-          const a = i * 1.15 + cz;
-          colFlowers.push([-1.2 + Math.cos(a) * 0.125, 0.3 + i * 0.24, cz + Math.sin(a) * 0.125]);
-        }
-      }
-      roseVine(dgS2, m, [[-1.09, 1.22, 2.45, 2.3], [-1.09, 1.22, 0.85, 2.3]], colFlowers);
-    }
+    // Leave the existing conservatory terrace columns clean and unadorned.
     for (const s of [-1, 1]) {
       // P1-4：露台玻璃门扇改单面 Plane（原 0.04 厚盒体，细框 0.05 厚仍包住玻璃、双向留 0.025 间隙）
       dgS2.add(glassPlane(0.61, DOOR_H - 0.10, m.glass, -1.2, (DOOR_H + 0.05) / 2, 1.65 + s * 0.34, Math.PI / 2));
