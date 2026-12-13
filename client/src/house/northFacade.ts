@@ -126,7 +126,7 @@ export function dressNorthWindows(
     }
   }
   if(wall==="n2"){
-    const panel=facadePanel(m,.94,1.58);
+    const panel=facadePanel(m,.94,1.58,true);
     panel.position.set(.828,.63,-.075);
     panel.rotation.y=Math.PI;
     relief.add(panel);
