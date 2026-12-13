@@ -419,7 +419,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
   m.wall.emissive.setHex(VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? 0.25 : phase === "dusk" ? 0.13 : 0.08;
+  m.wall.emissiveIntensity = phase === "night" ? 0.045 : phase === "dusk" ? 0.13 : 0.08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   m.wallInner.emissiveIntensity = phase === "day" ? 0.004 : phase === "morning" ? 0.010 : phase === "dusk" ? 0.024 : 0.036;
   m.trim.emissive.setHex(VILLA_COLORS.windowWhite);
@@ -433,7 +433,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.curtainPink.emissiveIntensity = phase === "night" ? 0.28 : phase === "dusk" ? 0.10 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.042;
+  m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.035;
+  // Fence is non-emissive in daylight; keep only a faint warm ivory lift at night.
+  m.fence.emissive.setHex(phase === "night" ? m.fence.color.getHex() : 0x000000);
+  m.fence.emissiveIntensity = phase === "night" ? 0.03 : 0;
+  m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内暖光层次
   m.floor.emissive.setHex(phase === "morning" ? 0xffdfb8 : 0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? 0.018 : 0.032;
@@ -442,7 +446,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.gold.emissive.setHex(0xfff0f5);
-  m.gold.emissiveIntensity = phase === "night" ? 0.14 : 0.08;
+  m.gold.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
   m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
