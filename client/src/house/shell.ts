@@ -6,7 +6,7 @@ import { addSunroomFrame } from "./sunroomFrame";
 import { facadePanel } from "./facadePanel";
 import { dressEast } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
-import { cornerPilaster, westStoneBelt } from "./facadeJoints";
+import { westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
@@ -712,9 +712,7 @@ export function buildShell(m: Materials): GroupMap {
     // v19 P1-2：西端延至 -3.675 齐平外转角，消除 1F/2F 西北角凹槽
     nsWall(g, -3.675, 3.975, -2.9, H, m.wall, winHoles("n1w", f1), m.wallInner, 1);
     dressNorthWindows(makeCutDecor(g), m, "n1w", f1, -2.9);
-    // v19 P2-2：暖光复古壁灯 ×2 对称微调至 x=-3.13 / -0.16，远离茶室玻璃转角 x=0.00 且不贴西北角
-    const dgNW = makeCutDecor(g);
-    for (const x of [-3.13, -0.16]) dressLantern(dgNW, m, x, rel(2.05, f1), -2.975, "n");
+    // Rear window piers are deliberately unlit; retain only the rear entrance sconces.
   }
   {
     const g = makeGroup(G, "wall_1f_n_e", f1, H);
@@ -760,8 +758,6 @@ export function buildShell(m: Materials): GroupMap {
     const dgE1 = makeCutDecor(g);
     dressEast(dgE1,m,"e1",f1);
     // 东侧转角柱与西侧同款（原先只有西墙有，东南/东北角光秃秃）
-    cornerPilaster(dgE1,m,3.688,-2.745,true);
-    cornerPilaster(dgE1,m,3.688,2.745,true);
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE1, m, 3.525, rel(2.05, f1), -2.4, "w");
 
@@ -804,10 +800,7 @@ export function buildShell(m: Materials): GroupMap {
     decor.add(box(0.03, 0.14, 0.03, m.gold, -3.64, 0.92, -0.85, false));
     // 扁平奶油门楣（rel y 1.92~1.98）＋门顶暖光壁灯（中心 y=2.50，总高 ≤0.14）
     decor.add(box(0.06, 0.06, 1.04, m.fence, -3.705, 1.95, -0.5));
-    cornerPilaster(decor,m,-3.688,-2.745,true);
-    cornerPilaster(decor,m,-3.688,.392,true);
     // 门顶壁灯：简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=-3.675，朝西）
-    dressLantern(decor, m, -3.678, 2.05, -0.5, "w");
     // 一楼西墙攀墙蔷薇：主藤在侧门北侧墙面，花簇贴墙散开（浅粉玫瑰＋深绿叶）
     {
       const vineFlowers: [number, number, number][] = [];
@@ -897,7 +890,6 @@ export function buildShell(m: Materials): GroupMap {
     // 东墙：实心奶油墙（v14：B 窗 w1f_tea_e 已删；v19 P1-2：南止于 -2.975 紧顶主楼北墙外皮，零重叠）
     ewWall(g, 3.6, -5.075, -2.975, H, m.wall, winHolesEW("teaE", f1), m.wallInner, -1);
     // 壁灯：中心 y=2.70（框顶上方），简模灯笼罩＋暖光晕（v15 方案 A，墙面 x=3.675，朝东），不加真实点光源，关投影
-    dressLantern(decor, m, 3.675, rel(2.7, f1), -4.0, "e");
     const panel=facadePanel(m,1.22,1.81);
     panel.rotation.y=Math.PI/2;
     panel.position.set(3.675,.265,-4);
@@ -1011,6 +1003,8 @@ export function buildShell(m: Materials): GroupMap {
     );
     placeOnWall(doorArchRing, 2.35, balconyDoorH / 2, 2.9, "s", 0.125);
     dgS2.add(doorArchRing);
+    // The only upstairs exterior wall sconce; mounted to the solid balcony-door pier.
+    dressLantern(dgS2,m,3.156,1.376,2.975,"s",0.72);
     // 法式双开门扇细内框：两侧竖挺止于弹簧线，中缝竖挺伸入拱顶（顶 y=1.82，距拱内缘 ≥0.03），
     // 横档改到弹簧线 y=1.37＋底档 y=0.038；一对浅金门把居中于 z=2.904，零共面
     const doorSideStileH = doorSpringY - 0.028; // 1.342
@@ -1037,7 +1031,6 @@ export function buildShell(m: Materials): GroupMap {
     if (studioSouthInner) g.add(studioSouthInner);
     // 工作室南外墙一对自发光复古壁灯（z=0.49，P1-17）；黄标闪烁次修：灯体 castShadow=false，与全屋其他壁灯一致，消灯周阴影 acne
     // v15 方案 A：方块罩改简模灯笼罩＋墙面暖光晕（墙面 z=0.475，朝南）
-    for (const x of [-3.5, -1.3]) dressLantern(dgS2, m, x, 1.6, 0.475, "s");
     // 2F 西南露台檐口：原红白条纹遮阳篷已删，改纯白檐口板＋细檐线，
     // 贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空。
     {
@@ -1114,8 +1107,6 @@ export function buildShell(m: Materials): GroupMap {
     const dgE2 = makeCutDecor(g);
     dressEast(dgE2,m,"e2",f2);
     facadeFairyLine(dgE2,m,[3.78,2.40,-2.82],[3.78,2.40,2.82],Math.PI/2);
-    cornerPilaster(dgE2,m,3.688,-2.739,true);
-    cornerPilaster(dgE2,m,3.688,2.739,true);
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE2, m, 3.525, rel(4.6, f2), -2.4, "w");
 
@@ -1126,8 +1117,6 @@ export function buildShell(m: Materials): GroupMap {
     ewWall(g, -3.6, -2.825, 0.475, H, m.wall, winHolesEW("w2", f2), m.wallInner, 1);
     dressWallWindows(g, m, "w2", f2, "w", 0, -3.6);
     const wc=makeCutDecor(g);
-    cornerPilaster(wc,m,-3.688,-2.739,true);
-    cornerPilaster(wc,m,-3.688,.382,true);
     // One level bed moulding at the plaster/gable join, underneath the pink eave.
     const gableBed=box(.055,.049,2.998,m.windowTrim,-3.699,2.545,-1.25,false);
     gableBed.name="west_gable_bed_moulding";
