@@ -6,8 +6,8 @@ import { type Materials } from "./materials";
 export function frontRightBelt(m: Materials) {
   // [height above slab group origin, projection from the wall].
   const profile = [
-    [.089, 0], [.089, .042], [.103, .042], [.114, .066],
-    [.146, .066], [.150, .073], [.167, .073], [.167, 0],
+    [.015, 0], [.015, .075], [.043, .075], [.065, .115],
+    [.135, .115], [.15, .14], [.175, .14], [.175, 0],
   ] as const;
   const geo = new T.BufferGeometry();
   const pts: number[] = [], uv: number[] = [], indices: number[] = [];
