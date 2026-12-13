@@ -1,3 +1,4 @@
+import {RESIDENT_DOOR_LEAF} from "./residentDoors";
 import {overviewIndices} from "./overviewIndices";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -577,7 +578,7 @@ export function buildVilla(opts?: {
     frameMat: mats.windowTrim,
   };
   // Preserve the authored chair pivots and movable lift car; pieces remain batched per group.
-  mergeGroupMeshes(root, new Set([...Object.keys(groups), "salon_chair_gemini", "salon_chair_grok", "paris_lift_car"]), vcBatch);
+  mergeGroupMeshes(root, new Set([...Object.keys(groups), "salon_chair_gemini", "salon_chair_grok", "paris_lift_car", RESIDENT_DOOR_LEAF]), vcBatch);
 
   // 透明排序：外玻璃 → 内玻璃 → 电梯玻璃。优先按 mesh 的
   // userData.glassLayer 分层（P1-14），未标注的再按材质实例兜底。

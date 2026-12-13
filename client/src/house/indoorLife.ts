@@ -90,6 +90,7 @@ export function makeTeaSteam(x:number,y:number,z:number){
   });
   const mesh=new T.Mesh(geo,mat);
   mesh.name=TEA_STEAM_NAME;
+  mesh.userData.nonPhysicalWalk=true;
   mesh.position.set(x,y,z);
   mesh.castShadow=false;
   mesh.receiveShadow=false;

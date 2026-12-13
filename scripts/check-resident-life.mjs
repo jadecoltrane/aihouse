@@ -19,6 +19,7 @@ import {
   findGraphPath,
   getSchedulePeriod,
 } from "../client/src/residentLife.ts";
+import { bindResidentDoors, TEA_DOOR } from "../client/src/house/residentDoors.ts";
 import { FLOOR_Y } from "../client/src/house/villaConfig.ts";
 
 globalThis.self = globalThis;
@@ -29,6 +30,10 @@ const villa = buildVilla({ manualViewAnimation: true });
 try {
   const geom = captureVillaWalkGeometry(villa.group, villa.groups);
   const nav = createVillaNavigator(geom, { radius: 0.22, height: 1.08 });
+  const doors = bindResidentDoors(villa.groups);
+  doors.request("geometry-check", []);
+  doors.tick(1, []);
+  const opened = createVillaNavigator(captureVillaWalkGeometry(villa.group,villa.groups),{radius:.22,height:1.08});
   const floorNums = { f1: 1, f2: 2, f3: 3 };
   for (const [fk, graph] of Object.entries(FLOOR_GRAPHS)) {
     const f = floorNums[fk];
@@ -41,7 +46,8 @@ try {
       const pb = graph.nodes[b];
       assert(pa && pb, `Edge ${fk} ${a}->${b} references valid nodes`);
       assert(
-        nav.clearSegment({ floor: f, x: pa[0], z: pa[1] }, { floor: f, x: pb[0], z: pb[1] }),
+        (a === TEA_DOOR.inside && b === TEA_DOOR.teaSide ? opened : nav).clearSegment(
+          { floor: f, x: pa[0], z: pa[1] }, { floor: f, x: pb[0], z: pb[1] }),
         `Edge ${fk} ${a}->${b} must be collision-free`,
       );
     }

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bindResidentDoors, TEA_DOOR } from "./house/residentDoors";
 import { FLOOR_Y, LAYOUT } from "./house/villaConfig";
 import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { FIRST_FLOOR_PLAN, LIVING_SECTIONAL, ROUND_DINING } from "./house/firstFloorLayout";
@@ -83,6 +84,8 @@ export const FLOOR_GRAPHS: Readonly<Record<ResidentFloor, GraphDef>> = {
       living_sofa_app: [1.80, -0.45],
       living_chaise_app: [1.75, -1.00],
       living_hearth: [1.75, -1.65],
+      [TEA_DOOR.inside]: TEA_DOOR.a,
+      [TEA_DOOR.teaSide]: TEA_DOOR.b,
       dining_north: [0.12, -1.20],
       dining_nw_app: [-1.00, -1.30],
       kitchen_pass: [-1.30, -1.56],
@@ -110,6 +113,8 @@ export const FLOOR_GRAPHS: Readonly<Record<ResidentFloor, GraphDef>> = {
       ["lift_lobby", "living_chaise_app"],
       ["living_sofa_app", "living_chaise_app"],
       ["living_chaise_app", "living_hearth"],
+      ["living_hearth", TEA_DOOR.inside],
+      [TEA_DOOR.inside, TEA_DOOR.teaSide],
       ["dining_east", "dining_north"],
       ["dining_north", "dining_nw_app"],
       ["dining_nw_app", "kitchen_pass"],
@@ -215,7 +220,13 @@ const diningSeatByMember = (member: ResidentId) => {
 
 const ALL_RESIDENTS: readonly ResidentId[] = ["chii", "gemini", "gpt", "grok"];
 
+const TEA_VISIT = "f1_tea_room_look";
 export const LIFE_SPOTS: readonly LifeSpot[] = [
+  {
+    id: TEA_VISIT, floor: "f1", node: TEA_DOOR.teaSide,
+    x: TEA_DOOR.b[0], z: TEA_DOOR.b[1], yaw: Math.PI, glance: 0.18,
+    residents: ["chii"], actions: [{ clip: "Idle", loops: 1, idleAfter: [2.6, 3.1], expression: "smile" }],
+  },
   /* -------- 1F: Foyer, Sunroom, Salon, Dining, L-Sofa, Kitchen -------- */
   {
     id: "f1_foyer_greet",
@@ -1012,6 +1023,7 @@ const RESIDENT_SEEDS: Record<
 type Phase =
   | "opening"
   | "turn-to-walk"
+  | "door-wait"
   | "walk"
   | "yield"
   | "turn-to-pose"
@@ -1104,6 +1116,7 @@ interface ResidentState {
   activeAction: T.AnimationAction | null;
   activeClipName: string;
   needsPoseSync: boolean;
+  teaVisitPending: boolean;
   expression: ExpressionId;
 }
 
@@ -1131,6 +1144,7 @@ export class ResidentLifeDirector {
   private readonly floors: Readonly<Record<ResidentFloor, T.Group | undefined>>;
   private readonly elevatorCar: T.Group | undefined;
   private readonly elevatorSegments: Readonly<Record<ResidentFloor, T.Group | undefined>>;
+  private readonly doors: ReturnType<typeof bindResidentDoors>;
   private readonly bubbles: ResidentBubbleLayer | null;
   private readonly residents = new Map<ResidentId, ResidentState>();
   private readonly occupied = new Map<string, ResidentId>();
@@ -1172,6 +1186,7 @@ export class ResidentLifeDirector {
       f3: groups.elevator_f3,
     };
     this.bubbles = bubbles ?? null;
+    this.doors = bindResidentDoors(groups);
   }
 
   /** Override local wall clock (for deterministic schedule testing). */
@@ -1283,6 +1298,7 @@ export class ResidentLifeDirector {
       activeAction,
       activeClipName: clip?.name ?? initialClip,
       needsPoseSync: false,
+      teaVisitPending: body.id === "chii" && this.doors.enabled,
       expression: initiallyAtDesk ? "focus" : "neutral",
     };
     body.expression?.setExpression(state.expression);
@@ -1295,12 +1311,14 @@ export class ResidentLifeDirector {
     const idx = this.elevator.riders.indexOf(id);
     if (idx >= 0) this.elevator.riders.splice(idx, 1);
     this.bubbles?.clear(id);
+    this.doors.release(id);
     this.residents.delete(id);
   }
 
   freezeSafe(id: ResidentId) {
     const s = this.residents.get(id);
     if (!s) return;
+    if (this.atDoor(s)) return; // pause at the current pose; keep the leaf open mid-crossing
     if (s.phase === "walk" || s.phase === "turn-to-walk" || s.phase === "yield") {
       this.playClip(s, "Idle", T.LoopRepeat, RESIDENT_SEEDS[id].idleScale);
       s.phase = "idle";
@@ -1308,9 +1326,20 @@ export class ResidentLifeDirector {
     }
   }
 
+  private atDoor(s: ResidentState) {
+    return s.phase === "door-wait" || this.doors.owns(s.body.id);
+  }
+
+  private salonOccupants(except?: ResidentState) {
+    return [...this.residents.values()]
+      .filter(r => r !== except && r.floor === "f1" && !this.isInElevator(r))
+      .map(r => r.body.anchor.position);
+  }
+
   /** Tick shared systems (elevator + gatherings) once per animation frame. */
   tickShared(dt: number) {
     this.sharedTickExternal = true;
+    if (this.doors.enabled) this.doors.tick(dt, this.salonOccupants());
     this.tickElevator(dt);
     this.tickGatherings(dt);
   }
@@ -1321,6 +1350,7 @@ export class ResidentLifeDirector {
 
     // If caller only calls tickResident (e.g. headless test harness), tick shared systems once per round.
     if (!this.sharedTickExternal && this.residents.keys().next().value === id) {
+      if (this.doors.enabled) this.doors.tick(dt, this.salonOccupants());
       this.tickElevator(dt);
       this.tickGatherings(dt);
     }
@@ -1487,7 +1517,7 @@ export class ResidentLifeDirector {
   }
 
   private triggerWorkAccept(s: ResidentState) {
-    if (this.isInElevator(s) || s.atDesk) return;
+    if (this.isInElevator(s) || s.atDesk || this.atDoor(s)) return;
     if (s.chatPartner) this.endChatWith(s);
     this.claimSpot(s, null);
     s.targetSpot = null;
@@ -1894,6 +1924,7 @@ export class ResidentLifeDirector {
         !r.wantsWork &&
         !r.atDesk &&
         !this.isInElevator(r) &&
+        !this.atDoor(r) &&
         r.phase !== "opening" &&
         r.phase !== "work-accept" &&
         r.phase !== "work-done" &&
@@ -1981,7 +2012,7 @@ export class ResidentLifeDirector {
     const ax = s.body.anchor.position.x;
     const az = s.body.anchor.position.z;
     for (const other of this.residents.values()) {
-      if (other === s || other.floor !== s.floor) continue;
+      if (other === s || other.floor !== s.floor || this.atDoor(other)) continue;
       if (other.chatCooldown > 0 || other.wantsWork || other.liftDest || other.seated) continue;
       const otherAvailable =
         other.phase === "walk" ||
@@ -2178,6 +2209,14 @@ export class ResidentLifeDirector {
     s.segDist = dist;
     s.segProgress = 0;
     s.targetYaw = Math.atan2(dx, dz);
+    const reached = s.waypointNodes[s.waypointIndex];
+    if (s.floor === "f1" &&
+        ((s.node === TEA_DOOR.inside && reached === TEA_DOOR.teaSide) ||
+         (s.node === TEA_DOOR.teaSide && reached === TEA_DOOR.inside))) {
+      this.playClip(s, "Idle", T.LoopRepeat, RESIDENT_SEEDS[s.body.id].idleScale, .14);
+      s.phase = "door-wait";
+      return;
+    }
     const diff = Math.abs(shortestAngle(s.body.anchor.rotation.y, s.targetYaw));
     if (diff > 0.38 && s.activeClipName !== "Walk") {
       this.playClip(s, "Idle", T.LoopRepeat, RESIDENT_SEEDS[s.body.id].idleScale);
@@ -2298,6 +2337,8 @@ export class ResidentLifeDirector {
   private spotWeight(s: ResidentState, spot: LifeSpot, period: SchedulePeriod): number {
     const id = s.body.id;
     const tags = spot.tags ?? [];
+    // One early visit shows the door in the ordinary scene, not a looping demo.
+    if (spot.id === TEA_VISIT) return 0; // only the one explicit first visit
     let w = 1.0;
 
     // Sleep period: strongly head to own bed!
@@ -2387,7 +2428,10 @@ export class ResidentLifeDirector {
   }
 
   private chooseNextLifeSpot(s: ResidentState, preferId?: string) {
-    const next = this.pickWeightedSpot(s, preferId);
+    const goSeeTeaRoom = !preferId && s.teaVisitPending && s.floor === "f1" &&
+      s.spotId === "f1_foyer_greet" && getSchedulePeriod(this.nowDate(), s.body.id) !== "sleep";
+    const next = this.pickWeightedSpot(s, goSeeTeaRoom ? TEA_VISIT : preferId);
+    if (next?.id === TEA_VISIT) s.teaVisitPending = false;
     if (!next) {
       if (s.seated) {
         s.phase = "idle";
@@ -2500,14 +2544,27 @@ export class ResidentLifeDirector {
         break;
       }
 
+      case "door-wait": {
+        const d = shortestAngle(anchor.rotation.y, s.targetYaw);
+        anchor.rotation.y += Math.sign(d) * Math.min(Math.abs(d), TURN_SPEED*dt);
+        if (this.doors.request(s.body.id, this.salonOccupants(s)) &&
+            Math.abs(shortestAngle(anchor.rotation.y, s.targetYaw)) < .03) {
+          anchor.rotation.y = s.targetYaw;
+          this.playClip(s, "Walk", T.LoopRepeat, 1, .16);
+          s.phase = "walk";
+        }
+        break;
+      }
+
       case "walk": {
         const target = s.waypoints[s.waypointIndex];
         if (!target) {
           this.onArrived(s);
           return;
         }
-        if (this.tryTriggerEncounterChat(s)) return;
-        if (this.isBlockedAhead(s, target[0], target[1])) {
+        const crossing = this.doors.owns(s.body.id);
+        if (!crossing && this.tryTriggerEncounterChat(s)) return;
+        if (!crossing && this.isBlockedAhead(s, target[0], target[1])) {
           this.playClip(s, "Idle", T.LoopRepeat, cfg.idleScale, 0.2);
           s.phase = "yield";
           s.timer = this.range(s, 0.55, 1.0);
@@ -2531,6 +2588,7 @@ export class ResidentLifeDirector {
         anchor.position.x = s.segStartX + (target[0] - s.segStartX) * frac;
         anchor.position.z = s.segStartZ + (target[1] - s.segStartZ) * frac;
         if (frac >= 1) {
+          if (crossing) this.doors.release(s.body.id);
           const reached = s.waypointNodes[s.waypointIndex];
           if (reached) s.node = reached;
           s.waypointIndex++;

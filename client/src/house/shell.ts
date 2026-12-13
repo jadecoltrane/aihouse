@@ -1,3 +1,4 @@
+import {addResidentDoorLeaf} from "./residentDoors";
 import { addEntryPortico } from "./entryPortico";
 import { addEntryLights } from "./entryLights";
 import { roofLace } from "./roofLace";
@@ -633,7 +634,7 @@ export function buildShell(m: Materials): GroupMap {
   }
   {
     const g = makeGroup(G, "wall_1f_n_e", f1, H);
-    // v13：餐厅北窗拆除，改开茶室门 d_tea_dining（x +1.50~+2.50，双开玻璃门向茶室内开）
+    // v13：餐厅北窗拆除，改开茶室门 d_tea_dining（x +1.50~+2.50，双开玻璃门向客厅开，门扇扫掠不碰茶室家具）
     // The east wall owns the final corner strip so daily cutaway cannot open a slit.
     nsWall(g, 0.3, 3.225, -2.9, H, m.wall, [
       ...winHoles("n1", f1),
@@ -643,8 +644,9 @@ export function buildShell(m: Materials): GroupMap {
     const teaLeaves = makeCutDecor(g);
     for (const s of [-1, 1]) {
       // P1-4：茶室门玻璃改单面 Plane（原 0.04 厚盒体 4 层自叠），内玻璃 renderOrder=11
-      teaLeaves.add(glassPlane(0.48, DOOR_H, m.glassInner, 2.0 + s * 0.25, DOOR_H / 2, -2.9, 0, 11, "inner"));
-      teaLeaves.add(box(0.48, 0.06, 0.05, m.trim, 2.0 + s * 0.25, DOOR_H - 0.03, -2.9));
+      const leaf = addResidentDoorLeaf(teaLeaves, s);
+      leaf.add(glassPlane(0.45, DOOR_H, m.glassInner, -s * 0.225, DOOR_H / 2, 0, 0, 11, "inner"));
+      leaf.add(box(0.45, 0.06, 0.05, m.trim, -s * 0.225, DOOR_H - 0.03, 0, false));
     }
   }
 
