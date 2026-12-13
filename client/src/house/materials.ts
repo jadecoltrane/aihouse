@@ -28,7 +28,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xfad4de, shade:0x7da470, lawn:0x99bc82 } as const;
+const SUNNY = { wall:0xffe6eb, shade:0x7da470, lawn:0x99bc82 } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -339,12 +339,12 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       ...baseSurfaceOffset,
     }),
     trim: new THREE.MeshStandardMaterial({
-      color: 0xffffff, roughness: 0.72,
-      emissive: 0xffffff, emissiveIntensity: 0.08,
+      color: VILLA_COLORS.windowWhite, roughness: 0.82,
+      emissive: VILLA_COLORS.windowWhite, emissiveIntensity: 0.08,
     }),
     windowTrim: new THREE.MeshStandardMaterial({
-      color: VILLA_COLORS.windowWhite, roughness: 0.5,
-      emissive: 0xfffdf8, emissiveIntensity: 0.1,
+      color: VILLA_COLORS.windowWhite, roughness: 0.82,
+      emissive: VILLA_COLORS.windowWhite, emissiveIntensity: 0.08,
     }),
     awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xeab3c2 : VILLA_COLORS.awningPink, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
@@ -418,14 +418,14 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   tintGlass(m.glassDark,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
-  m.wall.emissive.setHex(0xfad4de);
-  m.wall.emissiveIntensity = phase === "night" ? 0.32 : phase === "dusk" ? 0.18 : 0.08;
+  m.wall.emissive.setHex(VILLA_COLORS.wallCream);
+  m.wall.emissiveIntensity = phase === "night" ? 0.25 : phase === "dusk" ? 0.13 : 0.08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   m.wallInner.emissiveIntensity = phase === "day" ? 0.004 : phase === "morning" ? 0.010 : phase === "dusk" ? 0.024 : 0.036;
-  m.trim.emissive.setHex(0xffffff);
+  m.trim.emissive.setHex(VILLA_COLORS.windowWhite);
   m.trim.emissiveIntensity = m.wall.emissiveIntensity;
-  m.windowTrim.emissive.setHex(0xffffff);
-  m.windowTrim.emissiveIntensity = phase === "night" ? 0.29 : phase === "dusk" ? 0.18 : 0.08;
+  m.windowTrim.emissive.setHex(VILLA_COLORS.windowWhite);
+  m.windowTrim.emissiveIntensity = m.wall.emissiveIntensity;
   // Sheer indoor window curtains pick up warm room glow at dusk/night instead of dropping into dark blue-grey shadow.
   m.curtainCream.emissive.setHex(0xffe6c6);
   m.curtainCream.emissiveIntensity = phase === "night" ? 0.30 : phase === "dusk" ? 0.10 : 0;
@@ -440,7 +440,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.roofInner.emissive.setHex(0xffffff);
   m.roofInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.07 : 0.11;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.38 : 0.54;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.gold.emissive.setHex(0xfff0f5);
   m.gold.emissiveIntensity = phase === "night" ? 0.14 : 0.08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
@@ -958,9 +958,9 @@ export function dressWindow(
 
   // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.104，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
   const casing = archRingMesh(
-    w + (opts.raisedCasing ? 0.22 : 0.18), -h / 2 + 0.02, h / 2 + (opts.raisedCasing ? 0.07 : 0.045),
+    w + (opts.raisedCasing ? 0.16 : 0.13), -h / 2 + 0.02, h / 2 + (opts.raisedCasing ? 0.07 : 0.045),
     w - 0.030, -h / 2 + 0.039, h / 2 - 0.015,
-    opts.raisedCasing ? 0.083 : 0.065, mat.windowTrim, spans,
+    opts.raisedCasing ? 0.054 : 0.044, mat.windowTrim, spans,
   );
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
@@ -1099,10 +1099,10 @@ export function dressPictureWindow(
     parent.add(sash);
     // Broad shallow limestone surround, with the same curved head as the original aperture.
     const outer = new THREE.Shape(), opening = new THREE.Path();
-    trace(outer,w+.21,-h/2-.045,h/2+.085);
+    trace(outer,w+.16,-h/2-.035,h/2+.065);
     trace(opening,w+.028,-h/2-.013,h/2+.013);
     outer.holes.push(opening);
-    const casing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:.065,bevelEnabled:false,curveSegments:8}),m.windowTrim);
+    const casing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:.045,bevelEnabled:false,curveSegments:8}),m.windowTrim);
     placeOnWall(casing,cx,cy,cz,facing,.075);
     casing.receiveShadow=true;parent.add(casing);
     addWindowSill(parent,m,cx,cy,cz,w,h,facing);
@@ -1157,12 +1157,12 @@ export function dressRoundWindow(
   placeOnWall(sash, cx, cy, cz, facing, -0.05);
   parent.add(sash);
 
-  const casing = circleRingMesh(r + 0.15, r - 0.025, 0.073, mat.windowTrim);
+  const casing = circleRingMesh(r + 0.11, r - 0.025, 0.05, mat.windowTrim);
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
   // A narrow champagne reveal reads as an antique oculus without obscuring the glass.
   const reveal=circleRingMesh(r+.046,r+.033,.012,mat.brassMatte);
-  placeOnWall(reveal,cx,cy,cz,facing,.148);parent.add(reveal);
+  placeOnWall(reveal,cx,cy,cz,facing,.125);parent.add(reveal);
 
   // v17：加回精致鲜奶油白细十字窗格（竖格分上下两段避让横格，交叉处零重叠零共面；out=+0.005 距玻璃 0.025）
   const barThick = 0.024;
