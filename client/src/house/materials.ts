@@ -440,7 +440,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.roofInner.emissive.setHex(0xffffff);
   m.roofInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.07 : 0.11;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.24 : 0.30;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.38 : 0.54;
   m.gold.emissive.setHex(0xfff0f5);
   m.gold.emissiveIntensity = phase === "night" ? 0.14 : 0.08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
@@ -898,7 +898,7 @@ export function dressLantern(
   const baseCap = cyl(0.052, 0.024, 0.028, mat.brassMatte, lx, y - 0.102, lz, 6);
   baseCap.castShadow = false;
   parent.add(mount, arm, shade, cap, finial, baseCap);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), mat.halo);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), mat.halo);
   halo.position.set(x + ox * 0.012, y, z + oz * 0.012);
   if (facing === "n") halo.rotation.y = Math.PI;
   else if (facing === "e") halo.rotation.y = Math.PI / 2;
