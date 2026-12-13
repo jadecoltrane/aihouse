@@ -66,9 +66,25 @@ const DEFAULT_TARGET = new THREE.Vector3(
  * 相机／渲染器常驻，不随状态刷新。
  */
 export const Scene3D = memo(function Scene3D(props: Props) {
-  const gptState=useQuery({queryKey:["memberStatus"],queryFn:()=>api.getMemberStatus({}),select:data=>sharedGptFigure(data.members).destination,refetchInterval:TEAM_POLL_MS,refetchOnWindowFocus:false,refetchOnReconnect:false});
-  const gptWorking=useRef<boolean|undefined>(undefined);
-  gptWorking.current=gptState.data===undefined?undefined:gptState.data==="desk";
+  const workFlags=useQuery({
+    queryKey:["memberStatus"],
+    queryFn:()=>api.getMemberStatus({}),
+    select:(data)=>{
+      const on=(id:string)=>data.members.some(m=>m.id===id&&m.status==="working")?"1":"0";
+      const gptOn=sharedGptFigure(data.members).destination==="desk"?"1":"0";
+      return `${on("chii")}${on("gemini")}${on("grok")}${gptOn}`;
+    },
+    refetchInterval:TEAM_POLL_MS,
+    refetchOnWindowFocus:false,
+    refetchOnReconnect:false,
+  });
+  const residentWorking=useRef<{chii?:boolean;gemini?:boolean;grok?:boolean;gpt?:boolean}>({});
+  if(workFlags.data){
+    residentWorking.current.chii=workFlags.data[0]==="1";
+    residentWorking.current.gemini=workFlags.data[1]==="1";
+    residentWorking.current.grok=workFlags.data[2]==="1";
+    residentWorking.current.gpt=workFlags.data[3]==="1";
+  }
   const wrapRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -549,7 +565,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion, camera);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,gptWorking:gptWorking.current});
+        openingCast.tick(camera,dt,{reduced:reduceMotion,moving,phase:propsRef.current.dayPhase,view:propsRef.current.floorView,working:residentWorking.current});
         renderer.render(scene, camera);
         const models=openingCast.readyCount,total=openingCast.total;
         if(wrap.dataset.actorModels!==String(models))wrap.dataset.actorModels=String(models);
