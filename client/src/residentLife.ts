@@ -585,9 +585,9 @@ function smoothstep01(t: number): number {
 /** Deterministic per-resident LCG so the four AI residents never synchronize mechanically. */
 const RESIDENT_SEEDS: Record<ResidentId, { seed: number; startDelay: number; idleScale: number; firstSpot: string; startNode: string }> = {
   chii: { seed: 1031, startDelay: OPENING_ACTOR_STROLLS[0].delaySeconds, idleScale: 1.04, firstSpot: "f1_foyer_greet", startNode: "chii_start" },
-  grok: { seed: 4099, startDelay: 2.35, idleScale: 0.91, firstSpot: "f3_attic_tea", startNode: "attic_bench_app" },
+  grok: { seed: 4099, startDelay: 1.9, idleScale: 0.91, firstSpot: "f3_attic_tea", startNode: "attic_bench_app" },
   gemini: { seed: 2741, startDelay: OPENING_ACTOR_STROLLS[1].delaySeconds, idleScale: 0.97, firstSpot: "f1_kitchen_island", startNode: "kitchen_west" },
-  gpt: { seed: 6197, startDelay: 4.10, idleScale: 0.94, firstSpot: "f2_studio_bookcase", startNode: "desk_s2_app" },
+  gpt: { seed: 6197, startDelay: 2.6, idleScale: 0.94, firstSpot: "f2_studio_bookcase", startNode: "desk_s2_app" },
 };
 
 type Phase =
@@ -652,6 +652,11 @@ interface ResidentState {
   seatElapsed: number;
   actionClip: string;
   idleAfter: number;
+  /** Standing-pause fidget: seconds left in the pause when a one-shot
+   *  gesture (Talk/Wave) fires, how long it runs, and whether it fired. */
+  fidgetAt: number;
+  fidgetLeft: number;
+  fidgetDone: boolean;
   activeAction: T.AnimationAction | null;
   activeClipName: string;
   needsPoseSync: boolean;
@@ -714,6 +719,9 @@ export class ResidentLifeDirector {
       seatElapsed: 0,
       actionClip: initialClip,
       idleAfter: 3,
+      fidgetAt: 0,
+      fidgetLeft: 0,
+      fidgetDone: true,
       activeAction,
       activeClipName: clip?.name ?? initialClip,
       needsPoseSync: false,
@@ -1021,26 +1029,40 @@ export class ResidentLifeDirector {
     s.phase = "turn-to-pose";
   }
 
+  /** Enter a standing pause that stays alive: frequent glances plus one
+   *  mid-pause fidget gesture, so a resident never just stands frozen. */
+  private enterStandingIdle(s: ResidentState, seconds: number) {
+    s.phase = "idle";
+    s.timer = seconds;
+    s.glanceTimer = this.range(s, 1.6, 2.8);
+    s.fidgetAt = seconds * this.range(s, 0.3, 0.55);
+    s.fidgetLeft = 0;
+    s.fidgetDone = false;
+  }
+
   private startSpotActivity(s: ResidentState) {
     const spot = s.targetSpot;
     if (!spot) {
-      s.phase = "idle";
-      s.timer = this.range(s, 3.0, 5.5);
+      this.enterStandingIdle(s, this.range(s, 2.2, 3.6));
       return;
     }
     const pick = spot.actions[Math.floor(this.rand(s) * spot.actions.length)]!;
     const clip = s.body.clips.get(pick.clip);
     s.actionClip = pick.clip;
-    s.idleAfter = this.range(s, pick.idleAfter[0], pick.idleAfter[1]);
+    // Standing pauses stay short; seated rests may linger a little longer.
+    s.idleAfter = Math.min(this.range(s, pick.idleAfter[0], pick.idleAfter[1]), spot.seat ? 5.2 : 3.4);
     if (clip && pick.clip !== "Idle") {
       this.playClip(s, pick.clip, T.LoopRepeat, 1, 0.28);
       s.phase = "action";
       s.timer = clip.duration * pick.loops;
-    } else {
-      this.playClip(s, s.seated ? "Rest" : "Idle", T.LoopRepeat, RESIDENT_SEEDS[s.body.id].idleScale, 0.28);
+    } else if (s.seated) {
+      this.playClip(s, "Rest", T.LoopRepeat, RESIDENT_SEEDS[s.body.id].idleScale, 0.28);
       s.phase = "idle";
       s.timer = s.idleAfter + this.range(s, 2.2, 4.5);
-      s.glanceTimer = this.range(s, 2.2, 3.8);
+      s.fidgetDone = true;
+    } else {
+      this.playClip(s, "Idle", T.LoopRepeat, RESIDENT_SEEDS[s.body.id].idleScale, 0.28);
+      this.enterStandingIdle(s, s.idleAfter + this.range(s, 0.6, 1.6));
     }
   }
 
@@ -1066,8 +1088,13 @@ export class ResidentLifeDirector {
   private chooseNextLifeSpot(s: ResidentState, preferId?: string) {
     const next = this.pickSpotFor(s, s.floor, preferId);
     if (!next) {
-      s.phase = "idle";
-      s.timer = this.range(s, 4.0, 6.5);
+      if (s.seated) {
+        s.phase = "idle";
+        s.timer = this.range(s, 4.0, 6.5);
+        s.fidgetDone = true;
+      } else {
+        this.enterStandingIdle(s, this.range(s, 2.6, 4.2));
+      }
       return;
     }
     this.claimSpot(s, next.id);
@@ -1277,9 +1304,13 @@ export class ResidentLifeDirector {
         s.timer -= dt;
         if (s.timer <= 0) {
           this.playClip(s, s.seated ? "Rest" : "Idle", T.LoopRepeat, cfg.idleScale, 0.3);
-          s.phase = "idle";
-          s.timer = s.idleAfter;
-          s.glanceTimer = this.range(s, 1.8, 3.2);
+          if (s.seated) {
+            s.phase = "idle";
+            s.timer = s.idleAfter;
+            s.fidgetDone = true;
+          } else {
+            this.enterStandingIdle(s, s.idleAfter);
+          }
         }
         break;
       }
@@ -1288,6 +1319,25 @@ export class ResidentLifeDirector {
         s.timer -= dt;
         // Organic gentle glance while resting or taking in the view.
         if (!s.seated) {
+          // Mid-pause fidget: one short gesture (a wave, a few words) so a
+          // standing pause never reads as a frozen statue, then back to Idle.
+          if (s.fidgetLeft > 0) {
+            s.fidgetLeft -= dt;
+            if (s.fidgetLeft <= 0) {
+              this.playClip(s, "Idle", T.LoopRepeat, cfg.idleScale, 0.25);
+            }
+          } else if (!s.fidgetDone && s.timer <= s.fidgetAt) {
+            s.fidgetDone = true;
+            if (s.timer > 1.1) {
+              const gestures = ["Talk", "Wave"].filter((n) => n !== s.activeClipName && s.body.clips.has(n));
+              const name = gestures[Math.floor(this.rand(s) * gestures.length)];
+              const clip = name ? s.body.clips.get(name) : undefined;
+              if (name && clip) {
+                this.playClip(s, name, T.LoopOnce, 1, 0.25);
+                s.fidgetLeft = Math.min(clip.duration, s.timer - 0.35);
+              }
+            }
+          }
           s.glanceTimer -= dt;
           if (s.glanceTimer <= 0) {
             const span = s.targetSpot?.glance ?? 0.26;
@@ -1304,7 +1354,7 @@ export class ResidentLifeDirector {
               }
             }
             s.targetYaw = look;
-            s.glanceTimer = this.range(s, 2.4, 4.4);
+            s.glanceTimer = this.range(s, 1.7, 3.1);
           }
           const d = shortestAngle(anchor.rotation.y, s.targetYaw);
           anchor.rotation.y += Math.sign(d) * Math.min(Math.abs(d), 0.9 * dt);

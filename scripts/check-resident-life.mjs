@@ -63,6 +63,7 @@ const groups = {
 };
 const director = new ResidentLifeDirector(groups);
 const anchors = new Map();
+const bodies = new Map();
 const clipMaps = new Map();
 
 for (const p of OPENING_ACTOR_PLACEMENTS) {
@@ -91,19 +92,16 @@ for (const p of OPENING_ACTOR_PLACEMENTS) {
   floorGroup.add(anchor);
   anchors.set(p.id, anchor);
 
-  director.register(
-    {
-      id: p.id,
-      anchor,
-      point: new THREE.Sphere(new THREE.Vector3(p.x, p.y + 0.46, p.z), 0.72),
-      reveal: { value: 1 },
-      mixer: new THREE.AnimationMixer(gltf.scene),
-      clips: map,
-    },
-    p.floor,
-    Boolean(p.seated),
-    p.clips[0],
-  );
+  const body = {
+    id: p.id,
+    anchor,
+    point: new THREE.Sphere(new THREE.Vector3(p.x, p.y + 0.46, p.z), 0.72),
+    reveal: { value: 1 },
+    mixer: new THREE.AnimationMixer(gltf.scene),
+    clips: map,
+  };
+  bodies.set(p.id, body);
+  director.register(body, p.floor, Boolean(p.seated), p.clips[0]);
 }
 
 // Phase A: 75 seconds of idle daily life across all 4 residents.
@@ -159,3 +157,39 @@ assert.equal(anchors.get("gpt").parent, groups.furn_2f, "gpt stays on 2F when id
 const gptDesk = WORK_DESKS.gpt;
 assert(Math.hypot(anchors.get("gpt").position.x - gptDesk.x, anchors.get("gpt").position.z - gptDesk.z) > 0.4, "gpt leaves desk when idle");
 console.log("Return-to-life simulation: all 4 residents cleanly resumed home-floor daily life.");
+
+// Phase D: 240 more seconds of idle life — nobody may stand frozen in the
+// plain Idle clip for long stretches (the "傻站着" regression guard):
+// standing pauses are capped, carry glances, and get a mid-pause gesture.
+function dominantClip(body) {
+  let best = null, bestW = 0.4;
+  for (const [name, clip] of body.clips) {
+    const act = body.mixer.clipAction(clip);
+    if (act.isRunning() && act.getEffectiveWeight() > bestW) { best = name; bestW = act.getEffectiveWeight(); }
+  }
+  return best;
+}
+const idleSteps = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+const idleStreak = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+const idleStreakMax = { chii: 0, gemini: 0, gpt: 0, grok: 0 };
+const LIFE_STEPS = 4800;
+for (let step = 0; step < LIFE_STEPS; step++) {
+  for (const id of ["chii", "gemini", "gpt", "grok"]) {
+    director.tickResident(id, dt, true, false);
+    if (dominantClip(bodies.get(id)) === "Idle") {
+      idleSteps[id]++;
+      idleStreak[id]++;
+      idleStreakMax[id] = Math.max(idleStreakMax[id], idleStreak[id]);
+    } else {
+      idleStreak[id] = 0;
+    }
+  }
+}
+for (const id of ["chii", "gemini", "gpt", "grok"]) {
+  const share = idleSteps[id] / LIFE_STEPS;
+  const longest = idleStreakMax[id] * dt;
+  assert(share < 0.35, `${id} spends too long in the plain Idle clip (${(share * 100).toFixed(1)}%)`);
+  assert(longest < 6, `${id} stood frozen in Idle for ${longest.toFixed(1)}s straight`);
+  console.log(`Liveliness: ${id} idle-clip share ${(share * 100).toFixed(1)}%, longest idle stretch ${longest.toFixed(1)}s.`);
+}
+console.log("Liveliness check: no resident stands frozen — pauses stay short, glanced and gestured.");
