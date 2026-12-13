@@ -1,8 +1,7 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
 
-// Keep both pools centred on the existing lanterns, not at the corners of the
-// large wall triangles. This is the only surface that needs per-pixel falloff.
+// Keep a subdued reflected room glow, with no orphaned pools from removed sconces.
 const wash=`
   if (terraceNight > 0. && vVeranda.y >= 2.999 && vVeranda.y < 5.5) {
     vec3 p = vVeranda.xyz;
@@ -10,9 +9,7 @@ const wash=`
       *(1.-smoothstep(.045,.125,abs(p.z-.475)));
     float door = (1.-smoothstep(.06,.14,abs(p.x+1.2)))*smoothstep(.43,.59,p.z)
       *(1.-smoothstep(2.58,2.94,p.z));
-    vec2 d = vec2(abs(p.x+2.4)-1.1,(p.y-4.52)*.58);
-    float pool = 1.-smoothstep(.12,1.56,length(d));
-    float gain = plaster*(.05+.12*pool)+door*.10;
+    float gain = plaster*.035+door*.10;
     outgoingLight += gain * diffuseColor.rgb * vec3(1.,.94,.86);
   }`;
 
