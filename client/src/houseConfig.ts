@@ -110,16 +110,16 @@ export const PHASE_LOOK: Record<
   morning: {
     // Low eastern apricot-rose sunrise light, crisp long shadows, clear air with gentle peach horizon.
     bg: "#efc8ce", fogNear: 68, fogFar: 122,
-    hemiSky: 0xf3e4ff, hemiGround: 0xffe4d6, hemiIntensity: 1.22,
-    sunColor: 0xffc694, sunIntensity: 1.92, sunPos: [16.5, 6.2, -5.8], shadowIntensity: .65, fillColor: 0xffd9d2, fillIntensity: 0.38,
+    hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.22,
+    sunColor: 0xffc694, sunIntensity: 1.92, sunPos: [16.5, 6.2, -5.8], shadowIntensity: .65, fillColor: 0xfff6ee, fillIntensity: 1.152,
     glassEmissive: 0.004, lampEmissive: 0.16, glowOpacity: 0,
     interiorEmissive: 0.012, interiorLightIntensity: 0.36,
     interiorLightRange: 2.65, interiorLightDecay: 1.75, exposure: 1.00,
   },
   day: {
     bg: "#b8dff7", fogNear: 78, fogFar: 134,
-    hemiSky: 0xe8d5ff, hemiGround: 0xffe4d6, hemiIntensity: 1.38,
-    sunColor: 0xfff3de, sunIntensity: 1.98, sunPos: [9, 15, 11], shadowIntensity: .64, fillColor: 0xffe9e4, fillIntensity: 0.42,
+    hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.38,
+    sunColor: 0xfff3de, sunIntensity: 1.98, sunPos: [9, 15, 11], shadowIntensity: .64, fillColor: 0xfff6ee, fillIntensity: 1.188,
     glassEmissive: 0, lampEmissive: 0.10, glowOpacity: 0,
     interiorEmissive: 0.008, interiorLightIntensity: 0.24,
     interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
@@ -127,17 +127,17 @@ export const PHASE_LOOK: Record<
   dusk: {
     // Romantic peach-mauve sunset with clean warm contrast and deep twilight shadows.
     bg: "#ad7480", fogNear: 66, fogFar: 118,
-    hemiSky: 0xffe2ee, hemiGround: 0xf2c6d8, hemiIntensity: 1.25,
-    sunColor: 0xffd1b8, sunIntensity: 1.35, sunPos: [-15.5, 7.6, 8.8], shadowIntensity: .52, fillColor: 0xffc9bd, fillIntensity: 0.40,
+    hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.12,
+    sunColor: 0xffd1b8, sunIntensity: 1.35, sunPos: [-15.5, 7.6, 8.8], shadowIntensity: .52, fillColor: 0xfff6ee, fillIntensity: 0.81,
     glassEmissive: 0.014, lampEmissive: 1.0, glowOpacity: 0.27,
     interiorEmissive: 0.078, interiorLightIntensity: 1.65,
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
     bg: "#23304f", fogNear: 58, fogFar: 112,
-    // Deep, romantic moonlit indigo exterior contrasting with warm golden room bounce inside.
-    hemiSky: 0xf0d9ff, hemiGround: 0xd9c0e9, hemiIntensity: 1.28,
-    sunColor: 0xd7c6f5, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.30, fillColor: 0xf7d7ef, fillIntensity: 0.46,
+    // Keep the blue sky separate from warm champagne illumination on the house.
+    hemiSky: 0xffead6, hemiGround: 0xffead6, hemiIntensity: 0.82,
+    sunColor: 0xffead6, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.30, fillColor: 0xffead6, fillIntensity: 0.18,
     glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.62,
     interiorEmissive: 0.052, interiorLightIntensity: 3.15,
     interiorLightRange: 4.80, interiorLightDecay: 1.55, exposure: 1.02,
