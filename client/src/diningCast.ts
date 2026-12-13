@@ -9,7 +9,7 @@ import { seatsOf, seatRotation } from "./house/furnitureConfig";
 import { makeSalonProp, type SalonDiningProp } from "./salonProp";
 import { disposeModel } from "./sharedGptFigure";
 
-const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/a59ea37fa16713e30bbb26748d1a55858c018a61/assets/dining-cast/v1/";
+const BASE="https://raw.githubusercontent.com/jadecoltrane/aihouse/1239a2659e7c7f537738864e2bc65ff81b09bce4/assets/dining-cast/v1/";
 type Seat=typeof ROUND_DINING.seats[number];
 type Member=Seat["member"];
 type Actor={
