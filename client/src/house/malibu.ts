@@ -475,16 +475,16 @@ export function buildMalibuNeighborhood():T.Group {
   ] as const;
   PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near));
 
-  // Enrich the west lawn (x -13.8..-7.6, z -2.5..+6.8) with a varied coastal
-  // planting scatter — a few hydrangea mounds kept, the rest mixed shrubs,
-  // grass tufts, low flower patches, mushrooms and stones, hand-placed so
-  // nothing lines up in rows (daytime picnic blankets are phase-controlled
-  // in coastalLife.ts).
+  // West lawn (x -13.8..-7.6, z -2.5..+6.8) planting: deliberately sparse —
+  // just three small groups (flower mound + tuft + stone / shrub +
+  // mushrooms / flower mound + flower patch) with open grass between,
+  // so the lawn breathes instead of speckling (daytime picnic blankets
+  // are phase-controlled in coastalLife.ts).
   {
     const meadowHues=[0xe9c2cc,0xfaf0e2,0xd8cae0,0xe6b4c3,0xf2e3c6] as const;
-    // Kept flower-ball mounds: only 3, spread far apart, varied sizes.
+    // Flower-ball mounds: only 2 left, each anchoring one planting group.
     const clusters:[number,number,number][]=[
-      [-12.4,0.4,1.25],[-8.2,5.8,1.0],[-13.0,3.4,1.05],
+      [-12.4,0.4,1.15],[-8.3,5.7,0.95],
     ];
     for(const [i,[cx,cz,sc]] of clusters.entries()){
       // Soft sage foliage mound + wispy pastel muhly / hydrangea blooms
@@ -501,7 +501,7 @@ export function buildMalibuNeighborhood():T.Group {
       earth.ball(x+.24*s,.24*s,z+.10*s,.28*s,.22*s,.26*s,0x8cb07e,0);
       earth.ball(x-.22*s,.22*s,z-.12*s,.26*s,.20*s,.24*s,seed%2?0x74925f:0x86ac72,0);
     };
-    shrub(-9.6,-1.4,1.1,1); shrub(-12.9,-1.9,.9,2); shrub(-8.6,-2.2,.85,3);
+    shrub(-12.7,4.4,1.0,2);
     // Wispy grass tufts: thin blades leaning out from a small base.
     const tuft=(x:number,z:number,s:number,seed:number)=>{
       for(let b=0;b<7;b++){
@@ -509,7 +509,7 @@ export function buildMalibuNeighborhood():T.Group {
         earth.tube([x,.02,z],[x+cos(a)*lean,.34*s+(b%2)*.09*s,z+sin(a)*lean],.020*s,.006*s,b%2?0x9dbb7d:0x86ac72,4,true);
       }
     };
-    tuft(-8.4,.6,1.0,1); tuft(-11.2,4.6,1.15,2); tuft(-13.5,1.2,.9,3); tuft(-9.9,6.4,.95,4);
+    tuft(-11.6,1.1,.9,1);
     // Low flower patches: dark leaf mat + tiny mixed blooms, kept flat.
     const patch=(x:number,z:number,s:number,hues:readonly number[],seed:number)=>{
       earth.ball(x,.05*s,z,.48*s,.09*s,.42*s,0x6f9a63,0);
@@ -518,21 +518,17 @@ export function buildMalibuNeighborhood():T.Group {
         earth.ball(x+cos(a)*rr,.11*s,z+sin(a)*rr,.055*s,.05*s,.055*s,hues[b%hues.length]!,0);
       }
     };
-    patch(-10.4,-1.2,1.1,[0xd8cae0,0xbfb3dd,0xfaf0e2],1);
-    patch(-7.9,2.2,.95,[0xf2e3c6,0xf6d98a,0xfaf0e2],2);
-    patch(-13.0,6.6,.9,[0xe9c2cc,0xfaf0e2,0xe6b4c3],3);
-    // Mushroom pair under the lawn's shady side.
+    patch(-7.6,6.6,.9,[0xf2e3c6,0xf6d98a,0xfaf0e2],2);
+    // Mushroom pair, grouped with the west shrub.
     {
-      const mx=-13.2,mz=5.6;
+      const mx=-13.3,mz=5.5;
       earth.tube([mx,.02,mz],[mx,.20,mz],.045,.035,0xf3e7d3,5,true);
       earth.ball(mx,.23,mz,.16,.10,.16,0xd98a76,0);
       earth.tube([mx+.22,.02,mz+.14],[mx+.22,.13,mz+.14],.034,.027,0xf3e7d3,5,true);
       earth.ball(mx+.22,.155,mz+.14,.115,.075,.115,0xe5a58d,0);
     }
-    // Weathered garden stones, one pair and one single.
-    earth.ball(-9.0,.07,6.7,.30,.13,.24,0xb9b3a4,0);
-    earth.ball(-8.68,.05,6.52,.19,.09,.16,0xcac2b0,0);
-    earth.ball(-13.6,.06,-.6,.26,.11,.21,0xbdb5a5,0);
+    // One weathered stone, grouped with the north-west flower mound.
+    earth.ball(-13.3,.06,-.6,.26,.11,.21,0xbdb5a5,0);
     // Cozy cream-linen coastal hammock slung between two timber posts at (-10.9, 2.8)
     const hx=-10.9, hz=2.8, hAng=.32;
     const hp=(u:number,y:number,v:number):P=>[hx+u*cos(hAng)-v*sin(hAng),y,hz+u*sin(hAng)+v*cos(hAng)];

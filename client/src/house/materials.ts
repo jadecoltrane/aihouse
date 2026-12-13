@@ -338,7 +338,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       color: VILLA_COLORS.windowWhite, roughness: 0.5,
       emissive: 0xfffdf8, emissiveIntensity: 0.1,
     }),
-    awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xef80aa : VILLA_COLORS.awningPink, roughness: 0.78 }),
+    awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xeab3c2 : VILLA_COLORS.awningPink, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),

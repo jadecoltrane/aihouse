@@ -59,8 +59,9 @@ export function buildBabyGrand(m:Palette){
   const lacquer=new T.MeshPhysicalMaterial({color:0xfffdf8,roughness:.28,metalness:.02,clearcoat:.75,clearcoatRoughness:.24});
   const champagne=new T.MeshStandardMaterial({color:0xf2dce6,metalness:.16,roughness:.28,emissive:0xfff1f6,emissiveIntensity:.08});
   const blush=new T.MeshStandardMaterial({color:0x98cbb4,roughness:.84});
-  const ivoryKey=new T.MeshStandardMaterial({color:0xffffff,roughness:.24,metalness:.02,emissive:0xfff9ef,emissiveIntensity:.08});
-  const black=new T.MeshStandardMaterial({color:0x3d3846,roughness:.30,metalness:.14});
+  const ivoryKey=new T.MeshStandardMaterial({color:0xffffff,roughness:.30,metalness:.02,emissive:0xfff9ef,emissiveIntensity:.03});
+  const black=new T.MeshStandardMaterial({color:0x2b2833,roughness:.24,metalness:.14});
+  const keyBed=new T.MeshStandardMaterial({color:0xcfc8ba,roughness:.62});
   const keyFelt=new T.MeshStandardMaterial({color:0xc94e72,roughness:.92});
   const soundboard=new T.MeshStandardMaterial({color:0xedd4a6,roughness:.46});
   const lamplight=new T.MeshStandardMaterial({color:0xffebd3,emissive:0xeeb27a,emissiveIntensity:.27,roughness:.86,side:T.DoubleSide});
@@ -85,14 +86,18 @@ export function buildBabyGrand(m:Palette){
     rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0014,.0014,"piano_string",4);
   }
   box(piano,lacquer,.879,.039,.153,0,.423,.134,"piano_key_shelf");
-  // Clean cream keybed + rose-velvet key-felt strip at the back of the keys
-  box(piano,lacquer,.774,.008,.129,0,.446,.129,"piano_dark_keybed");
+  // Warm-grey keybed shows through the key gaps as clean shadow lines,
+  // so the ivory keys read as separate keys instead of one white slab.
+  box(piano,keyBed,.774,.008,.129,0,.446,.129,"piano_dark_keybed");
   box(piano,keyFelt,.758,.006,.010,0,.457,.074,"piano_key_felt");
   for(let i=0;i<37;i++){
     const step=.752/37,x=-.376+(i+.5)*step;
     // Crisp bright ivory natural keys standing proud above the keybed
-    box(piano,ivoryKey,step-.0018,.012,.118,x,.456,.138,"piano_ivory_key");
-    if(i!==36&&i%7!==2&&i%7!==6)box(piano,black,step*.44,.011,.066,x+step*.5,.465,.113,"piano_dark_key");
+    box(piano,ivoryKey,step-.0032,.012,.118,x,.456,.138,"piano_ivory_key");
+    // Real-piano sharps: skipped after E and B (i%7==2, 6) so the black
+    // keys fall in 2-3 groups; 52% of a white key wide, 61% as long,
+    // standing exactly on the white-key surface (.462) and rising .014.
+    if(i!==36&&i%7!==2&&i%7!==6)box(piano,black,step*.52,.014,.072,x+step*.5,.469,.117,"piano_dark_key");
   }
   for(const x of [-.415,.415]) box(piano,lacquer,.049,.025,.132,x,.453,.131,"piano_key_cheek");
   box(piano,champagne,.790,.008,.010,0,.469,.077,"piano_fallboard_gold_line");
@@ -169,5 +174,5 @@ export function buildBabyGrand(m:Palette){
   add(lamp,new T.TorusGeometry(.152,.0025,4,28),lacquer,0,.754,0).rotation.x=-Math.PI/2;
   add(lamp,new T.CylinderGeometry(.090,.090,.008,18),lacquer,0,.884,0);
   add(lamp,new T.SphereGeometry(.012,8,5),champagne,0,.896,0);
-  return {piano,bench,rug,lamp,materials:[lacquer,champagne,blush,ivoryKey,black,keyFelt,soundboard,lamplight]};
+  return {piano,bench,rug,lamp,materials:[lacquer,champagne,blush,ivoryKey,black,keyBed,keyFelt,soundboard,lamplight]};
 }

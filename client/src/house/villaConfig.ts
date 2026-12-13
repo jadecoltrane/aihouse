@@ -25,8 +25,8 @@ export const VILLA_COLORS = {
   windowWhite: 0xffffff, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
   tileRoof: 0xe3a7b8, // 柔和浅玫瑰粉瓦（对齐楼下店铺屋顶，不艳不发灰）
   tileRoofLight: 0xf6d3dd, // 浅粉瓦边
-  awningPink: 0xe37da0, // 明媚法式莓果玫瑰遮阳篷与招牌
-  doorPink: 0xe489a8, // 清雅玫瑰粉主门
+  awningPink: 0xe3a7b8, // 柔和浅玫瑰粉遮阳篷（与屋顶瓦同色，不艳不红）
+  doorPink: 0xe3a7b8, // 柔和浅玫瑰粉主门（与屋顶瓦同色系）
   shutterPink: 0xeba5bc, // 明亮粉蔷薇百叶窗
   curtainCream: 0xfffcf7, // 洁净奶油白纱帘
   curtainPink: 0xfbe5ee, // 清透樱花粉纱帘
