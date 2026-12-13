@@ -53,7 +53,7 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
-type Sheet = {kind:"dispatch";memberId:string}|{kind:"journal"|"projects"|"detail"};
+type Sheet = {kind:"dispatch";memberId:string;taskId?:string}|{kind:"journal"|"projects"|"detail"};
 export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
@@ -73,7 +73,7 @@ export function App() {
   },[]);
   const close=useCallback(()=>setSheet(null),[]);
   const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
-  const openCard=useCallback((memberId:string)=>open({kind:"dispatch",memberId}),[open]);
+  const openCard=useCallback((memberId:string,taskId?:string)=>open({kind:"dispatch",memberId,...(taskId?{taskId}:{})}),[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
@@ -95,7 +95,7 @@ export function App() {
   }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   const longRead=useCallback(()=>setHeight(88),[]);
-  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"||sheet?.kind==="projects"?"别墅手账 · 议事":"成员状态 · 最近动态";
+  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":"成员状态 · 最近动态";
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet}>
       <Scene3D dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
@@ -103,7 +103,7 @@ export function App() {
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
     </main>
     {sheet&&<VillaSheet title={title} height={height} onHeight={setHeight} onClose={close}>
-      {sheet.kind==="dispatch"?<DispatchCard key={sheet.memberId} memberId={sheet.memberId}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead}/>}
+      {sheet.kind==="dispatch"?<DispatchCard key={sheet.memberId+":"+(sheet.taskId??"")} memberId={sheet.memberId} taskId={sheet.taskId}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead} onTabChange={tab=>setHeight(tab==="projects"?45:65)}/>}
     </VillaSheet>}
   </div>;
 }

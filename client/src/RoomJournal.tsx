@@ -6,8 +6,9 @@ import { SheetSkeleton } from "./SheetSkeleton";
 import "./roomJournal.css";
 
 const NAMES: Record<string,string> = {chii:"小叽",gemini:"Gemini",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",grok:"Grok"};
-export function RoomJournal({initialTab,onLongRead}:{initialTab:"journal"|"projects";onLongRead:()=>void}) {
+export function RoomJournal({initialTab,onLongRead,onTabChange}:{initialTab:"journal"|"projects";onLongRead:()=>void;onTabChange:(tab:"journal"|"projects"|"house")=>void}) {
   const [tab,setTab]=useState<"journal"|"projects"|"house">(initialTab);
+  function changeTab(next:"journal"|"projects"|"house"){setTab(next);onTabChange(next);}
   const [expanded,setExpanded] = useState<string[]>([]);
   const [draft,setDraft] = useState<string|null>(null);
   const [revision,setRevision] = useState("");
@@ -24,8 +25,8 @@ export function RoomJournal({initialTab,onLongRead}:{initialTab:"journal"|"proje
     catch { setError("屋规没存上，刷新后再试一次。"); }
     finally {setSaving(false);}
   }
-  return <div className="villa-journal">
-    <nav className="room-tabs" aria-label="手账栏目"><button aria-pressed={tab==="journal"} onClick={()=>setTab("journal")}>手账</button><button aria-pressed={tab==="projects"} onClick={()=>setTab("projects")}>议事</button><button aria-pressed={tab==="house"} onClick={()=>setTab("house")}>屋里</button></nav>
+  return <div className={"villa-journal"+(tab==="journal"?" villa-journal-paper":"")}>
+    <nav className="room-tabs" aria-label="手账栏目"><button aria-pressed={tab==="journal"} onClick={()=>changeTab("journal")}>手账</button><button aria-pressed={tab==="projects"} onClick={()=>changeTab("projects")}>议事</button><button aria-pressed={tab==="house"} onClick={()=>changeTab("house")}>屋里</button></nav>
     <div className="room-scroll">
           {tab!=="projects"&&query.isError&&<p role="status">手账暂时没取到，<button onClick={()=>void query.refetch()}>再试一次</button></p>}
           {tab!=="projects"&&!data&&!query.isError&&<SheetSkeleton/>}

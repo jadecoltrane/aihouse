@@ -30,6 +30,7 @@ const DEFAULT_DISPLAY_SECONDS = 3.5;
 export class ResidentBubbleLayer {
   private readonly host: HTMLDivElement | null;
   private readonly items = new Map<ResidentId, ActiveBubble>();
+  private notice: {id:ResidentId;item:ActiveBubble} | null = null;
   private readonly projected = new T.Vector3();
   private readonly worldPos = new T.Vector3();
 
@@ -37,7 +38,7 @@ export class ResidentBubbleLayer {
     if (container && typeof document !== "undefined") {
       const host = document.createElement("div");
       host.className = "villa-bubbles";
-      host.setAttribute("aria-hidden", "true");
+
       container.appendChild(host);
       this.host = host;
     } else {
@@ -52,6 +53,7 @@ export class ResidentBubbleLayer {
     if (this.host) {
       node = document.createElement("div");
       node.className = "villa-bubble";
+      node.setAttribute("aria-hidden","true");
       node.hidden = true;
       this.host.appendChild(node);
     }
@@ -77,6 +79,23 @@ export class ResidentBubbleLayer {
     }
   }
 
+  showNotice(id:ResidentId,text:string,open:()=>void){
+    this.notice?.item.node?.remove();
+    if(!this.host)return;
+    const node=document.createElement("div");
+    node.className="villa-bubble villa-head-task-bubble";
+    node.dataset.tone="work";
+    node.setAttribute("role","button");
+    node.tabIndex=0;
+    node.textContent=Array.from(text).slice(0,20).join("");
+    node.hidden=true;
+    const activate=()=>{node.remove();this.notice=null;open();};
+    node.addEventListener("click",activate);
+    node.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}});
+    this.host.appendChild(node);
+    this.notice={id,item:{node,text,tone:"work",badge:false,timeLeft:7,total:7}};
+  }
+
   clear(id: ResidentId) {
     const item = this.items.get(id);
     if (!item) return;
@@ -98,7 +117,9 @@ export class ResidentBubbleLayer {
     const rect = this.host?.getBoundingClientRect();
     const canProject = Boolean(this.host && camera && rect && rect.width > 0 && rect.height > 0 && !hidden);
 
-    for (const [id, item] of this.items) {
+    const notice=this.notice;
+    const entries=[...this.items,...(notice?[[notice.id,notice.item] as const]:[])];
+    for (const [id, item] of entries) {
       if (item.timeLeft <= 0) {
         if (item.node && !item.node.hidden) item.node.hidden = true;
         continue;
@@ -106,6 +127,7 @@ export class ResidentBubbleLayer {
       item.timeLeft = Math.max(0, item.timeLeft - dt);
       if (!item.node) continue;
 
+      if(notice&&item!==notice.item){item.node.hidden=true;continue;}
       const entry = anchors.get(id);
       if (item.timeLeft <= 0 || !canProject || !entry || !entry.visible) {
         item.node.hidden = true;
@@ -137,6 +159,7 @@ export class ResidentBubbleLayer {
       item.node.style.opacity = alpha.toFixed(2);
       item.node.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) translate(-50%,-100%)`;
     }
+    if(notice&&notice.item.timeLeft<=0){notice.item.node?.remove();this.notice=null;}
   }
 
   dispose() {
@@ -144,6 +167,7 @@ export class ResidentBubbleLayer {
       item.node?.remove();
     }
     this.items.clear();
+    this.notice?.item.node?.remove();this.notice=null;
     this.host?.remove();
   }
 }

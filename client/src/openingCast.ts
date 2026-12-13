@@ -62,8 +62,13 @@ export function mountOpeningCast(
     const residentId = detail?.memberId ? mapMemberToResident(detail.memberId) : null;
     if (residentId) director.notifyDispatch(residentId);
   };
+  const onNotice=(event:Event)=>{
+    const d=(event as CustomEvent<{memberId:string;text:string;open:()=>void}>).detail;
+    const id=d&&mapMemberToResident(d.memberId);if(id)bubbles.showNotice(id,d.text,d.open);
+  };
   if (typeof window !== "undefined") {
     window.addEventListener("villa:dispatch", onDispatch);
+    window.addEventListener("villa:task-notice",onNotice);
   }
 
   for (const p of placements) {
@@ -208,6 +213,7 @@ export function mountOpeningCast(
       life.abort();
       if (typeof window !== "undefined") {
         window.removeEventListener("villa:dispatch", onDispatch);
+        window.removeEventListener("villa:task-notice",onNotice);
       }
       bubbles.dispose();
       for (const a of actors) {

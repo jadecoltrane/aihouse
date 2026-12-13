@@ -1,4 +1,4 @@
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {api,type ApiResponse} from "./api";
 import {MemberHead} from "./team";
@@ -11,7 +11,7 @@ const terminal=new Set<Task["state"]>(["done","failed","timeout","cancelled"]);
 export function useDispatchTasks(){
  return useQuery({queryKey:["dispatchTasks"],queryFn:()=>api.listDispatchTasks({}),refetchInterval:15000,staleTime:10000,refetchOnWindowFocus:false,refetchOnReconnect:false});
 }
-export function DispatchCard({memberId}:{memberId:string}){
+export function DispatchCard({memberId,taskId}:{memberId:string;taskId?:string}){
  const qc=useQueryClient();
  const status=useQuery({queryKey:["memberStatus"],queryFn:()=>api.getMemberStatus({}),refetchInterval:TEAM_POLL_MS,refetchOnWindowFocus:false,refetchOnReconnect:false});
  const tasks=useDispatchTasks();
@@ -22,6 +22,8 @@ export function DispatchCard({memberId}:{memberId:string}){
  const refresh=()=>qc.invalidateQueries({queryKey:["dispatchTasks"]});
  const send=useMutation({mutationFn:api.createDispatchTask,onSuccess:()=>{setDraft("");setError("");void refresh();},onError:()=>setError("没送到小叽那里，再试一次。")});
  const control=useMutation({mutationFn:api.controlDispatchTask,onSuccess:()=>{setError("");void refresh();},onError:()=>{setError("任务状态有变化，刷新后再试。");void refresh();}});
+ const hasTask=!!tasks.data?.tasks.some(t=>t.id===taskId);
+ useEffect(()=>{if(!taskId||!hasTask)return;document.getElementById("dispatch-"+taskId)?.scrollIntoView({block:"center",behavior:"smooth"});},[taskId,hasTask,member?.id]);
  if(!member)return <p>正在找室友…</p>;
  const records=(tasks.data?.tasks??[]).filter(t=>t.memberId===member.id);
  const busy=send.isPending||control.isPending;
@@ -33,7 +35,7 @@ export function DispatchCard({memberId}:{memberId:string}){
   <p className="round-muted">Claude · 尚未入驻</p>
   <form className="flex items-center gap-2 mt-3" onSubmit={e=>{e.preventDefault();submit();}}><input className="min-w-0 flex-1 rounded-full bg-[var(--bg)] px-3 py-2" value={draft} maxLength={120} placeholder="给她派个活儿…" aria-label="任务" onChange={e=>setDraft(e.target.value)}/><button className="round-primary" disabled={busy||!draft.trim()||tasks.isError}>派活</button></form>
   {error&&<p role="alert">{error}</p>}{tasks.isError&&<p role="alert">暂时读不到任务。<button onClick={()=>void tasks.refetch()}>重试</button></p>}
-  {records.slice(0,12).map(t=><section key={t.id} className="villa-task-record">
+  {records.filter((t,i)=>i<12||t.id===taskId||!terminal.has(t.state)).map(t=><section id={"dispatch-"+t.id} key={t.id} className="villa-task-record">
    <ChatMessage member="chii"><b>{labels[t.state]}</b><p>{t.task}</p>
     {t.state==="approval"&&<><p>{t.risk}</p><details><summary>小叽整理的任务</summary>{t.brief}</details><div className="round-options"><button disabled={busy} onClick={()=>change(t,"approve")}>同意</button><button disabled={busy} onClick={()=>change(t,"cancel")}>取消</button></div></>}
     {!terminal.has(t.state)&&t.state!=="approval"&&t.state!=="stopping"&&<button disabled={busy} onClick={()=>change(t,"cancel")}>{["running","starting","web_sent"].includes(t.state)?"叫停":"取消"}</button>}

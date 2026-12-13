@@ -21,9 +21,9 @@ export function runProcess({argv,input,env,onSpawn,shouldStop,deadline=Date.now(
   const timer=setTimeout(()=>stop("timeout"),Math.max(1,deadline-Date.now()));
   const poll=setInterval(async()=>{if(polling||closed||reason)return;polling=true;try{if(await shouldStop())stop("stopped");}catch{stop("failed");}finally{polling=false;}},2000);
   child.stdout.on("data",c=>{if(output.length<10000)output=(output+c.toString()).slice(0,10000);});
-  child.stdin.on("error",()=>{});child.stdin.end(input);
+  child.stdin.on("error",()=>{});
   let started=Promise.resolve();
-  child.once("spawn",()=>{started=Promise.resolve().then(()=>onSpawn(child.pid)).catch(()=>stop("failed"));});
+  child.once("spawn",()=>{started=Promise.resolve().then(()=>onSpawn(child.pid)).then(()=>{if(!reason&&!closed)child.stdin.end(input);}).catch(()=>{if(closed)reason=reason||"failed";else stop("failed");});});
   child.once("error",()=>{reason=reason||"failed";});
   child.once("close",async code=>{closed=true;clearTimeout(timer);clearInterval(poll);await started;resolve({reason:reason||(code===0&&output.trim()?"done":"failed"),output:output.trim()});});
  });
@@ -56,7 +56,7 @@ export function createDispatchWorker({relay,bridge,env=process.env,log=console,r
    }});
    await finish(row.id,out);
   }catch{if(claimed)try{await finish(row.id,{reason:"failed"});}catch{log.warn("dispatch receipt unavailable",row.id);}}
-  finally{clearInterval(heartbeat);if(lease)bridge.handleEvent({type:"lease.end",lease_id:lease,reason:"ended"});}
+  finally{clearInterval(heartbeat);if(lease)bridge.handleEvent({type:"lease.end",lease_id:lease,reason:"pid-gone"});}
  }
  async function tick(){
   if(polling||shutdown)return;polling=true;
