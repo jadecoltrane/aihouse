@@ -1,3 +1,4 @@
+import {dominantPhase,singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 import {BAY_WHEEL,createBayWheel} from "./bayWheel";
 import {addBayWheelPlaza,addBayWheelTerrain,BAY_WHEEL_PLAZA} from "./bayWheelPlaza";
 import { BreathingLights } from "./breathingLights";
@@ -664,6 +665,7 @@ export function buildMalibuNeighborhood():T.Group {
   addCoastalVillageLife(earth,night,malibuShore);
   const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
   if(nightMesh.material instanceof T.MeshBasicMaterial){
+    nightMesh.material.transparent=true;nightMesh.material.opacity=0;nightMesh.material.depthWrite=false;nightMesh.renderOrder=12;
     installFarLightsFog(nightMesh.material);
     const clock=installBayFire(nightMesh.material);
     nightMesh.userData.bayFireClock=clock;
@@ -682,9 +684,13 @@ export function buildMalibuNeighborhood():T.Group {
   const coastalLife=createCoastalLifeActors(ridgeHeight,malibuShore);
   land.add(wheel,coastalLife);
   g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{
-    setSea(phase);poolEffect.setPhase(phase);wheel.userData.setWheelPhase?.(phase);
-    coastalLife.userData.setCoastalPhase?.(phase);
+    const w=typeof phase==="string"?singlePhase(phase):phase;
+    const discrete=dominantPhase(w);
+    setSea(w);poolEffect.setPhase(discrete);wheel.userData.setWheelPhase?.(discrete);
+    coastalLife.userData.setCoastalPhase?.(discrete);
+    if(nightMesh.material instanceof T.MeshBasicMaterial)nightMesh.material.opacity=weighted(w,[0,0,.35,1]);
   };
+  g.userData.setSeaMix=(w:PhaseWeights)=>{setSea(w);if(nightMesh.material instanceof T.MeshBasicMaterial)nightMesh.material.opacity=weighted(w,[0,0,.35,1]);};
   g.add(land,sea,nightMesh);
   return g;
 }
