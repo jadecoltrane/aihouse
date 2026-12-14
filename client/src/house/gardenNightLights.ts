@@ -35,7 +35,11 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     const a=Math.PI/2+u*Math.PI/8;
     return [cx+r*Math.cos(a),y,cz+r*Math.sin(a)];
   };
-  const bead=(pt:Pt,r:number,tint:number)=>geo(new T.OctahedronGeometry(r*1.1,0).translate(...pt),tint);
+  const beadGlowPositions:number[]=[];
+  const bead=(pt:Pt,r:number,tint:number)=>{
+    geo(new T.OctahedronGeometry(r*1.1,0).translate(...pt),tint);
+    beadGlowPositions.push(...pt);
+  };
   const cord=(u:number)=>arc(u,2.794-.067*Math.abs(Math.sin(Math.PI*u)),rGlass+.016);
   for(let i=0;i<=24;i++){
     const a=cord(i/6);
@@ -163,12 +167,12 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     tex.needsUpdate=true;
     return tex;
   })();
-  const glowMat=new T.SpriteMaterial({map:glowTex,color:0xffc978,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,size:.23,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
   const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();
   glows.name="night_glow_sprites";
-  const glowAt=(x:number,y:number,z:number,s:number,mat=glowMat)=>{
+  const glowAt=(x:number,y:number,z:number,s:number,mat:T.SpriteMaterial)=>{
     const sp=new T.Sprite(mat);
     sp.position.set(x,y,z);
     sp.scale.setScalar(s);
@@ -177,12 +181,14 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     glows.add(sp);
   };
   glowAt(0.55,2.87,3.60,.63,entryGlowMat);     // 门厅吊灯
-  glowAt(-1.8,1.88,-5.95,.72);    // 后院花架灯串
-  glowAt(-1.8,1.88,-6.65,.72);
-  glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
-  glowAt(-5.05,2.36,-2.2,.48);    // 西棚檐下串灯柔光
-  glowAt(-5.05,2.36,-1.25,.48);
-  glowAt(-5.05,2.36,-0.3,.48);
+  // Replace the six separate garden halos with one camera-facing point
+  // batch: each existing fairy-light bead gets its own soft golden halo.
+  const beadGlowGeo=new T.BufferGeometry();
+  beadGlowGeo.setAttribute("position",new T.Float32BufferAttribute(beadGlowPositions,3));
+  const beadGlows=new T.Points(beadGlowGeo,glowMat);
+  beadGlows.name="batched_fairy_light_glows";beadGlows.renderOrder=14;
+  beadGlows.userData.skipVillaPicking=true;beadGlows.raycast=()=>{};
+  glows.add(beadGlows);
   glows.visible=false;
   root.add(glows);
   // Fence lights stay with the neighborhood. Courtyard and wall-dependent
@@ -193,7 +199,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   };
   return {
     sync,
-    dispose(){entryGlowMat.dispose();},
+    dispose(){entryGlowMat.dispose();beadGlowGeo.dispose();glowMat.dispose();glowTex.dispose();},
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
       material.opacity=phase==="dusk"?0.52:phase==="night"?1:0;
