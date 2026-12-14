@@ -87,7 +87,7 @@ export function createSunlitSky() {
     g.addColorStop(1, "rgba(232,245,255,0)");
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
   };
-  for(const [u,v,rx,ry] of [[.22,.315,52,6.5],[.68,.285,64,7.5]] as const)for(const dx of [-w,0,w]){
+  for(const [u,v,rx,ry] of [[.22,.425,52,6.5],[.68,.410,64,7.5]] as const)for(const dx of [-w,0,w]){
     const x=u*w+dx,y=v*h;
     for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy);
   }

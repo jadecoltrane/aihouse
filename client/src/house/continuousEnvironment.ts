@@ -47,9 +47,11 @@ export const PREVIEW_HOURS:Record<DayPhase,number>={morning:7,day:12,dusk:17.7,n
 export function mixHours(a:number,b:number,t:number){
   return ((a+(((b-a+36)%24)-12)*t)%24+24)%24;
 }
-export function celestialDirections(hour:number){
+// Low, phone-friendly visual orbit. The main architectural light can keep
+// its original higher elevation to preserve the established villa shading.
+export function celestialDirections(hour:number,peakAltitude=12){
   const angle=(hour-6)*Math.PI/12;
-  const altitude=Math.sin(angle)*Math.PI*32/180;
+  const altitude=Math.sin(angle)*Math.PI*peakAltitude/180;
   const azimuth=angle-0.30;
   const sun=new T.Vector3(Math.cos(azimuth)*Math.cos(altitude),Math.sin(altitude),Math.sin(azimuth)*Math.cos(altitude));
   const moon=sun.clone().negate();
@@ -60,24 +62,33 @@ export function celestialDirections(hour:number){
 export function createContinuousSky(){
   const maps=[createCoastalMorningSky(),createSunlitSky(),createCoastalDuskSky(),createCoastalEveningSky()]
     .map((map,i)=>{
-      if(map)return map;
+      if(map){
+        // Longitude is periodic; no mipmap discontinuity at atan's wrap.
+        map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
+        map.generateMipmaps=false;map.minFilter=T.LinearFilter;map.magFilter=T.LinearFilter;
+        return map;
+      }
       const hex=new T.Color(phaseLook(PHASES[i]!).bg).getHex();
       const fallback=new T.DataTexture(new Uint8Array([hex>>16&255,hex>>8&255,hex&255,255]),1,1);
       fallback.colorSpace=T.SRGBColorSpace;fallback.needsUpdate=true;return fallback;
     });
   const uniforms={
+    skyInverseProjection:{value:new T.Matrix4()},skyCameraWorld:{value:new T.Matrix4()},
     morningMap:{value:maps[0]},dayMap:{value:maps[1]},duskMap:{value:maps[2]},nightMap:{value:maps[3]},
     weights:{value:new T.Vector4(0,1,0,0)},nightRotation:{value:0},clock:{value:0},
     sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},weatherCloud:{value:0},weatherMist:{value:0},
   };
   const material=new T.ShaderMaterial({
-    uniforms,side:T.BackSide,depthWrite:false,depthTest:false,toneMapped:false,fog:false,
+    uniforms,side:T.FrontSide,depthWrite:false,depthTest:false,toneMapped:false,fog:false,
     vertexShader:`
+      uniform mat4 skyInverseProjection,skyCameraWorld;
       varying vec3 direction;
       void main(){
-        direction=position;
-        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);
-        gl_Position.z=gl_Position.w;
+        // One oversized screen triangle: no sphere seams, no horizon cracks,
+        // no near/far clipping, and no shared internal triangle edge.
+        vec4 ray=skyInverseProjection*vec4(position.xy,1.,1.);
+        direction=mat3(skyCameraWorld)*ray.xyz;
+        gl_Position=vec4(position.xy,1.,1.);
       }`,
     fragmentShader:`
       uniform sampler2D morningMap,dayMap,duskMap,nightMap;
@@ -99,8 +110,8 @@ export function createContinuousSky(){
         if(weights.w>0.){
           vec3 night=texture2D(nightMap,nUV).rgb;
           float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
-          float seed=fract(sin(dot(floor(nUV*vec2(2048.,1024.)),vec2(12.9898,78.233)))*43758.5453);
-          night*=1.+star*.10*sin(clock*.65+seed*6.2831853);
+          float seed=sin(dot(d,vec3(47.3,67.1,91.7)))*2.8+sin(dot(d,vec3(103.5,-57.9,33.7)));
+          night*=1.+star*.10*sin(clock*.65+seed);
           col+=night*weights.w;
         }
         // Angular discs and halos in world direction, not painted into the
@@ -108,9 +119,10 @@ export function createContinuousSky(){
         float sd=length(d-sunDir), md=length(d-moonDir);
         float sunVis=smoothstep(-.025,.015,sunDir.y);
         float moonVis=smoothstep(-.018,.025,moonDir.y);
-        float warm=1.-smoothstep(.02,.32,sunDir.y);
+        float warm=1.-smoothstep(.015,.16,sunDir.y);
         vec3 solar=mix(vec3(1.,.86,.50),vec3(1.,.40,.14),warm);
-        float disc=1.-smoothstep(.021,.026,sd);
+        float sunAA=clamp(fwidth(sd),.001,.004);
+        float disc=1.-smoothstep(.024-sunAA,.024+sunAA,sd);
         float halo=exp(-sd*sd/0.006)*.22+exp(-sd*sd/.0008)*.22;
         col+=solar*halo*sunVis;
         col=mix(col,solar,disc*sunVis);
@@ -119,8 +131,9 @@ export function createContinuousSky(){
         vec3 up=cross(moonDir,right);
         vec2 mp=vec2(dot(d,right),dot(d,up));
         mp=mat2(.943,.333,-.333,.943)*mp;
-        float outer=1.-smoothstep(.015,.017,md);
-        float cutout=1.-smoothstep(.015,.017,length(mp+vec2(.009,0.)));
+        float moonAA=clamp(fwidth(md),.0007,.003);
+        float outer=1.-smoothstep(.016-moonAA,.016+moonAA,md);
+        float cutout=1.-smoothstep(.016-moonAA,.016+moonAA,length(mp+vec2(.009,0.)));
         float crescent=outer*(1.-cutout);
         col+=vec3(.58,.68,.95)*exp(-md*md/.0025)*.10*moonVis;
         col=mix(col,vec3(1.,.87,.63),crescent*moonVis);
@@ -138,10 +151,15 @@ export function createContinuousSky(){
         #include <colorspace_fragment>
       }`,
   });
-  const geometry=new T.SphereGeometry(1,32,16);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const mesh=new T.Mesh(geometry,material);
   mesh.name="continuous_island_sky";mesh.frustumCulled=false;mesh.renderOrder=-10000;
   mesh.raycast=()=>{};
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    uniforms.skyInverseProjection.value.copy(camera.projectionMatrixInverse);
+    uniforms.skyCameraWorld.value.copy(camera.matrixWorld);
+  };
   return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
     setBodies(sun:T.Vector3,moon:T.Vector3){uniforms.sunDir.value.copy(sun);uniforms.moonDir.value.copy(moon);},
     setWeather(cloud:number,mist:number){uniforms.weatherCloud.value=cloud;uniforms.weatherMist.value=mist;},

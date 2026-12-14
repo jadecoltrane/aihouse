@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { coastalHorizon } from "./houseConfig";
 import { buildVilla } from "./house/index";
-import { scenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
+import { stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayWheel } from "./house/bayWheel";
 import { bindCoastalLife } from "./house/coastalLife";
@@ -86,8 +86,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const wrap = wrapRef.current;
     if (!wrap) return;
 
-    // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
-    // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
+    // Retain logarithmic depth for architectural surfaces. The sky is a
+    // depth-independent fullscreen triangle; custom weather honors log depth.
     const sky = createContinuousSky();
     const fireflies = createNightFireflies();
     const coarsePointer = window.matchMedia("(pointer: coarse)");
@@ -184,7 +184,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickSeaBodies=sea?.userData.tickSkyBodies as ((t:number)=>void)|undefined;
     const seaWeather=sea?.userData.setWeather as ((cloud:number,rain:number)=>void)|undefined;
     let horizonView=propsRef.current.floorView;
-    let lastEnvironment=-Infinity,lastShadow=-Infinity;
+    let lastEnvironment=-Infinity,lastShadow=-Infinity,shadowDeferred=false;
     const shadowPosition=new THREE.Vector3();
     const applyHorizon=(view:FloorView)=>{
       horizonView=view;
@@ -203,9 +203,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const far=wide?142:CAMERA_CONFIG.far;
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     };
-    const applyEnvironment=(w:PhaseWeights,hour:number,now:number,force=false)=>{
+    const applyEnvironment=(w:PhaseWeights,hour:number,now:number,force=false,moving=false)=>{
       currentWeights=w;currentHour=hour;
       const bodies=celestialDirections(hour);
+      const lightBodies=celestialDirections(hour,32);
       sky.setBodies(bodies.sun,bodies.moon);
       setSeaBodies?.(bodies.sun,bodies.moon);
       const num=(key:"exposure"|"hemiIntensity"|"sunIntensity"|"shadowIntensity"|"fillIntensity")=>weighted(w,looks.map(l=>l[key]));
@@ -215,7 +216,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(hemi.groundColor,w,colors.hemiGround);
       hemi.intensity=num("hemiIntensity");
       blendColor(sun.color,w,colors.sun);
-      const daylight=THREE.MathUtils.smoothstep(bodies.sun.y,-.035,.12);
+      const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
       hemi.intensity*=1-weather.cloud*.12;
       sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
@@ -225,11 +226,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.castShadow=casts;
       // Single existing shadow map; update at most every 30 seconds for the
       // clock, plus an explicit mode switch/settle. Never rebake per frame.
-      if(force||changed||now-lastShadow>=30000){
+      const refreshLight=force||changed||shadowDeferred||now-lastShadow>=30000;
+      if(refreshLight&&moving)shadowDeferred=true;
+      else if(refreshLight){
+        const deferred=shadowDeferred;shadowDeferred=false;
         // Preserve shadow-camera distance while moving its one existing light.
-        const dir=daylight>.02?bodies.sun:bodies.moon;
+        const dir=daylight>.02?lightBodies.sun:lightBodies.moon;
         sun.position.copy(sun.target.position).addScaledVector(dir,18);
-        if(changed||!shadowPosition.equals(sun.position)||force){
+        if(changed||deferred||!shadowPosition.equals(sun.position)||force){
           if(casts||changed)renderer.shadowMap.needsUpdate=true;
           shadowPosition.copy(sun.position);
         }
@@ -245,18 +249,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       dayDream.setMix(w,weather.cloud,weather.wind);
     };
     applyEnvironment(currentWeights,currentHour,performance.now(),true);
-    const updateEnvironment=(now:number,reduced:boolean,weatherChanged:boolean)=>{
+    const updateEnvironment=(now:number,reduced:boolean,weatherChanged:boolean,moving:boolean)=>{
       const key=modeKey(),target=desired(),targetHour=desiredHour();
       if(key!==previousMode){transition={from:currentWeights,hour:currentHour,start:now};previousMode=key;}
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
-      if(!transition&&!settle&&now-lastEnvironment<(weatherChanged?100:1000))return;
+      if(!transition&&!settle&&!(shadowDeferred&&!moving)&&now-lastEnvironment<(weatherChanged?100:1000))return;
       const eased=t*t*(3-2*t);
       const w=transition?mixWeights(transition.from,target,eased):target;
       const hour=transition?mixHours(transition.hour,targetHour,eased):targetHour;
       const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7)||Math.abs(hour-currentHour)>1e-7;
-      if(changed||settle||weatherChanged)applyEnvironment(w,hour,now,settle);
+      if(changed||settle||weatherChanged||shadowDeferred&&!moving)applyEnvironment(w,hour,now,settle,moving);
       lastEnvironment=now;
     };
 
@@ -473,16 +477,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let prevAspect = 0;
     let lastW = 0;
     let lastH = 0;
-    let activeRatio = 0;
-    let interactiveQuality = false;
-    let quietOrbitFrames = 0;
+    let activeRatio = 0,bufferW=0,bufferH=0;
     const syncDrawingBuffer = () => {
       if (!lastW || !lastH) return false;
-      const ratio = scenePixelRatio(lastW, lastH, window.devicePixelRatio, mobileBudget, interactiveQuality);
-      if (ratio === activeRatio) return false;
-      // Change the backing store, never the CSS dimensions used by controls and picking.
-      renderer.setDrawingBufferSize(lastW, lastH, ratio);
-      activeRatio = ratio;
+      const ratio = stableScenePixelRatio(lastW,lastH,window.devicePixelRatio,mobileBudget);
+      if(ratio===activeRatio&&bufferW===lastW&&bufferH===lastH)return false;
+      // Only resize for actual viewport/DPR changes, immediately before paint.
+      renderer.setDrawingBufferSize(lastW,lastH,ratio);
+      activeRatio=ratio;bufferW=lastW;bufferH=lastH;
       return true;
     };
     const resize = () => {
@@ -498,8 +500,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       mobileBudget = coarsePointer.matches || w <= 600;
       canvas.style.width = w + "px";
       canvas.style.height = h + "px";
-      activeRatio = 0;
-      syncDrawingBuffer();
+      // Do not clear the WebGL buffer from ResizeObserver. The next visible
+      // animation frame applies the new size and renders atomically.
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       if (!cameraPlaced) {
@@ -612,21 +614,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
       if(moving||propsRef.current.pure){if(!hintsHidden){picker.hide();hintsHidden=true;}}
       else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
-      // Resize at most once entering the gesture and once after inertia settles.
-      // Paint in the same tick so the buffer change cannot show a blank frame.
-      quietOrbitFrames=moving ? 0 : quietOrbitFrames+1;
-      const nextInteractiveQuality = mobileBudget && (moving || interactiveQuality && quietOrbitFrames<3);
-      let qualityChanged = false;
-      if (interactiveQuality !== nextInteractiveQuality) {
-        interactiveQuality = nextInteractiveQuality;
-        qualityChanged = syncDrawingBuffer();
-      }
+      // One stable backing store throughout orbit and rest. Only a real
+      // viewport change can allocate a new buffer, and paint follows below.
+      const qualityChanged=syncDrawingBuffer();
       if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
         const weatherChanged=blendWeather(weather,propsRef.current.weather??CLEAR_WEATHER,dt,reduceMotion);
-        updateEnvironment(now,reduceMotion,weatherChanged);
+        updateEnvironment(now,reduceMotion,weatherChanged,moving);
         weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
@@ -649,7 +645,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!canRun()) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        resetPointers();quietOrbitFrames=0;doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
+        resetPointers();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
       } else if (!raf) {
         // No accumulated animation or control jump after the page was hidden.
         lastT = lastPaint = performance.now();

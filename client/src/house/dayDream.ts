@@ -1,7 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { malibuShore } from "./malibu";
-import { blendColor, weighted, type PhaseWeights } from "./continuousEnvironment";
+import { blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
@@ -76,15 +76,15 @@ export function createDayDream() {
   group.name = "day_dream_decor";
   const rand = rng(20261214);
 
-  // --- Puffy anime clouds, far over the bay, drifting right. ---
+  // --- Low clouds over the bay: same six meshes, distributed around the island. ---
   const cloudMat = new T.MeshBasicMaterial({
-    vertexColors: true, fog: false, transparent: true, opacity: 0.96, depthWrite: false,
+    vertexColors: true, fog: false, transparent: false, depthWrite: true,
   });
-  const clouds: { mesh: T.Mesh; speed: number }[] = [];
+  const clouds: { mesh: T.Mesh; speed: number; angle:number; radius:number }[] = [];
   const cloudSpots: [number, number, number, number][] = [
     // x, y, z, scale
-    [-52, 27, -68, 3.4], [-16, 31, -78, 4.2], [22, 25, -64, 3.0],
-    [58, 30, -80, 3.8], [84, 24, -60, 2.6], [-84, 29, -74, 3.1],
+    [-30, 12, -48, 3.4], [26, 14, -48, 4.2], [58, 11, -3, 3.0],
+    [30, 13, 50, 3.8], [-29, 11, 49, 2.6], [-57, 13, 0, 3.1],
   ];
   for (const [x, y, z, s] of cloudSpots) {
     const geo = cloud(rand, s);
@@ -93,7 +93,7 @@ export function createDayDream() {
     mesh.position.set(x, y, z);
     mesh.renderOrder = -1;
     group.add(mesh);
-    clouds.push({ mesh, speed: 0.22 + rand() * 0.25 });
+    clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
   // --- Falling petals + gold dust motes around the courtyard. ---
@@ -175,7 +175,8 @@ export function createDayDream() {
     blendColor(cloudMat.color,w,cloudColors);
     stormCloud.setRGB(.32,.37,.44).multiplyScalar(1-w[3]*.76);
     cloudMat.color.lerp(stormCloud,cloud*.76);
-    cloudMat.opacity=weighted(w,[.83,.96,.78,.55])+(1-weighted(w,[.83,.96,.78,.55]))*cloud*.65;
+    // Opaque cloud puffs share one depth buffer: no transparent self-overlap.
+    // Phase colour still gives them a soft silver-blue night appearance.
     motes.visible=sparks.visible=gain>.001;
     group.traverse(o=>{if(o instanceof T.Sprite)o.visible=gain>.001;});
     for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
@@ -187,8 +188,9 @@ export function createDayDream() {
     sparkMat.opacity = gain*(0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6)));
     if (reduced) return;
     for (const c of clouds) {
-      c.mesh.position.x += c.speed * dt * windGain;
-      if (c.mesh.position.x > 115) c.mesh.position.x = -115;
+      c.angle=(c.angle+c.speed*dt*windGain/c.radius)%tau;
+      c.mesh.position.x=Math.cos(c.angle)*c.radius;
+      c.mesh.position.z=Math.sin(c.angle)*c.radius;
     }
     if(gain<=.001)return;
     const pos = moteGeo.getAttribute("position");

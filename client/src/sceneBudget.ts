@@ -5,6 +5,14 @@ export const DESKTOP_SCENE_PIXEL_BUDGET=2_400_000;
 export const MOBILE_INTERACTIVE_PIXEL_BUDGET=415_000;
 export const MOBILE_INTERACTIVE_DPR=1.0;
 export const MOBILE_IDLE_INTERVAL_MS=1000/30;
+// Stable mobile backing store: avoids iOS canvas/compositor reallocations
+// when a finger begins or ends orbit. Keep the old adaptive helper available
+// to offline budget checks and other consumers.
+export const MOBILE_STABLE_PIXEL_BUDGET=720_000;
+export function stableScenePixelRatio(w:number,h:number,dpr:number,mobile:boolean){
+  const ratio=scenePixelRatio(w,h,dpr,mobile,false);
+  return mobile&&w>0&&h>0?Math.min(ratio,Math.sqrt(MOBILE_STABLE_PIXEL_BUDGET/(w*h))):ratio;
+}
 
 export function scenePixelRatio(cssWidth:number,cssHeight:number,deviceRatio:number,mobile:boolean,interactive=false){
   if(cssWidth<=0||cssHeight<=0)return 1;
