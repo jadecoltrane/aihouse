@@ -408,12 +408,12 @@ export function buildMalibuNeighborhood():T.Group {
         const f=i/(beads-1), u=.15+.85*f;
         const c=P(u), r=h*(.043-.024*u)+.040, th=azimuth+f*Math.PI*6;
         const bx=c[0]+cos(th)*r, by=c[1], bz=c[2]+sin(th)*r, col=hues[i%hues.length]!;
-        breath.mark(i*.37+x*.131+z*.071,()=>night.ball(bx,by,bz,.030,.034,.030,col,0));
+        breath.markStrong(i*.37+x*.131+z*.071,()=>night.ball(bx,by,bz,.030,.034,.030,col,0));
       }
       for(let i=0;i<6;i++){
         const a=azimuth+i*tau/6+.5;
         const bx=crown[0]+cos(a)*h*.088, by=crown[1]-h*.052, bz=crown[2]+sin(a)*h*.088, col=hues[(i+2)%hues.length]!;
-        breath.mark(.53+i*.29+x*.113+z*.057,()=>night.ball(bx,by,bz,.027,.031,.027,col,0));
+        breath.markStrong(.53+i*.29+x*.113+z*.057,()=>night.ball(bx,by,bz,.027,.031,.027,col,0));
       }
     }
 
@@ -499,14 +499,16 @@ export function buildMalibuNeighborhood():T.Group {
     [-7.95,-12.41,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
     [6.37,-13.47,3.68,.21,false,15,23],
   ] as const;
-  // Fairy lights for just five foreground palms (Jade: only some palms,
-  // not the whole island): west lawn, east point, pool side, south lawn
-  // and the tall one north-east of the house. Created here — before the
-  // palms are planted — because palm() runs long before the night
-  // section below; the tracker only wraps night.p, so moving it up is
-  // inert for the village / rose-walk marks that follow.
+  // Fairy lights for just four foreground palms (Jade: only some palms,
+  // not the whole island; the pool-side palm at 14.75,7.14 stays dark —
+  // Jade 2026-12-14: the nearest foreground tree gets no string lights):
+  // west lawn, east point, south lawn and the tall one north-east of
+  // the house. Created here — before the palms are planted — because
+  // palm() runs long before the night section below; the tracker only
+  // wraps night.p, so moving it up is inert for the village / rose-walk
+  // marks that follow.
   const breath=new BreathingLights(night.p);
-  const LIT_PALMS=new Set(["6.5,-6.4","-11.8,-3.47","15.97,-1.2","14.75,7.14","4.4,14.99"]);
+  const LIT_PALMS=new Set(["6.5,-6.4","-11.8,-3.47","15.97,-1.2","4.4,14.99"]);
   PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near,LIT_PALMS.has(`${a},${b}`)));
 
   // West lawn (x -13.8..-7.6, z -2.5..+6.8) planting: deliberately sparse —
