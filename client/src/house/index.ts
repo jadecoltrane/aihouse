@@ -748,13 +748,14 @@ export function buildVilla(opts?: {
         if(exteriorFinish){
           // Artificial reflected-light floor is not moonlight. At bedtime
           // reduce it to a very faint cool trace; keep authored paint intact.
-          const moon=new THREE.Color(m===mats.roof?0x8a789e:0x9aaaca);
+          const moon=new THREE.Color(m===mats.roof?0xd5a6bf:0xd4d3e5);
           bedtimeTracks.push((w,a)=>{
             const sleep=w[3]*(1-a);
             const value=weighted(w,states.map(s=>s.intensity??0));
-            v.emissiveIntensity=value*(1-.88*sleep);
+            // A readable reflected moonlight floor, not an illuminated facade.
+            v.emissiveIntensity=value*(1-.55*sleep);
             const colors=states.map(s=>s.emissive);
-            if(colors.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,colors);v.emissive.lerp(moon,sleep*.78);}
+            if(colors.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,colors);v.emissive.lerp(moon,sleep*.32);}
           });
         }else if(m===mats.sleepDecor){
           bedtimeTracks.push((w,a)=>{v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a+.17*w[3]*(1-a);});

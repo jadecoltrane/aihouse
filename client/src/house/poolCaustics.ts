@@ -90,7 +90,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
           poolColor=mix(poolColor,poolColor*vec3(.91,.86,1.),poolEvening*.32);
           vec3 glint=mix(vec3(.50,.89,1.),vec3(.16,.55,.66),poolNight);
           float rest=poolNight*(1.-poolAwake);
-          outgoingLight=poolColor*mix(1.,.34,rest)+glint*web*mix(.66,.39,poolNight)*mix(1.,.12,rest);
+          outgoingLight=poolColor*mix(1.,.54,rest)+glint*web*mix(.66,.39,poolNight)*mix(1.,.16,rest);
         }
         #include <opaque_fragment>`);
   };

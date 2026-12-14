@@ -222,7 +222,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
       const resting=w[3]*(1-awake);
-      hemi.intensity*=(1-weather.cloud*.12)*(1-resting*.16);
+      hemi.intensity*=(1-weather.cloud*.12)*(1+resting*.52);
+      // A soft, cool-neutral sky bounce preserves the terrain and roof colours
+      // while all local artificial lighting remains off.
+      hemi.color.lerp(new THREE.Color(0xc2c8e4),resting*.36);
+      hemi.groundColor.lerp(new THREE.Color(0xb8a5b5),resting*.30);
       sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
       // Reuse the single directional shadow map for a very faint moon
       // shadow. Overcast attenuates it; local lamp pools are independent.
@@ -247,7 +251,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastShadow=now;
       }
       blendColor(fill.color,w,colors.fill);
-      fill.intensity=num("fillIntensity")*(1-resting*.42);
+      fill.intensity=num("fillIntensity")*(1+resting*.20);
       house.setPhaseMix(w,awake);
       setBounce(w,awake);
       setTerraceGlow(w[3]*awake);
