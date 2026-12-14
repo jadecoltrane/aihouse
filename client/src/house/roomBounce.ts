@@ -8,10 +8,8 @@ import { roomEmission, poolFragment } from "./roomLightBudget";
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
 // a light strip when a room opens. No new lamps, draw passes or glow sprites.
-// 室内洗光珍珠奶油白 #FFF3E6（主人 2026-12-14 定，与房间主光同色）：
-// 微暖不发黄；室内洗光强度在下方 shader 里回收约 33%（×0.67），
-// 花园/门廊局部洗光不动，暖金只保留在那些局部。
-const silk=new T.Color(0xfff3e4);
+// 室内洗光采用微暖奶油白，花园和门廊的色温保持原样。
+const silk=new T.Color(0xfff0df);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
@@ -50,7 +48,9 @@ const el=LAYOUT.elevator;
 const shaftWash=`
   vec2 corner=min(abs(vRoomP.xz-vec2(${el.x0},${el.z0})),abs(vRoomP.xz-vec2(${el.x1},${el.z1})));
   float strip=1.-smoothstep(.021,.024,length(corner));
-  vRoomP.w=.10+.30*strip;
+  // Broad cabin/shaft fill plus a slightly brighter corner-rail accent.
+  // Reuses the same bedtime-gated gain as the rest of the interior.
+  vRoomP.w=.20+.31*strip;
 `;
 // Vertex falloff only on the conservatory arc, pergola and front steps.
 // Do not lift the entire garden, sea or sky with a global exposure change.
@@ -174,7 +174,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v12-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v13-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -189,7 +189,7 @@ export function bindRoomBounce(root:T.Group){
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "0.39" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.45" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           // Bedtime plaster is soft rose-taupe, not an illuminated white
@@ -197,7 +197,7 @@ export function bindRoomBounce(root:T.Group){
           ${slab||roofCeiling?`
             float plasterRest=roomNightMix*(1.-roomAwake);
             float plasterOn=roomBounceGain;
-            vec3 plasterWarm=vec3(1.,.94,.89)*${moulding?".235":".205"};
+            vec3 plasterWarm=vec3(1.,.935,.875)*${moulding?".235":".205"};
             vec3 plasterMoon=${moulding?"vec3(.115,.093,.088)":"vec3(.076,.060,.058)"};
             ${slab?`
               if(vRoomP.w<-.8){

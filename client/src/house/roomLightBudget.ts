@@ -65,16 +65,16 @@ export function roomEmission(root?:T.Group){
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0};
-  const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
+  const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffebd6].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.085+w[3]*.235)*awake;
+    roomFill.value=(w[2]*.105+w[3]*.275)*awake;
     sharedTint.setRGB(0,0,0);
     for(let j=0;j<4;j++){
       const c=tintPalette[j]!,k=w[j]!*evening[j]!;
       sharedTint.r+=c.r*k;sharedTint.g+=c.g*k;sharedTint.b+=c.b*k;
     }
-    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.66)*awake:0));
+    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.72)*awake:0));
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");
@@ -107,7 +107,7 @@ export const poolFragment=`
       // Three selected lamps carry the illumination across both floors. Secondary lamps contribute
       // only a small reflected tail, while their bulbs remain emissive.
       float main=roomMain[i];
-      float falloff=edge*edge/(1.+mix(.40,.32,main)*d2);
+      float falloff=edge*edge/(1.+mix(.36,.32,main)*d2);
       glow+=roomTint[i]*falloff*(mix(.28,.40,main)+mix(.58,.84,main)*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
@@ -118,7 +118,7 @@ export const poolFragment=`
     }
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=p.y>=5.5?.85:(p.y>=2.95?.95:1.);
-    glow+=vec3(1.,.94,.89)*roomFill*storey*(.94+.06*max(0.,n.y));
+    glow+=vec3(1.,.935,.875)*roomFill*storey*(.95+.05*max(0.,n.y));
     return min(glow,vec3(1.30));
   }
 `;

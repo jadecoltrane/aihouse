@@ -513,7 +513,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.mintLeaf.emissiveIntensity = phase === "night" ? 0.16 : phase === "dusk" ? 0.06 : 0;
   // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
-  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .035 : .050;
+  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .045 : .070;
   m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
