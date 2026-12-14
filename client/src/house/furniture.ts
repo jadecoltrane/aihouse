@@ -1372,7 +1372,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // is ~.131 below the ridge: inset the mounts by .011 without lifting
     // the shades or changing their drop point relative to the floor.
     const roofLinked = wallLinked(g, "roof_main");
-    const ridgeMount = LAYOUT.ridgeY - .12 - FLOOR_Y.f3;
+    const ridgeMount = LAYOUT.ridgeY - .206 - FLOOR_Y.f3;
     const drop = ridgeMount - 1.72;
     addRoomPendant(roofLinked, m, "crescent", LAYOUT.ridgeX, ridgeMount, -.75, drop);
     addRoomPendant(roofLinked, m, "star", LAYOUT.ridgeX, ridgeMount, 1.15, drop);
