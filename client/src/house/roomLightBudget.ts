@@ -61,14 +61,14 @@ export function roomEmission(root?:T.Group){
   const fixtures=Array.from({length:3*SLOTS},(_,i)=>floors[Math.floor(i/SLOTS)]?.[i%SLOTS]);
   const centres=fixtures.map(f=>f?new T.Vector4(...f.point,1/(f.range*f.range)):new T.Vector4(0,0,0,0));
   const tints=fixtures.map(()=>new T.Color(0));
-  const evening=[.035,.012,.58,1.06];
+  const evening=[.035,.012,.58,1.00];
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffebd6].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.105+w[3]*.275)*awake;
+    roomFill.value=(w[2]*.105+w[3]*.250)*awake;
     sharedTint.setRGB(0,0,0);
     for(let j=0;j<4;j++){
       const c=tintPalette[j]!,k=w[j]!*evening[j]!;

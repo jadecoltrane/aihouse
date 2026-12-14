@@ -755,7 +755,8 @@ export function buildVilla(opts?: {
             const sleep=w[3]*(1-a);
             const value=gain(w);
             // A readable reflected moonlight floor, not an illuminated facade.
-            v.emissiveIntensity=value*(1-.55*sleep);
+            // Slightly dim the occupied night facade, without changing bedtime.
+            v.emissiveIntensity=value*(1-.55*sleep-.06*w[3]*a);
             if(emissive.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,emissive);v.emissive.lerp(moon,sleep*.32);}
           });
         }else if(m===mats.sleepDecor){
