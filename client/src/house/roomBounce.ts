@@ -172,7 +172,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v9-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v10-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -190,12 +190,23 @@ export function bindRoomBounce(root:T.Group){
             outgoingLight += roomBounceGain * spill * ${indoor ? "0.30" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
+          // Separate reflected moonlight on the plaster from artificial lamps.
+          // Only the underside and the cut edge of a slab are affected;
+          // walking surfaces still use their original floor atlas and lights.
+          ${slab||roofCeiling?`
+            float plasterLevel=mix(.102,.175,roomAwake);
+            vec3 plasterMoon=vec3(1.,.965,.940)*plasterLevel;
+            ${slab?`if(vRoomP.w<-.8) outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon),roomNightMix);
+            else if(abs(vRoomP.w)<.2) outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon*.76),roomNightMix);`
+            :`float faceRelief=.88+.12*abs(inverseTransformDirection(normal,viewMatrix).y);
+            outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon*faceRelief),roomNightMix);`}
+          `:""}
           #include <opaque_fragment>`);
       if(slab){
         // Identical solid cream underside on every floor atlas, including the
         // cropped attic bath atlas. Walking surfaces retain all their textures.
         shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
-          if(vRoomP.w<-.8) diffuseColor.rgb=vec3(1.,.9473,.8963);
+          if(vRoomP.w<-.8) diffuseColor.rgb=vec3(1.,.9387,.8796);
           else if(abs(vRoomP.w)<.2) diffuseColor.rgb=vec3(.9131,.8388,.7758);`);
       }
       if(indoor||pass==="garden"){

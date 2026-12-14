@@ -13,11 +13,11 @@ export function ceilingPanels(parent:T.Group,m:Materials,y:number,upper=false,cu
   const cornerDotGeo=new T.SphereGeometry(.018,7,5);
   for(const [l,r,n,s] of panels){
     const x=(l+r)/2,z=(n+s)/2;
-    // 外圈宽石膏叠级顶线 → 中圈柔和奶油内框 → 内圈极细珍珠玫瑰银压线
+    // 外圈宽石膏叠级顶线 → 中圈柔和奶油内框 → 内圈极细奶白石膏压线
     for(const [gap,w,h,mat] of ([
-      [0,.078,.044,m.windowTrim],
-      [.068,.034,.028,m.trim],
-      [.118,.014,.018,m.gold],
+      [0,.078,.044,m.roofInner],
+      [.068,.034,.028,m.roofInner],
+      [.118,.014,.018,m.roofInner],
     ] as const)){
       const width=r-l-2*gap,depth=s-n-2*gap;
       if(width<=.24||depth<=.24)continue;
@@ -28,15 +28,15 @@ export function ceilingPanels(parent:T.Group,m:Materials,y:number,upper=false,cu
         parent.add(horizontal,vertical);
       }
     }
-    // 四角雕花石膏角花＋小珍珠玫瑰银珠点缀
+    // 四角雕花石膏角花＋小奶白石膏珠点缀
     const cxOff=(r-l)/2-.125, czOff=(s-n)/2-.125;
     if(cxOff>.18&&czOff>.18){
       for(const sx of [-1,1])for(const sz of [-1,1]){
-        const rosette=new T.Mesh(cornerGeo,m.windowTrim);
+        const rosette=new T.Mesh(cornerGeo,m.roofInner);
         rosette.position.set(x+sx*cxOff,y-.016,z+sz*czOff);
         rosette.receiveShadow=false;
         parent.add(rosette);
-        const bead=new T.Mesh(cornerDotGeo,m.gold);
+        const bead=new T.Mesh(cornerDotGeo,m.roofInner);
         bead.scale.set(1,.55,1);
         bead.position.set(x+sx*cxOff,y-.028,z+sz*czOff);
         bead.receiveShadow=false;
@@ -69,20 +69,20 @@ export function ceilingRose(parent:T.Group,m:Materials,x:number,y:number,z:numbe
     [.048,-.028],[.085,-.040],[.118,-.026],[.165,-.016],
     [.205,-.036],[.240,-.034],[.272,-.018],[.295,0],
   ];
-  g.add(new T.Mesh(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),28),m.windowTrim));
-  // 双圈细珍珠玫瑰银浮雕环
+  g.add(new T.Mesh(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),28),m.roofInner));
+  // 双圈细奶白石膏浮雕环
   for(const [rIn,rOut,dy] of [[.120,.134,-.027],[.276,.292,-.010]] as const){
-    const rim=new T.Mesh(new T.RingGeometry(rIn,rOut,32),m.gold);
+    const rim=new T.Mesh(new T.RingGeometry(rIn,rOut,32),m.roofInner);
     rim.rotation.x=Math.PI/2;rim.position.y=dy;g.add(rim);
   }
   // 16 片法式放射状雕花花瓣＋外圈微珍珠珠边
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8;
-    const leaf=new T.Mesh(new T.SphereGeometry(1,6,5),i%2===0?m.windowTrim:m.trim);
+    const leaf=new T.Mesh(new T.SphereGeometry(1,6,5),i%2===0?m.roofInner:m.roofInner);
     leaf.scale.set(.024,.012,.068);leaf.rotation.y=a;
     leaf.position.set(.176*Math.sin(a),-.025,.176*Math.cos(a));g.add(leaf);
     if(i%2===0){
-      const pearl=new T.Mesh(new T.SphereGeometry(.012,6,4),m.gold);
+      const pearl=new T.Mesh(new T.SphereGeometry(.012,6,4),m.roofInner);
       pearl.position.set(.248*Math.sin(a),-.030,.248*Math.cos(a));g.add(pearl);
     }
   }

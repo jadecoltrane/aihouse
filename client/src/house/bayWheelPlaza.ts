@@ -166,6 +166,35 @@ export function addBayWheelPlaza(land:PaintBatch,night:PaintBatch){
   };
   palm(-3.48,-.74,2.53,-.53);palm(3.48,-1.05,2.24,.65);
 
+  // Keep the central boarding axis open. The two small kiosks sit in the
+  // existing outer bays, not in the wheel's loading or dock clearance.
+  for(const [u,v,accent,snacks] of [[-1.75,3.08,0xe9a9bf,false],[1.75,3.08,0xa7d5c6,true]] as const){
+    box(u,Y+.043,v,.86,.086,.69,IVORY);
+    box(u,Y+.35,v-.19,.74,.61,.21,CREAM);
+    box(u,Y+.25,v+.075,.74,.42,.36,accent);
+    box(u,Y+.482,v+.105,.80,.065,.46,IVORY);
+    for(const side of [-1,1])pipe(P0(u+side*.32,Y+.48,v+.23),P0(u+side*.32,Y+1.06,v+.23),.025,WHITE,6);
+    box(u,Y+1.055,v,.85,.08,.69,IVORY);
+    // Six alternating soft pastel awning stripes, no extra textures.
+    for(let j=0;j<6;j++){
+      const a=u-.45+j*.15,b=a+.15;
+      const A=P0(a,Y+1.105,v-.32),B=P0(b,Y+1.105,v-.32),C=P0(b,Y+.985,v+.40),D=P0(a,Y+.985,v+.40);
+      land.quad(A,D,C,B,j%2?IVORY:accent);
+      land.quad(D,A,B,C,j%2?IVORY:accent);
+      box((a+b)/2,Y+.955,v+.40,.15,.06,.028,j%2?IVORY:accent);
+    }
+    // A simple sculpted ticket / ice-cream icon instead of a blurry sign texture.
+    box(u,Y+.72,v+.035,.32,.19,.029,IVORY);
+    if(snacks){
+      pipe(P0(u,Y+.685,v+.058),P0(u,Y+.77,v+.058),.018,0xd4ac80,6,.055);
+      land.ball(...P0(u,Y+.795,v+.058),.058,.052,.029,0xf2b9cd);
+    }else{
+      box(u,Y+.725,v+.057,.20,.089,.024,0xe8b3c3);
+      for(const side of [-1,1])box(u+side*.058,Y+.725,v+.071,.013,.047,.008,IVORY);
+    }
+    light(P0(u,Y+.925,v+.26),.033,0xffe4bb);
+  }
+
   // Pier points toward the villa (+Z in wheel space). Its first board
   // overlaps the plaza by a small strip and then the deck rests on pilings.
   const planks=[0xe8c398,0xe2b58b,0xeac49e,0xdcb290,0xeac4a4];

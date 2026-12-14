@@ -198,7 +198,7 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
       o.receiveShadow = true;
       return;
     }
-    if (mat === mats.roofInner) o.receiveShadow = false;
+    if (mat === mats.roofInner) { o.castShadow=false; o.receiveShadow=false; return; }
     if (o instanceof THREE.InstancedMesh) return;
     const geo = o.geometry;
     if (!geo) return;

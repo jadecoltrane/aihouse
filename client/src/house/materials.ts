@@ -481,7 +481,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .014;
   m.roofInner.emissive.setHex(0xfff6ec);
-  m.roofInner.emissiveIntensity = phase === "night" ? .055 : phase === "dusk" ? .072 : .12;
+  m.roofInner.emissiveIntensity = phase === "night" ? .12 : phase === "dusk" ? .085 : .12;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;
