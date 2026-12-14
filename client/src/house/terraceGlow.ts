@@ -80,5 +80,5 @@ export function bindTerraceGlow(root:T.Object3D){
         "#include <opaque_fragment>",fragment+"\n#include <opaque_fragment>");
     };
   });
-  return (phase:DayPhase)=>{night.value=phase==="night"?1:0;};
+  return (phase:DayPhase|number)=>{night.value=typeof phase==="number"?phase:phase==="night"?1:0;};
 }
