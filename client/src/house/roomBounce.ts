@@ -156,7 +156,7 @@ export function bindRoomBounce(root:T.Group){
       if(!variant){
         variant=mat.clone();
         const source=mat,copy=variant;
-        if(source.emissive.getHex()!==0)copy.onBeforeRender=()=>{copy.emissive.copy(source.emissive);copy.emissiveIntensity=source.emissiveIntensity;};
+        copy.onBeforeRender=()=>{copy.color.copy(source.color);copy.emissive.copy(source.emissive);copy.emissiveIntensity=source.emissiveIntensity;};
         variant.onBeforeCompile=mat.onBeforeCompile;
         variant.customProgramCacheKey=mat.customProgramCacheKey.bind(mat);
         local.set(mat,variant);
@@ -172,7 +172,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v8-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v9-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);

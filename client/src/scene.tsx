@@ -219,11 +219,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(sun.color,w,colors.sun);
       const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
-      hemi.intensity*=1-weather.cloud*.12;
+      const resting=w[3]*(1-awake);
+      hemi.intensity*=(1-weather.cloud*.12)*(1-resting*.16);
       sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
       // Reuse the single directional shadow map for a very faint moon
       // shadow. Overcast attenuates it; local lamp pools are independent.
-      const moonShadow=.12*w[3]*(1-daylight)*(1-weather.cloud*.55);
+      const moonShadow=.065*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
       sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.84)+moonShadow;
       const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;
@@ -244,7 +245,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastShadow=now;
       }
       blendColor(fill.color,w,colors.fill);
-      fill.intensity=num("fillIntensity");
+      fill.intensity=num("fillIntensity")*(1-resting*.42);
       house.setPhaseMix(w,awake);
       setBounce(w,awake);
       setTerraceGlow(w[3]*awake);

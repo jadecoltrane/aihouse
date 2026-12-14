@@ -48,7 +48,7 @@ export function makePoolCausticMask(){
 export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   const poolClock={value:REST};
   const poolEvening={value:0};
-  const poolNight={value:0};
+  const poolNight={value:0},poolAwake={value:1};
   const mask=makePoolCausticMask();
   const prior=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
   mat.customProgramCacheKey=()=>cache+"-pool-caustics-v1";
@@ -56,7 +56,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
     prior.call(mat,shader,renderer);
     shader.uniforms.poolClock=poolClock;
     shader.uniforms.poolEvening=poolEvening;
-    shader.uniforms.poolNight=poolNight;
+    shader.uniforms.poolNight=poolNight;shader.uniforms.poolAwake=poolAwake;
     shader.uniforms.poolMask={value:mask};
     shader.vertexShader=shader.vertexShader
       .replace("#include <common>","#include <common>\nvarying vec3 vPoolPoint;")
@@ -70,7 +70,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
       .replace("#include <common>",`#include <common>
         varying vec3 vPoolPoint;
         uniform sampler2D poolMask;
-        uniform float poolClock, poolEvening, poolNight;`)
+        uniform float poolClock, poolEvening, poolNight,poolAwake;`)
       .replace("#include <opaque_fragment>",`
         if(vPoolPoint.z>.995){
           vec2 p=vPoolPoint.xy;
@@ -88,13 +88,15 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
           vec3 poolColor=mix(blu,darkBlu,poolNight);
           poolColor=mix(poolColor,poolColor*vec3(.91,.86,1.),poolEvening*.32);
           vec3 glint=mix(vec3(.50,.89,1.),vec3(.16,.55,.66),poolNight);
-          outgoingLight=poolColor+glint*web*mix(.66,.39,poolNight);
+          float rest=poolNight*(1.-poolAwake);
+          outgoingLight=poolColor*mix(1.,.34,rest)+glint*web*mix(.66,.39,poolNight)*mix(1.,.12,rest);
         }
         #include <opaque_fragment>`);
   };
   mat.addEventListener("dispose",()=>mask.dispose());
   let elapsed=REST;
   return {
+    setAwake(value:number){poolAwake.value=value;},
     setPhase(phase:DayPhase){
       const bright = phase==="day" || phase==="morning";
       poolEvening.value=bright?0:1;

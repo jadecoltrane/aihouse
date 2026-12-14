@@ -699,7 +699,6 @@ export function buildVilla(opts?: {
   // actually vary. Preserve geometry, glass opacity controls, and batching.
   let phaseTracks:((w:PhaseWeights)=>void)[]|undefined;
   let discretePhase:DayPhase|undefined;
-  let previousAwake=-1;
   const bedtimeTracks:((w:PhaseWeights,awake:number)=>void)[]=[];
   const setPhaseMix=(w:PhaseWeights,awake=1)=>{
     const phase=dominantPhase(w);
@@ -742,7 +741,19 @@ export function buildVilla(opts?: {
         const states=snapshots.map(s=>s.mats[i]!);
         const v=m as THREE.MeshStandardMaterial;
         const offMaterials:THREE.Material[]=[mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator];
-        if(m===mats.sleepDecor){
+        const exteriorFinish=m===mats.wall||m===mats.trim||m===mats.windowTrim||m===mats.roof||m===mats.shutterPink||m===mats.shutterBody||m===vcBatch.warm||m===vcBatch.frame||m===vcBatch.metal||m===mats.brassMatte||m===mats.gold||m===mats.sideDoorCream||m===mats.sideDoorPink||m===mats.sideDoorGold;
+        if(exteriorFinish){
+          // Artificial reflected-light floor is not moonlight. At bedtime
+          // reduce it to a very faint cool trace; keep authored paint intact.
+          const moon=new THREE.Color(m===mats.roof?0x8a789e:0x9aaaca);
+          bedtimeTracks.push((w,a)=>{
+            const sleep=w[3]*(1-a);
+            const value=weighted(w,states.map(s=>s.intensity??0));
+            v.emissiveIntensity=value*(1-.88*sleep);
+            const colors=states.map(s=>s.emissive);
+            if(colors.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,colors);v.emissive.lerp(moon,sleep*.78);}
+          });
+        }else if(m===mats.sleepDecor){
           bedtimeTracks.push((w,a)=>{v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a+.17*w[3]*(1-a);});
         }else if(offMaterials.includes(m)||indoorEmitters.has(m)){
           bedtimeTracks.push((w,a)=>{if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a;});
@@ -779,7 +790,7 @@ export function buildVilla(opts?: {
     for(const track of bedtimeTracks)track(w,awake);
     // Wall clones also carry opacity/visibility; update after the final
     // bedtime values, rather than leaving the previous phase on the clone.
-    if(previousAwake!==awake){syncWalls();previousAwake=awake;}
+    syncWalls();
     setRidgePhase?.(w,awake);
     setSeaMix?.(w,awake);
   };

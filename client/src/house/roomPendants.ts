@@ -78,8 +78,8 @@ export function addRoomPendant(
   const y=-drop;
   // The shade/bulb, rather than the ceiling mount, is the local light origin.
   // Main lighting: the salon chandelier, upstairs workroom and a gentler
-  // sunroom pool (registered in sunroomCanopy). The dining pendant is ambient.
-  const main=style==="rose-crystal"||style==="brass-bud";
+  // kitchen pendant. The dining and sunroom pendants are ambient.
+  const main=style==="rose-crystal"||style==="brass-bud"||style==="macaron-kitchen";
   g.userData.roomLamp={y:y-(style==="macaron-kitchen"?.12:style==="rose-crystal"?.02:.06),range:main?3.75:3.05,power:main?1.53:1.05,kind:"pendant",priority:main?9:4,main};
   // Preserve the exact support height even when a shade grows wider.
   const stemLength=drop-((style==="star"||style==="crescent") ? .115 : 0);

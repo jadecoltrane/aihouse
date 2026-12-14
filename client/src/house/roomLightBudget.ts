@@ -35,7 +35,19 @@ export function captureRoomFixtures(root:T.Group){
   });
   // The glazed tea room has its own shell-authored chandelier.
   if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:3.05,power:1.12,kind:"pendant",priority:3});
-  root.userData.roomFixtures=floors.map(list=>list.sort((a,b)=>b.priority-a.priority).slice(0,SLOTS));
+  // Reserve main fixtures, then favour spatial coverage over several adjacent
+  // desk lamps. Quiet rooms still receive a low uniform reflected-light floor.
+  root.userData.roomFixtures=floors.map(list=>{
+    const remaining=[...list],selected:Fixture[]=[];
+    while(remaining.length&&selected.length<SLOTS){
+      const score=(f:Fixture)=>{
+        const nearest=selected.length?Math.min(...selected.map(g=>Math.hypot(f.point[0]-g.point[0],f.point[2]-g.point[2]))):3;
+        return (f.main?100:0)+f.priority+Math.min(4,nearest)*2.2;
+      };
+      remaining.sort((a,b)=>score(b)-score(a));selected.push(remaining.shift()!);
+    }
+    return selected;
+  });
 }
 
 export function roomEmission(root?:T.Group){
@@ -55,7 +67,7 @@ export function roomEmission(root?:T.Group){
   const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.052+w[3]*.115)*awake;
+    roomFill.value=(w[2]*.055+w[3]*.125)*awake;
     fixtures.forEach((f,i)=>{
       const tint=tints[i]!;
       tint.setRGB(0,0,0);
@@ -96,7 +108,7 @@ export const poolFragment=`
       // Three selected lamps carry the illumination across both floors. Secondary lamps contribute
       // only a small reflected tail, while their bulbs remain emissive.
       float main=roomMain[i];
-      float falloff=edge*edge/(1.+mix(.62,.30,main)*d2);
+      float falloff=edge*edge/(1.+mix(.50,.32,main)*d2);
       glow+=roomTint[i]*falloff*(mix(.28,.40,main)+mix(.58,.84,main)*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
@@ -108,6 +120,6 @@ export const poolFragment=`
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=p.y>=5.5?.85:(p.y>=2.95?.95:1.);
     glow+=vec3(1.,.94,.89)*roomFill*storey*(.82+.18*max(0.,n.y));
-    return min(glow,vec3(1.38));
+    return min(glow,vec3(1.30));
   }
 `;

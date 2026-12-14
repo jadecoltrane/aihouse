@@ -444,7 +444,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
       mat.emissive.setHex(color);
       mat.emissiveIntensity=baseGain;
     }else{
-      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="morning"?0xdce2e8:phase==="dusk"?0xd6b9aa:0xe6c3a4);
+      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="morning"?0xdce2e8:phase==="dusk"?0xded4dc:0xc5d4e4);
     }
   };
   tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.035:.050);
@@ -455,7 +455,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // Night facade has its own soft rose-ivory reflected-light floor. Keep
   // daylight authored paint and avoid raising global exposure or room wash.
   m.wall.emissive.setHex(phase === "night" ? 0xf9e4df : VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? .205 : phase === "dusk" ? .13 : .08;
+  m.wall.emissiveIntensity = phase === "night" ? .155 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
   m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .020;
@@ -463,9 +463,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
   m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .235 : phase === "dusk" ? .125 : .08;
+  m.trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
   m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .235 : phase === "dusk" ? .125 : .08;
+  m.windowTrim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
@@ -475,7 +475,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.curtainPink.emissiveIntensity = phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .15;
+  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .095;
   // The fence is already non-emissive; do not introduce a new night glow.
   m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；

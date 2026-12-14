@@ -732,6 +732,7 @@ export function buildMalibuNeighborhood():T.Group {
   g.userData.setSeaMix=(w:PhaseWeights,awake=1)=>{
     setSea(w);
     coastAwake.value=awake;
+    poolEffect.setAwake(awake);
     // Actors include the relay cars, ferry with its guests, sailboats,
     // kayaks, swimmers and strollers. Binder skips an invisible host.
     coastalLife.visible=awake>.005;
