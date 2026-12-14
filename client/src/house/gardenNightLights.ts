@@ -184,7 +184,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     dispose(){entryGlowMat.dispose();},
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
-      material.opacity=phase==="dusk"?0.52:1;
+      material.opacity=phase==="dusk"?0.52:phase==="night"?1:0;
       glows.visible=mesh.visible;
       glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
       entryGlowMat.opacity=glowMat.opacity*.55;
