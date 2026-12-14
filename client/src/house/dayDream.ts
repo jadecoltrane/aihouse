@@ -159,10 +159,23 @@ export function createDayDream() {
     glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
   }
 
+  let gain=1;
+  const staticMaterials=new Map<T.Material,number>();
+  group.traverse(o=>{
+    if(o instanceof T.Mesh||o instanceof T.Sprite){
+      const materials=Array.isArray(o.material)?o.material:[o.material];
+      for(const mat of materials)staticMaterials.set(mat,mat.opacity);
+    }
+  });
+  function setGain(v:number){
+    gain=v;
+    for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
+    sparkMat.opacity=.44*gain;moteMat.opacity=.80*gain;
+  }
   group.visible = false;
   const tick = (dt: number, t: number, reduced: boolean) => {
     if (!group.visible) return;
-    sparkMat.opacity = 0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6));
+    sparkMat.opacity = gain*(0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6)));
     if (reduced) return;
     for (const c of clouds) {
       c.mesh.position.x += c.speed * dt;
@@ -182,7 +195,7 @@ export function createDayDream() {
       pos.setY(i, y);
     }
     pos.needsUpdate = true;
-    moteMat.opacity = 0.72 + 0.16 * Math.sin(t * 2.3);
+    moteMat.opacity = gain*(0.72 + 0.16 * Math.sin(t * 2.3));
   };
-  return { group, tick };
+  return { group, tick, setGain };
 }
