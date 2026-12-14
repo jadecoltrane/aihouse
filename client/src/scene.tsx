@@ -13,7 +13,7 @@ import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
-import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
+import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
@@ -147,8 +147,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
-    // Daytime-only dreamy-air decor (clouds, petals, sparkles);
-    // visibility is switched with the phase in applyPhase below.
+    // The same cloud meshes drift through all phases; local motes and glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
@@ -171,8 +170,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     const modeKey=()=>propsRef.current.autoTime?"auto":propsRef.current.dayPhase;
     const desired=()=>propsRef.current.autoTime?clockWeights(new Date()):singlePhase(propsRef.current.dayPhase);
-    let currentWeights=desired(),previousMode=modeKey();
-    let transition:{from:PhaseWeights,start:number}|null=null;
+    const desiredHour=()=>propsRef.current.autoTime?localHour(new Date()):PREVIEW_HOURS[propsRef.current.dayPhase];
+    let currentWeights=desired(),currentHour=desiredHour(),previousMode=modeKey();
+    let transition:{from:PhaseWeights,hour:number,start:number}|null=null;
+    const sea=house.group.getObjectByName("malibu_sea_and_pool_batch");
+    const setSeaBodies=sea?.userData.setSkyBodies as ((sun:THREE.Vector3,moon:THREE.Vector3)=>void)|undefined;
+    const tickSeaBodies=sea?.userData.tickSkyBodies as ((t:number)=>void)|undefined;
     let horizonView=propsRef.current.floorView;
     let lastEnvironment=-Infinity,lastShadow=-Infinity;
     const shadowPosition=new THREE.Vector3();
@@ -189,8 +192,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const far=wide?142:CAMERA_CONFIG.far;
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     };
-    const applyEnvironment=(w:PhaseWeights,now:number,force=false)=>{
-      currentWeights=w;
+    const applyEnvironment=(w:PhaseWeights,hour:number,now:number,force=false)=>{
+      currentWeights=w;currentHour=hour;
+      const bodies=celestialDirections(hour);
+      sky.setBodies(bodies.sun,bodies.moon);
+      setSeaBodies?.(bodies.sun,bodies.moon);
       const num=(key:"exposure"|"hemiIntensity"|"sunIntensity"|"shadowIntensity"|"fillIntensity")=>weighted(w,looks.map(l=>l[key]));
       renderer.toneMappingExposure=num("exposure");
       applyHorizon(horizonView);
@@ -198,16 +204,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(hemi.groundColor,w,colors.hemiGround);
       hemi.intensity=num("hemiIntensity");
       blendColor(sun.color,w,colors.sun);
-      sun.intensity=num("sunIntensity");
-      sun.shadow.intensity=num("shadowIntensity");
-      const casts=w[3]<.999;
+      const daylight=THREE.MathUtils.smoothstep(bodies.sun.y,-.035,.12);
+      sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight);
+      sun.shadow.intensity=num("shadowIntensity")*daylight;
+      const casts=daylight>.02&&w[3]<.999;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;
       // Single existing shadow map; update at most every 30 seconds for the
       // clock, plus an explicit mode switch/settle. Never rebake per frame.
       if(force||changed||now-lastShadow>=30000){
-        const p=looks.map(l=>l.sunPos);
-        sun.position.set(weighted(w,p.map(v=>v[0])),weighted(w,p.map(v=>v[1])),weighted(w,p.map(v=>v[2])));
+        // Preserve shadow-camera distance while moving its one existing light.
+        const dir=daylight>.02?bodies.sun:bodies.moon;
+        sun.position.copy(sun.target.position).addScaledVector(dir,18);
         if(changed||!shadowPosition.equals(sun.position)||force){
           if(casts||changed)renderer.shadowMap.needsUpdate=true;
           shadowPosition.copy(sun.position);
@@ -219,20 +227,21 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       house.setPhaseMix(w);
       setBounce(w);
       setTerraceGlow(w[3]);
-      dayDream.group.visible=w[1]>.001;
-      dayDream.setGain(w[1]);
+      dayDream.setMix(w);
     };
-    applyEnvironment(currentWeights,performance.now(),true);
+    applyEnvironment(currentWeights,currentHour,performance.now(),true);
     const updateEnvironment=(now:number,reduced:boolean)=>{
-      const key=modeKey(),target=desired();
-      if(key!==previousMode){transition={from:currentWeights,start:now};previousMode=key;}
+      const key=modeKey(),target=desired(),targetHour=desiredHour();
+      if(key!==previousMode){transition={from:currentWeights,hour:currentHour,start:now};previousMode=key;}
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
       if(!transition&&!settle&&now-lastEnvironment<1000)return;
-      const w=transition?mixWeights(transition.from,target,t*t*(3-2*t)):target;
-      const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7);
-      if(changed||settle)applyEnvironment(w,now,settle);
+      const eased=t*t*(3-2*t);
+      const w=transition?mixWeights(transition.from,target,eased):target;
+      const hour=transition?mixHours(transition.hour,targetHour,eased):targetHour;
+      const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7)||Math.abs(hour-currentHour)>1e-7;
+      if(changed||settle)applyEnvironment(w,hour,now,settle);
       lastEnvironment=now;
     };
 
@@ -603,6 +612,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if (!reduceMotion) effectsTime += dt;
         updateEnvironment(now,reduceMotion);
         sky.tick(effectsTime);
+        tickSeaBodies?.(effectsTime);
         fireflies.tick(effectsTime,currentWeights[3]+currentWeights[2]*.22);
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera);

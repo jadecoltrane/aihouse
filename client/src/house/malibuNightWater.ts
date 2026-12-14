@@ -8,22 +8,36 @@ import type { PaintBatch } from "./malibu";
  * No mirror camera, render target, blend pass, or per-frame upload. */
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0};
-  const deep=new T.Color(0x08192f),blue=new T.Color(0x0d2442);
-  material.customProgramCacheKey=()=>"malibu-night-water-v1";
+  const solar={value:new T.Vector3(0,1,0)},lunar={value:new T.Vector3(0,-1,0)},clock={value:0};
+  material.customProgramCacheKey=()=>"malibu-night-water-celestial-v2";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;
+    shader.uniforms.baySolar=solar;shader.uniforms.bayLunar=lunar;shader.uniforms.baySkyClock=clock;
     shader.vertexShader=shader.vertexShader
-      .replace("#include <common>","#include <common>\nvarying float vMalibuSea;")
-      .replace("#include <begin_vertex>","#include <begin_vertex>\nvMalibuSea = 1.0 - smoothstep(-0.137, -0.120, position.y);");
+      .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvMalibuSea = 1.0 - smoothstep(-0.137, -0.120, position.y); vBaySeaPoint=(modelMatrix*vec4(position,1.0)).xyz;");
     shader.fragmentShader=shader.fragmentShader
-      .replace("#include <common>","#include <common>\nvarying float vMalibuSea; uniform float malibuNightWater;")
+      .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock; uniform vec3 baySolar,bayLunar;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
         vec3 nightSea=mix(vec3(0.010,0.030,0.083),vec3(0.036,0.112,0.190),level);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
+        if(vMalibuSea>.01){
+          vec3 ray=normalize(vBaySeaPoint-cameraPosition);
+          vec3 reflected=reflect(ray,vec3(0.,1.,0.));
+          vec2 p=vBaySeaPoint.xz;
+          float waves=sin(p.x*7.1+p.y*2.9+baySkyClock*.8)*sin(p.y*11.4-p.x*1.7-baySkyClock*.55);
+          float ripples=smoothstep(.23,.84,waves);
+          vec3 bent=normalize(reflected+vec3(.04*waves,.10*waves,.035*waves));
+          float sol=pow(max(dot(bent,baySolar),0.),96.)*smoothstep(-.02,.08,baySolar.y);
+          float lun=pow(max(dot(bent,bayLunar),0.),64.)*smoothstep(-.015,.09,bayLunar.y);
+          outgoingLight+=vMalibuSea*ripples*(sol*vec3(.57,.37,.16)+lun*vec3(.20,.25,.31));
+        }
         #include <opaque_fragment>`);
   };
-  return (p:DayPhase|PhaseWeights)=>{phase.value=weighted(typeof p==="string"?singlePhase(p):p,[.04,0,.18,1]);};
+  return {setPhase(p:DayPhase|PhaseWeights){phase.value=weighted(typeof p==="string"?singlePhase(p):p,[.04,0,.18,1]);},
+    setBodies(sun:T.Vector3,moon:T.Vector3){solar.value.copy(sun);lunar.value.copy(moon);},
+    tick(t:number){clock.value=t;}};
 }
 
 type Point=[number,number,number];

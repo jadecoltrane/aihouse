@@ -1,13 +1,14 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { malibuShore } from "./malibu";
+import { blendColor, weighted, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
  * slowly right, sparse falling
  * petals / gold dust motes, twinkling sea-and-pool sparkles and two soft
  * glow sprites standing in for bloom. Everything lives in one group the
- * scene only shows in the day phase; no postprocessing, no new lights,
+ * scene keeps clouds all day; local petals/glints are daylight-only. No new lights,
  * a handful of draw calls. The villa itself is untouched.
  */
 
@@ -159,20 +160,25 @@ export function createDayDream() {
     glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
   }
 
+  const cloudColors=[0xffd7c8,0xffffff,0xe6a7a6,0x415879].map(c=>new T.Color(c));
   let gain=1;
   const staticMaterials=new Map<T.Material,number>();
   group.traverse(o=>{
     if(o instanceof T.Mesh||o instanceof T.Sprite){
       const materials=Array.isArray(o.material)?o.material:[o.material];
-      for(const mat of materials)staticMaterials.set(mat,mat.opacity);
+      for(const mat of materials)if(mat!==cloudMat)staticMaterials.set(mat,mat.opacity);
     }
   });
-  function setGain(v:number){
-    gain=v;
+  function setMix(w:PhaseWeights){
+    gain=w[1];
+    blendColor(cloudMat.color,w,cloudColors);
+    cloudMat.opacity=weighted(w,[.83,.96,.78,.55]);
+    motes.visible=sparks.visible=gain>.001;
+    group.traverse(o=>{if(o instanceof T.Sprite)o.visible=gain>.001;});
     for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
     sparkMat.opacity=.44*gain;moteMat.opacity=.80*gain;
   }
-  group.visible = false;
+  group.visible = true;
   const tick = (dt: number, t: number, reduced: boolean) => {
     if (!group.visible) return;
     sparkMat.opacity = gain*(0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6)));
@@ -181,6 +187,7 @@ export function createDayDream() {
       c.mesh.position.x += c.speed * dt;
       if (c.mesh.position.x > 115) c.mesh.position.x = -115;
     }
+    if(gain<=.001)return;
     const pos = moteGeo.getAttribute("position");
     for (let i = 0; i < MOTES; i++) {
       const seed = moteSeed[i]!;
@@ -197,5 +204,5 @@ export function createDayDream() {
     pos.needsUpdate = true;
     moteMat.opacity = gain*(0.72 + 0.16 * Math.sin(t * 2.3));
   };
-  return { group, tick, setGain };
+  return { group, tick, setMix };
 }

@@ -655,7 +655,6 @@ export function buildMalibuNeighborhood():T.Group {
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
   addBayBoats(earth,water,night,waterY);
-  addMoonlightGlints(night,breath,malibuShore,waterY);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
@@ -679,7 +678,10 @@ export function buildMalibuNeighborhood():T.Group {
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
   const sea=water.mesh("malibu_sea_and_pool_batch",false);
   if(!(sea.material instanceof T.MeshBasicMaterial))throw new Error("Malibu sea must be unlit");
-  const setSea=installNightWater(sea.material);
+  const seaSky=installNightWater(sea.material);
+  const setSea=seaSky.setPhase;
+  sea.userData.setSkyBodies=seaSky.setBodies;
+  sea.userData.tickSkyBodies=seaSky.tick;
   const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
   sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
   const wheel=createBayWheel(new PaintBatch(),ridgeHeight);

@@ -18,8 +18,9 @@ const clockStops:readonly (readonly [number,DayPhase])[]=[
   [0,"night"],[4.5,"night"],[7,"morning"],[11,"day"],[15,"day"],
   [18,"dusk"],[20,"night"],[24,"night"],
 ];
+export function localHour(date:Date){return date.getHours()+date.getMinutes()/60+date.getSeconds()/3600+date.getMilliseconds()/3600000;}
 export function clockWeights(date:Date):PhaseWeights {
-  const hour=date.getHours()+date.getMinutes()/60+date.getSeconds()/3600+date.getMilliseconds()/3600000;
+  const hour=localHour(date);
   for(let i=1;i<clockStops.length;i++){
     const [end,b]=clockStops[i]!,[start,a]=clockStops[i-1]!;
     if(hour<=end){
@@ -40,6 +41,20 @@ export function blendColor(out:T.Color,w:PhaseWeights,colors:readonly T.Color[])
   }
   return out;
 }
+// Art-directed island orbit, periodic at midnight. Not an astronomical
+// ephemeris: sunrise 06:00, sunset 18:00; one crescent opposite the sun.
+export const PREVIEW_HOURS:Record<DayPhase,number>={morning:7,day:12,dusk:17.7,night:23};
+export function mixHours(a:number,b:number,t:number){
+  return ((a+(((b-a+36)%24)-12)*t)%24+24)%24;
+}
+export function celestialDirections(hour:number){
+  const angle=(hour-6)*Math.PI/12;
+  const altitude=Math.sin(angle)*Math.PI*32/180;
+  const azimuth=angle-0.30;
+  const sun=new T.Vector3(Math.cos(azimuth)*Math.cos(altitude),Math.sin(altitude),Math.sin(azimuth)*Math.cos(altitude));
+  const moon=sun.clone().negate();
+  return {sun,moon};
+}
 // One sky draw, immutable textures. No canvas redraws, per-frame texture
 // uploads, additional lights, environment-map rebakes or postprocessing.
 export function createContinuousSky(){
@@ -53,6 +68,7 @@ export function createContinuousSky(){
   const uniforms={
     morningMap:{value:maps[0]},dayMap:{value:maps[1]},duskMap:{value:maps[2]},nightMap:{value:maps[3]},
     weights:{value:new T.Vector4(0,1,0,0)},nightRotation:{value:0},clock:{value:0},
+    sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},
   };
   const material=new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,depthTest:false,toneMapped:false,fog:false,
@@ -67,6 +83,7 @@ export function createContinuousSky(){
       uniform sampler2D morningMap,dayMap,duskMap,nightMap;
       uniform vec4 weights;
       uniform float nightRotation,clock;
+      uniform vec3 sunDir,moonDir;
       varying vec3 direction;
       vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)*0.159154943+.5,asin(clamp(d.y,-1.,1.))*.318309886+.5);}
       void main(){
@@ -81,11 +98,31 @@ export function createContinuousSky(){
         if(weights.w>0.){
           vec3 night=texture2D(nightMap,nUV).rgb;
           float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
-          float moonMask=smoothstep(.012,.035,distance(nUV,vec2(.5-52.5/360.,.5+14.4/180.)));
           float seed=fract(sin(dot(floor(nUV*vec2(2048.,1024.)),vec2(12.9898,78.233)))*43758.5453);
-          night*=1.+star*moonMask*.10*sin(clock*.65+seed*6.2831853);
+          night*=1.+star*.10*sin(clock*.65+seed*6.2831853);
           col+=night*weights.w;
         }
+        // Angular discs and halos in world direction, not painted into the
+        // phase maps. A single sun and moon remain coherent during a blend.
+        float sd=length(d-sunDir), md=length(d-moonDir);
+        float sunVis=smoothstep(-.025,.015,sunDir.y);
+        float moonVis=smoothstep(-.018,.025,moonDir.y);
+        float warm=1.-smoothstep(.02,.32,sunDir.y);
+        vec3 solar=mix(vec3(1.,.86,.50),vec3(1.,.40,.14),warm);
+        float disc=1.-smoothstep(.021,.026,sd);
+        float halo=exp(-sd*sd/0.006)*.22+exp(-sd*sd/.0008)*.22;
+        col+=solar*halo*sunVis;
+        col=mix(col,solar,disc*sunVis);
+        col+=vec3(1.,.43,.22)*exp(-sd*sd/.18)*warm*.12*smoothstep(-.14,.03,sunDir.y);
+        vec3 right=normalize(cross(vec3(0.,1.,0.),moonDir));
+        vec3 up=cross(moonDir,right);
+        vec2 mp=vec2(dot(d,right),dot(d,up));
+        mp=mat2(.943,.333,-.333,.943)*mp;
+        float outer=1.-smoothstep(.015,.017,md);
+        float cutout=1.-smoothstep(.015,.017,length(mp+vec2(.009,0.)));
+        float crescent=outer*(1.-cutout);
+        col+=vec3(.58,.68,.95)*exp(-md*md/.0025)*.10*moonVis;
+        col=mix(col,vec3(1.,.87,.63),crescent*moonVis);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -95,6 +132,7 @@ export function createContinuousSky(){
   mesh.name="continuous_island_sky";mesh.frustumCulled=false;mesh.renderOrder=-10000;
   mesh.raycast=()=>{};
   return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
+    setBodies(sun:T.Vector3,moon:T.Vector3){uniforms.sunDir.value.copy(sun);uniforms.moonDir.value.copy(moon);},
     tick(t:number){uniforms.clock.value=t;},dispose(){geometry.dispose();material.dispose();maps.forEach(m=>m.dispose());}};
 }
 

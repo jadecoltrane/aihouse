@@ -71,35 +71,6 @@ export function createSunlitSky() {
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
-  // 中午挂一轮太阳（主人 2026-12-14 定）：正常动漫小太阳。
-  // 尺寸按屏幕反推：手机竖屏水平视场仅约 21°，画布 1024px 对应
-  // 360°，故圆盘直径 24px（半径 12）投到屏幕上约占宽 40%——前两版
-  // 就是这么被打回的。本版圆盘半径 4px（直径约 2.8°≈屏幕宽 1/10），
-  // 约为上一版的三分之一；光晕半径只到圆盘的约 2.5 倍、贴着圆盘
-  // 一圈就收干净，不再大片晕染。位置不变：仰角约 +11°，竖屏完整
-  // 可见；横向平铺三份保证经度环绕不断。
-  {
-    const sunX = w * 0.40, sunY = h * 0.44;
-    for (const dx of [-w, 0, w]) {
-      const glowR = 10;
-      const glow = ctx.createRadialGradient(sunX + dx, sunY, 1.5, sunX + dx, sunY, glowR);
-      glow.addColorStop(0, "rgba(255,246,205,.8)");
-      glow.addColorStop(.45, "rgba(255,238,190,.30)");
-      glow.addColorStop(1, "rgba(255,232,180,0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(sunX + dx - glowR, sunY - glowR, glowR * 2, glowR * 2);
-      // Crisp anime disc: pale rim, warm gold core, clean edge.
-      ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff3c4";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffe38a";
-      ctx.fill();
-    }
-  }
-
   // The old row of horizon-hugging cloud banks read as one harsh white
   // band across mid-screen; it is gone. The puffy drifting cumulus now
   // live in dayDream.ts as real geometry — the canvas keeps only two
@@ -144,16 +115,6 @@ export function createCoastalMorningSky() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // Soft rising eastern morning sun glow
-  const sunX = w * 0.78, sunY = h * 0.565;
-  const glow = ctx.createRadialGradient(sunX, sunY, w * 0.008, sunX, sunY, w * 0.25);
-  glow.addColorStop(0, "rgba(255, 250, 230, .92)");
-  glow.addColorStop(.16, "rgba(255, 224, 184, .65)");
-  glow.addColorStop(.48, "rgba(255, 198, 190, .28)");
-  glow.addColorStop(1, "rgba(255, 196, 196, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, h * 0.25, w, h * 0.60);
-
   // Warm rose-gold rimmed morning mist clouds
   const clouds = [
     [.12, .512, 58, 7.5], [.34, .494, 72, 9.0], [.56, .518, 62, 7.2],
@@ -175,30 +136,6 @@ export function createCoastalMorningSky() {
   return map;
 }
 
-// 月亮位置（等距圆柱画布比例）：原 moonV=.5+6.72/180 把月牙压到
-// 地平线以下（仰角约 -6.7°），晚上被屋顶挡死看不见（主人 2026-12-14
-// 指出）。抬到仰角约 +14.4°：越过屋脊、落在深蓝星空里，黄昏/夜空共用。
-const moonU=.5-52.5/360,moonV=.5-14.4/180;
-function paintCrescent(ctx:CanvasRenderingContext2D,w:number,h:number,dusk=false){
-  const radius=w*.00265,offset=radius*.585;
-  const outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
-  ctx.save();ctx.translate(moonU*w,moonV*h);
-  // Subtle silky lunar glow painted right into the sky canvas (zero extra meshes).
-  const aura=ctx.createRadialGradient(0,0,radius*.4,0,0,radius*(dusk?4.5:7.5));
-  aura.addColorStop(0,dusk?"rgba(255,232,196,.24)":"rgba(255,241,206,.30)");
-  aura.addColorStop(.45,dusk?"rgba(255,204,178,.08)":"rgba(210,224,255,.10)");
-  aura.addColorStop(1,"rgba(210,224,255,0)");
-  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,radius*(dusk?4.5:7.5),0,Math.PI*2);ctx.fill();
-  ctx.rotate(.34);
-  ctx.beginPath();
-  ctx.arc(0,0,radius,-outer,outer,false);
-  ctx.arc(-offset,0,radius,inner,-inner,true);
-  ctx.closePath();
-  ctx.fillStyle=dusk?"#fff2c6":"#ffedc2";
-  ctx.fill();
-  ctx.restore();
-}
-
 /**
  * Romantic coastal golden-hour dusk sky: soft lavender zenith transitioning
  * through dusty rose into warm peach-apricot horizon bands.
@@ -213,12 +150,6 @@ export function createCoastalDuskSky(){
     gradient.addColorStop(stop,tint);
   }
   ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
-  // Warm western sunset sun-glow tucked softly near the horizon
-  const sunGlow=ctx.createRadialGradient(w*.22,h*.615,w*.01,w*.22,h*.615,w*.22);
-  sunGlow.addColorStop(0,"rgba(255,222,174,.44)");
-  sunGlow.addColorStop(.45,"rgba(248,176,148,.20)");
-  sunGlow.addColorStop(1,"rgba(235,156,148,0)");
-  ctx.fillStyle=sunGlow;ctx.fillRect(0,h*.35,w,h*.52);
   // Broken peach-gold cloud ribbons near the horizon.
   for(const [u,v,rx,ry] of [[.08,.552,92,7.5],[.27,.528,126,8.5],[.51,.548,108,9],[.73,.512,78,6.5],[.91,.548,88,6.5]] as const){
     for(const offset of [-w,0,w]){
@@ -230,7 +161,6 @@ export function createCoastalDuskSky(){
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     }
   }
-  paintCrescent(ctx,w,h,true);
   const sky=new T.CanvasTexture(canvas);
   sky.mapping=T.EquirectangularReflectionMapping;
   sky.colorSpace=T.SRGBColorSpace;
@@ -250,11 +180,9 @@ export function createCoastalEveningSky() {
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  const moonX=moonU*w,moonY=moonV*h;
   for(let i=0;i<920;i++){
     const horizonStar=i>=710;
     const x=rand(i)*w,y=(horizonStar?.46+rand(i+920)*.040:.025+rand(i+920)*.465)*h;
-    if((x-moonX)**2+(y-moonY)**2<64)continue;
     const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.48:.52;
     const opacity=(bright?.92:i%4===0?.76:horizonStar?.70:.60)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
@@ -269,7 +197,6 @@ export function createCoastalEveningSky() {
       ctx.stroke();
     }
   }
-  paintCrescent(ctx,w,h);
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
   tex.colorSpace=T.SRGBColorSpace;
