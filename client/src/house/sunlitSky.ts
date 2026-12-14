@@ -71,30 +71,30 @@ export function createSunlitSky() {
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
-  // 中午挂一轮太阳（主人 2026-12-14 定）：动漫里那种小太阳——
-  // 清晰边缘的奶油金小圆盘＋一圈柔光晕，不占半个天（上一版光晕
-  // 半径 w*0.13 铺满上半屏被主人打回）。方位对齐夜里月亮的可见
-  // 方向；仰角原为约 +25°，主人手机竖屏正午画面里看不到，降到
-  // 约 +11°（圆盘大小与柔光不变，只降位置）；横向平铺三份保证
-  // 经度环绕不断。
+  // 中午挂一轮太阳（主人 2026-12-14 定）：正常动漫小太阳。
+  // 尺寸按屏幕反推：手机竖屏水平视场仅约 21°，画布 1024px 对应
+  // 360°，故圆盘直径 24px（半径 12）投到屏幕上约占宽 40%——前两版
+  // 就是这么被打回的。本版圆盘半径 4px（直径约 2.8°≈屏幕宽 1/10），
+  // 约为上一版的三分之一；光晕半径只到圆盘的约 2.5 倍、贴着圆盘
+  // 一圈就收干净，不再大片晕染。位置不变：仰角约 +11°，竖屏完整
+  // 可见；横向平铺三份保证经度环绕不断。
   {
     const sunX = w * 0.40, sunY = h * 0.44;
     for (const dx of [-w, 0, w]) {
-      const glowR = w * 0.045;
-      const glow = ctx.createRadialGradient(sunX + dx, sunY, 6, sunX + dx, sunY, glowR);
-      glow.addColorStop(0, "rgba(255,246,205,.85)");
-      glow.addColorStop(.35, "rgba(255,238,190,.38)");
-      glow.addColorStop(.75, "rgba(255,232,180,.12)");
+      const glowR = 10;
+      const glow = ctx.createRadialGradient(sunX + dx, sunY, 1.5, sunX + dx, sunY, glowR);
+      glow.addColorStop(0, "rgba(255,246,205,.8)");
+      glow.addColorStop(.45, "rgba(255,238,190,.30)");
       glow.addColorStop(1, "rgba(255,232,180,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(sunX + dx - glowR, sunY - glowR, glowR * 2, glowR * 2);
       // Crisp anime disc: pale rim, warm gold core, clean edge.
       ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 12, 0, Math.PI * 2);
+      ctx.arc(sunX + dx, sunY, 4, 0, Math.PI * 2);
       ctx.fillStyle = "#fff3c4";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 9.5, 0, Math.PI * 2);
+      ctx.arc(sunX + dx, sunY, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = "#ffe38a";
       ctx.fill();
     }
