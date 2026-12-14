@@ -125,8 +125,11 @@ export function createNightFireflies(){
     transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   const mesh=new T.Points(g,m);mesh.name="midnight_fireflies";mesh.frustumCulled=false;
   mesh.visible=false;mesh.raycast=()=>{};mesh.renderOrder=17;
+  let lastTick=-1;
   function tick(t:number,gain:number){
     mesh.visible=gain>.001;m.opacity=gain*.9;if(!mesh.visible)return;
+    if(t===lastTick)return;
+    lastTick=t;
     seeds.forEach((p,i)=>{
       positions.setXYZ(i,p.x+.18*Math.sin(t*p.s+p.p),p.y+.12*Math.sin(t*.33+p.p),p.z+.19*Math.cos(t*p.s+p.p));
       const k=.14+.86*Math.pow(.5+.5*Math.sin(t*.85+p.p),2);
