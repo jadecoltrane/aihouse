@@ -275,7 +275,7 @@ export interface Materials {
   sideDoorCream: THREE.MeshStandardMaterial;
   /** 厨房侧门下半门板专用奶油浅粉 #FADBE2（呼应正门粉）：同色自发光 0.05 托底。 */
   sideDoorPink: THREE.MeshStandardMaterial;
-  /** 厨房侧门把手专用香槟金。 */
+  /** 厨房侧门把手专用珍珠白 #FFFDF9（主人 2026-12-14 定：门不用香槟金，改白色；字段名沿用）。 */
   sideDoorGold: THREE.MeshStandardMaterial;
   shutterPink: THREE.MeshStandardMaterial;
   /** 百叶本体：与屋顶瓦同款冰淇淋屋粉（主人 2026-12-14 定，替鼠尾草灰绿）。 */
@@ -400,8 +400,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       emissive: 0xe8cfcb, emissiveIntensity: 0.05,
     }),
     sideDoorGold: new THREE.MeshStandardMaterial({
-      color: 0xd4ba90, roughness: 0.45, metalness: 0.5,
-      emissive: 0xf7e8ce, emissiveIntensity: 0.05,
+      color: 0xfffdf9, roughness: 0.6, metalness: 0,
+      emissive: 0xfffdf9, emissiveIntensity: 0.05,
     }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
     shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.tileRoof, roughness: 0.7 }),

@@ -52,10 +52,13 @@ const muntin=doorMeshes.find(p=>p.o.material===m.sideDoorCream
   &&(p.b.max.y-p.b.min.y)>0.9&&(p.b.max.z-p.b.min.z)<=0.02&&Math.abs(p.c.z+0.5)<0.01);
 assert(muntin,"slim centre muntin present");
 
-// 5) 香槟金把手：z=-0.85、rel y=0.92，凸出门扇外表面（x<-3.63）。
+// 5) 珍珠白把手（主人 2026-12-14 定：门不用香槟金）：材质 #FFFDF9、无金属感；
+//    位置 z=-0.85、rel y=0.92，凸出门扇外表面（x<-3.63）。
+assert.equal(m.sideDoorGold.color.getHex(),0xfffdf9,"handle white is #FFFDF9");
+assert.equal(m.sideDoorGold.metalness,0,"handle has no metallic finish");
 const handle=doorMeshes.filter(p=>p.o.material===m.sideDoorGold);
-assert(handle.length>=3,"champagne backplate, neck and knob present");
+assert(handle.length>=3,"white backplate, neck and knob present");
 assert(handle.some(p=>Math.abs(p.c.z+0.85)<0.02&&Math.abs(p.c.y-(FLOOR_Y.f1+0.92))<0.03&&p.b.min.x<-3.63),
   "knob sits proud of the leaf at the documented spot");
 
-console.log("Side door OK: lantern removed, cream #FFF7ED frame with 0.05 base glow, dried-rose #E8CFCB panel with seam closed, slim muntins, champagne knob.");
+console.log("Side door OK: lantern removed, cream #FFF7ED frame with 0.05 base glow, dried-rose #E8CFCB panel with seam closed, slim muntins, pearl-white #FFFDF9 knob.");

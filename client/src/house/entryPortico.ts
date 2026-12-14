@@ -18,10 +18,11 @@ export function addEntryPortico(g: T.Group, m: Materials) {
   const cream = m.trim; // Same warm ivory as the entrance steps and urns.
   const petal = paint(0xfde6ef);
   const pearl = m.gold;
-  // 主门下半门板与雕花/门把（主人 2026-12-14 南法配色）：门板浅干枯
-  // 玫瑰米粉，雕花板框与门把哑光香槟金；只用在门扇本体，不动 m.gold 全局。
+  // 主门下半门板与雕花/门把：门板浅干枯玫瑰米粉保留，雕花板框与
+  // 门把主人 2026-12-14 改定珍珠白 #FFFDF9（不用香槟金、去掉金属感），
+  // 直接用 m.windowTrim 与全屋白线脚一致；不动 m.gold 全局。
   const rosePanel = paint(0xe8cfcb);
-  const champagne = new T.MeshStandardMaterial({ color: 0xd4ba90, roughness: 0.45, metalness: 0.5 });
+  const doorWhite = m.windowTrim;
 
   function add(name: string, mesh: T.Mesh) {
     mesh.name = "entry_" + name;
@@ -186,8 +187,8 @@ export function addEntryPortico(g: T.Group, m: Materials) {
     }
   }
 
-  // 4. 奶白法式拱顶双开门＋香槟金雕花门板＋放射状扇形亮子窗
-  // （原玫瑰粉门扇换奶白，雕花板框换香槟金，芯板留浅樱粉）
+  // 4. 奶白法式拱顶双开门＋珍珠白雕花门板＋放射状扇形亮子窗
+  // （原玫瑰粉门扇换奶白，雕花板框珍珠白，芯板留浅樱粉）
   const r = 0.525, spring = DOOR_H + 0.44 - r;
   function surround(inner: number, outer: number, back: number, front: number, mat: T.Material) {
     const a = new T.Shape();
@@ -222,7 +223,7 @@ export function addEntryPortico(g: T.Group, m: Materials) {
     field.lineTo(0.169, -0.281); field.lineTo(0.169, 0.281);
     field.lineTo(0.135, 0.315); field.lineTo(-0.135, 0.315);
     field.lineTo(-0.169, 0.281); field.lineTo(-0.169, -0.281); field.closePath();
-    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), champagne, x, 0.42, 2.9445);
+    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), doorWhite, x, 0.42, 2.9445);
     slab("field", 0.255, 0.516, 0.028, petal, x, 0.42, 2.9875);
     const cy = panelH + upperH / 2;
     for (const dir of [-1, 1]) slab("stile", 0.045, upperH, 0.068, white, x + dir * 0.24, cy, z);
@@ -231,9 +232,9 @@ export function addEntryPortico(g: T.Group, m: Materials) {
     slab("muntin", 0.435, 0.019, 0.029, white, x, cy + 0.024, z + 0.041);
     const gripX = cx + s * 0.062;
     for (const y of [0.578, 0.772]) {
-      const anchor = add("handle_anchor", cyl(0.023, 0.023, 0.094, champagne, gripX, y, 2.978, 8));
+      const anchor = add("handle_anchor", cyl(0.023, 0.023, 0.094, doorWhite, gripX, y, 2.978, 8));
       anchor.rotation.x = Math.PI / 2;
     }
-    add("handle", cyl(0.014, 0.014, 0.24, champagne, gripX, 0.675, 3.026, 8));
+    add("handle", cyl(0.014, 0.014, 0.24, doorWhite, gripX, 0.675, 3.026, 8));
   }
 }

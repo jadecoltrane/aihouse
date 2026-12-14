@@ -35,8 +35,18 @@ for(const off of [-.37,0,.37]){
     last=height;
   }
 }
+// Far end reaches the mainland mountain foot (Jade 2026-12-14): the deck
+// terminates at the addLanding shoreline (z ≈ -78 at x ≈ -16), never
+// mid-sea, and the whole span stays low on the water (peak y ≤ 0.7).
+const [endX,endY,endZ]=bridgePoint(1);
+assert(endZ<=-78&&endZ>=-80,"bridge far end anchors at the mountain foot shoreline");
+assert(Math.abs(endX+16.3)<.01&&Math.abs(endY-.35)<.01,"bridge far end lands at the documented spot");
+let peak=0;
+for(let i=0;i<=200;i++)peak=Math.max(peak,bridgePoint(i/200)[1]);
+assert(peak<=0.7,"bridge stays low on the water, never stands up into the sky");
 for(const side of [-1,1]){
-  const [u,v,w]=bridgePoint(10/40,side*.505,.49);
+  // Lamp posts sit on bridge segments i % 6 === 3 of 46; sample segment 15.
+  const [u,v,w]=bridgePoint(15/46,side*.505,.49);
   assert(h(night,u,w)>v,"both white rails carry night-only lamps");
 }
 for(const Z of [-27.2,-31,-45,-58,-75,-96])for(const X of [-10,x,9]){

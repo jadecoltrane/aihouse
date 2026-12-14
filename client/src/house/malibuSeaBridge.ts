@@ -14,15 +14,19 @@ export const PARKING_BAYS = [
 ] as const;
 
 /**
- * Short, low coastal sea bridge lying flat on the water:
+ * Low coastal sea bridge lying flat on the water, all the way across:
  *  - t = 0 starts cleanly on DRY NW island land at (-10.80, 0.05, -11.20),
  *    well WEST of the wooden boardwalk (which begins at x = -8.70).
- *  - t = 1 lands on a small green islet at (-16.30, 0.35, -41.20).
- * Length ~30 and arch rise only 0.38: the previous 66-long, 1.56-high
- * arch projected up into the sky from the villa's portrait camera.
+ *  - t = 1 anchors into the mainland mountain foot at (-16.30, 0.35, -78.20):
+ *    addLanding's front shoreline sits at z ≈ -78 around x ≈ -16, so the
+ *    deck now truly reaches the far shore instead of dying mid-sea on an
+ *    islet (Jade 2026-12-14: 桥要跟对面的山连接起来，不能在海中间就没了).
+ * Length ~67 but arch rise stays only 0.38 and the deck peak stays
+ * y ≈ 0.57: length alone never stood the bridge up — the old 1.56-high
+ * arch did. Keep rise ≤ 0.4 and peak ≤ 0.7 so it hugs the water.
  */
 export function bridgePoint(t: number, offset = 0, lift = 0): P {
-  const dz = 30.0;
+  const dz = 67.0;
   const dx = -2.2 * PI * cos(PI * t) - 5.5;
   const k = offset / Math.hypot(dx, dz);
   return [
@@ -55,14 +59,17 @@ function approachPoint(s: number, offset = 0, lift = 0): P {
   return [x + k * dz, 0.044 + 0.006 * s + lift, z + k * dx];
 }
 
-/** Islet landing pass: rolls a short way onto the green islet and stops there. */
+/** Mountain-foot approach: a short ramp climbing from the bridgehead
+ *  into the mainland hillside (ends z ≈ -81.4, y ≈ 0.69, where the slope
+ *  itself has risen to meet it) — the road ends inside the mountain
+ *  foot, never mid-sea. */
 function mainlandRoadPoint(r: number, offset = 0, lift = 0): P {
   const [p0x, p0y, p0z] = bridgePoint(1, 0, 0);
-  const dx = -1.2, dz = -4.8;
+  const dx = -0.6, dz = -3.2;
   const len = Math.hypot(dx, dz) || 1;
   return [
     p0x + dx * r - offset * (dz / len),
-    p0y + 0.14 * r + lift,
+    p0y + 0.34 * r + lift,
     p0z + dz * r + offset * (dx / len),
   ];
 }
@@ -71,8 +78,8 @@ function mainlandRoadPoint(r: number, offset = 0, lift = 0): P {
  * Continuous road curve between a specific parking bay (u = 0) and the far mainland highway (u = 1):
  *  - u in [0.00, 0.09]: smooth maneuver between Bay 0 or Bay 1 and the lot exit (-10.80, -8.50)
  *  - u in [0.09, 0.14]: driveway apron to bridgehead (-10.80, -11.20)
- *  - u in [0.14, 0.78]: low sea bridge flat on the water
- *  - u in [0.78, 1.00]: short roll onto the landing islet
+ *  - u in [0.14, 0.78]: low sea bridge flat on the water, all the way to the far shore
+ *  - u in [0.78, 1.00]: short climb up the mountain-foot approach ramp
  */
 export function coastalBayRoadPoint(bay: 0 | 1, u: number, offset = 0, lift = 0): P {
   const clamped = Math.max(0, Math.min(1, u));
@@ -226,20 +233,30 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
     land.tube(pt(segments, side * edge), pt(segments, side * edge, 0.40), 0.024, 0.022, stone, 3, true);
   }
 
-  // 3. Landing islet: a low sand-and-grass mound the short bridge
-  // actually reaches, so the far end rests on land, not open sea.
+  // 3. Mainland mountain-foot landing: the far bridgehead is anchored
+  // into the hillside itself (addLanding's shoreline at z ≈ -78), not
+  // onto a mid-sea islet. A deep stone abutment grows out of the slope
+  // and kisses the deck end (top fy + 0.01), then a short stone
+  // causeway ramp climbs from the bridgehead into the mountain foot
+  // along mainlandRoadPoint, its stone skirts sunk into the slope so
+  // nothing floats and there is no step at the seam.
   const [fx, fy, fz] = pt(segments);
-  land.ball(fx - 0.6, -0.34, fz - 2.4, 3.4, 0.62, 3.0, 0xf4e3be, 1);
-  land.ball(fx - 0.6, -0.22, fz - 2.6, 2.9, 0.58, 2.5, 0x8ab56d, 1);
-  // Retaining pier under the landing slab: reaches from below the
-  // hillside surface (-0.60) up into the slab, so the far bridgehead
-  // is carried by the headland instead of hovering over it.
-  land.box(fx - 0.28, -0.05, fz - 1.45, 1.70, 1.10, 2.90, stoneShade, 0.24);
-  land.box(fx - 0.28, fy - 0.08, fz - 1.45, 1.85, 0.34, 3.1, stoneShade, 0.24);
-  land.box(fx - 0.28, fy + 0.04, fz - 1.45, 1.38, 0.08, 3.0, roadAsphalt, 0.24);
+  land.box(fx - 0.15, fy - 0.55, fz + 0.25, 2.10, 1.12, 3.20, stoneShade, 0.10);
+  const rampSegs = 4;
+  const rpt = (i: number, x = 0, y = 0) => mainlandRoadPoint(i / rampSegs, x, y);
+  for (let i = 0; i < rampSegs; i++) {
+    const n = i + 1;
+    land.quad(rpt(i, -outer), rpt(i, outer), rpt(n, outer), rpt(n, -outer), roadAsphalt);
+    for (const side of [-1, 1]) {
+      const a = side === 1 ? i : n, b = side === 1 ? n : i;
+      land.quad(rpt(a, side * outer, 0.03), rpt(a, side * outer, -0.62), rpt(b, side * outer, -0.62), rpt(b, side * outer, 0.03), stoneShade);
+      land.quad(rpt(a, side * (outer + 0.08), 0.03), rpt(a, side * outer, 0.03), rpt(b, side * outer, 0.03), rpt(b, side * (outer + 0.08), 0.03), stone);
+    }
+  }
+  // Hillside shrubs flanking the ramp, half-sunk into the slope.
   for (const side of [-1, 1]) {
-    land.ball(fx + side * 1.45, fy + 0.38, fz - 2.1, 0.95, 0.85, 0.95, side > 0 ? 0x7ca27a : 0x6f9874, 0);
-    land.ball(fx + side * 2.25, fy + 0.55, fz - 3.2, 1.15, 1.05, 1.10, 0x84aa80, 0);
+    land.ball(fx + side * 1.95, fy + 0.18, fz - 1.9, 1.0, 0.9, 1.0, side > 0 ? 0x7ca27a : 0x6f9874, 0);
+    land.ball(fx + side * 2.6, fy + 0.42, fz - 3.4, 1.15, 1.05, 1.10, 0x84aa80, 0);
   }
 
   // Subtle distant starry coastal pin-lights ("星星点点") scattered naturally along the far mainland hills & shore at night
