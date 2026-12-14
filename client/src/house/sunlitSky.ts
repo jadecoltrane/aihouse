@@ -55,41 +55,43 @@ export function createSunlitSky() {
   const w = canvas.width = 1024, h = canvas.height = 512;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  // Candy gradient (Jade 2026-12-14): clear sky blue at the zenith,
-  // soft pale blue mid-sky, melting into creamy cherry-blossom pink-white
-  // at the horizon line (v = .5). Below the horizon the sea covers
-  // almost everything; keep a quiet blue-grey falloff there.
+  // Noon gradient (Jade 2026-12-14): clear sky blue at the zenith,
+  // soft pale blue mid-sky, melting into clean blue-white at the
+  // horizon line (v = .5) — no pink sunset tint at noon. Below the
+  // horizon the sea covers almost everything; keep a quiet blue-grey
+  // falloff there.
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, "#78C2FF");
   sky.addColorStop(.30, "#93D0FF");
   sky.addColorStop(.44, "#BFE4FF");
-  sky.addColorStop(.50, "#FFEFF4");
-  sky.addColorStop(.56, "#FDEDF2");
+  sky.addColorStop(.50, "#EAF6FF");
+  sky.addColorStop(.56, "#DFF2FB");
   sky.addColorStop(.75, "#cfe6ef");
   sky.addColorStop(1, "#a8cade");
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
   // 中午挂一轮太阳（主人 2026-12-14 定）：高悬的奶油金圆盘＋柔光晕，
-  // 画进天空画布零额外开销。位置对齐夜里月亮的可见方位再抬高，
-  // 默认视角抬头就能看见；横向平铺三份保证经度环绕不断。
+  // 画进天空画布零额外开销。方位对齐夜里月亮的可见方向，仰角约
+  // +25°（上一版 +36° 太高、圆盘太小，默认视角看不见），圆盘放大
+  // 到一眼能认出是太阳；横向平铺三份保证经度环绕不断。
   {
-    const sunX = w * 0.40, sunY = h * 0.30;
+    const sunX = w * 0.40, sunY = h * 0.36;
     for (const dx of [-w, 0, w]) {
-      const glow = ctx.createRadialGradient(sunX + dx, sunY, 4, sunX + dx, sunY, w * 0.11);
+      const glow = ctx.createRadialGradient(sunX + dx, sunY, 4, sunX + dx, sunY, w * 0.13);
       glow.addColorStop(0, "rgba(255,248,220,.95)");
       glow.addColorStop(.18, "rgba(255,236,190,.55)");
       glow.addColorStop(.55, "rgba(255,228,180,.18)");
       glow.addColorStop(1, "rgba(255,228,180,0)");
       ctx.fillStyle = glow;
-      ctx.fillRect(sunX + dx - w * 0.11, sunY - w * 0.11, w * 0.22, w * 0.22);
+      ctx.fillRect(sunX + dx - w * 0.13, sunY - w * 0.13, w * 0.26, w * 0.26);
       ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 13, 0, Math.PI * 2);
+      ctx.arc(sunX + dx, sunY, 21, 0, Math.PI * 2);
       ctx.fillStyle = "#fff6da";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(sunX + dx, sunY, 10, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffedb8";
+      ctx.arc(sunX + dx, sunY, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffe9a8";
       ctx.fill();
     }
   }

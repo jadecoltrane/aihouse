@@ -49,7 +49,7 @@ function colored(geo: T.BufferGeometry, hex: number) {
 }
 
 /** One puffy cumulus: flattened spheres, snow-white tops, the underside
- *  blushing faint warm pink / lavender. */
+ *  a clean pale blue-white (no pink tint at noon, Jade 2026-12-14). */
 function cloud(rand: () => number, scale: number) {
   const puffs: T.BufferGeometry[] = [];
   const lobes = 5 + Math.floor(rand() * 2);
@@ -63,7 +63,7 @@ function cloud(rand: () => number, scale: number) {
     // Soft tinted belly tucked under each main lobe.
     const belly = new T.SphereGeometry(r * 0.82, 9, 7).scale(1.3, 0.5, 0.92)
       .translate(x + scale * 0.1, y - r * 0.34, 0);
-    puffs.push(colored(belly, i % 2 ? 0xf7e3ee : 0xe9e4f7));
+    puffs.push(colored(belly, i % 2 ? 0xe8f2fb : 0xdfeefb));
   }
   const merged = mergeGeometries(puffs, false);
   puffs.forEach((p) => p.dispose());
