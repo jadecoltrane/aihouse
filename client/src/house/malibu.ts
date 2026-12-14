@@ -13,7 +13,7 @@ import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addLanding, addSeaBridge } from "./malibuSeaBridge";
 import { addMalibuPeninsula } from "./malibuPeninsula";
 import { installPoolCaustics } from "./poolCaustics";
-import { installNightWater } from "./malibuNightWater";
+import { addMoonlightGlints, installNightWater } from "./malibuNightWater";
 import { addFarShoreLights, installFarLightsFog, installRidgeHaze } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
@@ -655,6 +655,7 @@ export function buildMalibuNeighborhood():T.Group {
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
   addBayBoats(earth,water,night,waterY);
+  addMoonlightGlints(night,breath,malibuShore,waterY);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
