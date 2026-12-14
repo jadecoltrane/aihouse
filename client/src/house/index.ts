@@ -15,6 +15,7 @@ import { buildCourtyardDecor } from "./courtyardDecor";
 import { createViewController } from "./views";
 import { batchWalls } from "./wallBatches";
 import type { DayPhase, FloorView, RoomName } from "../houseConfig";
+import { PHASES, dominantPhase, weighted, blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * 把无名中间 Group 里的 Mesh 上提到最近的受控组（attach 保世界变换），
@@ -189,7 +190,7 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const mat = o.material as THREE.Material;
-    if (mat === mats.trim || mat === mats.windowTrim) o.receiveShadow = false;
+    if (mat === mats.trim || mat === mats.windowTrim || mat === mats.roofInner) o.receiveShadow = false;
     if (o instanceof THREE.InstancedMesh) return;
     const geo = o.geometry;
     if (!geo) return;
@@ -455,6 +456,7 @@ export type Villa = {
   group: THREE.Group;
   groups: GroupMap;
   setPhase: (phase: DayPhase) => void;
+  setPhaseMix: (weights: PhaseWeights) => void;
   dispose: () => void;
   setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
@@ -657,7 +659,8 @@ export function buildVilla(opts?: {
     coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
   const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
-  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase)=>void) | undefined;
+  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights)=>void) | undefined;
+  const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights)=>void)|undefined;
   const setPhase = (phase: DayPhase) => {
     const isBright = phase === "day" || phase === "morning";
     if(coastalNightAccents)coastalNightAccents.visible=!isBright;
@@ -674,6 +677,70 @@ export function buildVilla(opts?: {
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
     vcBatch.metal.emissiveIntensity = phase === "night" ? 0.05 : 0.07;
     if(opts?.mobile)syncWalls();
+  };
+
+  // Snapshot authored endpoints once, then interpolate only properties that
+  // actually vary. Preserve geometry, glass opacity controls, and batching.
+  let phaseTracks:((w:PhaseWeights)=>void)[]|undefined;
+  let discretePhase:DayPhase|undefined;
+  const setPhaseMix=(w:PhaseWeights)=>{
+    const phase=dominantPhase(w);
+    if(!phaseTracks){
+      const all=new Set<THREE.Material>();
+      for(const m of Object.values(mats))if(m instanceof THREE.Material)all.add(m);
+      for(const m of Object.values(vcBatch))if(m instanceof THREE.Material)all.add(m);
+      const objects:THREE.Object3D[]=[];
+      root.traverse(o=>{
+        objects.push(o);
+        if(o instanceof THREE.Mesh||o instanceof THREE.Sprite||o instanceof THREE.Points){
+          for(const m of Array.isArray(o.material)?o.material:[o.material])all.add(m);
+        }
+      });
+      const materials=[...all];
+      const snapshots=PHASES.map(p=>{
+        setPhase(p);
+        return {
+          mats:materials.map(m=>{
+            const v=m as THREE.MeshStandardMaterial;
+            return {color:v.color?.clone(),emissive:v.emissive?.clone(),
+              intensity:v.emissiveIntensity,opacity:m.opacity,visible:m.visible};
+          }),
+          visible:objects.map(o=>o.visible),
+        };
+      });
+      phaseTracks=[];
+      materials.forEach((m,i)=>{
+        const states=snapshots.map(s=>s.mats[i]!);
+        const v=m as THREE.MeshStandardMaterial;
+        for(const key of ["color","emissive"] as const){
+          const colors=states.map(s=>s[key]);
+          if(colors.every((c):c is THREE.Color=>!!c)&&colors.some(c=>!c.equals(colors[0]!)))
+            phaseTracks!.push(w=>blendColor(v[key],w,colors));
+        }
+        for(const key of ["intensity","opacity"] as const){
+          const values=states.map(s=>s[key]);
+          if(values.every((x):x is number=>typeof x==="number")&&values.some(x=>x!==values[0])){
+            if(key==="opacity"){
+              const gains=states.map(s=>s.visible?s.opacity:0);
+              phaseTracks!.push(w=>{m.opacity=weighted(w,gains);});
+            }else phaseTracks!.push(w=>{v.emissiveIntensity=weighted(w,values);});
+          }
+        }
+        if(states.some(s=>s.visible!==states[0]!.visible))
+          phaseTracks!.push(w=>{m.visible=states.some((s,j)=>s.visible&&w[j]!>.0001);});
+      });
+      objects.forEach((o,i)=>{
+        const states=snapshots.map(s=>s.visible[i]!);
+        if(states.some(x=>x!==states[0]))
+          phaseTracks!.push(w=>{o.visible=states.some((v,j)=>v&&w[j]!>.0001);});
+      });
+      discretePhase=undefined;
+    }
+    if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
+    for(const track of phaseTracks)track(w);
+    setRidgePhase?.(w);
+    setSeaMix?.(w);
+    gardenLights?.setMix(w);
   };
 
   const stats = () => {
@@ -728,5 +795,5 @@ export function buildVilla(opts?: {
   };
 
   setView("daily");
-  return { group: root, groups, setPhase, dispose, setView, setAzimuth, advanceView, stats };
+  return { group: root, groups, setPhase, setPhaseMix, dispose, setView, setAzimuth, advanceView, stats };
 }
