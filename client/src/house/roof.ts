@@ -63,10 +63,10 @@ export function buildRoof(m: Materials): GroupMap {
       -eAng, (ridgeX + eInnerX) / 2, (ridgeY + eInnerY) / 2 - 0.06, 0, m.roofInner);
     east.add(eInner);
     // Slender cream beams follow the inner roof. Keep the shaft and dormer clear.
-    const ridgeBeam=box(.080,.082,5.55,m.roofInner,ridgeX,ridgeY-.165,0,false);
+    const ridgeBeam=box(.080,.082,5.55,m.ceilingTrim,ridgeX,ridgeY-.165,0,false);
     ridgeBeam.name="attic_cream_ridge_beam";g.add(ridgeBeam);
     for(const z of [.30,1.92]){
-      const rafter=slopeX(m,Math.hypot(3.52-ridgeX,ridgeY-(6.0+.33*Math.tan(eAng))),.065,-eAng,(ridgeX+3.52)/2,(ridgeY+6.0+.33*Math.tan(eAng))/2-.155,z,m.roofInner);
+      const rafter=slopeX(m,Math.hypot(3.52-ridgeX,ridgeY-(6.0+.33*Math.tan(eAng))),.065,-eAng,(ridgeX+3.52)/2,(ridgeY+6.0+.33*Math.tan(eAng))/2-.155,z,m.ceilingTrim);
       rafter.castShadow=rafter.receiveShadow=false;east.add(rafter);
     }
     for(const side of [-1,1]){

@@ -119,7 +119,8 @@ export function bindRoomBounce(root:T.Group){
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
     const paper=mat.map?.name==="villa_indoor_wallpaper";
     const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak"||mat.name==="villa_greige_oak_with_attic_bath";
-    const roofCeiling=mat.name==="villa_roof_inner";
+    const moulding=mat.name==="villa_ceiling_moulding";
+    const roofCeiling=mat.name==="villa_roof_inner"||moulding;
     const parent=o.parent?.name??"";
     // A single unbaked windowTrim mesh can remain in either batch. Keep
     // the mouldings and landing lit along with the vertex-colour parts.
@@ -173,7 +174,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v11-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v12-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -188,26 +189,34 @@ export function bindRoomBounce(root:T.Group){
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "0.30" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.39" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
-          // Separate reflected moonlight on the plaster from artificial lamps.
-          // Only the underside and the cut edge of a slab are affected;
-          // walking surfaces still use their original floor atlas and lights.
+          // Bedtime plaster is soft rose-taupe, not an illuminated white
+          // panel. Relief has its own value so the trim stays legible.
           ${slab||roofCeiling?`
-            float plasterLevel=mix(.102,.175,roomAwake);
-            vec3 plasterMoon=vec3(1.,.965,.940)*plasterLevel;
-            ${slab?`if(vRoomP.w<-.8) outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon),roomNightMix);
-            else if(abs(vRoomP.w)<.2) outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon*.76),roomNightMix);`
-            :`float faceRelief=.88+.12*abs(inverseTransformDirection(normal,viewMatrix).y);
-            outgoingLight=mix(outgoingLight,max(outgoingLight,plasterMoon*faceRelief),roomNightMix);`}
+            float plasterRest=roomNightMix*(1.-roomAwake);
+            float plasterOn=roomBounceGain;
+            vec3 plasterWarm=vec3(1.,.94,.89)*${moulding?".235":".205"};
+            vec3 plasterMoon=${moulding?"vec3(.115,.093,.088)":"vec3(.076,.060,.058)"};
+            ${slab?`
+              if(vRoomP.w<-.8){
+                outgoingLight=mix(outgoingLight,max(outgoingLight,plasterWarm),plasterOn);
+                outgoingLight=mix(outgoingLight,plasterMoon,.68*plasterRest);
+              } else if(abs(vRoomP.w)<.2){
+                outgoingLight=mix(outgoingLight,max(outgoingLight,plasterWarm*.72),plasterOn);
+                outgoingLight=mix(outgoingLight,plasterMoon*.82,.42*plasterRest);
+              }`
+            :`float reliefShade=.83+.17*abs(inverseTransformDirection(normal,viewMatrix).y);
+              outgoingLight=mix(outgoingLight,max(outgoingLight,plasterWarm*reliefShade),plasterOn);
+              outgoingLight=mix(outgoingLight,plasterMoon*reliefShade,.68*plasterRest);`}
           `:""}
           #include <opaque_fragment>`);
       if(slab){
         // Identical solid cream underside on every floor atlas, including the
         // cropped attic bath atlas. Walking surfaces retain all their textures.
         shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
-          if(vRoomP.w<-.8) diffuseColor.rgb=vec3(1.,.9387,.8796);
+          if(vRoomP.w<-.8) diffuseColor.rgb=mix(vec3(1.,.9387,.8796),vec3(.77,.65,.63),roomNightMix*(1.-roomAwake));
           else if(abs(vRoomP.w)<.2) diffuseColor.rgb=vec3(.9131,.8388,.7758);`);
       }
       if(indoor||pass==="garden"){

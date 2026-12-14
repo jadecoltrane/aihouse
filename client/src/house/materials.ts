@@ -252,6 +252,7 @@ export interface Materials {
   elevatorTrim: THREE.MeshStandardMaterial;
   roof: THREE.MeshStandardMaterial;
   roofInner: THREE.MeshStandardMaterial;
+  ceilingTrim: THREE.MeshStandardMaterial;
   floor: THREE.MeshStandardMaterial;
   /** 室外露台面层：浅奶油大方砖（白模 terrace 配色），只用于露台/阳台地面。 */
   terraceFloor: THREE.MeshStandardMaterial;
@@ -326,6 +327,12 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
   });
   roofInner.name = "villa_roof_inner";
   roofInner.userData.noShadow = true;
+  // Separate plaster relief from the broad ceiling plane, so the mouldings
+  // retain a readable edge in both moonlight and warm room lighting.
+  const ceilingTrim=roofInner.clone();
+  ceilingTrim.name="villa_ceiling_moulding";
+  ceilingTrim.color.setHex(0xf5e9e4);
+  ceilingTrim.polygonOffset=false;
   // Shared opaque roof material; per-slope UVs already use scene metres.
   const roof = new THREE.MeshStandardMaterial({
     map: textures[1], roughness: 0.85,
@@ -374,6 +381,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
     roof,
     roofInner,
+    ceilingTrim,
     floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85, ...baseSurfaceOffset }),
     terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85, ...baseSurfaceOffset, userData:{islandWeatherSurface:true} }),
     glass,
@@ -482,6 +490,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .014;
   m.roofInner.emissive.setHex(0xfff6ec);
   m.roofInner.emissiveIntensity = phase === "night" ? .12 : phase === "dusk" ? .085 : .12;
+  m.ceilingTrim.emissive.copy(m.roofInner.emissive);
+  m.ceilingTrim.emissiveIntensity=m.roofInner.emissiveIntensity;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;
