@@ -14,18 +14,20 @@ export const PARKING_BAYS = [
 ] as const;
 
 /**
- * Re-anchored coastal sea bridge:
+ * Short, low coastal sea bridge lying flat on the water:
  *  - t = 0 starts cleanly on DRY NW island land at (-10.80, 0.05, -11.20),
  *    well WEST of the wooden boardwalk (which begins at x = -8.70).
- *  - t = 1 flows naturally into the far-shore Mainland Coastal Highway at (-22.0, 0.56, -77.5).
+ *  - t = 1 lands on a small green islet at (-16.30, 0.35, -41.20).
+ * Length ~30 and arch rise only 0.38: the previous 66-long, 1.56-high
+ * arch projected up into the sky from the villa's portrait camera.
  */
 export function bridgePoint(t: number, offset = 0, lift = 0): P {
-  const dz = 66.3;
-  const dx = -3.8 * PI * cos(PI * t) - 11.2;
+  const dz = 30.0;
+  const dx = -2.2 * PI * cos(PI * t) - 5.5;
   const k = offset / Math.hypot(dx, dz);
   return [
-    -10.80 - 3.8 * sin(PI * t) - 11.2 * t + k * dz,
-    0.05 + 0.51 * t + 1.56 * sin(PI * t) ** 1.45 + lift,
+    -10.80 - 2.2 * sin(PI * t) - 5.5 * t + k * dz,
+    0.05 + 0.30 * t + 0.38 * sin(PI * t) ** 1.45 + lift,
     -11.20 - dz * t + k * dx,
   ];
 }
@@ -53,10 +55,10 @@ function approachPoint(s: number, offset = 0, lift = 0): P {
   return [x + k * dz, 0.044 + 0.006 * s + lift, z + k * dx];
 }
 
-/** Far-shore landing pass: curves gently north-west straight into the coastal hillside (no floating horizontal highway plank). */
+/** Islet landing pass: rolls a short way onto the green islet and stops there. */
 function mainlandRoadPoint(r: number, offset = 0, lift = 0): P {
   const [p0x, p0y, p0z] = bridgePoint(1, 0, 0);
-  const dx = -2.4, dz = -9.6;
+  const dx = -1.2, dz = -4.8;
   const len = Math.hypot(dx, dz) || 1;
   return [
     p0x + dx * r - offset * (dz / len),
@@ -69,8 +71,8 @@ function mainlandRoadPoint(r: number, offset = 0, lift = 0): P {
  * Continuous road curve between a specific parking bay (u = 0) and the far mainland highway (u = 1):
  *  - u in [0.00, 0.09]: smooth maneuver between Bay 0 or Bay 1 and the lot exit (-10.80, -8.50)
  *  - u in [0.09, 0.14]: driveway apron to bridgehead (-10.80, -11.20)
- *  - u in [0.14, 0.78]: arched sea bridge
- *  - u in [0.78, 1.00]: sweeping far-shore Mainland Coastal Highway
+ *  - u in [0.14, 0.78]: low sea bridge flat on the water
+ *  - u in [0.78, 1.00]: short roll onto the landing islet
  */
 export function coastalBayRoadPoint(bay: 0 | 1, u: number, offset = 0, lift = 0): P {
   const clamped = Math.max(0, Math.min(1, u));
@@ -213,12 +215,8 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
       const [x, y, z] = pt(i);
       land.tube([x, -0.62, z], [x, -0.30, z], 0.30, 0.27, stoneShade, 7, true);
       land.tube([x, -0.30, z], [x, 0.02, z], 0.36, 0.30, stone, 7, true);
-      if (y > 0.42) {
-        land.tube([x, 0.02, z], [x, y - 0.44, z], 0.24, 0.20, stoneShade, 7, true);
-        land.tube([x, y - 0.44, z], [x, y - 0.26, z], 0.20, 0.46, stone, 7, true);
-      } else {
-        land.tube([x, 0.02, z], [x, y - 0.26, z], 0.28, 0.40, stone, 7, true);
-      }
+      // Low deck (peak y ~0.58): one short flared head into the skirt.
+      land.tube([x, 0.02, z], [x, y - 0.26, z], 0.28, 0.40, stone, 7, true);
     }
   }
 
@@ -226,8 +224,11 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
     land.tube(pt(segments, side * edge), pt(segments, side * edge, 0.40), 0.024, 0.022, stone, 3, true);
   }
 
-  // 3. Natural Far-Shore Bridge Landing tucked cleanly into the coastal headland (no floating bar across the hills!)
+  // 3. Landing islet: a low sand-and-grass mound the short bridge
+  // actually reaches, so the far end rests on land, not open sea.
   const [fx, fy, fz] = pt(segments);
+  land.ball(fx - 0.6, -0.34, fz - 2.4, 3.4, 0.62, 3.0, 0xf4e3be, 1);
+  land.ball(fx - 0.6, -0.22, fz - 2.6, 2.9, 0.58, 2.5, 0x8ab56d, 1);
   // Retaining pier under the landing slab: reaches from below the
   // hillside surface (-0.60) up into the slab, so the far bridgehead
   // is carried by the headland instead of hovering over it.
