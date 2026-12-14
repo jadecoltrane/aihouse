@@ -655,6 +655,7 @@ export function buildMalibuNeighborhood():T.Group {
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
   addBayBoats(earth,water,night,waterY);
+  addMoonlightGlints(night,breath,malibuShore,waterY);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
