@@ -342,6 +342,7 @@ export function createNightStars() {
   points.raycast = () => {};
   return {
     points,
+    setGain(gain:number){points.visible=gain>.0001;uniforms.uOpacity.value=gain;},
     setPhase(phase: DayPhase) {
       points.visible = phase === "night" || phase === "dusk";
       uniforms.uOpacity.value = phase === "night" ? .95 : phase === "dusk" ? .28 : 0;
