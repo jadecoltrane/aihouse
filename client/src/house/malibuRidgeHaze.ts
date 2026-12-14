@@ -1,3 +1,4 @@
+import {weighted,blendColor,type PhaseWeights} from "./continuousEnvironment";
 import * as T from "three";
 import type {DayPhase} from "../houseConfig";
 import type {PaintBatch} from "./malibu";
@@ -32,7 +33,15 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #endif
         #include <opaque_fragment>`);
   };
-  return (phase:DayPhase)=>{
+  const hazeColors=[0xe8b8be,0x56688e,0x8a687e,0x56688e].map(x=>new T.Color(x));
+  return (phase:DayPhase|PhaseWeights)=>{
+    if(typeof phase!=="string"){
+      strength.value=weighted(phase,[.18,0,.34,.52]);
+      plazaGain.value=weighted(phase,[0,0,.09,.15]);
+      blendColor(lilac.value,phase,hazeColors);
+      land.material.color.setRGB(weighted(phase,[.97,1,.84,.55]),weighted(phase,[.97,1,.86,.63]),weighted(phase,[.97,1,.86,.60]));
+      return;
+    }
     strength.value=phase==="day"?0:phase==="morning"?.18:phase==="dusk"?.34:.52;
     plazaGain.value=phase==="day"||phase==="morning"?0:phase==="dusk"?.09:.15;
     lilac.value.setHex(phase==="morning"?0xe8b8be:phase==="dusk"?0x8a687e:0x56688e);
