@@ -278,8 +278,8 @@ export interface Materials {
   /** 厨房侧门把手专用香槟金。 */
   sideDoorGold: THREE.MeshStandardMaterial;
   shutterPink: THREE.MeshStandardMaterial;
-  /** 法式鼠尾草灰绿百叶本体（替原粉色/暗红百叶）。 */
-  shutterSage: THREE.MeshStandardMaterial;
+  /** 百叶本体：与屋顶瓦同款冰淇淋屋粉（主人 2026-12-14 定，替鼠尾草灰绿）。 */
+  shutterBody: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
   walnut: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
@@ -404,7 +404,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       emissive: 0xf7e8ce, emissiveIntensity: 0.05,
     }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
-    shutterSage: new THREE.MeshStandardMaterial({ color: 0x93a89a, roughness: 0.7 }),
+    shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.tileRoof, roughness: 0.7 }),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
@@ -488,9 +488,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
   m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
-  // 鼠尾草灰绿百叶：夜里只托一层灰绿底，不发黄不发紫。
-  m.shutterSage.emissive.setHex(0x55665c);
-  m.shutterSage.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
+  // 粉色百叶本体：夜里托一层柔粉底，不发黄不发紫。
+  m.shutterBody.emissive.setHex(0xe8c3cb);
+  m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;

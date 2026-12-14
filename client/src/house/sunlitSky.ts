@@ -7,10 +7,12 @@ const CLEAR_DAY: typeof PHASE_LOOK.day = {
   // slopes melt into cream haze while the villa (well inside fogNear)
   // keeps its crisp pink-and-white contrast.
   bg: "#e9f3f7", fogNear: 76, fogFar: 140,
-  hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.24,
-  sunColor: 0xfff5e2, sunIntensity: 1.92, shadowIntensity: .64,
-  fillColor: 0xfff6ee, fillIntensity: 1.152,
-  interiorLightIntensity: .22, exposure: 1.00,
+  // 中午亮度稍微调高（主人 2026-12-14 定）：曝光 1.00→1.06、主光与
+  // 环境光各抬约 5%，只动 day 时段，清晨/傍晚/夜晚不动。
+  hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.30,
+  sunColor: 0xfff5e2, sunIntensity: 2.02, shadowIntensity: .64,
+  fillColor: 0xfff6ee, fillIntensity: 1.212,
+  interiorLightIntensity: .22, exposure: 1.06,
 };
 
 export function phaseLook(phase: DayPhase) {
@@ -67,6 +69,30 @@ export function createSunlitSky() {
   sky.addColorStop(1, "#a8cade");
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
+
+  // 中午挂一轮太阳（主人 2026-12-14 定）：高悬的奶油金圆盘＋柔光晕，
+  // 画进天空画布零额外开销。位置对齐夜里月亮的可见方位再抬高，
+  // 默认视角抬头就能看见；横向平铺三份保证经度环绕不断。
+  {
+    const sunX = w * 0.40, sunY = h * 0.30;
+    for (const dx of [-w, 0, w]) {
+      const glow = ctx.createRadialGradient(sunX + dx, sunY, 4, sunX + dx, sunY, w * 0.11);
+      glow.addColorStop(0, "rgba(255,248,220,.95)");
+      glow.addColorStop(.18, "rgba(255,236,190,.55)");
+      glow.addColorStop(.55, "rgba(255,228,180,.18)");
+      glow.addColorStop(1, "rgba(255,228,180,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(sunX + dx - w * 0.11, sunY - w * 0.11, w * 0.22, w * 0.22);
+      ctx.beginPath();
+      ctx.arc(sunX + dx, sunY, 13, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff6da";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sunX + dx, sunY, 10, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffedb8";
+      ctx.fill();
+    }
+  }
 
   // The old row of horizon-hugging cloud banks read as one harsh white
   // band across mid-screen; it is gone. The puffy drifting cumulus now

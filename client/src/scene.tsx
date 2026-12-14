@@ -151,7 +151,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
-    // Daytime-only dreamy-air decor (clouds, rainbow, petals, sparkles);
+    // Daytime-only dreamy-air decor (clouds, petals, sparkles);
     // visibility is switched with the phase in applyPhase below.
     const dayDream = createDayDream();
     scene.add(dayDream.group);

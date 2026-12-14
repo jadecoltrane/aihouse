@@ -50,7 +50,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
   };
   const casing=faceted(points,ix);
   add("arch",casing,m.windowTrim,0,0,0);
-  const sakura=new T.MeshStandardMaterial({color:0xa9bcae,roughness:.76}); // 百叶叶面：浅鼠尾草灰绿
+  const sakura=new T.MeshStandardMaterial({color:0xeccfd6,roughness:.76}); // 百叶叶面：冰淇淋屋粉的浅一档，与百叶板同系
   for(const side of [-1,1]){
     const x=side*width/6;
     const head=hh-.032-rise*(1-Math.sqrt(1-(x/(hw-.039))**2));
@@ -58,7 +58,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     const sx=side*(hw+.318), sy=-rise/2;
     // 百叶板加厚（.052→.068）并整体外移，背板仍嵌墙 .002 不变，
     // 正面多出 .016 的实体厚度，远看不再像贴纸贴墙。
-    block("shutter",sx,sy,.107,.358,height-rise,.068,m.shutterSage);
+    block("shutter",sx,sy,.107,.358,height-rise,.068,m.shutterBody);
     // Raked slats read as separate louvers while only exposing their fronts.
     const slats:number[]=[], faces:number[]=[];
     for(let i=0;i<10;i++){

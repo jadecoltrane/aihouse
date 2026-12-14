@@ -1,11 +1,10 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { malibuShore } from "./malibu";
-import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 
 /**
  * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
- * slowly right, a faint rainbow over the far lighthouse, sparse falling
+ * slowly right, sparse falling
  * petals / gold dust motes, twinkling sea-and-pool sparkles and two soft
  * glow sprites standing in for bloom. Everything lives in one group the
  * scene only shows in the day phase; no postprocessing, no new lights,
@@ -94,30 +93,6 @@ export function createDayDream() {
     mesh.renderOrder = -1;
     group.add(mesh);
     clouds.push({ mesh, speed: 0.22 + rand() * 0.25 });
-  }
-
-  // --- Faint rainbow arc over the far lighthouse (opacity ~0.22). ---
-  {
-    const bands: [number, number][] = [
-      [13.0, 0xf7a8b8], [13.55, 0xfbc79a], [14.1, 0xfdf0a0],
-      [14.65, 0xa8dcb0], [15.2, 0x9ec9ee], [15.75, 0xc3b2e8],
-    ];
-    const rings: T.BufferGeometry[] = [];
-    for (const [r, hex] of bands) {
-      rings.push(colored(new T.RingGeometry(r, r + 0.55, 48, 1, 0, Math.PI), hex));
-    }
-    const geo = mergeGeometries(rings, false);
-    rings.forEach((r) => r.dispose());
-    if (geo) {
-      const mat = new T.MeshBasicMaterial({
-        vertexColors: true, transparent: true, opacity: 0.22,
-        side: T.DoubleSide, fog: false, depthWrite: false,
-      });
-      const bow = new T.Mesh(geo, mat);
-      bow.position.set(MALIBU_LIGHTHOUSE.x + 2, 1.0, -66);
-      bow.renderOrder = -1;
-      group.add(bow);
-    }
   }
 
   // --- Falling petals + gold dust motes around the courtyard. ---
