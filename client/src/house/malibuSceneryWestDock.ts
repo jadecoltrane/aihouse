@@ -84,6 +84,7 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
   for(const u of [2.83,4.19])pipe(P(u,W(u)-.05,Y(u)),P(u,W(u)-.05,Y(u)+.105),.021,.024,0xb7836d);
   // Yacht side is intentionally open; only two short bollards hold its ties.
 
+  const boatLandStart=earth.p.length,boatWaterStart=water.p.length;
   const [U,V]=launch;
   const boat=(u:number,v:number,y:number)=>P(U+u,V+v,y);
   const hull=[[-1.08,-.39],[-1.08,.39],[-.25,.43],[.49,.37],[.90,.22],[1.24,0],[.90,-.22],[.49,-.37],[-.25,-.43]] as const;
@@ -130,4 +131,5 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
     const w=SEA_Y+.0067;
     water.quad(R(-1.27,-.048,w),R(-1.19,.040,w),R(-.74,.101,w),R(-.9,-.067,w),0xa2eddc);
   }
+  earth.hideAtBedtime(boatLandStart);water.hideAtBedtime(boatWaterStart);
 }

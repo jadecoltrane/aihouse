@@ -672,8 +672,8 @@ export function buildVilla(opts?: {
     coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
   const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
-  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights)=>void) | undefined;
-  const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights)=>void)|undefined;
+  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights,awake?:number)=>void) | undefined;
+  const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights,awake?:number)=>void)|undefined;
   const setPhase = (phase: DayPhase) => {
     const isBright = phase === "day" || phase === "morning";
     if(coastalNightAccents)coastalNightAccents.visible=!isBright;
@@ -780,8 +780,8 @@ export function buildVilla(opts?: {
     // Wall clones also carry opacity/visibility; update after the final
     // bedtime values, rather than leaving the previous phase on the clone.
     if(previousAwake!==awake){syncWalls();previousAwake=awake;}
-    setRidgePhase?.(w);
-    setSeaMix?.(w);
+    setRidgePhase?.(w,awake);
+    setSeaMix?.(w,awake);
   };
 
   const stats = () => {

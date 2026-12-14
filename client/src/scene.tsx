@@ -636,9 +636,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
-        tickBayFire(effectsTime, reduceMotion);
-        tickBayWheel(dt, reduceMotion, camera);
-        tickCoastalLife(dt, reduceMotion);
+        const coastResting=currentAwake<=.005;
+        if(!coastResting)tickBayFire(effectsTime, reduceMotion);
+        tickBayWheel(dt, reduceMotion||coastResting, camera);
+        if(!coastResting)tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
         renderer.render(scene, camera);

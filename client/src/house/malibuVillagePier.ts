@@ -82,6 +82,7 @@ export function addVillagePier(earth:PaintBatch,_water:PaintBatch,night:PaintBat
   pipe(P(7.07,1.05,deckY),P(7.07,1.05,deckY+.36),.033,.026,CREAM,5);
   for(const u of [4.57,6.56])pipe(P(u,half+.012,deckY),P(u,half+.012,deckY+.17),.027,.036,0xc69077,6);
 
+  const yachtLandStart=earth.p.length,yachtWaterStart=water.p.length;
   const yacht=P(5.35,2.39,0);
   const local=(u:number,v:number,y:number):P=>[yacht[0]+u*c-v*s,y,yacht[2]+u*s+v*c];
   // The same berth and waterline, with a flared sheer, teak foredeck and
@@ -204,4 +205,5 @@ export function addVillagePier(earth:PaintBatch,_water:PaintBatch,night:PaintBat
   pipe(P(4.57,half+.03,deckY+.11),local(-1.34,-.59,.293),.011,.011,0xd8b596,4);
   pipe(P(6.57,half+.03,deckY+.11),local(1.07,-.54,.293),.011,.011,0xd8b596,4);
   ink(deck(1.83,0,.155),.037,.029,.040,0xa9e3ca);
+  earth.hideAtBedtime(yachtLandStart);water.hideAtBedtime(yachtWaterStart);
 }

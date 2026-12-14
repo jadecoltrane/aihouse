@@ -32,6 +32,12 @@ export const MALIBU_POOL={x:10.45,z:4.10,rx:2.72,rz:1.76,water:.126,deck:.080} a
 
 export class PaintBatch {
   p:number[]=[]; c:number[]=[]; colors=new Map<number,T.Color>();
+  // Record whole triangle ranges before mergeVertices, so docked boats
+  // and their wakes can disappear without splitting the coast draw.
+  bedtimeRanges:[number,number][]=[];
+  hideAtBedtime(start:number){
+    if(this.p.length>start)this.bedtimeRanges.push([start/3,this.p.length/3]);
+  }
   v(a:P,k:Paint){
     let C=typeof k==="number"?this.colors.get(k):k;
     if(!C){C=new T.Color(k);this.colors.set(k as number,C);}
@@ -77,6 +83,11 @@ export class PaintBatch {
       }
       g.setAttribute("bayWheelWash",new T.BufferAttribute(relief,1));
     }
+    if(this.bedtimeRanges.length){
+      const mask=new Float32Array(this.p.length/3);
+      for(const [start,end] of this.bedtimeRanges)mask.fill(1,start,end);
+      g.setAttribute("bayBedtimeMask",new T.BufferAttribute(mask,1));
+    }
     const indexed=mergeVertices(g,.00002);g.dispose();
     const mat=lit?new T.MeshLambertMaterial({vertexColors:true}):new T.MeshBasicMaterial({vertexColors:true});
     mat.userData.noShadow=true;
@@ -84,6 +95,24 @@ export class PaintBatch {
     m.castShadow=false;m.receiveShadow=lit;
     return m;
   }
+}
+
+// Compose after the existing water/terrain shader hooks. Only marked
+// boat triangles disappear; ocean, pool, paths and dock geometry stay.
+function installBedtimeMask(mesh:T.Mesh,awake:{value:number}){
+  if(!mesh.geometry.hasAttribute("bayBedtimeMask")||Array.isArray(mesh.material))return;
+  const material=mesh.material,prior=material.onBeforeCompile,key=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>key+"|bay-bedtime-mask-v1";
+  material.onBeforeCompile=(shader,renderer)=>{
+    prior.call(material,shader,renderer);
+    shader.uniforms.bayAwake=awake;
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>","#include <common>\nattribute float bayBedtimeMask; varying float vBayBedtime;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvBayBedtime=bayBedtimeMask;");
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>","#include <common>\nvarying float vBayBedtime; uniform float bayAwake;")
+      .replace("#include <opaque_fragment>","if(bayAwake<=.005 && vBayBedtime>.5)discard;\n#include <opaque_fragment>");
+  };
 }
 
 // A single asymmetric headland, not a rectangular ground plane.
@@ -655,7 +684,9 @@ export function buildMalibuNeighborhood():T.Group {
   const wheelPropsEnd=earth.p.length/3;
   addMalibuSceneryHills(earth,night,ridgeHeight);
   addMalibuWestDock(earth,water,night,malibuShore);
+  const boatLandStart=earth.p.length,boatWaterStart=water.p.length;
   addBayBoats(earth,water,night,waterY);
+  earth.hideAtBedtime(boatLandStart);water.hideAtBedtime(boatWaterStart);
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
@@ -685,6 +716,8 @@ export function buildMalibuNeighborhood():T.Group {
   sea.userData.tickSkyBodies=seaSky.tick;
   sea.userData.setWeather=seaSky.setWeather;
   const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
+  const coastAwake={value:1};
+  installBedtimeMask(land,coastAwake);installBedtimeMask(sea,coastAwake);
   sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
   const wheel=createBayWheel(new PaintBatch(),ridgeHeight);
   const coastalLife=createCoastalLifeActors(ridgeHeight,malibuShore);
@@ -696,9 +729,16 @@ export function buildMalibuNeighborhood():T.Group {
     coastalLife.userData.setCoastalPhase?.(discrete);
     nightMesh.material.opacity=weighted(w,[0,0,.35,1]);
   };
-  g.userData.setSeaMix=(w:PhaseWeights)=>{
+  g.userData.setSeaMix=(w:PhaseWeights,awake=1)=>{
     setSea(w);
-    nightMesh.material.opacity=weighted(w,[0,0,.35,1]);
+    coastAwake.value=awake;
+    // Actors include the relay cars, ferry with its guests, sailboats,
+    // kayaks, swimmers and strollers. Binder skips an invisible host.
+    coastalLife.visible=awake>.005;
+    wheel.userData.setWheelAwake?.(awake);
+    const lamps=weighted(w,[0,0,.35,1])*awake;
+    nightMesh.material.opacity=lamps;
+    nightMesh.visible=lamps>.001;
   };
   g.add(land,sea,nightMesh);
   return g;
