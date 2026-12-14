@@ -1,3 +1,4 @@
+import {weighted,type PhaseWeights} from "./continuousEnvironment";
 import { BreathingLights } from "./breathingLights";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
@@ -266,16 +267,24 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   return {
     sync,
     dispose(){entryGlowMat.dispose();poolMat.dispose();ffGeo.dispose();ffMat.dispose();},
+    setMix(w:PhaseWeights){
+      const gain=w[2]*.52+w[3];
+      mesh.visible=gain>.001;material.opacity=gain;glows.visible=mesh.visible;
+      glowMat.opacity=weighted(w,[0,0,PHASE_LOOK.dusk.glowOpacity,PHASE_LOOK.night.glowOpacity]);
+      entryGlowMat.opacity=glowMat.opacity*.55;
+      pools.visible=mesh.visible;poolMat.opacity=glowMat.opacity*.5;
+      fireflies.visible=w[3]>.001;ffMat.uniforms.uOpacity.value=w[3]*.9;
+    },
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
-      material.opacity=phase==="dusk"?0.52:1;
+      material.opacity=phase==="dusk"?0.52:phase==="night"?1:0;
       glows.visible=mesh.visible;
       glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
       entryGlowMat.opacity=glowMat.opacity*.55;
       pools.visible=mesh.visible;
       poolMat.opacity=PHASE_LOOK[phase].glowOpacity*.5;
       // 萤火虫只夜晚可见（黄昏也不出）。
-      fireflies.visible=phase==="night";
+      fireflies.visible=phase==="night";ffMat.uniforms.uOpacity.value=.9;
     },
   };
 }
