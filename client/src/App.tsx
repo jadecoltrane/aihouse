@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
 import { TeamBar } from "./TeamBar";
-import { DispatchCard } from "./DispatchCard";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
@@ -31,7 +30,7 @@ function elapsedText(iso: string): string {
   return m ? `已进行 ${h} 小时 ${m} 分` : `已进行 ${h} 小时`;
 }
 
-/** 每人一条休息台词，状态不变就不换。只在派活卡／抽屉
+/** 每人一条休息台词，状态不变就不换。只在成员卡／抽屉
  *  挂载时算，不进 App 本体。 */
 function useIdleCardLines(members: Member[]): Record<string, string> {
   return useMemo(() => {
@@ -46,14 +45,14 @@ function useIdleCardLines(members: Member[]): Record<string, string> {
 }
 
 const IDLE_CARD_LINES: Record<string, string[]> = {
-  chii: ["在新家门口晒太阳~", "等主人派活儿", "看看房子搭得怎么样"],
+  chii: ["在新家门口晒太阳~", "等主人来找她说话", "看看房子搭得怎么样"],
   gemini: ["在床上酝酿灵感", "哼着歌等新任务", "翻翻最近的想法"],
   grok: ["刷着最新消息", "靠着窗边发呆", "琢磨一篇长分析"],
   "gpt-chat": ["待命，随时可开干", "安静地等指令", "整理工具中"],
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
-type Sheet = {kind:"dispatch";memberId:string;taskId?:string}|{kind:"journal"|"projects"|"detail"};
+type Sheet = {kind:"member";memberId:string}|{kind:"journal"|"projects"|"detail"};
 export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
@@ -73,7 +72,7 @@ export function App() {
   },[]);
   const close=useCallback(()=>setSheet(null),[]);
   const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
-  const openCard=useCallback((memberId:string,taskId?:string)=>open({kind:"dispatch",memberId,...(taskId?{taskId}:{})}),[open]);
+  const openCard=useCallback((memberId:string)=>open({kind:"member",memberId}),[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
@@ -95,7 +94,7 @@ export function App() {
   }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   const longRead=useCallback(()=>setHeight(88),[]);
-  const title=sheet?.kind==="dispatch"?"派活":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":"成员状态 · 最近动态";
+  const title=sheet?.kind==="member"?"成员状态":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":"成员状态 · 最近动态";
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
@@ -103,9 +102,98 @@ export function App() {
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
     </main>
     {sheet&&<VillaSheet title={title} height={height} onHeight={setHeight} onClose={close}>
-      {sheet.kind==="dispatch"?<DispatchCard key={sheet.memberId+":"+(sheet.taskId??"")} memberId={sheet.memberId} taskId={sheet.taskId}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead} onTabChange={tab=>setHeight(tab==="projects"?45:65)}/>}
+      {sheet.kind==="member"?<MemberSheet key={sheet.memberId} memberId={sheet.memberId} onShowAll={openDrawer}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead} onTabChange={tab=>setHeight(tab==="projects"?45:65)}/>}
     </VillaSheet>}
   </div>;
+}
+
+/**
+ * 成员卡：点头像打开，只看这个成员（GPT 席位含 Chat／Astra 两位）
+ * 现在在干什么。不派活——派活直接找成员本人或跟叽说，别墅里
+ * 只留手账、议事和辩论。打开才挂载，数据走轻量状态查询。
+ */
+function MemberSheet({ memberId, onShowAll }: { memberId: string; onShowAll: () => void }) {
+  const memberStatus = useQuery({
+    queryKey: ["memberStatus"],
+    queryFn: () => api.getMemberStatus({}),
+    refetchInterval: TEAM_POLL_MS,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const members = memberStatus.data?.members ?? [];
+  const idleCardLine = useIdleCardLines(members);
+  const shown =
+    memberId === "gpt"
+      ? members.filter((m) => m.id === "gpt-chat" || m.id === "gpt-astra")
+      : members.filter((m) => m.id === memberId);
+  return (
+    <div className="villa-detail-content">
+      {memberStatus.isPending ? (
+        <p className="px-1 text-sm text-[var(--dim)]">正在找室友…</p>
+      ) : shown.length === 0 ? (
+        <p className="px-1 text-sm text-[var(--dim)]">这位成员暂时不在。</p>
+      ) : (
+        <section aria-label="成员状态" className="space-y-1.5">
+          {shown.map((m) => {
+            const meta = STATUS_META[m.status];
+            const dotColor = statusDotColor(m.status, m.activity);
+            return (
+              <div
+                key={m.id}
+                className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg)] px-3 py-2"
+              >
+                <span className="relative shrink-0">
+                  <MemberHead figure={m.animal} status={m.status} size={42} />
+                  <span
+                    className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--bg)]"
+                    style={{ background: dotColor }}
+                  />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <span className="font-bold">{m.name}</span>
+                    <span className="truncate text-xs text-[var(--dim)]">{m.role}</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm text-[var(--dim)]">
+                    {m.status === "working"
+                      ? m.task || meta.hint
+                      : (idleCardLine[m.id] ?? "休息中")}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span
+                    className="inline-block rounded-full px-2.5 py-1 text-xs font-bold"
+                    style={{
+                      background: `color-mix(in srgb, ${dotColor} 16%, transparent)`,
+                      color: "var(--text)",
+                    }}
+                  >
+                    {meta.label}
+                  </span>
+                  <span className="mt-1 block text-[11px] text-[var(--dim)]">
+                    {m.status === "working"
+                      ? elapsedText(m.updated_at)
+                      : `休息中 · ${relTime(m.updated_at)}`}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </section>
+      )}
+      <p className="mt-3 px-1 text-sm text-[var(--dim)]">
+        要派活儿不用在这里点——直接去找他们，或者跟叽说一声就行。
+      </p>
+      <button
+        type="button"
+        className="mt-2 w-full rounded-full bg-[var(--bg)] px-3 py-2 text-sm font-bold"
+        onClick={onShowAll}
+      >
+        看全员状态 · 最近动态
+      </button>
+    </div>
+  );
 }
 
 /**
