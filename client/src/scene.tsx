@@ -628,7 +628,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // viewport change can allocate a new buffer, and paint follows below.
       if(!moving){
         const distance=camera.position.distanceTo(controls.target);
-        house.setNearDetail(distance<13);
+        if(distance<12)house.setNearDetail(true);
+        else if(distance>14)house.setNearDetail(false);
       }
       const qualityChanged=syncDrawingBuffer();
       if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
@@ -638,7 +639,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const weatherChanged=blendWeather(weather,propsRef.current.weather??CLEAR_WEATHER,dt,reduceMotion);
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
         weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
-        tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion);
+        sky.setAfterRain(tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion));
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
         fireflies.tick(effectsTime,(currentWeights[3]+currentWeights[2]*.22)*(1-Math.max(weather.rain,weather.snow)*.95));

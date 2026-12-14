@@ -103,13 +103,15 @@ export function makeTeaSteam(x:number,y:number,z:number){
 
 /** Bind after construction (curtain mesh batched names may differ, attributes are retained). */
 export function bindIndoorLife(root:T.Object3D){
-  const curtainClock={value:0}, curtainAmount={value:0};
+  const curtainClock={value:0}, curtainAmount={value:0},bathClock={value:0};
+  const bathMaterials=new Set<T.Material>();
   const curtainMaterials=new Set<T.Material>();
   let steam:T.Mesh|undefined, flame:T.ShaderMaterial|undefined, curtainBatches=0;
   root.traverse(o=>{
     if(!(o instanceof T.Mesh)||Array.isArray(o.material))return;
     if(o.name===TEA_STEAM_NAME){steam=o;return;}
     if(o.name===HEARTH_FLAME_NAME&&o.material instanceof T.ShaderMaterial){flame=o.material;return;}
+    if(o.material.userData.bathWater)bathMaterials.add(o.material);
     if(!o.geometry.getAttribute(CURTAIN_MOTION_ATTR))return;
     curtainMaterials.add(o.material);
     curtainBatches++;
@@ -118,6 +120,19 @@ export function bindIndoorLife(root:T.Object3D){
     o.geometry.boundingBox?.expandByScalar(CURTAIN_MAX_BILLOW);
     if(o.geometry.boundingSphere)o.geometry.boundingSphere.radius+=CURTAIN_MAX_BILLOW;
   });
+  for(const m of bathMaterials){
+    const prior=m.onBeforeCompile,key=m.customProgramCacheKey();
+    m.customProgramCacheKey=()=>key+"-attic-bath-ripple-v1";
+    m.onBeforeCompile=(shader,renderer)=>{
+      prior.call(m,shader,renderer);shader.uniforms.bathClock=bathClock;
+      shader.vertexShader="varying vec2 vBathPoint;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvBathPoint=(modelMatrix*vec4(position,1.)).xz;");
+      shader.fragmentShader="uniform float bathClock; varying vec2 vBathPoint;\n"+shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+        float ripple=sin(vBathPoint.x*32.+vBathPoint.y*19.+bathClock*.8)*sin(vBathPoint.y*35.-bathClock*.6);
+        diffuseColor.rgb*=1.+.075*ripple;
+      `);
+    };
+    m.needsUpdate=true;
+  }
   for(const m of curtainMaterials){
     const previous=m.onBeforeCompile;
     const beforeKey=m.customProgramCacheKey();
@@ -157,6 +172,7 @@ export function bindIndoorLife(root:T.Object3D){
     update(elapsedSeconds:number,reducedMotion:boolean,cameraInMotion=false){
       const t=Number.isFinite(elapsedSeconds)?elapsedSeconds:0;
       curtainClock.value=t;
+      bathClock.value=reducedMotion||awake<.01?0:t;
       if(flameTime)flameTime.value=reducedMotion?.42:t;
       curtainAmount.value=reducedMotion?0:CURTAIN_MAX_BILLOW;
       if(steam&&steamUniform){

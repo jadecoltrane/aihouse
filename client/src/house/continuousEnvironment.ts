@@ -83,7 +83,7 @@ export function createContinuousSky(){
     skyInverseProjection:{value:new T.Matrix4()},skyCameraWorld:{value:new T.Matrix4()},
     morningMap:{value:maps[0]},dayMap:{value:maps[1]},duskMap:{value:maps[2]},nightMap:{value:maps[3]},
     weights:{value:new T.Vector4(0,1,0,0)},nightRotation:{value:0},clock:{value:0},
-    sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},weatherCloud:{value:0},weatherMist:{value:0},weatherRain:{value:0},weatherSnow:{value:0},
+    sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},weatherCloud:{value:0},weatherMist:{value:0},weatherRain:{value:0},weatherSnow:{value:0},afterRain:{value:0},
   };
   const material=new T.ShaderMaterial({
     uniforms,side:T.FrontSide,depthWrite:false,depthTest:false,toneMapped:false,fog:false,
@@ -102,7 +102,7 @@ export function createContinuousSky(){
       uniform vec4 weights;
       uniform float nightRotation,clock;
       uniform vec3 sunDir,moonDir;
-      uniform float weatherCloud,weatherMist,weatherRain,weatherSnow;
+      uniform float weatherCloud,weatherMist,weatherRain,weatherSnow,afterRain;
       varying vec3 direction;
       vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)*0.159154943+.5,asin(clamp(d.y,-1.,1.))*.318309886+.5);}
       void main(){
@@ -160,6 +160,16 @@ export function createContinuousSky(){
           col=mix(col,overcast*(.90+.14*layer),veil);
         }
         col=mix(col,mix(vec3(.70,.72,.80),vec3(.068,.084,.145),weights.w),weatherMist*.32*(1.-smoothstep(.0,.4,abs(d.y))));
+        // A restrained, natural-position rainbow only after showers with
+        // low sunlight and a clearing sky. No extra sky geometry.
+        if(afterRain>.01 && sunDir.y>.01 && sunDir.y<.45 && weights.w<.01){
+          float arc=acos(clamp(dot(d,-sunDir),-1.,1.));
+          float red=exp(-pow((arc-.742)/.006,2.));
+          float green=exp(-pow((arc-.725)/.006,2.));
+          float blue=exp(-pow((arc-.708)/.007,2.));
+          float fade=smoothstep(.01,.10,d.y)*(1.-weatherCloud)*afterRain*.10;
+          col+=vec3(red,green,blue)*fade;
+        }
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -176,6 +186,7 @@ export function createContinuousSky(){
   return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
     setBodies(sun:T.Vector3,moon:T.Vector3){uniforms.sunDir.value.copy(sun);uniforms.moonDir.value.copy(moon);},
     setWeather(cloud:number,mist:number,rain=0,snow=0){uniforms.weatherCloud.value=cloud;uniforms.weatherMist.value=mist;uniforms.weatherRain.value=rain;uniforms.weatherSnow.value=snow;},
+    setAfterRain(value:number){uniforms.afterRain.value=value;},
     tick(t:number){uniforms.clock.value=t;},dispose(){geometry.dispose();material.dispose();maps.forEach(m=>m.dispose());}};
 }
 

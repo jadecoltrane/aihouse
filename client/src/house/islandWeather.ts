@@ -48,5 +48,6 @@ export function bindIslandWeather(root:T.Object3D){
     snow.value=approach(snow.value,mix.snow,8,85);
     wind.value=.16+mix.wind*.60;
     clock.value=t;night.value=dark;
+    return wet.value*(1-Math.min(1,mix.rain*3));
   };
 }

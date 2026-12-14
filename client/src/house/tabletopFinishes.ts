@@ -112,7 +112,7 @@ export function createTabletopFinishes(materials:T.Material[],textures:T.Texture
   }
   const map=new T.CanvasTexture(c);
   map.name="villa_refined_tabletop_atlas";map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  const mat=new T.MeshStandardMaterial({map,roughness:.79});
+  const mat=new T.MeshStandardMaterial({map,roughness:.67});
   mat.name=map.name;
   // All finishes share one atlas/material for a single batch per floor.
   materials.push(mat);textures.push(map);

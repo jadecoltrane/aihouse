@@ -13,7 +13,10 @@ export function createWeatherEffects(mobile:boolean){
     for(let i=0;i<count;i++){
       for(let j=0;j<n;j++){
         const k=i*n+j;
-        positions.set([(rand(i+1,1)-.5)*36,rand(i+1,2)*19,(rand(i+1,3)-.5)*36],k*3);
+        // Reserve a small portion of the existing line batch for runoff at
+        // the outer eaves; negative seed height is a private drip marker.
+        if(rain&&i<28)positions.set([3.90+rand(i+1,1)*.12,-1-rand(i+1,2)*4.3,(rand(i+1,3)-.5)*5.45],k*3);
+        else positions.set([(rand(i+1,1)-.5)*36,rand(i+1,2)*19,(rand(i+1,3)-.5)*36],k*3);
         seeds.set([rand(i+1,4),j],k*2);
       }
     }
@@ -34,9 +37,11 @@ export function createWeatherEffects(mobile:boolean){
           p.y=mod(position.y-mod(clock*speed,19.),19.);
           p.x+=wind*(19.-p.y)*${rain?".17":".12"};
           ${rain?"p.y+=seed.y*.19;p.x-=seed.y*wind*.04;":"p.x+=sin(clock*.65+seed.x*30.)*.55;p.z+=cos(clock*.47+seed.x*21.)*.35;"}
+          float drip=1.-step(0.,position.y);
+          if(drip>.5){p.x=position.x;p.z=position.z;p.y=.20+mod(-position.y-clock*3.6,5.55)+seed.y*.095;}
           float shelter=(1.-step(4.05,abs(p.x)))*(1.-step(3.35,abs(p.z)))*(1.-step(8.5,p.y));
           shelter=max(shelter,(1.-step(2.1,abs(p.x-1.8)))*(1.-step(1.5,abs(p.z+4.)))*(1.-step(3.6,p.y)));
-          vAlpha=(1.-shelter)*smoothstep(.0,.55,p.y)*(1.-smoothstep(17.5,19.,p.y))*smoothstep(seed.x-.08,seed.x+.08,strength);
+          vAlpha=(1.-shelter*(1.-drip))*smoothstep(.0,.55,p.y)*(1.-smoothstep(17.5,19.,p.y))*smoothstep(seed.x-.08,seed.x+.08,strength);
           vec4 mv=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*mv;
           gl_PointSize=clamp((17.+seed.x*7.)*pixelRatio/max(1.,-mv.z),1.15,5.*pixelRatio);

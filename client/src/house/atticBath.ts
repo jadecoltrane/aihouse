@@ -12,7 +12,9 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   }
   const enamel=tone(0xfff6ea,.30), paleGold=p.brass, powder=tone(0xe3adbc,.88);
   const creamMat=tone(0xf4eadc,.94), tileBase=tone(0xf6efe4,.52), tileTrim=tone(0xe8dcd0,.58);
-  const water=tone(0x98d8de,.28), suds=tone(0xfffaf0,.88), mirror=tone(0xbfe2f2,.32,.18);
+  const water=tone(0xa5dce1,.30), suds=tone(0xfffaf4,.82), mirror=tone(0xbfe2f2,.32,.18);
+  // Keep the single water surface distinct from the shared mobile matte batch.
+  water.userData.bathWater=true;water.userData.noShadow=true;
   const amber=tone(0xffce8a,.7,0,.45);
   function group(name:string,x:number,z:number,ry=0){
     const g=new T.Group();g.name=name;g.position.set(x,0,z);g.rotation.y=ry;parent.add(g);return g;
@@ -69,7 +71,7 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
     [-.111,-.076],[-.057,-.127],[-.025,-.038],[.047,-.116],[.130,-.132],[.191,-.087],[.265,-.113],[.332,-.085],
     [-.101,.067],[-.071,.122],[.004,.073],[.065,.128],[.135,.100],[.198,.139],[.266,.069],[.337,.100],[.376,.022]] as const).entries()){
     const r=.040+(i%4)*.008;
-    oval(tub,suds,x,.352,z,r,1.16,.39,1.02);
+    oval(tub,suds,x,.352,z,r,1.10,.48,1.04);
   }
   for(const [i,[x,z]] of ([[-.079,.080],[.153,-.044],[.251,.074],[-.147,-.112],[.319,-.075]] as const).entries()){
     oval(tub,powder,x,.378,z,.020,.71,.27,.44).rotation.y=i*1.16;
