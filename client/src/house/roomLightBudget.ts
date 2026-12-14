@@ -53,7 +53,7 @@ export function captureRoomFixtures(root:T.Group){
 export function roomEmission(root?:T.Group){
   const authored=root?.userData.roomFixtures as Fixture[][]|undefined;
   const fallback:Fixture[][]=[[],[],[]];
-  ROOM_POINTS.forEach((pair,i)=>{
+  ROOM_POINTS.forEach((pair)=>{
     const [x,y,z]=pair[1];
     fallback[floorOf(y)]!.push({point:[x,y,z],range:2.9,power:1,kind:"pendant",priority:3});
   });

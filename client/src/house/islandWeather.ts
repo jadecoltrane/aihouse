@@ -17,7 +17,7 @@ export function bindIslandWeather(root:T.Object3D){
     const sway=land&&o.geometry.hasAttribute("bayWindWeight");
     const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey();
     mat.customProgramCacheKey=()=>key+"-island-weather-v1-"+(land?"land":roof?"roof":"terrace")+(sway?"-wind":"");
-    mat.onBeforeCompile=(shader,renderer)=>{
+    mat.onBeforeCompile=(shader: Parameters<T.Material["onBeforeCompile"]>[0], renderer: Parameters<T.Material["onBeforeCompile"]>[1])=>{
       prior.call(mat,shader,renderer);
       Object.assign(shader.uniforms,{islandWet:wet,islandSnow:snow,islandClock:clock,islandWind:wind,islandNight:night});
       shader.vertexShader=shader.vertexShader
