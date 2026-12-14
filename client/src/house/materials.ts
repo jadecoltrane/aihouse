@@ -491,12 +491,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 粉色百叶本体：夜里托一层柔粉底，不发黄不发紫。
   m.shutterBody.emissive.setHex(0xe8c3cb);
   m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
-  // 草地与树木夜晚整体压暗约 50% 并偏午夜森蓝绿（主人 2026-12-14
-  // 夜晚升级定）：本体色只在 night 换深，其余时段逐值还原白天色，
-  // 白天配色一字不动；自发光仍留一层柔和月光底，避免死黑。
-  m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
-  m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
-  m.mintLeaf.color.setHex(phase === "night" ? 0x39584a : VILLA_COLORS.mintLeaf);
+  // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;
   m.mintLeaf.emissive.setHex(0x4d725f);

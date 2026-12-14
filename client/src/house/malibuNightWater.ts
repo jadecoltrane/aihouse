@@ -1,7 +1,6 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
 import type { PaintBatch } from "./malibu";
-import type { BreathingLights } from "./breathingLights";
 
 /** Night tint is confined to the tide-height vertices of the shared ocean/pool
  * draw. The pool and bright shallow ribbons retain their normal phase scale.
@@ -18,9 +17,7 @@ export function installNightWater(material:T.MeshBasicMaterial){
       .replace("#include <common>","#include <common>\nvarying float vMalibuSea; uniform float malibuNightWater;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
-        // 夜海午夜深蓝 #0D2442（主人 2026-12-14 夜晚升级定）：亮端逐值
-        // 落在 (0.051,0.141,0.259)，暗端再压深一档留层次。
-        vec3 nightSea=mix(vec3(0.016,0.047,0.110),vec3(0.051,0.141,0.259),level);
+        vec3 nightSea=mix(vec3(0.010,0.030,0.083),vec3(0.036,0.112,0.190),level);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         #include <opaque_fragment>`);
   };
@@ -29,40 +26,6 @@ export function installNightWater(material:T.MeshBasicMaterial){
 
 type Point=[number,number,number];
 const SEA_EDGE=new T.Color(0x29436d);
-/** Moonlight glitter edges feather into the deep night sea, not grey. */
-const MOON_EDGE=new T.Color(0x11263f);
-const MOON_GLINTS=[0xe9eef7,0xf6e3b0,0xdfe9f5,0xf2d492].map(c=>new T.Color(c));
-
-/** 远海银金色月光碎钻反光带（主人 2026-12-14 夜晚升级定）：一带碎光
- * 从南岸外海向远海铺开，越远越疏越长；全部画进既有夜晚合批，逐颗
- * 挂呼吸相位随波明暗闪烁——零新批次、零光源、零逐帧更新。月亮在
- * 天上（夜空画布＋繁星），这带碎光只是它落在水面的倒影。 */
-export function addMoonlightGlints(
-  night:PaintBatch,breath:BreathingLights,shore:(angle:number)=>number,waterY:number,
-){
-  let n=0;
-  for(let row=0;row<7;row++){
-    for(let k=0;k<7;k++){
-      const jitter=Math.sin(row*12.9+k*7.7)*.5+Math.sin(row*3.1+k*17.3)*.5;
-      const angle=Math.PI/2+(k-3)*.055+jitter*.02;
-      const edge=shore(angle);
-      const r=edge+5.5+row*4.6+Math.abs(jitter)*1.7;
-      const dirX=Math.cos(angle),dirZ=Math.sin(angle);
-      const x=dirX*r,z=dirZ*r,y=waterY+.0052;
-      const w=.34+row*.17+Math.abs(jitter)*.12,d=.045+.008*(k%3);
-      const pt=(along:number,across:number):Point=>[x-dirZ*along+dirX*across,y,z+dirX*along+dirZ*across];
-      const bright=MOON_GLINTS[(row+k)%MOON_GLINTS.length]!.clone()
-        .lerp(MOON_EDGE,.18+.30*(row/7));
-      const vertices=[pt(-w,0),pt(-w*.36,-d),pt(w*.38,-d*.69),pt(w,0),pt(w*.33,d),pt(-w*.48,d*.66)];
-      breath.mark(row*.37+k*.173,()=>{
-        for(let v=0;v<vertices.length;v++)
-          night.tri(pt(0,0),vertices[v]!,vertices[(v+1)%vertices.length]!,bright,MOON_EDGE,MOON_EDGE);
-      });
-      n++;
-    }
-  }
-  return n;
-}
 const AMBER=[0xebbe9a,0xfad7a2,0xca8c85,0xffca9f].map(c=>new T.Color(c));
 
 /** Broken glints line up from the inner bay toward existing amber shore

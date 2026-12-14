@@ -171,92 +171,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   glowAt(-5.05,2.36,-2.2,.48);    // 西棚檐下串灯柔光
   glowAt(-5.05,2.36,-1.25,.48);
   glowAt(-5.05,2.36,-0.3,.48);
-  // 屋檐与山墙串灯光晕（主人 2026-12-14 夜晚升级定）：南山墙两道斜线
-  // 串灯（shell gableLace，组基 y=5.55、灯线 x .16..3.59 / y 6.20..7.92、
-  // z≈3.07）与二楼南檐横线串灯（y≈5.44、z≈3.10）各团柔光，与既有
-  // 花架/门廊光晕同一材质同一淡入；等效轻 Bloom，不动后期管线。
-  glowAt(1.00,7.00,3.12,.55);     // 南山墙左斜串灯
-  glowAt(2.75,7.00,3.12,.55);     // 南山墙右斜串灯
-  glowAt(1.87,7.82,3.12,.50);     // 山墙顶串灯
-  glowAt(-0.20,5.47,3.13,.50);    // 二楼南檐串灯
-  glowAt(1.60,5.47,3.13,.50);
-  glowAt(3.20,5.47,3.13,.50);
-  glowAt(1.87,7.30,-3.12,.50);    // 北山墙串灯（剖面/背面视角）
-  glowAt(3.82,5.42,0,.50);        // 东檐串灯
   glows.visible=false;
   root.add(glows);
-  // 地面暖金光斑（主人 2026-12-14 夜晚升级定）：门廊与后院花架下方各
-  // 一片径向渐变贴花，零光照开销，随光晕同一节奏淡入。
-  const poolMat=new T.MeshBasicMaterial({map:glowTex,color:0xffbe78,transparent:true,opacity:0,depthWrite:false});
-  const pools=new T.Group();
-  pools.name="night_ground_light_pools";
-  const poolAt=(x:number,y:number,z:number,sx:number,sz:number)=>{
-    const p=new T.Mesh(new T.CircleGeometry(1,24),poolMat);
-    p.rotation.x=-Math.PI/2;
-    p.position.set(x,y,z);
-    p.scale.set(sx,sz,1);
-    p.renderOrder=12;
-    p.userData.skipVillaPicking=true;
-    p.raycast=()=>{};
-    pools.add(p);
-  };
-  poolAt(0.55,.505,3.95,1.15,1.45);   // 门廊地面
-  poolAt(-1.8,.04,-6.30,1.55,1.05);   // 后院花架地面
-  pools.visible=false;
-  root.add(pools);
-  // 萤火虫（主人 2026-12-14 夜晚升级定）：26 颗暖金光点合批成一张
-  // Points，散在后院花架、绣球花丛与草坪边；顶点着色器按种子做缓慢
-  // 飘浮＋明暗呼吸，时间共用 bayFireClock——reduced motion 时钟冻结，
-  // 萤火虫停成固定柔光。只夜晚可见。
-  const fireflyClock=clock as {value:number}|undefined;
-  const FF=26,ffPos=new Float32Array(FF*3),ffSeed=new Float32Array(FF);
-  const ffRand=(i:number)=>{const x=Math.sin(i*39.7+11.3)*43758.5453;return x-Math.floor(x);};
-  for(let i=0;i<FF;i++){
-    const zone=i<12?0:i<19?1:2; // 0 花架 / 1 前院花丛草坪 / 2 西侧草坪
-    const r1=ffRand(i*3+1),r2=ffRand(i*3+2),r3=ffRand(i*3+3);
-    const p:Pt=zone===0?[-1.8+(r1-.5)*2.6,.45+r2*1.05,-6.3+(r3-.5)*1.5]
-      :zone===1?[(r1-.5)*5.2,.35+r2*.65,6.35+(r3-.5)*.9]
-      :[-3.6+r1*1.6,.4+r2*.7,2.2+r3*1.6];
-    ffPos.set(p,i*3);
-    ffSeed[i]=ffRand(i*7+5);
-  }
-  const ffGeo=new T.BufferGeometry();
-  ffGeo.setAttribute("position",new T.BufferAttribute(ffPos,3));
-  ffGeo.setAttribute("aSeed",new T.BufferAttribute(ffSeed,1));
-  const ffMat=new T.ShaderMaterial({
-    uniforms:{uTime:fireflyClock??{value:0},uTex:{value:glowTex},uOpacity:{value:.9}},
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:`
-      attribute float aSeed;
-      uniform float uTime;
-      varying float vGlow;
-      void main(){
-        vec3 p=position+vec3(
-          sin(uTime*.23+aSeed*41.)*.28,
-          sin(uTime*.31+aSeed*29.)*.16,
-          cos(uTime*.19+aSeed*53.)*.28);
-        float breathe=.55+.45*sin(uTime*(.5+fract(aSeed*3.7)*.7)+aSeed*61.);
-        vGlow=breathe;
-        vec4 mv=modelViewMatrix*vec4(p,1.);
-        gl_PointSize=(820.*(.09+fract(aSeed*7.3)*.06)*breathe)/max(1.,-mv.z);
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`
-      uniform sampler2D uTex;
-      uniform float uOpacity;
-      varying float vGlow;
-      void main(){
-        vec4 tex=texture2D(uTex,gl_PointCoord);
-        gl_FragColor=vec4(vec3(1.,.85,.55),tex.a*vGlow*uOpacity);
-      }`,
-  });
-  const fireflies=new T.Points(ffGeo,ffMat);
-  fireflies.name="night_fireflies";
-  fireflies.frustumCulled=false;
-  fireflies.visible=false;
-  fireflies.userData.skipVillaPicking=true;
-  fireflies.raycast=()=>{};
-  root.add(fireflies);
   // Fence lights stay with the neighborhood. Courtyard and wall-dependent
   // sections bookend them, so cutaways need only change a single drawRange.
   const sync=()=>{
@@ -265,17 +181,13 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   };
   return {
     sync,
-    dispose(){entryGlowMat.dispose();poolMat.dispose();ffGeo.dispose();ffMat.dispose();},
+    dispose(){entryGlowMat.dispose();},
     setPhase(phase:DayPhase){
       mesh.visible=phase==="dusk"||phase==="night";
       material.opacity=phase==="dusk"?0.52:1;
       glows.visible=mesh.visible;
       glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
       entryGlowMat.opacity=glowMat.opacity*.55;
-      pools.visible=mesh.visible;
-      poolMat.opacity=PHASE_LOOK[phase].glowOpacity*.5;
-      // 萤火虫只夜晚可见（黄昏也不出）。
-      fireflies.visible=phase==="night";
     },
   };
 }

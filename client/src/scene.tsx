@@ -12,7 +12,7 @@ import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
-import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createNightStars, createSunlitSky, phaseLook } from "./house/sunlitSky";
+import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
 import { createDayDream } from "./house/dayDream";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
@@ -90,9 +90,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
     const sunlitSky = createSunlitSky();
     const eveningSky = createCoastalEveningSky();
-    // 细密繁星：一张合批 Points，只夜晚/黄昏可见，闪烁走着色器
-    // uniform（共用 effectsTime，reduced motion 时冻结成固定柔光）。
-    const nightStars = createNightStars();
     let morningSky:THREE.CanvasTexture|null|undefined;
     let duskSky:THREE.CanvasTexture|null|undefined;
     const coarsePointer = window.matchMedia("(pointer: coarse)");
@@ -154,7 +151,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
-    scene.add(nightStars.points);
     // Daytime-only dreamy-air decor (clouds, petals, sparkles);
     // visibility is switched with the phase in applyPhase below.
     const dayDream = createDayDream();
@@ -202,11 +198,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // 二楼地板不再往下压生硬灰影，夜里层次靠环境光＋室内光＋串灯。
       sun.castShadow = phase !== "night";
       renderer.shadowMap.needsUpdate = true;
-      // 夜里补光改走时段表里的月光冰蓝 #7C9CE5（原写死近白会把暗部
-      // 冲回中性灰）；其余时段仍是暖白。
-      fill.color.setHex(phase === "night" ? look.fillColor : 0xfff6ee);
+      fill.color.setHex(phase === "night" ? 0xfaf8ff : 0xfff6ee);
       fill.intensity = phase === "night" ? look.fillIntensity : sun.intensity * 0.60;
-      nightStars.setPhase(phase);
       setBounce(phase);
       setTerraceGlow(phase);
       dayDream.group.visible = phase === "day";
@@ -438,7 +431,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // Change the backing store, never the CSS dimensions used by controls and picking.
       renderer.setDrawingBufferSize(lastW, lastH, ratio);
       activeRatio = ratio;
-      nightStars.setPixelRatio(ratio);
       return true;
     };
     const resize = () => {
@@ -585,7 +577,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
-        nightStars.tick(effectsTime);
         tickBayWheel(dt, reduceMotion, camera);
         tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
@@ -640,7 +631,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sunlitSky?.dispose();
       morningSky?.dispose();
       eveningSky?.dispose();
-      nightStars.dispose();
       duskSky?.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);

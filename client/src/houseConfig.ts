@@ -81,8 +81,7 @@ export function dayPhaseFor(date: Date): DayPhase {
 }
 
 /** 各时段的光照氛围：背景、环境光/主光强度与颜色、室内暖色展示灯强度（不投阴影）。 */
-/** 夜里灯具/窗光的暖蜂蜜奶油色 #FFE4B8（主人 2026-12-14 夜晚升级定）。 */
-export const NIGHT_SILK = 0xffe4b8;
+export const NIGHT_SILK = 0xffdfb9;
 export const PHASE_LOOK: Record<
   DayPhase,
   {
@@ -135,18 +134,14 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    // 午夜海岛天空（主人 2026-12-14 夜晚升级定）：页面底色取天空渐变
-    // 中段静谧深靛蓝 #16264F；渐变本体在 sunlitSky 夜空画布
-    // （#0B1430→#16264F→#273561），宽景雾色取近地平线暮紫蓝 #273561。
-    bg: "#16264F", fogNear: 58, fogFar: 112,
-    // 冷暖对比救奶油墙（主人 2026-12-14 夜晚升级定）：半球天光用清透
-    // 浅月光冰蓝 #7C9CE5 低强度、地面反弹用暖香槟杏 #C99A7E，严禁
-    // 中性灰/脏紫——暗部带月光蓝、近窗近灯串泛奶油暖金，墙不再发
-    // 水泥灰。月光主光同为冰蓝；补光（fill）同取冰蓝压暗远景。
-    hemiSky: 0x7c9ce5, hemiGround: 0xc99a7e, hemiIntensity: 0.46,
+    bg: "#23304f", fogNear: 58, fogFar: 112,
+    // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
+    // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
+    // 壁炉、灯罩、串灯等局部灯具。夜空与草地颜色（bg/雾）不动。
+    hemiSky: 0xfff8f5, hemiGround: 0xfaf8ff, hemiIntensity: 0.50,
     // 夜里月光几乎不留实影（0.30→0.05，主人 2026-12-14 定）：墙面/门廊/
     // 地板不再出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
-    sunColor: 0xa9c2ee, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0x7c9ce5, fillIntensity: 0.096,
+    sunColor: 0xfff6f0, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0xfaf8ff, fillIntensity: 0.096,
     glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.62,
     // 室内过曝回收约 33%（3.94→2.64、0.065→0.044，主人 2026-12-14 定）：
     // 花房/玻璃房不再泛白像开大白灯，白色家具、木地板与串灯恢复层次；
@@ -161,7 +156,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+18,far:far+28,color:"#273561"} :
+    {near:near+18,far:far+28,color:"#2c3858"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};

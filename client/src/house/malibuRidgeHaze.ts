@@ -36,13 +36,6 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
     strength.value=phase==="day"?0:phase==="morning"?.18:phase==="dusk"?.34:.52;
     plazaGain.value=phase==="day"||phase==="morning"?0:phase==="dusk"?.09:.15;
     lilac.value.setHex(phase==="morning"?0xe8b8be:phase==="dusk"?0x8a687e:0x56688e);
-    // 全岛地表（草地/树木/沙滩同批）夜晚整体压暗约 45% 并偏午夜森
-    // 蓝绿（主人 2026-12-14 夜晚升级定）：只动材质倍乘色，黄昏轻压、
-    // 清晨近还原、正午逐值还原，白天配色不动；无新光源无新批次。
-    if(phase==="night")land.material.color.setRGB(.55,.63,.60);
-    else if(phase==="dusk")land.material.color.setRGB(.84,.86,.86);
-    else if(phase==="morning")land.material.color.setRGB(.97,.97,.97);
-    else land.material.color.setRGB(1,1,1);
   };
 }
 

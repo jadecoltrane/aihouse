@@ -33,10 +33,10 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   const look = phaseLook(phase);
   const zone = ROOM_LIGHTS[index];
   if (phase === "night" || !zone) return {
-    // 夜里窗户室内光暖蜂蜜奶油 #FFE4B8（主人 2026-12-14 夜晚升级定）：
-    // 温润不过曝，强度已在 PHASE_LOOK.night 回收约 33%，本轮不抬。
-    // 灯具 lampWarm 同走 NIGHT_SILK（同为 #FFE4B8）。
-    color: phase === "night" ? 0xffe4b8 : 0xffdfb8,
+    // 夜里室内主光珍珠奶油白 #FFF3E6（主人 2026-12-14 定）：微微带暖、
+    // 既不惨白也不回暗黄；强度已在 PHASE_LOOK.night 回收约 33%。
+    // 暖金只留壁炉、灯罩、串灯等局部灯具（lampWarm 仍走 NIGHT_SILK）。
+    color: phase === "night" ? 0xfff3e6 : 0xffdfb8,
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;
@@ -183,14 +183,12 @@ function paintCrescent(ctx:CanvasRenderingContext2D,w:number,h:number,dusk=false
   const radius=w*.00265,offset=radius*.585;
   const outer=Math.acos(-offset/(2*radius)),inner=Math.acos(offset/(2*radius));
   ctx.save();ctx.translate(moonU*w,moonV*h);
-  // Subtle silky lunar glow painted right into the sky canvas (zero extra
-  // meshes). Night aura tightened (7.5→5.2 radii, 主人 2026-12-14 夜晚
-  // 升级定): a soft halo hugging a crisp crescent, not a blurred blob.
-  const aura=ctx.createRadialGradient(0,0,radius*.4,0,0,radius*(dusk?4.5:5.2));
+  // Subtle silky lunar glow painted right into the sky canvas (zero extra meshes).
+  const aura=ctx.createRadialGradient(0,0,radius*.4,0,0,radius*(dusk?4.5:7.5));
   aura.addColorStop(0,dusk?"rgba(255,232,196,.24)":"rgba(255,241,206,.30)");
   aura.addColorStop(.45,dusk?"rgba(255,204,178,.08)":"rgba(210,224,255,.10)");
   aura.addColorStop(1,"rgba(210,224,255,0)");
-  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,radius*(dusk?4.5:5.2),0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,radius*(dusk?4.5:7.5),0,Math.PI*2);ctx.fill();
   ctx.rotate(.34);
   ctx.beginPath();
   ctx.arc(0,0,radius,-outer,outer,false);
@@ -240,23 +238,37 @@ export function createCoastalDuskSky(){
   return sky;
 }
 
-/** Baked coastal evening sky: midnight sapphire gradient + crisp crescent.
- * Stars are NOT painted here any more （主人 2026-12-14 夜晚升级定）: the
- * old canvas dots read as blurred white blobs and could never twinkle.
- * The fine sharp starfield lives in createNightStars() as one batched
- * THREE.Points with a per-star twinkle in its shader. */
+/** Baked coastal evening sky: deep healing indigo with twinkling stars and soft lunar glow. */
 export function createCoastalEveningSky() {
   const canvas = document.createElement("canvas");
   const w=canvas.width=1600,h=canvas.height=800;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  // 垂直渐变三段（主人色值）：顶 #0B1430 深午夜蓝宝石 → 中 #16264F
-  // 静谧深靛蓝 → 地平线 #273561 深暮紫蓝薄雾；地平线以下海面盖住，
-  // 只留深蓝收尾不抢海色。
-  for(const [at,color] of [[0,"#0B1430"],[.30,"#16264F"],[.44,"#1F3263"],[.515,"#273561"],
-    [.58,"#22345E"],[.74,"#14244A"],[1,"#0A1730"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#0f1837"],[.30,"#1c2e59"],[.45,"#304578"],[.515,"#3e5285"],
+    [.55,"#5e5986"],[.575,"#70628a"],[.621,"#7e698a"],[.65,"#6c6389"],[.74,"#495579"],[1,"#263352"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  const fract=(x:number)=>x-Math.floor(x);
+  const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
+  const moonX=moonU*w,moonY=moonV*h;
+  for(let i=0;i<600;i++){
+    const horizonStar=i>=330;
+    const x=rand(i)*w,y=(horizonStar?.496+rand(i+600)*.070:.065+rand(i+600)*.462)*h;
+    if((x-moonX)**2+(y-moonY)**2<64)continue;
+    const bright=i%19===0, r=bright?.95:i%4===0?.74:horizonStar?.66:.56;
+    const opacity=(bright?.92:i%4===0?.76:horizonStar?.70:.60)*(y>h*.542?.86:1);
+    ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    // Delicate 4-point sparkle on a handful of brightest stars
+    if(bright && i%57===0){
+      ctx.strokeStyle=`rgba(255,244,224,${opacity*.45})`;
+      ctx.lineWidth=.75;
+      ctx.beginPath();
+      ctx.moveTo(x-3.4,y);ctx.lineTo(x+3.4,y);
+      ctx.moveTo(x,y-3.4);ctx.lineTo(x,y+3.4);
+      ctx.stroke();
+    }
+  }
   paintCrescent(ctx,w,h);
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
@@ -264,90 +276,4 @@ export function createCoastalEveningSky() {
   tex.generateMipmaps=false;
   tex.minFilter=T.LinearFilter;
   return tex;
-}
-
-/**
- * 细密繁星（主人 2026-12-14 夜晚升级定）：一张合批 Points 铺满天穹，
- * 每颗星大小错落、边缘锐利，顶点着色器按各自相位做微弱闪烁呼吸。
- * 无后期、无逐帧 CPU 更新：时间只喂一个 uniform，且与别墅特效共用
- * effectsTime——reduced motion 时时钟冻结，星星停在固定柔光。
- * 只在夜晚满亮、黄昏淡影，其余时段隐藏。月亮仍在天空画布上（海面
- * 上方夜空），星点刻意避开月牙附近一小圈，免得糊成一团。
- */
-export function createNightStars() {
-  const COUNT = 460, R = 88;
-  const fract = (x: number) => x - Math.floor(x);
-  const rand = (i: number) => fract(Math.sin(i * 27.973 + .52) * 43758.5453);
-  const pos = new Float32Array(COUNT * 3);
-  const scale = new Float32Array(COUNT);
-  const phase = new Float32Array(COUNT);
-  const tint = new Float32Array(COUNT);
-  // Moon direction on the same equirect canvas (u→longitude, v→elevation):
-  // keep a small clear halo around the crescent.
-  const moonLon = (moonU - .5) * Math.PI * 2, moonEl = (0.5 - moonV) * Math.PI;
-  const moonDir = new T.Vector3(
-    Math.cos(moonEl) * Math.sin(moonLon), Math.sin(moonEl), -Math.cos(moonEl) * Math.cos(moonLon));
-  let placed = 0, guard = 0;
-  while (placed < COUNT && guard++ < COUNT * 30) {
-    const i = guard;
-    const lon = rand(i * 3 + 1) * Math.PI * 2;
-    // Bias toward the upper sky but let a few sit near the horizon.
-    const el = Math.asin(Math.min(1, .04 + .96 * rand(i * 3 + 2)));
-    const dir = new T.Vector3(
-      Math.cos(el) * Math.sin(lon), Math.sin(el), -Math.cos(el) * Math.cos(lon));
-    if (dir.angleTo(moonDir) < .10) continue;
-    pos.set([dir.x * R, dir.y * R, dir.z * R], placed * 3);
-    const bright = rand(i * 3 + 3);
-    scale[placed] = bright > .93 ? 3.1 : bright > .7 ? 2.2 : 1.35 + rand(i * 7 + 5) * .7;
-    phase[placed] = rand(i * 11 + 7);
-    tint[placed] = rand(i * 13 + 9) > .82 ? 1 : 0;
-    placed++;
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.BufferAttribute(pos, 3));
-  geometry.setAttribute("aScale", new T.BufferAttribute(scale, 1));
-  geometry.setAttribute("aPhase", new T.BufferAttribute(phase, 1));
-  geometry.setAttribute("aTint", new T.BufferAttribute(tint, 1));
-  const uniforms = { uTime: { value: 0 }, uOpacity: { value: 0 }, uPixelRatio: { value: 1.75 } };
-  const material = new T.ShaderMaterial({
-    uniforms,
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `
-      attribute float aScale; attribute float aPhase; attribute float aTint;
-      uniform float uTime; uniform float uPixelRatio;
-      varying float vAlpha; varying float vTint;
-      void main(){
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        float speed = 0.55 + fract(aPhase * 7.31) * 0.85;
-        float tw = 0.74 + 0.26 * sin(uTime * speed + aPhase * 39.0);
-        vAlpha = tw; vTint = aTint;
-        gl_PointSize = aScale * tw * uPixelRatio;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      uniform float uOpacity;
-      varying float vAlpha; varying float vTint;
-      void main(){
-        float d = length(gl_PointCoord - 0.5);
-        float disc = smoothstep(0.5, 0.30, d);
-        vec3 col = mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.80), vTint);
-        gl_FragColor = vec4(col, disc * vAlpha * uOpacity);
-      }`,
-  });
-  const points = new T.Points(geometry, material);
-  points.name = "night_stars";
-  points.frustumCulled = false;
-  points.visible = false;
-  points.userData.skipVillaPicking = true;
-  points.raycast = () => {};
-  return {
-    points,
-    setPhase(phase: DayPhase) {
-      points.visible = phase === "night" || phase === "dusk";
-      uniforms.uOpacity.value = phase === "night" ? .95 : phase === "dusk" ? .28 : 0;
-    },
-    tick(seconds: number) { uniforms.uTime.value = seconds; },
-    setPixelRatio(ratio: number) { uniforms.uPixelRatio.value = ratio; },
-    dispose() { geometry.dispose(); material.dispose(); },
-  };
 }
