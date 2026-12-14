@@ -16,7 +16,7 @@ export function createCollection(materials:T.Material[], textures?:T.Texture[]){
   const mat=(color:number,roughness=.86,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;};
   const cream=mat(0xfff9f1,.68),oak=mat(0xdeb894,.68),ash=mat(0xf7e1cc,.68),linen=mat(0xfffcf8,.82);
   const sage=mat(0xa8cfba),sageDark=mat(0x74a691),plum=mat(0xc87f98),rose=mat(0xf2b5c6);
-  const brass=new T.MeshStandardMaterial({color:0xf0d9e3,roughness:.28,metalness:.16,emissive:0xfff0f6,emissiveIntensity:.07});
+  const brass=new T.MeshStandardMaterial({color:0xe2d5e1,roughness:.36,metalness:.16,emissive:0xf4edf5,emissiveIntensity:.07});
   materials.push(brass);
   const memberTone=(key:MemberFinish)=>{
     const v=MEMBER_FINISH[key];return {textile:mat(v.hue,.88),edge:mat(v.edge,.82),wood:mat(v.wood,.70)};

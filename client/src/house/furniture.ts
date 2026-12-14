@@ -1,4 +1,4 @@
-import {ceilingPanels} from "./ceiling";
+import {ceilingPanels,studioCeilingPanels} from "./ceiling";
 import { buildIvoryKitchen } from "./kitchenIvory";
 import { KITCHEN_LAYOUT } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
@@ -1215,6 +1215,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(!suite)addPottedPlant(g, fm, m, -3.28, 0, -2.18, 0.82, "iris");
     const studioPendant = wallLinked(g, "roof_main");
     studioPendant.name = "west_roof_pendant";
+    studioCeilingPanels(studioPendant,m);
     // The west studio has no 3F slab. Extend the rod into the roof lining;
     // keep the lantern itself near its former height.
     const studioMountY = westLowRoofY(suite?-1.132:-1.1) - 0.10 - FLOOR_Y.f2;

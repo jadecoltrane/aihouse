@@ -17,7 +17,7 @@ const at=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
 
 export function buildAtticWindowNook(p:Palette){
   const cream=new T.MeshStandardMaterial({color:0xfff4e6,roughness:.58});
-  const brass=new T.MeshStandardMaterial({color:0xefd8e2,metalness:.16,roughness:.32,emissive:0xfff0f5,emissiveIntensity:.06});
+  const brass=new T.MeshStandardMaterial({color:0xe2d5e1,metalness:.16,roughness:.36,emissive:0xf4edf5,emissiveIntensity:.06});
   const lens=new T.MeshStandardMaterial({color:0x416a76,metalness:.18,roughness:.24});
   for(const m of [cream,brass,lens])p.register(m);
   const a=nook.bench;

@@ -172,7 +172,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v4-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v5-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -190,6 +190,13 @@ export function bindRoomBounce(root:T.Group){
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
+      if(slab){
+        // Identical solid cream underside on every floor atlas, including the
+        // cropped attic bath atlas. Walking surfaces retain all their textures.
+        shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+          if(vRoomP.w<-.8) diffuseColor.rgb=vec3(1.,.9473,.8963);
+          else if(abs(vRoomP.w)<.2) diffuseColor.rgb=vec3(.9131,.8388,.7758);`);
+      }
       if(indoor){
         Object.assign(shader.uniforms,emission.uniforms);
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",

@@ -25,7 +25,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
     const m=new THREE.MeshStandardMaterial({color,roughness}); materials.push(m);return m;
   };
   const edge=mat(round?0xeed5df:0xd8b2be,.34), ivory=mat(round?0xfff8f0:0xefddc7), topMat=mat(round?0xfffaf2:0xe6baa0,.62);
-  const linen=mat(round?0xf5e8e2:0xefd1ce), glazed=mat(round?0xfffaf2:0xfeede1,.35), gold=mat(round?0xf0d9e3:0xdcc6d2,.34);
+  const linen=mat(round?0xf5e8e2:0xefd1ce), glazed=mat(round?0xfffaf2:0xfeede1,.35), gold=mat(0xe2d5e1,.38);
   const warmWax=round?mat(0xfff0db,.75):null;
   const flame=round?new THREE.MeshBasicMaterial({color:0xffc380}):null;
   if(flame)materials.push(flame);
@@ -135,7 +135,7 @@ export function buildSalonDining(surface?:THREE.MeshStandardMaterial, variant:"l
   }
   }
   const goblet=round?mat(0xe0e8e1,.28):null;
-  const satinGold=round?mat(0xe3cfa9,.40):null;
+  const satinGold=round?mat(0xe2d5e1,.40):null;
   // Restore the individual back and upholstery designs without moving the fitted anchors.
   for(const originals of SALON_DINING.chairs) {
     const move=ROUND_DINING.seats.find(seat=>seat.member===originals.key)!;

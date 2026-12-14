@@ -622,7 +622,7 @@ export function buildVilla(opts?: {
     // 在无环境贴图场景下始终通透明亮，告别发黑发土）。
     metal: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.30, metalness: 0.16,
-      emissive: 0xfff0f5, emissiveIntensity: 0.07,
+      emissive: 0xf4edf5, emissiveIntensity: 0.07,
     }),
     // All opaque roof pitches already carry a common metre-based UV projection.
     roofShared: mats.roof,

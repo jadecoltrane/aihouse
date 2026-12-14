@@ -124,7 +124,7 @@ export const FURNITURE_COLORS = {
   sageFabric: 0xaab998,
   butterYellow: 0xf6de9e,
   // 金属与器皿
-  brassAntique: 0xefd8e2,
+  brassAntique: 0xe2d5e1,
   copperWarm: 0xcf8258,
   ceramicCream: 0xfefaf2,
   ceramicBlue: 0xa7c2d2,

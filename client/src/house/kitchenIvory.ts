@@ -50,7 +50,7 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
     const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;
   };
   const cream=mat(0xfff4e7,.72),porcelain=mat(0xfff9ee,.38),panel=mat(0xf6e7dc,.78);
-  const gold=new T.MeshStandardMaterial({color:0xf0d9e3,roughness:.30,metalness:.16,emissive:0xfff0f5,emissiveIntensity:.06});
+  const gold=new T.MeshStandardMaterial({color:0xe2d5e1,roughness:.36,metalness:.16,emissive:0xf4edf5,emissiveIntensity:.06});
   materials.push(gold);
   const blush=mat(0xead2c8,.38),dark=mat(0x443533,.53),fruitCream=mat(0xf3d89f);
   const fixtures=place("ivory_kitchen_cabinetry");

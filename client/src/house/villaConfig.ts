@@ -33,7 +33,7 @@ export const VILLA_COLORS = {
   curtainCream: 0xfffcf7, // 洁净奶油白纱帘
   curtainPink: 0xfbe5ee, // 清透樱花粉纱帘
   mintLeaf: 0x7cb88b, // 鲜活法式薄荷鼠尾草绿枝叶
-  champagne: 0xd4ba90, // 哑光香槟金（线脚与门把手）
+  champagne: 0xe2d5e1, // 珍珠玫瑰银；沿用旧字段名兼容家具与配件
   woodLight: 0xe8d3b5, // 清爽浅蜜橡木
   woodWalnut: 0x9b7a62, // 温润浅胡桃木
   stoneWarm: 0xe5ddd4, // 浅石灰岩米灰（墙裙/石阶侧面/围栏基座）

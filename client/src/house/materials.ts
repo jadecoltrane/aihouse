@@ -362,8 +362,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
     brassMatte: new THREE.MeshStandardMaterial({
-      color: 0xd4ba90, roughness: 0.50, metalness: 0.35,
-      emissive: 0xf7e8ce, emissiveIntensity: 0.08,
+      color: VILLA_COLORS.champagne, roughness: 0.48, metalness: 0.16,
+      emissive: 0xf4edf5, emissiveIntensity: 0.08,
     }),
     elevatorTrim: new THREE.MeshStandardMaterial({
       color: 0xfbf6ee, roughness: 0.58, metalness: 0,
@@ -387,7 +387,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     lawn: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.lawn : 0xa9c08a, roughness: 1 }),
     leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x76a26c, roughness: 0.88 }),
     gold: new THREE.MeshStandardMaterial({
-      color: 0xf3dde6, roughness: 0.24, metalness: 0.18,
+      color: VILLA_COLORS.champagne, roughness: 0.38, metalness: 0.16,
       emissive: 0xfff2f7, emissiveIntensity: 0.09,
     }),
     pinkDoor: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.doorPink, roughness: 0.6 }),
@@ -449,8 +449,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   tintGlass(m.glassDark,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffe6cf,Math.min(k*.012,.018));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
-  m.wall.emissive.setHex(VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? 0.075 : phase === "dusk" ? 0.13 : 0.08;
+  // Night facade has its own soft rose-ivory reflected-light floor. Keep
+  // daylight authored paint and avoid raising global exposure or room wash.
+  m.wall.emissive.setHex(phase === "night" ? 0xf9e4df : VILLA_COLORS.wallCream);
+  m.wall.emissiveIntensity = phase === "night" ? .205 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
   m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .010 : .012;
@@ -458,9 +460,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
   m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .115 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
+  m.trim.emissiveIntensity = phase === "night" ? .17 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
   m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .115 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
+  m.windowTrim.emissiveIntensity = phase === "night" ? .17 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
@@ -469,8 +471,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.curtainPink.emissive.setHex(phase === "night" ? 0xffedf2 : 0xffe0d0);
   m.curtainPink.emissiveIntensity = phase === "night" ? .050 : phase === "dusk" ? .035 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
-  m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.035;
+  m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
+  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .15;
   // The fence is already non-emissive; do not introduce a new night glow.
   m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
@@ -483,7 +485,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;
   m.entryHalo.opacity = m.halo.opacity * 0.55;
-  m.gold.emissive.setHex(0xfff0f5);
+  m.gold.emissive.setHex(0xf4edf5);
   m.gold.emissiveIntensity = phase === "night" ? .018 : .08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);

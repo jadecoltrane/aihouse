@@ -11,7 +11,7 @@ export function buildSalonAccents() {
   const ivory=matte(0xfff9f4,.90), pink=matte(0xf2a8be,.88);
   const skyBlue=matte(0x98cfe6,.88), butter=matte(0xf7cf8a,.88), lilac=matte(0xcbb2e4,.88);
   const trim=matte(0xfff5ec,.76);
-  const gold=new T.MeshStandardMaterial({color:0xf0d9e3,roughness:.28,metalness:.16,emissive:0xfff0f6,emissiveIntensity:.07});
+  const gold=new T.MeshStandardMaterial({color:0xe2d5e1,roughness:.36,metalness:.16,emissive:0xf4edf5,emissiveIntensity:.07});
   materials.push(gold);
   const stone=matte(0xfbf6ed,.59), vein=matte(0xe9dfd4,.72), green=matte(0x83936e);
   const shadeMat=new T.MeshStandardMaterial({color:0xffebd7,emissive:0xffcf96,emissiveIntensity:.16,roughness:.9});

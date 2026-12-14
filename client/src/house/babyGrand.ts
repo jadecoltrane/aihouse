@@ -57,7 +57,7 @@ function rounded(g:T.Group,m:T.Material,w:number,d:number,h:number,r:number,y:nu
 
 export function buildBabyGrand(m:Palette){
   const lacquer=new T.MeshPhysicalMaterial({color:0xfffdf8,roughness:.28,metalness:.02,clearcoat:.75,clearcoatRoughness:.24});
-  const champagne=new T.MeshStandardMaterial({color:0xf2dce6,metalness:.16,roughness:.28,emissive:0xfff1f6,emissiveIntensity:.08});
+  const champagne=new T.MeshStandardMaterial({color:0xe2d5e1,metalness:.16,roughness:.36,emissive:0xf4edf5,emissiveIntensity:.08});
   const blush=new T.MeshStandardMaterial({color:0x98cbb4,roughness:.84});
   const ivoryKey=new T.MeshStandardMaterial({color:0xfffaf2,roughness:.48,metalness:0,emissive:0xfff9ef,emissiveIntensity:.07});
   const black=new T.MeshStandardMaterial({color:0x4a403e,roughness:.54,metalness:0});

@@ -24,7 +24,7 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
     const m=new T.MeshStandardMaterial({color,roughness});materials.push(m);return m;
   }
   const pearl=mat(ivory?0xfff6ea:0xede0cd,.72), rail=mat(ivory?0xebd8e0:0xc8a17f,.74),
-    topMat=mat(ivory?0xfffaf2:0xd5ac90,.66), brass=mat(ivory?0xefd8e2:0xd8c6d0,.34);
+    topMat=mat(ivory?0xfffaf2:0xd5ac90,.66), brass=mat(0xe2d5e1,.38);
   function ball(x:number,y:number,z:number,r:number,m:T.Material){
     const o=new T.Mesh(new T.SphereGeometry(r,r<.015?6:10,r<.015?4:7),m);o.position.set(x,y,z);return o;
   }

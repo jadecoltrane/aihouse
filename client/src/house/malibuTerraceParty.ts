@@ -10,7 +10,7 @@ export const MALIBU_TERRACE_PARTY = {
 
 export function buildMalibuTerraceParty(m:Materials):T.Group {
   const root=new T.Group();root.name="malibu_terrace_party";
-  const gold=new T.MeshStandardMaterial({color:0xf0d8e2,roughness:.30,metalness:.16,emissive:0xfff0f5,emissiveIntensity:.07});
+  const gold=new T.MeshStandardMaterial({color:0xe2d5e1,roughness:.36,metalness:.16,emissive:0xf4edf5,emissiveIntensity:.07});
   const dustyRose=new T.MeshStandardMaterial({color:0xd88ca1,roughness:.82});
   const blushPetal=new T.MeshStandardMaterial({color:0xf2d1da,roughness:.84});
   const cart=new T.Group();cart.name="malibu_gold_pastry_trolley";
