@@ -659,7 +659,8 @@ export function buildVilla(opts?: {
     coastalWater.material instanceof THREE.MeshBasicMaterial ? coastalWater.material : undefined;
   const coastalNightAccents = groups.exterior_neighborhood?.getObjectByName("malibu_night_accents");
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
-  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase)=>void) | undefined;
+  const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights)=>void) | undefined;
+  const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights)=>void)|undefined;
   const setPhase = (phase: DayPhase) => {
     const isBright = phase === "day" || phase === "morning";
     if(coastalNightAccents)coastalNightAccents.visible=!isBright;
@@ -740,6 +741,8 @@ export function buildVilla(opts?: {
     }
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
+    setRidgePhase?.(w);
+    setSeaMix?.(w);
   };
 
   const stats = () => {
