@@ -448,8 +448,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
     }
   };
   tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.035:.050);
-  tintGlass(m.glassInner,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
-  tintGlass(m.glassDark,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
+  for(const glass of [m.glassInner,m.glassDark])tintGlass(glass,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffe6cf,Math.min(k*.012,.018));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
   // Night facade has its own soft rose-ivory reflected-light floor. Keep
@@ -462,17 +461,16 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 全屋白柱/拱门/窗框夜间统一暖奶白 #FFF5EB 托底 0.12（主人
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
-  m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
-  m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
+  for(const trim of [m.trim,m.windowTrim]){
+    trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
+    trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
+  }
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
   m.curtainCream.emissive.setHex(phase === "night" ? 0xfff3ea : 0xffe6c6);
-  m.curtainCream.emissiveIntensity = phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
   m.curtainPink.emissive.setHex(phase === "night" ? 0xffedf2 : 0xffe0d0);
-  m.curtainPink.emissiveIntensity = phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
+  m.curtainCream.emissiveIntensity=m.curtainPink.emissiveIntensity=phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .095;
@@ -492,10 +490,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.gold.emissiveIntensity = phase === "night" ? .018 : .08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
-  m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
-  // 粉色百叶本体：夜里托一层柔粉底，不发黄不发紫。
   m.shutterBody.emissive.setHex(0xe8c3cb);
-  m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
+  m.shutterPink.emissiveIntensity=m.shutterBody.emissiveIntensity=isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
   m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));

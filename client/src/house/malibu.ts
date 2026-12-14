@@ -36,10 +36,6 @@ export class PaintBatch {
   // Record whole triangle ranges before mergeVertices, so docked boats
   // and their wakes can disappear without splitting the coast draw.
   bedtimeRanges:[number,number][]=[];
-  windRanges:{start:number;end:number;base:number;scale:number;cx?:number;cz?:number}[]=[];
-  markWind(start:number,base:number,scale:number,cx?:number,cz?:number){
-    if(this.p.length>start)this.windRanges.push({start:start/3,end:this.p.length/3,base,scale,cx,cz});
-  }
   hideAtBedtime(start:number){
     if(this.p.length>start)this.bedtimeRanges.push([start/3,this.p.length/3]);
   }
@@ -87,14 +83,6 @@ export class PaintBatch {
         relief[i]=shore*(.68+.32*(1-smooth(r/4.05)));
       }
       g.setAttribute("bayWheelWash",new T.BufferAttribute(relief,1));
-    }
-    if(this.windRanges.length){
-      const wind=new Float32Array(this.p.length/3);
-      for(const r of this.windRanges)for(let i=r.start;i<r.end;i++){
-        const k=i*3;
-        wind[i]=r.cx!==undefined&&r.cz!==undefined?smooth(Math.hypot(this.p[k]!-r.cx,this.p[k+2]!-r.cz)/r.scale):smooth((this.p[k+1]!-r.base)/r.scale)*.45;
-      }
-      g.setAttribute("bayWindWeight",new T.BufferAttribute(wind,1));
     }
     if(this.bedtimeRanges.length){
       const mask=new Float32Array(this.p.length/3);
@@ -275,6 +263,8 @@ export function buildMalibuNeighborhood():T.Group {
   path(1.35,12.9,10.13,11.45,.049,3,17,0xf6dfb0);
   path(10.02,11.15,7.52,10.13,.051,8,4,0xf8e7bd);
   path(-4.9,-3.85,11.45,15.86,.045,12,3,0xf8e2b8);
+  path(-2.02,-1.06,11.45,12.78,.048,4,3,0xf8e2b8);
+  path(5.38,6.30,11.45,12.13,.047,3,3,0xf8e2b8);
   // Two small zones have a visible purpose: a seaward bench off the walking
   // lane, and a poolside conversation nook with opposing seats and legroom.
   path(-6.53,-4.9,13.73,15.31,.050,5,6,0xf8e1b9);
@@ -471,7 +461,6 @@ export function buildMalibuNeighborhood():T.Group {
     };
 
     // Two natural crown tiers: 7 graceful arching lower fronds + 5 uplifted inner fronds
-    const frondStart=earth.p.length;
     const totalFronds=near?12:9;
     const lowerCount=near?7:5;
     for(let i=0;i<totalFronds;i++){
@@ -532,7 +521,6 @@ export function buildMalibuNeighborhood():T.Group {
         }
       }
     }
-    earth.markWind(frondStart,crown[1],h*.48,crown[0],crown[2]);
   }
   const PALMS=[
     [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
@@ -562,7 +550,6 @@ export function buildMalibuNeighborhood():T.Group {
   // so the lawn breathes instead of speckling (daytime picnic blankets
   // are phase-controlled in coastalLife.ts).
   {
-    const meadowStart=earth.p.length;
     const meadowHues=[0xe9c2cc,0xfaf0e2,0xd8cae0,0xe6b4c3,0xf2e3c6] as const;
     // Flower-ball mounds: only 2 left, each anchoring one planting group.
     const clusters:[number,number,number][]=[
@@ -601,7 +588,6 @@ export function buildMalibuNeighborhood():T.Group {
       }
     };
     patch(-7.6,6.6,.9,[0xf2e3c6,0xf6d98a,0xfaf0e2],2);
-    earth.markWind(meadowStart,0,.45);
     // Mushroom pair, grouped with the west shrub.
     {
       const mx=-13.3,mz=5.5;
@@ -644,7 +630,7 @@ export function buildMalibuNeighborhood():T.Group {
       return .016-.172*smooth((u-.840)/.16);
     };
     const hydrangea=(x:number,z:number,s:number,seed:number)=>{
-      const y=groundY(x,z),plantStart=earth.p.length;
+      const y=groundY(x,z);
       const leafCols=[0x7fb069,0x8fbc77,0x74a562] as const;
       const bloomCols=[0xf7c3d4,0xbcd9f5,0xfff6ea] as const; // pale pink / baby blue / cream
       earth.ball(x,y+.16*s,z,.46*s,.30*s,.42*s,leafCols[seed%3]!,0);
@@ -655,7 +641,6 @@ export function buildMalibuNeighborhood():T.Group {
         const bx=x+cos(a)*rr, bz=z+sin(a)*rr*.8;
         earth.ball(bx,y+(.36+(b%2)*.09)*s,bz,(.105+(b%3)*.018)*s,(.095+(b%3)*.016)*s,(.105+(b%3)*.018)*s,bloomCols[(seed+b)%3]!,0);
       }
-      earth.markWind(plantStart,y,.48*s);
     };
     // Fence bottom (outside face), gate flanks, fountain ring.
     const HYDRANGEAS:[number,number,number][]=[
@@ -741,14 +726,17 @@ export function buildMalibuNeighborhood():T.Group {
   const wheel=createBayWheel(new PaintBatch(),ridgeHeight);
   const coastalLife=createCoastalLifeActors(ridgeHeight,malibuShore);
   land.add(wheel,coastalLife);
-  g.userData.setSeaPhase=(phase:Parameters<typeof setSea>[0])=>{
+  // One coast state controller serves both legacy phase calls and smooth
+  // clock updates. Discrete actors need changes only on phase boundaries.
+  let lastCoastPhase:ReturnType<typeof dominantPhase>|undefined;
+  const setCoast=(phase:Parameters<typeof setSea>[0],awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
     const discrete=dominantPhase(w);
-    setSea(w);poolEffect.setPhase(discrete);wheel.userData.setWheelPhase?.(discrete);
-    coastalLife.userData.setCoastalPhase?.(discrete);
-    nightMesh.material.opacity=weighted(w,[0,0,.35,1]);
-  };
-  g.userData.setSeaMix=(w:PhaseWeights,awake=1)=>{
+    if(discrete!==lastCoastPhase){
+      wheel.userData.setWheelPhase?.(discrete);
+      coastalLife.userData.setCoastalPhase?.(discrete);
+      lastCoastPhase=discrete;
+    }
     setSea(w);
     coastAwake.value=awake;
     poolEffect.setAwake(awake);
@@ -761,6 +749,7 @@ export function buildMalibuNeighborhood():T.Group {
     nightMesh.material.opacity=lamps;
     nightMesh.visible=lamps>.001;
   };
+  g.userData.setSeaPhase=g.userData.setSeaMix=setCoast;
   g.add(land,sea,nightMesh);
   return g;
 }

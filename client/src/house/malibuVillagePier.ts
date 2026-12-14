@@ -10,13 +10,7 @@ export function addVillagePier(earth:PaintBatch,_water:PaintBatch,night:PaintBat
   const {angle,landBack,len,deckY,half,extraHead}=MALIBU_VILLAGE_PIER;
   // Posts/rigging end inside decks, rail corners or shore; omit the hidden
   // tube caps to give the mobile geometry budget back to nearby detail.
-  const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=7)=>{
-    const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),L=v.length();
-    if(L<.00001)return;
-    const quat=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.divideScalar(L));
-    const middle=A.lerp(B,.5);
-    earth.geo(new T.CylinderGeometry(rb,ra,L,n,1,true).applyQuaternion(quat).translate(middle.x,middle.y,middle.z),k);
-  };
+  const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=7)=>earth.tube(a,b,ra,rb,k,n,true);
   const ink=(pt:P,rx:number,ry:number,rz:number,k:number)=>{
     night.geo(new T.OctahedronGeometry(1).scale(rx,ry,rz).translate(...pt),k);
   };

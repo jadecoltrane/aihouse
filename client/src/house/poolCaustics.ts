@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
-import {weighted,type PhaseWeights} from "./continuousEnvironment";
+import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 
 type PoolBounds={x:number;z:number;rx:number;rz:number;water:number};
 const REST=2.7, PERIOD=32;
@@ -96,14 +96,10 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   };
   mat.addEventListener("dispose",()=>mask.dispose());
   let elapsed=REST;
+  const setMix=(w:PhaseWeights)=>{poolEvening.value=weighted(w,[0,0,1,1]);poolNight.value=weighted(w,[0,0,.48,1]);};
   return {
     setAwake(value:number){poolAwake.value=value;},
-    setMix(w:PhaseWeights){poolEvening.value=weighted(w,[0,0,1,1]);poolNight.value=weighted(w,[0,0,.48,1]);},
-    setPhase(phase:DayPhase){
-      const bright = phase==="day" || phase==="morning";
-      poolEvening.value=bright?0:1;
-      poolNight.value=bright?0:phase==="dusk"?.48:1;
-    },
+    setMix,setPhase:(phase:DayPhase)=>setMix(singlePhase(phase)),
     tick(dt:number,reduce:boolean){
       if(reduce){poolClock.value=elapsed=REST;return;}
       if(Number.isFinite(dt)&&dt>0)poolClock.value=elapsed=(elapsed+Math.min(dt,.1))%PERIOD;

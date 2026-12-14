@@ -21,13 +21,7 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
     const u=Math.hypot(x,z)/shore(Math.atan2(z,x)),t=mod((u-.840)/.16,0,1);
     return .016-.172*t*t*(3-2*t);
   };
-  const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=5)=>{
-    const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A),L=v.length();
-    if(L<.00001)return;
-    const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.divideScalar(L));
-    const M=A.lerp(B,.5);
-    earth.geo(new T.CylinderGeometry(rb,ra,L,n,1,true).applyQuaternion(q).translate(M.x,M.y,M.z),k);
-  };
+  const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=5)=>earth.tube(a,b,ra,rb,k,n,true);
   const glow=(p:P,r:number,k=WARM)=>night.geo(new T.OctahedronGeometry(r).translate(...p),k);
   const [ax,az]=walkStart;
   const controls=[new T.Vector3(ax,0,az),new T.Vector3(-8.75,0,14.45),new T.Vector3(-11.10,0,13.90),

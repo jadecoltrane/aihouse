@@ -13,7 +13,8 @@ export const ROOM_POINTS = [
   [[1.875,6.85,-.1],[1.875,6.99,.04]],
 ] as const;
 
-type Fixture={point:[number,number,number];range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean};
+type Lamp={range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean};
+type Fixture=Lamp&{point:[number,number,number]};
 const SLOTS=5;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -25,13 +26,12 @@ export function captureRoomFixtures(root:T.Group){
   const world=new T.Vector3();
   root.updateMatrixWorld(true);
   root.traverse(o=>{
-    const data=o.userData.roomLamp as {y:number;range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean}|undefined;
+    const data=o.userData.roomLamp as (Lamp&{y:number})|undefined;
     const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}:undefined;
     const lamp=data??known;
     if(!lamp)return;
     world.set(0,lamp.y,0);o.localToWorld(world);
-    const point:[number,number,number]=[world.x,world.y,world.z];
-    floors[floorOf(world.y)]!.push({...lamp,point});
+    floors[floorOf(world.y)]!.push({...lamp,point:[world.x,world.y,world.z]});
   });
   // The glazed tea room has its own shell-authored chandelier.
   if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:3.05,power:1.12,kind:"pendant",priority:3});
@@ -66,17 +66,15 @@ export function roomEmission(root?:T.Group){
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
+  const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
     roomFill.value=(w[2]*.055+w[3]*.125)*awake;
-    fixtures.forEach((f,i)=>{
-      const tint=tints[i]!;
-      tint.setRGB(0,0,0);
-      if(!f)return;
-      for(let j=0;j<4;j++){
-        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.55)*awake;
-        tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
-      }
-    });
+    sharedTint.setRGB(0,0,0);
+    for(let j=0;j<4;j++){
+      const c=tintPalette[j]!,k=w[j]!*evening[j]!;
+      sharedTint.r+=c.r*k;sharedTint.g+=c.g*k;sharedTint.b+=c.b*k;
+    }
+    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.55)*awake:0));
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");

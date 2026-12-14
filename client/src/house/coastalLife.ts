@@ -409,7 +409,6 @@ export function createCoastalLifeActors(
   // --- 0A. 白天专属野餐毯与露天咖啡座（静坐场景，夜晚收起） ---
   const dayPeakGroup = new T.Group();
   dayPeakGroup.name = "coastal_day_peak_life";
-  const { ice, surf, truck } = SHOP_PLAZA;
   const { angle, landBack, len: pierLen, deckY } = MALIBU_VILLAGE_PIER;
   const pc = cos(angle), ps = sin(angle);
   const pRoot = (shoreFn ? shoreFn(angle) : 21.66) - landBack;

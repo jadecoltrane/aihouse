@@ -177,10 +177,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       fill:looks.map(l=>new THREE.Color(l.fillColor)),
     };
     const modeKey=()=>propsRef.current.autoTime?"auto":propsRef.current.dayPhase;
-    const desired=()=>propsRef.current.autoTime?clockWeights(new Date()):singlePhase(propsRef.current.dayPhase);
-    const desiredHour=()=>propsRef.current.autoTime?localHour(new Date()):PREVIEW_HOURS[propsRef.current.dayPhase];
-    const desiredAwake=()=>propsRef.current.autoTime?awakeLighting(localHour(new Date())):1;
-    let currentWeights=desired(),currentHour=desiredHour(),currentAwake=desiredAwake(),previousMode=modeKey();
+    const desired=()=>{
+      const {autoTime,dayPhase}=propsRef.current,now=new Date();
+      const hour=autoTime?localHour(now):PREVIEW_HOURS[dayPhase];
+      return {weights:autoTime?clockWeights(now):singlePhase(dayPhase),hour,awake:autoTime?awakeLighting(hour):1};
+    };
+    let {weights:currentWeights,hour:currentHour,awake:currentAwake}=desired(),previousMode=modeKey();
     let transition:{from:PhaseWeights,hour:number,awake:number,start:number}|null=null;
     const sea=house.group.getObjectByName("malibu_sea_and_pool_batch");
     const setSeaBodies=sea?.userData.setSkyBodies as ((sun:THREE.Vector3,moon:THREE.Vector3)=>void)|undefined;
@@ -262,12 +264,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     applyEnvironment(currentWeights,currentHour,performance.now(),true);
     const updateEnvironment=(now:number,reduced:boolean,weatherChanged:boolean,moving:boolean)=>{
-      const key=modeKey(),target=desired(),targetHour=desiredHour(),targetAwake=desiredAwake();
+      const key=modeKey();
       if(key!==previousMode){transition={from:currentWeights,hour:currentHour,awake:currentAwake,start:now};previousMode=key;}
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
       if(!transition&&!settle&&!(shadowDeferred&&!moving)&&now-lastEnvironment<(weatherChanged?100:1000))return;
+      const {weights:target,hour:targetHour,awake:targetAwake}=desired();
       const eased=t*t*(3-2*t);
       const w=transition?mixWeights(transition.from,target,eased):target;
       const hour=transition?mixHours(transition.hour,targetHour,eased):targetHour;
