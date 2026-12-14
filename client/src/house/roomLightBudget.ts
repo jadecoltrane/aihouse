@@ -13,7 +13,8 @@ export const ROOM_POINTS = [
   [[1.875,6.85,-.1],[1.875,6.99,.04]],
 ] as const;
 
-type Fixture={point:[number,number,number];range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean};
+type Lamp={range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean};
+type Fixture=Lamp&{point:[number,number,number]};
 const SLOTS=5;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -25,13 +26,12 @@ export function captureRoomFixtures(root:T.Group){
   const world=new T.Vector3();
   root.updateMatrixWorld(true);
   root.traverse(o=>{
-    const data=o.userData.roomLamp as {y:number;range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean}|undefined;
+    const data=o.userData.roomLamp as (Lamp&{y:number})|undefined;
     const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}:undefined;
     const lamp=data??known;
     if(!lamp)return;
     world.set(0,lamp.y,0);o.localToWorld(world);
-    const point:[number,number,number]=[world.x,world.y,world.z];
-    floors[floorOf(world.y)]!.push({...lamp,point});
+    floors[floorOf(world.y)]!.push({...lamp,point:[world.x,world.y,world.z]});
   });
   // The glazed tea room has its own shell-authored chandelier.
   if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:3.05,power:1.12,kind:"pendant",priority:3});

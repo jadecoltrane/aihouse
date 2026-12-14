@@ -740,30 +740,31 @@ export function buildVilla(opts?: {
         };
       });
       phaseTracks=[];
+      const offMaterials=new Set<THREE.Material>([mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator]);
+      const exteriorFinishes=new Set<THREE.Material>([mats.wall,mats.trim,mats.windowTrim,mats.roof,mats.shutterPink,mats.shutterBody,vcBatch.warm,vcBatch.frame,vcBatch.metal,mats.brassMatte,mats.gold,mats.sideDoorCream,mats.sideDoorPink,mats.sideDoorGold]);
       materials.forEach((m,i)=>{
         const states=snapshots.map(s=>s.mats[i]!);
         const v=m as THREE.MeshStandardMaterial;
-        const offMaterials:THREE.Material[]=[mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator];
-        const exteriorFinish=m===mats.wall||m===mats.trim||m===mats.windowTrim||m===mats.roof||m===mats.shutterPink||m===mats.shutterBody||m===vcBatch.warm||m===vcBatch.frame||m===vcBatch.metal||m===mats.brassMatte||m===mats.gold||m===mats.sideDoorCream||m===mats.sideDoorPink||m===mats.sideDoorGold;
-        if(exteriorFinish){
+        const intensity=states.map(s=>s.intensity??0),opacity=states.map(s=>s.visible?s.opacity:0),emissive=states.map(s=>s.emissive);
+        const gain=(w:PhaseWeights)=>weighted(w,intensity);
+        if(exteriorFinishes.has(m)){
           // Artificial reflected-light floor is not moonlight. At bedtime
           // reduce it to a very faint cool trace; keep authored paint intact.
           const moon=new THREE.Color(m===mats.roof?0xd5a6bf:0xd4d3e5);
           bedtimeTracks.push((w,a)=>{
             const sleep=w[3]*(1-a);
-            const value=weighted(w,states.map(s=>s.intensity??0));
+            const value=gain(w);
             // A readable reflected moonlight floor, not an illuminated facade.
             v.emissiveIntensity=value*(1-.55*sleep);
-            const colors=states.map(s=>s.emissive);
-            if(colors.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,colors);v.emissive.lerp(moon,sleep*.32);}
+            if(emissive.every((c):c is THREE.Color=>!!c)){blendColor(v.emissive,w,emissive);v.emissive.lerp(moon,sleep*.32);}
           });
         }else if(m===mats.sleepDecor){
-          bedtimeTracks.push((w,a)=>{v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a+.17*w[3]*(1-a);});
-        }else if(offMaterials.includes(m)||indoorEmitters.has(m)){
-          bedtimeTracks.push((w,a)=>{if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a;});
+          bedtimeTracks.push((w,a)=>{v.emissiveIntensity=gain(w)*a+.17*w[3]*(1-a);});
+        }else if(offMaterials.has(m)||indoorEmitters.has(m)){
+          bedtimeTracks.push((w,a)=>{if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=gain(w)*a;});
         }
         if(m===mats.halo||m===mats.entryHalo||gardenEmitters.has(m)){
-          bedtimeTracks.push((w,a)=>{m.opacity=weighted(w,states.map(s=>s.visible?s.opacity:0))*a;});
+          bedtimeTracks.push((w,a)=>{m.opacity=weighted(w,opacity)*a;});
         }
         for(const key of ["color","emissive"] as const){
           const colors=states.map(s=>s[key]);
@@ -773,10 +774,7 @@ export function buildVilla(opts?: {
         for(const key of ["intensity","opacity"] as const){
           const values=states.map(s=>s[key]);
           if(values.every((x):x is number=>typeof x==="number")&&values.some(x=>x!==values[0])){
-            if(key==="opacity"){
-              const gains=states.map(s=>s.visible?s.opacity:0);
-              phaseTracks!.push(w=>{m.opacity=weighted(w,gains);});
-            }else phaseTracks!.push(w=>{v.emissiveIntensity=weighted(w,values);});
+            phaseTracks!.push(key==="opacity"?w=>{m.opacity=weighted(w,opacity);}:w=>{v.emissiveIntensity=weighted(w,values);});
           }
         }
         if(states.some(s=>s.visible!==states[0]!.visible))

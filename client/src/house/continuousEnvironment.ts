@@ -21,10 +21,10 @@ const clockStops:readonly (readonly [number,DayPhase])[]=[
 export function localHour(date:Date){return date.getHours()+date.getMinutes()/60+date.getSeconds()/3600+date.getMilliseconds()/3600000;}
 // Local bedtime, independent of the sky and weather. Lights fade over
 // the last 12 seconds before 23:00, and wake gently at 06:00.
+const smoothStep=(x:number)=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
 export function awakeLighting(hour:number){
   const h=((hour%24)+24)%24;
-  const ease=(x:number)=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
-  return ease((h-6)*60)*ease((23-h)*300);
+  return smoothStep((h-6)*60)*smoothStep((23-h)*300);
 }
 export function clockWeights(date:Date):PhaseWeights {
   const hour=localHour(date);
@@ -32,7 +32,7 @@ export function clockWeights(date:Date):PhaseWeights {
     const [end,b]=clockStops[i]!,[start,a]=clockStops[i-1]!;
     if(hour<=end){
       const x=(hour-start)/(end-start);
-      return mixWeights(singlePhase(a),singlePhase(b),x*x*(3-2*x));
+      return mixWeights(singlePhase(a),singlePhase(b),smoothStep(x));
     }
   }
   return singlePhase("night");
