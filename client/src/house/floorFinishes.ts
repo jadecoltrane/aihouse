@@ -285,7 +285,8 @@ function floorMap(m: Materials, upper: boolean) {
   }
   g.setTransform(1,0,0,1,0,0);
   // Untextured slab edges and undersides stay crisp bright white ceilings.
-  g.fillStyle="#ffffff";g.fillRect(0,0,SIZE,14);
+  g.fillStyle="#fff9f3";g.fillRect(0,0,SIZE,7);
+  g.fillStyle="#f5ece4";g.fillRect(0,7,SIZE,7);
   const texture=new THREE.CanvasTexture(canvas);
   texture.name=upper?"villa_greige_wide_oak":"villa_partitioned_ground_floors";
   texture.colorSpace=THREE.SRGBColorSpace;
@@ -315,7 +316,7 @@ export function finishSlab(mesh: THREE.Mesh, material: THREE.MeshStandardMateria
       p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrix);
       const [u,v]=floorFinishUv(p.x,p.z);
       uv.setXY(i,u,v);
-    }else uv.setXY(i,.5,1 - 7/SIZE);
+    }else uv.setXY(i,.5,1 - (n.y<-.9?3.5:10.5)/SIZE);
   }
   uv.needsUpdate=true;
   mesh.material=material;

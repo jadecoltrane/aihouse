@@ -155,6 +155,12 @@ export function addRoomPendant(
     return g;
   }
   if(style==="princess-bow"){
+    // Two intersecting feathered cream planes share the existing halo material.
+    // They follow the cutaway-mounted pendant and add no point light.
+    for(const a of [0,Math.PI/2]){
+      const glow=mesh(new T.PlaneGeometry(.66,.56),m.halo,0,y-.05,0);
+      glow.rotation.y=a;glow.renderOrder=14;glow.userData.skipVillaPicking=true;glow.raycast=()=>{};
+    }
     cylinder(.019,.058,.050,y+.010,m.gold,8);
     // A full double-faced ribbon, folded around a faceted central clasp.
     for(const sign of [-1,1]){

@@ -320,7 +320,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
   // ＋polygonOffset 推后 2 档防与外瓦共面；userData.noShadow 令合批时强制关投影、
   // 且不进顶点色桶（保留原材质，polygonOffset/FrontSide 合批后仍有效）。
   const roofInner = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.88, side: THREE.FrontSide,
+    color: 0xfff9f3, emissive: 0xfff6ec, emissiveIntensity: .12, roughness: 0.88, side: THREE.FrontSide,
     polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   roofInner.name = "villa_roof_inner";
@@ -450,7 +450,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   tintGlass(m.glassElevator,0xffa860,Math.min(k*.3,.05));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
   m.wall.emissive.setHex(VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? 0.045 : phase === "dusk" ? 0.13 : 0.08;
+  m.wall.emissiveIntensity = phase === "night" ? 0.075 : phase === "dusk" ? 0.13 : 0.08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
   m.wallInner.emissiveIntensity = phase === "day" ? 0.004 : phase === "morning" ? 0.010 : phase === "dusk" ? 0.024 : 0.024;
@@ -477,8 +477,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 夜间地板自发光从琥珀 0xffcf88 换成浅奶 0xffe4c8，不再把暖黄铺满地板。
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
   m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? 0.018 : 0.021;
-  m.roofInner.emissive.setHex(0xffffff);
-  m.roofInner.emissiveIntensity = phase === "day" ? 0.05 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.07 : 0.074;
+  m.roofInner.emissive.setHex(0xfff6ec);
+  m.roofInner.emissiveIntensity = .12;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;
@@ -491,11 +491,15 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 粉色百叶本体：夜里托一层柔粉底，不发黄不发紫。
   m.shutterBody.emissive.setHex(0xe8c3cb);
   m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
+  // Night-only foliage tint, preserving the authored daylight material colors.
+  m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
+  m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
+  m.mintLeaf.color.setHex(phase === "night" ? 0x39584a : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
-  m.leaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;
+  m.leaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
   m.mintLeaf.emissive.setHex(0x4d725f);
-  m.mintLeaf.emissiveIntensity = phase === "night" ? 0.11 : phase === "dusk" ? 0.04 : 0;
+  m.mintLeaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
   // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
   m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? 0.04 : 0.09;

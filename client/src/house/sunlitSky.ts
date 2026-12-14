@@ -36,7 +36,7 @@ export function villaRoomLight(phase: DayPhase, index: number) {
     // 夜里室内主光珍珠奶油白 #FFF3E6（主人 2026-12-14 定）：微微带暖、
     // 既不惨白也不回暗黄；强度已在 PHASE_LOOK.night 回收约 33%。
     // 暖金只留壁炉、灯罩、串灯等局部灯具（lampWarm 仍走 NIGHT_SILK）。
-    color: phase === "night" ? 0xfff3e6 : 0xffdfb8,
+    color: phase === "night" ? 0xffe4b8 : 0xffdfb8,
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;
@@ -241,31 +241,31 @@ export function createCoastalDuskSky(){
 /** Baked coastal evening sky: deep healing indigo with twinkling stars and soft lunar glow. */
 export function createCoastalEveningSky() {
   const canvas = document.createElement("canvas");
-  const w=canvas.width=1600,h=canvas.height=800;
+  const w=canvas.width=2048,h=canvas.height=1024;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#0f1837"],[.30,"#1c2e59"],[.45,"#304578"],[.515,"#3e5285"],
-    [.55,"#5e5986"],[.575,"#70628a"],[.621,"#7e698a"],[.65,"#6c6389"],[.74,"#495579"],[1,"#263352"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#0b1430"],[.25,"#16264f"],[.50,"#273561"],[.56,"#243459"],
+    [.65,"#172b48"],[.80,"#0d2442"],[1,"#0b1b32"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
   const moonX=moonU*w,moonY=moonV*h;
-  for(let i=0;i<600;i++){
-    const horizonStar=i>=330;
-    const x=rand(i)*w,y=(horizonStar?.496+rand(i+600)*.070:.065+rand(i+600)*.462)*h;
+  for(let i=0;i<920;i++){
+    const horizonStar=i>=710;
+    const x=rand(i)*w,y=(horizonStar?.46+rand(i+920)*.040:.025+rand(i+920)*.465)*h;
     if((x-moonX)**2+(y-moonY)**2<64)continue;
-    const bright=i%19===0, r=bright?.95:i%4===0?.74:horizonStar?.66:.56;
+    const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.48:.52;
     const opacity=(bright?.92:i%4===0?.76:horizonStar?.70:.60)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     // Delicate 4-point sparkle on a handful of brightest stars
-    if(bright && i%57===0){
+    if(bright && i%115===0){
       ctx.strokeStyle=`rgba(255,244,224,${opacity*.45})`;
       ctx.lineWidth=.75;
       ctx.beginPath();
-      ctx.moveTo(x-3.4,y);ctx.lineTo(x+3.4,y);
-      ctx.moveTo(x,y-3.4);ctx.lineTo(x,y+3.4);
+      ctx.moveTo(x-1.9,y);ctx.lineTo(x+1.9,y);
+      ctx.moveTo(x,y-1.9);ctx.lineTo(x,y+1.9);
       ctx.stroke();
     }
   }

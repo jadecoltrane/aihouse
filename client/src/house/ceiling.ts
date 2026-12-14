@@ -4,7 +4,7 @@ import {box,type Materials} from "./materials";
 // 法式奥斯曼叠级石膏线吊顶与雕花灯盘：与吊灯同挂剖视层，零遮挡小人且仰望/俯视均精致。
 export function ceilingPanels(parent:T.Group,m:Materials,y:number,upper=false){
   const panels:[number,number,number,number][]=upper
-    ? [[.39,3.37,-1.14,2.66],[1.56,3.37,-2.65,-1.29]]
+    ? [[1.48,3.42,-2.70,2.70],[.30,1.45,-1.22,2.70]]
     : [[-3.35,-1.29,-2.65,.24],[-1.09,1.35,-1.14,1.04],
        [1.55,3.36,-2.65,1.04],[-1.08,3.36,1.25,2.66],[-1.08,.25,-2.65,-1.35]];
   const cornerGeo=new T.CylinderGeometry(.044,.052,.024,10);
@@ -12,11 +12,11 @@ export function ceilingPanels(parent:T.Group,m:Materials,y:number,upper=false){
   for(const [l,r,n,s] of panels){
     const x=(l+r)/2,z=(n+s)/2;
     // 外圈宽石膏叠级顶线 → 中圈柔和奶油内框 → 内圈极细浅香槟金压线
-    for(const [gap,w,h,mat] of [
+    for(const [gap,w,h,mat] of (upper ? [[0,.078,.044,m.windowTrim],[.055,.035,.028,m.trim]] as const : [
       [0,.078,.044,m.windowTrim],
       [.068,.034,.028,m.trim],
       [.118,.014,.018,m.gold],
-    ] as const){
+    ] as const)){
       const width=r-l-2*gap,depth=s-n-2*gap;
       if(width<=.24||depth<=.24)continue;
       for(const sign of [-1,1]){
@@ -26,7 +26,7 @@ export function ceilingPanels(parent:T.Group,m:Materials,y:number,upper=false){
     }
     // 四角雕花石膏角花＋小香槟金珠点缀
     const cxOff=(r-l)/2-.125, czOff=(s-n)/2-.125;
-    if(cxOff>.18&&czOff>.18){
+    if(!upper&&cxOff>.18&&czOff>.18){
       for(const sx of [-1,1])for(const sz of [-1,1]){
         const rosette=new T.Mesh(cornerGeo,m.windowTrim);
         rosette.position.set(x+sx*cxOff,y-.016,z+sz*czOff);

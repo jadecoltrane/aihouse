@@ -1,6 +1,7 @@
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
+import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
 
 import { roomEmission, poolVertex } from "./roomLightBudget";
 
@@ -10,7 +11,7 @@ import { roomEmission, poolVertex } from "./roomLightBudget";
 // 室内洗光珍珠奶油白 #FFF3E6（主人 2026-12-14 定，与房间主光同色）：
 // 微暖不发黄；室内洗光强度在下方 shader 里回收约 33%（×0.67），
 // 花园/门廊局部洗光不动，暖金只保留在那些局部。
-const silk=new T.Color(0xfff3e6);
+const silk=new T.Color(0xffe4b8);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
@@ -178,13 +179,13 @@ export function bindRoomBounce(root:T.Group){
       shader.uniforms.roomBounceGain=gain;
       shader.vertexShader="varying vec4 vRoomP;\n"+shader.vertexShader.replace(
         "#include <project_vertex>",`#include <project_vertex>
-          vRoomP=vec4((modelMatrix*vec4(transformed,1.)).xyz,objectNormal.y);
+          vRoomP=vec4((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal).y);
           ${vertex}`);
       shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-            ${slab?"if(vRoomP.w < -.8) outgoingLight += .17*(1.-roomBounceGain)*diffuseColor.rgb;":""}
+            ${slab?"if(vRoomP.w < -.8) outgoingLight += .12*vec3(1.,.92,.83); else if(abs(vRoomP.w)<.2) outgoingLight += .08*diffuseColor.rgb;":""}
             outgoingLight += roomBounceGain * spill * ${indoor ? "0.67" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
@@ -199,9 +200,10 @@ export function bindRoomBounce(root:T.Group){
     };
   });
   const originalShade=lace?.emissiveIntensity;
-  return (phase:DayPhase)=>{
-    emission.setPhase(phase);
-    gain.value=phase==="night"?1:0;
-    if(lace && originalShade!==undefined)lace.emissiveIntensity=phase==="night" ? .53 : originalShade;
+  return (phase:DayPhase|PhaseWeights)=>{
+    const w=typeof phase==="string"?singlePhase(phase):phase;
+    emission.setMix(w);
+    gain.value=w[3];
+    if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.53,w[3]);
   };
 }

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type {DayPhase} from "../houseConfig";
+import {singlePhase,weighted,blendColor,type PhaseWeights} from "./continuousEnvironment";
 import type {PaintBatch} from "./malibu";
 
 /** A per-vertex mask keeps distant hills readable without brightening the
@@ -32,10 +33,14 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #endif
         #include <opaque_fragment>`);
   };
-  return (phase:DayPhase)=>{
-    strength.value=phase==="day"?0:phase==="morning"?.18:phase==="dusk"?.34:.52;
-    plazaGain.value=phase==="day"||phase==="morning"?0:phase==="dusk"?.09:.15;
-    lilac.value.setHex(phase==="morning"?0xe8b8be:phase==="dusk"?0x8a687e:0x56688e);
+  const hazeColors=[0xe8b8be,0x56688e,0x8a687e,0x36496c].map(c=>new T.Color(c));
+  const terrainColors=([[.97,.97,.97],[1,1,1],[.84,.86,.86],[.50,.58,.55]] as const).map(([r,g,b])=>new T.Color(r,g,b));
+  return (phase:DayPhase|PhaseWeights)=>{
+    const w=typeof phase==="string"?singlePhase(phase):phase;
+    strength.value=weighted(w,[.18,0,.34,.37]);
+    plazaGain.value=weighted(w,[0,0,.09,.15]);
+    blendColor(lilac.value,w,hazeColors);
+    blendColor(land.material.color,w,terrainColors);
   };
 }
 
