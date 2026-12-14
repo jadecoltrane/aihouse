@@ -569,6 +569,7 @@ function addNightstand(
 function addDeskLamp(parent:THREE.Group,m:Materials,x:number,y:number,z:number){
   const lamp=new THREE.Group();lamp.name="manor_porcelain_lamp";
   lamp.position.set(x,y,z);parent.add(lamp);
+  lamp.userData.roomLamp={y:.205,range:1.55,power:.72,kind:"table",priority:1};
   const profile=[[0,0],[.047,0],[.049,.012],[.027,.024],[.049,.059],
     [.044,.096],[.018,.119],[.014,.154],[0,.154]];
   lamp.add(new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),10),m.windowTrim));

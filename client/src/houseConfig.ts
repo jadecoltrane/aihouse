@@ -138,11 +138,11 @@ export const PHASE_LOOK: Record<
     // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
     // 壁炉、灯罩、串灯等局部灯具。夜空与草地颜色（bg/雾）不动。
-    hemiSky: 0x7c9ce5, hemiGround: 0xc99a7e, hemiIntensity: 0.38,
+    hemiSky: 0x91a9dd, hemiGround: 0xb9a9a1, hemiIntensity: 0.30,
     // 夜里月光几乎不留实影（0.30→0.05，主人 2026-12-14 定）：墙面/门廊/
     // 地板不再出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
-    sunColor: 0x9fbaff, sunIntensity: 0.26, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xffdfba, fillIntensity: 0.13,
-    glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.74,
+    sunColor: 0x9fbaff, sunIntensity: 0.26, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xd4dff7, fillIntensity: 0.075,
+    glassEmissive: 0.075, lampEmissive: 1.95, glowOpacity: 0.74,
     // 室内过曝回收约 33%（3.94→2.64、0.065→0.044，主人 2026-12-14 定）：
     // 花房/玻璃房不再泛白像开大白灯，白色家具、木地板与串灯恢复层次；
     // 暗玫瑰粉外墙、深蓝夜空（bg/雾/hemi）严格不动。

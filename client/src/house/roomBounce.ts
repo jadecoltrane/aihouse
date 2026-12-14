@@ -3,7 +3,7 @@ import { LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
 import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
 
-import { roomEmission, poolVertex } from "./roomLightBudget";
+import { roomEmission, poolFragment } from "./roomLightBudget";
 
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
@@ -11,7 +11,7 @@ import { roomEmission, poolVertex } from "./roomLightBudget";
 // 室内洗光珍珠奶油白 #FFF3E6（主人 2026-12-14 定，与房间主光同色）：
 // 微暖不发黄；室内洗光强度在下方 shader 里回收约 33%（×0.67），
 // 花园/门廊局部洗光不动，暖金只保留在那些局部。
-const silk=new T.Color(0xffe4b8);
+const silk=new T.Color(0xfff0dd);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
@@ -50,7 +50,7 @@ const el=LAYOUT.elevator;
 const shaftWash=`
   vec2 corner=min(abs(vRoomP.xz-vec2(${el.x0},${el.z0})),abs(vRoomP.xz-vec2(${el.x1},${el.z1})));
   float strip=1.-smoothstep(.021,.024,length(corner));
-  vRoomP.w=.34+.44*strip;
+  vRoomP.w=.075+.24*strip;
 `;
 // Vertex falloff only on the conservatory arc, pergola and front steps.
 // Do not lift the entire garden, sea or sky with a global exposure change.
@@ -99,7 +99,7 @@ const basinWash=`
   outgoingLight += roomBounceGain*vec3(.074,.304,.44)*(1.-.53*shallow);
 `;
 export function bindRoomBounce(root:T.Group){
-  const emission=roomEmission();
+  const emission=roomEmission(root);
   const gain={value:0};
   let lace:T.MeshStandardMaterial|undefined;
   const dressed=new Set<T.Material>();
@@ -167,12 +167,12 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const vertex=entrySlot!==undefined||sideSlot!==undefined?entryWash(entrySlot??-1,sideSlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.44;":"";
+    const vertex=entrySlot!==undefined||sideSlot!==undefined?entryWash(entrySlot??-1,sideSlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.22;":"";
     const indoor=paper||slab||roofCeiling||pass==="furniture";
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-room-bounce-v2-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v3-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -185,17 +185,15 @@ export function bindRoomBounce(root:T.Group){
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-            ${slab?"if(vRoomP.w < -.8) outgoingLight += .12*vec3(1.,.92,.83); else if(abs(vRoomP.w)<.2) outgoingLight += .08*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "0.67" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.018,roomBounceGain)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.018,roomBounceGain)*diffuseColor.rgb;":""}
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.11" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
       if(indoor){
         Object.assign(shader.uniforms,emission.uniforms);
-        shader.vertexShader=poolVertex+shader.vertexShader.replace("#include <project_vertex>",
-          "#include <project_vertex>\n vRoomGlow=localGlow((modelMatrix*vec4(transformed,1.)).xyz);");
-        shader.fragmentShader="varying vec3 vRoomGlow;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",
-          "outgoingLight+=vRoomGlow*diffuseColor.rgb;\n #include <opaque_fragment>");
+        shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
+          "outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n #include <opaque_fragment>");
       }
     };
   });
@@ -203,7 +201,7 @@ export function bindRoomBounce(root:T.Group){
   return (phase:DayPhase|PhaseWeights)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
     emission.setMix(w);
-    gain.value=w[3];
-    if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.53,w[3]);
+    gain.value=w[3]+w[2]*.55;
+    if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.10,w[3]);
   };
 }

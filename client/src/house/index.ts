@@ -1,3 +1,4 @@
+import {captureRoomFixtures} from "./roomLightBudget";
 import { RESIDENT_DOOR_LEAF } from "./residentDoors";
 import { overviewIndices } from "./overviewIndices";
 import * as THREE from "three";
@@ -572,6 +573,7 @@ export function buildVilla(opts?: {
   if (!opts?.architecturePreview) merge(furn.groups);
   else for (const g of Object.values(furn.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   root.updateMatrixWorld(true);
+  captureRoomFixtures(root);
   for (const name of [
     "slab_2f_pendants", "slab_3f_pendant", "west_roof_pendant",
     "tea_pendant", "studio_wall_frame", "bedroom_wall_frame",
@@ -678,7 +680,7 @@ export function buildVilla(opts?: {
     vcBatch.warm.emissiveIntensity = mats.wall.emissiveIntensity;
     vcBatch.frame.emissive.copy(mats.windowTrim.emissive);
     vcBatch.frame.emissiveIntensity = mats.windowTrim.emissiveIntensity;
-    vcBatch.metal.emissiveIntensity = phase === "night" ? 0.05 : 0.07;
+    vcBatch.metal.emissiveIntensity = phase === "night" ? 0.018 : 0.07;
     if(opts?.mobile)syncWalls();
   };
 

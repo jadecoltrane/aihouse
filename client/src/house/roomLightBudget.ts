@@ -1,7 +1,6 @@
 import * as T from "three";
 import type {DayPhase} from "../houseConfig";
-import {villaRoomLight} from "./sunlitSky";
-import {PHASES,singlePhase,type PhaseWeights} from "./continuousEnvironment";
+import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
 
 // Each room owns a diffuse pool. Sample just the local one per vertex on
 // indoor materials, independent of pixel density, gloss and shadow passes.
@@ -14,22 +13,52 @@ export const ROOM_POINTS = [
   [[1.875,6.85,-.1],[1.875,6.99,.04]],
 ] as const;
 
-export function roomEmission(){
-  const centres=ROOM_POINTS.map(()=>new T.Vector4());
-  const tints=ROOM_POINTS.map(()=>new T.Color());
-  const endpoints=PHASES.map(phase=>ROOM_POINTS.map((pair,i)=>{
-    const {range,color,intensity}=villaRoomLight(phase,i);
-    const [x,y,z]=pair[phase==="night"?1:0];
-    return {centre:new T.Vector4(x,y,z,1/(range*range)),tint:new T.Color(color).multiplyScalar(intensity*.095)};
-  }));
+type Fixture={point:[number,number,number];range:number;power:number;kind:"pendant"|"table";priority:number};
+const SLOTS=5;
+const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
+
+// Capture fixture world coordinates before the furniture batches flatten
+// their groups. Keep a bounded number of local sources per floor; no lights,
+// shadow maps, or extra meshes. Positions remain stable in cutaway views.
+export function captureRoomFixtures(root:T.Group){
+  const floors:Fixture[][]=[[],[],[]];
+  const world=new T.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{
+    const data=o.userData.roomLamp as {y:number;range:number;power:number;kind:"pendant"|"table";priority:number}|undefined;
+    const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}:undefined;
+    const lamp=data??known;
+    if(!lamp)return;
+    world.set(0,lamp.y,0);o.localToWorld(world);
+    const point:[number,number,number]=[world.x,world.y,world.z];
+    floors[floorOf(world.y)]!.push({...lamp,point});
+  });
+  // The glazed tea room has its own shell-authored chandelier.
+  if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:2.8,power:1,kind:"pendant",priority:3});
+  root.userData.roomFixtures=floors.map(list=>list.sort((a,b)=>b.priority-a.priority).slice(0,SLOTS));
+}
+
+export function roomEmission(root?:T.Group){
+  const authored=root?.userData.roomFixtures as Fixture[][]|undefined;
+  const fallback:Fixture[][]=[[],[],[]];
+  ROOM_POINTS.forEach((pair,i)=>{
+    const [x,y,z]=pair[1];
+    fallback[floorOf(y)]!.push({point:[x,y,z],range:2.9,power:1,kind:"pendant",priority:3});
+  });
+  const floors=authored??fallback;
+  const fixtures=Array.from({length:3*SLOTS},(_,i)=>floors[Math.floor(i/SLOTS)]?.[i%SLOTS]);
+  const centres=fixtures.map(f=>f?new T.Vector4(...f.point,1/(f.range*f.range)):new T.Vector4(0,0,0,0));
+  const tints=fixtures.map(()=>new T.Color(0));
+  const evening=[.035,.012,.48,.92];
+  const tintPalette=[0xffe6c7,0xfff4e8,0xffe5c7,0xffe7c9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights){
-    ROOM_POINTS.forEach((_,i)=>{
-      const centre=centres[i]!,tint=tints[i]!;
-      centre.set(0,0,0,0);tint.setRGB(0,0,0);
+    fixtures.forEach((f,i)=>{
+      const tint=tints[i]!;
+      tint.setRGB(0,0,0);
+      if(!f)return;
       for(let j=0;j<4;j++){
-        const p=endpoints[j]![i]!,k=w[j]!;
-        centre.addScaledVector(p.centre,k);
-        tint.r+=p.tint.r*k;tint.g+=p.tint.g*k;tint.b+=p.tint.b*k;
+        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power;
+        tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
       }
     });
   }
@@ -38,16 +67,29 @@ export function roomEmission(){
   return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints}}};
 }
 
-export const poolVertex=`
-  uniform vec4 roomCentre[6];
-  uniform vec3 roomTint[6];
-  varying vec3 vRoomGlow;
-  vec3 localGlow(vec3 p) {
-    int zone = p.y >= 5.5 ? 5 : p.y >= 2.95 ? (p.x < 0. ? 3 : 4)
-      : (p.z < -2.9 ? 2 : (p.x < -.65 ? 0 : 1));
-    vec4 centre = roomCentre[zone];
-    vec3 delta = centre.xyz-p;
-    float weight = max(0.,1.-dot(delta,delta)*centre.w);
-    return roomTint[zone]*weight*weight;
+// Evaluate only the five bounded sources on the current floor. Per-fragment
+// falloff gives actual pools even across a large wall or floor triangle.
+export const poolFragment=`
+  uniform vec4 roomCentre[15];
+  uniform vec3 roomTint[15];
+  vec3 localLampGlow(vec3 p,vec3 n){
+    // No local illumination on the lawn or exposed terrace.
+    bool mainHouse=abs(p.x)<3.59 && abs(p.z)<2.89;
+    bool teaRoom=p.x>-.1 && p.x<3.7 && p.z<-2.8 && p.z>-5.7 && p.y<2.95;
+    if(!mainHouse&&!teaRoom)return vec3(0.);
+    if(p.y>=3. && p.y<5.5 && p.x<-1.2 && p.z>.4)return vec3(0.);
+    int start=p.y>=5.5?10:(p.y>=2.95?5:0);
+    vec3 glow=vec3(0.);
+    for(int k=0;k<5;k++){
+      int i=start+k;
+      vec4 centre=roomCentre[i];
+      vec3 delta=centre.xyz-p;
+      float d2=dot(delta,delta);
+      float edge=max(0.,1.-d2*centre.w);
+      float facing=max(0.,dot(n,delta)*inversesqrt(max(.001,d2)));
+      float falloff=edge*edge/(1.+.70*d2);
+      glow+=roomTint[i]*falloff*(.18+.82*facing);
+    }
+    return min(glow,vec3(1.1));
   }
 `;
