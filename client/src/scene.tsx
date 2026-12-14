@@ -649,9 +649,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         sky.setAfterRain(tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion));
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
-        fireflies.tick(effectsTime,(currentWeights[3]+currentWeights[2]*.22)*(1-Math.max(weather.rain,weather.snow)*.95));
+        // Natural fireflies are independent of the artificial bedtime lamps.
+        const insectWeather=1-Math.max(weather.rain,weather.snow)*.95;
+        fireflies.tick(effectsTime,Math.min(1,(currentWeights[3]*(1+.10*(1-currentAwake))+currentWeights[2]*.22)*insectWeather));
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
-        tickWaterfall(dt, reduceMotion, camera);
+        tickWaterfall(dt, reduceMotion, camera,currentWeights[3],currentAwake);
         tickPool(dt, reduceMotion, camera);
         const coastResting=currentAwake<=.005;
         if(!coastResting)tickBayFire(effectsTime, reduceMotion);

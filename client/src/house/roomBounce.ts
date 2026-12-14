@@ -96,7 +96,8 @@ const entryWash=(slot:number,sideSlot?:number)=>`
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
-  outgoingLight += roomBounceGain*vec3(.074,.304,.44)*(1.-.53*shallow);
+  outgoingLight += roomBounceGain*vec3(.035,.115,.17)*(1.-.53*shallow);
+  outgoingLight *= mix(1.,.78,roomNightMix)*mix(1.,.67,roomNightMix*(1.-roomAwake));
 `;
 export function bindRoomBounce(root:T.Group){
   const emission=roomEmission(root);
@@ -172,7 +173,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v10-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v11-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);

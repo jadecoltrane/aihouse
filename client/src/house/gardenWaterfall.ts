@@ -36,6 +36,7 @@ const fragment = /* glsl */ `
   uniform float waterTime;
   uniform vec3 paleAqua;
   uniform vec3 softFoam;
+  uniform float waterNight,waterRest;
   varying vec2 vWater;
   varying vec2 vKind;
   const float tau=6.2831853;
@@ -66,6 +67,11 @@ const fragment = /* glsl */ `
       color=mix(paleAqua,softFoam,.76+.19*foam);
       opacity=.38*crest+.64*foam;
     }
+    // Falling water is not a lamp. At night retain subdued moonlit
+    // highlights; after bedtime remove most of the luminous white foam.
+    color*=mix(vec3(1.),vec3(.32,.42,.53),waterNight);
+    color*=mix(1.,.46,waterRest);
+    opacity*=mix(1.,.73,waterNight)*mix(1.,.58,waterRest);
     if(opacity<.008)discard;
     #include <logdepthbuf_fragment>
     gl_FragColor=vec4(color,opacity);
@@ -136,6 +142,7 @@ export function makeGardenWaterfall(cx:number,cz:number,radius:number){
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     uniforms:{
       waterTime:{value:STATIC_TIME},
+      waterNight:{value:0},waterRest:{value:0},
       paleAqua:{value:new T.Color(0x90bcc1)},
       softFoam:{value:new T.Color(0xf5f9f5)},
     },
@@ -151,14 +158,17 @@ export function makeGardenWaterfall(cx:number,cz:number,radius:number){
 /** Bind once after buildVilla; tick in render, never in the shadow loop. */
 export function bindGardenWaterfall(root:T.Object3D){
   const node=root.getObjectByName(WATERFALL);
-  if(!(node instanceof T.Mesh) || !(node.material instanceof T.ShaderMaterial))return (_dtSeconds:number,_reducedMotion:boolean,_camera?:T.Camera)=>{};
+  if(!(node instanceof T.Mesh) || !(node.material instanceof T.ShaderMaterial))return (_dtSeconds:number,_reducedMotion:boolean,_camera?:T.Camera,_night=0,_awake=1)=>{};
   const clock=node.material.uniforms.waterTime;
-  if(!clock)return (_dtSeconds:number,_reducedMotion:boolean,_camera?:T.Camera)=>{};
+  const night=node.material.uniforms.waterNight,rest=node.material.uniforms.waterRest;
+  if(!clock)return (_dtSeconds:number,_reducedMotion:boolean,_camera?:T.Camera,_night=0,_awake=1)=>{};
   node.updateWorldMatrix(true,false);
   const sphere=node.geometry.boundingSphere?.clone().applyMatrix4(node.matrixWorld);
   const frustum=new T.Frustum(), worldToClip=new T.Matrix4();
   let elapsed=STATIC_TIME;
-  return (dtSeconds:number,reducedMotion:boolean,camera?:T.Camera)=>{
+  return (dtSeconds:number,reducedMotion:boolean,camera?:T.Camera,dark=0,awake=1)=>{
+    if(night)night.value=dark;
+    if(rest)rest.value=dark*(1-awake);
     if(reducedMotion){
       if(elapsed!==STATIC_TIME)clock.value=elapsed=STATIC_TIME;
       return;

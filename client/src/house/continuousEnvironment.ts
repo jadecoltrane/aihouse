@@ -209,22 +209,22 @@ export function createNightFireflies(){
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const d=Math.hypot((x+.5-size/2)/(size/2),(y+.5-size/2)/(size/2));
     const a=Math.max(0,1-d),j=(y*size+x)*4;
-    data[j]=255;data[j+1]=225;data[j+2]=157;data[j+3]=Math.round(255*Math.min(1,a*a*.55+Math.pow(a,12)*.9));
+    data[j]=255;data[j+1]=225;data[j+2]=157;data[j+3]=Math.round(255*Math.min(1,a*a*.68+Math.pow(a,9)*.95));
   }
   const tex=new T.DataTexture(data,size,size);tex.colorSpace=T.SRGBColorSpace;
   tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
-  const m=new T.PointsMaterial({map:tex,size:.13,sizeAttenuation:true,vertexColors:true,
+  const m=new T.PointsMaterial({map:tex,size:.21,sizeAttenuation:true,vertexColors:true,
     transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   const mesh=new T.Points(g,m);mesh.name="midnight_fireflies";mesh.frustumCulled=false;
   mesh.visible=false;mesh.raycast=()=>{};mesh.renderOrder=17;
   let lastTick=-1;
   function tick(t:number,gain:number){
-    mesh.visible=gain>.001;m.opacity=gain*.9;if(!mesh.visible)return;
+    mesh.visible=gain>.001;m.opacity=Math.min(1,gain*.98);if(!mesh.visible)return;
     if(t===lastTick)return;
     lastTick=t;
     seeds.forEach((p,i)=>{
       positions.setXYZ(i,p.x+.18*Math.sin(t*p.s+p.p),p.y+.12*Math.sin(t*.33+p.p),p.z+.19*Math.cos(t*p.s+p.p));
-      const k=.14+.86*Math.pow(.5+.5*Math.sin(t*.85+p.p),2);
+      const k=.30+.70*Math.pow(.5+.5*Math.sin(t*.85+p.p),2);
       tint.setXYZ(i,k,k*.88,k*.62);
     });positions.needsUpdate=true;tint.needsUpdate=true;
   }
