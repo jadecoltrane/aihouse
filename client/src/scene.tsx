@@ -12,7 +12,8 @@ import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
-import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createNightStars, createSunlitSky, phaseLook } from "./house/sunlitSky";
+import { phaseLook, createNightStars } from "./house/sunlitSky";
+import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, type PhaseWeights, createContinuousSky } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
@@ -42,6 +43,7 @@ type RoomName,
 
 type Props = {
   dayPhase: DayPhase;
+  autoTime?: boolean;
   floorView: FloorView;
   /** 楼层按钮点按信号：递增一次平滑飞到 floorView。 */
   floorViewSignal: number;
@@ -67,7 +69,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
   const flyRef = useRef<((view: FloorView, room?: RoomName | null) => void) | null>(null);
-  const phaseRef = useRef<((phase: DayPhase) => void) | null>(null);
   const firstSignal = useRef(true);
 
   useEffect(() => {
@@ -79,22 +80,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
   }, [props.floorViewSignal]);
 
   useEffect(() => {
-    phaseRef.current?.(props.dayPhase);
-  }, [props.dayPhase]);
-
-  useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
 
     // 系统性防闪（2026-12-11）：开对数深度缓冲，全局提升深度精度，
     // 近共面不再抢深度。场景全是标准材质、无自定义 Shader，安全。
-    const sunlitSky = createSunlitSky();
-    const eveningSky = createCoastalEveningSky();
-    // 细密繁星：一张合批 Points，只夜晚/黄昏可见，闪烁走着色器
-    // uniform（共用 effectsTime，reduced motion 时冻结成固定柔光）。
+    const sky = createContinuousSky();
     const nightStars = createNightStars();
-    let morningSky:THREE.CanvasTexture|null|undefined;
-    let duskSky:THREE.CanvasTexture|null|undefined;
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -111,6 +103,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     wrap.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
+    scene.add(sky.mesh,nightStars.points);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
     scene.fog = horizonFog;
@@ -154,7 +147,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
-    scene.add(nightStars.points);
     // Daytime-only dreamy-air decor (clouds, petals, sparkles);
     // visibility is switched with the phase in applyPhase below.
     const dayDream = createDayDream();
@@ -170,50 +162,80 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
-    const applyHorizon = (phase: DayPhase,view: FloorView) => {
-      const look=phaseLook(phase), wide=view==="coast";
-      const fog=coastalHorizon(phase,look.fogNear,look.fogFar,wide,look.bg);
-      horizonFog.color.set(fog.color);
-      horizonFog.near=fog.near;
-      horizonFog.far=fog.far;
-      // Place the painted crescent over the sky gap when jumping to a
-      // composition. It does not track the camera during a manual orbit.
+    const looks=PHASES.map(phaseLook);
+    const colors={
+      hemiSky:looks.map(l=>new THREE.Color(l.hemiSky)),
+      hemiGround:looks.map(l=>new THREE.Color(l.hemiGround)),
+      sun:looks.map(l=>new THREE.Color(l.sunColor)),
+      fill:looks.map(l=>new THREE.Color(l.fillColor)),
+    };
+    const modeKey=()=>propsRef.current.autoTime?"auto":propsRef.current.dayPhase;
+    const desired=()=>propsRef.current.autoTime?clockWeights(new Date()):singlePhase(propsRef.current.dayPhase);
+    let currentWeights=desired(),previousMode=modeKey();
+    let transition:{from:PhaseWeights,start:number}|null=null;
+    let horizonView=propsRef.current.floorView;
+    let lastEnvironment=-Infinity,lastShadow=-Infinity;
+    const shadowPosition=new THREE.Vector3();
+    const applyHorizon=(view:FloorView)=>{
+      horizonView=view;
+      const wide=view==="coast";
+      const fogs=PHASES.map((phase,i)=>coastalHorizon(phase,looks[i]!.fogNear,looks[i]!.fogFar,wide,looks[i]!.bg));
+      blendColor(horizonFog.color,currentWeights,fogs.map(f=>new THREE.Color(f.color)));
+      horizonFog.near=weighted(currentWeights,fogs.map(f=>f.near));
+      horizonFog.far=weighted(currentWeights,fogs.map(f=>f.far));
       const widePose=coastCamera(camera.aspect);
-      scene.backgroundRotation.y=phase==="day"||phase==="morning"||wide?0:
-        THREE.MathUtils.degToRad((widePose.azimuthDeg-VIEW_CAMERA[view].azimuthDeg+540)%360-180);
-      camera.far=wide ? 142 : CAMERA_CONFIG.far;
-      camera.updateProjectionMatrix();
+      const angle=wide?0:THREE.MathUtils.degToRad((widePose.azimuthDeg-VIEW_CAMERA[view].azimuthDeg+540)%360-180);
+      sky.set(currentWeights,angle);
+      const far=wide?142:CAMERA_CONFIG.far;
+      if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     };
-    const applyPhase = (phase: DayPhase) => {
-      const look = phaseLook(phase);
-      renderer.toneMappingExposure = look.exposure;
-      if(phase==="morning"&&morningSky===undefined)morningSky=createCoastalMorningSky();
-      if(phase==="dusk"&&duskSky===undefined)duskSky=createCoastalDuskSky();
-      scene.background = (phase==="day" ? sunlitSky : phase==="morning" ? morningSky : phase==="dusk" ? duskSky : eveningSky) ?? new THREE.Color(look.bg);
-      applyHorizon(phase,propsRef.current.floorView);
-      hemi.color.set(look.hemiSky);
-      hemi.groundColor.set(look.hemiGround);
-      hemi.intensity = look.hemiIntensity;
-      sun.color.set(look.sunColor);
-      sun.intensity = look.sunIntensity;
-      sun.position.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]);
-      sun.shadow.intensity = look.shadowIntensity;
-      // 夜晚彻底关主方向光（月光）投影（主人 2026-12-14 定）：屋檐/
-      // 二楼地板不再往下压生硬灰影，夜里层次靠环境光＋室内光＋串灯。
-      sun.castShadow = phase !== "night";
-      renderer.shadowMap.needsUpdate = true;
-      // 夜里补光改走时段表里的月光冰蓝 #7C9CE5（原写死近白会把暗部
-      // 冲回中性灰）；其余时段仍是暖白。
-      fill.color.setHex(phase === "night" ? look.fillColor : 0xfff6ee);
-      fill.intensity = phase === "night" ? look.fillIntensity : sun.intensity * 0.60;
-      nightStars.setPhase(phase);
-      setBounce(phase);
-      setTerraceGlow(phase);
-      dayDream.group.visible = phase === "day";
-      house.setPhase(phase);
+    const applyEnvironment=(w:PhaseWeights,now:number,force=false)=>{
+      currentWeights=w;
+      const num=(key:"exposure"|"hemiIntensity"|"sunIntensity"|"shadowIntensity"|"fillIntensity")=>weighted(w,looks.map(l=>l[key]));
+      renderer.toneMappingExposure=num("exposure");
+      applyHorizon(horizonView);
+      blendColor(hemi.color,w,colors.hemiSky);
+      blendColor(hemi.groundColor,w,colors.hemiGround);
+      hemi.intensity=num("hemiIntensity");
+      blendColor(sun.color,w,colors.sun);
+      sun.intensity=num("sunIntensity");
+      sun.shadow.intensity=num("shadowIntensity");
+      const casts=w[3]<.999;
+      const changed=casts!==sun.castShadow;
+      sun.castShadow=casts;
+      // Single existing shadow map; update at most every 30 seconds for the
+      // clock, plus an explicit mode switch/settle. Never rebake per frame.
+      if(force||changed||now-lastShadow>=30000){
+        const p=looks.map(l=>l.sunPos);
+        sun.position.set(weighted(w,p.map(v=>v[0])),weighted(w,p.map(v=>v[1])),weighted(w,p.map(v=>v[2])));
+        if(changed||!shadowPosition.equals(sun.position)||force){
+          if(casts||changed)renderer.shadowMap.needsUpdate=true;
+          shadowPosition.copy(sun.position);
+        }
+        lastShadow=now;
+      }
+      blendColor(fill.color,w,colors.fill);
+      fill.intensity=num("fillIntensity");
+      house.setPhaseMix(w);
+      nightStars.setGain(w[3]*.95+w[2]*.28);
+      setBounce(w);
+      setTerraceGlow(w[3]);
+      dayDream.group.visible=w[1]>.001;
+      dayDream.setGain(w[1]);
     };
-    phaseRef.current = applyPhase;
-    applyPhase(propsRef.current.dayPhase);
+    applyEnvironment(currentWeights,performance.now(),true);
+    const updateEnvironment=(now:number,reduced:boolean)=>{
+      const key=modeKey(),target=desired();
+      if(key!==previousMode){transition={from:currentWeights,start:now};previousMode=key;}
+      const t=transition?Math.min(1,(now-transition.start)/2400):1;
+      const settle=!!transition&&(t===1||reduced);
+      if(settle)transition=null;
+      if(!transition&&!settle&&now-lastEnvironment<1000)return;
+      const w=transition?mixWeights(transition.from,target,t*t*(3-2*t)):target;
+      const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7);
+      if(changed||settle)applyEnvironment(w,now,settle);
+      lastEnvironment=now;
+    };
 
     /* ---------- 相机取景 ---------- */
     const fitDistance = (aspect: number) => {
@@ -394,7 +416,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       momentum._sphericalDelta.set(0, 0, 0);
       momentum._panOffset.set(0, 0, 0);
       const dest = viewPose(camera.aspect || 0.5, view, room);
-      applyHorizon(propsRef.current.dayPhase,view);
+      applyHorizon(view);
       house.setView(view, room);
       lastAz = -1;
       const fromDist = camera.position.distanceTo(controls.target);
@@ -437,8 +459,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (ratio === activeRatio) return false;
       // Change the backing store, never the CSS dimensions used by controls and picking.
       renderer.setDrawingBufferSize(lastW, lastH, ratio);
-      activeRatio = ratio;
       nightStars.setPixelRatio(ratio);
+      activeRatio = ratio;
       return true;
     };
     const resize = () => {
@@ -581,11 +603,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
+        updateEnvironment(now,reduceMotion);
+        sky.tick(effectsTime);
+        nightStars.tick(effectsTime);
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
         tickBayFire(effectsTime, reduceMotion);
-        nightStars.tick(effectsTime);
         tickBayWheel(dt, reduceMotion, camera);
         tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
@@ -627,7 +651,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       document.removeEventListener("visibilitychange", saveOnHide);
       window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;
-      phaseRef.current = null;
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       document.removeEventListener("pointercancel", rescuePointer);
       window.removeEventListener("blur", resetPointers);
@@ -637,11 +660,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       controls.dispose();
       house.dispose();
       sun.shadow.dispose();
-      sunlitSky?.dispose();
-      morningSky?.dispose();
-      eveningSky?.dispose();
+      sky.dispose();
       nightStars.dispose();
-      duskSky?.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);
     };
