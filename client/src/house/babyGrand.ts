@@ -149,7 +149,7 @@ export function buildBabyGrand(m:Palette){
   rounded(bench,champagne,.475,.247,.006,.035,.230,"piano_bench_piping");
   rounded(bench,blush,.462,.238,plan.seatLocal-.234,.047,.234,"piano_bench_blush_cushion");
 
-  const rug=new T.Group();rug.name="interior_piano_cream_rug";rug.position.set(plan.rug.x,0,plan.rug.z);
+  const rug=new T.Group();rug.name="interior_piano_cream_rug";rug.position.set(plan.rug.x,.012,plan.rug.z);
   add(rug,new T.CylinderGeometry(plan.rug.radius,plan.rug.radius,.004,40),m.ash,0,.002,0,"piano_rug_binding");
   add(rug,new T.CylinderGeometry(plan.rug.radius-.013,plan.rug.radius-.013,.004,40),m.linen,0,.0037,0,"piano_cream_rug_pile");
 
