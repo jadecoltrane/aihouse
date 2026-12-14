@@ -61,11 +61,11 @@ export function createSunlitSky() {
   // horizon the sea covers almost everything; keep a quiet blue-grey
   // falloff there.
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#78C2FF");
-  sky.addColorStop(.30, "#93D0FF");
-  sky.addColorStop(.44, "#BFE4FF");
-  sky.addColorStop(.50, "#EAF6FF");
-  sky.addColorStop(.56, "#DFF2FB");
+  sky.addColorStop(0, "#99CCF5");
+  sky.addColorStop(.30, "#B0DAFA");
+  sky.addColorStop(.44, "#D1EAFB");
+  sky.addColorStop(.50, "#F6F4F2");
+  sky.addColorStop(.56, "#E9F2F8");
   sky.addColorStop(.75, "#cfe6ef");
   sky.addColorStop(1, "#a8cade");
   ctx.fillStyle = sky;
@@ -87,7 +87,7 @@ export function createSunlitSky() {
     g.addColorStop(1, "rgba(232,245,255,0)");
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
   };
-  for(const [u,v,rx,ry] of [[.22,.425,52,6.5],[.68,.410,64,7.5]] as const)for(const dx of [-w,0,w]){
+  for(const [u,v,rx,ry] of [[.22,.425,41,5.5],[.68,.410,48,6.1]] as const)for(const dx of [-w,0,w]){
     const x=u*w+dx,y=v*h;
     for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy);
   }
@@ -104,12 +104,12 @@ export function createCoastalMorningSky() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#6396d4");
-  sky.addColorStop(.26, "#8fc0ec");
-  sky.addColorStop(.43, "#c4dcf5");
-  sky.addColorStop(.51, "#f4d0da");
-  sky.addColorStop(.57, "#ffd9be");
-  sky.addColorStop(.64, "#ffe6c8");
+  sky.addColorStop(0, "#839FDA");
+  sky.addColorStop(.26, "#A8BFEA");
+  sky.addColorStop(.43, "#DFDDF4");
+  sky.addColorStop(.51, "#F8D2E2");
+  sky.addColorStop(.57, "#FFDFC9");
+  sky.addColorStop(.64, "#FFEBD1");
   sky.addColorStop(.76, "#e8d2d6");
   sky.addColorStop(1, "#b4cadc");
   ctx.fillStyle = sky;
@@ -145,8 +145,8 @@ export function createCoastalDuskSky(){
   const w=canvas.width=1024,h=canvas.height=512,ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const gradient=ctx.createLinearGradient(0,0,0,h);
-  for(const [stop,tint] of [[0,"#242c52"],[.24,"#464878"],[.40,"#6a5686"],[.495,"#86608b"],[.522,"#a8718b"],
-    [.545,PHASE_LOOK.dusk.bg],[.572,"#cf8f8b"],[.600,"#e6a68d"],[.636,"#f2ba96"],[.695,"#cc8a85"],[.83,"#6b5779"],[1,"#3d466a"]] as const){
+  for(const [stop,tint] of [[0,"#454674"],[.24,"#65649A"],[.40,"#987BB2"],[.495,"#C096BD"],[.522,"#DEA7BC"],
+    [.545,"#edb2be"],[.572,"#E7ABB3"],[.600,"#F6C0AA"],[.636,"#FFCCAE"],[.695,"#D69DAA"],[.83,"#8275A2"],[1,"#505D85"]] as const){
     gradient.addColorStop(stop,tint);
   }
   ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);

@@ -108,7 +108,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const scene = new THREE.Scene();
     const weatherFX=createWeatherEffects(mobileBudget);
     const weather:WeatherMix={...CLEAR_WEATHER};
-    const fogWeather=new THREE.Color(0xa9b7c7),hemiWeather=new THREE.Color(0xc5d2e4);
+    const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x273655),hemiWeather=new THREE.Color(0xd9deed);
     scene.add(sky.mesh,fireflies.mesh,weatherFX.group);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
@@ -193,7 +193,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(horizonFog.color,currentWeights,fogs.map(f=>new THREE.Color(f.color)));
       horizonFog.near=weighted(currentWeights,fogs.map(f=>f.near));
       horizonFog.far=weighted(currentWeights,fogs.map(f=>f.far));
-      fogWeather.setHex(currentWeights[3]>.5?0x24344e:0xa9b7c7);
+      fogWeather.copy(fogPearl).lerp(fogDusk,currentWeights[2]*.7).lerp(fogNight,currentWeights[3]);
       horizonFog.color.lerp(fogWeather,weather.cloud*.22+weather.mist*.24);
       horizonFog.near*=1-weather.mist*.42;
       horizonFog.far*=1-weather.mist*.48;
@@ -244,7 +244,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       house.setPhaseMix(w);
       setBounce(w);
       setTerraceGlow(w[3]);
-      sky.setWeather(weather.cloud,weather.mist);
+      sky.setWeather(weather.cloud,weather.mist,weather.rain,weather.snow);
       seaWeather?.(weather.cloud,weather.rain);
       dayDream.setMix(w,weather.cloud,weather.wind);
     };

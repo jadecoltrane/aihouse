@@ -32,14 +32,14 @@ export function installNightWater(material:T.MeshBasicMaterial){
           vec3 bent=normalize(reflected+vec3(.04*waves,.10*waves,.035*waves));
           float sol=pow(max(dot(bent,baySolar),0.),96.)*smoothstep(-.02,.08,baySolar.y);
           float lun=pow(max(dot(bent,bayLunar),0.),64.)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*ripples*(sol*vec3(.57,.37,.16)+lun*vec3(.20,.25,.31))*(1.-bayWeather*.90);
-          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.75,.83,.92),bayWeather*.40*vMalibuSea);
+          outgoingLight+=vMalibuSea*ripples*(sol*mix(vec3(.59,.46,.25),vec3(.67,.34,.30),1.-smoothstep(.01,.19,baySolar.y))+lun*vec3(.24,.29,.36))*(1.-bayWeather*.90);
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             vec2 cell=floor(p*2.2),q=fract(p*2.2)-.5;
             float seed=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
             float time=fract(baySkyClock*1.2+seed);
-            float ring=1.-smoothstep(.018,.055,abs(length(q)-time*.42));
-            outgoingLight+=vec3(.16,.19,.24)*ring*(1.-time)*bayRain*vMalibuSea*.36;
+            float ring=1.-smoothstep(.012,.042,abs(length(q)-time*.42));
+            outgoingLight+=vec3(.20,.25,.32)*ring*(1.-time)*bayRain*vMalibuSea*.29;
           }
         }
         #include <opaque_fragment>`);

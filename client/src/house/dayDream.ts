@@ -53,16 +53,16 @@ function colored(geo: T.BufferGeometry, hex: number) {
  *  a clean pale blue-white (no pink tint at noon, Jade 2026-12-14). */
 function cloud(rand: () => number, scale: number) {
   const puffs: T.BufferGeometry[] = [];
-  const lobes = 5 + Math.floor(rand() * 2);
+  const lobes = 4 + Math.floor(rand() * 2);
   for (let i = 0; i < lobes; i++) {
     const f = lobes === 1 ? 0.5 : i / (lobes - 1);
     const r = (0.55 + Math.sin(f * Math.PI) * 0.75 + rand() * 0.18) * scale;
-    const x = (f - 0.5) * scale * 3.1;
+    const x = (f - 0.5) * scale * 2.75;
     const y = Math.sin(f * Math.PI) * scale * 0.42 + rand() * scale * 0.16;
-    const top = new T.SphereGeometry(r, 10, 8).scale(1.25, 0.62, 0.9).translate(x, y, 0);
+    const top = new T.SphereGeometry(r, 10, 8).scale(1.12, 0.73, 0.9).translate(x, y, 0);
     puffs.push(colored(top, 0xffffff));
     // Soft tinted belly tucked under each main lobe.
-    const belly = new T.SphereGeometry(r * 0.82, 9, 7).scale(1.3, 0.5, 0.92)
+    const belly = new T.SphereGeometry(r * 0.82, 9, 7).scale(1.16, 0.48, 0.92)
       .translate(x + scale * 0.1, y - r * 0.34, 0);
     puffs.push(colored(belly, i % 2 ? 0xe8f2fb : 0xdfeefb));
   }
@@ -83,8 +83,8 @@ export function createDayDream() {
   const clouds: { mesh: T.Mesh; speed: number; angle:number; radius:number }[] = [];
   const cloudSpots: [number, number, number, number][] = [
     // x, y, z, scale
-    [-30, 12, -48, 3.4], [26, 14, -48, 4.2], [58, 11, -3, 3.0],
-    [30, 13, 50, 3.8], [-29, 11, 49, 2.6], [-57, 13, 0, 3.1],
+    [-30, 12, -48, 2.65], [26, 14, -48, 3.25], [58, 11, -3, 2.35],
+    [30, 13, 50, 2.95], [-29, 11, 49, 2.0], [-57, 13, 0, 2.4],
   ];
   for (const [x, y, z, s] of cloudSpots) {
     const geo = cloud(rand, s);
@@ -160,8 +160,8 @@ export function createDayDream() {
     glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
   }
 
-  const cloudColors=[0xffd7c8,0xffffff,0xe6a7a6,0x415879].map(c=>new T.Color(c));
-  const stormCloud=new T.Color();
+  const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0x4d608b].map(c=>new T.Color(c));
+  const stormCloud=new T.Color(),stormDay=new T.Color(0xc9cedf),stormNight=new T.Color(0x49577b),stormDusk=new T.Color(0xe0c5d9);
   let gain=1,windGain=1;
   const staticMaterials=new Map<T.Material,number>();
   group.traverse(o=>{
@@ -171,10 +171,10 @@ export function createDayDream() {
     }
   });
   function setMix(w:PhaseWeights,cloud=0,wind=0){
-    gain=w[1]*(1-cloud*.92);windGain=1+wind*2;
+    gain=w[1]*(1-cloud*.92);windGain=1+wind*1.35;
     blendColor(cloudMat.color,w,cloudColors);
-    stormCloud.setRGB(.32,.37,.44).multiplyScalar(1-w[3]*.76);
-    cloudMat.color.lerp(stormCloud,cloud*.76);
+    stormCloud.copy(stormDay).lerp(stormDusk,w[2]*.65).lerp(stormNight,w[3]);
+    cloudMat.color.lerp(stormCloud,cloud*.82);
     // Opaque cloud puffs share one depth buffer: no transparent self-overlap.
     // Phase colour still gives them a soft silver-blue night appearance.
     motes.visible=sparks.visible=gain>.001;

@@ -6,7 +6,7 @@ import {CLEAR_WEATHER} from "../weather";
 // No CPU particle loop, collisions, shadow maps or extra lights. Suppress
 // precipitation below the house roof within its footprint, even in cutaway.
 export function createWeatherEffects(mobile:boolean){
-  const rainCount=mobile?480:1000,snowCount=mobile?220:450;
+  const rainCount=mobile?440:900,snowCount=mobile?180:360;
   const rand=(i:number,k:number)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x);};
   const create=(count:number,rain:boolean)=>{
     const n=rain?2:1,positions=new Float32Array(count*n*3),seeds=new Float32Array(count*n*2);
@@ -29,17 +29,17 @@ export function createWeatherEffects(mobile:boolean){
         uniform float clock,strength,wind,pixelRatio;
         varying float vAlpha;
         void main(){
-          float speed=${rain?"7.0+seed.x*4.0":"0.58+seed.x*.64"};
+          float speed=${rain?"6.5+seed.x*3.5":"0.42+seed.x*.48"};
           vec3 p=position;
-          p.y=mod(position.y-clock*speed+190000.,19.);
+          p.y=mod(position.y-mod(clock*speed,19.),19.);
           p.x+=wind*(19.-p.y)*${rain?".17":".12"};
-          ${rain?"p.y+=seed.y*.24;p.x-=seed.y*wind*.05;":"p.x+=sin(clock*.65+seed.x*30.)*.55;p.z+=cos(clock*.47+seed.x*21.)*.35;"}
+          ${rain?"p.y+=seed.y*.19;p.x-=seed.y*wind*.04;":"p.x+=sin(clock*.65+seed.x*30.)*.55;p.z+=cos(clock*.47+seed.x*21.)*.35;"}
           float shelter=(1.-step(4.05,abs(p.x)))*(1.-step(3.35,abs(p.z)))*(1.-step(8.5,p.y));
           shelter=max(shelter,(1.-step(2.1,abs(p.x-1.8)))*(1.-step(1.5,abs(p.z+4.)))*(1.-step(3.6,p.y)));
           vAlpha=(1.-shelter)*smoothstep(.0,.55,p.y)*(1.-smoothstep(17.5,19.,p.y))*smoothstep(seed.x-.08,seed.x+.08,strength);
           vec4 mv=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*mv;
-          gl_PointSize=clamp((11.+seed.x*5.)*pixelRatio/max(1.,-mv.z),1.,4.5*pixelRatio);
+          gl_PointSize=clamp((17.+seed.x*7.)*pixelRatio/max(1.,-mv.z),1.15,5.*pixelRatio);
           #include <logdepthbuf_vertex>
         }`,
       fragmentShader:`
@@ -49,10 +49,10 @@ export function createWeatherEffects(mobile:boolean){
         varying float vAlpha;
         void main(){
           #include <logdepthbuf_fragment>
-          float a=vAlpha*${rain?".38":".82"}*mix(1.,.64,night);
+          float a=vAlpha*${rain?".31":".76"}*mix(1.,.64,night);
           ${rain?"":"a*=1.-smoothstep(.13,.5,length(gl_PointCoord-.5));"}
           if(a<.006)discard;
-          gl_FragColor=vec4(mix(vec3(.79,.87,.95),vec3(.55,.65,.84),night),a);
+          gl_FragColor=vec4(mix(vec3(.87,.92,1.),vec3(.65,.73,.91),night),a);
           #include <colorspace_fragment>
         }`});
     const mesh=rain?new T.LineSegments(geometry,material):new T.Points(geometry,material);
