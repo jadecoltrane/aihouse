@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
+import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 import type { PaintBatch } from "./malibu";
 
 /** Night tint is confined to the tide-height vertices of the shared ocean/pool
@@ -7,6 +8,7 @@ import type { PaintBatch } from "./malibu";
  * No mirror camera, render target, blend pass, or per-frame upload. */
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0};
+  const deep=new T.Color(0x08192f),blue=new T.Color(0x0d2442);
   material.customProgramCacheKey=()=>"malibu-night-water-v1";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;
@@ -21,7 +23,7 @@ export function installNightWater(material:T.MeshBasicMaterial){
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         #include <opaque_fragment>`);
   };
-  return (p:DayPhase)=>{phase.value=p==="day"?0:p==="morning"?.04:p==="dusk"?.18:1;};
+  return (p:DayPhase|PhaseWeights)=>{phase.value=weighted(typeof p==="string"?singlePhase(p):p,[.04,0,.18,1]);};
 }
 
 type Point=[number,number,number];
