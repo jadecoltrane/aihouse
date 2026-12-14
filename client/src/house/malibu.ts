@@ -20,6 +20,7 @@ import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
 import { addCoastalVillageLife, createCoastalLifeActors } from "./coastalLife";
+import {addIslandWalk} from "./islandWalk";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -273,7 +274,7 @@ export function buildMalibuNeighborhood():T.Group {
   path(-4.9,-.25,10.13,11.45,.049,4,12,0xf6dfb0);
   path(1.35,12.9,10.13,11.45,.049,3,17,0xf6dfb0);
   path(10.02,11.15,7.52,10.13,.051,8,4,0xf8e7bd);
-  path(-4.9,-3.85,11.45,15.70,.045,12,3,0xf8e2b8);
+  path(-4.9,-3.85,11.45,15.86,.045,12,3,0xf8e2b8);
   // Two small zones have a visible purpose: a seaward bench off the walking
   // lane, and a poolside conversation nook with opposing seats and legroom.
   path(-6.53,-4.9,13.73,15.31,.050,5,6,0xf8e1b9);
@@ -707,6 +708,7 @@ export function buildMalibuNeighborhood():T.Group {
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
+  addIslandWalk(earth);
   addRoseWalk(earth,night,breath);
   addBayLounge(earth,night);
   addCoastalVillageLife(earth,night,malibuShore);

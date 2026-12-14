@@ -126,7 +126,7 @@ function classifyMaterial(
 } {
   const std = mat as THREE.MeshStandardMaterial;
   if (mat.transparent) return { key: `tr:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
-  if (noShadowMaterial(mat)) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
+  if (noShadowMaterial(mat)||mat.userData.keepPhaseMaterial) return { key: `own:${mat.uuid}`, material: mat, bakeColor: null, uvRepeat: null };
   // One tile bucket; UV points already follow the slope in scene metres.
   if (mat.userData?.roofTile && std.map) {
     return {
@@ -744,7 +744,7 @@ export function buildVilla(opts?: {
         const states=snapshots.map(s=>s.mats[i]!);
         const v=m as THREE.MeshStandardMaterial;
         const offMaterials:THREE.Material[]=[mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator];
-        const exteriorFinish=m===mats.wall||m===mats.trim||m===mats.windowTrim||m===mats.roof||m===mats.shutterPink||m===mats.shutterBody||m===vcBatch.warm||m===vcBatch.frame||m===vcBatch.metal||m===mats.brassMatte||m===mats.gold||m===mats.sideDoorCream||m===mats.sideDoorPink||m===mats.sideDoorGold;
+        const exteriorFinish=m===mats.wall||m===mats.trim||m===mats.windowTrim||m===mats.roof||m===mats.shutterPink||m===mats.shutterBody||m===mats.mintLeaf||m===vcBatch.warm||m===vcBatch.frame||m===vcBatch.metal||m===mats.brassMatte||m===mats.gold||m===mats.sideDoorCream||m===mats.sideDoorPink||m===mats.sideDoorGold;
         if(exteriorFinish){
           // Artificial reflected-light floor is not moonlight. At bedtime
           // reduce it to a very faint cool trace; keep authored paint intact.

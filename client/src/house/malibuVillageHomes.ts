@@ -14,7 +14,7 @@ export const BOARDWALK=[
 ] as const;
 const pathCenters=[
   [7.03,-10.04],[7.15,-8.95],[8.56,-8.32],[10.18,-7.38],[11.12,-5.16],
-  [11.19,-3.68],[11.07,-1.79],[10.86,-.31],[10.83,.46],
+  [11.19,-3.68],[11.07,-1.79],[10.86,-.31],[10.83,.49],
 ] as const;
 export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath:BreathingLights):void {
   // Retain the pool-side connector and its intersection with the promenade.

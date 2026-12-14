@@ -361,7 +361,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xeab3c2 : VILLA_COLORS.awningPink, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     curtainPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainPink, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
-    mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85 }),
+    mintLeaf: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.mintLeaf, roughness: 0.85, userData:{keepPhaseMaterial:true} }),
     brassMatte: new THREE.MeshStandardMaterial({
       color: VILLA_COLORS.champagne, roughness: 0.48, metalness: 0.16,
       emissive: 0xf4edf5, emissiveIntensity: 0.08,
@@ -404,8 +404,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       color: 0xfffdf9, roughness: 0.6, metalness: 0,
       emissive: 0xfffdf9, emissiveIntensity: 0.05,
     }),
-    shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
-    shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterBodyPink, roughness: 0.7 }),
+    shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
+    shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterBodyPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
@@ -492,19 +492,19 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.gold.emissiveIntensity = phase === "night" ? .018 : .08;
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
-  m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
+  m.shutterPink.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
   // 粉色百叶本体：夜里托一层柔粉底，不发黄不发紫。
   m.shutterBody.emissive.setHex(0xe8c3cb);
-  m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.04 : 0.05;
+  m.shutterBody.emissiveIntensity = isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
   m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
-  m.mintLeaf.color.setHex(phase === "night" ? 0x39584a : VILLA_COLORS.mintLeaf);
+  m.mintLeaf.color.setHex(phase === "night" ? 0x638b71 : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
-  m.mintLeaf.emissive.setHex(0x4d725f);
-  m.mintLeaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
+  m.mintLeaf.emissive.setHex(0x709b82);
+  m.mintLeaf.emissiveIntensity = phase === "night" ? 0.16 : phase === "dusk" ? 0.06 : 0;
   // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
   m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .035 : .050;

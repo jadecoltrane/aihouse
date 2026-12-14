@@ -10,7 +10,7 @@ import type { BreathingLights } from "./breathingLights";
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const solar={value:new T.Vector3(0,1,0)},lunar={value:new T.Vector3(0,-1,0)},clock={value:0};
-  material.customProgramCacheKey=()=>"malibu-night-water-celestial-v3";
+  material.customProgramCacheKey=()=>"malibu-night-water-celestial-v4";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySolar=solar;shader.uniforms.bayLunar=lunar;shader.uniforms.baySkyClock=clock;
@@ -35,20 +35,22 @@ export function installNightWater(material:T.MeshBasicMaterial){
           float foam=(1.-smoothstep(.065,.20,abs(band-.48)))*smoothstep(-.6,.15,shoreD)*(1.-smoothstep(.85,2.2,shoreD));
           foam*=smoothstep(-.65,.25,sin(angle*17.+baySkyClock*.35)+.4*sin(angle*31.));
           outgoingLight=mix(outgoingLight,mix(vec3(.82,.96,.92),vec3(.12,.20,.29),malibuNightWater),foam*mix(.48,.16,malibuNightWater));
-          float waves=sin(p.x*7.1+p.y*2.9+baySkyClock*.8)*sin(p.y*11.4-p.x*1.7-baySkyClock*.55);
-          float ripples=smoothstep(.23,.84,waves);
+          float waves=.57*sin(p.x*.91+p.y*.37+baySkyClock*.38)+.43*sin(p.y*1.33-p.x*.29-baySkyClock*.29);
+          float footprint=max(length(dFdx(p)),length(dFdy(p)));
+          float detail=1.-smoothstep(.12,.85,footprint);
+          float ripples=mix(.42,.35+.40*smoothstep(-.7,.8,waves),detail);
           outgoingLight*=1.+.035*waves*(1.-malibuNightWater*.65);
-          vec3 bent=normalize(reflected+vec3(.04*waves,.10*waves,.035*waves));
+          vec3 bent=normalize(reflected+vec3(.018*waves,.036*waves,.015*waves)*detail);
           float sol=pow(max(dot(bent,baySolar),0.),96.)*smoothstep(-.02,.08,baySolar.y);
           float lun=pow(max(dot(bent,bayLunar),0.),64.)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*ripples*(sol*mix(vec3(.59,.46,.25),vec3(.67,.34,.30),1.-smoothstep(.01,.19,baySolar.y))+lun*vec3(.24,.29,.36))*(1.-bayWeather*.90);
+          outgoingLight+=vMalibuSea*ripples*(sol*mix(vec3(.32,.27,.16),vec3(.40,.22,.19),1.-smoothstep(.01,.19,baySolar.y))+lun*vec3(.052,.075,.11))*(1.-bayWeather*.90);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             vec2 cell=floor(p*2.2),q=fract(p*2.2)-.5;
             float seed=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
             float time=fract(baySkyClock*1.2+seed);
             float ring=1.-smoothstep(.012,.042,abs(length(q)-time*.42));
-            outgoingLight+=vec3(.20,.25,.32)*ring*(1.-time)*bayRain*vMalibuSea*.29;
+            outgoingLight+=vec3(.20,.25,.32)*ring*(1.-time)*bayRain*vMalibuSea*.20*detail;
           }
         }
         #include <opaque_fragment>`);
