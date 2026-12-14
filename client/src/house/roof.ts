@@ -62,6 +62,17 @@ export function buildRoof(m: Materials): GroupMap {
     const eInner = slopeX(m, Math.hypot(eInnerX - ridgeX, ridgeY - eInnerY), 5.9,
       -eAng, (ridgeX + eInnerX) / 2, (ridgeY + eInnerY) / 2 - 0.06, 0, m.roofInner);
     east.add(eInner);
+    // Slender cream beams follow the inner roof. Keep the shaft and dormer clear.
+    const ridgeBeam=box(.080,.082,5.55,m.roofInner,ridgeX,ridgeY-.165,0,false);
+    ridgeBeam.name="attic_cream_ridge_beam";g.add(ridgeBeam);
+    for(const z of [.30,1.92]){
+      const rafter=slopeX(m,Math.hypot(3.52-ridgeX,ridgeY-(6.0+.33*Math.tan(eAng))),.065,-eAng,(ridgeX+3.52)/2,(ridgeY+6.0+.33*Math.tan(eAng))/2-.155,z,m.roofInner);
+      rafter.castShadow=rafter.receiveShadow=false;east.add(rafter);
+    }
+    for(const side of [-1,1]){
+      const strip=box(.012,.014,5.38,m.lampWarm,ridgeX+side*.052,ridgeY-.188,0,false);
+      strip.name="attic_champagne_cove_strip";g.add(strip);
+    }
     // Build one west roof shell: its dormer opening is a true interior
     // hole, so there are no coincident capped strip faces at either cheek.
     const wAng = Math.atan2(7.98 - 6.175, ridgeX - 0.075);
@@ -174,15 +185,22 @@ export function buildRoof(m: Materials): GroupMap {
 
     // 侧壁：五边形（顶边贴主西坡交线，檐 x=1.097、脊 x=1.546），不捅进 3F（P0-6④）
     const cheekShape = () => {
-      const s = new THREE.Shape();
-      // Bury the return behind the new gable face to avoid parallel front caps.
-      s.moveTo(0.431, 6.6);
-      s.lineTo(1.546, 6.6);
-      s.lineTo(1.546, 7.63);
-      s.lineTo(1.097, 7.18);
-      s.lineTo(0.431, 7.2);
-      s.closePath();
-      return s;
+      // Clip just the internal lower part of each old cheek against the
+      // pitched main roof. Retain the weatherproof exterior return.
+      const pts=[[.431,6.6],[1.546,6.6],[1.546,7.63],[1.097,7.18],[.431,7.2]];
+      const gap=(p:number[])=>p[1]!-mainWestRoofY(p[0]!)+.018;
+      const clipped:number[][]=[];
+      for(let i=0;i<pts.length;i++){
+        const a=pts[i]!,b=pts[(i+1)%pts.length]!,ga=gap(a),gb=gap(b);
+        if(ga>=0)clipped.push(a);
+        if((ga>=0)!==(gb>=0)){
+          const t=ga/(ga-gb);
+          clipped.push([a[0]!+(b[0]!-a[0]!)*t,a[1]!+(b[1]!-a[1]!)*t]);
+        }
+      }
+      const s=new THREE.Shape();
+      clipped.forEach((p,i)=>i?s.lineTo(p[0]!,p[1]!):s.moveTo(p[0]!,p[1]!));
+      s.closePath();return s;
     };
     for (const z of [-2.7, -1.35]) {
       const cheek = new THREE.Mesh(
