@@ -55,13 +55,13 @@ export function roomEmission(root?:T.Group){
   const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.032+w[3]*.068)*awake;
+    roomFill.value=(w[2]*.052+w[3]*.115)*awake;
     fixtures.forEach((f,i)=>{
       const tint=tints[i]!;
       tint.setRGB(0,0,0);
       if(!f)return;
       for(let j=0;j<4;j++){
-        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.46)*awake;
+        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.55)*awake;
         tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
       }
     });
@@ -103,11 +103,11 @@ export const poolFragment=`
       float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
       float horizontal=dot(delta.xz,delta.xz);
       float pool=1.-smoothstep(.12,3.15,horizontal);
-      glow+=roomTint[i]*mix(.055,.30,main)*down*pool;
+      glow+=roomTint[i]*mix(.095,.25,main)*down*pool;
     }
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=p.y>=5.5?.85:(p.y>=2.95?.95:1.);
     glow+=vec3(1.,.94,.89)*roomFill*storey*(.82+.18*max(0.,n.y));
-    return min(glow,vec3(1.55));
+    return min(glow,vec3(1.38));
   }
 `;

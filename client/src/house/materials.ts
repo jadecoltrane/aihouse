@@ -463,9 +463,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
   m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .075 : .08;
+  m.trim.emissiveIntensity = phase === "night" ? .235 : phase === "dusk" ? .125 : .08;
   m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .075 : .08;
+  m.windowTrim.emissiveIntensity = phase === "night" ? .235 : phase === "dusk" ? .125 : .08;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
@@ -1100,11 +1100,11 @@ export function dressWindow(
     const angles=style==="plain"?[-60,-30,0,30,60]:[-60,-30,30,60];
     for(const deg of angles){
       const rad=THREE.MathUtils.degToRad(deg);
-      const ray=box(.013,r-.056,.014,mat.brassMatte,0,0,0,false);
+      const ray=box(.013,r-.056,.014,mat.windowTrim,0,0,0,false);
       placeOnWall(ray,cx,spring,cz,facing,.013);
       ray.rotateZ(rad);ray.translateY((r+.056)/2);light.add(ray);
     }
-    const boss=new THREE.Mesh(new THREE.CircleGeometry(.069,12,0,Math.PI),mat.brassMatte);
+    const boss=new THREE.Mesh(new THREE.CircleGeometry(.069,12,0,Math.PI),mat.windowTrim);
     placeOnWall(boss,cx,spring,cz,facing,.022);light.add(boss);
     const pearl=new THREE.Mesh(new THREE.SphereGeometry(.027,8,4),mat.windowTrim);
     placeOnWall(pearl,cx,spring+.026,cz,facing,.024);light.add(pearl);
@@ -1222,7 +1222,7 @@ export function dressRoundWindow(
   placeOnWall(casing, cx, cy, cz, facing, 0.075);
   parent.add(casing);
   // A narrow champagne reveal reads as an antique oculus without obscuring the glass.
-  const reveal=circleRingMesh(r+.046,r+.033,.012,mat.brassMatte);
+  const reveal=circleRingMesh(r+.046,r+.033,.012,mat.windowTrim);
   placeOnWall(reveal,cx,cy,cz,facing,.125);parent.add(reveal);
 
   // v17：加回精致鲜奶油白细十字窗格（竖格分上下两段避让横格，交叉处零重叠零共面；out=+0.005 距玻璃 0.025）

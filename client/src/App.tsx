@@ -6,6 +6,7 @@ import { TeamBar } from "./TeamBar";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
+import { awakeLighting,localHour } from "./house/continuousEnvironment";
 import { useShanghaiWeather, CLEAR_WEATHER, PREVIEW_WEATHER, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
@@ -62,7 +63,12 @@ export function App() {
   const {reading:shanghai,status:weatherStatus}=useShanghaiWeather();
   const weather=weatherMode==="live"?(shanghai?.mix??CLEAR_WEATHER):PREVIEW_WEATHER[weatherMode];
   const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseFor(new Date()));
-  useEffect(()=>{const t=window.setInterval(()=>setAutoPhase(dayPhaseFor(new Date())),60000);return()=>window.clearInterval(t);},[]);
+  const [asleep,setAsleep]=useState(()=>awakeLighting(localHour(new Date()))===0);
+  useEffect(()=>{
+    const refresh=()=>{const now=new Date();setAutoPhase(dayPhaseFor(now));setAsleep(awakeLighting(localHour(now))===0);};
+    const t=window.setInterval(refresh,1000);document.addEventListener("visibilitychange",refresh);
+    return()=>{window.clearInterval(t);document.removeEventListener("visibilitychange",refresh);};
+  },[]);
   const [dayMode,setDayMode]=useState<DayMode>("auto");
   const dayPhase=dayMode==="auto"?autoPhase:dayMode;
   const [floorView,setFloorView]=useState<FloorView>(()=>loadSavedCameraView()?.floorView??"daily");
@@ -107,7 +113,7 @@ export function App() {
           <option value="live">上海 · {shanghai?shanghai.label+(Number.isFinite(shanghai.temperature)?" "+Math.round(shanghai.temperature)+"°":"")+(weatherStatus==="offline"?"（缓存）":""):weatherStatus==="offline"?"暂不可用":"同步中"}</option>
           <option value="clear">晴天预览</option><option value="cloudy">阴天预览</option><option value="rain">雨天预览</option><option value="snow">雪天预览</option>
         </select>
-        <small>Open-Meteo</small>
+        <small title="灯光修订 2026-12-14 · R2">Open-Meteo{dayMode==="auto"&&asleep?" · 休息模式":""}</small>
       </div>}
       <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}

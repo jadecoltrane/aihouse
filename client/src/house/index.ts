@@ -699,6 +699,7 @@ export function buildVilla(opts?: {
   // actually vary. Preserve geometry, glass opacity controls, and batching.
   let phaseTracks:((w:PhaseWeights)=>void)[]|undefined;
   let discretePhase:DayPhase|undefined;
+  let previousAwake=-1;
   const bedtimeTracks:((w:PhaseWeights,awake:number)=>void)[]=[];
   const setPhaseMix=(w:PhaseWeights,awake=1)=>{
     const phase=dominantPhase(w);
@@ -716,7 +717,7 @@ export function buildVilla(opts?: {
             all.add(m);
             let inside=false,garden=false;
             for(let p:THREE.Object3D|null=o;p;p=p.parent){
-              if(/^furn_[123]f$/.test(p.name))inside=true;
+              if(/^(furn_[123]f|slab_[123]f|roof_main|roof_west_low|courtyard|elevator_f[123]|paris_lift_car|part_.*)$/.test(p.name))inside=true;
               if(p.name==="night_garden_and_conservatory"||p.name==="night_glow_sprites")garden=true;
             }
             if(inside&&m instanceof THREE.MeshStandardMaterial&&m.emissive.getHex()!==0&&m.emissiveIntensity>.20)indoorEmitters.add(m);
@@ -776,6 +777,9 @@ export function buildVilla(opts?: {
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
     for(const track of bedtimeTracks)track(w,awake);
+    // Wall clones also carry opacity/visibility; update after the final
+    // bedtime values, rather than leaving the previous phase on the clone.
+    if(previousAwake!==awake){syncWalls();previousAwake=awake;}
     setRidgePhase?.(w);
     setSeaMix?.(w);
   };

@@ -97,9 +97,11 @@ uniform vec2 villaWallTransform[${walls.length}];
     // is only the wall shader variant, not an independent lighting palette.
     batch.onBeforeRender = () => {
       if (drawMaterial instanceof THREE.MeshStandardMaterial && baseMaterial instanceof THREE.MeshStandardMaterial) {
+        drawMaterial.color.copy(baseMaterial.color);
         drawMaterial.emissive.copy(baseMaterial.emissive);
         drawMaterial.emissiveIntensity = baseMaterial.emissiveIntensity;
       }
+      if(baseMaterial.transparent)drawMaterial.opacity=baseMaterial.opacity;
     };
     // Large world-space batch stays conservatively visible; drawRange skips
     // actual hidden triangles.

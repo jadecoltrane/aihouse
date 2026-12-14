@@ -10,7 +10,7 @@ const wash=`
     float door = (1.-smoothstep(.06,.14,abs(p.x+1.2)))*smoothstep(.43,.59,p.z)
       *(1.-smoothstep(2.58,2.94,p.z));
     float gain = plaster*.035+door*.10;
-    outgoingLight += gain * diffuseColor.rgb * vec3(1.,.94,.86);
+    outgoingLight += terraceNight * gain * diffuseColor.rgb * vec3(1.,.94,.86);
   }`;
 
 // Roof panes and their muntins are already on the single roof_main batch.
@@ -22,8 +22,8 @@ const panes=`
     vec2 d = mix(vec2(vVeranda.x+.86,vVeranda.z+.43),
                  vec2(vVeranda.z+1.975,vVeranda.y-6.97)*1.6,arch);
     float pool = max(0.,1.-1.3*dot(d,d));
-    outgoingLight = mix(outgoingLight,vec3(1.35,.78,.33),.70+.22*pool);
-    diffuseColor.a += .21+.15*arch+.065*pool-.09*lantern;
+    outgoingLight = mix(outgoingLight,vec3(1.35,.78,.33),terraceNight*(.70+.22*pool));
+    diffuseColor.a += terraceNight*(.21+.15*arch+.065*pool-.09*lantern);
   }`;
 
 const trim=`

@@ -100,7 +100,7 @@ const basinWash=`
 `;
 export function bindRoomBounce(root:T.Group){
   const emission=roomEmission(root);
-  const gain={value:0};
+  const gain={value:0},nightMix={value:0},awakeMix={value:1};
   let lace:T.MeshStandardMaterial|undefined;
   const dressed=new Set<T.Material>();
   const variants={
@@ -172,21 +172,22 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v7-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v8-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
       shader.uniforms.roomBounceGain=gain;
+      shader.uniforms.roomNightMix=nightMix;shader.uniforms.roomAwake=awakeMix;
       shader.vertexShader="varying vec4 vRoomP;\n"+shader.vertexShader.replace(
         "#include <project_vertex>",`#include <project_vertex>
           vRoomP=vec4((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal).y);
           ${vertex}`);
-      shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain;\n"+shader.fragmentShader.replace(
+      shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain,roomNightMix,roomAwake;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-            ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomBounceGain)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomBounceGain)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "0.26" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.30" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
@@ -209,7 +210,9 @@ export function bindRoomBounce(root:T.Group){
   return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
     emission.setMix(w,awake);
-    gain.value=(w[3]+w[2]*.55)*awake;
+    nightMix.value=w[3]+w[2]*.55;
+    awakeMix.value=awake;
+    gain.value=nightMix.value*awake;
     if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.15,w[3])*awake;
   };
 }
