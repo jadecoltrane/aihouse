@@ -455,7 +455,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.wall.emissiveIntensity = phase === "night" ? .205 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
-  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .010 : .012;
+  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .020;
   // 全屋白柱/拱门/窗框夜间统一暖奶白 #FFF5EB 托底 0.12（主人
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
@@ -467,9 +467,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
   m.curtainCream.emissive.setHex(phase === "night" ? 0xfff3ea : 0xffe6c6);
-  m.curtainCream.emissiveIntensity = phase === "night" ? .050 : phase === "dusk" ? .035 : 0;
+  m.curtainCream.emissiveIntensity = phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
   m.curtainPink.emissive.setHex(phase === "night" ? 0xffedf2 : 0xffe0d0);
-  m.curtainPink.emissiveIntensity = phase === "night" ? .050 : phase === "dusk" ? .035 : 0;
+  m.curtainPink.emissiveIntensity = phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .15;
@@ -478,9 +478,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
   // 夜间地板自发光从琥珀 0xffcf88 换成浅奶 0xffe4c8，不再把暖黄铺满地板。
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .012 : .009;
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .014;
   m.roofInner.emissive.setHex(0xfff6ec);
-  m.roofInner.emissiveIntensity = phase === "night" ? .040 : phase === "dusk" ? .072 : .12;
+  m.roofInner.emissiveIntensity = phase === "night" ? .055 : phase === "dusk" ? .072 : .12;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;

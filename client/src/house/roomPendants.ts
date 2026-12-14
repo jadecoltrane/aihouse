@@ -80,7 +80,7 @@ export function addRoomPendant(
   // Main lighting: the salon chandelier, upstairs workroom and a gentler
   // sunroom pool (registered in sunroomCanopy). The dining pendant is ambient.
   const main=style==="rose-crystal"||style==="brass-bud";
-  g.userData.roomLamp={y:y-(style==="macaron-kitchen"?.12:style==="rose-crystal"?.02:.06),range:main?3.75:3.05,power:main?1.48:1.05,kind:"pendant",priority:main?9:4,main};
+  g.userData.roomLamp={y:y-(style==="macaron-kitchen"?.12:style==="rose-crystal"?.02:.06),range:main?3.75:3.05,power:main?1.53:1.05,kind:"pendant",priority:main?9:4,main};
   // Preserve the exact support height even when a shade grows wider.
   const stemLength=drop-((style==="star"||style==="crescent") ? .115 : 0);
   cylinder(.009,.011,stemLength,-stemLength/2,m.gold,5);

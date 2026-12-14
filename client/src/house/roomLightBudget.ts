@@ -51,21 +51,24 @@ export function roomEmission(root?:T.Group){
   const tints=fixtures.map(()=>new T.Color(0));
   const evening=[.035,.012,.58,1.06];
   const mainFlags=fixtures.map(f=>f?.main?1:0);
+  // A gentle interior-only ambient floor, faded by the same continuous clock.
+  const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights){
+    roomFill.value=w[2]*.032+w[3]*.068;
     fixtures.forEach((f,i)=>{
       const tint=tints[i]!;
       tint.setRGB(0,0,0);
       if(!f)return;
       for(let j=0;j<4;j++){
-        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.28);
+        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.46);
         tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
       }
     });
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");
-  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints},roomMain:{value:mainFlags}}};
+  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints},roomMain:{value:mainFlags},roomFill}};
 }
 
 // Evaluate only the five bounded sources on the current floor. Per-fragment
@@ -74,6 +77,7 @@ export const poolFragment=`
   uniform vec4 roomCentre[15];
   uniform vec3 roomTint[15];
   uniform float roomMain[15];
+  uniform float roomFill;
   vec3 localLampGlow(vec3 p,vec3 n){
     // No local illumination on the lawn or exposed terrace.
     bool mainHouse=abs(p.x)<3.59 && abs(p.z)<2.89;
@@ -93,14 +97,17 @@ export const poolFragment=`
       // only a small reflected tail, while their bulbs remain emissive.
       float main=roomMain[i];
       float falloff=edge*edge/(1.+mix(.62,.30,main)*d2);
-      glow+=roomTint[i]*falloff*(mix(.22,.38,main)+mix(.55,.82,main)*facing);
+      glow+=roomTint[i]*falloff*(mix(.28,.40,main)+mix(.58,.84,main)*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
       float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
       float horizontal=dot(delta.xz,delta.xz);
       float pool=1.-smoothstep(.12,3.15,horizontal);
-      glow+=roomTint[i]*main*down*pool*.27;
+      glow+=roomTint[i]*mix(.055,.30,main)*down*pool;
     }
-    return min(glow,vec3(1.46));
+    // Keep even the quiet rooms readable without flattening the main lamps.
+    float storey=p.y>=5.5?.85:(p.y>=2.95?.95:1.);
+    glow+=vec3(1.,.94,.89)*roomFill*storey*(.82+.18*max(0.,n.y));
+    return min(glow,vec3(1.55));
   }
 `;

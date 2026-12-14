@@ -172,7 +172,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v6-"+pass
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v7-"+pass
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -185,8 +185,8 @@ export function bindRoomBounce(root:T.Group){
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
-            ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.043,roomBounceGain)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.034,roomBounceGain)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "0.22" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomBounceGain)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomBounceGain)*diffuseColor.rgb;":""}
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.26" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
