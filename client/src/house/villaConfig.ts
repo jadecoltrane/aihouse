@@ -24,8 +24,9 @@ export const VILLA_COLORS = {
   // 南法奶油玫瑰庄园配色（主人 2026-12-14 定）：只换色值，不动结构与光照。
   wallCream: 0xf7efea, // 法式奶油象牙白外墙
   windowWhite: 0xfffdf9, // 珍珠纯白：窗框/腰线/门廊立柱/花房框架/雕花围栏
-  tileRoof: 0xe3c3c9, // 屋顶瓦＝冰淇淋屋遮阳篷同款粉（主人 2026-12-14 定，替莫兰迪干枯玫瑰）
-  tileRoofLight: 0xf0d7dd, // 同系浅瓦边
+  tileRoof: 0xe79fb4, // 屋顶瓦鲜艳粉（主人 2026-12-14 定：原冰淇淋屋粉偏淡，提高饱和；不荧光不发红）
+  tileRoofLight: 0xf4c6d2, // 同系浅瓦边
+  shutterBodyPink: 0xe3c3c9, // 百叶本体保持原冰淇淋屋粉（与瓦片解耦，瓦片调鲜艳不连带百叶）
   awningPink: 0xe3a7b8, // 柔和浅玫瑰粉遮阳篷（不艳不红）
   doorPink: 0xe8cfcb, // 浅干枯玫瑰米粉（门板与同系点缀）
   shutterPink: 0xeba5bc, // 明亮粉蔷薇点缀（花簇等沿用；百叶本体走 shutterBody 冰淇淋屋粉）

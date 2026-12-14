@@ -404,7 +404,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       emissive: 0xfffdf9, emissiveIntensity: 0.05,
     }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7 }),
-    shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.tileRoof, roughness: 0.7 }),
+    shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterBodyPink, roughness: 0.7 }),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
