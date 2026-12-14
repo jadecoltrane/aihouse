@@ -99,6 +99,18 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     });
   }
 
+  // Two pools of amber bounced light, baked into the same transparent batch.
+  const wash=(x:number,y:number,z:number,rx:number,rz:number,alpha:number)=>{
+    const ring=(i:number,r:number):Pt=>[x+rx*r*Math.cos(i*tau/16),y,z+rz*r*Math.sin(i*tau/16)];
+    for(let i=0;i<16;i++){
+      const a=ring(i,.42),b=ring(i+1,.42),c=ring(i+1,1),d=ring(i,1);
+      v([x,y,z],0xffdba6,alpha);v(a,0xffd29a,alpha*.56);v(b,0xffd29a,alpha*.56);
+      v(a,0xffd29a,alpha*.56);v(d,0xffca88,0);v(c,0xffca88,0);
+      v(a,0xffd29a,alpha*.56);v(c,0xffca88,0);v(b,0xffd29a,alpha*.56);
+    }
+  };
+  wash(-1.80,.071,-6.30,1.04,.58,.18);
+  wash(.55,.058,4.05,.88,.56,.15);
   const outside=positions.length/3;
   stake(-.61,7.86,.016);
   stake(1.70,7.86,.016);
@@ -165,8 +177,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     glows.add(sp);
   };
   glowAt(0.55,2.87,3.60,.63,entryGlowMat);     // 门厅吊灯
-  glowAt(-1.8,1.88,-5.95,.55);    // 后院花架灯串
-  glowAt(-1.8,1.88,-6.65,.55);
+  glowAt(-1.8,1.88,-5.95,.72);    // 后院花架灯串
+  glowAt(-1.8,1.88,-6.65,.72);
   glowAt(-3.78,2.86,-1.1,.50);    // 一楼西墙灯串
   glowAt(-5.05,2.36,-2.2,.48);    // 西棚檐下串灯柔光
   glowAt(-5.05,2.36,-1.25,.48);
