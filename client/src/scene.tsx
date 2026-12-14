@@ -319,11 +319,19 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
     };
 
+    let tween: {
+      t0: number;
+      fromSph: THREE.Spherical; toSph: THREE.Spherical;
+      fromTg: THREE.Vector3; toTg: THREE.Vector3;
+      fromFov: number; toFov: number;
+    } | null = null;
+    let pointerMoving = false;
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
-    const down=(e:PointerEvent)=>{if(e.button!==0&&e.pointerType!=="touch")return;taps.down(sample(e));picker.hide();};
+    // 手指落下立刻接管相机：飞行 tween 不再每帧覆盖手势（不然像卡住）。
+    const down=(e:PointerEvent)=>{if(e.button!==0&&e.pointerType!=="touch")return;tween=null;taps.down(sample(e));picker.hide();};
     const move=(e:PointerEvent)=>taps.move(sample(e));
     const up=(e:PointerEvent)=>{
       const s=sample(e),kind=taps.up(s);
@@ -337,14 +345,34 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))doubleFloor(null,0,0,0);};
     const noMenu=(e:MouseEvent)=>e.preventDefault();
     canvas.addEventListener("pointerdown",down,true);canvas.addEventListener("pointermove",move,true);canvas.addEventListener("pointerup",up,true);canvas.addEventListener("pointercancel",cancel,true);canvas.addEventListener("lostpointercapture",cancel,true);canvas.addEventListener("contextmenu",noMenu);
+    // 手势卡住的根源：OrbitControls 只给第一根手指设指针捕获，
+    // pointercancel 也只听画布自己。第二根手指在 HUD 上被系统取消
+    // （边缘手势/来电/iOS 页面手势）时它收不到，旧手指永远留在
+    // _pointers 里，之后单指被当成双指、缩放旋转全乱。全页面兜底：
+    // 任何地方的 pointercancel 都转交它清理；失焦/切后台直接清零。
+    const controlsInternals = controls as unknown as {
+      _pointers: number[];
+      _onPointerUp: (e: PointerEvent) => void;
+    };
+    const rescuePointer = (e: PointerEvent) => {
+      if (controlsInternals._pointers.includes(e.pointerId)) controlsInternals._onPointerUp(e);
+    };
+    const resetPointers = () => {
+      for (const id of [...controlsInternals._pointers]) {
+        try { controlsInternals._onPointerUp({ pointerId: id } as PointerEvent); }
+        catch { controlsInternals._pointers.length = 0; }
+      }
+      pointerMoving = false;
+      taps.reset();
+    };
+    document.addEventListener("pointercancel", rescuePointer);
+    window.addEventListener("blur", resetPointers);
+    // iOS 双指页面缩放手势会抢走指针，拦在画布上。
+    const noGesture = (e: Event) => e.preventDefault();
+    canvas.addEventListener("gesturestart", noGesture, { passive: false });
+    canvas.addEventListener("gesturechange", noGesture, { passive: false });
     let hintsHidden=true;
     let lastAz = -1;
-    let tween: {
-      t0: number;
-      fromSph: THREE.Spherical; toSph: THREE.Spherical;
-      fromTg: THREE.Vector3; toTg: THREE.Vector3;
-      fromFov: number; toFov: number;
-    } | null = null;
 
     /** 唯一一条相机飞行管线：楼层按钮、复位都走这里。
      *  球坐标绕目标走弧线，不穿房子。 */
@@ -464,7 +492,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let resumePaint = false;
     let effectsTime = 0;
     let inViewport = true;
-    let pointerMoving = false;
     let coastUntil = 0;
     const canRun = () => inViewport && !document.hidden;
     const onOrbitStart = () => { pointerMoving = true; };
@@ -564,7 +591,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!canRun()) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        pointerMoving = false;quietOrbitFrames=0;taps.reset();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
+        resetPointers();quietOrbitFrames=0;doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
       } else if (!raf) {
         // No accumulated animation or control jump after the page was hidden.
         lastT = lastPaint = performance.now();
@@ -593,6 +620,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       flyRef.current = null;
       phaseRef.current = null;
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
+      document.removeEventListener("pointercancel", rescuePointer);
+      window.removeEventListener("blur", resetPointers);
+      canvas.removeEventListener("gesturestart", noGesture);
+      canvas.removeEventListener("gesturechange", noGesture);
       picker.dispose();
       controls.dispose();
       house.dispose();
