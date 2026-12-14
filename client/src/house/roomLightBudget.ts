@@ -34,7 +34,7 @@ export function captureRoomFixtures(root:T.Group){
     floors[floorOf(world.y)]!.push({...lamp,point});
   });
   // The glazed tea room has its own shell-authored chandelier.
-  if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:2.8,power:1,kind:"pendant",priority:3});
+  if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:3.05,power:1.12,kind:"pendant",priority:3});
   root.userData.roomFixtures=floors.map(list=>list.sort((a,b)=>b.priority-a.priority).slice(0,SLOTS));
 }
 
@@ -49,8 +49,8 @@ export function roomEmission(root?:T.Group){
   const fixtures=Array.from({length:3*SLOTS},(_,i)=>floors[Math.floor(i/SLOTS)]?.[i%SLOTS]);
   const centres=fixtures.map(f=>f?new T.Vector4(...f.point,1/(f.range*f.range)):new T.Vector4(0,0,0,0));
   const tints=fixtures.map(()=>new T.Color(0));
-  const evening=[.035,.012,.48,.92];
-  const tintPalette=[0xffe6c7,0xfff4e8,0xffe5c7,0xffe7c9].map(hex=>new T.Color(hex));
+  const evening=[.035,.012,.58,1.06];
+  const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights){
     fixtures.forEach((f,i)=>{
       const tint=tints[i]!;
@@ -87,9 +87,10 @@ export const poolFragment=`
       float d2=dot(delta,delta);
       float edge=max(0.,1.-d2*centre.w);
       float facing=max(0.,dot(n,delta)*inversesqrt(max(.001,d2)));
-      float falloff=edge*edge/(1.+.70*d2);
-      glow+=roomTint[i]*falloff*(.18+.82*facing);
+      // A gentler indirect tail reaches tabletops and floors without a flat wash.
+      float falloff=edge*edge/(1.+.48*d2);
+      glow+=roomTint[i]*falloff*(.30+.70*facing);
     }
-    return min(glow,vec3(1.1));
+    return min(glow,vec3(1.32));
   }
 `;

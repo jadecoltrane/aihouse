@@ -191,7 +191,14 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const mat = o.material as THREE.Material;
-    if (mat === mats.trim || mat === mats.windowTrim || mat === mats.roofInner) o.receiveShadow = false;
+    if (mat === mats.trim || mat === mats.windowTrim) {
+      // All cream architectural frames, columns, cornices and their bases
+      // stay shadow-free, including broad columns above the slim threshold.
+      o.castShadow = false;
+      o.receiveShadow = false;
+      return;
+    }
+    if (mat === mats.roofInner) o.receiveShadow = false;
     if (o instanceof THREE.InstancedMesh) return;
     const geo = o.geometry;
     if (!geo) return;
@@ -227,14 +234,14 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     const mat = mats[0]!;
     // noShadow 材质（roofInner）与透明玻璃兜底：进桶前先强制关投影
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
+    if(mat===vc.trimMat||mat===vc.frameMat){child.castShadow=false;child.receiveShadow=false;}
     // Keep the shadow pass for the silhouette, portico and courtyard.
     if(vc.mobile && /^(furn_|slab_|part_|study_|exterior_tray)/.test(group.name))child.castShadow=false;
     // 白色饰条（trim/windowTrim）合批键带受影维度：关受影的白柱细件
     // 单独成键，不被同材质受影大件在合并时传染回 receiveShadow=true。
     // 只在有关受影白柱的组启用（西棚/花房所在的 courtyard、二楼弧圈
     // 所在的 slab_2f），其余组维持旧键、不增绘制。
-    const whiteTrim = (mat === vc.trimMat || mat === vc.frameMat)
-      && (group.name === "courtyard" || group.name === "slab_2f");
+    const whiteTrim = mat === vc.trimMat || mat === vc.frameMat;
     const key = `${mat.uuid}:c${child.castShadow ? 1 : 0}` + (whiteTrim ? `:r${child.receiveShadow ? 1 : 0}` : "");
     const entry: { mat: THREE.Material; meshes: THREE.Mesh[] } = byMat.get(key) ?? { mat, meshes: [] };
     entry.meshes.push(child);
@@ -287,8 +294,9 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // 窗框/百叶/草坪/铺装等薄片小件合批后全被静默翻回 true。
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
     const c = classifyMaterial(mat, vc);
+    if(c.key==="vc-frame"){child.castShadow=false;child.receiveShadow=false;}
     // vc-frame（白饰条）桶同样带受影维度，与第一步合并键一致（同组限定）。
-    const key = `${c.key}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" && (group.name === "courtyard" || group.name === "slab_2f") ? `:r${child.receiveShadow ? 1 : 0}` : "");
+    const key = `${c.key}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" ? `:r${child.receiveShadow ? 1 : 0}` : "");
     let b = buckets.get(key);
     if (!b) {
       b = { material: c.material, geos: [], meshes: [], castShadow: false, receiveShadow: false, renderOrder: 0 };
@@ -636,7 +644,7 @@ export function buildVilla(opts?: {
   root.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const mat = o.material as THREE.Material;
-      if (mat.transparent) {
+      if (mat.transparent || mat===mats.trim || mat===mats.windowTrim || mat===vcBatch.frame) {
         o.castShadow = false;
         o.receiveShadow = false;
       }

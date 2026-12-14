@@ -453,21 +453,21 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.wall.emissiveIntensity = phase === "night" ? 0.075 : phase === "dusk" ? 0.13 : 0.08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
-  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : .006;
+  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .010 : .012;
   // 全屋白柱/拱门/窗框夜间统一暖奶白 #FFF5EB 托底 0.12（主人
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
   m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .028 : phase === "dusk" ? .065 : m.wall.emissiveIntensity;
+  m.trim.emissiveIntensity = phase === "night" ? .115 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
   m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .028 : phase === "dusk" ? .065 : m.wall.emissiveIntensity;
+  m.windowTrim.emissiveIntensity = phase === "night" ? .115 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
   m.curtainCream.emissive.setHex(phase === "night" ? 0xfff3ea : 0xffe6c6);
-  m.curtainCream.emissiveIntensity = phase === "night" ? .035 : phase === "dusk" ? .025 : 0;
+  m.curtainCream.emissiveIntensity = phase === "night" ? .050 : phase === "dusk" ? .035 : 0;
   m.curtainPink.emissive.setHex(phase === "night" ? 0xffedf2 : 0xffe0d0);
-  m.curtainPink.emissiveIntensity = phase === "night" ? .035 : phase === "dusk" ? .025 : 0;
+  m.curtainPink.emissiveIntensity = phase === "night" ? .050 : phase === "dusk" ? .035 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(VILLA_COLORS.tileRoof);
   m.roof.emissiveIntensity = phase === "day" ? 0.028 : phase === "morning" ? 0.038 : phase === "dusk" ? 0.030 : 0.035;
@@ -476,9 +476,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
   // 夜间地板自发光从琥珀 0xffcf88 换成浅奶 0xffe4c8，不再把暖黄铺满地板。
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .008 : .005;
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .012 : .009;
   m.roofInner.emissive.setHex(0xfff6ec);
-  m.roofInner.emissiveIntensity = phase === "night" ? .025 : phase === "dusk" ? .060 : .12;
+  m.roofInner.emissiveIntensity = phase === "night" ? .040 : phase === "dusk" ? .072 : .12;
   m.halo.visible = !isBright;
   m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
   m.entryHalo.visible = !isBright;
@@ -502,7 +502,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.mintLeaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
   // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
-  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .025 : .035;
+  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .035 : .050;
   m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
