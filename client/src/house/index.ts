@@ -465,7 +465,7 @@ export type Villa = {
   group: THREE.Group;
   groups: GroupMap;
   setPhase: (phase: DayPhase) => void;
-  setPhaseMix: (weights: PhaseWeights) => void;
+  setPhaseMix: (weights: PhaseWeights, awake?:number) => void;
   dispose: () => void;
   setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
@@ -699,17 +699,29 @@ export function buildVilla(opts?: {
   // actually vary. Preserve geometry, glass opacity controls, and batching.
   let phaseTracks:((w:PhaseWeights)=>void)[]|undefined;
   let discretePhase:DayPhase|undefined;
-  const setPhaseMix=(w:PhaseWeights)=>{
+  const bedtimeTracks:((w:PhaseWeights,awake:number)=>void)[]=[];
+  const setPhaseMix=(w:PhaseWeights,awake=1)=>{
     const phase=dominantPhase(w);
     if(!phaseTracks){
       const all=new Set<THREE.Material>();
       for(const m of Object.values(mats))if(m instanceof THREE.Material)all.add(m);
       for(const m of Object.values(vcBatch))if(m instanceof THREE.Material)all.add(m);
       const objects:THREE.Object3D[]=[];
+      const indoorEmitters=new Set<THREE.Material>();
+      const gardenEmitters=new Set<THREE.Material>();
       root.traverse(o=>{
         objects.push(o);
         if(o instanceof THREE.Mesh||o instanceof THREE.Sprite||o instanceof THREE.Points){
-          for(const m of Array.isArray(o.material)?o.material:[o.material])all.add(m);
+          for(const m of Array.isArray(o.material)?o.material:[o.material]){
+            all.add(m);
+            let inside=false,garden=false;
+            for(let p:THREE.Object3D|null=o;p;p=p.parent){
+              if(/^furn_[123]f$/.test(p.name))inside=true;
+              if(p.name==="night_garden_and_conservatory"||p.name==="night_glow_sprites")garden=true;
+            }
+            if(inside&&m instanceof THREE.MeshStandardMaterial&&m.emissive.getHex()!==0&&m.emissiveIntensity>.20)indoorEmitters.add(m);
+            if(garden)gardenEmitters.add(m);
+          }
         }
       });
       const materials=[...all];
@@ -728,6 +740,15 @@ export function buildVilla(opts?: {
       materials.forEach((m,i)=>{
         const states=snapshots.map(s=>s.mats[i]!);
         const v=m as THREE.MeshStandardMaterial;
+        const offMaterials:THREE.Material[]=[mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator];
+        if(m===mats.sleepDecor){
+          bedtimeTracks.push((w,a)=>{v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a+.17*w[3]*(1-a);});
+        }else if(offMaterials.includes(m)||indoorEmitters.has(m)){
+          bedtimeTracks.push((w,a)=>{if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=weighted(w,states.map(s=>s.intensity??0))*a;});
+        }
+        if(m===mats.halo||m===mats.entryHalo||gardenEmitters.has(m)){
+          bedtimeTracks.push((w,a)=>{m.opacity=weighted(w,states.map(s=>s.visible?s.opacity:0))*a;});
+        }
         for(const key of ["color","emissive"] as const){
           const colors=states.map(s=>s[key]);
           if(colors.every((c):c is THREE.Color=>!!c)&&colors.some(c=>!c.equals(colors[0]!)))
@@ -754,6 +775,7 @@ export function buildVilla(opts?: {
     }
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
+    for(const track of bedtimeTracks)track(w,awake);
     setRidgePhase?.(w);
     setSeaMix?.(w);
   };

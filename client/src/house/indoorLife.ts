@@ -148,7 +148,10 @@ export function bindIndoorLife(root:T.Object3D){
   }
   const steamUniform=(steam?.material as T.ShaderMaterial|undefined)?.uniforms.uTeaTime;
   const flameTime=flame?.uniforms.uHearthTime;
+  const hearth=root.getObjectByName(HEARTH_FLAME_NAME);
+  let awake=1;
   return {
+    setAwake(value:number){awake=value;if(hearth)hearth.visible=value>.05;},
     curtainBatches,
     teaSteam:!!steam,
     update(elapsedSeconds:number,reducedMotion:boolean,cameraInMotion=false){
@@ -157,7 +160,7 @@ export function bindIndoorLife(root:T.Object3D){
       if(flameTime)flameTime.value=reducedMotion?.42:t;
       curtainAmount.value=reducedMotion?0:CURTAIN_MAX_BILLOW;
       if(steam&&steamUniform){
-        steam.visible=!reducedMotion&&!cameraInMotion;
+        steam.visible=awake>.05&&!reducedMotion&&!cameraInMotion;
         steamUniform.value=t;
       }
     },

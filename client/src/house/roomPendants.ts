@@ -208,7 +208,7 @@ export function addRoomPendant(
   const hanger=crescent?-.038:0;
   pipe(atCenter(.146),[hanger,center+.061*s,0],.008);
   silhouette(outline,0,center,0,s,.026,m.gold);
-  silhouette(outline,crescent?-.013:0,center,0,s*.80,.029,m.lampWarm);
+  silhouette(outline,crescent?-.013:0,center,0,s*.80,.029,m.sleepDecor);
   for(const side of [-1,1]){
     const px=side*.157,level=side>0?-.070:-.123;
     pipe(atCenter(.122),[px,y+.084,0],.006);

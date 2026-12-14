@@ -13,7 +13,7 @@ import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
-import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
+import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
 import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
 import { CLEAR_WEATHER, type WeatherMix } from "./weather";
@@ -177,8 +177,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const modeKey=()=>propsRef.current.autoTime?"auto":propsRef.current.dayPhase;
     const desired=()=>propsRef.current.autoTime?clockWeights(new Date()):singlePhase(propsRef.current.dayPhase);
     const desiredHour=()=>propsRef.current.autoTime?localHour(new Date()):PREVIEW_HOURS[propsRef.current.dayPhase];
-    let currentWeights=desired(),currentHour=desiredHour(),previousMode=modeKey();
-    let transition:{from:PhaseWeights,hour:number,start:number}|null=null;
+    const desiredAwake=()=>propsRef.current.autoTime?awakeLighting(localHour(new Date())):1;
+    let currentWeights=desired(),currentHour=desiredHour(),currentAwake=desiredAwake(),previousMode=modeKey();
+    let transition:{from:PhaseWeights,hour:number,awake:number,start:number}|null=null;
     const sea=house.group.getObjectByName("malibu_sea_and_pool_batch");
     const setSeaBodies=sea?.userData.setSkyBodies as ((sun:THREE.Vector3,moon:THREE.Vector3)=>void)|undefined;
     const tickSeaBodies=sea?.userData.tickSkyBodies as ((t:number)=>void)|undefined;
@@ -203,8 +204,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const far=wide?142:CAMERA_CONFIG.far;
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     };
-    const applyEnvironment=(w:PhaseWeights,hour:number,now:number,force=false,moving=false)=>{
-      currentWeights=w;currentHour=hour;
+    const applyEnvironment=(w:PhaseWeights,hour:number,now:number,force=false,moving=false,awake=currentAwake)=>{
+      currentWeights=w;currentHour=hour;currentAwake=awake;
       const bodies=celestialDirections(hour);
       const lightBodies=celestialDirections(hour,32);
       sky.setBodies(bodies.sun,bodies.moon);
@@ -244,17 +245,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
       blendColor(fill.color,w,colors.fill);
       fill.intensity=num("fillIntensity");
-      house.setPhaseMix(w);
-      setBounce(w);
-      setTerraceGlow(w[3]);
+      house.setPhaseMix(w,awake);
+      setBounce(w,awake);
+      setTerraceGlow(w[3]*awake);
+      indoorLife.setAwake(awake);
       sky.setWeather(weather.cloud,weather.mist,weather.rain,weather.snow);
       seaWeather?.(weather.cloud,weather.rain);
       dayDream.setMix(w,weather.cloud,weather.wind);
     };
     applyEnvironment(currentWeights,currentHour,performance.now(),true);
     const updateEnvironment=(now:number,reduced:boolean,weatherChanged:boolean,moving:boolean)=>{
-      const key=modeKey(),target=desired(),targetHour=desiredHour();
-      if(key!==previousMode){transition={from:currentWeights,hour:currentHour,start:now};previousMode=key;}
+      const key=modeKey(),target=desired(),targetHour=desiredHour(),targetAwake=desiredAwake();
+      if(key!==previousMode){transition={from:currentWeights,hour:currentHour,awake:currentAwake,start:now};previousMode=key;}
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
@@ -262,8 +264,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const eased=t*t*(3-2*t);
       const w=transition?mixWeights(transition.from,target,eased):target;
       const hour=transition?mixHours(transition.hour,targetHour,eased):targetHour;
-      const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7)||Math.abs(hour-currentHour)>1e-7;
-      if(changed||settle||weatherChanged||shadowDeferred&&!moving)applyEnvironment(w,hour,now,settle,moving);
+      const awake=transition?THREE.MathUtils.lerp(transition.awake,targetAwake,eased):targetAwake;
+      const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7)||Math.abs(hour-currentHour)>1e-7||Math.abs(awake-currentAwake)>1e-7;
+      if(changed||settle||weatherChanged||shadowDeferred&&!moving)applyEnvironment(w,hour,now,settle,moving,awake);
       lastEnvironment=now;
     };
 

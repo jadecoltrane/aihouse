@@ -54,14 +54,14 @@ export function roomEmission(root?:T.Group){
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
-  function setMix(w:PhaseWeights){
-    roomFill.value=w[2]*.032+w[3]*.068;
+  function setMix(w:PhaseWeights,awake=1){
+    roomFill.value=(w[2]*.032+w[3]*.068)*awake;
     fixtures.forEach((f,i)=>{
       const tint=tints[i]!;
       tint.setRGB(0,0,0);
       if(!f)return;
       for(let j=0;j<4;j++){
-        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.46);
+        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.46)*awake;
         tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
       }
     });

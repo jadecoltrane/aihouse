@@ -206,10 +206,10 @@ export function bindRoomBounce(root:T.Group){
     };
   });
   const originalShade=lace?.emissiveIntensity;
-  return (phase:DayPhase|PhaseWeights)=>{
+  return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
-    emission.setMix(w);
-    gain.value=w[3]+w[2]*.55;
-    if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.15,w[3]);
+    emission.setMix(w,awake);
+    gain.value=(w[3]+w[2]*.55)*awake;
+    if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.15,w[3])*awake;
   };
 }

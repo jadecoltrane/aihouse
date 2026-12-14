@@ -290,6 +290,7 @@ export interface Materials {
   water: THREE.MeshStandardMaterial;
   fence: THREE.MeshStandardMaterial;
   lampWarm: THREE.MeshStandardMaterial;
+  sleepDecor: THREE.MeshStandardMaterial;
   entryLamp: THREE.MeshStandardMaterial;
   entryStrip: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
@@ -420,6 +421,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     lampWarm: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
     }),
+    // Separate only the two attic ornament insets from the common bulb batch.
+    sleepDecor: new THREE.MeshStandardMaterial({color:0xffe9b0,emissive:0xffc46b,emissiveIntensity:.55,roughness:.4}),
     entryLamp: new THREE.MeshStandardMaterial({
       color: 0xfff5e6, emissive: 0xfff5e6, emissiveIntensity: 0.55, roughness: 0.4,
     }),
@@ -508,6 +511,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;
+  m.sleepDecor.emissive.copy(m.lampWarm.emissive);
+  m.sleepDecor.emissiveIntensity=m.lampWarm.emissiveIntensity;
   m.entryLamp.emissiveIntensity = PHASE_LOOK[phase].lampEmissive * 0.55;
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
