@@ -89,7 +89,7 @@ export const poolFragment=`
       float d2=dot(delta,delta);
       float edge=max(0.,1.-d2*centre.w);
       float facing=max(0.,dot(n,delta)*inversesqrt(max(.001,d2)));
-      // Two main lamps carry the illumination. Secondary lamps contribute
+      // Three selected lamps carry the illumination across both floors. Secondary lamps contribute
       // only a small reflected tail, while their bulbs remain emissive.
       float main=roomMain[i];
       float falloff=edge*edge/(1.+mix(.62,.30,main)*d2);
