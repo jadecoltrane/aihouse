@@ -178,9 +178,11 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
 
   const [ax, ay, az] = pt(0);
   // Bridgehead abutment: a deep stone block sunk well into the shore
-  // (bottom -0.40, below the sloping beach) so the deck visibly grows
-  // out of the land instead of resting on a shallow pad.
-  land.box(ax, ay - 0.17, az, 1.56, 0.55, 1.15, stoneShade, 0.34);
+  // (bottom -0.50, below the sloping beach) so the deck visibly grows
+  // out of the land instead of resting on a shallow pad. Its top kisses
+  // the deck start (ay + 0.004): enough to anchor the first point into
+  // the shore, far too little to read as a step across the deck.
+  land.box(ax, ay - 0.271, az, 1.56, 0.55, 1.15, stoneShade, 0.34);
   for (const side of [-1, 1]) {
     const [px, py, pz] = pt(0, side * 0.68, 0);
     land.box(px, py + 0.28, pz, 0.25, 0.56, 0.25, stone, 0.34);
