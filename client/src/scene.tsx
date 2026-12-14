@@ -220,8 +220,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
       hemi.intensity*=1-weather.cloud*.12;
       sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
-      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.84);
-      const casts=daylight>.02&&w[3]<.999;
+      // Reuse the single directional shadow map for a very faint moon
+      // shadow. Overcast attenuates it; local lamp pools are independent.
+      const moonShadow=.12*w[3]*(1-daylight)*(1-weather.cloud*.55);
+      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.84)+moonShadow;
+      const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;
       // Single existing shadow map; update at most every 30 seconds for the

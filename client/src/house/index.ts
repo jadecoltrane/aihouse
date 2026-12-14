@@ -192,10 +192,10 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
     if (!(o instanceof THREE.Mesh)) return;
     const mat = o.material as THREE.Material;
     if (mat === mats.trim || mat === mats.windowTrim) {
-      // All cream architectural frames, columns, cornices and their bases
-      // stay shadow-free, including broad columns above the slim threshold.
+      // Cream frames and columns receive soft architectural shadows, but
+      // never cast thin dark stripes of their own.
       o.castShadow = false;
-      o.receiveShadow = false;
+      o.receiveShadow = true;
       return;
     }
     if (mat === mats.roofInner) o.receiveShadow = false;
@@ -234,7 +234,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     const mat = mats[0]!;
     // noShadow 材质（roofInner）与透明玻璃兜底：进桶前先强制关投影
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
-    if(mat===vc.trimMat||mat===vc.frameMat){child.castShadow=false;child.receiveShadow=false;}
+    if(mat===vc.trimMat||mat===vc.frameMat){child.castShadow=false;child.receiveShadow=true;}
     // Keep the shadow pass for the silhouette, portico and courtyard.
     if(vc.mobile && /^(furn_|slab_|part_|study_|exterior_tray)/.test(group.name))child.castShadow=false;
     // 白色饰条（trim/windowTrim）合批键带受影维度：关受影的白柱细件
@@ -294,7 +294,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // 窗框/百叶/草坪/铺装等薄片小件合批后全被静默翻回 true。
     if (noShadowMaterial(mat) || mat.transparent) child.castShadow = false;
     const c = classifyMaterial(mat, vc);
-    if(c.key==="vc-frame"){child.castShadow=false;child.receiveShadow=false;}
+    if(c.key==="vc-frame"){child.castShadow=false;child.receiveShadow=true;}
     // vc-frame（白饰条）桶同样带受影维度，与第一步合并键一致（同组限定）。
     const key = `${c.key}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" ? `:r${child.receiveShadow ? 1 : 0}` : "");
     let b = buckets.get(key);
@@ -644,9 +644,12 @@ export function buildVilla(opts?: {
   root.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const mat = o.material as THREE.Material;
-      if (mat.transparent || mat===mats.trim || mat===mats.windowTrim || mat===vcBatch.frame) {
+      if (mat.transparent) {
         o.castShadow = false;
         o.receiveShadow = false;
+      } else if(mat===mats.trim || mat===mats.windowTrim || mat===vcBatch.frame){
+        o.castShadow=false;
+        o.receiveShadow=true;
       }
       const layer = (o.userData as { glassLayer?: string }).glassLayer;
       const order = layer === "elevator" ? 12 : layer === "inner" ? 11 : layer === "outer" ? 10

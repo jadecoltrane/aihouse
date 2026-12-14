@@ -460,9 +460,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
   m.trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.trim.emissiveIntensity = phase === "night" ? .17 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
+  m.trim.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .075 : .08;
   m.windowTrim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-  m.windowTrim.emissiveIntensity = phase === "night" ? .17 : phase === "dusk" ? .075 : m.wall.emissiveIntensity;
+  m.windowTrim.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .075 : .08;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。

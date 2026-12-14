@@ -77,7 +77,8 @@ export function addRoomPendant(
   const {mesh,cylinder,lathe,disc,pipe,crystal,fold}=fittings(g,m);
   const y=-drop;
   // The shade/bulb, rather than the ceiling mount, is the local light origin.
-  g.userData.roomLamp={y:y-(style==="macaron-kitchen"?.12:style==="rose-crystal"?.02:.06),range:3.35,power:style==="crescent"||style==="star"?.90:1.28,kind:"pendant",priority:4};
+  const main=style==="rose-bouquet";
+  g.userData.roomLamp={y:y-(style==="macaron-kitchen"?.12:style==="rose-crystal"?.02:.06),range:main?3.65:3.05,power:main?1.40:1.05,kind:"pendant",priority:main?7:4,main};
   // Preserve the exact support height even when a shade grows wider.
   const stemLength=drop-((style==="star"||style==="crescent") ? .115 : 0);
   cylinder(.009,.011,stemLength,-stemLength/2,m.gold,5);
@@ -219,7 +220,7 @@ export function addRoomPendant(
 /** The lamps sit midway between opposite laptops, clear of all four mats. */
 export function addStudioLamp(parent:T.Group,m:Materials,x:number,top:number,z:number){
   const g=new T.Group();g.name="studio_vintage_desk_lamp";g.position.set(x,top,z);parent.add(g);
-  g.userData.roomLamp={y:.235,range:1.60,power:.82,kind:"table",priority:2};
+  g.userData.roomLamp={y:.235,range:1.60,power:.72,kind:"table",priority:2};
   const {lathe,disc,cylinder,crystal}=fittings(g,m);
   lathe([[.056,0],[.056,.010],[.034,.020],[.013,.030],[.010,.105],[.024,.124],[.013,.166],[.012,.241]],m.gold,9);
   cylinder(.012,.016,.055,.209,m.stoneCap,8);

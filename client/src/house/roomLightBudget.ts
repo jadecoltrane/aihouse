@@ -13,7 +13,7 @@ export const ROOM_POINTS = [
   [[1.875,6.85,-.1],[1.875,6.99,.04]],
 ] as const;
 
-type Fixture={point:[number,number,number];range:number;power:number;kind:"pendant"|"table";priority:number};
+type Fixture={point:[number,number,number];range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean};
 const SLOTS=5;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -25,7 +25,7 @@ export function captureRoomFixtures(root:T.Group){
   const world=new T.Vector3();
   root.updateMatrixWorld(true);
   root.traverse(o=>{
-    const data=o.userData.roomLamp as {y:number;range:number;power:number;kind:"pendant"|"table";priority:number}|undefined;
+    const data=o.userData.roomLamp as {y:number;range:number;power:number;kind:"pendant"|"table";priority:number;main?:boolean}|undefined;
     const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}:undefined;
     const lamp=data??known;
     if(!lamp)return;
@@ -50,6 +50,7 @@ export function roomEmission(root?:T.Group){
   const centres=fixtures.map(f=>f?new T.Vector4(...f.point,1/(f.range*f.range)):new T.Vector4(0,0,0,0));
   const tints=fixtures.map(()=>new T.Color(0));
   const evening=[.035,.012,.58,1.06];
+  const mainFlags=fixtures.map(f=>f?.main?1:0);
   const tintPalette=[0xffe6c7,0xfff4e8,0xffead5,0xffedd9].map(hex=>new T.Color(hex));
   function setMix(w:PhaseWeights){
     fixtures.forEach((f,i)=>{
@@ -57,14 +58,14 @@ export function roomEmission(root?:T.Group){
       tint.setRGB(0,0,0);
       if(!f)return;
       for(let j=0;j<4;j++){
-        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power;
+        const c=tintPalette[j]!,k=w[j]!*evening[j]!*f.power*(f.main?1:.28);
         tint.r+=c.r*k;tint.g+=c.g*k;tint.b+=c.b*k;
       }
     });
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");
-  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints}}};
+  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints},roomMain:{value:mainFlags}}};
 }
 
 // Evaluate only the five bounded sources on the current floor. Per-fragment
@@ -72,6 +73,7 @@ export function roomEmission(root?:T.Group){
 export const poolFragment=`
   uniform vec4 roomCentre[15];
   uniform vec3 roomTint[15];
+  uniform float roomMain[15];
   vec3 localLampGlow(vec3 p,vec3 n){
     // No local illumination on the lawn or exposed terrace.
     bool mainHouse=abs(p.x)<3.59 && abs(p.z)<2.89;
@@ -87,10 +89,18 @@ export const poolFragment=`
       float d2=dot(delta,delta);
       float edge=max(0.,1.-d2*centre.w);
       float facing=max(0.,dot(n,delta)*inversesqrt(max(.001,d2)));
-      // A gentler indirect tail reaches tabletops and floors without a flat wash.
-      float falloff=edge*edge/(1.+.48*d2);
-      glow+=roomTint[i]*falloff*(.30+.70*facing);
+      // Two main lamps carry the illumination. Secondary lamps contribute
+      // only a small reflected tail, while their bulbs remain emissive.
+      float main=roomMain[i];
+      float falloff=edge*edge/(1.+mix(.62,.30,main)*d2);
+      glow+=roomTint[i]*falloff*(mix(.22,.38,main)+mix(.55,.82,main)*facing);
+      // Broad, soft downward lobe on the actual floor/table surface.
+      // Evaluated on existing geometry, so rugs and chairs retain depth.
+      float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
+      float horizontal=dot(delta.xz,delta.xz);
+      float pool=1.-smoothstep(.12,3.15,horizontal);
+      glow+=roomTint[i]*main*down*pool*.27;
     }
-    return min(glow,vec3(1.32));
+    return min(glow,vec3(1.46));
   }
 `;
