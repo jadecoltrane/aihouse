@@ -74,9 +74,11 @@ export function createSunlitSky() {
   // 中午挂一轮太阳（主人 2026-12-14 定）：动漫里那种小太阳——
   // 清晰边缘的奶油金小圆盘＋一圈柔光晕，不占半个天（上一版光晕
   // 半径 w*0.13 铺满上半屏被主人打回）。方位对齐夜里月亮的可见
-  // 方向，仰角约 +25°；横向平铺三份保证经度环绕不断。
+  // 方向；仰角原为约 +25°，主人手机竖屏正午画面里看不到，降到
+  // 约 +11°（圆盘大小与柔光不变，只降位置）；横向平铺三份保证
+  // 经度环绕不断。
   {
-    const sunX = w * 0.40, sunY = h * 0.36;
+    const sunX = w * 0.40, sunY = h * 0.44;
     for (const dx of [-w, 0, w]) {
       const glowR = w * 0.045;
       const glow = ctx.createRadialGradient(sunX + dx, sunY, 6, sunX + dx, sunY, glowR);
