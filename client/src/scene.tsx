@@ -13,6 +13,7 @@ import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { createCoastalDuskSky, createCoastalEveningSky, createCoastalMorningSky, createSunlitSky, phaseLook } from "./house/sunlitSky";
+import { createDayDream } from "./house/dayDream";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import { createTapTracker, createFloorDoubleTap, type SceneAction } from "./villaInteraction";
@@ -150,6 +151,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
+    // Daytime-only dreamy-air decor (clouds, rainbow, petals, sparkles);
+    // visibility is switched with the phase in applyPhase below.
+    const dayDream = createDayDream();
+    scene.add(dayDream.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
     const tickPool = bindPoolCaustics(house.group);
     const tickBayFire = bindBayFire(house.group);
@@ -189,11 +194,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.intensity = look.sunIntensity;
       sun.position.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]);
       sun.shadow.intensity = look.shadowIntensity;
+      // 夜晚彻底关主方向光（月光）投影（主人 2026-12-14 定）：屋檐/
+      // 二楼地板不再往下压生硬灰影，夜里层次靠环境光＋室内光＋串灯。
+      sun.castShadow = phase !== "night";
       renderer.shadowMap.needsUpdate = true;
       fill.color.setHex(phase === "night" ? 0xfaf8ff : 0xfff6ee);
       fill.intensity = phase === "night" ? look.fillIntensity : sun.intensity * 0.60;
       setBounce(phase);
       setTerraceGlow(phase);
+      dayDream.group.visible = phase === "day";
       house.setPhase(phase);
     };
     phaseRef.current = applyPhase;
@@ -543,6 +552,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion, camera);
         tickCoastalLife(dt, reduceMotion);
+        dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
         renderer.render(scene, camera);
         lastPaint = now;

@@ -143,9 +143,10 @@ export const PHASE_LOOK: Record<
     // 地板不再出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
     sunColor: 0xfff6f0, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0.05, fillColor: 0xfaf8ff, fillIntensity: 0.096,
     glassEmissive: 0.075, lampEmissive: 1.65, glowOpacity: 0.62,
-    // 室内整体提亮约 25%（3.15→3.94、0.052→0.065）：深蓝夜色衬出
-    // 清亮通透的奶油糖果盒，不再昏暗发闷。
-    interiorEmissive: 0.065, interiorLightIntensity: 3.94,
+    // 室内过曝回收约 33%（3.94→2.64、0.065→0.044，主人 2026-12-14 定）：
+    // 花房/玻璃房不再泛白像开大白灯，白色家具、木地板与串灯恢复层次；
+    // 暗玫瑰粉外墙、深蓝夜空（bg/雾/hemi）严格不动。
+    interiorEmissive: 0.044, interiorLightIntensity: 2.64,
     interiorLightRange: 4.80, interiorLightDecay: 1.55, exposure: 1.02,
   },
 };

@@ -18,6 +18,10 @@ export function addEntryPortico(g: T.Group, m: Materials) {
   const cream = m.trim; // Same warm ivory as the entrance steps and urns.
   const petal = paint(0xfde6ef);
   const pearl = m.gold;
+  // 主门下半门板与雕花/门把（主人 2026-12-14 南法配色）：门板浅干枯
+  // 玫瑰米粉，雕花板框与门把哑光香槟金；只用在门扇本体，不动 m.gold 全局。
+  const rosePanel = paint(0xe8cfcb);
+  const champagne = new T.MeshStandardMaterial({ color: 0xd4ba90, roughness: 0.45, metalness: 0.5 });
 
   function add(name: string, mesh: T.Mesh) {
     mesh.name = "entry_" + name;
@@ -212,13 +216,13 @@ export function addEntryPortico(g: T.Group, m: Materials) {
   const panelH = 0.84, upperH = spring - 0.054 - panelH;
   for (const s of [-1, 1]) {
     const x = cx + s * r / 2;
-    slab("leaf", r, panelH, 0.065, cream, x, panelH / 2, z);
+    slab("leaf", r, panelH, 0.065, rosePanel, x, panelH / 2, z);
     const field = new T.Shape();
     field.moveTo(-0.135, -0.315); field.lineTo(0.135, -0.315);
     field.lineTo(0.169, -0.281); field.lineTo(0.169, 0.281);
     field.lineTo(0.135, 0.315); field.lineTo(-0.135, 0.315);
     field.lineTo(-0.169, 0.281); field.lineTo(-0.169, -0.281); field.closePath();
-    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), pearl, x, 0.42, 2.9445);
+    part("panel", new T.ExtrudeGeometry(field, { depth: 0.017, bevelSegments: 1, bevelThickness: 0.012, bevelSize: 0.018 }), champagne, x, 0.42, 2.9445);
     slab("field", 0.255, 0.516, 0.028, petal, x, 0.42, 2.9875);
     const cy = panelH + upperH / 2;
     for (const dir of [-1, 1]) slab("stile", 0.045, upperH, 0.068, white, x + dir * 0.24, cy, z);
@@ -227,9 +231,9 @@ export function addEntryPortico(g: T.Group, m: Materials) {
     slab("muntin", 0.435, 0.019, 0.029, white, x, cy + 0.024, z + 0.041);
     const gripX = cx + s * 0.062;
     for (const y of [0.578, 0.772]) {
-      const anchor = add("handle_anchor", cyl(0.023, 0.023, 0.094, pearl, gripX, y, 2.978, 8));
+      const anchor = add("handle_anchor", cyl(0.023, 0.023, 0.094, champagne, gripX, y, 2.978, 8));
       anchor.rotation.x = Math.PI / 2;
     }
-    add("handle", cyl(0.014, 0.014, 0.24, pearl, gripX, 0.675, 3.026, 8));
+    add("handle", cyl(0.014, 0.014, 0.24, champagne, gripX, 0.675, 3.026, 8));
   }
 }

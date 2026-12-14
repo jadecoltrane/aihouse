@@ -110,8 +110,13 @@ export function buildMalibuNeighborhood():T.Group {
     return [r*cos(a),y,r*sin(a)];
   };
   const terrainTint=(u:number,i:number)=>{
-    const a=az(i),c=new T.Color(0x8db67b).lerp(new T.Color(0xa5c48c),.46+.29*sin(a*4+u*4));
-    c.lerp(new T.Color(0xb0ca94),smooth((u-.64)/.2)*.63);
+    // Healing macaron grass (Jade 2026-12-14): the old olive base read
+    // dull against the pink villa, so the whole ramp lifts toward a
+    // tender mint-fruit green (#9CD47E family) with a whisper of pale
+    // yellow-green mottling; the sand/shore blend is unchanged.
+    const a=az(i),c=new T.Color(0x95cf78).lerp(new T.Color(0xb0dc94),.46+.29*sin(a*4+u*4));
+    c.lerp(new T.Color(0xc0e2a2),smooth((u-.64)/.2)*.63);
+    c.lerp(new T.Color(0xd8edae),.16+.14*sin(a*7.3+u*11.7));
     return c.lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108));
   };
   for(let j=0;j<levels.length-1;j++)for(let i=0;i<N;i++){
@@ -367,7 +372,7 @@ export function buildMalibuNeighborhood():T.Group {
   lounger(12.63,6.85,.24);lounger(13.43,6.72,.24);
   parasol(8.84,7.12,.52,.16);parasol(13.14,7.16,-.4,-.14);
 
-  function palm(x:number,z:number,h:number,azimuth:number,near:boolean){
+  function palm(x:number,z:number,h:number,azimuth:number,near:boolean,lit=false){
     // Natural coastal pebble & grass mound grounding the trunk base.
     earth.ball(x,.018,z,h*.092,.052,h*.092,0x85a86e,0);
     for(let k=0;k<(near?6:3);k++){
@@ -389,6 +394,27 @@ export function buildMalibuNeighborhood():T.Group {
     for(let c=0;c<3;c++){
       const ca=azimuth+c*tau/3+0.4;
       earth.ball(crown[0]+cos(ca)*h*.042,crown[1]-h*.048,crown[2]+sin(ca)*h*.042,h*.030,h*.034,h*.030,0x8b6442,0);
+    }
+
+    // Pastel fairy lights on the chosen palms only: a slim spiral of
+    // beads hugging the trunk from 15% height up to the crown, plus a
+    // small ring tucked under the frond roots. Night batch only (never
+    // visible by day), no new lights or draw calls; each bead breathes
+    // on its own phase so the string twinkles out of step.
+    if(lit){
+      const hues=[0xffd9a3,0xf6c6d8,0xbfe3c6,0xbdd8f2,0xdccdf0] as const;
+      const beads=24;
+      for(let i=0;i<beads;i++){
+        const f=i/(beads-1), u=.15+.85*f;
+        const c=P(u), r=h*(.043-.024*u)+.040, th=azimuth+f*Math.PI*6;
+        const bx=c[0]+cos(th)*r, by=c[1], bz=c[2]+sin(th)*r, col=hues[i%hues.length]!;
+        breath.mark(i*.37+x*.131+z*.071,()=>night.ball(bx,by,bz,.030,.034,.030,col,0));
+      }
+      for(let i=0;i<6;i++){
+        const a=azimuth+i*tau/6+.5;
+        const bx=crown[0]+cos(a)*h*.088, by=crown[1]-h*.052, bz=crown[2]+sin(a)*h*.088, col=hues[(i+2)%hues.length]!;
+        breath.mark(.53+i*.29+x*.113+z*.057,()=>night.ball(bx,by,bz,.027,.031,.027,col,0));
+      }
     }
 
     // Smooth radial leaf gradient (rich deep emerald at crown -> sunlit tropical green at drooping tips — NO checkerboard!)
@@ -473,7 +499,15 @@ export function buildMalibuNeighborhood():T.Group {
     [-7.95,-12.41,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
     [6.37,-13.47,3.68,.21,false,15,23],
   ] as const;
-  PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near));
+  // Fairy lights for just five foreground palms (Jade: only some palms,
+  // not the whole island): west lawn, east point, pool side, south lawn
+  // and the tall one north-east of the house. Created here — before the
+  // palms are planted — because palm() runs long before the night
+  // section below; the tracker only wraps night.p, so moving it up is
+  // inert for the village / rose-walk marks that follow.
+  const breath=new BreathingLights(night.p);
+  const LIT_PALMS=new Set(["6.5,-6.4","-11.8,-3.47","15.97,-1.2","14.75,7.14","4.4,14.99"]);
+  PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near,LIT_PALMS.has(`${a},${b}`)));
 
   // West lawn (x -13.8..-7.6, z -2.5..+6.8) planting: deliberately sparse —
   // just three small groups (flower mound + tuft + stone / shrub +
@@ -551,10 +585,58 @@ export function buildMalibuNeighborhood():T.Group {
     earth.ball(...hp(-.52,.62,0),.16,.09,.22,PINK,0);
   }
 
+  // Daytime flower dressing (Jade 2026-12-14), all inside the existing
+  // earth batch: puffy three-colour hydrangea clusters hugging the white
+  // fence, the gate flanks and the fountain ring, plus a sparse scatter
+  // of tiny wildflowers over the open island lawn.
+  {
+    const groundY=(x:number,z:number)=>{
+      const u=Math.hypot(x,z)/malibuShore(Math.atan2(z,x));
+      return .016-.172*smooth((u-.840)/.16);
+    };
+    const hydrangea=(x:number,z:number,s:number,seed:number)=>{
+      const y=groundY(x,z);
+      const leafCols=[0x7fb069,0x8fbc77,0x74a562] as const;
+      const bloomCols=[0xf7c3d4,0xbcd9f5,0xfff6ea] as const; // pale pink / baby blue / cream
+      earth.ball(x,y+.16*s,z,.46*s,.30*s,.42*s,leafCols[seed%3]!,0);
+      earth.ball(x+.30*s,y+.22*s,z+.14*s,.30*s,.22*s,.28*s,leafCols[(seed+1)%3]!,0);
+      earth.ball(x-.28*s,y+.20*s,z-.12*s,.28*s,.20*s,.26*s,leafCols[(seed+2)%3]!,0);
+      for(let b=0;b<8;b++){
+        const a=seed*1.93+b*2.4, rr=(.13+(b%3)*.11)*s;
+        const bx=x+cos(a)*rr, bz=z+sin(a)*rr*.8;
+        earth.ball(bx,y+(.36+(b%2)*.09)*s,bz,(.105+(b%3)*.018)*s,(.095+(b%3)*.016)*s,(.105+(b%3)*.018)*s,bloomCols[(seed+b)%3]!,0);
+      }
+    };
+    // Fence bottom (outside face), gate flanks, fountain ring.
+    const HYDRANGEAS:[number,number,number][]=[
+      [-5.2,7.8,1.0],[4.3,7.8,.9],[-7.1,2.2,.95],[-7.1,-3.6,.85],[6.0,-1.6,.9],
+      [-1.7,8.75,.9],[2.8,8.75,.9],
+      [-4.95,4.95,.85],[-1.8,6.2,.8],[-3.6,3.9,.75],
+    ];
+    HYDRANGEAS.forEach(([x,z,s],i)=>hydrangea(x,z,s,i+1));
+    // Wildflower pinpricks on the open lawn only — deterministic scatter,
+    // kept clear of the house, paths, pool, parking and the bridgehead.
+    let ws=987654321;
+    const wrand=()=>{ws=(ws*1664525+1013904223)>>>0;return ws/4294967296;};
+    const wildCols=[0xffffff,0xffe89a,0xf8cdd8] as const;
+    let placed=0,guard=0;
+    while(placed<110&&guard++<900){
+      const a=wrand()*tau, u=.06+.74*wrand();
+      const r=malibuShore(a)*u, x=r*cos(a), z=r*sin(a);
+      if(x>-7.6&&x<6.6&&z>-8.2&&z<8.2)continue;                    // house + courtyard
+      if(Math.hypot(x-10.45,z-4.1)<3.7)continue;                    // pool
+      if(x>-14&&x<-8.8&&z>-10&&z<-4.6)continue;                     // NW parking
+      if(z>6.6&&z<12.2&&x>-5.6&&x<13.6)continue;                    // stone avenues
+      if(x>-13.4&&x<-7.6&&z>-13.4&&z<-8.6)continue;                 // bridgehead
+      earth.ball(x,groundY(x,z)+.022,z,.030+wrand()*.016,.026+wrand()*.012,.030+wrand()*.016,wildCols[placed%3]!,0);
+      placed++;
+    }
+  }
+
   addFenceBorders(earth);
   // A single optional night-only opaque batch: grounded architectural lamps,
   // warm villa windows, and distant coastal starry pin-lights (no floating water/palm blobs).
-  const breath=new BreathingLights(night.p);
+  // (breath is created earlier, before the palms are planted.)
   // Share the three existing batches: no additional materials, dynamic lights
   // or independently drawn props for the village.
   addVillagePier(earth,water,night,malibuShore);

@@ -14,7 +14,6 @@ import { buildFurniture } from "./furniture";
 import { buildCourtyardDecor } from "./courtyardDecor";
 import { createViewController } from "./views";
 import { batchWalls } from "./wallBatches";
-import { LAYOUT } from "./villaConfig";
 import type { DayPhase, FloorView, RoomName } from "../houseConfig";
 
 /**
@@ -180,16 +179,18 @@ function classifyMaterial(
  * 即立柱/斜撑/棂条/栏杆/窗框条这类）一律不投影——细柱子不再往粉墙
  * 和门廊地面泼杂乱暗灰影，只剩墙体与屋顶这些大面参与投影。墙/板/
  * 瓦都是「一维薄、两维大」，不会被误伤；树干直径 0.19 也不在内。
- * 其中白色饰条（trim/windowTrim）细件若落在西侧门廊或花房弧圈
- * （含正上方二楼弧圈）范围内，再关受影：檐影不再把白柱切成黑灰
- * 一截。合批键对 vc-frame 桶带受影维度（见 mergeGroupMeshes），
- * 关掉的受影不会被同桶大件的 receiveShadow 传染回来。
+ * 全屋白色饰条（trim/windowTrim：立柱/拱门/窗框）一律关受影
+ * （主人 2026-12-14 定）：二楼玻璃房立柱、正门门廊柱与一楼花房
+ * 统一，不再背光发灰、上下断层。合批后 vc-frame 桶只含白饰条，
+ * 全桶 receiveShadow=false，不会被同桶大件传染回来。
  */
 function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
   const size = new THREE.Vector3();
-  const wp = new THREE.Vector3();
   root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+    if (!(o instanceof THREE.Mesh)) return;
+    const mat = o.material as THREE.Material;
+    if (mat === mats.trim || mat === mats.windowTrim) o.receiveShadow = false;
+    if (o instanceof THREE.InstancedMesh) return;
     const geo = o.geometry;
     if (!geo) return;
     if (!geo.boundingBox) geo.computeBoundingBox();
@@ -200,14 +201,6 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
     const sorted = [size.x, size.y, size.z].sort((a, b) => a - b);
     if (!(sorted[1]! <= 0.105 && sorted[2]! >= 0.30)) return;
     o.castShadow = false;
-    const mat = o.material as THREE.Material;
-    if ((mat === mats.trim || mat === mats.windowTrim) && o.receiveShadow) {
-      o.getWorldPosition(wp);
-      const ring = Math.hypot(wp.x - LAYOUT.sunroom.cx, wp.z - LAYOUT.sunroom.cz);
-      const inSunroomArc = ring >= 2.1 && ring <= 2.7 && wp.y <= 4.1;
-      const inWestPorch = wp.x <= -3.55 && wp.y <= 3.1;
-      if (inSunroomArc || inWestPorch) o.receiveShadow = false;
-    }
   });
 }
 

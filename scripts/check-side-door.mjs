@@ -39,8 +39,8 @@ assert(m.sideDoorCream.emissiveIntensity>=0.04&&m.sideDoorCream.emissiveIntensit
 assert(doorMeshes.some(p=>p.o.material===m.sideDoorCream),"cream frame pieces present");
 assert(!doorMeshes.some(p=>p.o.material===m.stone),"no dirty stone left in the door leaf");
 
-// 3) 下半门板：奶油浅粉 #FADBE2，顶边咬入中横档（≥ rel 0.78），破缝已堵。
-assert.equal(m.sideDoorPink.color.getHex(),0xfadbe2,"panel pink is #FADBE2");
+// 3) 下半门板：浅干枯玫瑰米粉 #E8CFCB（2026-12-14 南法配色替换 #FADBE2），顶边咬入中横档（≥ rel 0.78），破缝已堵。
+assert.equal(m.sideDoorPink.color.getHex(),0xe8cfcb,"panel pink is #E8CFCB");
 assert(m.sideDoorPink.emissiveIntensity>=0.04&&m.sideDoorPink.emissiveIntensity<=0.06,
   "panel emissive base sits in 0.04~0.06");
 const panel=doorMeshes.find(p=>p.o.material===m.sideDoorPink);
@@ -58,4 +58,4 @@ assert(handle.length>=3,"champagne backplate, neck and knob present");
 assert(handle.some(p=>Math.abs(p.c.z+0.85)<0.02&&Math.abs(p.c.y-(FLOOR_Y.f1+0.92))<0.03&&p.b.min.x<-3.63),
   "knob sits proud of the leaf at the documented spot");
 
-console.log("Side door OK: lantern removed, cream #FFF7ED frame with 0.05 base glow, pink #FADBE2 panel with seam closed, slim muntins, champagne knob.");
+console.log("Side door OK: lantern removed, cream #FFF7ED frame with 0.05 base glow, dried-rose #E8CFCB panel with seam closed, slim muntins, champagne knob.");

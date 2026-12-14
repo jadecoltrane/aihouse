@@ -1,9 +1,12 @@
 import * as T from "three";
-import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
+import { PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 const CLEAR_DAY: typeof PHASE_LOOK.day = {
   ...PHASE_LOOK.day,
-  bg: "#9fd4f2", fogNear: 88, fogFar: 146,
+  // Fog colour: pale milk pink-blue, so the far shore and lighthouse
+  // slopes melt into cream haze while the villa (well inside fogNear)
+  // keeps its crisp pink-and-white contrast.
+  bg: "#e9f3f7", fogNear: 76, fogFar: 140,
   hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.24,
   sunColor: 0xfff5e2, sunIntensity: 1.92, shadowIntensity: .64,
   fillColor: 0xfff6ee, fillIntensity: 1.152,
@@ -28,10 +31,10 @@ export function villaRoomLight(phase: DayPhase, index: number) {
   const look = phaseLook(phase);
   const zone = ROOM_LIGHTS[index];
   if (phase === "night" || !zone) return {
-    // 夜里室内主光改清透奶白 #FFF8F5（主人 2026-12-14 定）：不再用
-    // NIGHT_SILK 暖橘铺满房间，粉白砖/壁纸/白沙发还原本来颜色；
+    // 夜里室内主光珍珠奶油白 #FFF3E6（主人 2026-12-14 定）：微微带暖、
+    // 既不惨白也不回暗黄；强度已在 PHASE_LOOK.night 回收约 33%。
     // 暖金只留壁炉、灯罩、串灯等局部灯具（lampWarm 仍走 NIGHT_SILK）。
-    color: phase === "night" ? 0xfff8f5 : 0xffdfb8,
+    color: phase === "night" ? 0xfff3e6 : 0xffdfb8,
     intensity: look.interiorLightIntensity, range: look.interiorLightRange, decay: look.interiorLightDecay,
   };
   const [color, radius, weight] = zone;
@@ -50,37 +53,40 @@ export function createSunlitSky() {
   const w = canvas.width = 1024, h = canvas.height = 512;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  // Candy gradient (Jade 2026-12-14): clear sky blue at the zenith,
+  // soft pale blue mid-sky, melting into creamy cherry-blossom pink-white
+  // at the horizon line (v = .5). Below the horizon the sea covers
+  // almost everything; keep a quiet blue-grey falloff there.
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#2380cf");
-  sky.addColorStop(.28, "#4aa8eb");
-  sky.addColorStop(.48, "#72c2f5");
-  sky.addColorStop(.57, "#c0e4f9");
-  sky.addColorStop(.72, "#cce5ef");
-  sky.addColorStop(1, "#9cc8da");
+  sky.addColorStop(0, "#78C2FF");
+  sky.addColorStop(.30, "#93D0FF");
+  sky.addColorStop(.44, "#BFE4FF");
+  sky.addColorStop(.50, "#FFEFF4");
+  sky.addColorStop(.56, "#FDEDF2");
+  sky.addColorStop(.75, "#cfe6ef");
+  sky.addColorStop(1, "#a8cade");
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
-  // Each bank has a flat hazy base and stylized fluffy cumulus lobes.
-  const banks = [
-    [.075,.502,38,6.5], [.285,.485,54,8.5], [.475,.510,33,6.2],
-    [.685,.490,48,8.2], [.875,.504,36,6.4], [.185,.516,24,4.8], [.585,.514,26,5.0],
-  ] as const;
+  // The old row of horizon-hugging cloud banks read as one harsh white
+  // band across mid-screen; it is gone. The puffy drifting cumulus now
+  // live in dayDream.ts as real geometry — the canvas keeps only two
+  // faint high wisps so the painted sky is never dead flat.
   const lobes = [
     [-.75,.10,.38,.74],[-.48,-.05,.48,.92],[-.17,-.32,.58,1.15],
     [.13,-.49,.55,1.20],[.37,-.20,.43,.96],[.60,-.05,.40,.72],[.80,.16,.29,.58],
   ] as const;
-  const soft = (x:number,y:number,rx:number,ry:number,light:boolean) => {
+  const soft = (x:number,y:number,rx:number,ry:number) => {
     ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
     const g=ctx.createRadialGradient(0,-.12,0,0,0,1);
-    g.addColorStop(0, light?"rgba(255,254,250,.98)":"rgba(198,224,246,.65)");
-    g.addColorStop(.60, light?"rgba(255,252,246,.88)":"rgba(210,231,249,.50)");
+    g.addColorStop(0, "rgba(255,254,250,.55)");
+    g.addColorStop(.60, "rgba(255,252,246,.38)");
     g.addColorStop(1, "rgba(232,245,255,0)");
     ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
   };
-  for(const [u,v,rx,ry] of banks)for(const dx of [-w,0,w]){
+  for(const [u,v,rx,ry] of [[.22,.315,52,6.5],[.68,.285,64,7.5]] as const)for(const dx of [-w,0,w]){
     const x=u*w+dx,y=v*h;
-    soft(x,y+ry*.28,rx*.88,ry*.64,false);
-    for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy,true);
+    for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy);
   }
   const map = new T.CanvasTexture(canvas);
   map.mapping = T.EquirectangularReflectionMapping;

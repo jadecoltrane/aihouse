@@ -6,7 +6,7 @@ import { PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 type Pt=[number,number,number];
 const tau=2*Math.PI;
-const gold=0xd39b56, honey=0xffbf66, milk=0xffe3a2;
+const gold=0xd39b56, milk=0xffe3a2;
 
 /** A single night-only vertex-colour pass. The faint parts lie on the
  * receiving surfaces; no point lights, sprites, shadows or camera copies. */

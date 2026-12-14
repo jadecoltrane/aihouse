@@ -17,12 +17,13 @@ const { buildVilla } = await import("../client/src/house/index.ts");
 assert(PHASE_LOOK.night.shadowIntensity <= 0.1, "night moon shadow must be a whisper, not hard blocks");
 assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
 
-// 2b. 白饰条夜间自发光托底 0.06~0.10，与花房立柱一致；白天仍随墙面。
+// 2b. 白饰条夜间统一 #FFF5EB 托底 0.10~0.15，全屋对齐花房；白天仍随墙面。
 {
   const m = createMaterials(2);
   applyPhaseToMaterials(m, "night");
   for (const mat of [m.trim, m.windowTrim]) {
-    assert(mat.emissiveIntensity >= 0.06 && mat.emissiveIntensity <= 0.10,
+    assert.equal(mat.emissive.getHex(), 0xfff5eb, "white trim night glow is warm cream #FFF5EB");
+    assert(mat.emissiveIntensity >= 0.10 && mat.emissiveIntensity <= 0.15,
       `white trim night base glow in range, got ${mat.emissiveIntensity}`);
   }
   applyPhaseToMaterials(m, "day");
@@ -68,6 +69,14 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
       && (o.material?.vertexColors || o.material?.roughness === 0.82));
     assert(clean, `${name} keeps a no-cast/no-receive white trim batch after merging`);
   }
+  // 全屋白饰条桶（vc-frame，初始 emissive #FFFDF9 珍珠纯白，2026-12-14 配色）合批后一律不受影。
+  let frameBatches = 0;
+  villa.group.traverse(o => {
+    if (!o.isMesh || o.material?.emissive?.getHex?.() !== 0xfffdf9) return;
+    frameBatches++;
+    assert.equal(o.receiveShadow, false, "white trim batch must not receive shadow anywhere");
+  });
+  assert(frameBatches >= 3, `white trim batches found (${frameBatches})`);
   villa.group.traverse(o => {
     if (!o.isMesh || !o.castShadow) return;
     const geo = o.geometry;
@@ -79,8 +88,8 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
   });
 }
 
-// 室内夜光去黄提亮（主人 2026-12-14 追加）：夜晚主光/补光改奶白中性，
-// 室内亮度 +20%~30%，暖金只留局部灯具。
+// 室内夜光回收（主人 2026-12-14 追加）：珍珠奶油白 #FFF3E6，
+// 室内亮度较过曝版回收 30%~35%，暖金只留局部灯具，外墙/夜空不动。
 {
   const { villaRoomLight } = await import("../client/src/house/sunlitSky.ts");
   const night = PHASE_LOOK.night;
@@ -88,10 +97,13 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
   assert.equal(night.hemiGround, 0xfaf8ff, "night hemi ground is neutral white");
   assert.equal(night.sunColor, 0xfff6f0, "night moonlight is milky white");
   assert.equal(night.fillColor, 0xfaf8ff, "night fill is neutral white");
-  assert(night.interiorLightIntensity >= 3.15 * 1.2 && night.interiorLightIntensity <= 3.15 * 1.3,
-    `interior brightness +20-30%, got ${night.interiorLightIntensity}`);
+  assert(night.interiorLightIntensity >= 3.94 * 0.65 && night.interiorLightIntensity <= 3.94 * 0.70,
+    `interior brightness -30-35%, got ${night.interiorLightIntensity}`);
+  assert(night.interiorEmissive >= 0.065 * 0.65 && night.interiorEmissive <= 0.065 * 0.70,
+    `interior emissive -30-35%, got ${night.interiorEmissive}`);
+  assert.equal(night.bg, "#23304f", "night sky unchanged");
   for (let i = 0; i < 6; i++) {
-    assert.equal(villaRoomLight("night", i).color, 0xfff8f5, `room ${i} night light is milky white`);
+    assert.equal(villaRoomLight("night", i).color, 0xfff3e6, `room ${i} night light is pearl cream`);
   }
   const m = createMaterials(2);
   applyPhaseToMaterials(m, "night");
@@ -99,6 +111,16 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
   assert.equal(m.lampWarm.emissive.getHex(), 0xffdfb9, "lamp shades keep local warm silk");
   assert.equal(m.curtainCream.emissive.getHex(), 0xfff3ea, "curtains follow milky main light");
   assert.equal(m.floor.emissive.getHex(), 0xffe4c8, "floor no longer amber at night");
+  assert(m.wallInner.emissiveIntensity <= 0.036 * 0.70, "inner wall emissive pulled back");
+  assert(m.floor.emissiveIntensity <= 0.032 * 0.70, "floor emissive pulled back");
+  assert(m.curtainCream.emissiveIntensity <= 0.30 * 0.70, "curtain emissive pulled back");
+  // 夜晚主方向光投影彻底关（scene.tsx 源码断言），白天仍投。
+  const { readFileSync: readScene } = await import("node:fs");
+  const sceneSrc = readScene(new URL("../client/src/scene.tsx", import.meta.url), "utf8");
+  assert(sceneSrc.includes('sun.castShadow = phase !== "night"'), "moonlight casts no shadow at night");
+  const bounceSrc = readScene(new URL("../client/src/house/roomBounce.ts", import.meta.url), "utf8");
+  assert(bounceSrc.includes("0xfff3e6"), "room wash is pearl cream");
+  assert(bounceSrc.includes('indoor ? "0.67"'), "indoor wash pulled back ~33%");
 }
 
 // 月亮抬高（主人 2026-12-14 追加）：moonV 必须在地平线之上至少 10°，
@@ -111,4 +133,4 @@ assert.equal(PHASE_LOOK.day.shadowIntensity, 0.64);
   assert(Number(moonMatch[1]) >= 10, `moon raised at least 10 degrees, got ${moonMatch[1]}`);
 }
 
-console.log("Column shadows OK: slim members cast nothing, porch/sunroom white posts receive nothing, night moon shadow 0.05, white trim night glow 0.08, moon raised above the roofline.");
+console.log("Column shadows OK: slim members cast nothing, all white trim receives nothing, moonlight casts nothing at night, white trim #FFF5EB glow 0.12, interior pearl cream pulled back ~33%.");

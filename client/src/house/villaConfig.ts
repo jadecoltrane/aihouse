@@ -21,20 +21,21 @@ export const RIDGE_Y = 7.98;
 
 /** 材质色值（奶油白外墙＋鲜奶油白窗框 #FFFDF8＋香草奶白内墙＋高透微蓝清玻璃）。 */
 export const VILLA_COLORS = {
-  wallCream: 0xffe6eb, // 法式奶油粉白外墙（提亮带粉，告别发灰米黄）
-  windowWhite: 0xfff7ed, // 极净瓷白外窗框、窗套、外凸窗台板与阳台护栏
-  tileRoof: 0xe3a7b8, // 柔和浅玫瑰粉瓦（对齐楼下店铺屋顶，不艳不发灰）
-  tileRoofLight: 0xf6d3dd, // 浅粉瓦边
+  // 南法奶油玫瑰庄园配色（主人 2026-12-14 定）：只换色值，不动结构与光照。
+  wallCream: 0xf7efea, // 法式奶油象牙白外墙
+  windowWhite: 0xfffdf9, // 珍珠纯白：窗框/腰线/门廊立柱/花房框架/雕花围栏
+  tileRoof: 0xc68b90, // 莫兰迪干枯玫瑰粉哑光陶瓦
+  tileRoofLight: 0xdbb7ba, // 干枯玫瑰浅瓦边
   awningPink: 0xe3a7b8, // 柔和浅玫瑰粉遮阳篷（与屋顶瓦同色，不艳不红）
-  doorPink: 0xe3a7b8, // 柔和浅玫瑰粉主门（与屋顶瓦同色系）
-  shutterPink: 0xeba5bc, // 明亮粉蔷薇百叶窗
+  doorPink: 0xe8cfcb, // 浅干枯玫瑰米粉（门板与同系点缀）
+  shutterPink: 0xeba5bc, // 明亮粉蔷薇点缀（花簇等沿用；百叶本体走 shutterSage 鼠尾草灰绿）
   curtainCream: 0xfffcf7, // 洁净奶油白纱帘
   curtainPink: 0xfbe5ee, // 清透樱花粉纱帘
   mintLeaf: 0x7cb88b, // 鲜活法式薄荷鼠尾草绿枝叶
-  champagne: 0xefd8e2, // 轻奢法式珍珠玫瑰银（通透干净、绝不发土发灰）
+  champagne: 0xd4ba90, // 哑光香槟金（线脚与门把手）
   woodLight: 0xe8d3b5, // 清爽浅蜜橡木
   woodWalnut: 0x9b7a62, // 温润浅胡桃木
-  stoneWarm: 0xf2ebe1, // 明净奶油石灰石基座
+  stoneWarm: 0xe5ddd4, // 浅石灰岩米灰（墙裙/石阶侧面/围栏基座）
   stoneCap: 0xfbf7f1, // 瓷白顶沿压顶石
   stoneDark: 0xd8cec0, // 柔和浅暖灰暗槽
   paveWarm: 0xf7f0e4, // 亮奶油前院石板

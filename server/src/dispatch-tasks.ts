@@ -19,10 +19,6 @@ async function list(ctx:Ctx){
  const [live,recent]=await Promise.all([db.select().from(table).where(inArray(table.state,[...pending,...active])),db.select().from(table).orderBy(desc(table.createdAt)).limit(100)]);
  return [...new Map([...recent,...live].map(t=>[t.id,t])).values()].sort((a,b)=>b.createdAt-a.createdAt);
 }
-async function create(ctx:Ctx,memberId:Task["memberId"],task:string){
- const now=Date.now(),row:Task={id:"T-"+crypto.randomUUID(),memberId,task,state:"queued",risk:"",brief:"",result:"",createdAt:now,updatedAt:now,revision:0};
- await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);return row;
-}
 /** 本地队列直跑成员（主人 2026-12-14 定，取消排队等小叽预检）：
  *  CLI 成员建单即 ready、brief=原任务、risk=""，门铃带任务 JSON 落桥的
  *  本地队列由执行器直接跑；gpt-chat 仍走 web_wait 人工转交（不带任务）；

@@ -2,7 +2,7 @@ import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
-const WHITE=0xfff7ea, PINK=0xe29eb2, MINT=0xc2d8cc, MINT_DARK=0x82a696;
+const WHITE=0xfff7ea, PINK=0xdfb4bf, MINT=0xc2d8cc, MINT_DARK=0x82a696; // PINK desaturated to Morandi pale pink (2026-12-14)
 const TEAL=0x7ba7a5, WARM=0xffdca8, WOOD=0xcba07e;
 
 /** Grade and protected walk align with the existing square. All scenery is
@@ -36,21 +36,24 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
     if(lit) front(night,x,y,z-.002,w*.93,h*.92,WARM);
   };
 
-  // Strawberry-striped gelato kiosk. Two-sided scoop totem reads in orbit.
+  // Gelato kiosk, desaturated to the manor palette (Jade 2026-12-14):
+  // cream white / Morandi pale pink / sage awning, softer body pinks.
+  // Two-sided scoop totem reads in orbit.
   {
     const {x,z}=SHOP_PLAZA.ice;
+    const AWNING=[WHITE,0xe3c3c9,0xa9bcae] as const; // cream / Morandi pink / sage
     pavement(x,z+.08,2.55,1.35);
     box(x,.115,z,2.25,.142,1.36,0xf5d9ca);
     box(x,.81,z+.60,2.17,1.56,.115,0xffe3d5);
     box(x-.99,.79,z+.14,.105,1.48,.87,0xf8c1b8);
     box(x+.99,.79,z+.14,.105,1.48,.87,0xf8d1c0);
     post(x-.96,z-.57,1.58);post(x+.96,z-.57,1.58);
-    box(x,.42,z-.58,1.96,.64,.20,0xf3a7be);
+    box(x,.42,z-.58,1.96,.64,.20,0xe7c6cb);
     box(x,.77,z-.61,2.05,.11,.37,WHITE);
-    box(x,1.54,z,2.22,.10,1.28,0xffc0cf);
+    box(x,1.54,z,2.22,.10,1.28,0xf0dade);
     // Fabric slopes down to the storefront; the scallop tips stay above the path.
     for(let i=0;i<7;i++){
-      const l=x-1.18+i*.337,r=l+.337,m=(l+r)/2,k=i%2===0?PINK:WHITE;
+      const l=x-1.18+i*.337,r=l+.337,m=(l+r)/2,k=AWNING[i%3]!;
       earth.quad([l,1.68,z+.70],[r,1.68,z+.70],[r,1.50,z-.86],[l,1.50,z-.86],k);
       front(earth,m,1.451,z-.862,.337,.098,k);
       earth.tri([l,1.405,z-.863],[m,1.367,z-.863],[r,1.405,z-.863],k);
@@ -58,14 +61,14 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
     // A second fascia reads from the ocean side; storefront still faces the path.
     for(let i=0;i<7;i++){
       const bx=x-1.01+i*.337;
-      box(bx,1.424,z+.665,.325,.179,.022,i%2===0?PINK:WHITE);
+      box(bx,1.424,z+.665,.325,.179,.022,AWNING[i%3]!);
     }
     box(x,1.526,z+.674,2.34,.040,.030,WHITE);
     const zz=z+.16;
     earth.tube([x,1.70,zz],[x,2.042,zz],.047,.205,0xd39460,9);
-    earth.ball(x,2.16,zz,.245,.245,.239,0xfd92b1,0);
+    earth.ball(x,2.16,zz,.245,.245,.239,0xf0a7bb,0);
     earth.ball(x+.106,2.32,zz-.016,.154,.153,.16,0xfff4dd,0);
-    earth.ball(x+.144,2.46,zz,.058,.055,.053,0xe64f78,0);
+    earth.ball(x+.144,2.46,zz,.058,.055,.053,0xcf7285,0);
     // Counter cooler with supported bins and utensil queue.
     box(x-.36,.86,z-.38,.97,.17,.38,0xaed4ca);
     box(x-.36,.959,z-.38,1.02,.055,.42,WHITE);

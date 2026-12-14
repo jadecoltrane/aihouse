@@ -1,0 +1,213 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { malibuShore } from "./malibu";
+import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
+
+/**
+ * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
+ * slowly right, a faint rainbow over the far lighthouse, sparse falling
+ * petals / gold dust motes, twinkling sea-and-pool sparkles and two soft
+ * glow sprites standing in for bloom. Everything lives in one group the
+ * scene only shows in the day phase; no postprocessing, no new lights,
+ * a handful of draw calls. The villa itself is untouched.
+ */
+
+const tau = Math.PI * 2;
+// Deterministic scatter so every load paints the same sky.
+const rng = (seed: number) => {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+};
+
+function softDotTexture(inner: string, outer: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.55, outer);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+function colored(geo: T.BufferGeometry, hex: number) {
+  const c = new T.Color(hex);
+  const n = geo.getAttribute("position").count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute("color", new T.BufferAttribute(arr, 3));
+  return geo;
+}
+
+/** One puffy cumulus: flattened spheres, snow-white tops, the underside
+ *  blushing faint warm pink / lavender. */
+function cloud(rand: () => number, scale: number) {
+  const puffs: T.BufferGeometry[] = [];
+  const lobes = 5 + Math.floor(rand() * 2);
+  for (let i = 0; i < lobes; i++) {
+    const f = lobes === 1 ? 0.5 : i / (lobes - 1);
+    const r = (0.55 + Math.sin(f * Math.PI) * 0.75 + rand() * 0.18) * scale;
+    const x = (f - 0.5) * scale * 3.1;
+    const y = Math.sin(f * Math.PI) * scale * 0.42 + rand() * scale * 0.16;
+    const top = new T.SphereGeometry(r, 10, 8).scale(1.25, 0.62, 0.9).translate(x, y, 0);
+    puffs.push(colored(top, 0xffffff));
+    // Soft tinted belly tucked under each main lobe.
+    const belly = new T.SphereGeometry(r * 0.82, 9, 7).scale(1.3, 0.5, 0.92)
+      .translate(x + scale * 0.1, y - r * 0.34, 0);
+    puffs.push(colored(belly, i % 2 ? 0xf7e3ee : 0xe9e4f7));
+  }
+  const merged = mergeGeometries(puffs, false);
+  puffs.forEach((p) => p.dispose());
+  return merged;
+}
+
+export function createDayDream() {
+  const group = new T.Group();
+  group.name = "day_dream_decor";
+  const rand = rng(20261214);
+
+  // --- Puffy anime clouds, far over the bay, drifting right. ---
+  const cloudMat = new T.MeshBasicMaterial({
+    vertexColors: true, fog: false, transparent: true, opacity: 0.96, depthWrite: false,
+  });
+  const clouds: { mesh: T.Mesh; speed: number }[] = [];
+  const cloudSpots: [number, number, number, number][] = [
+    // x, y, z, scale
+    [-52, 27, -68, 3.4], [-16, 31, -78, 4.2], [22, 25, -64, 3.0],
+    [58, 30, -80, 3.8], [84, 24, -60, 2.6], [-84, 29, -74, 3.1],
+  ];
+  for (const [x, y, z, s] of cloudSpots) {
+    const geo = cloud(rand, s);
+    if (!geo) continue;
+    const mesh = new T.Mesh(geo, cloudMat);
+    mesh.position.set(x, y, z);
+    mesh.renderOrder = -1;
+    group.add(mesh);
+    clouds.push({ mesh, speed: 0.22 + rand() * 0.25 });
+  }
+
+  // --- Faint rainbow arc over the far lighthouse (opacity ~0.22). ---
+  {
+    const bands: [number, number][] = [
+      [13.0, 0xf7a8b8], [13.55, 0xfbc79a], [14.1, 0xfdf0a0],
+      [14.65, 0xa8dcb0], [15.2, 0x9ec9ee], [15.75, 0xc3b2e8],
+    ];
+    const rings: T.BufferGeometry[] = [];
+    for (const [r, hex] of bands) {
+      rings.push(colored(new T.RingGeometry(r, r + 0.55, 48, 1, 0, Math.PI), hex));
+    }
+    const geo = mergeGeometries(rings, false);
+    rings.forEach((r) => r.dispose());
+    if (geo) {
+      const mat = new T.MeshBasicMaterial({
+        vertexColors: true, transparent: true, opacity: 0.22,
+        side: T.DoubleSide, fog: false, depthWrite: false,
+      });
+      const bow = new T.Mesh(geo, mat);
+      bow.position.set(MALIBU_LIGHTHOUSE.x + 2, 1.0, -66);
+      bow.renderOrder = -1;
+      group.add(bow);
+    }
+  }
+
+  // --- Falling petals + gold dust motes around the courtyard. ---
+  const moteTex = softDotTexture("rgba(255,255,255,1)", "rgba(255,255,255,.38)");
+  const MOTES = 34;
+  const motePos = new Float32Array(MOTES * 3);
+  const moteCol = new Float32Array(MOTES * 3);
+  const moteSeed: { x: number; z: number; speed: number; phase: number }[] = [];
+  for (let i = 0; i < MOTES; i++) {
+    const x = -13 + rand() * 28, z = -11 + rand() * 26, y = 0.4 + rand() * 7;
+    motePos.set([x, y, z], i * 3);
+    const c = new T.Color(i < 22 ? 0xf8c3d4 : 0xffd98c);
+    moteCol.set([c.r, c.g, c.b], i * 3);
+    moteSeed.push({ x, z, speed: 0.16 + rand() * 0.2, phase: rand() * tau });
+  }
+  const moteGeo = new T.BufferGeometry();
+  moteGeo.setAttribute("position", new T.BufferAttribute(motePos, 3));
+  moteGeo.setAttribute("color", new T.BufferAttribute(moteCol, 3));
+  const moteMat = new T.PointsMaterial({
+    size: 0.42, map: moteTex ?? undefined, transparent: true, opacity: 0.85,
+    vertexColors: true, depthWrite: false, sizeAttenuation: true, fog: false,
+  });
+  const motes = new T.Points(moteGeo, moteMat);
+  motes.frustumCulled = false;
+  group.add(motes);
+
+  // --- Twinkling diamond sparkles on the sea and the pool. ---
+  const SPARKS = 48;
+  const sparkPos = new Float32Array(SPARKS * 3);
+  for (let i = 0; i < SPARKS; i++) {
+    if (i < 42) {
+      const a = rand() * tau, r = malibuShore(a) + 1.5 + rand() * 13;
+      sparkPos.set([r * Math.cos(a), -0.126, r * Math.sin(a)], i * 3);
+    } else {
+      sparkPos.set([10.45 + (rand() - 0.5) * 4.6, 0.138, 4.1 + (rand() - 0.5) * 2.7], i * 3);
+    }
+  }
+  const sparkGeo = new T.BufferGeometry();
+  sparkGeo.setAttribute("position", new T.BufferAttribute(sparkPos, 3));
+  const sparkMat = new T.PointsMaterial({
+    size: 0.55, map: moteTex ?? undefined, transparent: true, opacity: 0.4,
+    color: 0xf4feff, depthWrite: false, sizeAttenuation: true,
+    blending: T.AdditiveBlending, fog: false,
+  });
+  const sparks = new T.Points(sparkGeo, sparkMat);
+  sparks.frustumCulled = false;
+  group.add(sparks);
+
+  // --- Soft glow sprites: the low-cost bloom stand-in, only on the
+  // brightest daytime highlights (fountain crown, pool glint). ---
+  const glowTex = softDotTexture("rgba(255,252,240,.9)", "rgba(255,244,214,.28)");
+  if (glowTex) {
+    const glowAt = (x: number, y: number, z: number, s: number, opacity: number) => {
+      const mat = new T.SpriteMaterial({
+        map: glowTex, transparent: true, opacity, depthWrite: false,
+        blending: T.AdditiveBlending, fog: false,
+      });
+      const spr = new T.Sprite(mat);
+      spr.position.set(x, y, z);
+      spr.scale.set(s, s, 1);
+      group.add(spr);
+    };
+    glowAt(-3.35, 1.7, 5.55, 3.4, 0.15); // fountain crown splash
+    glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
+  }
+
+  group.visible = false;
+  const tick = (dt: number, t: number, reduced: boolean) => {
+    if (!group.visible) return;
+    sparkMat.opacity = 0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6));
+    if (reduced) return;
+    for (const c of clouds) {
+      c.mesh.position.x += c.speed * dt;
+      if (c.mesh.position.x > 115) c.mesh.position.x = -115;
+    }
+    const pos = moteGeo.getAttribute("position");
+    for (let i = 0; i < MOTES; i++) {
+      const seed = moteSeed[i]!;
+      let y = pos.getY(i) - seed.speed * dt;
+      if (y < 0.25) {
+        y = 6.6 + ((i * 37) % 13) * 0.11;
+        pos.setX(i, seed.x);
+        pos.setZ(i, seed.z);
+      } else {
+        pos.setX(i, seed.x + Math.sin(t * 0.7 + seed.phase) * 0.35);
+      }
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+    moteMat.opacity = 0.72 + 0.16 * Math.sin(t * 2.3);
+  };
+  return { group, tick };
+}

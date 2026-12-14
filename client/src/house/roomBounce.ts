@@ -7,10 +7,10 @@ import { roomEmission, poolVertex } from "./roomLightBudget";
 // Soft cove spill is attached to the wallpaper after wall transforms. It
 // follows the attic pitch and recedes with the cut rather than floating as
 // a light strip when a room opens. No new lamps, draw passes or glow sprites.
-// 室内洗光改清透奶白 #FFF8F5（主人 2026-12-14 定，与房间主光同色）：
-// 原 NIGHT_SILK 暖橘洗光把地板和墙面整片染黄；暖金只保留在花园洗光
-// 与门廊灯等局部（下方 garden/entry 分支各自的颜色不动）。
-const silk=new T.Color(0xfff8f5);
+// 室内洗光珍珠奶油白 #FFF3E6（主人 2026-12-14 定，与房间主光同色）：
+// 微暖不发黄；室内洗光强度在下方 shader 里回收约 33%（×0.67），
+// 花园/门廊局部洗光不动，暖金只保留在那些局部。
+const silk=new T.Color(0xfff3e6);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
 const wallWash=`
@@ -121,7 +121,7 @@ export function bindRoomBounce(root:T.Group){
     const parent=o.parent?.name??"";
     // A single unbaked windowTrim mesh can remain in either batch. Keep
     // the mouldings and landing lit along with the vertex-colour parts.
-    const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xffebd0;
+    const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xfffdf9 || mat.emissive.getHex()===0xffebd0;
     const liftIvory=mat.emissive.getHex()===0xfff2dc || mat.emissive.getHex()===0xfff0d8;
     const entryRanges=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
       ? o.userData.wallRanges : undefined;
@@ -185,7 +185,7 @@ export function bindRoomBounce(root:T.Group){
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += .17*(1.-roomBounceGain)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "0.67" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           #include <opaque_fragment>`);
@@ -202,6 +202,6 @@ export function bindRoomBounce(root:T.Group){
   return (phase:DayPhase)=>{
     emission.setPhase(phase);
     gain.value=phase==="night"?1:0;
-    if(lace && originalShade!==undefined)lace.emissiveIntensity=phase==="night" ? .79 : originalShade;
+    if(lace && originalShade!==undefined)lace.emissiveIntensity=phase==="night" ? .53 : originalShade;
   };
 }
