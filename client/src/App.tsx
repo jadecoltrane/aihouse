@@ -6,6 +6,7 @@ import { TeamBar } from "./TeamBar";
 import { RoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
+import { useShanghaiWeather, CLEAR_WEATHER, PREVIEW_WEATHER, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
 import {defaultSheetHeight,nextDayMode,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
@@ -57,6 +58,9 @@ export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
   const [pure,setPure]=useState(false);
+  const [weatherMode,setWeatherMode]=useState<WeatherMode>("live");
+  const {reading:shanghai,status:weatherStatus}=useShanghaiWeather();
+  const weather=weatherMode==="live"?(shanghai?.mix??CLEAR_WEATHER):PREVIEW_WEATHER[weatherMode];
   const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseFor(new Date()));
   useEffect(()=>{const t=window.setInterval(()=>setAutoPhase(dayPhaseFor(new Date())),60000);return()=>window.clearInterval(t);},[]);
   const [dayMode,setDayMode]=useState<DayMode>("auto");
@@ -97,7 +101,14 @@ export function App() {
   const title=sheet?.kind==="member"?"成员状态":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":"成员状态 · 最近动态";
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
-      <Scene3D autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
+      <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
+      {!pure&&!sheet&&<div className="villa-weather" title="上海天气 · Open-Meteo">
+        <select aria-label="天气模式" value={weatherMode} onChange={e=>setWeatherMode(e.target.value as WeatherMode)}>
+          <option value="live">上海 · {shanghai?shanghai.label+(Number.isFinite(shanghai.temperature)?" "+Math.round(shanghai.temperature)+"°":"")+(weatherStatus==="offline"?"（缓存）":""):weatherStatus==="offline"?"暂不可用":"同步中"}</option>
+          <option value="clear">晴天预览</option><option value="cloudy">阴天预览</option><option value="rain">雨天预览</option><option value="snow">雪天预览</option>
+        </select>
+        <small>Open-Meteo</small>
+      </div>}
       <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
     </main>

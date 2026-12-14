@@ -68,7 +68,7 @@ export function createContinuousSky(){
   const uniforms={
     morningMap:{value:maps[0]},dayMap:{value:maps[1]},duskMap:{value:maps[2]},nightMap:{value:maps[3]},
     weights:{value:new T.Vector4(0,1,0,0)},nightRotation:{value:0},clock:{value:0},
-    sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},
+    sunDir:{value:new T.Vector3(0,1,0)},moonDir:{value:new T.Vector3(0,-1,0)},weatherCloud:{value:0},weatherMist:{value:0},
   };
   const material=new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,depthTest:false,toneMapped:false,fog:false,
@@ -84,6 +84,7 @@ export function createContinuousSky(){
       uniform vec4 weights;
       uniform float nightRotation,clock;
       uniform vec3 sunDir,moonDir;
+      uniform float weatherCloud,weatherMist;
       varying vec3 direction;
       vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)*0.159154943+.5,asin(clamp(d.y,-1.,1.))*.318309886+.5);}
       void main(){
@@ -123,6 +124,16 @@ export function createContinuousSky(){
         float crescent=outer*(1.-cutout);
         col+=vec3(.58,.68,.95)*exp(-md*md/.0025)*.10*moonVis;
         col=mix(col,vec3(1.,.87,.63),crescent*moonVis);
+        // Weather overlay on the existing sky draw. Muted lavender-silver
+        // clouds retain the original time-of-day palette and obscure stars.
+        if(weatherCloud>.001){
+          float layer=.64+.18*sin(d.x*8.+d.z*5.+clock*.025)+.14*sin(d.z*15.-d.y*7.-clock*.017);
+          float veil=weatherCloud*mix(.28,.98,smoothstep(.27,.76,layer+weatherCloud*.22));
+          vec3 overcast=mix(vec3(.48,.54,.64),vec3(.034,.049,.092),weights.w);
+          overcast=mix(overcast,vec3(.49,.37,.43),weights.z*.35);
+          col=mix(col,overcast*(.90+.14*layer),veil);
+        }
+        col=mix(col,mix(vec3(.55,.61,.68),vec3(.07,.09,.16),weights.w),weatherMist*.35*(1.-smoothstep(.0,.4,abs(d.y))));
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -133,6 +144,7 @@ export function createContinuousSky(){
   mesh.raycast=()=>{};
   return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
     setBodies(sun:T.Vector3,moon:T.Vector3){uniforms.sunDir.value.copy(sun);uniforms.moonDir.value.copy(moon);},
+    setWeather(cloud:number,mist:number){uniforms.weatherCloud.value=cloud;uniforms.weatherMist.value=mist;},
     tick(t:number){uniforms.clock.value=t;},dispose(){geometry.dispose();material.dispose();maps.forEach(m=>m.dispose());}};
 }
 

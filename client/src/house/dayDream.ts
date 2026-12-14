@@ -161,7 +161,8 @@ export function createDayDream() {
   }
 
   const cloudColors=[0xffd7c8,0xffffff,0xe6a7a6,0x415879].map(c=>new T.Color(c));
-  let gain=1;
+  const stormCloud=new T.Color();
+  let gain=1,windGain=1;
   const staticMaterials=new Map<T.Material,number>();
   group.traverse(o=>{
     if(o instanceof T.Mesh||o instanceof T.Sprite){
@@ -169,10 +170,12 @@ export function createDayDream() {
       for(const mat of materials)if(mat!==cloudMat)staticMaterials.set(mat,mat.opacity);
     }
   });
-  function setMix(w:PhaseWeights){
-    gain=w[1];
+  function setMix(w:PhaseWeights,cloud=0,wind=0){
+    gain=w[1]*(1-cloud*.92);windGain=1+wind*2;
     blendColor(cloudMat.color,w,cloudColors);
-    cloudMat.opacity=weighted(w,[.83,.96,.78,.55]);
+    stormCloud.setRGB(.32,.37,.44).multiplyScalar(1-w[3]*.76);
+    cloudMat.color.lerp(stormCloud,cloud*.76);
+    cloudMat.opacity=weighted(w,[.83,.96,.78,.55])+(1-weighted(w,[.83,.96,.78,.55]))*cloud*.65;
     motes.visible=sparks.visible=gain>.001;
     group.traverse(o=>{if(o instanceof T.Sprite)o.visible=gain>.001;});
     for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
@@ -184,7 +187,7 @@ export function createDayDream() {
     sparkMat.opacity = gain*(0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6)));
     if (reduced) return;
     for (const c of clouds) {
-      c.mesh.position.x += c.speed * dt;
+      c.mesh.position.x += c.speed * dt * windGain;
       if (c.mesh.position.x > 115) c.mesh.position.x = -115;
     }
     if(gain<=.001)return;

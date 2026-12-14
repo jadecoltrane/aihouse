@@ -683,6 +683,7 @@ export function buildMalibuNeighborhood():T.Group {
   const setSea=seaSky.setPhase;
   sea.userData.setSkyBodies=seaSky.setBodies;
   sea.userData.tickSkyBodies=seaSky.tick;
+  sea.userData.setWeather=seaSky.setWeather;
   const poolEffect=installPoolCaustics(sea.material,MALIBU_POOL);
   sea.userData.poolCaustics={tick:poolEffect.tick,pool:MALIBU_POOL};
   const wheel=createBayWheel(new PaintBatch(),ridgeHeight);

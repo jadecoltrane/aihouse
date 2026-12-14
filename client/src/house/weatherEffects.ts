@@ -1,0 +1,83 @@
+import * as T from "three";
+import type {WeatherMix} from "../weather";
+import {CLEAR_WEATHER} from "../weather";
+
+// Static seeds only. GPU wraps falling particles through a world-space volume.
+// No CPU particle loop, collisions, shadow maps or extra lights. Suppress
+// precipitation below the house roof within its footprint, even in cutaway.
+export function createWeatherEffects(mobile:boolean){
+  const rainCount=mobile?480:1000,snowCount=mobile?220:450;
+  const rand=(i:number,k:number)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x);};
+  const create=(count:number,rain:boolean)=>{
+    const n=rain?2:1,positions=new Float32Array(count*n*3),seeds=new Float32Array(count*n*2);
+    for(let i=0;i<count;i++){
+      for(let j=0;j<n;j++){
+        const k=i*n+j;
+        positions.set([(rand(i+1,1)-.5)*36,rand(i+1,2)*19,(rand(i+1,3)-.5)*36],k*3);
+        seeds.set([rand(i+1,4),j],k*2);
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute("position",new T.BufferAttribute(positions,3));
+    geometry.setAttribute("seed",new T.BufferAttribute(seeds,2));
+    const uniforms={clock:{value:0},strength:{value:0},wind:{value:0},night:{value:0},pixelRatio:{value:1}};
+    const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,depthTest:true,toneMapped:false,
+      vertexShader:`
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        attribute vec2 seed;
+        uniform float clock,strength,wind,pixelRatio;
+        varying float vAlpha;
+        void main(){
+          float speed=${rain?"7.0+seed.x*4.0":"0.58+seed.x*.64"};
+          vec3 p=position;
+          p.y=mod(position.y-clock*speed+190000.,19.);
+          p.x+=wind*(19.-p.y)*${rain?".17":".12"};
+          ${rain?"p.y+=seed.y*.24;p.x-=seed.y*wind*.05;":"p.x+=sin(clock*.65+seed.x*30.)*.55;p.z+=cos(clock*.47+seed.x*21.)*.35;"}
+          float shelter=(1.-step(4.05,abs(p.x)))*(1.-step(3.35,abs(p.z)))*(1.-step(8.5,p.y));
+          shelter=max(shelter,(1.-step(2.1,abs(p.x-1.8)))*(1.-step(1.5,abs(p.z+4.)))*(1.-step(3.6,p.y)));
+          vAlpha=(1.-shelter)*smoothstep(.0,.55,p.y)*(1.-smoothstep(17.5,19.,p.y))*smoothstep(seed.x-.08,seed.x+.08,strength);
+          vec4 mv=modelViewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp((11.+seed.x*5.)*pixelRatio/max(1.,-mv.z),1.,4.5*pixelRatio);
+          #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader:`
+        #include <common>
+        #include <logdepthbuf_pars_fragment>
+        uniform float strength,night;
+        varying float vAlpha;
+        void main(){
+          #include <logdepthbuf_fragment>
+          float a=vAlpha*${rain?".38":".82"}*mix(1.,.64,night);
+          ${rain?"":"a*=1.-smoothstep(.13,.5,length(gl_PointCoord-.5));"}
+          if(a<.006)discard;
+          gl_FragColor=vec4(mix(vec3(.79,.87,.95),vec3(.55,.65,.84),night),a);
+          #include <colorspace_fragment>
+        }`});
+    const mesh=rain?new T.LineSegments(geometry,material):new T.Points(geometry,material);
+    mesh.name=rain?"weather_rain_batch":"weather_snow_batch";mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=25;mesh.raycast=()=>{};
+    return {mesh,uniforms,geometry,material};
+  };
+  const rain=create(rainCount,true),snow=create(snowCount,false),group=new T.Group();
+  group.name="shanghai_weather_effects";group.add(rain.mesh,snow.mesh);
+  return {group,tick(t:number,mix:WeatherMix,night:number,ratio:number,moving:boolean){
+    for(const [batch,gain] of [[rain,mix.rain],[snow,mix.snow]] as const){
+      const value=gain*(mobile&&moving?.65:1);
+      batch.mesh.visible=value>.005;
+      if(!batch.mesh.visible)continue;
+      batch.uniforms.clock.value=t;batch.uniforms.strength.value=value;
+      batch.uniforms.wind.value=mix.wind;batch.uniforms.night.value=night;batch.uniforms.pixelRatio.value=ratio;
+    }
+  },dispose(){for(const batch of [rain,snow]){batch.geometry.dispose();batch.material.dispose();}}};
+}
+export function blendWeather(out:WeatherMix,target:WeatherMix,dt:number,reduced:boolean){
+  const t=reduced?1:1-Math.exp(-Math.min(dt,.1)/2.4);
+  let changed=false;
+  for(const k of Object.keys(CLEAR_WEATHER) as (keyof WeatherMix)[]){
+    const old=out[k],delta=target[k]-old;
+    out[k]=Math.abs(delta)<.0005?target[k]:old+delta*t;
+    changed=changed||Math.abs(out[k]-old)>1e-7;
+  }
+  return changed;
+}

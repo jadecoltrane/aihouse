@@ -15,6 +15,8 @@ import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
 import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
+import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
+import { CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
 import { createTapTracker, createFloorDoubleTap, type SceneAction } from "./villaInteraction";
@@ -44,6 +46,7 @@ type RoomName,
 type Props = {
   dayPhase: DayPhase;
   autoTime?: boolean;
+  weather?: WeatherMix;
   floorView: FloorView;
   /** 楼层按钮点按信号：递增一次平滑飞到 floorView。 */
   floorViewSignal: number;
@@ -103,7 +106,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     wrap.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.add(sky.mesh,fireflies.mesh);
+    const weatherFX=createWeatherEffects(mobileBudget);
+    const weather:WeatherMix={...CLEAR_WEATHER};
+    const fogWeather=new THREE.Color(0xa9b7c7),hemiWeather=new THREE.Color(0xc5d2e4);
+    scene.add(sky.mesh,fireflies.mesh,weatherFX.group);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
     scene.fog = horizonFog;
@@ -176,6 +182,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const sea=house.group.getObjectByName("malibu_sea_and_pool_batch");
     const setSeaBodies=sea?.userData.setSkyBodies as ((sun:THREE.Vector3,moon:THREE.Vector3)=>void)|undefined;
     const tickSeaBodies=sea?.userData.tickSkyBodies as ((t:number)=>void)|undefined;
+    const seaWeather=sea?.userData.setWeather as ((cloud:number,rain:number)=>void)|undefined;
     let horizonView=propsRef.current.floorView;
     let lastEnvironment=-Infinity,lastShadow=-Infinity;
     const shadowPosition=new THREE.Vector3();
@@ -186,6 +193,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(horizonFog.color,currentWeights,fogs.map(f=>new THREE.Color(f.color)));
       horizonFog.near=weighted(currentWeights,fogs.map(f=>f.near));
       horizonFog.far=weighted(currentWeights,fogs.map(f=>f.far));
+      fogWeather.setHex(currentWeights[3]>.5?0x24344e:0xa9b7c7);
+      horizonFog.color.lerp(fogWeather,weather.cloud*.22+weather.mist*.24);
+      horizonFog.near*=1-weather.mist*.42;
+      horizonFog.far*=1-weather.mist*.48;
       const widePose=coastCamera(camera.aspect);
       const angle=wide?0:THREE.MathUtils.degToRad((widePose.azimuthDeg-VIEW_CAMERA[view].azimuthDeg+540)%360-180);
       sky.set(currentWeights,angle);
@@ -205,8 +216,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       hemi.intensity=num("hemiIntensity");
       blendColor(sun.color,w,colors.sun);
       const daylight=THREE.MathUtils.smoothstep(bodies.sun.y,-.035,.12);
-      sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight);
-      sun.shadow.intensity=num("shadowIntensity")*daylight;
+      hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
+      hemi.intensity*=1-weather.cloud*.12;
+      sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
+      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.84);
       const casts=daylight>.02&&w[3]<.999;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;
@@ -227,21 +240,23 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       house.setPhaseMix(w);
       setBounce(w);
       setTerraceGlow(w[3]);
-      dayDream.setMix(w);
+      sky.setWeather(weather.cloud,weather.mist);
+      seaWeather?.(weather.cloud,weather.rain);
+      dayDream.setMix(w,weather.cloud,weather.wind);
     };
     applyEnvironment(currentWeights,currentHour,performance.now(),true);
-    const updateEnvironment=(now:number,reduced:boolean)=>{
+    const updateEnvironment=(now:number,reduced:boolean,weatherChanged:boolean)=>{
       const key=modeKey(),target=desired(),targetHour=desiredHour();
       if(key!==previousMode){transition={from:currentWeights,hour:currentHour,start:now};previousMode=key;}
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
-      if(!transition&&!settle&&now-lastEnvironment<1000)return;
+      if(!transition&&!settle&&now-lastEnvironment<(weatherChanged?100:1000))return;
       const eased=t*t*(3-2*t);
       const w=transition?mixWeights(transition.from,target,eased):target;
       const hour=transition?mixHours(transition.hour,targetHour,eased):targetHour;
       const changed=w.some((v,i)=>Math.abs(v-currentWeights[i]!)>1e-7)||Math.abs(hour-currentHour)>1e-7;
-      if(changed||settle)applyEnvironment(w,hour,now,settle);
+      if(changed||settle||weatherChanged)applyEnvironment(w,hour,now,settle);
       lastEnvironment=now;
     };
 
@@ -610,10 +625,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
-        updateEnvironment(now,reduceMotion);
+        const weatherChanged=blendWeather(weather,propsRef.current.weather??CLEAR_WEATHER,dt,reduceMotion);
+        updateEnvironment(now,reduceMotion,weatherChanged);
+        weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
-        fireflies.tick(effectsTime,currentWeights[3]+currentWeights[2]*.22);
+        fireflies.tick(effectsTime,(currentWeights[3]+currentWeights[2]*.22)*(1-Math.max(weather.rain,weather.snow)*.95));
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera);
         tickPool(dt, reduceMotion, camera);
@@ -670,6 +687,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       sun.shadow.dispose();
       sky.dispose();
       fireflies.dispose();
+      weatherFX.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);
     };

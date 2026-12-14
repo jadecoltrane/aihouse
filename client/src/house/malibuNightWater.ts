@@ -8,17 +8,17 @@ import type { BreathingLights } from "./breathingLights";
  * draw. The pool and bright shallow ribbons retain their normal phase scale.
  * No mirror camera, render target, blend pass, or per-frame upload. */
 export function installNightWater(material:T.MeshBasicMaterial){
-  const phase={value:0};
+  const phase={value:0},weather={value:0},rain={value:0};
   const solar={value:new T.Vector3(0,1,0)},lunar={value:new T.Vector3(0,-1,0)},clock={value:0};
   material.customProgramCacheKey=()=>"malibu-night-water-celestial-v2";
   material.onBeforeCompile=shader=>{
-    shader.uniforms.malibuNightWater=phase;
+    shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySolar=solar;shader.uniforms.bayLunar=lunar;shader.uniforms.baySkyClock=clock;
     shader.vertexShader=shader.vertexShader
       .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint;")
       .replace("#include <begin_vertex>","#include <begin_vertex>\nvMalibuSea = 1.0 - smoothstep(-0.137, -0.120, position.y); vBaySeaPoint=(modelMatrix*vec4(position,1.0)).xyz;");
     shader.fragmentShader=shader.fragmentShader
-      .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock; uniform vec3 baySolar,bayLunar;")
+      .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock,bayWeather,bayRain; uniform vec3 baySolar,bayLunar;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
         vec3 nightSea=mix(vec3(0.010,0.030,0.083),vec3(0.036,0.112,0.190),level);
@@ -32,12 +32,21 @@ export function installNightWater(material:T.MeshBasicMaterial){
           vec3 bent=normalize(reflected+vec3(.04*waves,.10*waves,.035*waves));
           float sol=pow(max(dot(bent,baySolar),0.),96.)*smoothstep(-.02,.08,baySolar.y);
           float lun=pow(max(dot(bent,bayLunar),0.),64.)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*ripples*(sol*vec3(.57,.37,.16)+lun*vec3(.20,.25,.31));
+          outgoingLight+=vMalibuSea*ripples*(sol*vec3(.57,.37,.16)+lun*vec3(.20,.25,.31))*(1.-bayWeather*.90);
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.75,.83,.92),bayWeather*.40*vMalibuSea);
+          if(bayRain>.005){
+            vec2 cell=floor(p*2.2),q=fract(p*2.2)-.5;
+            float seed=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+            float time=fract(baySkyClock*1.2+seed);
+            float ring=1.-smoothstep(.018,.055,abs(length(q)-time*.42));
+            outgoingLight+=vec3(.16,.19,.24)*ring*(1.-time)*bayRain*vMalibuSea*.36;
+          }
         }
         #include <opaque_fragment>`);
   };
   return {setPhase(p:DayPhase|PhaseWeights){phase.value=weighted(typeof p==="string"?singlePhase(p):p,[.04,0,.18,1]);},
     setBodies(sun:T.Vector3,moon:T.Vector3){solar.value.copy(sun);lunar.value.copy(moon);},
+    setWeather(cloud:number,wet:number){weather.value=cloud;rain.value=wet;},
     tick(t:number){clock.value=t;}};
 }
 
