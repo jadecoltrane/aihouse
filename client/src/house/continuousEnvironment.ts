@@ -56,7 +56,7 @@ export function mixHours(a:number,b:number,t:number){
 }
 // Low, phone-friendly visual orbit. The main architectural light can keep
 // its original higher elevation to preserve the established villa shading.
-export function celestialDirections(hour:number,peakAltitude=12){
+export function celestialDirections(hour:number,peakAltitude=10){
   const angle=(hour-6)*Math.PI/12;
   const altitude=Math.sin(angle)*Math.PI*peakAltitude/180;
   const azimuth=angle-0.30;
@@ -151,10 +151,10 @@ export function createContinuousSky(){
           float veil=weatherCloud*mix(.28,.98,smoothstep(.27,.76,layer+weatherCloud*.22));
           // Pearl-lavender overcast, rain in sea-glass blue, snow in
           // frosted ivory. All are linear RGB; night stays genuinely dark.
-          vec3 pearl=mix(vec3(.64,.65,.75),vec3(.047,.061,.118),weights.w);
+          vec3 pearl=mix(vec3(.64,.65,.75),vec3(.023,.032,.072),weights.w);
           pearl=mix(pearl,vec3(.72,.54,.67),weights.z*.38);
-          vec3 rainTint=mix(vec3(.43,.54,.66),vec3(.035,.055,.107),weights.w);
-          vec3 snowTint=mix(vec3(.81,.84,.92),vec3(.080,.103,.18),weights.w);
+          vec3 rainTint=mix(vec3(.43,.54,.66),vec3(.020,.031,.063),weights.w);
+          vec3 snowTint=mix(vec3(.81,.84,.92),vec3(.051,.070,.132),weights.w);
           vec3 overcast=mix(pearl,rainTint,weatherRain*.75);
           overcast=mix(overcast,snowTint,weatherSnow*.86);
           col=mix(col,overcast*(.90+.14*layer),veil);

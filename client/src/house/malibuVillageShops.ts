@@ -2,7 +2,7 @@ import * as T from "three";
 import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
-const WHITE=0xfff7ea, PINK=0xdfb4bf, MINT=0xc2d8cc, MINT_DARK=0x82a696; // PINK desaturated to Morandi pale pink (2026-12-14)
+const WHITE=0xfff7ef, PINK=0xe5b6c8, MINT=0xc2ddcf, MINT_DARK=0x91b5a3; // PINK desaturated to Morandi pale pink (2026-12-14)
 const TEAL=0x7ba7a5, WARM=0xffdca8, WOOD=0xcba07e;
 
 /** Grade and protected walk align with the existing square. All scenery is
@@ -41,7 +41,7 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
   // Two-sided scoop totem reads in orbit.
   {
     const {x,z}=SHOP_PLAZA.ice;
-    const AWNING=[WHITE,0xe3c3c9,0xa9bcae] as const; // cream / Morandi pink / sage
+    const AWNING=[WHITE,0xe7c5d3,0xb6d0c3] as const; // cream / Morandi pink / sage
     pavement(x,z+.08,2.55,1.35);
     box(x,.115,z,2.25,.142,1.36,0xf5d9ca);
     box(x,.81,z+.60,2.17,1.56,.115,0xffe3d5);

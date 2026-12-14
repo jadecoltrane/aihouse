@@ -15,6 +15,7 @@ import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
 import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
+import { bindIslandWeather } from "./house/islandWeather";
 import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
 import { CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
@@ -164,6 +165,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
+    const tickIslandWeather=bindIslandWeather(house.group);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);
     renderer.shadowMap.needsUpdate = true;
 
@@ -289,9 +291,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const azimuth = THREE.MathUtils.degToRad(pose.azimuthDeg);
       const elevation = THREE.MathUtils.degToRad(pose.elevationDeg);
       const target = new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
+      if(aspect<.75&&!wide&&!roomPose&&(view==="show"||view==="daily"))target.y+=.25;
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
-      const dist = wide ? wide.distance : view === "show" ? fit * 1.065
+      const dist = wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
         : view === "daily" ? fit
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
@@ -623,6 +626,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       else if(hintsHidden){picker.update(propsRef.current.floorView,false);hintsHidden=false;}
       // One stable backing store throughout orbit and rest. Only a real
       // viewport change can allocate a new buffer, and paint follows below.
+      if(!moving){
+        const distance=camera.position.distanceTo(controls.target);
+        house.setNearDetail(distance<13);
+      }
       const qualityChanged=syncDrawingBuffer();
       if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
@@ -631,6 +638,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const weatherChanged=blendWeather(weather,propsRef.current.weather??CLEAR_WEATHER,dt,reduceMotion);
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
         weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
+        tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion);
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
         fireflies.tick(effectsTime,(currentWeights[3]+currentWeights[2]*.22)*(1-Math.max(weather.rain,weather.snow)*.95));

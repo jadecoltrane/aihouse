@@ -26,7 +26,7 @@ type Paint=number|T.Color;
 const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
 const lerp=T.MathUtils.lerp, clamp=T.MathUtils.clamp;
 const smooth=(n:number)=>{const x=clamp(n,0,1);return x*x*(3-2*x);};
-const SAND=0xf4e3be, SHORE=0xfbeed2, SEA=0x4a94c8, CREAM=0xfff6e8;
+const SAND=0xf4e7ce, SHORE=0xfff3e0, SEA=0x477faa, CREAM=0xfff6e8;
 const ROSE=0xde8ca4, PINK=0xeab6c5, DEEP=0xc9738c;
 export const MALIBU_POOL={x:10.45,z:4.10,rx:2.72,rz:1.76,water:.126,deck:.080} as const;
 
@@ -35,6 +35,10 @@ export class PaintBatch {
   // Record whole triangle ranges before mergeVertices, so docked boats
   // and their wakes can disappear without splitting the coast draw.
   bedtimeRanges:[number,number][]=[];
+  windRanges:{start:number;end:number;base:number;scale:number;cx?:number;cz?:number}[]=[];
+  markWind(start:number,base:number,scale:number,cx?:number,cz?:number){
+    if(this.p.length>start)this.windRanges.push({start:start/3,end:this.p.length/3,base,scale,cx,cz});
+  }
   hideAtBedtime(start:number){
     if(this.p.length>start)this.bedtimeRanges.push([start/3,this.p.length/3]);
   }
@@ -82,6 +86,14 @@ export class PaintBatch {
         relief[i]=shore*(.68+.32*(1-smooth(r/4.05)));
       }
       g.setAttribute("bayWheelWash",new T.BufferAttribute(relief,1));
+    }
+    if(this.windRanges.length){
+      const wind=new Float32Array(this.p.length/3);
+      for(const r of this.windRanges)for(let i=r.start;i<r.end;i++){
+        const k=i*3;
+        wind[i]=r.cx!==undefined&&r.cz!==undefined?smooth(Math.hypot(this.p[k]!-r.cx,this.p[k+2]!-r.cz)/r.scale):smooth((this.p[k+1]!-r.base)/r.scale)*.45;
+      }
+      g.setAttribute("bayWindWeight",new T.BufferAttribute(wind,1));
     }
     if(this.bedtimeRanges.length){
       const mask=new Float32Array(this.p.length/3);
@@ -144,9 +156,9 @@ export function buildMalibuNeighborhood():T.Group {
     // dull against the pink villa, so the whole ramp lifts toward a
     // tender mint-fruit green (#9CD47E family) with a whisper of pale
     // yellow-green mottling; the sand/shore blend is unchanged.
-    const a=az(i),c=new T.Color(0x95cf78).lerp(new T.Color(0xb0dc94),.46+.29*sin(a*4+u*4));
-    c.lerp(new T.Color(0xc0e2a2),smooth((u-.64)/.2)*.63);
-    c.lerp(new T.Color(0xd8edae),.16+.14*sin(a*7.3+u*11.7));
+    const a=az(i),c=new T.Color(0x9bc89b).lerp(new T.Color(0xb7d8ad),.46+.29*sin(a*4+u*4));
+    c.lerp(new T.Color(0xc6dfb5),smooth((u-.64)/.2)*.63);
+    c.lerp(new T.Color(0xd9e8c2),.16+.14*sin(a*7.3+u*11.7));
     return c.lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108));
   };
   for(let j=0;j<levels.length-1;j++)for(let i=0;i<N;i++){
@@ -155,7 +167,7 @@ export function buildMalibuNeighborhood():T.Group {
     else earth.tri(a,c,d,terrainTint(u,i),terrainTint(v,i+1),terrainTint(v,i));
   }
   const waterY=-.141;
-  const waves=[-1.20,1.20,4.8,12,32,105], colors=[0x97efd2,0x56d6d6,0x43bddb,0x37aada,0x328cd5,SEA];
+  const waves=[-1.20,1.20,4.8,12,32,105], colors=[0xb2eddf,0x81dacf,0x5ec4d5,0x4baaca,0x437fae,SEA];
   const ocean=(o:number,i:number):P=>{const a=az(i),r=malibuShore(a)+o;return [r*cos(a),waterY,r*sin(a)];};
   for(let j=0;j<waves.length-1;j++)for(let i=0;i<N;i++){
     water.quad(ocean(waves[j]!,i),ocean(waves[j]!,i+1),ocean(waves[j+1]!,i+1),ocean(waves[j+1]!,i),
@@ -458,6 +470,7 @@ export function buildMalibuNeighborhood():T.Group {
     };
 
     // Two natural crown tiers: 7 graceful arching lower fronds + 5 uplifted inner fronds
+    const frondStart=earth.p.length;
     const totalFronds=near?12:9;
     const lowerCount=near?7:5;
     for(let i=0;i<totalFronds;i++){
@@ -518,6 +531,7 @@ export function buildMalibuNeighborhood():T.Group {
         }
       }
     }
+    earth.markWind(frondStart,crown[1],h*.48,crown[0],crown[2]);
   }
   const PALMS=[
     [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
@@ -547,6 +561,7 @@ export function buildMalibuNeighborhood():T.Group {
   // so the lawn breathes instead of speckling (daytime picnic blankets
   // are phase-controlled in coastalLife.ts).
   {
+    const meadowStart=earth.p.length;
     const meadowHues=[0xe9c2cc,0xfaf0e2,0xd8cae0,0xe6b4c3,0xf2e3c6] as const;
     // Flower-ball mounds: only 2 left, each anchoring one planting group.
     const clusters:[number,number,number][]=[
@@ -585,6 +600,7 @@ export function buildMalibuNeighborhood():T.Group {
       }
     };
     patch(-7.6,6.6,.9,[0xf2e3c6,0xf6d98a,0xfaf0e2],2);
+    earth.markWind(meadowStart,0,.45);
     // Mushroom pair, grouped with the west shrub.
     {
       const mx=-13.3,mz=5.5;
@@ -627,7 +643,7 @@ export function buildMalibuNeighborhood():T.Group {
       return .016-.172*smooth((u-.840)/.16);
     };
     const hydrangea=(x:number,z:number,s:number,seed:number)=>{
-      const y=groundY(x,z);
+      const y=groundY(x,z),plantStart=earth.p.length;
       const leafCols=[0x7fb069,0x8fbc77,0x74a562] as const;
       const bloomCols=[0xf7c3d4,0xbcd9f5,0xfff6ea] as const; // pale pink / baby blue / cream
       earth.ball(x,y+.16*s,z,.46*s,.30*s,.42*s,leafCols[seed%3]!,0);
@@ -638,6 +654,7 @@ export function buildMalibuNeighborhood():T.Group {
         const bx=x+cos(a)*rr, bz=z+sin(a)*rr*.8;
         earth.ball(bx,y+(.36+(b%2)*.09)*s,bz,(.105+(b%3)*.018)*s,(.095+(b%3)*.016)*s,(.105+(b%3)*.018)*s,bloomCols[(seed+b)%3]!,0);
       }
+      earth.markWind(plantStart,y,.48*s);
     };
     // Fence bottom (outside face), gate flanks, fountain ring.
     const HYDRANGEAS:[number,number,number][]=[
@@ -733,6 +750,7 @@ export function buildMalibuNeighborhood():T.Group {
     setSea(w);
     coastAwake.value=awake;
     poolEffect.setAwake(awake);
+    poolEffect.setMix(w);
     // Actors include the relay cars, ferry with its guests, sailboats,
     // kayaks, swimmers and strollers. Binder skips an invisible host.
     coastalLife.visible=awake>.005;

@@ -25,7 +25,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
       const u=x+dz*w,v=z-dx*w;
       return [u,ground(u,v)+.023,v];
     };
-    const tints=[0xe5d0a8,0xead6b1,0xe5cfa6,0xecdbb8];
+    const tints=[0xf0dbe0,0xf6e8d4,0xd8e6d9,0xe9e0ef];
     for(let i=0;i<centers.length-1;i++){
       earth.quad(pt(i,1),pt(i,-1),pt(i+1,-1),pt(i+1,1),tints[i%4]!);
     }

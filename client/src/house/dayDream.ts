@@ -83,7 +83,7 @@ export function createDayDream() {
   const clouds: { mesh: T.Mesh; speed: number; angle:number; radius:number }[] = [];
   const cloudSpots: [number, number, number, number][] = [
     // x, y, z, scale
-    [-30, 12, -48, 2.65], [26, 14, -48, 3.25], [58, 11, -3, 2.35],
+    [-30, 10.8, -48, 2.65], [26, 12.4, -48, 3.25], [58, 10, -3, 2.35],
     [30, 13, 50, 2.95], [-29, 11, 49, 2.0], [-57, 13, 0, 2.4],
   ];
   for (const [x, y, z, s] of cloudSpots) {

@@ -33,11 +33,11 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #endif
         #include <opaque_fragment>`);
   };
-  const hazeColors=[0xe8b8be,0x56688e,0x8a687e,0x36496c].map(c=>new T.Color(c));
+  const hazeColors=[0xe9c5d3,0xa3b8d0,0xb29ac1,0x405178].map(c=>new T.Color(c));
   const terrainColors=([[.97,.97,.97],[1,1,1],[.84,.86,.86],[.50,.58,.55]] as const).map(([r,g,b])=>new T.Color(r,g,b));
   return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
-    strength.value=weighted(w,[.18,0,.34,.37]);
+    strength.value=weighted(w,[.22,.14,.38,.36]);
     plazaGain.value=weighted(w,[0,0,.09,.15])*awake;
     blendColor(lilac.value,w,hazeColors);
     blendColor(land.material.color,w,terrainColors);

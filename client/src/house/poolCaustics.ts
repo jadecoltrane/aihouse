@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
+import {weighted,type PhaseWeights} from "./continuousEnvironment";
 
 type PoolBounds={x:number;z:number;rx:number;rz:number;water:number};
 const REST=2.7, PERIOD=32;
@@ -97,6 +98,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   let elapsed=REST;
   return {
     setAwake(value:number){poolAwake.value=value;},
+    setMix(w:PhaseWeights){poolEvening.value=weighted(w,[0,0,1,1]);poolNight.value=weighted(w,[0,0,.48,1]);},
     setPhase(phase:DayPhase){
       const bright = phase==="day" || phase==="morning";
       poolEvening.value=bright?0:1;

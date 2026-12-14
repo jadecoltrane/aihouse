@@ -42,7 +42,7 @@ export function createBayWheel(batch:PaintBatch,ground:(x:number,z:number)=>numb
   }
   for(let j=0;j<8;j++){
     const hub=rim(j*5),[u,v]=hub;
-    const paint=[0xff829d,0x78d9d0,0xffc07b,0xefaad6][j%4]!;
+    const paint=[0xe9a9bf,0xa7d5c6,0xf5e4c9,0xc7b8df][j%4]!;
     batch.box(u,v-.137,0,.364,.20,.327,0xffdd98);
     tag(hub,1);
     batch.box(u,v-.286,0,.396,.129,.356,paint);

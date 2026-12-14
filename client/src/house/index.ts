@@ -433,10 +433,10 @@ function createMountSync(root: THREE.Group, groups: GroupMap, mobile:boolean) {
     }
   });
   const floors=[groups.furn_1f,groups.furn_2f,groups.furn_3f];
-  return () => {
+  return (near=false) => {
     // Both storeys can be visible during a cut. Restore full detail only
     // once the outgoing floor is actually hidden, including rapid reversals.
-    const overview=mobile && floors.filter(floor=>floor?.visible).length>1;
+    const overview=mobile && !near && floors.filter(floor=>floor?.visible).length>1;
     for (const batch of batches) {
       const visible = batch.ranges.map(({ support }) => {
         if (!support) return true;
@@ -470,6 +470,7 @@ export type Villa = {
   setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
   setAzimuth: (azimuthDeg: number) => void;
+  setNearDetail: (near:boolean)=>void;
   advanceView: (timeMs:number) => boolean;
   /** 全屋三角面与主渲染绘制次数估算，含双面透明材质附加绘制，不含阴影和剔除。 */
   stats: () => { triangles: number; drawCalls: number; meshes: number };
@@ -662,7 +663,9 @@ export function buildVilla(opts?: {
   const syncWalls = batchWalls(root, groups,opts?.mobile);
   const syncMounts = createMountSync(root, groups,!!opts?.mobile);
   const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups,mats.entryHalo.map!) : undefined;
-  const syncVisibility = () => { syncWalls(); syncMounts(); gardenLights?.sync(); };
+  let nearDetail=false;
+  const setNearDetail=(near:boolean)=>{if(near===nearDetail)return;nearDetail=near;syncMounts(nearDetail);};
+  const syncVisibility = () => { syncWalls(); syncMounts(nearDetail); gardenLights?.sync(); };
   const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
   }, opts?.onShadowRefresh, opts?.manualViewAnimation);
@@ -847,5 +850,5 @@ export function buildVilla(opts?: {
   };
 
   setView("daily");
-  return { group: root, groups, setPhase, setPhaseMix, dispose, setView, setAzimuth, advanceView, stats };
+  return { group: root, groups, setPhase, setPhaseMix, dispose, setView, setAzimuth, setNearDetail, advanceView, stats };
 }

@@ -375,7 +375,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     roof,
     roofInner,
     floor: new THREE.MeshStandardMaterial({ map: textures[2], roughness: 0.85, ...baseSurfaceOffset }),
-    terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85, ...baseSurfaceOffset }),
+    terraceFloor: new THREE.MeshStandardMaterial({ map: terraceTile, roughness: 0.85, ...baseSurfaceOffset, userData:{islandWeatherSurface:true} }),
     glass,
     glassInner,
     glassElevator,
