@@ -82,7 +82,7 @@ export function createContinuousSky(){
           vec3 night=texture2D(nightMap,nUV).rgb;
           float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
           float moonMask=smoothstep(.012,.035,distance(nUV,vec2(.5-52.5/360.,.5+14.4/180.)));
-          float seed=fract(sin(dot(floor(nUV*vec2(1600.,800.)),vec2(12.9898,78.233)))*43758.5453);
+          float seed=fract(sin(dot(floor(nUV*vec2(2048.,1024.)),vec2(12.9898,78.233)))*43758.5453);
           night*=1.+star*moonMask*.10*sin(clock*.65+seed*6.2831853);
           col+=night*weights.w;
         }
@@ -96,4 +96,42 @@ export function createContinuousSky(){
   mesh.raycast=()=>{};
   return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
     tick(t:number){uniforms.clock.value=t;},dispose(){geometry.dispose();material.dispose();maps.forEach(m=>m.dispose());}};
+}
+
+/** One point batch: twenty-six sparse fireflies, no shadow/light sources. */
+export function createNightFireflies(){
+  const n=26;
+  const pos=new Float32Array(n*3),colors=new Float32Array(n*3);
+  const seeds=Array.from({length:n},(_,i)=>{
+    const rand=(k:number)=>{const v=Math.sin((i+1)*91.73+k*27.19)*43758.5453;return v-Math.floor(v);};
+    const zone=i%3;
+    return {x:zone===0?-2.9+rand(1)*3.2:zone===1?-4.4+rand(1)*2.1:3.8+rand(1)*2.0,
+      z:zone===0?-7+rand(2)*2.0:zone===1?-2.4+rand(2)*4.8:1.5+rand(2)*3.0,
+      y:.28+rand(3)*1.55,p:rand(4)*Math.PI*2,s:.16+rand(5)*.22};
+  });
+  const g=new T.BufferGeometry();
+  const positions=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);
+  const tint=new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage);
+  g.setAttribute("position",positions);g.setAttribute("color",tint);
+  const size=32,data=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const d=Math.hypot((x+.5-size/2)/(size/2),(y+.5-size/2)/(size/2));
+    const a=Math.max(0,1-d),j=(y*size+x)*4;
+    data[j]=255;data[j+1]=225;data[j+2]=157;data[j+3]=Math.round(255*Math.min(1,a*a*.55+Math.pow(a,12)*.9));
+  }
+  const tex=new T.DataTexture(data,size,size);tex.colorSpace=T.SRGBColorSpace;
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+  const m=new T.PointsMaterial({map:tex,size:.13,sizeAttenuation:true,vertexColors:true,
+    transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const mesh=new T.Points(g,m);mesh.name="midnight_fireflies";mesh.frustumCulled=false;
+  mesh.visible=false;mesh.raycast=()=>{};mesh.renderOrder=17;
+  function tick(t:number,gain:number){
+    mesh.visible=gain>.001;m.opacity=gain*.9;if(!mesh.visible)return;
+    seeds.forEach((p,i)=>{
+      positions.setXYZ(i,p.x+.18*Math.sin(t*p.s+p.p),p.y+.12*Math.sin(t*.33+p.p),p.z+.19*Math.cos(t*p.s+p.p));
+      const k=.14+.86*Math.pow(.5+.5*Math.sin(t*.85+p.p),2);
+      tint.setXYZ(i,k,k*.88,k*.62);
+    });positions.needsUpdate=true;tint.needsUpdate=true;
+  }
+  return {mesh,tick,dispose(){g.dispose();m.dispose();tex.dispose();}};
 }
