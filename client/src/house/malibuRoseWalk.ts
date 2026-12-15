@@ -2,6 +2,7 @@ import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
 import { BOARDWALK } from "./malibuVillageHomes";
+import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
 type P=[number,number,number];
 const {sin,cos,PI}=Math;
@@ -22,33 +23,48 @@ function joint(t:number):P{
   return [a[0]+(b[0]-a[0])*t,.078,a[1]+(b[1]-a[1])*t];
 }
 
-export function addRoseWalk(land:PaintBatch,night:PaintBatch,breath?:BreathingLights){
+export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights){
   const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
   const blend=(a:P,b:P,t:number):P=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
-  // The seaward skirt is a timber retaining wall extending below the tide.
+  // The timber skirt is retained only on the circular lookout deck.
   const low=([x,,z]:P):P=>[x,z<Z+R?-.24:-.036,z];
   const skirt=(a:P,b:P)=>land.quad(a,low(a),low(b),b,0xb27e5b);
-  // Each cross-section follows the gentle rise of the neck. A shallow cut
-  // around the cruiser leaves room for the handlebars beside the junction.
+  // A pale garden path follows the existing peninsula terrain. Keep both
+  // end joints flush with the old boardwalk and raised lookout deck.
+  const surface=(x:number,z:number)=>Math.max(ground(x,z),peninsulaGrade(z));
+  const stones=[0xf4eadb,0xf7eee4,0xf0e5d7,0xf5ecdf];
   const bands:[P,P][]=[[joint(.075),joint(.875)]];
-  for(const [x,z,h,w,slope] of [
-    [.408,-12.50,.055,.59,.047],[.532,-13.10,.031,.54,.096],
-    [.75,-14.12,.026,.542,.17],[1.10,-15.10,.030,.531,.144],
-    [1.21,-16.06,.028,.522,-.012],[1.02,-17.03,.033,.525,-.162],
-    [.51,-18.12,.046,.55,-.20],[-.02,-19.22,.063,.55,-.14],
-    [-.19,-20.22,.071,.54,.044],[.035,-21.26,.078,.551,.085],
-    [-.127,-22.20,.087,.54,-.227],[-.79,-23.11,.098,.625,-.334],
-    [-.94,-23.70,.105,.55,-.122],
-  ] as const)bands.push([[x-w,h,z-slope],[x+w,h,z+slope]]);
+  for(const [x,z,w,slope] of [
+    [.408,-12.50,.49,.047],[.532,-13.10,.45,.096],
+    [.75,-14.12,.43,.17],[1.10,-15.10,.44,.144],
+    [1.21,-16.06,.43,-.012],[1.02,-17.03,.44,-.162],
+    [.51,-18.12,.44,-.20],[-.02,-19.22,.43,-.14],
+    [-.19,-20.22,.44,.044],[.035,-21.26,.45,.085],
+    [-.127,-22.20,.44,-.227],[-.79,-23.11,.49,-.334],
+    [-.94,-23.70,.48,-.122],
+  ] as const){
+    const a:P=[x-w,surface(x-w,z-slope)+.026,z-slope];
+    const b:P=[x+w,surface(x+w,z+slope)+.026,z+slope];
+    bands.push([a,b]);
+  }
   bands.push([rim(-1),rim(1)]);
   for(let i=1;i<bands.length;i++){
     const [a,b]=bands[i-1]!,[c,d]=bands[i]!;
-    const count=Math.max(2,Math.round((a[2]-c[2]+b[2]-d[2])/.49));
+    const count=Math.max(1,Math.ceil(Math.hypot((a[0]+b[0]-c[0]-d[0])/2,(a[2]+b[2]-c[2]-d[2])/2)/.62));
+    // Larger, softly varied sandstone pavers instead of narrow timber
+    // strips. Shared edges mean no overlapping faces or open seams.
     for(let j=0;j<count;j++){
-      const s=j/count,t=(j+1)/count;
-      land.quad(blend(a,c,s),blend(b,d,s),blend(b,d,t),blend(a,c,t),oak[(i*2+j)%5]!);
+      const A=blend(a,c,j/count),B=blend(b,d,j/count);
+      const C=blend(a,c,(j+1)/count),D=blend(b,d,(j+1)/count);
+      const split=.46+.08*Math.sin(i*1.7+j*2.2);
+      const M=blend(A,B,split),N=blend(C,D,split);
+      land.quad(A,M,N,C,stones[(i+j)%4]!);
+      land.quad(M,B,D,N,stones[(i+j+2)%4]!);
     }
-    skirt(c,a);skirt(b,d);
+    // A low stone edge meets the actual ground, not a deep timber wall.
+    const base=([x,,z]:P):P=>[x,surface(x,z)-.012,z];
+    land.quad(c,base(c),base(a),a,0xe8dccb);
+    land.quad(b,base(b),base(d),d,0xe8dccb);
   }
 
   // Only the approach is open; finish the seaward end with its last plank.

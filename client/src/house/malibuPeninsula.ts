@@ -10,7 +10,7 @@ const LAND = [
   [-24.12,-2.95,1.93,.008],[-24.60,-2.92,.81,-.015],
   [-25.02,-2.75,.44,-.065],[-25.4,-2.41,.22,-.183],
 ] as const;
-function landGrade(z:number) {
+export function landGrade(z:number) {
   if(z>=-12.24)return .016;
   if(z>=LAND[0][0])return T.MathUtils.lerp(.016,LAND[0][3],(z+12.24)/(LAND[0][0]+12.24));
   for(let i=1;i<LAND.length;i++){

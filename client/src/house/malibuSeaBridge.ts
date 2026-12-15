@@ -41,7 +41,7 @@ function approachPoint(s: number, offset = 0, lift = 0): P {
   const p0x = -10.80, p0z = -7.80;
   const p1x = -10.80, p1z = -11.20;
   const t0x = 0.0, t0z = -3.40;
-  const t1x = -1.25, t1z = -3.40;
+  const t1z = -3.40, t1x = t1z * (2.2 * PI + 5.5) / 67;
   const s2 = s * s, s3 = s2 * s;
   const h00 = 2 * s3 - 3 * s2 + 1;
   const h10 = s3 - 2 * s2 + s;
@@ -66,11 +66,16 @@ function approachPoint(s: number, offset = 0, lift = 0): P {
 function mainlandRoadPoint(r: number, offset = 0, lift = 0): P {
   const [p0x, p0y, p0z] = bridgePoint(1, 0, 0);
   const dx = -0.6, dz = -3.2;
-  const len = Math.hypot(dx, dz) || 1;
+  // Match the wide bridge's last cross-section exactly, then turn the
+  // ramp gently towards its existing endpoint in the mountain.
+  const bend = (2.2 * PI - 5.5) * (-dz / 67) - dx;
+  const x = p0x + dx * r + bend * r * (1-r)**2;
+  const tangent = dx + bend * (1-r) * (1-3*r);
+  const len = Math.hypot(tangent, dz) || 1;
   return [
-    p0x + dx * r - offset * (dz / len),
+    x - offset * (dz / len),
     p0y + 0.34 * r + lift,
-    p0z + dz * r + offset * (dx / len),
+    p0z + dz * r + offset * (tangent / len),
   ];
 }
 
@@ -148,7 +153,7 @@ function addCoastalParkingLot(land: PaintBatch, night: PaintBatch) {
   night.ball(px, py + ch - 0.04, pz - 0.18, 0.055, 0.038, 0.055, 0xffe4aa, 0);
 
   // Low coastal stone bollard lamps flanking the lot entrance (daytime-visible stone posts)
-  for (const [bx, bz] of [[-12.95, -9.28], [-9.78, -9.28]] as const) {
+  for (const [bx, bz] of [[-12.95, -9.28], [-9.43, -9.28]] as const) {
     land.box(bx, y + 0.16, bz, 0.22, 0.32, 0.22, stone);
     land.box(bx, y + 0.35, bz, 0.26, 0.06, 0.26, trim);
     land.ball(bx, y + 0.44, bz, 0.075, 0.085, 0.075, 0xfff5dc, 0);
@@ -162,7 +167,8 @@ function addCoastalParkingLot(land: PaintBatch, night: PaintBatch) {
 }
 
 export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
-  const outer = 0.58, edge = 0.52;
+  // Widen the road, its curbs and railings together; the low arch is unchanged.
+  const outer = 0.84, edge = outer - 0.06;
 
   // 1. NW Coastal Mini Parking Lot + Sheltered Carport + Approach Driveway (cleanly WEST of boardwalk)
   addCoastalParkingLot(land, night);
@@ -189,9 +195,9 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
   // out of the land instead of resting on a shallow pad. Its top kisses
   // the deck start (ay + 0.004): enough to anchor the first point into
   // the shore, far too little to read as a step across the deck.
-  land.box(ax, ay - 0.271, az, 1.56, 0.55, 1.15, stoneShade, 0.34);
+  land.box(ax, ay - 0.271, az, 2 * outer + .40, 0.55, 1.15, stoneShade, 0.18);
   for (const side of [-1, 1]) {
-    const [px, py, pz] = pt(0, side * 0.68, 0);
+    const [px, py, pz] = pt(0, side * (outer + .10), 0);
     land.box(px, py + 0.28, pz, 0.25, 0.56, 0.25, stone, 0.34);
     land.box(px, py + 0.59, pz, 0.29, 0.06, 0.29, trim, 0.34);
     land.ball(px, py + 0.69, pz, 0.085, 0.095, 0.085, 0xfff4da, 0);
@@ -200,7 +206,7 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
 
   for (let i = 0; i < segments; i++) {
     const n = i + 1;
-    land.quad(pt(i, -outer), pt(i, outer), pt(n, outer), pt(n, -outer), stone);
+    land.quad(pt(i, -outer), pt(i, outer), pt(n, outer), pt(n, -outer), roadAsphalt);
     land.quad(pt(i, outer, -0.30), pt(i, -outer, -0.30), pt(n, -outer, -0.30), pt(n, outer, -0.30), stoneShade);
     for (const side of [-1, 1]) {
       const a = side === 1 ? i : n, b = side === 1 ? n : i;
@@ -222,10 +228,10 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
     // skirt (underside at deck -0.30) — no pier ever dangles.
     if (i >= 2 && i <= segments - 4 && i % 4 === 2) {
       const [x, y, z] = pt(i);
-      land.tube([x, -0.62, z], [x, -0.30, z], 0.30, 0.27, stoneShade, 7, true);
-      land.tube([x, -0.30, z], [x, 0.02, z], 0.36, 0.30, stone, 7, true);
+      land.tube([x, -0.62, z], [x, -0.30, z], 0.38, 0.34, stoneShade, 7, true);
+      land.tube([x, -0.30, z], [x, 0.02, z], 0.44, 0.38, stone, 7, true);
       // Low deck (peak y ~0.58): one short flared head into the skirt.
-      land.tube([x, 0.02, z], [x, y - 0.26, z], 0.28, 0.40, stone, 7, true);
+      land.tube([x, 0.02, z], [x, y - 0.26, z], 0.35, 0.50, stone, 7, true);
     }
   }
 
@@ -241,7 +247,7 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
   // along mainlandRoadPoint, its stone skirts sunk into the slope so
   // nothing floats and there is no step at the seam.
   const [fx, fy, fz] = pt(segments);
-  land.box(fx - 0.15, fy - 0.55, fz + 0.25, 2.10, 1.12, 3.20, stoneShade, 0.10);
+  land.box(fx - 0.15, fy - 0.55, fz + 0.25, 2 * outer + .85, 1.12, 3.20, stoneShade, 0.10);
   const rampSegs = 4;
   const rpt = (i: number, x = 0, y = 0) => mainlandRoadPoint(i / rampSegs, x, y);
   for (let i = 0; i < rampSegs; i++) {

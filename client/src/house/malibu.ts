@@ -694,7 +694,7 @@ export function buildMalibuNeighborhood():T.Group {
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
   addIslandWalk(earth);
-  addRoseWalk(earth,night,breath);
+  addRoseWalk(earth,night,islandGrade,breath);
   addBayLounge(earth,night);
   addCoastalVillageLife(earth,night,malibuShore);
   const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
