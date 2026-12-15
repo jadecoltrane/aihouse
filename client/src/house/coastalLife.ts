@@ -4,7 +4,7 @@ import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
 import { SHOP_PLAZA } from "./malibuVillageShops";
-import {sampleIslandWalk,WALK_LENGTH} from "./islandWalk";
+import {sampleIslandWalk,WALK_LENGTH,nearIslandWalk} from "./islandWalk";
 
 type P = [number, number, number];
 const cos = Math.cos, sin = Math.sin, tau = Math.PI * 2;
@@ -86,43 +86,53 @@ export function addCoastalVillageLife(
     night.ball(...pierP(u, -w, deckY + 0.39), 0.032, 0.032, 0.032, WARM_BULB, 0);
   }
 
-  const addBeachUmbrella = (x: number, z: number, colorA: number, colorB: number, yaw: number, tilt = 0.14) => {
-    const baseY = -0.02;
-    const topX = x + Math.sin(yaw) * tilt * 1.1;
-    const topZ = z + Math.cos(yaw) * tilt * 1.1;
-    earth.tube([x, baseY, z], [topX, 1.12, topZ], 0.028, 0.024, CREAM, 6);
-    earth.ball(topX, 1.15, topZ, 0.042, 0.042, 0.042, BUTTER, 0);
-    const n = 8;
-    const r = 0.76;
-    for (let i = 0; i < n; i++) {
-      const a0 = yaw + (i / n) * tau;
-      const a1 = yaw + ((i + 1) / n) * tau;
-      const col = i % 2 === 0 ? colorA : colorB;
-      const p0: P = [topX, 1.13, topZ];
-      const p1: P = [topX + cos(a0) * r, 0.89, topZ + sin(a0) * r];
-      const p2: P = [topX + cos(a1) * r, 0.89, topZ + sin(a1) * r];
-      earth.tri(p0, p2, p1, col);
-      earth.tri(p0, p1, p2, col);
-    }
-    const tx = x + cos(yaw) * 0.62, tz = z + sin(yaw) * 0.62;
-    earth.box(tx, 0.005, tz, 0.56, 0.018, 1.05, colorA, yaw);
-    earth.box(tx, 0.016, tz, 0.42, 0.014, 0.92, CREAM, yaw);
+  // Beach furniture sits on the seaward side of the promenade, on dry
+  // sand. Towel and canopy share one shore-facing anchor.
+  const beachGrade=(x:number,z:number)=>{
+    const t=T.MathUtils.clamp((Math.hypot(x,z)/shore(Math.atan2(z,x))-.840)/.16,0,1);
+    return .016-.172*t*t*(3-2*t);
   };
-
-  const umbrellaSpots: readonly [number, number, number, number, number][] = [
-    [1.4, 17.8, BERRY, CREAM, 0.3],
-    [4.1, 17.3, SKY, CREAM, -0.4],
-    [10.2, 15.6, BUTTER, CREAM, 0.5],
-    [13.4, 14.5, CORAL, CREAM, -0.2],
-    [-9.0, 12.2, MINT, CREAM, 0.6],
-    [-12.2, 9.8, BERRY, CREAM, -0.5],
-    [-15.2, 7.2, SKY, CREAM, 0.4],
-    [20.1, 3.0, CORAL, CREAM, -0.3],
-    [18.2, -5.8, LAVENDER, CREAM, 0.25],
-    [-14.8, -6.5, BUTTER, CREAM, -0.35],
+  const addBeachUmbrella = (x:number,z:number,colorA:number,colorB:number,a:number) => {
+    const dx=cos(a),dz=sin(a),baseY=beachGrade(x,z);
+    const topX=x+dx*.15,topZ=z+dz*.15;
+    earth.tube([x,baseY-.018,z],[topX,baseY+1.14,topZ],.028,.024,CREAM,6);
+    earth.ball(topX,baseY+1.17,topZ,.042,.042,.042,BUTTER,0);
+    for(let i=0;i<8;i++){
+      const t0=a+i*tau/8,t1=a+(i+1)*tau/8,col=i%2===0?colorA:colorB;
+      const p0:P=[topX,baseY+1.15,topZ];
+      const p1:P=[topX+cos(t0)*.76,baseY+.91,topZ+sin(t0)*.76];
+      const p2:P=[topX+cos(t1)*.76,baseY+.91,topZ+sin(t1)*.76];
+      earth.tri(p0,p2,p1,col);earth.tri(p0,p1,p2,col);
+    }
+    // The towel's long axis points out to sea. Its corners follow the
+    // sloped beach instead of floating or sinking into the sand.
+    const towel=(w:number,d:number,lift:number,col:number)=>{
+      const pt=(u:number,v:number):P=>{
+        const px=x+dx*(.52+v)-dz*u,pz=z+dz*(.52+v)+dx*u;
+        return [px,beachGrade(px,pz)+lift,pz];
+      };
+      earth.quad(pt(-w/2,-d/2),pt(w/2,-d/2),pt(w/2,d/2),pt(-w/2,d/2),col);
+    };
+    towel(.56,1.05,.028,colorA);towel(.42,.92,.039,CREAM);
+  };
+  const umbrellaSpots:readonly [number,number,number][]=[
+    [1.492,BERRY,CREAM],[1.338,SKY,CREAM],[.992,BUTTER,CREAM],[.825,CORAL,CREAM],
+    [2.206,MINT,CREAM],[2.465,BERRY,CREAM],[2.699,SKY,CREAM],
+    [.148,CORAL,CREAM],[-.309,LAVENDER,CREAM],[-2.728,BUTTER,CREAM],
   ];
-  for (const [ux, uz, cA, cB, yaw] of umbrellaSpots) {
-    addBeachUmbrella(ux, uz, cA, cB, yaw);
+  const placed:[number,number][]=[];
+  for(const [heading,cA,cB] of umbrellaSpots){
+    // Fixed heading first; small angular alternatives keep away from the
+    // existing path, pier approaches and neighboring umbrellas.
+    let site:[number,number,number]|undefined;
+    for(const delta of [0,.06,-.06,.12,-.12,.18,-.18,.24,-.24]){
+      const a=heading+delta,r=shore(a)*.91,x=r*cos(a),z=r*sin(a);
+      if(nearIslandWalk(x,z,1.45)||placed.some(([px,pz])=>Math.hypot(x-px,z-pz)<2.0))continue;
+      // West dock access corridor; do not put beach furniture on its curve.
+      if(x<-12&&z>8.8&&z<14.0&&Math.hypot(x,z)/shore(a)<.895)continue;
+      site=[x,z,a];break;
+    }
+    if(site){placed.push([site[0],site[1]]);addBeachUmbrella(site[0],site[1],cA,cB,site[2]);}
   }
 
   // 南湾沙滩排球网架

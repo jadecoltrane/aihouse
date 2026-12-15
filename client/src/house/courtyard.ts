@@ -1,5 +1,5 @@
 import { addStairLights } from "./entryLights";
-import { buildManorSteps } from "./porchSteps";
+import { buildManorSteps,addStoneStairRun } from "./porchSteps";
 import { facadeFoundationFlowers } from "./facadeAccents";
 import { pergolaReadingBook, porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
@@ -247,16 +247,12 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
-    g.add(box(1.285, 0.33, 3.4, m.wood, -4.4075, 0.165, -1.25));
-    g.add(box(1.375, 0.07, 3.4, m.wood, -4.3625, 0.365, -1.25));
-    g.add(box(1.425, 0.05, 3.5, m.stoneCap, -4.3875, 0.425, -1.25));
-    // P1-12 两端实心台阶：踏面顶 0.3375 / 0.225 / 0.1125，落底 y=0（南端 z 0.45→1.01，北端 z -2.95→-3.51）
-    g.add(box(0.93, 0.1125, 0.56, m.stone, -4.585, 0.05625, 0.73));
-    g.add(box(0.93, 0.1125, 0.42, m.stone, -4.585, 0.16875, 0.66));
-    g.add(box(0.93, 0.1125, 0.28, m.stone, -4.585, 0.28125, 0.59));
-    g.add(box(1.24, 0.1125, 0.56, m.stone, -4.43, 0.05625, -3.23));
-    g.add(box(1.24, 0.1125, 0.42, m.stone, -4.43, 0.16875, -3.16));
-    g.add(box(1.24, 0.1125, 0.28, m.stone, -4.43, 0.28125, -3.09));
+    g.add(box(1.285, 0.33, 3.4, m.stone, -4.4075, 0.165, -1.25));
+    g.add(box(1.375, 0.07, 3.4, m.stone, -4.3625, 0.365, -1.25));
+    g.add(box(1.425, 0.05, 3.5, m.paveEdge, -4.3875, 0.425, -1.25));
+    // Same solid stone profile and shallow nosings as the main entrance.
+    addStoneStairRun(g,m,-4.585,.93,.45,1,.56);
+    addStoneStairRun(g,m,-4.43,1.24,-2.95,-1,.56);
     // P1-12 两端两侧三角形奶油石颊板（取代原西侧单边矩形）
     const cheek = (zDeck: number, zToe: number, x: number) => {
       const s = new THREE.Shape();
@@ -265,7 +261,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       s.lineTo(zDeck, 0.45);
       s.closePath();
       const geo = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false });
-      const mesh = new THREE.Mesh(geo, m.stoneCap);
+      const mesh = new THREE.Mesh(geo, m.stone);
       mesh.rotation.y = -Math.PI / 2; // 形 x→世界 z，挤出沿世界 -x
       mesh.position.x = x + 0.06;
       mesh.castShadow = true;
@@ -277,11 +273,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     cheek(-2.95, -3.51, -5.11); // 北端西侧
     cheek(-2.95, -3.51, -3.81); // 北端东侧
 
-    // 茶室北门台阶（v13 镜像至 x=+1.80）：门槛平段 z -5.225~-5.375，第 1 踏 z -5.375~-5.655，第 2 踏 z -5.655~-5.935
-    // P1-12：踏面顶 0.30 / 0.15，实心落底 y=0（原公式超限 0.14H 且与门槛重叠）
-    g.add(box(1.3, 0.15, 0.56, m.stone, 1.8, 0.075, -5.655));
-    g.add(box(1.3, 0.15, 0.28, m.stone, 1.8, 0.225, -5.515));
-    g.add(box(1.3, 0.15, 0.15, m.stoneCap, 1.8, 0.375, -5.3));
+    // Tea-room rear door: keep its .45 threshold and original footprint,
+    // using the same three low risers and warm stone as the other doors.
+    g.add(box(1.3,.426,.075,m.stone,1.8,.213,-5.3375));
+    g.add(box(1.3,.024,.15,m.paveEdge,1.8,.438,-5.3));
+    addStoneStairRun(g,m,1.8,1.3,-5.375,-1,.56);
 
     // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）
     {

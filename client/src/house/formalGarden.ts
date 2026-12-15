@@ -17,58 +17,55 @@ export const COURTYARD_CLUSTERS:readonly Cluster[]=[
   [-2.13,6.29,.38,.94],[-4.62,4.96,.31,3.28], // cascade, two banks
 ];
 export const GATE_CLUSTERS:readonly Cluster[]=[
-  [-.99,7.67,.55,2.77],[2.02,7.55,.48,.30],
+  [-.99,7.67,.55,0],[2.02,7.55,.48,0],
 ];
 
 function plantCluster(batch:GardenSink,[cx,cz,r,angle]:Cluster,base:number,key:number){
   const c=COLOURS;
   const P=(u:number,h:number,v:number):Point=>[
-    cx+r*(u*Math.cos(angle)-v*Math.sin(angle)), base+h*r, cz+r*(v*Math.cos(angle)+u*Math.sin(angle)),
+    cx+r*(u*Math.cos(angle)-v*Math.sin(angle)),base+h*r,cz+r*(v*Math.cos(angle)+u*Math.sin(angle))
   ];
-  // Tall clipped foliage, a lower flowering shoulder and an off-centre toe.
-  // Different overlap and changing species ratios keep the outline loose.
-  function mound(u:number,v:number,w:number,d:number,h:number,id:number){
-    const turn=angle+id*1.7,shade=id%2?c.leaf:c.moss,tip=id===2?c.sprig:c.sage;
-    const side=(k:number,level:number)=>{
-      const a=k*Math.PI/4+turn,q=level===1?1:level===2?.72:.81;
-      return P(u+w*q*Math.cos(a),h*[0,.35,.80][level]!,v+d*q*Math.sin(a));
-    };
-    const peak=P(u,h,v);
-    for(let j=0;j<8;j++){
-      const a=side(j,2),b=side(j+1,2);
-      batch.quad(side(j,0),side(j,1),side(j+1,1),side(j+1,0),shade);
-      batch.quad(side(j,1),a,b,side(j+1,1),tip,tip,tip,shade);
-      batch.tri(peak,b,a,j%2?tip:c.sage);
+  // A low oval limestone border and a recessed soil bed. Individual leaves
+  // and tiny flowers replace the old tall polygonal foliage mounds.
+  const n=14,ring=(i:number,s:number,h:number)=>P(Math.cos(i*2*Math.PI/n)*s,h,Math.sin(i*2*Math.PI/n)*s*.58);
+  for(let i=0;i<n;i++){
+    const j=i+1;
+    batch.quad(ring(i,1,0),ring(i,1,.085),ring(j,1,.085),ring(j,1,0),0xdccdbc);
+    batch.quad(ring(i,1,.085),ring(i,.89,.085),ring(j,.89,.085),ring(j,1,.085),0xf0e4d5);
+    batch.quad(ring(i,.89,.085),ring(i,.89,.045),ring(j,.89,.045),ring(j,.89,.085),0xd3c3af);
+    batch.tri(P(0,.045,0),ring(j,.89,.045),ring(i,.89,.045),0x89745d);
+  }
+  const petals=[c.rose,c.ivory,0xc5d9ee,c.pink];
+  for(let i=0;i<9;i++){
+    const a=i*2.399+key,rad=i===0?0:.24+.43*Math.sqrt(i/8);
+    const u=Math.cos(a)*rad,v=Math.sin(a)*rad*.52,h=.14+.035*Math.sin(i*1.7+key);
+    for(let j=0;j<4;j++){
+      const t=a+j*Math.PI/2,du=Math.cos(t)*.17,dv=Math.sin(t)*.105;
+      const root=P(u,.065,v),tip=P(u+du,h*.84,v+dv);
+      const mid=P(u+du*.42,h*.72,v+dv*.42);
+      const l=P(u+du*.42-dv*.35,h*.65,v+dv*.42+du*.35);
+      const k=P(u+du*.42+dv*.35,h*.65,v+dv*.42-du*.35);
+      batch.tri(root,l,mid,c.leaf);batch.tri(root,mid,k,c.sage);
+      batch.tri(mid,l,tip,c.sprig);batch.tri(mid,tip,k,c.sage);
     }
-    if(id===0)return;
-    // Lobed hydrangea heads in cream and pale cherry pink.
-    const pink=(key+id)%2===0, tint=pink?c.rose:c.ivory,heart=pink?c.pink:c.petal;
+    const center=P(u,h+.025,v);
     for(let j=0;j<5;j++){
-      const a=turn+j*Math.PI/2,s=j===4?0:.41;
-      const x=u+w*s*Math.cos(a),z=v+d*s*Math.sin(a),y=h*(s?.96:1.14),size=w*.34;
-      const disk=P(x,y+size*.79,z),bottom=P(x,y-size*.74,z);
-      const edge=(n:number)=>P(x+size*Math.cos(a+n*2*Math.PI/5),y+size*.13,z+size*Math.sin(a+n*1.257));
-      for(let n=0;n<5;n++){
-        const l=edge(n),b=edge((n+1)%5);
-        batch.tri(disk,b,l,n%2?tint:heart,tint,tint);
-        batch.tri(bottom,l,b,tint);
-      }
+      const t=a+j*2*Math.PI/5;
+      const l=P(u+.077*Math.cos(t-.50),h+.018,v+.068*Math.sin(t-.50));
+      const tip=P(u+.105*Math.cos(t),h+.025,v+.092*Math.sin(t));
+      const k=P(u+.077*Math.cos(t+.50),h+.018,v+.068*Math.sin(t+.50));
+      batch.tri(center,tip,l,petals[(key+i)%4]!);
+      batch.tri(center,k,tip,petals[(key+i)%4]!);
+    }
+    const tip=P(u,h+.033,v);
+    for(let j=0;j<5;j++){
+      const t=j*2*Math.PI/5,b=(j+1)*2*Math.PI/5;
+      batch.tri(tip,P(u+.023*Math.cos(b),h+.029,v+.023*Math.sin(b)),P(u+.023*Math.cos(t),h+.029,v+.023*Math.sin(t)),0xffe5a4);
     }
   }
-  mound(-.18,-.17,.57,.49,.60+.08*Math.cos(key),0);
-  mound(.44,.06,.50,.38,.40+.07*Math.sin(key),1);
-  mound(-.21,.42,.37,.30,.29,2);
-  if(key%3!==1)mound(.34,-.49,.26,.28,.33,3);
-
-  for(const [u,v] of [[-.66,.16],[.26,.44],[.76,-.26]] as const){
-    for(let j=0;j<7;j++){
-      const a=j*2.4+key,root=P(u,0,v);
-      const end=P(u+.23*Math.cos(a),.29+.15*Math.sin(j*1.81),v+.23*Math.sin(a));
-      const mid=P(u-.061*Math.sin(a),.16,v+.061*Math.cos(a));
-      batch.tri(root,mid,end,c.sage,c.sprig,c.sprig);
-      batch.tri(root,end,mid,c.sprig);
-    }
-  }
+}
+export function addLowFlowerBed(earth:PaintBatch,x:number,z:number,r:number,angle:number,base:number,key:number){
+  plantCluster(earth,[x,z,r,angle],base,key);
 }
 
 /** Keep the gate pair in the existing coastal batch; no new render pass. */

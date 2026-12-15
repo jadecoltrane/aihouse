@@ -23,6 +23,22 @@ function stairSolid(p:Profile,x0:number,width:number,m:T.Material){
   return mesh;
 }
 
+/** One solid limestone stair profile for every villa entrance. The fourth
+ * level is the existing .45 landing; three equal steps rise to it. */
+export function addStoneStairRun(g:T.Group,m:Materials,x:number,width:number,deckZ:number,dir:1|-1,run=.555){
+  const rise=.1125,tread=run/3;
+  const profile:[number,number][]=[[deckZ,0],[deckZ,3*rise]];
+  for(let j=1;j<=3;j++){
+    const z=deckZ+dir*tread*j;
+    profile.push([z,(4-j)*rise],[z,(3-j)*rise]);
+  }
+  g.add(stairSolid(profile,x-width/2,width,m.stone));
+  for(let j=0;j<=3;j++){
+    const z=deckZ+dir*tread*j,y=.45-j*rise;
+    g.add(box(width-.008,.024,.018,m.paveEdge,x,y-.012,z+dir*.009));
+  }
+}
+
 function urn(m:Materials,x:number,z:number,y:number,seed:number){
   const v=new T.Group();v.name="manor_hydrangea_urn";v.position.set(x,y,z);
   const solid=(g:T.BufferGeometry,mat:T.Material,dx=0,dy=0,dz=0)=>{
@@ -71,15 +87,13 @@ function urn(m:Materials,x:number,z:number,y:number,seed:number){
 
 export function buildManorSteps(m:Materials){
   const g=new T.Group();g.name="manor_entry_steps";
-  const {x,width,front,urns}=MANOR_STEPS;
+  const {x,width,urns}=MANOR_STEPS;
   const left=x-width/2,right=x+width/2;
   // The base stops outside the plinth; only the .45 cap continues to the
   // casing so the door threshold stays flush with the original floor.
   g.add(box(width,.41, .899,m.stone,x,.205,3.5005));
   g.add(box(width,.04,.974,m.paveEdge,x,.43,3.463));
-  g.add(stairSolid([[3.951,0],[3.951,.3375],[4.135,.3375],[4.135,.225],[4.32,.225],
-    [4.32,.1125],[4.505,.1125],[4.505,0]],left,width,m.stone));
-  for(const [z,y] of front)g.add(box(width-.008,.024,.018,m.paveEdge,x,y-.012,z+.009));
+  addStoneStairRun(g,m,x,width,3.95,1);
   for(const [i,u] of urns.entries()){
     const dir=i?1:-1,inner=i?right+.001:left-.001;
     const near=dir>0?inner:inner-.245;

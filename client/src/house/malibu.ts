@@ -4,7 +4,7 @@ import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { addFenceBorders } from "./formalGarden";
+import { addFenceBorders,addLowFlowerBed } from "./formalGarden";
 import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
@@ -613,17 +613,9 @@ export function buildMalibuNeighborhood():T.Group {
       return .016-.172*smooth((u-.840)/.16);
     };
     const hydrangea=(x:number,z:number,s:number,seed:number)=>{
-      const y=groundY(x,z);
-      const leafCols=[0x7fb069,0x8fbc77,0x74a562] as const;
-      const bloomCols=[0xf7c3d4,0xbcd9f5,0xfff6ea] as const; // pale pink / baby blue / cream
-      earth.ball(x,y+.16*s,z,.46*s,.30*s,.42*s,leafCols[seed%3]!,0);
-      earth.ball(x+.30*s,y+.22*s,z+.14*s,.30*s,.22*s,.28*s,leafCols[(seed+1)%3]!,0);
-      earth.ball(x-.28*s,y+.20*s,z-.12*s,.28*s,.20*s,.26*s,leafCols[(seed+2)%3]!,0);
-      for(let b=0;b<8;b++){
-        const a=seed*1.93+b*2.4, rr=(.13+(b%3)*.11)*s;
-        const bx=x+cos(a)*rr, bz=z+sin(a)*rr*.8;
-        earth.ball(bx,y+(.36+(b%2)*.09)*s,bz,(.105+(b%3)*.018)*s,(.095+(b%3)*.016)*s,(.105+(b%3)*.018)*s,bloomCols[(seed+b)%3]!,0);
-      }
+      // Long low beds follow the fence instead of protruding as round lumps.
+      const turn=x<-6.5||x>5.35?Math.PI/2:0;
+      addLowFlowerBed(earth,x,z,.60*s,turn,groundY(x,z),seed);
     };
     // Fence bottom (outside face), gate flanks, fountain ring.
     const HYDRANGEAS:[number,number,number][]=[
