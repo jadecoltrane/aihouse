@@ -26,9 +26,6 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     }
     g.dispose();
   }
-  function lantern(x:number,y:number,z:number,top:number,base:number,h:number,tint:number){
-    geo(new T.CylinderGeometry(top,base,h,6,1,true).translate(x,y,z),tint);
-  }
   // The top garland is the only light decoration on the greenhouse frame.
   // Its ends sit against the cream cornice; the short swags clear the glass.
   const {cx,cz,rGlass}=LAYOUT.sunroom;
