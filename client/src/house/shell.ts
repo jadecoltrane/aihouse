@@ -6,6 +6,7 @@ import { addSunroomFrame } from "./sunroomFrame";
 import { facadePanel } from "./facadePanel";
 import { dressEast } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
+import { facadeWindowFlowers } from "./facadeFlowers";
 import { westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
@@ -224,19 +225,9 @@ function dressWallWindows(
       dressWindow(dg, m, {cx, cy, cz, w:w.width, h:w.height, facing, type:w.type, curtain,
         mullionStyle:east?"cross":"plain", raisedCasing:east, casingSegments:east?6:undefined});
     }
-    // 重点 2F 窗底配饱满奶油白木质花箱（薄荷绿枝叶＋粉白小花，底部平整无托架）
-    if (sill && w.id === "w2f_s_hall") {
-      const fbOut = 0.158; // 盆底坐在窗台板顶，背缘紧贴外墙。
-      const planter = new THREE.Group();
-      planter.name = "facade_hall_window_flower_box";
-      dg.add(planter);
-      flowerBox(
-        planter, m,
-        cx + (alongX ? 0 : sign * fbOut),
-        rel(w.sillY + 0.113, baseY),
-        cz + (alongX ? sign * fbOut : 0),
-        w.width + 0.08, 0.22, 0.18, alongX, sign,
-      );
+    // The south and west windows use the same below-sill planter as north/east.
+    if(sill&&(wall==="s2"||wall==="w2")) {
+      dg.add(facadeWindowFlowers(m,w.id,cx,rel(w.sillY,baseY),cz,w.width,facing));
     }
   }
 }

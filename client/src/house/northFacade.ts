@@ -2,8 +2,8 @@ import {facadePanel} from "./facadePanel";
 import * as T from "three";
 import {box, dressWindow, type Materials} from "./materials";
 import {WINDOWS} from "./villaConfig";
+import {facadeWindowFlowers} from "./facadeFlowers";
 
-type Pt=[number,number,number];
 type RearWall="n1w"|"n2"|"gableN";
 
 // Local x follows the wall, y follows the storey and positive depth faces
@@ -15,56 +15,13 @@ export function dressNorthWindows(
   relief.name="north_detail_"+wall;
   relief.position.z=z;
   group.add(relief);
-  // The north elevation is permanently in shade. Bake skylight reflectance
-  // into the existing vertex-colour batch, not an emissive paint or a lamp.
-  const paint=(color:number,light:number)=>{
-    const material=new T.MeshStandardMaterial({color,roughness:.83});
-    material.color.multiplyScalar(light);
-    return material;
-  };
   const trim=m.windowTrim;
-  const rose=paint(0xf4b8cb,1.15), petal=paint(0xffe5ef,1.12);
-  const rear={...m,windowTrim:trim};
+  const rear=m;
   const block=(x:number,y:number,d:number,w:number,h:number,t:number,mat:T.Material=trim)=>{
     const mesh=box(w,h,t,mat,x,y,-d,false);
     relief.add(mesh);
     return mesh;
   };
-  // Pigmented low relief: single outward-facing triangles, gathered by
-  // material before joining the villa's static wall batches.
-  const faces=new Map<T.Material,number[]>();
-  function tri(mat:T.Material,a:Pt,b:Pt,c:Pt){
-    let q=faces.get(mat);
-    if(!q){q=[];faces.set(mat,q);}
-    for(const [x,y,d] of [a,b,c])q.push(x,y,-d);
-  }
-  function bloom(x:number,y:number,d:number,r:number,seed:number){
-    const hue=[rose,petal,trim][seed%3]!;
-    const rim=(i:number):Pt=>{
-      const a=seed*.87+Math.PI*i/5, l=i%2 ? .68*r:r;
-      return [x+Math.cos(a)*l,y+Math.sin(a)*l,d];
-    };
-    for(let i=0;i<10;i++)tri(i%3===1 && hue!==trim ? petal:hue,[x,y,d+.025],rim(i+1),rim(i));
-  }
-  function sprig(x:number,y:number,d:number,r:number){
-    for(const s of [-1,1]){
-      const a:Pt=[x,y,d], b:Pt=[x+s*r*.92,y+.77*r,d+.018];
-      const l:Pt=[x+s*r*.23,y+.69*r,d], k:Pt=[x+s*r*.69,y+.07*r,d];
-      tri(m.leaf,a,s>0?l:k,b);tri(m.mintLeaf,a,b,s>0?k:l);
-    }
-  }
-  function planter(cx:number,y:number,w:number){
-    // Leave clear glass from the sill up, and space above the tea-room tiles.
-    block(cx,y-.228,.189,w,.151,.231);
-    block(cx,y-.148,.201,w+.048,.034,.251,m.stoneCap);
-    block(cx,y-.27,.309,w-.074,.015,.015,m.brassMatte);
-    const count=w>1.5?13:9;
-    for(let i=0;i<count;i++){
-      const x=cx+(i-(count-1)/2)*w/(count+.25), cy=y-.125+.015*Math.cos(i*3.6);
-      sprig(x,cy-.048,.318,.121);
-      bloom(x,cy,.343+.008*Math.sin(i),i%3===0?.082:.069,i);
-    }
-  }
   for(const w of WINDOWS.filter(item=>item.wall===wall)){
     const {center:x,width:span,height:h}=w;
     const y=w.sillY-base, spring=y+h-span/2;
@@ -89,7 +46,7 @@ export function dressNorthWindows(
           block(x+side*(a+b)/2,spring+level,-.010,b-a-.016,.016,.020);
       }
     }
-    if(wall==="n2")planter(x,y,span-.012);
+    if(wall==="n2")relief.add(facadeWindowFlowers(m,w.id,x,y,0,span,"n"));
     if(wall==="gableN"){
       // A shallow Juliet guard entirely below the sill.
       block(x,y-.267,.187,span+.254,.074,.23);
@@ -112,13 +69,5 @@ export function dressNorthWindows(
     panel.rotation.y=Math.PI;
     relief.add(panel);
     // Keep only the shallow blind arch: no lattice, wreath, rose dots or lamps.
-  }
-  for(const [mat,vertices] of faces){
-    const geo=new T.BufferGeometry();
-    geo.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
-    geo.setAttribute("uv",new T.BufferAttribute(new Float32Array(vertices.length/3*2),2));
-    geo.computeVertexNormals();
-    const plate=new T.Mesh(geo,mat);
-    plate.receiveShadow=true;relief.add(plate);
   }
 }

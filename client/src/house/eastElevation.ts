@@ -1,66 +1,9 @@
 import * as T from "three";
 import { box, type Materials } from "./materials";
 import { WINDOWS } from "./villaConfig";
-
-type P=[number,number,number];
-
-// Very shallow, outward-facing folded surfaces on solid backing. Reuse the
-// villa's vertex-colour buckets instead of a texture or a draw per blossom.
-function relief(g:T.Group, m:Materials){
-  const bins=new Map<T.Material,number[]>();
-  function tri(mat:T.Material,a:P,b:P,c:P){
-    let out=bins.get(mat); if(!out){out=[];bins.set(mat,out);}
-    out.push(...a,...b,...c);
-  }
-  function quad(mat:T.Material,a:P,b:P,c:P,d:P){tri(mat,a,b,c);tri(mat,c,d,a);}
-  function rose(x:number,y:number,z:number,r:number,mat:T.Material,angle:number){
-    const p=(i:number,scale:number,depth:number):P=>{
-      const t=angle+i*Math.PI/5;
-      return [x+depth*r,y+r*scale*Math.cos(t),z+r*scale*Math.sin(t)];
-    };
-    for(let i=0;i<10;i++){
-      const rim=(j:number)=>p(j,j%2?.81:1,j%2?.09:.24);
-      tri(mat,[x+.42*r,y,z],rim(i),rim(i+1));
-    }
-    for(let j=0;j<4;j++)tri(mat===m.awningPink?m.shutterPink:m.fence,
-      [x+.6*r,y,z],p(j*2.5,.46,.32),p((j+1)*2.5,.46,.32));
-  }
-  function leaf(x:number,y:number,z:number,h:number,w:number,mat:T.Material){
-    const a:P=[x,y,z],b:P=[x+.013,y+h,z+w];
-    const l:P=[x+.025,y+h*.45+w*.29,z+w*.45-h*.29],r:P=[x+.021,y+h*.45-w*.29,z+w*.45+h*.29];
-    quad(mat,a,l,b,r);
-  }
-  function finish(){
-    for(const [mat,p] of bins){
-      const geo=new T.BufferGeometry();
-      geo.setAttribute("position",new T.Float32BufferAttribute(p,3));
-      geo.setAttribute("uv",new T.BufferAttribute(new Float32Array(p.length/3*2),2));
-      geo.computeVertexNormals();
-      const o=new T.Mesh(geo,mat);o.receiveShadow=true;g.add(o);
-    }
-  }
-  return {rose,leaf,tri,quad,finish};
-}
-
-function roses(m:Materials,id:string,z:number,y:number){
-  const g=new T.Group();g.name="facade_box_"+id;g.position.set(3.6,y,z);
-  for(const side of [-1,1])g.add(box(.182,.099,.057,m.stoneCap,.163,-.307,side*.348,false));
-  g.add(box(.183,.107,1.01,m.windowTrim,.196,-.217,0,false));
-  g.add(box(.207,.032,1.05,m.fence,.196,-.156,0,false));
-  g.add(box(.021,.019,1.02,m.brassMatte,.315,-.231,0,false));
-  for(const u of [-.48,0,.48])g.add(box(.027,.116,.024,m.fence,.301,-.214,u,false));
-  const a=relief(g,m);
-  for(let i=0;i<13;i++){
-    const u=(i-6)*.075,h=-.107+.015*Math.sin(i*1.8+z);
-    for(const s of [-1,1])a.leaf(.275,-.15,u,.074,.078*s,s===1?m.leaf:m.mintLeaf);
-    a.rose(.311,h,u,.058+.005*Math.cos(i),i%3===1?m.fence:i%3?m.shutterPink:m.awningPink,i);
-  }
-  // Keep the compact top blooms only, with no trailing foliage.
-  a.finish();return g;
-}
+import { facadeWindowFlowers } from "./facadeFlowers";
 
 export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
-  const a=relief(g,m);
   for(const w of WINDOWS.filter(w=>w.wall===wall)){
     const y=w.sillY-floor,z=w.center,r=w.width/2, rise=w.height-r;
     // The recessed sash and cross have already been fitted by dressWindow.
@@ -69,9 +12,8 @@ export function dressEast(g:T.Group,m:Materials,wall:"e1"|"e2",floor:number){
       g.add(box(.02,.018,r-.038,m.windowTrim,3.590,y+rise*.51,z+s*(r-.022)/2,false));
       g.add(box(.074,.065,.10,m.windowTrim,3.732,y+rise,z+s*(r+.025),false));
     }
-    if(wall==="e2")g.add(roses(m,w.id,z,y));
+    if(wall==="e2")g.add(facadeWindowFlowers(m,w.id,3.6,y,z,w.width,"e"));
     // All east windows retain only their sculpted white arched casing.
   }
   // Full-height corner pilasters are provided by shell.ts; do not stack overlapping duplicates.
-  a.finish();
 }

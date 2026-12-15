@@ -8,7 +8,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
 import { parterreFence } from "./parterreFence";
-import { flowerBox, roseVine, type GroupMap } from "./shell";
+import { roseVine, type GroupMap } from "./shell";
+import { buildFoundationFlowers } from "./facadeFlowers";
 import { box, cyl, projectPitchedRoof, type Materials } from "./materials";
 
 /**
@@ -324,36 +325,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       g.add(fb);
     }
 
-    // 西翼 1F 北墙墙脚花境（v13）：封实奶油墙（x -3.6~0）北侧墙脚
-    // 一条低花境，石边收口＋深灰绿叶丛＋粉蔷薇，与墙面石膏线框/
-    // 暖光壁灯成套；不挡汀步北段（z≈-4.5 一线）。
-    {
-      g.add(box(3.425, 0.12, 0.06, m.stoneCap, -1.8625, 0.06, -3.44));
-      g.add(box(3.425, 0.08, 0.34, m.leaf, -1.8625, 0.04, -3.24));
-      for(let i=0;i<9;i++){
-        const x=-3.38+i*.38;
-        g.add(plant(i%3===0?"rose":i%3===1?"fern":"iris",x,.08,-3.24,.35,.25+(i%3)*.055,37+i*31,
-          {leaf:m.leaf,tip:m.mintLeaf,bloom:i%3===0?m.shutterPink:undefined},.27));
-      }
-    }
-
-    // 茶室改造第 4 步：茶室东墙墙脚花境（北墙花境同款，沿东墙外立面 z -5.0~-3.2）：
-    // 石边收口（外沿）＋深灰绿叶丛＋粉蔷薇，柔化东墙硬墙角；贴草坪，离基座东沿 0.03
-    {
-      g.add(box(0.06, 0.12, 1.8, m.stoneCap, 4.15, 0.06, -4.1));
-      g.add(box(0.34, 0.08, 1.8, m.leaf, 3.95, 0.04, -4.1));
-      for(let i=0;i<5;i++){
-        const z=-4.84+i*.37;
-        g.add(plant(i%2===0?"hydrangea":"fern",3.95,.08,z,.27,.26+(i%2)*.075,53+i*23,
-          {leaf:m.leaf,tip:m.mintLeaf,bloom:m.shutterPink},.36));
-      }
-    }
-
-    // 茶室改造第 5 步：茶室北墙／西墙护墙裙外侧奶油白矮花箱（薄荷绿枝叶＋粉白小花），把茶室“种”进草坪；
-    // 北墙两只（对齐东西两段玻璃）、西墙一只；落北侧／西侧草坪（草坪顶 0.025），离基座边 0.04
-    flowerBox(g, m, 0.66, 0.13, -5.47, 1.1, 0.21, 0.22, true, -1);
-    flowerBox(g, m, 2.95, 0.13, -5.47, 1.1, 0.21, 0.22, true, -1);
-    flowerBox(g, m, -0.32, 0.13, -4.0, 1.6, 0.21, 0.22, false, -1);
+    // Unified wall-foot planting, with mitred corners and clear door approaches.
+    g.add(buildFoundationFlowers(m));
 
     // Freestanding rear garden seating, beside (not across) the gate.
     {
