@@ -123,9 +123,18 @@ const basinWash=`
 // Apply after the garden and room lighting passes, in world coordinates
 // shared by the desktop and mobile merged meshes. Only existing stone
 // surfaces are affected; no overlay geometry, lamp, or extra draw pass.
+// Use one pearl limestone hue in both night states. The bedtime
+// transition scales luminance only; it must never paint the stone brown.
+export const NIGHT_STONE_FINISH={
+  tint:[1,.985,.96],
+  base:{rest:.09,awake:.145},
+  tread:{rest:.115,awake:.205},
+  balcony:{rest:.09,awake:.135},
+} as const;
+const stoneTintGLSL=`vec3(${NIGHT_STONE_FINISH.tint.map(v=>v.toFixed(3)).join(",")})`;
 const balconyStoneFinish=`
   vec3 stoneP=vRoomP.xyz;
-  float stoneNight=roomFullNight*roomAwake;
+  float stoneNight=roomFullNight;
     // The small southeast balcony deck, its rim and underside. Also
     // soften the southwest terrace's stone fascia, not its floral tiles.
     bool smallDeck=stoneP.z>=2.895&&length(stoneP.xz-vec2(2.35,2.9))<=.84
@@ -136,7 +145,8 @@ const balconyStoneFinish=`
       &&stoneP.y>=2.85&&stoneP.y<2.993;
     if(smallDeck||terraceRim){
       float deckLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
-      vec3 deckIvory=vec3(1.,.955,.895)*max(deckLum,.135);
+      float deckFloor=mix(${NIGHT_STONE_FINISH.balcony.rest},${NIGHT_STONE_FINISH.balcony.awake},roomAwake);
+      vec3 deckIvory=${stoneTintGLSL}*max(deckLum,deckFloor);
       outgoingLight=mix(outgoingLight,deckIvory,.88*stoneNight);
     }
 `;
@@ -171,16 +181,18 @@ export function bindRoomBounce(root:T.Group){
       if(dressed.has(mat))return;
       dressed.add(mat);
       const tread=mat.name==="villa_exterior_stone_tread";
+      const finish=tread?NIGHT_STONE_FINISH.tread:NIGHT_STONE_FINISH.base;
       const previous=mat.onBeforeCompile;
       const key=mat.customProgramCacheKey();
-      mat.customProgramCacheKey=()=>key+"-uniform-exterior-stone-v1-"+(tread?"tread":"base");
+      mat.customProgramCacheKey=()=>key+"-uniform-exterior-stone-v2-"+(tread?"tread":"base");
       mat.onBeforeCompile=(shader,renderer)=>{
         previous.call(mat,shader,renderer);
         shader.uniforms.roomFullNight=fullNight;
         shader.uniforms.roomAwake=awakeMix;
         shader.fragmentShader="uniform float roomFullNight,roomAwake;\n"+shader.fragmentShader.replace(
           "#include <opaque_fragment>",`
-          vec3 stoneUniformFinish=mix(vec3(.055,.049,.044),${tread?"vec3(.205,.190,.169)":"vec3(.145,.132,.116)"},roomAwake);
+          float stoneBrightness=mix(${finish.rest},${finish.awake},roomAwake);
+          vec3 stoneUniformFinish=${stoneTintGLSL}*stoneBrightness;
           outgoingLight=mix(outgoingLight,stoneUniformFinish,roomFullNight);
           #include <opaque_fragment>`);
       };

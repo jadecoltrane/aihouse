@@ -2,7 +2,22 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
-import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
+import {bindRoomBounce,NIGHT_STONE_FINISH} from "../client/src/house/roomBounce.ts";
+
+// Bedtime is a scalar dimmer, not a replacement colour. Both stone
+// roles remain legible and retain the same hue throughout the fade.
+const {tint,base,tread,balcony}=NIGHT_STONE_FINISH;
+assert(tint.every(c=>c>=.95&&c<=1),"neutral pearl stone, no brown or blue cast");
+for(const role of [base,tread,balcony]){
+  assert(role.rest>=.085&&role.rest<role.awake);
+  const rgb=a=>tint.map(c=>c*(role.rest+(role.awake-role.rest)*a));
+  const on=rgb(1);
+  for(const a of [0,.25,.5,.75,1]){
+    const dim=rgb(a);
+    for(let k=0;k<3;k++)assert(Math.abs(dim[k]/dim[0]-on[k]/on[0])<1e-9,"stable stone hue through sleep transition");
+  }
+}
+assert(tread.rest>base.rest,"steps stay distinct from the base when lights are off");
 
 for(const mobile of [false,true]){
  const v=buildVilla({mobile,manualViewAnimation:true});
@@ -39,6 +54,9 @@ for(const mobile of [false,true]){
  const westB=sample(court,[-5.2,.18,.10],new T.Vector3(1,0,0),"stoneUniformFinish");
  assert.equal(westA,westB,"same flat finish on both ends of the stone base");
  assert(!westA.fragmentShader.includes("vRoomP"),"no location gradient on base");
+ assert(westA.fragmentShader.includes("float stoneBrightness=mix(0.09,0.145,roomAwake)"));
+ assert(westA.fragmentShader.includes("vec3(1.000,0.985,0.960)*stoneBrightness"));
+ assert(!westA.fragmentShader.includes("vec3(.055,.049,.044)"));
  const a=2.3,r=2.75;
  sample(court,[-1.2+r*Math.cos(a),.18,.5+r*Math.sin(a)],new T.Vector3(-Math.cos(a),0,-Math.sin(a)),"stoneUniformFinish");
  for(const [weights,awake,night] of [[[0,1,0,0],1,0],[[0,0,0,1],1,1],[[0,0,0,1],0,1]]){
