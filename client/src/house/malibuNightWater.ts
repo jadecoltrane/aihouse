@@ -10,7 +10,7 @@ import type { BreathingLights } from "./breathingLights";
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const solar={value:new T.Vector3(0,1,0)},lunar={value:new T.Vector3(0,-1,0)},clock={value:0};
-  material.customProgramCacheKey=()=>"malibu-night-water-celestial-v4";
+  material.customProgramCacheKey=()=>"malibu-night-water-celestial-v5";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySolar=solar;shader.uniforms.bayLunar=lunar;shader.uniforms.baySkyClock=clock;
@@ -35,15 +35,32 @@ export function installNightWater(material:T.MeshBasicMaterial){
           float foam=(1.-smoothstep(.065,.20,abs(band-.48)))*smoothstep(-.6,.15,shoreD)*(1.-smoothstep(.85,2.2,shoreD));
           foam*=smoothstep(-.65,.25,sin(angle*17.+baySkyClock*.35)+.4*sin(angle*31.));
           outgoingLight=mix(outgoingLight,mix(vec3(.82,.96,.92),vec3(.12,.20,.29),malibuNightWater),foam*mix(.48,.16,malibuNightWater));
-          float waves=.57*sin(p.x*.91+p.y*.37+baySkyClock*.38)+.43*sin(p.y*1.33-p.x*.29-baySkyClock*.29);
+          // Continuous world-space waves on every tide-height triangle.
+          // Fine ripples anti-alias away with their pixel footprint; broad
+          // swells remain visible farther out, even outside a celestial glint.
           float footprint=max(length(dFdx(p)),length(dFdy(p)));
-          float detail=1.-smoothstep(.12,.85,footprint);
-          float ripples=mix(.42,.35+.40*smoothstep(-.7,.8,waves),detail);
-          outgoingLight*=1.+.035*waves*(1.-malibuNightWater*.65);
-          vec3 bent=normalize(reflected+vec3(.018*waves,.036*waves,.015*waves)*detail);
-          float sol=pow(max(dot(bent,baySolar),0.),96.)*smoothstep(-.02,.08,baySolar.y);
-          float lun=pow(max(dot(bent,bayLunar),0.),64.)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*ripples*(sol*mix(vec3(.32,.27,.16),vec3(.40,.22,.19),1.-smoothstep(.01,.19,baySolar.y))+lun*vec3(.052,.075,.11))*(1.-bayWeather*.90);
+          float detail=1.-smoothstep(.16,1.35,footprint);
+          float broadDetail=1.-smoothstep(.85,5.5,footprint);
+          float clock=baySkyClock;
+          float swell=sin(p.x*.31+p.y*.47+clock*.32+.62*sin(p.x*.13-p.y*.19));
+          float crossSwell=sin(p.x*-.54+p.y*.24-clock*.27+.45*sin(p.y*.20));
+          float waves=.57*sin(p.x*.91+p.y*.37+clock*.38)+.43*sin(p.y*1.33-p.x*.29-clock*.29);
+          float broad=(.63*swell+.37*crossSwell)*broadDetail;
+          float fine=waves*detail;
+          float continuousRipple=.68*broad+.32*fine;
+          // Balanced bright/dark water variation, with no radial patch mask
+          // and no requirement that the sun or moon be reflected here.
+          float strength=mix(.095,.145,malibuNightWater)*(1.-bayWeather*.20);
+          outgoingLight*=1.+strength*continuousRipple;
+          outgoingLight+=mix(vec3(.006,.011,.014),vec3(.004,.009,.015),malibuNightWater)
+            *(.5+.5*broad)*broadDetail;
+          float ripples=mix(.48,.38+.29*smoothstep(-.7,.8,waves),detail);
+          vec3 bent=normalize(reflected+vec3(.012*waves,.019*waves,.010*waves)*detail);
+          // Broad, restrained celestial reflections no longer read as one
+          // abrupt bright rectangle of texture surrounded by flat water.
+          float sol=pow(max(dot(bent,baySolar),0.),56.)*smoothstep(-.02,.08,baySolar.y);
+          float lun=pow(max(dot(bent,bayLunar),0.),36.)*smoothstep(-.015,.09,bayLunar.y);
+          outgoingLight+=vMalibuSea*ripples*(sol*mix(vec3(.24,.20,.13),vec3(.29,.17,.15),1.-smoothstep(.01,.19,baySolar.y))+lun*vec3(.020,.033,.052))*(1.-bayWeather*.90);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             vec2 cell=floor(p*2.2),q=fract(p*2.2)-.5;
