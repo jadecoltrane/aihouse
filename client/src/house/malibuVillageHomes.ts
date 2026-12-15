@@ -1,42 +1,39 @@
 import type { BreathingLights } from "./breathingLights";
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
+import { BOARDWALK,GARDEN_STONES,NORTH_JUNCTION_STOPS,promenadePoint,junctionRow } from "./gardenPaving";
+export { BOARDWALK } from "./gardenPaving";
 
 type Point=[number,number,number];
 const cos=Math.cos,sin=Math.sin,PI=Math.PI;
 const milk=0xfff6df, brass=0xb7855b;
 // Open, low promenade. Leave the narrow peninsula access free between
 // the two runs of seaward railing, opposite the central garden approach.
-export const BOARDWALK=[
-  [-8.70,-11.04],[-7.51,-11.44],[-6.15,-11.77],[-4.52,-12.06],[-3.14,-12.16],
-  [-1.56,-11.99],[-.24,-11.63],[1.52,-11.47],[3.11,-11.42],[4.71,-11.34],
-  [5.92,-10.97],[7.03,-10.04],
-] as const;
+
 export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath:BreathingLights):void {
   // The pool access is part of the shared garden route, not a parallel ribbon.
-  const pt=(i:number,across:number,h:number):Point=>{
-    const [x,z]=BOARDWALK[i]!,a=BOARDWALK[Math.max(0,i-1)]!,b=BOARDWALK[Math.min(i+1,BOARDWALK.length-1)]!;
-    const dx=b[0]-a[0],dz=b[1]-a[1],r=across/Math.hypot(dx,dz);
-    return [x+dz*r,h,z-dx*r];
-  };
+  const pt=promenadePoint;
   const y=.078,half=.535;
   for(let i=0;i<BOARDWALK.length;i++){
     const last=i===BOARDWALK.length-1;
     if(!last){
-      // Matched seams at every bend, with a thin dark reveal between planks.
+      // Continuous cream stone promenade, with a rounded plaza at the
+      // peninsula junction. No overlapping disk or wooden underlay.
+      const sections=Math.max(1,Math.ceil(Math.hypot(BOARDWALK[i+1]![0]-BOARDWALK[i]![0],BOARDWALK[i+1]![1]-BOARDWALK[i]![1])/.45));
+      const stops=i===6?NORTH_JUNCTION_STOPS:Array.from({length:sections+1},(_,j)=>j/sections);
       const row=(t:number,w:number):Point=>{
+        if(i===6)return junctionRow(t,w/half);
         const a=pt(i,w,y),b=pt(i+1,w,y);
         return [a[0]+(b[0]-a[0])*t,y,a[2]+(b[2]-a[2])*t];
       };
-      const oak=[0xe0b78c,0xeac69f,0xe8bc92,0xdfb488,0xf1cfaa];
-      for(let j=0;j<7;j++){
-        const a=j/7,b=(j+.94)/7,c=(j+1)/7;
-        earth.quad(row(a,-half),row(b,-half),row(b,half),row(a,half),oak[(i*3+j)%oak.length]!);
-        earth.quad(row(b,-half),row(c,-half),row(c,half),row(b,half),0xaf8668);
-      }
-      for(const side of [-half,half]){
-        const a=pt(i,side,y),b=pt(i+1,side,y),c=pt(i+1,side,-.022),d=pt(i,side,-.022);
-        if(side<0)earth.quad(a,d,c,b,0xc39170);else earth.quad(a,b,c,d,0xc39170);
+      const low=([x,,z]:Point):Point=>[x,ground(x,z)-.012,z];
+      for(let j=0;j<stops.length-1;j++){
+        const a=stops[j]!,b=stops[j+1]!;
+        for(const [l,r] of [[-half,0],[0,half]] as const)
+          earth.quad(row(a,l),row(b,l),row(b,r),row(a,r),GARDEN_STONES[(i+j+(l===0?2:0))%4]!);
+        const A=row(a,-half),B=row(b,-half),C=row(a,half),D=row(b,half);
+        earth.quad(A,low(A),low(B),B,0xe8dccb);
+        earth.quad(C,D,low(D),low(C),0xe8dccb);
       }
     }
     // Only the sea edge has a handrail; the villa side has open access.
@@ -55,9 +52,15 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
       for(let j=0;j<8;j++)night.tri([u,y+.006,v],glow(j+1),glow(j),0xe4ad66,0x493533,0x493533);
     });
   }
-  for(const end of [0,BOARDWALK.length-1]){
-    const d=end===0?-half:half;
-    earth.quad(pt(end,d,y),pt(end,-d,y),pt(end,-d,-.022),pt(end,d,-.022),0xc39170);
+  // The adjoining garden paths share both end sections, so no end caps.
+  // Two compact hydrangea clusters frame the junction without narrowing it.
+  for(const [x,z] of [[-1.10,-12.69],[2.02,-12.54]] as const){
+    const g=ground(x,z);
+    earth.ball(x,g+.10,z,.25,.17,.24,0x87ad83,0);
+    for(let j=0;j<5;j++){
+      const a=j*2.4;
+      earth.ball(x+.13*cos(a),g+.24+(j%2)*.04,z+.13*sin(a),.092,.085,.092,j%2?0xf7e6eb:0xe8b2c8,0);
+    }
   }
 
   // Clusters of folded sea-grape leaves and sword ferns around the lit palm

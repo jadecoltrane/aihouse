@@ -1,10 +1,11 @@
 import type {PaintBatch} from "./malibu";
-import {BOARDWALK} from "./malibuVillageHomes";
+import {BOARDWALK,GARDEN_STONES,promenadePoint} from "./gardenPaving";
+export {GARDEN_STONES} from "./gardenPaving";
 import {MALIBU_VILLAGE_PIER} from "./malibuVillagePier";
 
 type Point=readonly [number,number,number];
 type P=[number,number,number];
-export const GARDEN_STONES=[0xf2e7d9,0xf6ebdf,0xefe3d6,0xf4e9dc] as const;
+
 const distance=(a:Point,b:Point)=>Math.hypot(b[0]-a[0],b[2]-a[2]);
 const lerp=(a:Point,b:Point,t:number):P=>[
   a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t
@@ -44,7 +45,7 @@ export const WALK_LENGTH=cumulative[size]!;
 function offsetPoint(i:number,lane:number):P{
   i=(i+size)%size;
   const a=at(i);
-  // Exact edge normals at the existing south avenue and wooden promenade.
+  // Exact edge normals at the existing south avenue and north promenade.
   const prev=i===0?a:i===1?at(0):i===northStart?a:at(i-1);
   const next=i===0?at(1):i===1?a:i===northEnd?a:at(i+1);
   const dx=next[0]-prev[0],dz=next[2]-prev[2],n=lane/Math.hypot(dx,dz);
@@ -79,30 +80,36 @@ function band(earth:PaintBatch,a:Point,b:Point,c:Point,d:Point,seed=0,cols=2){
 export function paveGardenRect(earth:PaintBatch,x0:number,x1:number,z0:number,z1:number,y:number,seed=0){
   band(earth,[x0,y,z0],[x0,y,z1],[x1,y,z0],[x1,y,z1],seed,Math.max(1,Math.ceil((z1-z0)/.49)));
 }
-function boardwalkEdge(i:number):P{
-  const [x,z]=BOARDWALK[i]!,a=BOARDWALK[Math.max(0,i-1)]!,b=BOARDWALK[Math.min(BOARDWALK.length-1,i+1)]!;
-  const dx=b[0]-a[0],dz=b[1]-a[1],n=.535/Math.hypot(dx,dz);
-  return [x-dz*n,.078,z+dx*n];
+const boardwalkEdge=(i:number)=>promenadePoint(i,-.535);
+// The original villa's cream circular stepping stones, reused on short
+// garden access paths. One merged geometry batch, no new objects or lights.
+function steppingPath(earth:PaintBatch,a:Point,b:Point,r=.24){
+  const length=distance(a,b);
+  const n=Math.max(1,Math.round(length/.58)),radius=Math.min(r,length/(2*n)*.91);
+  for(let i=0;i<n;i++){
+    const [x,y,z]=lerp(a,b,(i+.5)/n);
+    earth.tube([x,y-.024,z],[x,y,z],radius*1.04,radius,0xf7f0e4,12);
+  }
 }
 export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   for(let i=0;i<size;i++){
-    if(i>=northStart&&i<northEnd)continue; // preserve existing timber boardwalk
+    if(i>=northStart&&i<northEnd)continue; // shared north stone promenade and junction
     band(earth,edge(i,1),edge(i,-1),edge(i+1,1),edge(i+1,-1),i);
   }
   // The south avenue is the spine: each entrance touches its exact edge.
   for(const [x0,x1,z0,z1,y] of [
-    [-.25,1.35,7.15,10.13,.049],       // villa gate
-    [10.02,11.15,7.52,10.13,.049],     // pool south
     [-4.9,-3.85,11.45,15.945,.049],    // ice-cream stand
     [-2.02,-1.06,11.45,12.78,.049],   // cafe truck
     [5.38,6.30,11.45,12.13,.049],     // surf shop
     [-6.53,-4.9,13.73,15.31,.050],    // bench + west dock approach
-    [12.90,13.87,7.52,8.22,.052],     // pool conversation court
-    [6.87,7.14,2.135,2.615,.050],     // east gate stepping stones
   ] as const)paveGardenRect(earth,x0,x1,z0,z1,y);
-  // Conversation court ends at the actual inner edge of the curved ring.
-  band(earth,[12.9,.052,8.22],edge(1,1),[14.84,.052,8.22],edge(2,1),2,5);
-  // North gate links to the inland edge of the original promenade.
+  // Villa-to-main avenue and pool approaches return to the original
+  // round cream stepping stones. The main ring and commercial paths stay paved.
+  steppingPath(earth,[.55,.049,7.15],[.55,.049,10.13]);
+  steppingPath(earth,[10.585,.049,7.52],[10.585,.049,10.13]);
+  steppingPath(earth,[13.385,.052,7.52],lerp(edge(1,1),edge(2,1),.52));
+  steppingPath(earth,[6.87,.049,2.375],[7.14,.049,2.375],.12);
+  // North gate links to the inland edge of the stone promenade.
   const a=boardwalkEdge(4),b=boardwalkEdge(5);
   band(earth,[-2.12,.050,-8.26],[-1.48,.050,-8.26],lerp(a,b,.50),lerp(a,b,.98),1);
   // Parking opens on the west edge of the pedestrian loop.

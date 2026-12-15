@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
-import { BOARDWALK } from "./malibuVillageHomes";
+import { GARDEN_STONES,ROSE_JUNCTION_STOPS,junctionRow } from "./gardenPaving";
 import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
 type P=[number,number,number];
@@ -10,18 +10,6 @@ const milk=0xfff9ed, honey=0xffdc92, bronze=0x995d44;
 export const ROSE_POINT={x:-1.30,z:-25.60,r:1.55,y:.109} as const;
 const {x:X,z:Z,r:R,y:Y}=ROSE_POINT;
 const rim=(i:number,h:number=Y,r:number=R):P=>[X+r*sin(i*PI/8),h,Z+r*cos(i*PI/8)];
-
-// Project directly from the existing opening between the two railing runs.
-// The first board shares the old deck edge rather than sitting on top of it.
-function joint(t:number):P{
-  function edge(i:number){
-    const [x,z]=BOARDWALK[i]!,a=BOARDWALK[i-1]!,b=BOARDWALK[i+1]!;
-    const dx=b[0]-a[0],dz=b[1]-a[1],w=.535/Math.hypot(dx,dz);
-    return [x+dz*w,z-dx*w] as const;
-  }
-  const a=edge(6),b=edge(7);
-  return [a[0]+(b[0]-a[0])*t,.078,a[1]+(b[1]-a[1])*t];
-}
 
 export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights){
   const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
@@ -32,8 +20,8 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
   // A pale garden path follows the existing peninsula terrain. Keep both
   // end joints flush with the old boardwalk and raised lookout deck.
   const surface=(x:number,z:number)=>Math.max(ground(x,z),peninsulaGrade(z));
-  const stones=[0xf4eadb,0xf7eee4,0xf0e5d7,0xf5ecdf];
-  const bands:[P,P][]=[[joint(.075),joint(.875)]];
+  const stones=GARDEN_STONES;
+  const bands:[P,P][]=[];
   for(const [x,z,w,slope] of [
     [.408,-12.50,.49,.047],[.532,-13.10,.45,.096],
     [.75,-14.12,.43,.17],[1.10,-15.10,.44,.144],
@@ -48,6 +36,19 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
     bands.push([a,b]);
   }
   bands.push([rim(-1),rim(1)]);
+  // Match each segment of the plaza boundary, rather than using a straight
+  // chord through its rounded edge. The two surfaces share vertices.
+  const [firstL,firstR]=bands[0]!;
+  const lo=ROSE_JUNCTION_STOPS[0],hi=ROSE_JUNCTION_STOPS[ROSE_JUNCTION_STOPS.length-1]!;
+  for(let j=0;j<ROSE_JUNCTION_STOPS.length-1;j++){
+    const a=ROSE_JUNCTION_STOPS[j]!,b=ROSE_JUNCTION_STOPS[j+1]!;
+    land.quad(junctionRow(a,1),junctionRow(b,1),
+      blend(firstL,firstR,(b-lo)/(hi-lo)),blend(firstL,firstR,(a-lo)/(hi-lo)),stones[j%4]!);
+  }
+  for(const [a,b] of [[junctionRow(lo,1),firstL],[firstR,junctionRow(hi,1)]] as const){
+    const lowEdge=([x,,z]:P):P=>[x,surface(x,z)-.012,z];
+    land.quad(a,lowEdge(a),lowEdge(b),b,0xe8dccb);
+  }
   for(let i=1;i<bands.length;i++){
     const [a,b]=bands[i-1]!,[c,d]=bands[i]!;
     const count=Math.max(1,Math.ceil(Math.hypot((a[0]+b[0]-c[0]-d[0])/2,(a[2]+b[2]-c[2]-d[2])/2)/.62));
