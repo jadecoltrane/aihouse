@@ -14,7 +14,7 @@ for(const mobile of [true,false]){
  v.group.traverse(o=>{
   if(!(o.material instanceof T.MeshStandardMaterial))return;
   const key=o.material.customProgramCacheKey();
-  if(!key.includes("fixture-pools-v17-"))return;
+  if(!key.includes("fixture-pools-v18-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
   if(shader.fragmentShader.includes("neutralPaint"))roles.add(key.includes("-partition")?"partition":"frame");
@@ -23,6 +23,7 @@ for(const mobile of [true,false]){
   uniforms.add(shader.uniforms.roomNightMix);
   if(shader.fragmentShader.includes("float treadShade=")){
     assert(key.includes("-garden"),"only courtyard materials receive stair dimming");
+    assert(shader.fragmentShader.includes("sunroomPlinth"),"same courtyard pass balances the plinth");
     for(const part of ["frontStair","westStair","teaStair"])assert(shader.fragmentShader.includes(part));
     stairUniforms.add(shader.uniforms.roomFullNight);
   }
