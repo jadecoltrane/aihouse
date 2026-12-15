@@ -62,7 +62,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
     lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
-  for(const [x,z] of [[-5.35,6.47],[3.10,6.78],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
+  for(const [x,z] of [[-5.35,6.47],[3.10,6.78],[-1.84,6.16],[2.43,4.18]] as const)stake(x,z,.025);
 
   // Rear arbour moved away from the gate. Use its shared local layout
   // plus world offset; the garlands must travel with the actual beams.
@@ -105,13 +105,13 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   {
     const fp = LAYOUT.fountain;
     const fRing = (i: number, u: number): Pt => {
-      const a = i * tau / 16, r = (fp.r - .20) * u;
-      return [fp.cx + r * Math.cos(a), .204, fp.cz + r * Math.sin(a)];
+      const a = i * tau / 16, r = (fp.waterRadius - .06) * u;
+      return [fp.cx + r * Math.cos(a), fp.waterY+.004, fp.cz + r * Math.sin(a)];
     };
     breath.mark(1.4, () => {
       for (let i = 0; i < 16; i++) {
         const A = fRing(i, .48), B = fRing(i + 1, .48), C = fRing(i + 1, 1), D = fRing(i, 1);
-        v([fp.cx, .204, fp.cz], 0xd6f6f2, .44); v(A, 0x9ce3e0, .24); v(B, 0x9ce3e0, .24);
+        v([fp.cx, fp.waterY+.004, fp.cz], 0xd6f6f2, .32); v(A, 0x9ce3e0, .24); v(B, 0x9ce3e0, .24);
         v(A, 0x9ce3e0, .24); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
         v(A, 0x9ce3e0, .24); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .24);
       }

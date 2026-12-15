@@ -271,44 +271,65 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）
     {
       const fp = LAYOUT.fountain;
-      // Radial warm limestone plaza ring beneath the fountain
-      const apron = cyl(fp.r + 0.54, fp.r + 0.58, 0.026, m.paveWarm, fp.cx, 0.038, fp.cz, 32);
-      apron.castShadow = false;
-      apron.receiveShadow = true;
-      g.add(apron);
-      const curb = new THREE.Mesh(new THREE.TorusGeometry(fp.r + 0.55, 0.032, 6, 36), m.paveEdge);
-      curb.rotation.x = Math.PI / 2;
-      curb.position.set(fp.cx, 0.052, fp.cz);
-      curb.receiveShadow = true;
-      g.add(curb);
-      const basin = cyl(fp.r, fp.r, 0.18, m.stone, fp.cx, 0.09, fp.cz, 32);
-      basin.castShadow = false;
-      g.add(basin);
-      const water = cyl(fp.r - 0.15, fp.r - 0.15, 0.04, m.water, fp.cx, 0.18, fp.cz, 32); // 水面顶 y=0.20，高出石池顶 0.18 防 z-fighting
-      m.water.name = "manor_fountain_water";
-      water.castShadow = false;
-      g.add(water);
-      const fountainGeos = [
-        new THREE.CylinderGeometry(0.08, 0.12, 0.85, 12).translate(fp.cx, 0.55, fp.cz),
-        new THREE.CylinderGeometry(0.45, 0.35, 0.08, 16).translate(fp.cx, 0.85, fp.cz),
-        new THREE.CylinderGeometry(0.3, 0.22, 0.08, 16).translate(fp.cx, 1.0, fp.cz),
-        new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8).translate(fp.cx, 1.08, fp.cz),
-      ];
-      const fountain = new THREE.Mesh(mergeGeometries(fountainGeos, false), m.stoneCap);
-      fountain.castShadow = true;
-      fountain.receiveShadow = true;
-      g.add(fountain, makeGardenWaterfall(fp.cx, fp.cz, fp.r - .15));
-      // Low floral border accents tucked on the outer rim of the fountain terrace
-      for (const [i, ang] of [2.35, 3.75].entries()) {
-        const fx = fp.cx + Math.cos(ang) * (fp.r + 0.72);
-        const fz = fp.cz + Math.sin(ang) * (fp.r + 0.72);
-        g.add(plant(i % 2 === 0 ? "rose" : "hydrangea", fx, 0.028, fz, 0.32, 0.26, 71 + i * 19,
-          { leaf: m.leaf, tip: m.mintLeaf, bloom: i % 2 === 0 ? m.shutterPink : m.windowTrim }, 0.32));
+      // A narrow limestone footing, not a second oversized plaza.
+      const apron = cyl(fp.apron-.035,fp.apron,.030,m.paveWarm,fp.cx,.040,fp.cz,48);
+      apron.name="fountain_footing";
+      apron.castShadow=false;apron.receiveShadow=true;g.add(apron);
+      // A single turned, hollow stone bowl with a rounded rolled rim.
+      // Outer profile rises from the footing, inner profile returns below
+      // the water surface; no solid disk intersecting the visible water.
+      const turned=(name:string,profile:number[][],mat:THREE.Material,flutes=0)=>{
+        const geo=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r!,y!)),48);
+        if(flutes){
+          const p=geo.getAttribute("position");
+          for(let i=0;i<p.count;i++){
+            const x=p.getX(i),z=p.getZ(i),y=p.getY(i),a=Math.atan2(z,x);
+            const k=1+flutes*Math.cos(a*12);
+            p.setXYZ(i,x*k,y,z*k);
+          }
+          geo.computeVertexNormals();
+        }
+        const mesh=new THREE.Mesh(geo,mat);
+        mesh.name=name;mesh.position.set(fp.cx,0,fp.cz);
+        mesh.castShadow=false;mesh.receiveShadow=true;g.add(mesh);return mesh;
+      };
+      turned("fountain_carved_basin",[
+        [0,.055],[.76,.055],[.82,.075],[.84,.108],[.845,.15],
+        [.865,.205],[.88,.24],[.868,.273],[.83,.285],[.785,.274],
+        [.755,.25],[.745,.155],[.72,.12],[0,.12]
+      ],m.stoneCap);
+      const water=cyl(fp.waterRadius,fp.waterRadius,.025,m.water,fp.cx,fp.waterY-.0125,fp.cz,48);
+      water.name="fountain_water";m.water.name="manor_fountain_water";
+      water.castShadow=false;g.add(water);
+      // Continuous slender pedestal and two scalloped bowls. The lip
+      // elevations are shared with the waterfall attachment coordinates.
+      turned("fountain_turned_stem",[
+        [0,.12],[.185,.12],[.20,.15],[.18,.19],[.125,.23],
+        [.085,.31],[.075,.43],[.12,.51],[.14,.55],
+        [.085,.60],[.07,.71],[.085,.80],[.12,.84],[0,.84]
+      ],m.stoneCap);
+      turned("fountain_lower_petal_bowl",[
+        [.105,.51],[.17,.535],[.26,.565],[.325,.61],[.34,.65],
+        [.33,.68],[.307,.685],[.287,.65],[.24,.61],[.105,.57]
+      ],m.windowTrim,.025);
+      turned("fountain_upper_petal_bowl",[
+        [.075,.77],[.125,.79],[.19,.82],[.23,.86],[.24,.89],
+        [.228,.915],[.20,.916],[.18,.88],[.14,.85],[.075,.82]
+      ],m.windowTrim,.025);
+      const finial=new THREE.Mesh(new THREE.SphereGeometry(.049,12,8),m.stoneCap);
+      finial.name="fountain_pearl_finial";finial.position.set(fp.cx,.957,fp.cz);g.add(finial);
+      g.add(makeGardenWaterfall(fp.cx,fp.cz,fp.waterRadius));
+      // Two low floral accents outside the narrow footing, away from
+      // the house threshold and the open approach from the gate.
+      for(const [i,ang] of [2.1,4.15].entries()){
+        const d=fp.apron+.25,fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
+        g.add(plant(i%2===0?"rose":"hydrangea",fx,.028,fz,.27,.22,71+i*19,
+          {leaf:m.leaf,tip:m.mintLeaf,bloom:i%2===0?m.shutterPink:m.windowTrim},.27));
       }
       // Northwest lawn, facing the fountain with a clear apron.
       const fb = new THREE.Group();
       fb.name = "fountain_french_bench";
-      fb.position.set(fp.cx-1.92,.025,fp.cz-1.65);
+      fb.position.set(fp.cx-1.75,.025,fp.cz-1.40);
       fb.rotation.y = Math.atan2(fp.cx-fb.position.x,fp.cz-fb.position.z);
       fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
       fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));

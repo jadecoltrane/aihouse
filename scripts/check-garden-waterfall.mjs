@@ -23,11 +23,11 @@ const {position,waterKind}=mesh.geometry.attributes;
 let max=.0,upper=0,foam=0;
 for(let i=0;i<position.count;i++){
  max=Math.max(max,Math.hypot(position.getX(i),position.getZ(i)));
- if(position.getY(i)>1.04)upper++;
+ if(position.getY(i)>.91)upper++;
  if(waterKind.getX(i)>.5)foam++;
  assert(position.getY(i)>.20,"water effects stay off the physical pool surface");
 }
-assert(upper>0&&foam>0&&max+.012<LAYOUT.fountain.r-.15,"flows stay within the original inner rim");
+assert(upper>0&&foam>0&&max+.012<LAYOUT.fountain.waterRadius,"flows stay within the original inner rim");
 const f=LAYOUT.fountain;
 const tick=bindGardenWaterfall(villa.group), time=mesh.material.uniforms.waterTime;
 const camera=new T.PerspectiveCamera(42,1,.1,20);

@@ -3,7 +3,7 @@ import * as T from "three";
 const WATERFALL = "garden_waterfall";
 const STATIC_TIME = .41;
 const POOL_Y = .20;
-const STOPS = 8;
+const STOPS = 6;
 const TAU = Math.PI * 2;
 
 // Match the villa renderer's logarithmic depth. Linear window depth made
@@ -52,7 +52,7 @@ const fragment = /* glsl */ `
       float droplets=smoothstep(.78,.99,flow*second);
       float bracket=smoothstep(.0,.08,v)*(1.0-smoothstep(.93,1.0,v));
       color=mix(paleAqua,softFoam,.39+.50*streak);
-      opacity=border*bracket*(.31+.16*streak+.14*flow+.18*droplets);
+      opacity=border*bracket*(.24+.13*streak+.11*flow+.14*droplets);
     }else{
       vec2 fromImpact=vWater*2.0-1.0;
       float radius=length(fromImpact);
@@ -81,8 +81,8 @@ const fragment = /* glsl */ `
 `;
 
 /**
- * Sheets fall from the existing stone lips (0.30H/0.45H radii and
- * y=1.04H/0.89H) into the lower bowl and original y=.20H water.
+ * Narrow sheets fall from the scalloped upper/lower lips (.24/.34 radii)
+ * into the lower bowl and the .20H pool surface.
  * Ripple/foam patches end before the inner stone rim; all share one draw.
  */
 export function makeGardenWaterfall(cx:number,cz:number,radius:number){
@@ -113,14 +113,14 @@ export function makeGardenWaterfall(cx:number,cz:number,radius:number){
         addQuad(m,m+1,m+cols+2,m+cols+1);
       }
     };
-    // The lower stone rim spans y=.81..89. Let the sheets start just
-    // above/outside that lip, never interleave with a face of the sculpture.
-    fall(.451,.894,.546,POOL_Y+.004,.14+.025*Math.sin(i*4.0),0);
-    if(upper)fall(.301,1.044,.346,.895,.136,.21);
+    // Start just outside the scalloped bowl lips. The smaller, thinner
+    // cascades leave the carved stone visible rather than forming a curtain.
+    fall(.35,.688,.47,POOL_Y+.006,.092+.012*Math.sin(i*4.0),0);
+    if(upper)fall(.248,.921,.292,.689,.080,.14);
   }
   for(const [i,unit] of ids.entries()){
-    const spot=unit.clone().multiplyScalar(.546);
-    const width=Math.min(.139,radius-.546-.035);
+    const spot=unit.clone().multiplyScalar(.47);
+    const width=Math.min(.105,radius-.47-.035);
     const base=p.length/3;
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]] as const){
       point(spot.x+(2*u-1)*width,POOL_Y+.008+i*.00026,spot.y+(2*v-1)*width,u,v,1,i*.137,0,0);
