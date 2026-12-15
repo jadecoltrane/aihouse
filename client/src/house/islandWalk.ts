@@ -108,7 +108,7 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   // Parking opens on the west edge of the pedestrian loop.
   const park=ISLAND_WALK.indexOf(westRaw[1]!);
   const A=edge(park+1,-1),B=edge(park,-1);
-  band(earth,A,B,[-9.51,A[1],A[2]],[-9.51,B[1],B[2]],2);
+  band(earth,A,B,[-9.525,.0445,A[2]],[-9.525,.0445,B[2]],2);
   // Village pier: the branch replaces the duplicate paving in the old
   // dock builder, and shares the exact outside edge of the ring.
   const pier=ISLAND_WALK.indexOf(eastRaw[1]!);
