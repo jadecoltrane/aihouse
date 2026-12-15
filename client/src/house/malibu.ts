@@ -19,7 +19,7 @@ import { addFarShoreLights, installFarLightsFog, installRidgeHaze } from "./mali
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
-import { addCoastalVillageLife, createCoastalLifeActors } from "./coastalLife";
+import { addCoastalVillageLife, createCoastalLifeActors, coastalGroundHeight } from "./coastalLife";
 import {addIslandWalk,nearIslandWalk,paveGardenRect} from "./islandWalk";
 
 type P=[number,number,number];
@@ -137,7 +137,7 @@ export function buildMalibuNeighborhood():T.Group {
   const earth=new PaintBatch(),water=new PaintBatch(),night=new PaintBatch();
   const N=88,levels=[0,.36,.60,.74,.85,.905,.939,.971,1], az=(i:number)=>i/N*tau;
   const points=(u:number,i:number):P=>{
-    const a=az(i),r=malibuShore(a)*u,y=.016-.172*smooth((u-.840)/.16);
+    const a=az(i),r=malibuShore(a)*u,y=coastalGroundHeight(r*cos(a),r*sin(a),malibuShore);
     return [r*cos(a),y,r*sin(a)];
   };
   const terrainTint=(u:number,_i:number)=>{
@@ -383,12 +383,14 @@ export function buildMalibuNeighborhood():T.Group {
 
   function palm(x:number,z:number,h:number,azimuth:number,near:boolean,lit=false){
     // Natural coastal pebble & grass mound grounding the trunk base.
-    earth.ball(x,.018,z,h*.092,.052,h*.092,0x85a86e,0);
+    const base=coastalGroundHeight(x,z,malibuShore);
+    earth.ball(x,base+.002,z,h*.092,.052,h*.092,0x85a86e,0);
     for(let k=0;k<(near?6:3);k++){
       const a=azimuth+k*tau/(near?6:3), rr=h*.072+(k%2)*.045;
-      earth.ball(x+cos(a)*rr,.034,z+sin(a)*rr,.080,.044,.072,k%2?0xe2d5c1:0x74a064,0);
+      const px=x+cos(a)*rr,pz=z+sin(a)*rr;
+      earth.ball(px,coastalGroundHeight(px,pz,malibuShore)+.018,pz,.080,.044,.072,k%2?0xe2d5c1:0x74a064,0);
     }
-    const P=(u:number):P=>[x+cos(azimuth)*h*.104*u**1.38,.015+h*u,z+sin(azimuth)*h*.104*u**1.38];
+    const P=(u:number):P=>[x+cos(azimuth)*h*.104*u**1.38,base-.001+h*u,z+sin(azimuth)*h*.104*u**1.38];
     const bands=near?10:6;
     const barkBase=new T.Color(0x9e7a5b), barkTop=new T.Color(0xc29e78);
     for(let i=0;i<bands;i++){
@@ -503,7 +505,7 @@ export function buildMalibuNeighborhood():T.Group {
     [10.03,-10.15,3.45,0,false,15,3],[-6.88,-8.05,3.87,4.1,false,15,4],
     [-11.8,-3.47,4.06,2.4,true,0,7],[15.97,-1.2,3.79,.2,true,0,8],
     [15.65,7.8,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
-    [-10.92,8.78,3.51,3.2,false,0,13],[7.8,19.62,2.70,5.2,false,0,16],
+    [-10.92,8.78,3.51,3.2,false,0,13],[9.6,16.1,2.70,5.2,false,0,16],
     [20.32,7.92,3.20,.9,false,0,17],[21.12,-2.14,3.04,3.1,false,0,19],
     [-7.50,-12.80,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
     [6.37,-13.47,3.68,.21,false,15,23],
@@ -566,6 +568,9 @@ export function buildMalibuNeighborhood():T.Group {
     for(const s of [-1,1]){
       earth.tube(hp(s*1.28,0,0),hp(s*1.36,1.12,0),.055,.046,0xb89370,6);
       earth.ball(...hp(s*1.36,1.14,0),.062,.062,.062,0xd7b77d,0);
+      // Tie both canvas corners to the post, leaving no floating fabric.
+      for(const v of [-.10,.10])
+        earth.tube(hp(s*1.26,1.02,v),hp(s*1.35,1.09,0),.013,.013,0xe4d2b8,4,true);
     }
     const hSteps=8;
     for(let i=0;i<hSteps;i++){
@@ -579,7 +584,8 @@ export function buildMalibuNeighborhood():T.Group {
       earth.quad(hp(u0,y0,w0),hp(u0,y0,-w0),hp(u1,y1,-w1),hp(u1,y1,w1),col);
     }
     // Cream pillow tucked in the hammock
-    earth.ball(...hp(-.52,.62,0),.16,.09,.22,PINK,0);
+    const pillowY=1.02-.56*sin(((-.52+1.26)/2.52)*Math.PI)+.075;
+    earth.ball(...hp(-.52,pillowY,0),.16,.09,.22,PINK,0);
   }
 
   // Evenly spaced tiny lawn accents, at most one per grid cell. The
@@ -630,8 +636,7 @@ export function buildMalibuNeighborhood():T.Group {
   const boatLandStart=earth.p.length,boatWaterStart=water.p.length;
   addBayBoats(earth,water,night,waterY);
   earth.hideAtBedtime(boatLandStart);water.hideAtBedtime(boatWaterStart);
-  const islandGrade=(x:number,z:number)=>.016-.172*smooth(
-    (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
+  const islandGrade=(x:number,z:number)=>coastalGroundHeight(x,z,malibuShore);
   addVillageHomes(earth,night,islandGrade,breath);
   addIslandWalk(earth,malibuShore);
   addRoseWalk(earth,night,islandGrade,breath);

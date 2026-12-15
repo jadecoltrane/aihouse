@@ -224,7 +224,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
       const resting=w[3]*(1-awake);
-      hemi.intensity*=(1-weather.cloud*.12)*(1+resting*.52);
+      // Overcast daylight redistributes direct light into a soft sky fill.
+      // Keep the pink roof and lawn readable without brightening night.
+      const overcastDay=weather.cloud*daylight*(1-w[3]);
+      hemi.intensity*=(1-weather.cloud*.12+overcastDay*.24)*(1+resting*.52);
       // A soft, cool-neutral sky bounce preserves the terrain and roof colours
       // while all local artificial lighting remains off.
       hemi.color.lerp(new THREE.Color(0xc2c8e4),resting*.36);
@@ -233,7 +236,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // Reuse the single directional shadow map for a very faint moon
       // shadow. Overcast attenuates it; local lamp pools are independent.
       const moonShadow=.065*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
-      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.84)+moonShadow;
+      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow;
       const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;

@@ -12,6 +12,13 @@ const cos = Math.cos, sin = Math.sin, tau = Math.PI * 2;
 const lerp = T.MathUtils.lerp;
 const WATER_Y = -0.141;
 
+// Match the main island's authored terrain grade. Used at construction time
+// for coastal props, so the flat lawn and sloping sand share one height rule.
+export function coastalGroundHeight(x:number,z:number,shore:(a:number)=>number):number {
+  const t=T.MathUtils.clamp((Math.hypot(x,z)/shore(Math.atan2(z,x))-.840)/.16,0,1);
+  return .016-.172*t*t*(3-2*t);
+}
+
 const CREAM = 0xfffaf0;
 const BERRY = 0xe86b92;
 const SKY = 0x6cbce0;
@@ -89,10 +96,7 @@ export function addCoastalVillageLife(
 
   // Beach furniture sits on the seaward side of the promenade, on dry
   // sand. Towel and canopy share one shore-facing anchor.
-  const beachGrade=(x:number,z:number)=>{
-    const t=T.MathUtils.clamp((Math.hypot(x,z)/shore(Math.atan2(z,x))-.840)/.16,0,1);
-    return .016-.172*t*t*(3-2*t);
-  };
+  const beachGrade=(x:number,z:number)=>coastalGroundHeight(x,z,shore);
   const addBeachUmbrella = (x:number,z:number,colorA:number,colorB:number,a:number) => {
     const dx=cos(a),dz=sin(a),baseY=beachGrade(x,z);
     const topX=x+dx*.15,topZ=z+dz*.15;
@@ -109,7 +113,7 @@ export function addCoastalVillageLife(
     // sloped beach instead of floating or sinking into the sand.
     const towel=(w:number,d:number,lift:number,col:number)=>{
       const pt=(u:number,v:number):P=>{
-        const px=x+dx*(.52+v)-dz*u,pz=z+dz*(.52+v)+dx*u;
+        const px=x+dx*(.26+v)-dz*u,pz=z+dz*(.26+v)+dx*u;
         return [px,beachGrade(px,pz)+lift,pz];
       };
       earth.quad(pt(-w/2,-d/2),pt(w/2,-d/2),pt(w/2,d/2),pt(-w/2,d/2),col);
@@ -142,6 +146,10 @@ export function addCoastalVillageLife(
       const a=heading+delta,r=shore(a)*.91,x=r*cos(a),z=r*sin(a);
       if(nearIslandWalk(x,z,1.45)||placed.some(([px,pz])=>Math.hypot(x-px,z-pz)<2.0))continue;
       if(nearDock(x,z))continue;
+      // Reserve the whole towel footprint on dry sand, not just its pole.
+      const dry=[-.28,.28].every(u=>[-.525,.525].every(v=>
+        beachGrade(x+cos(a)*(.26+v)-sin(a)*u,z+sin(a)*(.26+v)+cos(a)*u)>WATER_Y+.035));
+      if(!dry)continue;
       site=[x,z,a];break;
     }
     if(site){placed.push([site[0],site[1]]);addBeachUmbrella(site[0],site[1],cA,cB,site[2]);}
@@ -453,7 +461,7 @@ export function createCoastalLifeActors(
   const pierPos = (u: number, v: number, y: number): P => [(pRoot + u) * pc - v * ps, y, (pRoot + u) * ps + v * pc];
 
   {
-    const px = -11.4, pz = 6.2, py = 0.04;
+    const px = -11.4, pz = 6.2, py = shoreFn ? coastalGroundHeight(px,pz,shoreFn) : .016;
     const pic = new T.Group();
     pic.position.set(px, py, pz);
     pic.rotation.y = 0.24;
@@ -476,7 +484,7 @@ export function createCoastalLifeActors(
     // 别墅西草坪法式格子野餐垫（仅白天）
     const gx = -10.6, gz = 4.4;
     const ging = new T.Group();
-    ging.position.set(gx, 0.036, gz);
+    ging.position.set(gx, shoreFn ? coastalGroundHeight(gx,gz,shoreFn) : .016, gz);
     const tileGeo = new T.BoxGeometry(0.31, 0.016, 0.27);
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
@@ -498,7 +506,7 @@ export function createCoastalLifeActors(
     // 沙滩球点缀
     for (const [bx, bz, col] of [[2.8, 17.4, BERRY], [-10.8, 13.0, SKY], [11.8, 15.2, BUTTER]] as const) {
       const sb = new T.Mesh(new T.SphereGeometry(0.155, 8, 6), lambert(col));
-      sb.position.set(bx, 0.15, bz);
+      sb.position.set(bx, (shoreFn ? coastalGroundHeight(bx,bz,shoreFn) : .016)+.150, bz);
       dayPeakGroup.add(sb);
     }
 
