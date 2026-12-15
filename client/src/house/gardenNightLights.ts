@@ -131,13 +131,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.18);
   wash(.55,.058,4.05,.88,.56,.15);
   // No freestanding lamps outside the main gate.
-  // Warm string swags along the 1F west wall, above the climbing roses.
-  for (let i = 0; i <= 14; i++) {
-    const u = i / 14;
-    const pz = -2.55 + u * 2.9;
-    const py = 2.90 - 0.13 * Math.sin(Math.PI * ((u * 2) % 1));
-    breath.mark(pz * 0.37, () => bead([-3.74, py, pz], i % 2 ? .020 : .025, i % 3 === 0 ? 0xffcc84 : milk));
-  }
+  // The old unsupported west-wall bead row is removed; the real porch garland remains.
   // Side-porch eave garland: same cord-and-bead make as the sunroom garland
   // above, slung under the west lean-to's outer beam (x≈-5.02, beam soffit
   // y≈2.46) across all three bays, so the side door sits in the same warm
