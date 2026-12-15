@@ -495,20 +495,19 @@ function facadeFairyLine(g: THREE.Group,m: Materials,a:[number,number,number],b:
 // The front and rear own the square corner; the east strip ends at their
 // inner faces. Every bulb sits directly beneath its own supporting trim.
 export const UPPER_CORNICE={
-  bottom:2.375,top:2.475,
+  bottom:2.365,top:2.435,
   front:{x0:-1.2,x1:3.795,z0:2.971,z1:3.095},
   east:{x0:3.671,x1:3.795,z0:-2.971,z1:2.971},
-  north:{x0:-3.675,x1:3.795,z0:-3.095,z1:-2.971},
+  north:{x0:-3.675,x1:3.795,z0:-3.060,z1:-2.971},
 } as const;
 function upperCornice(g:THREE.Group,m:Materials,side:"front"|"east"|"north"){
   const {bottom,top}=UPPER_CORNICE;
   const {x0,x1,z0,z1}=UPPER_CORNICE[side];
-  // The north-west roof slopes down beyond the wall. Keep the rear trim
-  // below the tile soffit, including the deepest outward edge.
-  const drop=side==="north"?.075:0;
-  const beam=box(x1-x0,top-bottom,z1-z0,m.windowTrim,(x0+x1)/2,(top+bottom)/2-drop,(z0+z1)/2,false);
+  // One elevation at every corner. The shallower rear projection keeps
+  // the low west roof clear without introducing a step at the east return.
+  const beam=box(x1-x0,top-bottom,z1-z0,m.windowTrim,(x0+x1)/2,(top+bottom)/2,(z0+z1)/2,false);
   beam.name="upper_cornice_"+side;g.add(beam);
-  const y=bottom-drop-.015;
+  const y=bottom-.015;
   if(side==="east"){
     facadeFairyLine(g,m,[x1-.027,y,z0+.025],[x1-.027,y,z1-.025],Math.PI/2);
   }else{

@@ -27,5 +27,9 @@ for(const [side,wall] of Object.entries(sides)){
 assert(Math.abs(bounds.front.min.z-bounds.east.max.z)<1e-5);
 assert(Math.abs(bounds.north.max.z-bounds.east.min.z)<1e-5);
 assert(Math.abs(bounds.front.max.x-bounds.east.max.x)<1e-5);
+for(const side of ["east","north"]){
+ assert(Math.abs(bounds.front.min.y-bounds[side].min.y)<1e-5,"no height step at corners");
+ assert(Math.abs(bounds.front.max.y-bounds[side].max.y)<1e-5);
+}
 assert.equal(UPPER_CORNICE.front.x0,-1.2);
 console.log("Continuous upper cornice and supported light rows.");
