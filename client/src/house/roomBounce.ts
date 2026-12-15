@@ -162,6 +162,7 @@ export function bindRoomBounce(root:T.Group){
   root.traverse(o=>{
     if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
     let mat:T.MeshStandardMaterial=o.material;
+    if(mat.userData.indoorLampReference)return;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
     // The plinth and all stair/landing pieces are identified by their
     // authored material. Skip spatial garden washes entirely: a whole

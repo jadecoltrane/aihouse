@@ -1,6 +1,7 @@
 import * as T from "three";
 import type {DayPhase} from "../houseConfig";
 import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
+import {NORMAL_LAMP_POWER,MAIN_LAMP_EXTRA} from "./indoorLampFinish";
 
 // Each room owns a diffuse pool. Sample just the local one per vertex on
 // indoor materials, independent of pixel density, gloss and shadow passes.
@@ -27,7 +28,9 @@ export function captureRoomFixtures(root:T.Group){
   root.updateMatrixWorld(true);
   root.traverse(o=>{
     const data=o.userData.roomLamp as (Lamp&{y:number})|undefined;
-    const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}:undefined;
+    const known=o.name==="interior_piano_floor_lamp"?{y:.82,range:1.65,power:.75,kind:"table" as const,priority:2}
+      :o.name==="salon_warm_shaded_floor_lamp"?{y:.922,range:1.72,power:.75,kind:"table" as const,priority:2}
+      :/^attic_bedside_lamp_[we]$/.test(o.name)?{y:.121,range:1.35,power:.72,kind:"table" as const,priority:2}:undefined;
     const lamp=data??known;
     if(!lamp)return;
     world.set(0,lamp.y,0);o.localToWorld(world);
@@ -75,8 +78,13 @@ export function roomEmission(root?:T.Group){
       const c=tintPalette[j]!,k=w[j]!*evening[j]!;
       sharedTint.r+=c.r*k;sharedTint.g+=c.g*k;sharedTint.b+=c.b*k;
     }
-    // Boost only the authored lamp pools at night, not the uniform room fill.
-    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.72)*(1+w[3]*(f.main?.22:.28))*awake:0));
+    // Every selected ordinary lamp has the same night power. Main sources
+    // add their own contribution ON TOP of that baseline, not instead of it.
+    fixtures.forEach((f,i)=>{
+      const day=f?f.power*(f.main?1:.72):0;
+      const night=f?NORMAL_LAMP_POWER+(f.main?MAIN_LAMP_EXTRA:0):0;
+      tints[i]!.copy(sharedTint).multiplyScalar(T.MathUtils.lerp(day,night,w[3])*awake);
+    });
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");

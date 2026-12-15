@@ -1,4 +1,5 @@
 import { BreathingLights } from "./breathingLights";
+import {TERRACE_BULB_REFERENCE} from "./indoorLampFinish";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
@@ -7,7 +8,7 @@ import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
 
 type Pt=[number,number,number];
 const tau=2*Math.PI;
-const gold=0xd39b56, milk=0xffe3a2;
+const gold=0xd39b56, milk=TERRACE_BULB_REFERENCE;
 
 /** A single night-only vertex-colour pass. The faint parts lie on the
  * receiving surfaces; no point lights, sprites, shadows or camera copies. */

@@ -1,4 +1,5 @@
 import {captureRoomFixtures} from "./roomLightBudget";
+import {installIndoorLampFinish} from "./indoorLampFinish";
 import { RESIDENT_DOOR_LEAF } from "./residentDoors";
 import { overviewIndices } from "./overviewIndices";
 import * as THREE from "three";
@@ -591,6 +592,7 @@ export function buildVilla(opts?: {
   else for (const g of Object.values(furn.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   root.updateMatrixWorld(true);
   captureRoomFixtures(root);
+  const indoorLampFinish=installIndoorLampFinish(root,mats);
   for (const name of [
     "slab_2f_pendants", "slab_3f_pendant", "west_roof_pendant",
     "tea_pendant", "studio_wall_frame", "bedroom_wall_frame",
@@ -709,6 +711,7 @@ export function buildVilla(opts?: {
     }
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
+    indoorLampFinish.setMix(singlePhase(phase));
     vcBatch.warm.emissive.copy(mats.wall.emissive);
     vcBatch.warm.emissiveIntensity = mats.wall.emissiveIntensity;
     vcBatch.frame.emissive.copy(mats.windowTrim.emissive);
@@ -810,6 +813,7 @@ export function buildVilla(opts?: {
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
     for(const track of bedtimeTracks)track(w,awake);
+    indoorLampFinish.setMix(w,awake);
     gardenLights?.setStakeMix(w,awake);
     setScreenMix(w,awake);
     // Wall clones also carry opacity/visibility; update after the final
