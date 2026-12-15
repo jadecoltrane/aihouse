@@ -20,7 +20,7 @@ import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
 import { addCoastalVillageLife, createCoastalLifeActors } from "./coastalLife";
-import {addIslandWalk} from "./islandWalk";
+import {addIslandWalk,nearIslandWalk,paveGardenRect} from "./islandWalk";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -250,26 +250,7 @@ export function buildMalibuNeighborhood():T.Group {
     }
   }
 
-  // The main stone avenue exactly meets the original gate at y=.050.
-  const path=(x0:number,x1:number,z0:number,z1:number,y:number,rows:number,cols:number,base:number)=>{
-    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-      const l=lerp(x0,x1,i/cols),r=lerp(x0,x1,(i+1)/cols),a=lerp(z0,z1,j/rows),b=lerp(z0,z1,(j+1)/rows);
-      const c=new T.Color(base).lerp(new T.Color(0xfff9df),((i*7+j*11)%7)*.051);
-      earth.quad([l,y,a],[l,y,b],[r,y,b],[r,y,a],c);
-    }
-  };
-  path(-.25,1.35,7.15,11.45,.050,10,4,0xf5dcad);
-  path(-4.9,-.25,10.13,11.45,.049,4,12,0xf6dfb0);
-  path(1.35,12.9,10.13,11.45,.049,3,17,0xf6dfb0);
-  path(10.02,11.15,7.52,10.13,.051,8,4,0xf8e7bd);
-  path(-4.9,-3.85,11.45,15.86,.045,12,3,0xf8e2b8);
-  path(-2.02,-1.06,11.45,12.78,.048,4,3,0xf8e2b8);
-  path(5.38,6.30,11.45,12.13,.047,3,3,0xf8e2b8);
-  // Two small zones have a visible purpose: a seaward bench off the walking
-  // lane, and a poolside conversation nook with opposing seats and legroom.
-  path(-6.53,-4.9,13.73,15.31,.050,5,6,0xf8e1b9);
-  path(12.90,14.84,8.22,11.45,.052,9,6,0xf6dfbb);
-  path(12.86,13.87,7.50,8.22,.054,4,4,0xf8e4be);
+  // Exterior circulation and shop connections are generated once by addIslandWalk.
   const benchX=-5.81,benchZ=14.51;
   for(const zz of [-.56,.56]){
     earth.box(benchX,.139,benchZ+zz,.40,.178,.10,CREAM);
@@ -301,7 +282,7 @@ export function buildMalibuNeighborhood():T.Group {
   // Pool terrace is outside the original east fence and joins the gate promenade.
   // Molded rim, interior wall and one continuous shaded water surface.
   const {x,z,rx,rz,deck,water:poolY}=MALIBU_POOL;
-  path(7.14,14.75,.46,7.52,deck,11,13,0xf5dfbe);
+  paveGardenRect(earth,7.14,14.75,.46,7.52,deck,2);
   const poolP=(a:number,u:number,y:number):P=>{
     // superellipse joins broad straight areas with generously rounded ends
     const c=cos(a),s=sin(a),q=(v:number)=>Math.sign(v)*Math.abs(v)**.67;
@@ -659,6 +640,7 @@ export function buildMalibuNeighborhood():T.Group {
       const a=wrand()*tau, u=.06+.74*wrand();
       const r=malibuShore(a)*u, x=r*cos(a), z=r*sin(a);
       if(x>-7.6&&x<6.6&&z>-8.2&&z<8.2)continue;                    // house + courtyard
+      if(nearIslandWalk(x,z,.83))continue;
       if(Math.hypot(x-10.45,z-4.1)<3.7)continue;                    // pool
       if(x>-14&&x<-8.8&&z>-10&&z<-4.6)continue;                     // NW parking
       if(z>6.6&&z<12.2&&x>-5.6&&x<13.6)continue;                    // stone avenues
@@ -693,7 +675,7 @@ export function buildMalibuNeighborhood():T.Group {
   const islandGrade=(x:number,z:number)=>.016-.172*smooth(
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
-  addIslandWalk(earth);
+  addIslandWalk(earth,malibuShore);
   addRoseWalk(earth,night,islandGrade,breath);
   addBayLounge(earth,night);
   addCoastalVillageLife(earth,night,malibuShore);

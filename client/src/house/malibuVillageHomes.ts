@@ -12,26 +12,8 @@ export const BOARDWALK=[
   [-1.56,-11.99],[-.24,-11.63],[1.52,-11.47],[3.11,-11.42],[4.71,-11.34],
   [5.92,-10.97],[7.03,-10.04],
 ] as const;
-const pathCenters=[
-  [7.03,-10.04],[7.15,-8.95],[8.56,-8.32],[10.18,-7.38],[11.12,-5.16],
-  [11.19,-3.68],[11.07,-1.79],[10.86,-.31],[10.83,.49],
-] as const;
 export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath:BreathingLights):void {
-  // Retain the pool-side connector and its intersection with the promenade.
-  function ribbon(centers:ReadonlyArray<readonly [number,number]>,width:number){
-    const pt=(i:number,sign:number):Point=>{
-      const [x,z]=centers[i]!,a=centers[Math.max(0,i-1)]!,b=centers[Math.min(centers.length-1,i+1)]!;
-      const dx=b[0]-a[0],dz=b[1]-a[1],r=width/Math.hypot(dx,dz),w=sign*r*(.91+.12*cos(i*2.4));
-      const u=x+dz*w,v=z-dx*w;
-      return [u,ground(u,v)+.023,v];
-    };
-    const tints=[0xf0dbe0,0xf6e8d4,0xd8e6d9,0xe9e0ef];
-    for(let i=0;i<centers.length-1;i++){
-      earth.quad(pt(i,1),pt(i,-1),pt(i+1,-1),pt(i+1,1),tints[i%4]!);
-    }
-  }
-  ribbon(pathCenters,.245);
-
+  // The pool access is part of the shared garden route, not a parallel ribbon.
   const pt=(i:number,across:number,h:number):Point=>{
     const [x,z]=BOARDWALK[i]!,a=BOARDWALK[Math.max(0,i-1)]!,b=BOARDWALK[Math.min(i+1,BOARDWALK.length-1)]!;
     const dx=b[0]-a[0],dz=b[1]-a[1],r=across/Math.hypot(dx,dz);

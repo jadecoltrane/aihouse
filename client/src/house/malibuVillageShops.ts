@@ -20,7 +20,7 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
   const front=(batch:PaintBatch,x:number,y:number,z:number,w:number,h:number,k:number)=>
     batch.quad([x-w/2,y-h/2,z],[x-w/2,y+h/2,z],[x+w/2,y+h/2,z],[x+w/2,y-h/2,z],k);
   const post=(x:number,z:number,y:number,k=WHITE)=>box(x,(y+.06)/2,z,.073,y-.06,.074,k);
-  const pavement=(x:number,z:number,w:number,d:number,y=.047,k=0xf7e1b6)=>
+  const pavement=(x:number,z:number,w:number,d:number,y=.049,k=0xf2e7d9)=>
     earth.quad([x-w/2,y,z-d/2],[x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],k);
   const disc=(x:number,y:number,z:number,r:number,depth:number,k:number,n=12)=>
     earth.geo(new T.CylinderGeometry(r,r,depth,n).rotateX(Math.PI/2).translate(x,y,z),k);
@@ -157,7 +157,7 @@ export function addVillageShops(earth:PaintBatch,night:PaintBatch) {
   // A vintage van parked on its own bay, parallel to rather than on the avenue.
   {
     const {x,z,wheelBase}=SHOP_PLAZA.truck;
-    pavement(x,z,2.72,1.34,.048,0xf3d9ac);
+    pavement(x,z,2.72,1.34,.049,0xf2e7d9);
     const blush=0xf0ced8, rose=0xdc8ca4, glassBlue=0x88b8c0, gold=0xe2be88;
     const point=(u:number,h:number,v:number):P=>[x+u,h,z+v];
     // Horizontally loft rounded rectangles for a rolled roof, moulded

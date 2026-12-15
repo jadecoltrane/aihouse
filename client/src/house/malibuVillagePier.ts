@@ -16,22 +16,7 @@ export function addVillagePier(earth:PaintBatch,_water:PaintBatch,night:PaintBat
   };
   const c=C(angle),s=S(angle),root=shore(angle)-landBack;
   const P=(u:number,v:number,y:number):P=>[(root+u)*c-v*s,y,(root+u)*s+v*c];
-  const path=(a:P,b:P,w:number)=>{
-    const dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),nx=-dz/l*w,nz=dx/l*w;
-    const p=(u:number,v:number,y:number):P=>[lerp(a[0],b[0],u)+nx*v,y,lerp(a[2],b[2],u)+nz*v];
-    for(let k=0;k<Math.ceil(l/.52);k++){
-      const u=k/Math.ceil(l/.52),v=(k+1)/Math.ceil(l/.52);
-      for (let i=0;i<3;i++){
-        const j=-1+i*2/3,j1=j+2/3;
-        earth.quad(p(u,j,.056),p(u,j1,.056),p(v,j1,.056),p(v,j,.056),[0xf1daa9,0xf7e0b4,0xf4d9a9,0xf5dfb1][(k+i*3)%4]!);
-      }
-    }
-  };
-  // Connect at the east lip of the existing pedestrian court, behind the
-  // pool and clear of the southwest viewing wedge.
-  const connector:P[]=[[14.79,.056,11.12],[17.3,.056,11.23],P(-1.1,0,.056),P(0,0,.056)];
-  for(let i=1;i<connector.length;i++)path(connector[i-1]!,connector[i]!,.64);
-
+  // The land approach is built by addIslandWalk, flush with this pier.
   const DEPTH=.105;
   const wood=[0xe4b889,0xecc291,0xedc899,0xe4bb8d,0xf1c99e];
   const floor=(u:number)=>lerp(.08,deckY,T.MathUtils.clamp(u/1.18,0,1));

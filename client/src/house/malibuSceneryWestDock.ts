@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
 import { BAY_WHEEL } from "./bayWheel";
+import { GARDEN_STONES } from "./islandWalk";
 
 type P=[number,number,number];
 const mix=T.MathUtils.lerp,mod=T.MathUtils.clamp;
@@ -32,7 +33,7 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
     new T.Vector3(-13.85,0,12.17),new T.Vector3(-15.75,0,9.56),new T.Vector3(...P(-1.0,0,0)),
     new T.Vector3(...P(0,0,0))];
   const curve=new T.CatmullRomCurve3(controls,false,"centripetal");
-  const N=25,stones=[0xf5deb9,0xf3d7ac,0xf5e2bd,0xf4d9b4];
+  const N=25,stones=GARDEN_STONES;
   const cross=(i:number,f:number):P=>{
     if(i===0)return [ax,.050,az-.56*f];
     const u=i/N,q=curve.getPoint(u),v=i===N?new T.Vector3(c,0,s):curve.getTangent(u);

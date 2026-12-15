@@ -127,7 +127,9 @@ function addCoastalParkingLot(land: PaintBatch, night: PaintBatch) {
   land.box(cx, y - 0.014, cz, 3.85, 0.045, 4.25, roadAsphalt);
   // Crisp low stone perimeter curbs (leaving the north driveway exit cleanly open)
   land.box(cx - 1.94, y + 0.035, cz, 0.12, 0.09, 4.35, curbStone);
-  land.box(cx + 1.94, y + 0.035, cz + 0.15, 0.12, 0.09, 4.05, curbStone);
+  // A single pedestrian opening in the east curb, facing the garden loop.
+  land.box(cx + 1.94, y + 0.035, -9.0875, 0.12, 0.09, .275, curbStone);
+  land.box(cx + 1.94, y + 0.035, -6.1625, 0.12, 0.09, 1.975, curbStone);
   land.box(cx, y + 0.035, cz + 2.12, 3.95, 0.09, 0.12, curbStone);
 
   // Subtle white painted parking-bay stripes & stone wheel stops for Bay 0 & Bay 1

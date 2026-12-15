@@ -839,8 +839,10 @@ export function createCoastalLifeActors(
   // 2 位乘船往返的动态游客：沿村栈桥步行登船 → 乘游船环游南湾 → 靠岸下船走回甜品站小憩再循环
   const pierPath: readonly [number, number, number][] = [
     [15.1, 0.056, 11.18],
-    [17.3, 0.056, 11.2],
-    pierPos(0.0, -0.12, 0.09),
+    [17.3, 0.056, 11.23],
+    [17.9, 0.056, 11.42],
+    pierPos(-1.1, 0, 0.065),
+    pierPos(0.0, -0.12, 0.08),
     pierPos(3.2, -0.12, deckY),
     pierPos(pierLen - 0.55, -0.18, deckY),
   ];
