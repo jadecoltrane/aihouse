@@ -7,7 +7,8 @@ import {bindRoomBounce,NIGHT_STONE_FINISH} from "../client/src/house/roomBounce.
 // Bedtime is a scalar dimmer, not a replacement colour. Both stone
 // roles remain legible and retain the same hue throughout the fade.
 const {tint,base,tread,balcony}=NIGHT_STONE_FINISH;
-assert(tint.every(c=>c>=.95&&c<=1),"neutral pearl stone, no brown or blue cast");
+assert(tint.every(c=>c>=.95&&c<=1),"neutral pearl stone");
+assert(tint[0]<=tint[1]&&tint[1]<=tint[2],"no yellow cast in either night state");
 for(const role of [base,tread,balcony]){
   assert(role.rest>=.085&&role.rest<role.awake);
   const rgb=a=>tint.map(c=>c*(role.rest+(role.awake-role.rest)*a));
@@ -54,8 +55,11 @@ for(const mobile of [false,true]){
  const westB=sample(court,[-5.2,.18,.10],new T.Vector3(1,0,0),"stoneUniformFinish");
  assert.equal(westA,westB,"same flat finish on both ends of the stone base");
  assert(!westA.fragmentShader.includes("vRoomP"),"no location gradient on base");
- assert(westA.fragmentShader.includes("float stoneBrightness=mix(0.09,0.145,roomAwake)"));
- assert(westA.fragmentShader.includes("vec3(1.000,0.985,0.960)*stoneBrightness"));
+ assert(westA.fragmentShader.includes("float stoneBrightness=mix(0.085,0.105,roomAwake)"));
+ assert(westA.fragmentShader.includes("vec3(0.975,0.990,1.000)*stoneBrightness"));
+ assert(westA.fragmentShader.includes("gl_FragColor.rgb=mix(gl_FragColor.rgb,stoneUniformFinish,roomFullNight)"));
+ assert(westA.fragmentShader.indexOf("#include <tonemapping_fragment>")<westA.fragmentShader.indexOf("vec3 stoneUniformFinish"));
+ assert(westA.fragmentShader.indexOf("vec3 stoneUniformFinish")<westA.fragmentShader.indexOf("#include <colorspace_fragment>"));
  assert(!westA.fragmentShader.includes("vec3(.055,.049,.044)"));
  const a=2.3,r=2.75;
  sample(court,[-1.2+r*Math.cos(a),.18,.5+r*Math.sin(a)],new T.Vector3(-Math.cos(a),0,-Math.sin(a)),"stoneUniformFinish");

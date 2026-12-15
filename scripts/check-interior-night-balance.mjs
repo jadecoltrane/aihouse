@@ -16,7 +16,7 @@ for(const mobile of [true,false]){
  v.group.traverse(o=>{
   if(!(o.material instanceof T.MeshStandardMaterial))return;
   const key=o.material.customProgramCacheKey();
-  if(key.includes("-uniform-exterior-stone-v2-")){
+  if(key.includes("-uniform-exterior-stone-v3-")){
     const shader={...T.ShaderLib.standard,uniforms:{}};
     o.material.onBeforeCompile(shader,{});
     assert(shader.fragmentShader.includes("stoneUniformFinish"));

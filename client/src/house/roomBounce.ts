@@ -128,9 +128,11 @@ const basinWash=`
 // Use one pearl limestone hue in both night states. The bedtime
 // transition scales luminance only; it must never paint the stone brown.
 export const NIGHT_STONE_FINISH={
-  tint:[1,.985,.96],
-  base:{rest:.09,awake:.145},
-  tread:{rest:.115,awake:.205},
+  // Neutral-to-cool pearl in the display-linear working space. No
+  // yellow component is introduced as brightness falls.
+  tint:[.975,.99,1],
+  base:{rest:.085,awake:.105},
+  tread:{rest:.105,awake:.165},
   balcony:{rest:.09,awake:.135},
 } as const;
 const stoneTintGLSL=`vec3(${NIGHT_STONE_FINISH.tint.map(v=>v.toFixed(3)).join(",")})`;
@@ -186,17 +188,20 @@ export function bindRoomBounce(root:T.Group){
       const finish=tread?NIGHT_STONE_FINISH.tread:NIGHT_STONE_FINISH.base;
       const previous=mat.onBeforeCompile;
       const key=mat.customProgramCacheKey();
-      mat.customProgramCacheKey=()=>key+"-uniform-exterior-stone-v2-"+(tread?"tread":"base");
+      mat.customProgramCacheKey=()=>key+"-uniform-exterior-stone-v3-"+(tread?"tread":"base");
       mat.onBeforeCompile=(shader,renderer)=>{
         previous.call(mat,shader,renderer);
         shader.uniforms.roomFullNight=fullNight;
         shader.uniforms.roomAwake=awakeMix;
         shader.fragmentShader="uniform float roomFullNight,roomAwake;\n"+shader.fragmentShader.replace(
-          "#include <opaque_fragment>",`
+          "#include <tonemapping_fragment>",`
+          #include <tonemapping_fragment>
+          // Match the neutral pearl finish AFTER tone mapping, before
+          // display encoding. Neither warm light nor low-end tone
+          // compression can introduce a new yellow/brown sleep finish.
           float stoneBrightness=mix(${finish.rest},${finish.awake},roomAwake);
           vec3 stoneUniformFinish=${stoneTintGLSL}*stoneBrightness;
-          outgoingLight=mix(outgoingLight,stoneUniformFinish,roomFullNight);
-          #include <opaque_fragment>`);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,stoneUniformFinish,roomFullNight);`);
       };
       return;
     }
