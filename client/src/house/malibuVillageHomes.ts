@@ -66,7 +66,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
   // Clusters of folded sea-grape leaves and sword ferns around the lit palm
   // feet, with no bright scattered flowers or opaque roofs in the view.
   for(const [x,z,scale] of [[-7.85,-13.15,.61],[-4.39,-14.19,.68],[-2.03,-14.18,.62],
-    [3.76,-12.89,.60],[6.50,-13.48,.68],[-14.3,2,.58],[14.1,-6.7,.58]] as const){
+    [3.76,-12.89,.60],[6.50,-13.48,.68],[-14.3,2,.58],[13.6,-2.4,.58]] as const){
     for(let j=0;j<3;j++){
       const u=x+scale*(j-1)*.55,v=z+.15*sin(j*2+x),a=j*2.4+z;
       const Y=ground(u,v),h=scale*(j===1?.85:.55);
