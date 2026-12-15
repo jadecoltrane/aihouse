@@ -19,8 +19,8 @@ const eastRaw:Point[]=[
 ];
 const north:Point[]=Array.from(BOARDWALK).reverse().map(([x,z])=>[x,.078,z]);
 const westRaw:Point[]=[
-  [-8.55,.052,-9.65],[-8.95,.052,-8.5],[-8.95,.052,-7.6],
-  [-8.6,.052,-5.4],[-8.15,.052,-3.3],[-8.15,.052,1.4],
+  [-8.55,.052,-9.65],[-8.15,.052,-8.5],[-8.15,.052,-7.6],
+  [-8.15,.052,-5.4],[-8.15,.052,-3.3],[-8.15,.052,1.4],
   [-8.35,.052,3.5],[-8.85,.052,5.8],[-9.2,.052,7.5],
   [-8.55,.052,9],[-6.9,.052,10.35]
 ];
@@ -108,11 +108,12 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   steppingPath(earth,[.55,.049,7.15],[.55,.049,10.13]);
   steppingPath(earth,[10.585,.049,7.52],[10.585,.049,10.13]);
   steppingPath(earth,[13.385,.052,7.52],lerp(edge(1,1),edge(2,1),.52));
-  steppingPath(earth,[6.87,.049,2.375],[7.14,.049,2.375],.12);
-  // North gate links to the inland edge of the stone promenade.
+  steppingPath(earth,[5.35,.049,2.375],[7.14,.049,2.375]);
+  // A single uninterrupted stepping-stone approach outside the north gate.
   const a=boardwalkEdge(4),b=boardwalkEdge(5);
-  band(earth,[-2.12,.050,-8.26],[-1.48,.050,-8.26],lerp(a,b,.50),lerp(a,b,.98),1);
-  // Parking opens on the west edge of the pedestrian loop.
+  steppingPath(earth,[-1.8,.049,-6.85],lerp(a,b,.80));
+  // The ring is set away from the parking apron, leaving a green verge
+  // on both sides of the dedicated pedestrian connector.
   const park=ISLAND_WALK.indexOf(westRaw[1]!);
   const A=edge(park+1,-1),B=edge(park,-1);
   band(earth,A,B,[-9.525,.0445,A[2]],[-9.525,.0445,B[2]],2);

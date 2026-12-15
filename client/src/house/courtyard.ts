@@ -15,7 +15,7 @@ import { box, cyl, projectPitchedRoof, type Materials } from "./materials";
 /**
  * 庭院与室外（A7）：围栏闭环＋院门、木托盘底面、铺装三色分区＋法式草坪、
  * 主门平台＋3 级台阶、西侧粉瓦坡棚＋西侧高架原木侧廊、
- * 茶室北门台阶、喷泉水塘＋石雕喷泉、主道与弧形步道、
+ * 茶室北门台阶、喷泉水塘＋石雕喷泉、开放草坪、
  * 西翼北墙墙脚花境＋西北后院花架长椅（v13）。
  * 勘误 S3 底座避让已真做：平台/侧廊底座 y 0~0.33 段按 Z_EPS 错开基座，
  * 顶板含压顶 y 0.33~0.45 延回搭接墙脚。托盘外框与两级倒角框已移入 exterior_tray。
@@ -66,7 +66,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     tray.receiveShadow = true;
     g.add(tray);
 
-    // 前院地面重构（白模）：草坪做底，硬地只做功能区（主道＋弧形步道＋右侧平台）
+    // 前院地面重构（白模）：草坪做底，硬地只保留功能平台
     // 前院＋右侧窄边道整体底面为平整连续草坪；房子、门廊台阶、弧形露台直接落草坪上；
     // 取消绕墙细绿带与 z=3.95 路缘石分界，前院与南侧绿地连成一片。
     // P2-1：铺装分层步进，草坪顶 0.025／硬地顶 0.05／路缘石顶 0.08
@@ -85,47 +85,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     pave(-3.6, 3.6, 2.9, 3.95, m.lawn, Z_EPS); // 主楼南侧绿地（与前院草坪连成一片）
     // （删 z=3.95 两段米白路缘石：前院已是连续草坪，不再需要分界）
 
-    // 入户主道：笔直硬质，宽 1.6 与正门台阶同宽（x -0.25~1.35），院门 (0.55,7.15) → 主门南台阶脚 (0.55,4.51)
-    pave(-0.25, 1.35, 4.51, 7.15, m.paveWarm, 0.04); // 主道（中心 0.04、顶 0.05）
-    // 主道两侧浅色路缘石收边（0.08 宽、底 0.03、顶 0.08）；弧形步道汇入处（西 z 5.05~5.55）与
-    // 平台连接通道处（东 z 5.3~5.8）各断开一段
-    g.add(box(0.08, 0.05, 0.54, m.paveEdge, -0.29, 0.055, 4.78)); // 西路缘石北段 z 4.51~5.05
-    g.add(box(0.08, 0.05, 1.6, m.paveEdge, -0.29, 0.055, 6.35)); // 西路缘石南段 z 5.55~7.15
-    g.add(box(0.08, 0.05, 0.79, m.paveEdge, 1.39, 0.055, 4.905)); // 东路缘石北段 z 4.51~5.3
-    g.add(box(0.08, 0.05, 1.35, m.paveEdge, 1.39, 0.055, 6.475)); // 东路缘石南段 z 5.8~7.15
-
-    // 弧形窄步道：自西侧廊南端台阶落脚处 (-4.585,1.02) 起，二次贝塞尔弧线汇入主道西缘 (-0.25,5.3)，
-    // 控制点改到 (-4.585,3.6) 走左草坪北边、让开水池（改道前控制点 (-4.585,5.3) 压水池北缘仅余 0.2H），
-    // 宽 0.5，硬质铺装（底 0.03、顶 0.05），与主道＋露台台阶形成通行闭环
-    {
-      const P0 = { x: -4.585, z: 1.02 }, P1 = { x: -4.585, z: 3.6 }, P2 = { x: -0.25, z: 5.3 };
-      const W = 0.5, N = 24;
-      const left: [number, number][] = [];
-      const right: [number, number][] = [];
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, mt = 1 - t;
-        const x = mt * mt * P0.x + 2 * mt * t * P1.x + t * t * P2.x;
-        const z = mt * mt * P0.z + 2 * mt * t * P1.z + t * t * P2.z;
-        const dx = 2 * mt * (P1.x - P0.x) + 2 * t * (P2.x - P1.x);
-        const dz = 2 * mt * (P1.z - P0.z) + 2 * t * (P2.z - P1.z);
-        const len = Math.hypot(dx, dz) || 1;
-        const nx = i===N ? 0 : -dz / len, nz = i===N ? 1 : dx / len;
-        left.push([x + (nx * W) / 2, z + (nz * W) / 2]);
-        right.push([x - (nx * W) / 2, z - (nz * W) / 2]);
-      }
-      // Shape 坐标 (x, -z)，rotation.x=-PI/2 后落回世界；挤出 0.02，底 y=0.03、顶 0.05
-      const s = new THREE.Shape();
-      s.moveTo(left[0]![0], -left[0]![1]);
-      for (const [x, z] of left.slice(1)) s.lineTo(x, -z);
-      for (let i = right.length - 1; i >= 0; i--) s.lineTo(right[i]![0], -right[i]![1]);
-      s.closePath();
-      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false });
-      const mesh = new THREE.Mesh(geo, m.paveWarm);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = 0.03;
-      mesh.receiveShadow = true;
-      g.add(mesh);
-    }
+    // Courtyard circulation is open lawn; retain only functional platforms.
 
     // 右侧硬质活动平台：圆角矩形 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3），
     // 四周草坪边距 0.75~0.85（右围栏 0.85／前围栏 0.75／主道 0.85／北缘 0.75），硬质铺装（底 0.03、顶 0.05）
@@ -150,7 +110,6 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       mesh.receiveShadow = true;
       g.add(mesh);
     }
-    pave(1.35, 2.2, 5.3, 5.8, m.paveWarm, 0.04); // 平台→主道短连接通道（中心 0.04、顶 0.05）
 
     g.add(parterreFence(m));
     // 四角加粗白方柱＋方形阶梯柱帽；院门双柱加高
@@ -232,17 +191,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     };
     addRoseGate(f.x1, 2.375, 1.45, true, "east_pool_rose_gate");
     addRoseGate(-1.8, f.z0, 1.40, false, "north_pergola_rose_gate");
-    // Warm cream stepping stones through east rose gate toward pool terrace & through north gate to rose walk
-    for (const sx of [4.25, 4.82, 5.38, 5.98, 6.62]) {
-      const stone = cyl(0.24, 0.25, 0.024, m.paveWarm, sx, 0.037, 2.375 + (sx % 2 ? 0.04 : -0.04), 12);
-      stone.castShadow = false;
-      g.add(stone);
-    }
-    for (const sz of [-6.85, -7.42, -8.02]) {
-      const stone = cyl(0.23, 0.24, 0.024, m.paveWarm, -1.8, 0.037, sz, 12);
-      stone.castShadow = false;
-      g.add(stone);
-    }
+    // Gate approaches are generated once outside the fence by addIslandWalk.
 
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 

@@ -75,23 +75,23 @@ export function buildManorSteps(m:Materials){
   const left=x-width/2,right=x+width/2;
   // The base stops outside the plinth; only the .45 cap continues to the
   // casing so the door threshold stays flush with the original floor.
-  g.add(box(width,.41, .899,m.trim,x,.205,3.5005));
-  g.add(box(width,.04,.974,m.windowTrim,x,.43,3.463));
+  g.add(box(width,.41, .899,m.stone,x,.205,3.5005));
+  g.add(box(width,.04,.974,m.paveEdge,x,.43,3.463));
   g.add(stairSolid([[3.951,0],[3.951,.3375],[4.135,.3375],[4.135,.225],[4.32,.225],
-    [4.32,.1125],[4.505,.1125],[4.505,0]],left,width,m.trim));
-  for(const [z,y] of front)g.add(box(width-.008,.024,.018,m.windowTrim,x,y-.012,z+.009));
+    [4.32,.1125],[4.505,.1125],[4.505,0]],left,width,m.stone));
+  for(const [z,y] of front)g.add(box(width-.008,.024,.018,m.paveEdge,x,y-.012,z+.009));
   for(const [i,u] of urns.entries()){
     const dir=i?1:-1,inner=i?right+.001:left-.001;
     const near=dir>0?inner:inner-.245;
     g.add(stairSolid([[3.795,0],[3.795,.499],[3.964,.499],[4.175,.359],
-      [4.505,.359],[4.505,0]],near,.245,m.trim));
+      [4.505,.359],[4.505,0]],near,.245,m.stone));
     // Sloping coping follows the solid cheek and ties into the low pilaster.
     const length=Math.hypot(.211,.14);
-    const incline=box(.268,.037,length,m.windowTrim,near+.1225,.44,4.0695);
+    const incline=box(.268,.037,length,m.paveEdge,near+.1225,.44,4.0695);
     incline.rotation.x=Math.atan2(.14,.211);g.add(incline);
-    g.add(box(.270,.038,.170,m.windowTrim,near+.1225,.517,3.88));
-    g.add(box(.337,.33,.315,m.trim,u,.165,4.458));
-    g.add(box(.366,.050,.344,m.windowTrim,u,.355,4.458));
+    g.add(box(.270,.038,.170,m.paveEdge,near+.1225,.517,3.88));
+    g.add(box(.337,.33,.315,m.stone,u,.165,4.458));
+    g.add(box(.366,.050,.344,m.paveEdge,u,.355,4.458));
     g.add(urn(m,u,4.458,.380,i*.62));
   }
   return g;
