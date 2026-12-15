@@ -1,5 +1,6 @@
 import * as T from "three";
 import {box,type Materials} from "./materials";
+import {LAYOUT} from "./villaConfig";
 
 type Pt=readonly [number,number];
 // Beds are wall-following runs, interrupted only at real access points.
@@ -107,5 +108,32 @@ export function buildFoundationFlowers(m:Materials){
     }
   }
   foliage(g,m,sites,1.10);
+  return g;
+}
+
+// Plant directly on the original .33-high limestone plinth. No extra
+// ground-level stone step, no change to the structural slab or the stairs.
+// Stop before the two end returns so both entrances remain clear.
+export function sunroomLedgeFlowers(m:Materials){
+  const g=new T.Group();g.name="sunroom_ledge_flowers";
+  const {cx,cz,rGlass,rBed}=LAYOUT.sunroom;
+  const inner=rGlass+.047,outer=rBed-.030,center=(inner+outer)/2;
+  const a0=1.84,a1=2.86;
+  const shape=new T.Shape();
+  shape.moveTo(cx+outer*Math.cos(a0),-cz-outer*Math.sin(a0));
+  shape.absarc(cx,-cz,outer,-a0,-a1,true);
+  shape.absarc(cx,-cz,inner,-a1,-a0,false);
+  shape.closePath();
+  // The thin recessed soil surface rises just .035 above the existing
+  // ledge; it reads as a planted inset, not a second limestone platform.
+  const soil=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.060,bevelEnabled:false,curveSegments:20}),m.wood);
+  soil.name="sunroom_ledge_soil";soil.rotation.x=-Math.PI/2;
+  soil.position.y=.305;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
+  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.125);
+  for(let i=0;i<n;i++){
+    const a=a0+(a1-a0)*(i+.5)/n;
+    sites.push({x:cx+center*Math.cos(a),y:.365,z:cz+center*Math.sin(a),angle:a+Math.PI/2,scale:.53+.05*Math.sin(i*2.1)});
+  }
+  foliage(g,m,sites);
   return g;
 }

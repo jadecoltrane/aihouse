@@ -93,9 +93,8 @@ export function sunroomPlanters(materials:T.Material[]){
   pot(-3.26,0,.98,.14,.30,false,"pink");
   pot(-3.16,0,1.44,.106,.19,false,"white",true);
   pot(-2.06,0,2.54,.112,.162,false,"pink",true);
-  // Lower outer pair stays inside the existing curved planter band.
-  pot(-3.68,-.200,1.61,.102,.185,false,"white",true);
-  pot(-2.56,-.200,2.89,.110,.205,false,"pink",true);
+  // The lower outer stone ring is gone. Its two pots are replaced by
+  // continuous planted foliage on the existing plinth ledge.
   // Slim tiered shelf tucked right against the north dado so characters walk smoothly past.
   for(const x of [-2.92,-2.28]){
     box(cream,x,.275,.585,.032,.55,.032);

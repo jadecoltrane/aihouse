@@ -840,20 +840,9 @@ export function buildShell(m: Materials): GroupMap {
   /* ---------- 1F 花房（wall_1f_sunroom）：弧玻璃＋5 弧柱＋北界隔断 ---------- */
   {
     const g = makeGroup(G, "wall_1f_sunroom", f1, H);
-    const { cx, cz } = LAYOUT.sunroom;
     addSunroomFrame(g,m,H);
-    // 低植带环扇 R 2.62~2.90：落地（y=0 为底、高 0.25H），圆弧严格位于圆心 (-1.2,0.5) 西南象限
-    const bedShape = new THREE.Shape();
-    bedShape.moveTo(cx, -cz - 2.9);
-    bedShape.absarc(cx, -cz, 2.9, -Math.PI / 2, -Math.PI, true);
-    bedShape.absarc(cx, -cz, 2.62, -Math.PI, -Math.PI / 2, false);
-    bedShape.closePath();
-    const bed = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(bedShape, { depth: 0.25, bevelEnabled: false }), m.stone,
-    );
-    bed.rotation.x = -Math.PI / 2;
-    bed.position.y = -0.45; // 组基面 f1=0.45，落到绝对 y=0
-    g.add(bed);
+    // The former low stone annulus blocked the west stair approach.
+    // Planting now sits on the existing plinth ledge (courtyard.ts).
     // 花房北界 z=0.50（勘误 S2）：满铺 x -3.60~-1.20，0.45H 护墙裙＋细格栅透明玻璃隔断，仅东口通行
     g.add(box(2.329, 0.45, 0.12, m.trim, -2.3645, 0.225, 0.5));
     const paneHeight = H - 0.17 - 0.45; // 护墙裙顶到顶梁底，止于露台板下

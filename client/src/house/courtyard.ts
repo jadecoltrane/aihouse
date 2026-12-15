@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAYOUT, Z_EPS } from "./villaConfig";
 import { parterreFence } from "./parterreFence";
 import { roseVine, type GroupMap } from "./shell";
-import { buildFoundationFlowers } from "./facadeFlowers";
+import { buildFoundationFlowers, sunroomLedgeFlowers } from "./facadeFlowers";
 import { box, cyl, projectPitchedRoof, type Materials } from "./materials";
 
 /**
@@ -50,6 +50,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     base.receiveShadow = true;
     g.add(base);
     // 原整块 cap 与基座顶面同为 y=0.33 共面打架（z-fighting），已去掉，只留底座
+    g.add(sunroomLedgeFlowers(m));
   }
 
   /* ---------- courtyard：围栏＋院门＋托盘＋铺装＋台阶＋西棚＋侧廊＋喷泉＋汀步 ---------- */
