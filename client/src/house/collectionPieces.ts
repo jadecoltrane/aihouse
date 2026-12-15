@@ -151,8 +151,9 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
 
   // Layered romantic ruffled French pillows (wide ruffled cream pillow + pastel accent pillow)
   g.add(easedSlab(.556,.170,.074,.054,.005,p.linen,0,.403,-.366));
-  // Soft ruffled pillow flange framing the back cream pillow (IMG_0822)
-  g.add(easedSlab(.586,.192,.024,.062,.004,p.linen,0,.404,-.368));
+  // The flange is a low fabric lip, not a second pillow face almost
+  // coplanar with the main pillow top (.403). Keep the bottom at .330.
+  g.add(easedSlab(.586,.192,.024,.062,.004,p.linen,0,.354,-.368));
   if(kind==="gemini"){
     for(const dx of [-.128,.115]){
       const cushion=easedSlab(.196,.116,.045,.036,.004,dx<0?m.textile:p.cream,dx,.446,-.350);

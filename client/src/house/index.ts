@@ -139,6 +139,11 @@ function classifyMaterial(
   // 压降：墙（wall，带墙贴图）与饰条（trim）同色 f5efe6、同系自发光，进 warm 桶；
   // 窗框（windowTrim）单走 frame 桶（粗糙／自发光原值保留）。颜色由逐顶点色承载。
   // 单 Mesh 桶不强制烘（isVc 只认 single/double），1 个件时留原材质、0 外观变化。
+  // Preserve authored depth separation on decals and other opaque
+  // surfaces. The wall has its own shared bucket with the same offset.
+  if(mat.polygonOffset && mat!==vc.wallMat){
+    return {key:`depth:${mat.uuid}`,material:mat,bakeColor:null,uvRepeat:null};
+  }
   // On phones the small metal and lacquer accents share a satin finish.
   if(vc.mobile && !std.map && !std.transparent && std.side===THREE.FrontSide &&
     (!std.emissive.getHex())){
@@ -242,7 +247,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     // 只在有关受影白柱的组启用（西棚/花房所在的 courtyard、二楼弧圈
     // 所在的 slab_2f），其余组维持旧键、不增绘制。
     const whiteTrim = mat === vc.trimMat || mat === vc.frameMat;
-    const key = `${mat.uuid}:c${child.castShadow ? 1 : 0}` + (whiteTrim ? `:r${child.receiveShadow ? 1 : 0}` : "");
+    const key = `${mat.uuid}${mat.transparent?`:o${child.renderOrder}`:""}:c${child.castShadow ? 1 : 0}` + (whiteTrim ? `:r${child.receiveShadow ? 1 : 0}` : "");
     const entry: { mat: THREE.Material; meshes: THREE.Mesh[] } = byMat.get(key) ?? { mat, meshes: [] };
     entry.meshes.push(child);
     byMat.set(key, entry);
@@ -296,7 +301,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     const c = classifyMaterial(mat, vc);
     if(c.key==="vc-frame"){child.castShadow=false;child.receiveShadow=true;}
     // vc-frame（白饰条）桶同样带受影维度，与第一步合并键一致（同组限定）。
-    const key = `${c.key}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" ? `:r${child.receiveShadow ? 1 : 0}` : "");
+    const key = `${c.key}${mat.transparent?`:o${child.renderOrder}`:""}:c${child.castShadow ? 1 : 0}` + (c.key === "vc-frame" ? `:r${child.receiveShadow ? 1 : 0}` : "");
     let b = buckets.get(key);
     if (!b) {
       b = { material: c.material, geos: [], meshes: [], castShadow: false, receiveShadow: false, renderOrder: 0 };
@@ -338,6 +343,9 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
         ? [c0, c1, `${stem}:c0${rSuffix}`] as const
         : [c1, c0, `${stem}:c1${rSuffix}`] as const;
       if (Math.min(t0, t1) >= 100) continue;
+      // Never move an explicitly non-casting trim/decal into a shadow
+      // caster bucket. Only the reverse direction is safe for anti-acne.
+      if(t0<=t1)continue;
       big.meshes.push(...small.meshes);
       big.receiveShadow ||= small.receiveShadow;
       big.renderOrder = Math.max(big.renderOrder, small.renderOrder);
@@ -614,6 +622,9 @@ export function buildVilla(opts?: {
     warm: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.82,
       emissive: facadePaint(mats.sunlitLook), emissiveIntensity: 0.08,
+      polygonOffset:mats.wall.polygonOffset,
+      polygonOffsetFactor:mats.wall.polygonOffsetFactor,
+      polygonOffsetUnits:mats.wall.polygonOffsetUnits,
     }),
     frame: new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, roughness: 0.82,

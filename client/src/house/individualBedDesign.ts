@@ -108,7 +108,7 @@ function turnedPost(
  * Bespoke headboards & footboards for each of the 4 girls, inspired directly by the 6 reference photos:
  *  - chii:   Scalloped 5-lobe cloud-wave blush princess bed (IMG_0819)
  *  - gemini: Soft curved cloud-tufted sky princess bed ready for sheer fairy-light canopy (IMG_0820)
- *  - gpt:    Vintage French cream 4-poster turned-spindle bed (IMG_0821 & IMG_0818)
+ *  - gpt:    Vintage French cream low turned-spindle bed (IMG_0821 & IMG_0818)
  *  - grok:   Quilted wisteria-lavender ruffled romantic bed (IMG_0817 & IMG_0822)
  */
 export function addBedEnds(g: T.Group, kind: MemberFinish, hi: number, m: Metalwork) {
@@ -163,13 +163,13 @@ export function addBedEnds(g: T.Group, kind: MemberFinish, hi: number, m: Metalw
       f.add(turnedPost(side * 0.296, 0.498, 0.315, m.ivory, m.contrast, "gemini_foot_post"));
     }
   } else if (kind === "gpt") {
-    // Classic vintage cream 4-poster turned-spindle bed (IMG_0821 & IMG_0818)
-    // Rear head posts 0.68m (well under 0.85m eave); front foot posts 0.88m (well under 1.85m roof)
+    // Classic French spindle bed: no tall canopy posts. Finials align
+    // with the head/foot rails instead of sticking up from the yellow bed.
     const zH = -0.490;
     const zF = 0.498;
     for (const side of [-1, 1]) {
-      h.add(turnedPost(side * 0.296, zH, hi + 0.065, m.ivory, m.ivory, "gpt_vintage_head_post"));
-      f.add(turnedPost(side * 0.296, zF, 0.865, m.ivory, m.ivory, "gpt_vintage_foot_post"));
+      h.add(turnedPost(side * 0.296, zH, hi - 0.025, m.ivory, m.ivory, "gpt_vintage_head_post"));
+      f.add(turnedPost(side * 0.296, zF, 0.355, m.ivory, m.ivory, "gpt_vintage_foot_post"));
     }
     // Headboard bottom rail + gentle curved crest rail + 7 turned vertical spindles
     h.add(rail(0.58, 0.042, 0.036, 0, 0.215, zH, m.ivory, "gpt_head_bottom_rail"));
