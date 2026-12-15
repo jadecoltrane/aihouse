@@ -2,6 +2,7 @@ import type {PaintBatch} from "./malibu";
 import {BOARDWALK,GARDEN_STONES} from "./gardenPaving";
 export {GARDEN_STONES} from "./gardenPaving";
 import {MALIBU_VILLAGE_PIER} from "./malibuVillagePier";
+import {SHOP_PLAZA} from "./malibuVillageShops";
 
 type Point=readonly [number,number,number];
 type P=[number,number,number];
@@ -58,6 +59,32 @@ export function sampleIslandWalk(distanceAlong:number,lane=0){
   let i=0;while(i<size-1&&d>=cumulative[i+1]!)i++;
   const [x,y,z]=lerp(offsetPoint(i,lane),offsetPoint(i+1,lane),(d-cumulative[i]!)/(cumulative[i+1]!-cumulative[i]!));
   return {x,y,z};
+}
+// Shop doors face the south avenue. Each target is on the existing
+// paved spur, outside the counter, not inside the shop geometry.
+export const SHOP_VISITS=[
+  {id:"ice",x:SHOP_PLAZA.ice.x-.095,z:15.40,dwell:9},
+  {id:"truck",x:SHOP_PLAZA.truck.x,z:12.52,dwell:7},
+  {id:"surf",x:SHOP_PLAZA.surf.x,z:12.04,dwell:8},
+] as const;
+export function sampleShoppingWalk(time:number,actor:number,speed:number,direction:1|-1,offset:number){
+  const shop=SHOP_VISITS[actor%SHOP_VISITS.length]!;
+  // The first segment of ISLAND_WALK is straight, +x from -4.9.
+  const entry=shop.x-south[0]![0],lane=direction*.14;
+  const start=sampleIslandWalk(entry,lane);
+  const travel=(shop.z-start.z)/speed;
+  const loop=WALK_LENGTH/speed;
+  const cycle=loop+2*travel+shop.dwell;
+  // Stagger the two visitors assigned to each shop by half a cycle.
+  const phase=actor<3?0:cycle*.5;
+  const raw=time+phase+Math.max(0,offset%3)*.7;
+  const t=((raw%cycle)+cycle)%cycle;
+  if(t<travel)return {x:shop.x,y:.049,z:start.z+speed*t,yaw:0,walking:true,shopping:false};
+  if(t<travel+shop.dwell)return {x:shop.x,y:.049,z:shop.z,yaw:0,walking:false,shopping:true};
+  if(t<2*travel+shop.dwell)return {x:shop.x,y:.049,z:shop.z-speed*(t-travel-shop.dwell),yaw:Math.PI,walking:true,shopping:false};
+  const d=entry+(t-2*travel-shop.dwell)*speed*direction;
+  const p=sampleIslandWalk(d,lane),a=sampleIslandWalk(d-direction*.24,lane),b=sampleIslandWalk(d+direction*.24,lane);
+  return {...p,yaw:Math.atan2(b.x-a.x,b.z-a.z),walking:true,shopping:false};
 }
 function segmentDistance(x:number,z:number,a:Point,b:Point){
   const dx=b[0]-a[0],dz=b[2]-a[2];

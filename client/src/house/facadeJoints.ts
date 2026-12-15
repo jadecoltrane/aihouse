@@ -10,16 +10,23 @@ export function westStoneBelt(m:Materials){
   ] as const;
   const geo=new T.BufferGeometry();
   const p:number[]=[],uv:number[]=[],idx:number[]=[];
-  for(const [x,y] of outline)for(const z of [-2.970,.480]){p.push(x,y,z);uv.push(z,x);}
-  for(let i=0;i<outline.length;i++){
-    const a=i*2,b=((i+1)%outline.length)*2;
+  // Taper the last short return into the curved terrace cornice.
+  // The old constant-depth cap protruded like a squared-off wall corner.
+  const stations=[[-2.970,1],[.28,1],[.480,.23]] as const;
+  const n=stations.length;
+  for(const [x,y] of outline)for(const [z,scale] of stations){
+    const xx=-3.656+(x+3.656)*scale;
+    p.push(xx,y,z);uv.push(z,xx);
+  }
+  for(let i=0;i<outline.length;i++)for(let j=0;j<n-1;j++){
+    const a=i*n+j,b=((i+1)%outline.length)*n+j;
     idx.push(a,b+1,b,a,a+1,b+1);
   }
   for(const [a,b,c] of T.ShapeUtils.triangulateShape(outline.map(([x,y])=>new T.Vector2(x,y)),[])){
     const A=outline[a!]!,B=outline[b!]!,C=outline[c!]!;
     const up=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);
     const [l,r]=up>0?[b!,c!]:[c!,b!];
-    idx.push(a!*2,r*2,l*2,a!*2+1,l*2+1,r*2+1);
+    idx.push(a!*n,r*n,l*n,a!*n+n-1,l*n+n-1,r*n+n-1);
   }
   geo.setAttribute("position",new T.Float32BufferAttribute(p,3));
   geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);

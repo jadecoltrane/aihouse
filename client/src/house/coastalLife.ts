@@ -4,7 +4,7 @@ import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
 import { SHOP_PLAZA } from "./malibuVillageShops";
-import {sampleIslandWalk,WALK_LENGTH,nearIslandWalk} from "./islandWalk";
+import {sampleShoppingWalk,WALK_LENGTH,nearIslandWalk} from "./islandWalk";
 import {MALIBU_WEST_DOCK,westDockApproach} from "./malibuSceneryWestDock";
 
 type P = [number, number, number];
@@ -1201,13 +1201,16 @@ export function bindCoastalLife(root: T.Object3D) {
       }
     }
 
-    // Closed arc-length loop; the body keeps moving through each corner.
-    for(const s of state.strollers){
+    // Walk the paved branch to a shop, face its counter for a purchase
+    // pause, then return to the same point on the ring before continuing.
+    for(const [i,s] of state.strollers.entries()){
       if(!s.rig.root.visible)continue;
-      const d=s.timeOffset+t*s.speed*s.direction;
-      const p=sampleIslandWalk(d,s.direction*.14);
-      const before=sampleIslandWalk(d-s.direction*.24,s.direction*.14),after=sampleIslandWalk(d+s.direction*.24,s.direction*.14);
-      poseWalker(s.rig,p.x,p.y+.004,p.z,Math.atan2(after.x-before.x,after.z-before.z),true,t*6.8*s.speed+s.timeOffset);
+      const p=sampleShoppingWalk(t,i,s.speed,s.direction,s.timeOffset);
+      poseWalker(s.rig,p.x,p.y+.004,p.z,p.yaw,p.walking,t*6.8*s.speed+s.timeOffset);
+      if(p.shopping){
+        // A restrained reach toward the counter while the feet stay still.
+        s.rig.armR.rotation.x=-.36-.14*sin(t*2.1+i);
+      }
     }
 
     // 5. 摆渡游船＋码头登船/出海/归岸循环游客

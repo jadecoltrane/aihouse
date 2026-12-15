@@ -28,11 +28,12 @@ from(-3.29,1,[.016,.035,.060,.070,.077,.088],[5.47,5.483,5.502,5.524,5.545]);
 from(3.31,-1,[.11,.31,.91,1.36,1.86,2.61,3.12,3.61],[5.45,5.51,5.543,5.565,5.61]);
 const belt=s.slab_2f.getObjectByName("west_limestone_belt");
 assert(belt && !belt.castShadow);
-for(const z of [-2.92,-1.70,-.23,.42]){
+for(const z of [-2.92,-1.70,-.23,.24]){
   const hit=new T.Raycaster(new T.Vector3(-3.94,3.014,z),new T.Vector3(1,0,0),0,.35).intersectObject(belt,false)[0];
   assert(hit && hit.point.x<=-3.748,"visible face is outside and renderable");
 }
-const cap=s.wall_2f_w.getObjectByName("limestone_corner_return");assert(cap?.parent?.userData.hideWhenCut);
+const end=new T.Raycaster(new T.Vector3(-3.94,3.014,.46),new T.Vector3(1,0,0),0,.35).intersectObject(belt,false)[0];
+assert(end&&end.point.x>-3.72,"tapered terrace end no longer has a projecting square corner");
 globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla({manualViewAnimation:true});
 for(const mode of ["show","open","show"]){v.setView(mode);v.advanceView(performance.now()+1200);}
