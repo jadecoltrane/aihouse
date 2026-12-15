@@ -8,7 +8,7 @@ import { buildAtticWindowNook } from "./atticWindowNook";
 import { addSunroomCanopy } from "./sunroomCanopy";
 import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
-import { DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
+import { DINING_SEAT_HEIGHT,DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { buildSalonAccents } from "./salonAccents";
 import { buildDressingSalon } from "./dressingSalon";
@@ -305,12 +305,12 @@ function addRug(
 /** 法式椭圆雕花餐椅/书椅（奶油木腿＋燕麦麻软垫＋椭圆镂空靠背）。 */
 function addMedallionChair(
   parent: THREE.Group, fm: FurnMats,
-  x: number, z: number, rotY: number, cushionMat?: THREE.Material,
+  x: number, z: number, rotY: number, cushionMat?: THREE.Material, seatHeight: number = SEAT_HEIGHTS.chair,
 ) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
-  const sh = SEAT_HEIGHTS.chair;
+  const sh = seatHeight;
   const legH = sh - 0.07;
   const padMat = cushionMat ?? fm.oat;
   // 四条微锥形奶油木腿
@@ -321,7 +321,9 @@ function addMedallionChair(
   }
   // 座框＋圆润软垫
   g.add(box(0.36, 0.04, 0.36, fm.creamWood, 0, sh - 0.05, 0, false));
-  g.add(box(0.27, 0.03, 0.27, padMat, 0, sh - 0.015, 0, false));
+  const seat = box(0.27, 0.03, 0.27, padMat, 0, sh - 0.015, 0, false);
+  seat.name = "usable_seat";
+  g.add(seat);
   // 两侧立柱＋法式椭圆背框＋软包背垫
   for (const sx of [-0.14, 0.14]) {
     g.add(cyl(0.015, 0.015, 0.32, fm.creamWood, sx, sh + 0.13, -0.155, 6));
@@ -889,14 +891,14 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
           const { seat, frame, seatedOrigin } = DINING_LOW_CHAIR_PROTOTYPE;
           const chair = makeVintageDiningChair(rose ? "rose" : "sage", {
             worldX:rose ? seatedOrigin.x : slot.x, worldZ:slot.z, angle:seatRotation(slot),
-            top:rose ? seat.top : SEAT_HEIGHTS.chair,
+            top:DINING_SEAT_HEIGHT,
             padWidth:rose ? seat.width : .27, padDepth:rose ? seat.depth : .27,
             frameWidth:rose ? frame.width : .36, frameDepth:rose ? frame.depth : .36,
           }, diningFinish);
           chair.name = rose ? "dining_low_chair_prototype" : "dining_sage_bistro_chair";
           dining.add(chair);
         } else if (isPrototype) addPrototypeLowDiningChair(dining, fm);
-        else addMedallionChair(dining, fm, slot.x, slot.z, seatRotation(slot));
+        else addMedallionChair(dining, fm, slot.x, slot.z, seatRotation(slot), undefined, DINING_SEAT_HEIGHT);
       }
     }
     const diningCenter=FIRST_FLOOR_PLAN.dining;

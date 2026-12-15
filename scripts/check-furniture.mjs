@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { DINING_SEAT_HEIGHT } from "../client/src/house/firstFloorLayout.ts";
 import "./canvas-stub.mjs";
 import {createMaterials} from "../client/src/house/materials.ts";
 // 阶段三离线检查。只创建家具几何，不连数据库、不依赖浏览器或宿主 SDK。
@@ -176,9 +177,9 @@ assert(near(airyPlateBox.min.y,mins.max.y),"glazed saucer physically rests on th
 assert(near(airyPlateBox.max.y,prototype.tableReachAnchor.y),"rim is at the recorded marker height");
 assert(airyPlateBox.min.x>mins.min.x && near(airyPlate.position.x,prototype.plate.worldX));
 
-for(const [chair,height] of [[rose, .28],[sage,.34]]) {
+for(const chair of [rose, sage]) {
   const seat = new THREE.Box3().setFromObject(chair.getObjectByName("usable_seat"),true);
-  assert(near(seat.max.y-FLOOR_Y.f1,height));
+  assert(near(seat.max.y-FLOOR_Y.f1,DINING_SEAT_HEIGHT));
   let feet=0;
   for(const part of chair.children) {
     if(part.name.startsWith("leg_")) {

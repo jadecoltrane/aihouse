@@ -11,6 +11,8 @@ export const DINING_SHIFT={x:d.x-d.originalX,z:d.z-d.originalZ} as const;
 // The round setting is permanently staged at the verified seated frame.
 // Gemini’s chair temporarily pulls another .07H while she takes her seat.
 export const SEATED_PULL = .09;
+/** Finished dining cushion top, relative to the floor, shared by every dining variant. */
+export const DINING_SEAT_HEIGHT = 0.28;
 const diagonal = .435 + SEATED_PULL / Math.SQRT2;
 export const ROUND_DINING={
   diameter:.90,

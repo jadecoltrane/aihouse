@@ -7,7 +7,7 @@ import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
 import { F2_CLOSET } from "./walkInCloset";
 import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
-import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
+import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL,DINING_SEAT_HEIGHT } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y, LAYOUT } from "./villaConfig";
 
@@ -68,7 +68,7 @@ export interface FurnitureItemConfig {
 
 /** 统一坐面／床面相对高度契约（H=1.0 小娃比例，对齐 Sit/Sleep 落点）。 */
 export const SEAT_HEIGHTS = {
-  chair: 0.34, // 法式餐椅 / 书椅 / 户外椅坐面高度
+  chair: 0.34, // 书椅 / 户外椅坐面高度（餐厅独立用 DINING_SEAT_HEIGHT）
   sofa: 0.3, // 客厅沙发 / 翼背单椅坐面高度
   cushion: 0.11, // 茶室低坐垫高度
   bed: 0.36, // 4 张普通单人床床面高度（1:1 锁）
@@ -101,7 +101,7 @@ export const DINING_LOW_CHAIR_PROTOTYPE = {
   seatedOrigin: { x: 1.805, y: FLOOR_Y.f1, z: -0.45, facingDeg: 90 },
   // North-west side, outside both chair and table. Route not implemented.
   standingApproach: { x: 1.62, y: FLOOR_Y.f1, z: -0.77, facingDeg: 180 },
-  seat: { width: 0.30, depth: 0.245, top: 0.28, thickness: 0.03 },
+  seat: { width: 0.30, depth: 0.245, top: DINING_SEAT_HEIGHT, thickness: 0.03 },
   frame: { width: 0.35, depth: 0.30, thickness: 0.04 },
   // Plate remains fully on the existing 0.56H table, with 0.007H rim clearance.
   plate: { worldX: 2.182, tabletop: 0.56, maxRadius: 0.095, thickness: 0.022 },
@@ -252,7 +252,7 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     blocking: true,
     footprint: {...rectangle({...FIRST_FLOOR_PLAN.dining,w:ROUND_DINING.diameter,d:ROUND_DINING.diameter}),radius:ROUND_DINING.diameter/2},
     slots: ROUND_DINING.seats.map(s=>({id:s.id,x:FIRST_FLOOR_PLAN.dining.x+s.dx,y:f1,
-      z:FIRST_FLOOR_PLAN.dining.z+s.dz,facingDeg:s.face,action:"Eat",seatHeight:.28})),
+      z:FIRST_FLOOR_PLAN.dining.z+s.dz,facingDeg:s.face,action:"Eat",seatHeight:DINING_SEAT_HEIGHT})),
   },
   {id:"salon_warm_shaded_floor_lamp",name:"靠墙白金百褶落地灯",room:"客厅",floor:1,tags:["Decor"],
     blocking:true,footprint:LIVING_SECTIONAL.lamp.footprint,slots:[]},

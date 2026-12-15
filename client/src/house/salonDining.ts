@@ -1,5 +1,5 @@
 import {chairBack} from "./chairBack";
-import { ROUND_DINING } from "./firstFloorLayout";
+import { DINING_SEAT_HEIGHT, ROUND_DINING } from "./firstFloorLayout";
 import { applyTopFinish } from "./tabletopFinishes";
 import * as THREE from "three";
 import { easedSlab, makeVintageSaucer } from "./diningDesign";
@@ -7,7 +7,7 @@ import { easedSlab, makeVintageSaucer } from "./diningDesign";
 // Furniture review only. None of these values are animation targets yet.
 export const SALON_DINING = {
   table: {x:2.505,z:-.15,width:.85,depth:1.4,top:.50},
-  seatHeight:.28,
+  seatHeight:DINING_SEAT_HEIGHT,
   chairs: [
     {member:"小叽",key:"chii",x:1.805,z:-.45,face:90,wood:0xf2e6d6,cloth:0xe4bec6},
     {member:"GPT",key:"gpt",x:1.805,z:.15,face:90,wood:0xefe2cf,cloth:0xead9c2},
