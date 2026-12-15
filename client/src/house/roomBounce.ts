@@ -93,6 +93,26 @@ const entryWash=(slot:number,sideSlot?:number)=>`
   }`:""}
   vRoomP.w=entryGlow;
 `;
+// Restrict neutral reflected light to the inside of window/door frames.
+// Exterior faces, shutters and the open terrace retain their own lighting.
+const interiorFrameMask=`
+  vec3 ip=vRoomP.xyz;
+  vec3 wn=inverseTransformDirection(normal,viewMatrix);
+  float roomMask=step(-3.64,ip.x)*step(ip.x,3.64)*step(-2.94,ip.z)*step(ip.z,2.94);
+  if(ip.y>=2.95 && ip.x<-1.19 && ip.z>.42)roomMask=0.;
+  if(abs(ip.x)>3.50 && wn.x*sign(ip.x)>.25)roomMask=0.;
+  if(abs(ip.z)>2.79 && wn.z*sign(ip.z)>.25)roomMask=0.;
+  if(ip.y>=2.95 && abs(ip.z-.4)<.10 && ip.x<-1.19 && wn.z>.25)roomMask=0.;
+  if(ip.y>=2.95 && abs(ip.x+1.2)<.12 && ip.z>.4 && wn.x<-.25)roomMask=0.;
+`;
+const neutralFrameFill=`
+  vec3 softPaint=diffuseColor.rgb*vec3(.205,.195,.184);
+  float paintLuma=dot(outgoingLight,vec3(.2126,.7152,.0722));
+  float paintBase=max(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),.001);
+  vec3 neutralPaint=diffuseColor.rgb*(paintLuma/paintBase);
+  vec3 corrected=max(mix(outgoingLight,neutralPaint,.60),softPaint);
+  outgoingLight=mix(outgoingLight,corrected,roomNightMix*mix(.32,1.,roomAwake)*roomMask);
+`;
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
@@ -108,6 +128,7 @@ export function bindRoomBounce(root:T.Group){
     furniture:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
     lift:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
     garden:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
+    partition:new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>(),
   };
   const hasAncestor=(o:T.Object3D,re:RegExp)=>{
     for(let p=o.parent;p;p=p.parent) if(re.test(p.name)) return true;
@@ -133,19 +154,25 @@ export function bindRoomBounce(root:T.Group){
       ?.find((r:{name:string})=>r.name==="wall_1f_s_cutdecor")?.slot;
     const sideSlot:number|undefined=entryRanges
       ?.find((r:{name:string})=>r.name==="wall_1f_w_cutdecor")?.slot;
+    const partition=hasAncestor(o,/^part_[123]f_int$/);
+    const frameCandidate=!mat.map && mat.metalness<=.35
+      && !(mat.emissive.getHex()!==0 && mat.emissiveIntensity>.22);
+    const wallFrame=o.name==="wall_batch" && frameCandidate;
     const pass=entrySlot!==undefined||sideSlot!==undefined?"entry"
       :mat.name==="manor_fountain_water"?"basin"
       :paper?"paper"
       :slab?"floors"
       :roofCeiling?"ceiling"
+      :partition&&frameCandidate?"partition"
+      :wallFrame?"frame"
       :liftPart?"lift"
       :parent==="courtyard"?"garden"
       :hasAncestor(o,/^furn_[123]f$/)?"furniture"
       :null;
     if(!pass)return;
-    if(pass==="garden"||pass==="lift"||pass==="furniture"){
+    if(pass==="garden"||pass==="lift"||pass==="furniture"||pass==="partition"){
       const isGlowingLamp = mat.emissive.getHex()!==0 && mat.emissiveIntensity>0.22;
-      if(pass==="furniture"){
+      if(pass==="furniture"||pass==="partition"){
         if(mat.metalness>0.55 || isGlowingLamp)return;
       } else if(pass==="lift"){
         if(mat.metalness>0.35 || (mat.emissive.getHex()!==0 && !liftIvory && mat.emissiveIntensity>.15))return;
@@ -170,12 +197,14 @@ export function bindRoomBounce(root:T.Group){
     dressed.add(mat);
     const previous=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    const vertex=entrySlot!==undefined||sideSlot!==undefined?entryWash(entrySlot??-1,sideSlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.28;":"";
+    const vertex=entrySlot!==undefined||sideSlot!==undefined?entryWash(entrySlot??-1,sideSlot):pass==="lift"?shaftWash:pass==="garden"?gardenWash:pass==="furniture"?fabricWash:pass==="ceiling"?"vRoomP.w=.28;":pass==="frame"||pass==="partition"?"vRoomP.w=0.;":"";
     const indoor=paper||slab||roofCeiling||pass==="furniture";
+    const balanceFrames=wallFrame||pass==="partition";
+    const balanceInterior=indoor||pass==="lift";
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v15-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v16-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -190,14 +219,14 @@ export function bindRoomBounce(root:T.Group){
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(.45,.42,roomNightMix)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(.45,.27,roomNightMix)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           // The elevator has its own broad diffuse floor, rather than
           // competing with the five lamp slots on each storey. Opaque
           // panels and rails only; transparent glazing never enters this pass.
           ${pass==="lift"?`
-            vec3 cabinFill=diffuseColor.rgb*vec3(.39,.365,.345);
+            vec3 cabinFill=diffuseColor.rgb*vec3(.255,.245,.231);
             outgoingLight=mix(outgoingLight,max(outgoingLight,cabinFill),roomBounceGain);
           `:""}
           // Bedtime plaster is soft rose-taupe, not an illuminated white
@@ -205,7 +234,7 @@ export function bindRoomBounce(root:T.Group){
           ${slab||roofCeiling?`
             float plasterRest=roomNightMix*(1.-roomAwake);
             float plasterOn=roomBounceGain;
-            vec3 plasterWarm=vec3(1.,.935,.875)*${moulding?".235":".205"};
+            vec3 plasterWarm=vec3(1.,.965,.925)*${moulding?".185":".16"};
             vec3 plasterMoon=${moulding?"vec3(.115,.093,.088)":"vec3(.076,.060,.058)"};
             ${slab?`
               if(vRoomP.w<-.8){
@@ -218,6 +247,19 @@ export function bindRoomBounce(root:T.Group){
             :`float reliefShade=.83+.17*abs(inverseTransformDirection(normal,viewMatrix).y);
               outgoingLight=mix(outgoingLight,max(outgoingLight,plasterWarm*reliefShade),plasterOn);
               outgoingLight=mix(outgoingLight,plasterMoon*reliefShade,.68*plasterRest);`}
+          `:""}
+          ${balanceFrames?`${pass==="partition"?"float roomMask=1.;":interiorFrameMask}
+            ${neutralFrameFill}`:""}
+          ${balanceInterior?`
+            // A gentle luminance shoulder retains coloured furniture and
+            // lamp pools without making the entire room look like daylight.
+            float roomLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
+            float shoulder=1./(1.+max(0.,roomLum-.20)*.65);
+            outgoingLight*=mix(1.,shoulder,roomNightMix*roomAwake);
+            // Keep vertical slab edges neutral rather than purple-black.
+            ${slab?`if(abs(vRoomP.w)<.2){
+              outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*vec3(.15,.145,.14)),roomNightMix*.8);
+            }`:""}
           `:""}
           #include <opaque_fragment>`);
       if(slab){

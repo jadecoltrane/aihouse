@@ -68,7 +68,7 @@ export function roomEmission(root?:T.Group){
   const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffebd6].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.105+w[3]*.250)*awake;
+    roomFill.value=(w[2]*.105+w[3]*.145)*awake;
     roomPoolNight.value=w[3];
     sharedTint.setRGB(0,0,0);
     for(let j=0;j<4;j++){
@@ -120,7 +120,7 @@ export const poolFragment=`
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.
     float peak=max(glow.r,max(glow.g,glow.b));
-    glow*=mix(1.,1./(1.+peak/.28),roomPoolNight);
+    glow*=mix(1.,1./(1.+peak/.22),roomPoolNight);
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=mix(p.y>=5.5?.85:(p.y>=2.95?.95:1.),1.,roomPoolNight);
     glow+=vec3(1.,.935,.875)*roomFill*storey*(.95+.05*max(0.,n.y));
