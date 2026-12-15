@@ -261,7 +261,8 @@ export function buildMalibuNeighborhood():T.Group {
     earth.box(benchX-.15+i*.145,.258,benchZ,.127,.055,1.34,0xf3baaf);
     earth.box(benchX+.182,.353+i*.052,benchZ,.05,.043,1.34,0xf3baaf);
   }
-  const tableX=15.60,tableZ=9.00;
+  // Move the separate cafe table out of the pool lawn to the commercial shore.
+  const tableX=12.60,tableZ=12.95;
   earth.geo(new T.CylinderGeometry(.365,.365,.065,18).translate(tableX,.564,tableZ),CREAM);
   earth.tube([tableX,.060,tableZ],[tableX,.54,tableZ],.075,.041,0xe5af9f,9);
   earth.geo(new T.CylinderGeometry(.14,.19,.046,10).translate(tableX,.078,tableZ),0xe5af9f);
@@ -508,14 +509,14 @@ export function buildMalibuNeighborhood():T.Group {
     [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
     [10.03,-10.15,3.45,0,false,15,3],[-6.88,-8.05,3.87,4.1,false,15,4],
     [-11.8,-3.47,4.06,2.4,true,0,7],[15.97,-1.2,3.79,.2,true,0,8],
-    [14.75,7.14,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
+    [15.65,7.8,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
     [-10.92,8.78,3.51,3.2,false,0,13],[7.8,19.62,2.70,5.2,false,0,16],
     [20.32,7.92,3.20,.9,false,0,17],[21.12,-2.14,3.04,3.1,false,0,19],
     [-7.50,-12.80,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
     [6.37,-13.47,3.68,.21,false,15,23],
   ] as const;
   // Fairy lights for just four foreground palms (Jade: only some palms,
-  // not the whole island; the pool-side palm at 14.75,7.14 stays dark —
+  // not the whole island; the pool-side palm at 15.65,7.8 stays dark —
   // Jade 2026-12-14: the nearest foreground tree gets no string lights):
   // west lawn, east point, south lawn and the tall one north-east of
   // the house. Created here — before the palms are planted — because
@@ -626,8 +627,8 @@ export function buildMalibuNeighborhood():T.Group {
     };
     // Fence bottom (outside face), gate flanks, fountain ring.
     const HYDRANGEAS:[number,number,number][]=[
-      [-5.2,7.8,1.0],[4.3,7.8,.9],[-7.0,2.2,.95],[-6.98,-3.6,.85],[6.0,-1.6,.9],
-      [-1.7,8.75,.9],[2.8,8.75,.9],
+      [-5.2,7.8,1.0],[4.8,7.75,.9],[-7.0,2.2,.95],[-6.98,-3.6,.85],[6.0,-1.6,.9],
+      [-1.7,8.75,.9],[6.25,8.35,.9],
       [-4.95,4.95,.85],[-1.8,6.2,.8],[-3.6,3.9,.75],
     ];
     HYDRANGEAS.forEach(([x,z,s],i)=>hydrangea(x,z,s,i+1));

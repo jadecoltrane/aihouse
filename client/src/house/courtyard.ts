@@ -85,11 +85,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     pave(-3.6, 3.6, 2.9, 3.95, m.lawn, Z_EPS); // 主楼南侧绿地（与前院草坪连成一片）
     // （删 z=3.95 两段米白路缘石：前院已是连续草坪，不再需要分界）
 
-    // Keep the original low limestone edging, but no continuous paved path.
-    g.add(box(0.08, 0.05, 0.54, m.paveEdge, -0.29, 0.055, 4.78)); // 西路缘石北段 z 4.51~5.05
-    g.add(box(0.08, 0.05, 1.6, m.paveEdge, -0.29, 0.055, 6.35)); // 西路缘石南段 z 5.55~7.15
-    g.add(box(0.08, 0.05, 0.79, m.paveEdge, 1.39, 0.055, 4.905)); // 东路缘石北段 z 4.51~5.3
-    g.add(box(0.08, 0.05, 1.35, m.paveEdge, 1.39, 0.055, 6.475)); // 东路缘石南段 z 5.8~7.15
+    // The former entrance path is lawn now; remove its four orphaned curbs.
+    // Keep the functional fountain and planting-bed edging below.
 
     // 右侧硬质活动平台：圆角矩形 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3），
     // 四周草坪边距 0.75~0.85（右围栏 0.85／前围栏 0.75／主道 0.85／北缘 0.75），硬质铺装（底 0.03、顶 0.05）
@@ -375,21 +372,23 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     flowerBox(g, m, 2.95, 0.13, -5.47, 1.1, 0.21, 0.22, true, -1);
     flowerBox(g, m, -0.32, 0.13, -4.0, 1.6, 0.21, 0.22, false, -1);
 
-    // 花架＋长椅（v13 移到西北后院，中心 (-1.80,-6.30)）：奶油白
-    // 四柱花架＋顶部横梁格栅＋柱身粉蔷薇藤，架下原木长椅朝南；
-    // 汀步北段自其东侧绕过，不穿架下。
+    // Freestanding rear garden seating, beside (not across) the gate.
     {
+      // Move the complete assembly away from the rear gate's centre line.
+      const arbour=new THREE.Group();
+      arbour.name="rear_garden_arbour";
+      arbour.position.x=-2.0;
       for (const x of [-2.6, -1.0]) {
         for (const z of [-6.65, -5.95]) {
           // 柱身坐于柱脚顶 y=0.08 至主梁底 y=1.95，消柱脚底面 y=0 共面
-          g.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
-          g.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
+          arbour.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
+          arbour.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
         }
       }
       // 顶部：南北两道主梁＋东西向格栅条
-      for (const z of [-6.65, -5.95]) g.add(box(1.85, 0.08, 0.08, m.trim, -1.8, 1.99, z));
+      for (const z of [-6.65, -5.95]) arbour.add(box(1.85, 0.08, 0.08, m.trim, -1.8, 1.99, z));
       for (let i = 0; i < 7; i++) {
-        g.add(box(0.06, 0.05, 0.95, m.trim, -2.6 + i * (1.6 / 6), 2.05, -6.3));
+        arbour.add(box(0.06, 0.05, 0.95, m.trim, -2.6 + i * (1.6 / 6), 2.05, -6.3));
       }
       if(fullCollection){
         const bench=new THREE.Group();bench.name="collection_garden_bench";bench.position.set(-1.8,0,-6.32);
@@ -405,19 +404,20 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         }
         bench.add(easedSlab(1.21,.299,.044,.061,.004,m.shutterPink,0,.434,.007));
         if(m.sunlitLook) bench.add(pergolaReadingBook(m));
-        g.add(bench);
+        arbour.add(bench);
       }else{
         // 长椅：原木座面＋靠背（北侧）＋奶油白椅腿
-        g.add(box(1.4, 0.07, 0.42, m.wood, -1.8, 0.45, -6.32));
-        g.add(box(1.4, 0.4, 0.06, m.wood, -1.8, 0.72, -6.52));
+        arbour.add(box(1.4, 0.07, 0.42, m.wood, -1.8, 0.45, -6.32));
+        arbour.add(box(1.4, 0.4, 0.06, m.wood, -1.8, 0.72, -6.52));
         for (const x of [-2.42, -1.18]) {
-          for (const z of [-6.48, -6.16]) g.add(box(0.07, 0.42, 0.07, m.trim, x, 0.21, z));
+          for (const z of [-6.48, -6.16]) arbour.add(box(0.07, 0.42, 0.07, m.trim, x, 0.21, z));
         }
       }
       // One small climbing accent on the free-standing rear arbour only.
-      roseVine(g, m, [[-2.65, 1.36, -6.65, 1.12]], [
+      roseVine(arbour, m, [[-2.65, 1.36, -6.65, 1.12]], [
         [-2.66, 1.06, -6.65], [-2.64, 1.43, -6.69], [-2.63, 1.73, -6.65], [-2.61, 1.91, -6.66],
       ]);
+      g.add(arbour);
     }
 
     // 汀步已全部移除（前院地面重构）：原 50 块环线汀步（环线 48＋主轴 2）动线混乱，

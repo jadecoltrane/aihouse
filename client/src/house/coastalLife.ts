@@ -26,6 +26,14 @@ const HAT = 0xf4dca8;
  * 静态海湾生活布景（固定设施）：合批进 Malibu 现有 earth / night batch（零额外 draw call）。
  * 包含海滩条纹遮阳伞、排球网架、鲜花小集市摊位、彩旗与夜景暖光串灯。
  */
+// One anchor for the shore market, both tables, lamps and seated visitors.
+// Keep this commercial group away from the pool loungers and palm.
+const COAST_MARKET={x:9.3,z:13.5} as const;
+const MARKET_TABLES=[
+  [COAST_MARKET.x-1.55,COAST_MARKET.z+1.10],
+  [COAST_MARKET.x+1.60,COAST_MARKET.z+.05],
+] as const;
+
 export function addCoastalVillageLife(
   earth: PaintBatch,
   night: PaintBatch,
@@ -131,7 +139,7 @@ export function addCoastalVillageLife(
 
   // 东岸海滨鲜花＆法式甜点小集市固定摊位与露天圆桌
   {
-    const mx = 15.6, mz = 6.2, my = 0.03;
+    const {x:mx,z:mz}=COAST_MARKET, my = 0.03;
     earth.box(mx, my + 0.28, mz, 1.48, 0.56, 0.62, CREAM, -0.32);
     earth.box(mx, my + 0.57, mz, 1.56, 0.06, 0.70, 0xe8c49b, -0.32);
     for (const [dx, dz] of [[-0.68, -0.26], [0.68, -0.26], [-0.68, 0.26], [0.68, 0.26]] as const) {
@@ -150,10 +158,7 @@ export function addCoastalVillageLife(
       earth.geo(new T.CylinderGeometry(0.11, 0.09, 0.24, 8).translate(mx + fx, my + 0.12, mz + fz), CREAM);
       earth.ball(mx + fx, my + 0.29, mz + fz, 0.16, 0.13, 0.16, bloom, 1);
     }
-    for (const [tx, tz] of [
-      [mx - 1.55, mz + 1.10],
-      [mx + 1.35, mz + 1.25],
-    ] as const) {
+    for (const [tx, tz] of MARKET_TABLES) {
       earth.geo(new T.CylinderGeometry(0.28, 0.28, 0.04, 10).translate(tx, my + 0.44, tz), CREAM);
       earth.tube([tx, my, tz], [tx, my + 0.43, tz], 0.024, 0.032, CREAM, 6);
       night.ball(tx, my + 0.50, tz, 0.038, 0.048, 0.038, WARM_BULB, 0);
@@ -465,8 +470,9 @@ export function createCoastalLifeActors(
     }
 
     // 露天咖啡圆桌小憩的两位客人（白天）
-    addSeatedVisitorTo(dayPeakGroup, 15.6 + 1.35 - 0.36, 0.17, 6.2 + 1.25 + 0.18, 0.9, LAVENDER, 0x4f3834, true);
-    addSeatedVisitorTo(dayPeakGroup, 15.6 + 1.35 + 0.36, 0.17, 6.2 + 1.25 - 0.14, -1.1, MINT, 0x3b2f38, false);
+    const [cafeX,cafeZ]=MARKET_TABLES[1];
+    addSeatedVisitorTo(dayPeakGroup, cafeX - 0.36, 0.17, cafeZ + 0.18, 0.9, LAVENDER, 0x4f3834, true);
+    addSeatedVisitorTo(dayPeakGroup, cafeX + 0.36, 0.17, cafeZ - 0.14, -1.1, MINT, 0x3b2f38, false);
   }
   markNoPick(dayPeakGroup);
   root.add(dayPeakGroup);

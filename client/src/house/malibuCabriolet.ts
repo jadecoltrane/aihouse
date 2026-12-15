@@ -6,13 +6,13 @@ const lerp=T.MathUtils.lerp;
 const FUCHSIA=0xd9829c, ROSE=0xc46e88, BUBBLE=0xe6a3b7, HIGHLIGHT=0xf5cbd8;
 const IVORY=0xffeedc, CHROME=0xfbe7e1, TIRE=0x493940, TAU=Math.PI*2;
 export const MALIBU_CABRIOLET={
-  x:3.63,z:9.4,grade:.055,angle:Math.PI,
+  x:3.63,z:9.4,grade:.019,angle:Math.PI,scale:1.15,
   wheelRadius:.155,wheelX:[-.56,.54],wheelSide:.356,
-  bay:{x0:2.46,x1:4.8,z0:8.77,z1:10.13},
 } as const;
 
 export function addMalibuCabriolet(earth:PaintBatch,_night?:PaintBatch):void {
-  const {x,z,grade,angle,wheelRadius,wheelX,wheelSide,bay}=MALIBU_CABRIOLET;
+  const {x,z,grade,angle,scale,wheelRadius,wheelX,wheelSide}=MALIBU_CABRIOLET;
+  const start=earth.p.length;
   const c=Math.cos(angle),s=Math.sin(angle);
   const P=(u:number,y:number,v:number):P=>[x+c*u+s*v,grade+y,z-s*u+c*v];
   const qp=(A:P,B:P,C:P,D:P,k:number,kb=k,kc=k,kd=k)=>{
@@ -30,23 +30,7 @@ export function addMalibuCabriolet(earth:PaintBatch,_night?:PaintBatch):void {
     earth.geo(new T.CylinderGeometry(r2,r1,L,n,1,true).applyQuaternion(q).translate(o.x,o.y,o.z),k);
   };
 
-  // A shallow, separate limestone parking pad abuts but never covers the
-  // seaside road. Keep the full corridor from gate to promenade untouched.
-  for(let i=0;i<6;i++)for(let j=0;j<3;j++){
-    const l=lerp(bay.x0,bay.x1,i/6),r=lerp(bay.x0,bay.x1,(i+1)/6);
-    const a=lerp(bay.z0,bay.z1,j/3),b=lerp(bay.z0,bay.z1,(j+1)/3);
-    earth.quad([l,grade,a],[l,grade,b],[r,grade,b],[r,grade,a],
-      [0xf2d7b2,0xf5deb9,0xf0d9b5,0xf6e0b8][(i+j*3)%4]!);
-  }
-  for(const [x0,x1,z0,z1] of [[bay.x0,bay.x1,bay.z0,bay.z0+.047],
-    [bay.x0,bay.x0+.05,bay.z0+.047,bay.z1-.11],[bay.x1-.05,bay.x1,bay.z0+.047,bay.z1-.11]] as const)
-    earth.box((x0+x1)/2,.046,(z0+z1)/2,x1-x0,.047,z1-z0,0xf3e3c8);
-  // Fixed, diffuse contact tint; this is not a dynamic shadow pass.
-  for(let i=0;i<16;i++){
-    const a=i/16*TAU,b=(i+1)/16*TAU;
-    tp([0,.0016,0],[.83*Math.cos(b),.0016,.48*Math.sin(b)],[.83*Math.cos(a),.0016,.48*Math.sin(a)],
-      0xbca18f,0xdec1a4,0xdec1a4);
-  }
+  // Park directly on the flat grass, without any separate display pad.
 
   // Body shoulder follows the wheel arch; center panels drop into a short
   // useful sill. Each station follows the curved fenders, not a box chassis.
@@ -121,7 +105,7 @@ export function addMalibuCabriolet(earth:PaintBatch,_night?:PaintBatch):void {
   qp(W2,W1,W4,W3,0xa8ccd2,0x91bdc7,0xf4f0eb,0xbae3df);
   for(const [A,B] of [[W1,W2],[W2,W3],[W3,W4],[W4,W1]] as const)pipe(A,B,.009,.009,CHROME,5);
 
-  // Four fully modeled whitewall tires, with their lowest vertex on the bay.
+  // Four fully modeled whitewall tires, with their lowest vertex at lawn height.
   const face=(u:number,y:number,v:number,rr:number,n:number,k:number,sign:number)=>{
     for(let i=0;i<n;i++){
       const a=i/n*TAU,b=(i+1)/n*TAU,A:P=[u+rr*Math.cos(a),y+rr*Math.sin(a),v],B:P=[u+rr*Math.cos(b),y+rr*Math.sin(b),v];
@@ -157,4 +141,11 @@ export function addMalibuCabriolet(earth:PaintBatch,_night?:PaintBatch):void {
     tx(new T.OctahedronGeometry(1).scale(.020,.038,.035).translate(-.896,.307,.209*side),0xe26183);
   }
   tx(new T.OctahedronGeometry(1).scale(.027,.009,.029).translate(.875,.339,0),0xffe4bd);
+  // Uniformly enlarge every part of this car, including wheels and glazing.
+  // The shared static batch stays intact; no extra mesh or frame updates.
+  for(let i=start;i<earth.p.length;i+=3){
+    earth.p[i]=x+(earth.p[i]!-x)*scale;
+    earth.p[i+1]=grade+(earth.p[i+1]!-grade)*scale;
+    earth.p[i+2]=z+(earth.p[i+2]!-z)*scale;
+  }
 }
