@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
-import {roomEmission} from "../client/src/house/roomLightBudget.ts";
+import {roomEmission,NIGHT_ROOM_LIGHT} from "../client/src/house/roomLightBudget.ts";
 const pools=roomEmission();
-pools.setPhase("night");assert.equal(pools.uniforms.roomFill.value,.170);
+pools.setPhase("night");assert.equal(pools.uniforms.roomFill.value,NIGHT_ROOM_LIGHT.fill);
 const nightTint=pools.uniforms.roomTint.value.map(c=>c.r);
 assert(nightTint.some(c=>c>.72),"local lamp gain increased without raising uniform fill");
 pools.setMix([0,0,0,1],0);assert.equal(pools.uniforms.roomFill.value,0);assert(pools.uniforms.roomTint.value.every(c=>c.r===0&&c.g===0&&c.b===0));
@@ -24,10 +24,13 @@ for(const mobile of [true,false]){
     stairUniforms.add(shader.uniforms.roomFullNight);
     return;
   }
-  if(!key.includes("fixture-pools-v19-"))return;
+  if(!key.includes("fixture-pools-v20-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
-  if(shader.fragmentShader.includes("neutralPaint"))roles.add(key.includes("-partition")?"partition":"frame");
+  if(shader.fragmentShader.includes("neutralPaint")){
+    roles.add(key.includes("-partition")?"partition":"frame");
+    assert(shader.fragmentShader.includes("if(roomMask>.5) outgoingLight+=localLampGlow"),"local lamp pools illuminate inward frames and partitions");
+  }
   if(shader.fragmentShader.includes("float shoulder="))roles.add("interior");
   if(o.name==="wall_batch")assert(shader.vertexShader.includes("villaWallTransform"));
   uniforms.add(shader.uniforms.roomNightMix);
@@ -41,4 +44,4 @@ for(const mobile of [true,false]){
  for(const u of stairUniforms)assert.equal(u.value,0);
  v.dispose();
 }
-console.log("Lower room fill, neutral interior frames, preserved day and cutaway shaders.");
+console.log("Balanced room fill, local illumination of neutral interior frames, preserved day and cutaway shaders.");

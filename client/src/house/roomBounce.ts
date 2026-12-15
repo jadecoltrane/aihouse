@@ -65,7 +65,9 @@ const gardenWash=`
   // the wash: the long triangles have no intermediate vertices.
   float porch=(1.-smoothstep(1.30,1.82,abs(p.x-.55)))*(1.-smoothstep(.87,1.6,abs(p.y-3.72)));
   float stone=1.-smoothstep(1.01,1.13,length(p-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz})));
-  vRoomP.w=.14*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
+  // The conservatory already receives the same lamp pools as other rooms.
+  // Keep only a small extra reflected garland wash, not a second room fill.
+  vRoomP.w=.075*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
 `;
 // Reuse the wall's existing slot so the glow leaves with the portico.
 // Shade the flutes by orientation; soften the falloff from the pendant
@@ -267,7 +269,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v19-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v20-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -332,9 +334,12 @@ export function bindRoomBounce(root:T.Group){
           if(vRoomP.w<-.8) diffuseColor.rgb=mix(vec3(1.,.9387,.8796),vec3(.77,.65,.63),roomNightMix*(1.-roomAwake));
           else if(abs(vRoomP.w)<.2) diffuseColor.rgb=vec3(.9131,.8388,.7758);`);
       }
-      if(indoor||pass==="garden"){
+      if(indoor||pass==="garden"||balanceFrames){
         Object.assign(shader.uniforms,emission.uniforms);
-        const mask=pass==="garden"?"(vRoomP.x<-.95 && vRoomP.z>.38 && vRoomP.y>=.40 && vRoomP.y<2.90 && length(vRoomP.xz-vec2(-1.2,.5))<2.42)":"true";
+        // Frames and opaque partitions used to receive only a fixed tint,
+        // so they stayed dark even next to a lit lamp. The existing inward
+        // face mask keeps this extra light off the exterior facade.
+        const mask=pass==="garden"?"(vRoomP.x<-.95 && vRoomP.z>.38 && vRoomP.y>=.40 && vRoomP.y<2.90 && length(vRoomP.xz-vec2(-1.2,.5))<2.42)":balanceFrames?"roomMask>.5":"true";
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
           "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n #include <opaque_fragment>");
       }
