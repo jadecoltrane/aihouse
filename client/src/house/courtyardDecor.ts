@@ -249,17 +249,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     }
   }
 
-  /* ---------- 3. Courtyard gate flowers (the porch has its own stone urns). ---------- */
-  for(const [i,[ux,uz]] of ([[-.52,6.72],[1.62,6.72]] as const).entries()){
-    const base=.025;
-    g.add(cyl(.16,.12,.06,urnStone,ux,base+.03,uz,12));
-    g.add(cyl(.08,.10,.14,urnStone,ux,base+.13,uz,12));
-    g.add(cyl(.2,.13,.16,urnStone,ux,base+.28,uz,12));
-    const soil=cyl(.17,.17,.018,barkMat,ux,base+.355,uz,12);
-    soil.castShadow=false;g.add(soil);
-    g.add(i===0 ? plant("lavender",ux,base+.359,uz,.40,.54,23,{leaf:leafOlive,tip:leafMint,bloom:lavenderBloom}) :
-      plant("iris",ux,base+.359,uz,.37,.51,53,{leaf:leafOlive,tip:leafMint,bloom:irisBloom,heart:blossomCream}));
-  }
+  // Keep both sides of the courtyard entrance clear; no gate planters.
 
   // Retain the existing standalone botanical accents, without oval beds.
   const accents: [number,number,PlantForm,number,number][]=[
