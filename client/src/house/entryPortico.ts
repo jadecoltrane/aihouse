@@ -13,15 +13,14 @@ type Outline = readonly (readonly [number, number])[];
  *  - 保持门厅占地与悬吊门灯/双扇法式拱门无缝衔接
  */
 export function addEntryPortico(g: T.Group, m: Materials) {
-  const paint = (color: number) => new T.MeshStandardMaterial({ color, roughness: 0.62 });
   const white = m.windowTrim;
   const cream = m.trim; // Same warm ivory as the entrance steps and urns.
-  const petal = paint(0xfde6ef);
+  const petal = m.entryDoorField;
   const pearl = m.gold;
   // 主门下半门板与雕花/门把：门板浅干枯玫瑰米粉保留，雕花板框与
   // 门把主人 2026-12-14 改定珍珠白 #FFFDF9（不用香槟金、去掉金属感），
   // 直接用 m.windowTrim 与全屋白线脚一致；不动 m.gold 全局。
-  const rosePanel = paint(0xe8cfcb);
+  const rosePanel = m.entryDoorPanel;
   const doorWhite = m.windowTrim;
 
   function add(name: string, mesh: T.Mesh) {

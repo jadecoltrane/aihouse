@@ -274,6 +274,8 @@ export interface Materials {
   leaf: THREE.MeshStandardMaterial;
   gold: THREE.MeshStandardMaterial;
   pinkDoor: THREE.MeshStandardMaterial;
+  entryDoorPanel: THREE.MeshStandardMaterial;
+  entryDoorField: THREE.MeshStandardMaterial;
   /** 厨房侧门专用暖奶白 #FFF7ED（与西棚廊柱同色）：同色自发光 0.05 托底，夜里不发黑发脏；只用于这扇门，不动全屋 trim/fence。 */
   sideDoorCream: THREE.MeshStandardMaterial;
   /** 厨房侧门下半门板专用奶油浅粉 #FADBE2（呼应正门粉）：同色自发光 0.05 托底。 */
@@ -403,17 +405,20 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       emissive: 0xfff2f7, emissiveIntensity: 0.09,
     }),
     pinkDoor: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.doorPink, roughness: 0.6 }),
+    // Keep exterior door paint in phase-aware buckets on desktop and mobile.
+    entryDoorPanel: new THREE.MeshStandardMaterial({color:0xe8cfcb,roughness:.62,emissive:0xe8cfcb,emissiveIntensity:0,userData:{keepPhaseMaterial:true}}),
+    entryDoorField: new THREE.MeshStandardMaterial({color:0xfde6ef,roughness:.62,emissive:0xfde6ef,emissiveIntensity:0,userData:{keepPhaseMaterial:true}}),
     sideDoorCream: new THREE.MeshStandardMaterial({
       color: 0xfff7ed, roughness: 0.6,
-      emissive: 0xfff7ed, emissiveIntensity: 0.05,
+      emissive: 0xfff7ed, emissiveIntensity: 0.05, userData:{keepPhaseMaterial:true},
     }),
     sideDoorPink: new THREE.MeshStandardMaterial({
       color: 0xe8cfcb, roughness: 0.62,
-      emissive: 0xe8cfcb, emissiveIntensity: 0.05,
+      emissive: 0xe8cfcb, emissiveIntensity: 0.05, userData:{keepPhaseMaterial:true},
     }),
     sideDoorGold: new THREE.MeshStandardMaterial({
       color: 0xfffdf9, roughness: 0.6, metalness: 0,
-      emissive: 0xfffdf9, emissiveIntensity: 0.05,
+      emissive: 0xfffdf9, emissiveIntensity: 0.05, userData:{keepPhaseMaterial:true},
     }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
     shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterBodyPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
@@ -503,13 +508,21 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.entryHalo.opacity = m.halo.opacity * 0.55;
   m.gold.emissive.setHex(0xf4edf5);
   m.gold.emissiveIntensity = phase === "night" ? .018 : .08;
-  // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
+  // Matte painted doors pick up a little reflected porch light. Their
+  // original daylight colours stay unchanged; no new lamp or global fill.
+  m.entryDoorPanel.emissiveIntensity=isBright?0:phase==="dusk"?.11:.23;
+  m.entryDoorField.emissiveIntensity=isBright?0:phase==="dusk"?.09:.18;
+  m.sideDoorPink.emissiveIntensity=isBright?.05:phase==="dusk"?.12:.23;
+  m.sideDoorCream.emissiveIntensity=isBright?.05:phase==="dusk"?.10:.17;
+  m.sideDoorGold.emissiveIntensity=isBright?.05:phase==="dusk"?.09:.15;
+  // Shutters are painted wood, not lamps. Keep the slats only slightly
+  // brighter than the body, and leave the separate flower material alone.
   m.shutterPink.emissive.setHex(0xf0b2c4);
-  m.shutterBody.emissive.setHex(0xe8c3cb);
   m.shutterPink.emissiveIntensity=isBright ? .02 : phase === "dusk" ? .09 : .20;
-  m.shutterBody.emissiveIntensity=isBright ? .02 : phase === "dusk" ? .09 : .25;
+  m.shutterBody.emissive.setHex(0xe8c3cb);
+  m.shutterBody.emissiveIntensity=isBright ? .02 : phase === "dusk" ? .045 : .065;
   m.shutterSlat.emissive.setHex(0xeccfd6);
-  m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .10 : .30;
+  m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .045 : .075;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
   m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
