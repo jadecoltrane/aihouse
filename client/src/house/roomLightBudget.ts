@@ -75,7 +75,8 @@ export function roomEmission(root?:T.Group){
       const c=tintPalette[j]!,k=w[j]!*evening[j]!;
       sharedTint.r+=c.r*k;sharedTint.g+=c.g*k;sharedTint.b+=c.b*k;
     }
-    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.72)*awake:0));
+    // Boost only the authored lamp pools at night, not the uniform room fill.
+    fixtures.forEach((f,i)=>tints[i]!.copy(sharedTint).multiplyScalar(f?f.power*(f.main?1:.72)*(1+w[3]*(f.main?.22:.28))*awake:0));
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");
@@ -120,7 +121,7 @@ export const poolFragment=`
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.
     float peak=max(glow.r,max(glow.g,glow.b));
-    glow*=mix(1.,1./(1.+peak/.25),roomPoolNight);
+    glow*=mix(1.,1./(1.+peak/.32),roomPoolNight);
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=mix(p.y>=5.5?.85:(p.y>=2.95?.95:1.),1.,roomPoolNight);
     glow+=mix(vec3(1.,.935,.875),vec3(1.,.915,.805),roomPoolNight)*roomFill*storey*(.95+.05*max(0.,n.y));

@@ -43,7 +43,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     shape.lineTo(3.75, 3.05);
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.33, bevelEnabled: false });
-    const base = new THREE.Mesh(geo, m.stone);
+    const base = new THREE.Mesh(geo, m.exteriorStoneBase);
     base.rotation.x = Math.PI / 2; // shape y → 世界 +z，挤出朝下
     base.position.y = 0.33;
     base.castShadow = true;
@@ -236,9 +236,9 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
-    g.add(box(1.285, 0.33, 3.4, m.stone, -4.4075, 0.165, -1.25));
-    g.add(box(1.375, 0.07, 3.4, m.stone, -4.3625, 0.365, -1.25));
-    g.add(box(1.425, 0.05, 3.5, m.trim, -4.3875, 0.425, -1.25));
+    g.add(box(1.285, 0.33, 3.4, m.exteriorStoneBase, -4.4075, 0.165, -1.25));
+    g.add(box(1.375, 0.07, 3.4, m.exteriorStoneBase, -4.3625, 0.365, -1.25));
+    g.add(box(1.425, 0.05, 3.5, m.exteriorStoneTread, -4.3875, 0.425, -1.25));
     // Same solid stone profile and shallow nosings as the main entrance.
     addStoneStairRun(g,m,-4.585,.93,.50,1,.51);
     addStoneStairRun(g,m,-4.43,1.24,-3.00,-1,.51);
@@ -250,7 +250,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       s.lineTo(zDeck, 0.45);
       s.closePath();
       const geo = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false });
-      const mesh = new THREE.Mesh(geo, m.stone);
+      const mesh = new THREE.Mesh(geo, m.exteriorStoneBase);
       mesh.rotation.y = -Math.PI / 2; // 形 x→世界 z，挤出沿世界 -x
       mesh.position.x = x + 0.06;
       mesh.castShadow = true;
@@ -264,8 +264,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
 
     // Tea-room rear door: keep its .45 threshold and original footprint,
     // using the same three low risers and warm stone as the other doors.
-    g.add(box(1.3,.426,.075,m.stone,1.8,.213,-5.3375));
-    g.add(box(1.3,.024,.15,m.trim,1.8,.438,-5.3));
+    g.add(box(1.3,.426,.075,m.exteriorStoneBase,1.8,.213,-5.3375));
+    g.add(box(1.3,.024,.15,m.exteriorStoneTread,1.8,.438,-5.3));
     addStoneStairRun(g,m,1.8,1.3,-5.375,-1,.56);
 
     // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）

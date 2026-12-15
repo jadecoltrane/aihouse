@@ -31,11 +31,16 @@ for(const mobile of [false,true]){
  };
  const court=v.groups.courtyard,deck=v.groups.slab_2f;
  for(const [x,y,z] of [[.55,.52,4.22],[-4.585,.52,.76],[-4.4,.52,-.8],[1.8,.52,-5.63]]){
-   sample(court,[x,y,z],down,"float treadShade=");
+   sample(court,[x,y,z],down,"stoneUniformFinish");
  }
  sample(deck,[2.35,3.04,3.45],down,"bool smallDeck=");
+ // Both ends of the west porch base must use the same shader/material.
+ const westA=sample(court,[-5.2,.18,-2.60],new T.Vector3(1,0,0),"stoneUniformFinish");
+ const westB=sample(court,[-5.2,.18,.10],new T.Vector3(1,0,0),"stoneUniformFinish");
+ assert.equal(westA,westB,"same flat finish on both ends of the stone base");
+ assert(!westA.fragmentShader.includes("vRoomP"),"no location gradient on base");
  const a=2.3,r=2.75;
- sample(court,[-1.2+r*Math.cos(a),.18,.5+r*Math.sin(a)],new T.Vector3(-Math.cos(a),0,-Math.sin(a)),"bool sunroomPlinth=");
+ sample(court,[-1.2+r*Math.cos(a),.18,.5+r*Math.sin(a)],new T.Vector3(-Math.cos(a),0,-Math.sin(a)),"stoneUniformFinish");
  for(const [weights,awake,night] of [[[0,1,0,0],1,0],[[0,0,0,1],1,1],[[0,0,0,1],0,1]]){
    set(weights,awake);
    for(const s of shaders.values()){

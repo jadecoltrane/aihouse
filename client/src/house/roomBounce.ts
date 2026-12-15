@@ -123,10 +123,9 @@ const basinWash=`
 // Apply after the garden and room lighting passes, in world coordinates
 // shared by the desktop and mobile merged meshes. Only existing stone
 // surfaces are affected; no overlay geometry, lamp, or extra draw pass.
-const exteriorStoneFinish=(balcony:boolean)=>`
+const balconyStoneFinish=`
   vec3 stoneP=vRoomP.xyz;
   float stoneNight=roomFullNight*roomAwake;
-  ${balcony?`
     // The small southeast balcony deck, its rim and underside. Also
     // soften the southwest terrace's stone fascia, not its floral tiles.
     bool smallDeck=stoneP.z>=2.895&&length(stoneP.xz-vec2(2.35,2.9))<=.84
@@ -140,32 +139,8 @@ const exteriorStoneFinish=(balcony:boolean)=>`
       vec3 deckIvory=vec3(1.,.955,.895)*max(deckLum,.135);
       outgoingLight=mix(outgoingLight,deckIvory,.88*stoneNight);
     }
-  `:`
-    // All existing entrances, including the complete west porch platform.
-    bool frontStair=stoneP.x>=-.735&&stoneP.x<=1.835&&stoneP.z>=2.970&&stoneP.z<=4.512;
-    bool westStair=stoneP.x>=-5.125&&stoneP.x<=-3.674&&stoneP.z>=-3.565&&stoneP.z<=1.025;
-    bool teaStair=stoneP.x>=1.145&&stoneP.x<=2.455&&stoneP.z>=-5.940&&stoneP.z<=-5.220;
-    if((frontStair||westStair||teaStair)&&stoneP.y>.020&&stoneP.y<=.452){
-      float treadFacing=max(0.,inverseTransformDirection(normal,viewMatrix).y);
-      float treadTop=smoothstep(.25,.90,treadFacing);
-      float treadShade=mix(.15,.40,treadTop);
-      float stepLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
-      float ceiling=mix(.28,.205,treadTop);
-      float stepScale=min(1.-treadShade,ceiling/max(stepLum,.001));
-      outgoingLight*=mix(1.,stepScale,roomFullNight*mix(.5,1.,roomAwake));
-    }
-    // The original curved limestone plinth, below the planted ledge.
-    // Its unlit blue-grey base should read as stone, not another black step.
-    float plinthR=length(stoneP.xz-vec2(${cx},${cz}));
-    bool sunroomPlinth=stoneP.x<-1.72&&stoneP.z>.96&&plinthR>=2.38&&plinthR<=2.65
-      &&stoneP.y>=-.001&&stoneP.y<=.331;
-    if(sunroomPlinth){
-      float baseLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
-      vec3 baseLimestone=vec3(1.,.943,.875)*max(baseLum*1.18,.108);
-      outgoingLight=mix(outgoingLight,baseLimestone,.88*stoneNight);
-    }
-  `}
 `;
+
 
 export function bindRoomBounce(root:T.Group){
   const emission=roomEmission(root);
@@ -188,6 +163,28 @@ export function bindRoomBounce(root:T.Group){
     if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
     let mat:T.MeshStandardMaterial=o.material;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
+    // The plinth and all stair/landing pieces are identified by their
+    // authored material. Skip spatial garden washes entirely: a whole
+    // stone face gets one warm neutral finish regardless of position.
+    if(mat.name==="villa_exterior_stone_base"||mat.name==="villa_exterior_stone_tread"){
+      if(dressed.has(mat))return;
+      dressed.add(mat);
+      const tread=mat.name==="villa_exterior_stone_tread";
+      const previous=mat.onBeforeCompile;
+      const key=mat.customProgramCacheKey();
+      mat.customProgramCacheKey=()=>key+"-uniform-exterior-stone-v1-"+(tread?"tread":"base");
+      mat.onBeforeCompile=(shader,renderer)=>{
+        previous.call(mat,shader,renderer);
+        shader.uniforms.roomFullNight=fullNight;
+        shader.uniforms.roomAwake=awakeMix;
+        shader.fragmentShader="uniform float roomFullNight,roomAwake;\n"+shader.fragmentShader.replace(
+          "#include <opaque_fragment>",`
+          vec3 stoneUniformFinish=mix(vec3(.055,.049,.044),${tread?"vec3(.205,.190,.169)":"vec3(.145,.132,.116)"},roomAwake);
+          outgoingLight=mix(outgoingLight,stoneUniformFinish,roomFullNight);
+          #include <opaque_fragment>`);
+      };
+      return;
+    }
     const paper=mat.map?.name==="villa_indoor_wallpaper";
     const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak"||mat.name==="villa_greige_oak_with_attic_bath";
     const moulding=mat.name==="villa_ceiling_moulding";
@@ -257,7 +254,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v18-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v19-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -328,9 +325,9 @@ export function bindRoomBounce(root:T.Group){
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
           "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n #include <opaque_fragment>");
       }
-      if(pass==="garden"||pass==="gardenStone"||pass==="balcony"){
+      if(pass==="balcony"){
         shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",
-          exteriorStoneFinish(pass==="balcony")+"\n #include <opaque_fragment>");
+          balconyStoneFinish+"\n #include <opaque_fragment>");
       }
     };
   });

@@ -289,6 +289,8 @@ export interface Materials {
   wood: THREE.MeshStandardMaterial;
   walnut: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
+  exteriorStoneBase: THREE.MeshStandardMaterial;
+  exteriorStoneTread: THREE.MeshStandardMaterial;
   stoneCap: THREE.MeshStandardMaterial;
   stoneDark: THREE.MeshStandardMaterial;
   paveWarm: THREE.MeshStandardMaterial;
@@ -427,6 +429,10 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
+    // Preserve the stone role through both desktop and phone batching.
+    // The night finish is applied to actual surfaces, not spatial masks.
+    exteriorStoneBase: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_base",color:VILLA_COLORS.stoneWarm,roughness:.9,userData:{keepPhaseMaterial:true}}),
+    exteriorStoneTread: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_tread",color:VILLA_COLORS.windowWhite,roughness:.82,emissive:VILLA_COLORS.windowWhite,emissiveIntensity:.08,userData:{keepPhaseMaterial:true,noShadow:true}}),
     stoneCap: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneCap, roughness: 0.85 }),
     stoneDark: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneDark, roughness: 0.9 }),
     paveWarm: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.paveWarm, roughness: 0.95 }),
@@ -479,7 +485,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 全屋白柱/拱门/窗框夜间统一暖奶白 #FFF5EB 托底 0.12（主人
   // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
   // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
-  for(const trim of [m.trim,m.windowTrim]){
+  for(const trim of [m.trim,m.windowTrim,m.exteriorStoneTread]){
     trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
     trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
   }

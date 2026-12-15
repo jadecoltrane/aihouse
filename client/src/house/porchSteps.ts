@@ -59,10 +59,10 @@ export function addStoneStairRun(g:T.Group,m:Materials,x:number,width:number,dec
     const z=deckZ+dir*tread*j;
     profile.push([z,(4-j)*rise],[z,(3-j)*rise]);
   }
-  g.add(stairSolid(profile,x-width/2,width,m.stone,m.trim));
+  g.add(stairSolid(profile,x-width/2,width,m.exteriorStoneBase,m.exteriorStoneTread));
   for(let j=0;j<=3;j++){
     const z=deckZ+dir*tread*j,y=.45-j*rise;
-    g.add(box(width-.008,.024,.018,m.trim,x,y-.012,z+dir*.009));
+    g.add(box(width-.008,.024,.018,m.exteriorStoneTread,x,y-.012,z+dir*.009));
   }
 }
 
@@ -118,19 +118,19 @@ export function buildManorSteps(m:Materials){
   const left=x-width/2,right=x+width/2;
   // The base stops outside the plinth; only the .45 cap continues to the
   // casing so the door threshold stays flush with the original floor.
-  g.add(box(width,.41, .899,m.stone,x,.205,3.5005));
-  g.add(box(width,.04,.974,m.trim,x,.43,3.463));
+  g.add(box(width,.41, .899,m.exteriorStoneBase,x,.205,3.5005));
+  g.add(box(width,.04,.974,m.exteriorStoneTread,x,.43,3.463));
   addStoneStairRun(g,m,x,width,3.95,1);
   for(const [i,u] of urns.entries()){
     const dir=i?1:-1,inner=i?right+.001:left-.001;
     const near=dir>0?inner:inner-.245;
     g.add(stairSolid([[3.795,0],[3.795,.499],[3.964,.499],[4.175,.359],
-      [4.505,.359],[4.505,0]],near,.245,m.stone,m.trim));
+      [4.505,.359],[4.505,0]],near,.245,m.exteriorStoneBase,m.exteriorStoneTread));
     // Sloping coping follows the solid cheek and ties into the low pilaster.
     const length=Math.hypot(.211,.14);
-    const incline=box(.268,.037,length,m.trim,near+.1225,.44,4.0695);
+    const incline=box(.268,.037,length,m.exteriorStoneTread,near+.1225,.44,4.0695);
     incline.rotation.x=Math.atan2(.14,.211);g.add(incline);
-    g.add(box(.270,.038,.170,m.trim,near+.1225,.517,3.88));
+    g.add(box(.270,.038,.170,m.exteriorStoneTread,near+.1225,.517,3.88));
     // Stand both urns beyond the cheek's end, not inside its sloping stone.
     const urnZ=4.78;
     g.add(box(.337,.33,.315,m.stone,u,.165,urnZ));

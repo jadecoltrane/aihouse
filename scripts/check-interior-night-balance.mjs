@@ -6,6 +6,8 @@ import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
 import {roomEmission} from "../client/src/house/roomLightBudget.ts";
 const pools=roomEmission();
 pools.setPhase("night");assert.equal(pools.uniforms.roomFill.value,.170);
+const nightTint=pools.uniforms.roomTint.value.map(c=>c.r);
+assert(nightTint.some(c=>c>.72),"local lamp gain increased without raising uniform fill");
 pools.setMix([0,0,0,1],0);assert.equal(pools.uniforms.roomFill.value,0);assert(pools.uniforms.roomTint.value.every(c=>c.r===0&&c.g===0&&c.b===0));
 pools.setPhase("day");assert.equal(pools.uniforms.roomFill.value,0);
 for(const mobile of [true,false]){
@@ -14,19 +16,22 @@ for(const mobile of [true,false]){
  v.group.traverse(o=>{
   if(!(o.material instanceof T.MeshStandardMaterial))return;
   const key=o.material.customProgramCacheKey();
-  if(!key.includes("fixture-pools-v18-"))return;
+  if(key.includes("-uniform-exterior-stone-v1-")){
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    o.material.onBeforeCompile(shader,{});
+    assert(shader.fragmentShader.includes("stoneUniformFinish"));
+    assert(!shader.fragmentShader.includes("vRoomP"),"stone finish is spatially uniform");
+    stairUniforms.add(shader.uniforms.roomFullNight);
+    return;
+  }
+  if(!key.includes("fixture-pools-v19-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
   if(shader.fragmentShader.includes("neutralPaint"))roles.add(key.includes("-partition")?"partition":"frame");
   if(shader.fragmentShader.includes("float shoulder="))roles.add("interior");
   if(o.name==="wall_batch")assert(shader.vertexShader.includes("villaWallTransform"));
   uniforms.add(shader.uniforms.roomNightMix);
-  if(shader.fragmentShader.includes("float treadShade=")){
-    assert(key.includes("-garden"),"only courtyard materials receive stair dimming");
-    assert(shader.fragmentShader.includes("sunroomPlinth"),"same courtyard pass balances the plinth");
-    for(const part of ["frontStair","westStair","teaStair"])assert(shader.fragmentShader.includes(part));
-    stairUniforms.add(shader.uniforms.roomFullNight);
-  }
+
  });
  assert.deepEqual([...roles].sort(),["frame","interior","partition"]);
  assert(stairUniforms.size>0,"stair correction survives batching");
