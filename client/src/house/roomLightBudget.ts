@@ -65,10 +65,10 @@ export function roomEmission(root?:T.Group){
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0},roomPoolNight={value:0};
-  const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffebd6].map(hex=>new T.Color(hex));
+  const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffe4ca].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
-    roomFill.value=(w[2]*.105+w[3]*.145)*awake;
+    roomFill.value=(w[2]*.105+w[3]*.170)*awake;
     roomPoolNight.value=w[3];
     sharedTint.setRGB(0,0,0);
     for(let j=0;j<4;j++){
@@ -120,10 +120,10 @@ export const poolFragment=`
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.
     float peak=max(glow.r,max(glow.g,glow.b));
-    glow*=mix(1.,1./(1.+peak/.22),roomPoolNight);
+    glow*=mix(1.,1./(1.+peak/.25),roomPoolNight);
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=mix(p.y>=5.5?.85:(p.y>=2.95?.95:1.),1.,roomPoolNight);
-    glow+=vec3(1.,.935,.875)*roomFill*storey*(.95+.05*max(0.,n.y));
+    glow+=mix(vec3(1.,.935,.875),vec3(1.,.915,.805),roomPoolNight)*roomFill*storey*(.95+.05*max(0.,n.y));
     return min(glow,vec3(1.30));
   }
 `;

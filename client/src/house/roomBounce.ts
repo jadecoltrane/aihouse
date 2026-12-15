@@ -12,6 +12,7 @@ import { roomEmission, poolFragment } from "./roomLightBudget";
 const silk=new T.Color(0xfff0df);
 // Isolated low-saturation entrance light in Three.js linear working space.
 const entryTint=new T.Color(0xfff2e4);
+const warmerSilk=new T.Color(0xffe8d0);
 const wallWash=`
   float wallTop = vRoomP.y < 2.96 ? 2.87 : 5.42;
   if (vRoomP.y > 5.54 && vRoomP.x > 0.075)
@@ -121,7 +122,7 @@ const basinWash=`
 `;
 export function bindRoomBounce(root:T.Group){
   const emission=roomEmission(root);
-  const gain={value:0},nightMix={value:0},awakeMix={value:1};
+  const gain={value:0},nightMix={value:0},awakeMix={value:1},fullNight={value:0};
   let lace:T.MeshStandardMaterial|undefined;
   const dressed=new Set<T.Material>();
   const variants={
@@ -204,24 +205,24 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v16-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v17-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
       shader.uniforms.roomBounceGain=gain;
-      shader.uniforms.roomNightMix=nightMix;shader.uniforms.roomAwake=awakeMix;
+      shader.uniforms.roomNightMix=nightMix;shader.uniforms.roomAwake=awakeMix;shader.uniforms.roomFullNight=fullNight;
       shader.vertexShader="varying vec4 vRoomP;\n"+shader.vertexShader.replace(
         "#include <project_vertex>",`#include <project_vertex>
           vRoomP=vec4((modelMatrix*vec4(transformed,1.)).xyz,normalize(mat3(modelMatrix)*objectNormal).y);
           ${vertex}`);
-      shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain,roomNightMix,roomAwake;\n"+shader.fragmentShader.replace(
+      shader.fragmentShader="varying vec4 vRoomP;\nuniform float roomBounceGain,roomNightMix,roomAwake,roomFullNight;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",`
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(.45,.27,roomNightMix)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(mix(.45,.27,roomNightMix),.30,roomFullNight)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
-              : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
+              : pass==="garden" ? "vec3(1.,.76,.54)" : indoor ? `mix(vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)}),vec3(1.,${warmerSilk.g.toFixed(4)},${warmerSilk.b.toFixed(4)}),roomFullNight)` : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           // The elevator has its own broad diffuse floor, rather than
           // competing with the five lamp slots on each storey. Opaque
           // panels and rails only; transparent glazing never enters this pass.
@@ -273,7 +274,20 @@ export function bindRoomBounce(root:T.Group){
         Object.assign(shader.uniforms,emission.uniforms);
         const mask=pass==="garden"?"(vRoomP.x<-.95 && vRoomP.z>.38 && vRoomP.y>=.40 && vRoomP.y<2.90 && length(vRoomP.xz-vec2(-1.2,.5))<2.42)":"true";
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
-          "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n #include <opaque_fragment>");
+          "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n"+(pass==="garden"?`
+          // Existing exterior stair/landing envelopes. Exclude grass,
+          // urns, walls and interior floors. Top faces receive the stronger
+          // correction so the limestone risers retain readable contrast.
+          vec3 stairP=vRoomP.xyz;
+          bool frontStair=stairP.x>=-.731&&stairP.x<=1.831&&stairP.z>=2.975&&stairP.z<=4.507;
+          bool westStair=stairP.x>=-5.125&&stairP.x<=-3.674&&stairP.z>=-3.565&&stairP.z<=1.025;
+          bool teaStair=stairP.x>=1.149&&stairP.x<=2.451&&stairP.z>=-5.937&&stairP.z<=-5.224;
+          if((frontStair||westStair||teaStair)&&stairP.y>.055&&stairP.y<=.451){
+            float treadFacing=max(0.,inverseTransformDirection(normal,viewMatrix).y);
+            float treadShade=mix(.10,.24,smoothstep(.25,.90,treadFacing));
+            outgoingLight*=1.-roomFullNight*treadShade*mix(.5,1.,roomAwake);
+          }
+`:"")+"\n #include <opaque_fragment>");
       }
     };
   });
@@ -282,6 +296,7 @@ export function bindRoomBounce(root:T.Group){
     const w=typeof phase==="string"?singlePhase(phase):phase;
     emission.setMix(w,awake);
     nightMix.value=w[3]+w[2]*.55;
+    fullNight.value=w[3];
     awakeMix.value=awake;
     gain.value=nightMix.value*awake;
     if(lace && originalShade!==undefined)lace.emissiveIntensity=T.MathUtils.lerp(originalShade,.15,w[3])*awake;
