@@ -5,6 +5,7 @@ import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
 import { SHOP_PLAZA } from "./malibuVillageShops";
 import {sampleIslandWalk,WALK_LENGTH,nearIslandWalk} from "./islandWalk";
+import {MALIBU_WEST_DOCK,westDockApproach} from "./malibuSceneryWestDock";
 
 type P = [number, number, number];
 const cos = Math.cos, sin = Math.sin, tau = Math.PI * 2;
@@ -117,9 +118,21 @@ export function addCoastalVillageLife(
   };
   const umbrellaSpots:readonly [number,number,number][]=[
     [1.492,BERRY,CREAM],[1.338,SKY,CREAM],[.992,BUTTER,CREAM],[.825,CORAL,CREAM],
-    [2.206,MINT,CREAM],[2.465,BERRY,CREAM],[2.699,SKY,CREAM],
+    [2.95,MINT,CREAM],[3.10,BERRY,CREAM],[3.27,SKY,CREAM],
     [.148,CORAL,CREAM],[-.309,LAVENDER,CREAM],[-2.728,BUTTER,CREAM],
   ];
+  const west=westDockApproach(shore);
+  const westRoute=west.curve.getPoints(50).map(p=>[p.x,p.z] as const);
+  const end=west.point(MALIBU_WEST_DOCK.len,0,0);
+  westRoute.push([end[0],end[2]]);
+  const eastRoute=[[17.3,11.23],...[-1.1,0,len].map(u=>{
+    const p=pierP(u,0,0);return [p[0],p[2]];
+  })];
+  const nearDock=(x:number,z:number)=>[westRoute,eastRoute].some(route=>route.slice(1).some((b,i)=>{
+    const a=route[i]!,dx=b[0]!-a[0]!,dz=b[1]!-a[1]!;
+    const t=T.MathUtils.clamp(((x-a[0]!)*dx+(z-a[1]!)*dz)/(dx*dx+dz*dz||1),0,1);
+    return Math.hypot(x-a[0]!-t*dx,z-a[1]!-t*dz)<1.85;
+  }));
   const placed:[number,number][]=[];
   for(const [heading,cA,cB] of umbrellaSpots){
     // Fixed heading first; small angular alternatives keep away from the
@@ -128,8 +141,7 @@ export function addCoastalVillageLife(
     for(const delta of [0,.06,-.06,.12,-.12,.18,-.18,.24,-.24]){
       const a=heading+delta,r=shore(a)*.91,x=r*cos(a),z=r*sin(a);
       if(nearIslandWalk(x,z,1.45)||placed.some(([px,pz])=>Math.hypot(x-px,z-pz)<2.0))continue;
-      // West dock access corridor; do not put beach furniture on its curve.
-      if(x<-12&&z>8.8&&z<14.0&&Math.hypot(x,z)/shore(a)<.895)continue;
+      if(nearDock(x,z))continue;
       site=[x,z,a];break;
     }
     if(site){placed.push([site[0],site[1]]);addBeachUmbrella(site[0],site[1],cA,cB,site[2]);}

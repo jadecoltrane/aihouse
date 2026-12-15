@@ -13,13 +13,22 @@ export const MALIBU_WEST_DOCK={
   sails:[] as readonly (readonly [number,number])[],
 } as const;
 
-export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
-  const {angle:shoreAngle,landBack,len,half,headY,walkStart,launch,sails}=MALIBU_WEST_DOCK;
-  // Keep the original landfall and approach, but point the short pier
-  // directly towards the wheel. No second cross-water walkway.
+// Share the real approach curve with static beach-furniture placement.
+export function westDockApproach(shore:(a:number)=>number){
+  const {angle:shoreAngle,landBack,walkStart}=MALIBU_WEST_DOCK;
   const r0=shore(shoreAngle)-landBack,ox=r0*C(shoreAngle),oz=r0*S(shoreAngle);
   const angle=Math.atan2(BAY_WHEEL.z-oz,BAY_WHEEL.x-ox),c=C(angle),s=S(angle);
-  const P=(u:number,v:number,y:number):P=>[ox+u*c-v*s,y,oz+u*s+v*c];
+  const point=(u:number,v:number,y:number):P=>[ox+u*c-v*s,y,oz+u*s+v*c];
+  const [ax,az]=walkStart;
+  const controls=[new T.Vector3(ax,0,az),new T.Vector3(-8.75,0,14.45),new T.Vector3(-11.10,0,13.90),
+    new T.Vector3(-13.85,0,12.17),new T.Vector3(-15.75,0,9.56),new T.Vector3(...point(-1.0,0,0)),
+    new T.Vector3(...point(0,0,0))];
+  return {angle,point,curve:new T.CatmullRomCurve3(controls,false,"centripetal")};
+}
+
+export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
+  const {len,half,headY,walkStart,launch,sails}=MALIBU_WEST_DOCK;
+  const {angle,point:P,curve}=westDockApproach(shore),c=C(angle),s=S(angle);
   const grade=(x:number,z:number)=>{
     // Same profile as the authored radial terrain, with headroom to keep
     // the pedestrian surface above the coarse original triangle grid.
@@ -29,10 +38,6 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
   const pipe=(a:P,b:P,ra:number,rb:number,k:number,n=5)=>earth.tube(a,b,ra,rb,k,n,true);
   const glow=(p:P,r:number,k=WARM)=>night.geo(new T.OctahedronGeometry(r).translate(...p),k);
   const [ax,az]=walkStart;
-  const controls=[new T.Vector3(ax,0,az),new T.Vector3(-8.75,0,14.45),new T.Vector3(-11.10,0,13.90),
-    new T.Vector3(-13.85,0,12.17),new T.Vector3(-15.75,0,9.56),new T.Vector3(...P(-1.0,0,0)),
-    new T.Vector3(...P(0,0,0))];
-  const curve=new T.CatmullRomCurve3(controls,false,"centripetal");
   const N=25,stones=GARDEN_STONES;
   const cross=(i:number,f:number):P=>{
     if(i===0)return [ax,.050,az-.56*f];
