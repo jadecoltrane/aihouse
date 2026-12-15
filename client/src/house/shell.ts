@@ -12,10 +12,10 @@ import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
-DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS,
+DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY,
 } from "./villaConfig";
 import {
-cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, gableWall, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
+cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
 type Materials,
 } from "./materials";
 import { dressNorthWindows } from "./northFacade";
@@ -155,13 +155,14 @@ function ewWall(
   holesWorld: { c: number; w: number; y0: number; y1: number; roundTop?: boolean; archRise?: number }[],
   innerMat?: THREE.Material,
   inwardLocalZ?: 1 | -1,
+  topProfile?: readonly (readonly [number,number])[],
 ): THREE.Mesh {
   const len = z1 - z0;
   const holes = holesWorld.map((h) => ({
     c0: z1 - (h.c + h.w / 2), c1: z1 - (h.c - h.w / 2),
     y0: h.y0, y1: h.y1, roundTop: h.roundTop, archRise: h.archRise,
   }));
-  const m = wallWithHoles(len, height, WALL_T, mat, holes);
+  const m = wallWithHoles(len, height, WALL_T, mat, holes, topProfile);
   m.rotation.y = Math.PI / 2;
   m.position.set(xc - WALL_T / 2, 0, z1);
   g.add(m);
@@ -947,7 +948,8 @@ export function buildShell(m: Materials): GroupMap {
     const dgS2 = makeCutDecor(g);
     // Solid pink central wall above the portico; keep the horizontal cornice only.
     // Lower roof edge, attached to the cutaway wall rather than floating in world space.
-    facadeFairyLine(dgS2,m,[-3.35,2.19,.77],[-1.35,2.19,.77],0);
+    // Hang the beads directly under the real tiled eave, close to the plaster.
+    facadeFairyLine(dgS2,m,[-3.54,2.34,.50],[-1.37,2.34,.50],0);
     facadeFairyLine(dgS2,m,[-1.12,2.44,3.095],[3.58,2.44,3.095],0);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
@@ -993,22 +995,7 @@ export function buildShell(m: Materials): GroupMap {
     const studioSouthInner = splitFaceByLocalNormal(studioSouthWall, 0, 0, -1, m.wallInner);
     if (studioSouthInner) g.add(studioSouthInner);
     // 工作室南外墙不再挂重复壁灯。
-    // 2F 西南露台檐口：原红白条纹遮阳篷已删，改纯白檐口板＋细檐线，
-    // 贴工作室南墙 z=0.475，随 wall_2f_s 剖视同步隐去，绝不悬空。
-    {
-      const eave = new THREE.Group();
-      eave.name = "terrace_white_eave";
-      const ax0 = -3.34, ax1 = -1.36, span = ax1 - ax0, cx = (ax0 + ax1) / 2;
-      // 纯白檐口板（微出墙面收边）＋板下细线脚＋墙面收口条
-      const slabE = box(span + 0.10, 0.055, 0.30, m.windowTrim, cx, 2.26, 0.475 + 0.135, false);
-      slabE.userData.skipVillaPicking = true;
-      eave.add(slabE);
-      const bead = box(span + 0.10, 0.035, 0.035, m.windowTrim, cx, 2.215, 0.475 + 0.272, false);
-      bead.userData.skipVillaPicking = true;
-      eave.add(bead);
-      eave.add(box(span + 0.08, 0.065, 0.07, m.windowTrim, cx, 2.315, 0.505, false));
-      dgS2.add(eave);
-    }
+    // No secondary white canopy: the existing tiled roof is the only eave.
     // 露台玻璃门（P0-11）：x=-1.20 沿 z 向——两道拱形柱廊＋内侧 z 0.85~2.45 双开透明玻璃门
     for (const z of [0.85, 2.45]) g.add(cyl(0.09, 0.09, H - 0.12, m.trim, -1.2, (H - 0.12) / 2, z, 10));
     // Leave the existing conservatory terrace columns clean and unadorned.
@@ -1066,21 +1053,17 @@ export function buildShell(m: Materials): GroupMap {
   {
     const g = makeGroup(G, "wall_2f_w", f2, H);
     // v19 P1-2：北端收至 -2.825 紧顶北墙内皮，南端延至 0.475 齐平工作室南外墙外皮
-    ewWall(g, -3.6, -2.825, 0.475, H, m.wall, winHolesEW("w2", f2), m.wallInner, 1);
-    dressWallWindows(g, m, "w2", f2, "w", 0, -3.6);
+    // One continuous raked wall and gable, following the actual pink roof
+    // instead of a full-height rectangular wall protruding at its two ends.
+    const z0=-2.825,z1=.475;
+    const profile=[z0,-1.25,z1].map(z=>[z1-z,westLowRoofY(z)-f2-.018] as const).reverse();
+    const west=ewWall(g,-3.6,z0,z1,H,m.wall,winHolesEW("w2",f2),m.wallInner,1,profile);
+    west.name="west_raked_outer_wall";
+    dressWallWindows(g,m,"w2",f2,"w",0,-3.6);
     const wc=makeCutDecor(g);
-    // One level bed moulding at the plaster/gable join, underneath the pink eave.
     const gableBed=box(.055,.049,2.998,m.windowTrim,-3.699,2.545,-1.25,false);
     gableBed.name="west_gable_bed_moulding";
     wc.add(gableBed);
-    // 2F 西墙山墙三角：底 z -2.77~+0.27（y=5.55），顶点 z=-1.25（y=6.175），
-    // 斜边全程收在西低坡瓦板厚内（roofBot+0.054 ~ roofTop-0.034），既严丝合缝又不戳穿瓦面
-    const gable2f = gableWall(-2.77, 0.27, rel(5.55, f2), -1.25, rel(6.175, f2), WALL_T, m.wall);
-    gable2f.rotation.y = -Math.PI / 2;
-    gable2f.position.set(-3.525, 0, 0);
-    g.add(gable2f);
-    const gable2fIn = splitFaceByLocalNormal(gable2f, 0, 0, -1, m.wallInner);
-    if (gable2fIn) g.add(gable2fIn);
   }
 
   /* ---------- 2F: French 1.1m wainscot half-wall + slim arched glass screen (study / bedroom). ---------- */

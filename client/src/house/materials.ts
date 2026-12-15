@@ -168,20 +168,20 @@ export function wallpaperTexture(rx = 2, ry = 2) {
 /** Encaustic rosettes on the upper face only; the glazed room below keeps its ceiling. */
 export function cafeTile(m:Materials){
   const map=canvasTexture(256,(g,size)=>{
-    g.fillStyle="#d7bda2";
+    g.fillStyle="#e9d8c7";
     g.fillRect(0,0,size,size);
     for(const x of [64,192]) for(const y of [64,192]){
       g.save();g.translate(x,y);
-      g.fillStyle="#fff5dd";
+      g.fillStyle="#fff9ed";
       g.fillRect(-62,-62,124,124);
-      g.strokeStyle="#edcca5";g.lineWidth=2;
+      g.strokeStyle="#e9cfb4";g.lineWidth=2;
       g.strokeRect(-56,-56,112,112);
       for(let petal=0;petal<4;petal++){
         g.rotate(Math.PI/2);
-        g.fillStyle="#f3c8bb";g.beginPath();g.moveTo(0,4);
+        g.fillStyle="#f5d3ca";g.beginPath();g.moveTo(0,4);
         g.bezierCurveTo(-29,30,0,43,0,43);
         g.bezierCurveTo(0,43,29,30,0,4);g.fill();
-        g.fillStyle="#caa269";g.beginPath();g.arc(46,46,5,0,Math.PI*2);g.fill();
+        g.fillStyle="#d8ba8d";g.beginPath();g.arc(46,46,5,0,Math.PI*2);g.fill();
       }
       g.beginPath();g.arc(0,0,7,0,Math.PI*2);g.fill();
       g.restore();
@@ -190,7 +190,8 @@ export function cafeTile(m:Materials){
   map.name="balcony_cream_rosettes";
   map.anisotropy=m.terraceFloor.map?.anisotropy ?? 1;
   m.textures.push(map);
-  return new THREE.MeshStandardMaterial({map,roughness:.81});
+  // Subtle texture-coloured fill keeps the pattern readable in overcast shade.
+  return new THREE.MeshStandardMaterial({map,roughness:.81,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.10});
 }
 
 /**
@@ -612,6 +613,7 @@ export function splitFaceByLocalNormal(
 export function wallWithHoles(
   len: number, height: number, t: number, mat: THREE.Material,
   holes: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean; archRise?: number; circle?: { cx: number; cy: number; r: number } }[],
+  topProfile?: readonly (readonly [number,number])[],
 ): THREE.Mesh {
   const shape = new THREE.Shape();
   // 落地门是外轮廓的缺口。闭合孔洞若与底边相切，挤出时会在门下生成两张
@@ -649,8 +651,12 @@ export function wallWithHoles(
     shape.holes.push(p);
   }
   shape.lineTo(len, 0);
-  shape.lineTo(len, height);
-  shape.lineTo(0, height);
+  if(topProfile){
+    for(const [x,y] of [...topProfile].reverse())shape.lineTo(x,y);
+  }else{
+    shape.lineTo(len,height);
+    shape.lineTo(0,height);
+  }
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
   const m = new THREE.Mesh(geo, mat);
