@@ -21,7 +21,6 @@ import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
 import { addCoastalVillageLife, createCoastalLifeActors } from "./coastalLife";
 import {addIslandWalk} from "./islandWalk";
-import {addWheelPromenade} from "./wheelPromenade";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -695,7 +694,6 @@ export function buildMalibuNeighborhood():T.Group {
     (Math.hypot(x,z)/malibuShore(Math.atan2(z,x))-.840)/.16);
   addVillageHomes(earth,night,islandGrade,breath);
   addIslandWalk(earth);
-  addWheelPromenade(earth,night,malibuShore);
   addRoseWalk(earth,night,breath);
   addBayLounge(earth,night);
   addCoastalVillageLife(earth,night,malibuShore);

@@ -60,9 +60,9 @@ export function buildBabyGrand(m:Palette){
   const champagne=new T.MeshStandardMaterial({color:0xe2d5e1,metalness:.16,roughness:.36,emissive:0xf4edf5,emissiveIntensity:.08});
   const blush=new T.MeshStandardMaterial({color:0x98cbb4,roughness:.84});
   const ivoryKey=new T.MeshStandardMaterial({color:0xfffaf2,roughness:.48,metalness:0,emissive:0xfff9ef,emissiveIntensity:.07});
-  const black=new T.MeshStandardMaterial({color:0x4a403e,roughness:.54,metalness:0});
-  const keyBed=new T.MeshStandardMaterial({color:0xdcd2c8,roughness:.78});
-  const keyFelt=new T.MeshStandardMaterial({color:0x9d6d76,roughness:.92});
+  const black=new T.MeshStandardMaterial({color:0xb5a4aa,roughness:.68,metalness:0,emissive:0xc8b5bb,emissiveIntensity:.075});
+  const keyBed=new T.MeshStandardMaterial({color:0xece1dc,roughness:.78});
+  const keyFelt=new T.MeshStandardMaterial({color:0xd9bfc8,roughness:.92});
   const soundboard=new T.MeshStandardMaterial({color:0xedd4a6,roughness:.46});
   const lamplight=new T.MeshStandardMaterial({color:0xffebd3,emissive:0xeeb27a,emissiveIntensity:.27,roughness:.86,side:T.DoubleSide});
   const piano=new T.Group();piano.name="interior_french_baby_grand";piano.position.set(plan.x,0,plan.z);piano.rotation.y=plan.angle;piano.scale.setScalar(plan.scale);
@@ -86,13 +86,12 @@ export function buildBabyGrand(m:Palette){
     rod(piano,champagne,[a,.471,.054],[t,.471,-.475+i*.018],.0014,.0014,"piano_string",4);
   }
   box(piano,lacquer,.879,.039,.153,0,.423,.134,"piano_key_shelf");
-  // Full 88-key layout (A0 through C8). Very fine ivory seams and
-  // softly rounded, muted espresso sharps; every surface has a distinct
-  // height so the tiny contacts cannot flicker against the keybed.
+  // Dollhouse-scale three-octave keyboard: fewer, wider ivory keys and
+  // short dusty rose-taupe sharps in recognizable groups of two and three.
   box(piano,keyBed,.766,.008,.128,0,.446,.137,"piano_keyboard_inset");
   box(piano,keyFelt,.754,.004,.007,0,.454,.078,"piano_key_felt");
   box(piano,lacquer,.790,.008,.012,0,.448,.204,"piano_ivory_front_lip");
-  const whiteCount=52,step=.752/whiteCount;
+  const whiteCount=21,step=.752/whiteCount;
   const keyShape=(width:number,length:number,height:number,bevel:number)=>{
     const shape=new T.Shape(),w=width/2,d=length/2;
     shape.moveTo(-w,-d);shape.lineTo(w,-d);shape.lineTo(w,d);shape.lineTo(-w,d);shape.closePath();
@@ -101,15 +100,15 @@ export function buildBabyGrand(m:Palette){
   };
   // Share authored geometry; the villa's existing static furniture batch
   // merges the keys. Disable key shadows to avoid thin black shadow acne.
-  const whiteGeo=keyShape(step-.00145-.0006,.112,.010,.00030);
-  const sharpGeo=keyShape(step*.53-.0007,.064,.009,.00035);
-  const sharpAfter=[true,false,true,true,false,true,true]; // A B C D E F G
+  const whiteGeo=keyShape(step-.0022,.112,.010,.00045);
+  const sharpGeo=keyShape(step*.42-.0007,.048,.007,.00045);
+  const sharpAfter=[true,true,false,true,true,true,false]; // C D E F G A B
   for(let i=0;i<whiteCount;i++){
     const x=-.376+(i+.5)*step;
     const white=add(piano,whiteGeo.clone(),ivoryKey,x,.4515,.139,"piano_ivory_key");
     white.castShadow=white.receiveShadow=false;
     if(i<whiteCount-1&&sharpAfter[i%7]){
-      const sharp=add(piano,sharpGeo.clone(),black,x+step/2,.4628,.114,"piano_dark_key");
+      const sharp=add(piano,sharpGeo.clone(),black,x+step/2,.4628,.106,"piano_dark_key");
       sharp.castShadow=sharp.receiveShadow=false;
     }
   }

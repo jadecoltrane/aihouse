@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
+import { BAY_WHEEL } from "./bayWheel";
 
 type P=[number,number,number];
 const mix=T.MathUtils.lerp,mod=T.MathUtils.clamp;
@@ -7,14 +8,17 @@ const C=Math.cos,S=Math.sin,CREAM=0xffefdb,WARM=0xffc68e,ROSE=0xe995b7,PINK=0xf6
 const SEA_Y=-.141;
 export const MALIBU_WEST_DOCK={
   angle:2.77,landBack:2.22,len:4.86,half:.64,headY:.135,
-  walkStart:[-6.53,14.49],launch:[3.54,1.51],
+  walkStart:[-6.53,14.49],launch:[3.54,-1.51],
   sails:[] as readonly (readonly [number,number])[],
 } as const;
 
 export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintBatch,shore:(a:number)=>number):void{
-  const {angle,landBack,len,half,headY,walkStart,launch,sails}=MALIBU_WEST_DOCK;
-  const c=C(angle),s=S(angle),r0=shore(angle)-landBack;
-  const P=(u:number,v:number,y:number):P=>[(r0+u)*c-v*s,y,(r0+u)*s+v*c];
+  const {angle:shoreAngle,landBack,len,half,headY,walkStart,launch,sails}=MALIBU_WEST_DOCK;
+  // Keep the original landfall and approach, but point the short pier
+  // directly towards the wheel. No second cross-water walkway.
+  const r0=shore(shoreAngle)-landBack,ox=r0*C(shoreAngle),oz=r0*S(shoreAngle);
+  const angle=Math.atan2(BAY_WHEEL.z-oz,BAY_WHEEL.x-ox),c=C(angle),s=S(angle);
+  const P=(u:number,v:number,y:number):P=>[ox+u*c-v*s,y,oz+u*s+v*c];
   const grade=(x:number,z:number)=>{
     // Same profile as the authored radial terrain, with headroom to keep
     // the pedestrian surface above the coarse original triangle grid.
@@ -69,13 +73,13 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
     for(const a of [-1,1])pipe(P(u,a*(W(u)-.065),-.293),P(u,a*(W(u)-.065),Y(u)),.068,.048,0xae8168);
   }
   for(const u of [1.47,2.41,3.32,3.62,4.65]){
-    const a=-W(u)+.062;
+    const a=W(u)-.062;
     pipe(P(u,a,Y(u)),P(u,a,Y(u)+.35),.025,.021,CREAM);
     if(u!==3.32)glow(P(u,a,Y(u)+.357),.029);
   }
   for(const [a,b] of [[1.47,2.41],[2.41,3.32],[3.62,4.65]] as const)
-    pipe(P(a,-W(a)+.062,Y(a)+.311),P(b,-W(b)+.062,Y(b)+.311),.021,.021,CREAM);
-  for(const u of [2.83,4.19])pipe(P(u,W(u)-.05,Y(u)),P(u,W(u)-.05,Y(u)+.105),.021,.024,0xb7836d);
+    pipe(P(a,W(a)-.062,Y(a)+.311),P(b,W(b)-.062,Y(b)+.311),.021,.021,CREAM);
+  for(const u of [2.83,4.19])pipe(P(u,-W(u)+.05,Y(u)),P(u,-W(u)+.05,Y(u)+.105),.021,.024,0xb7836d);
   // Yacht side is intentionally open; only two short bollards hold its ties.
 
   const boatLandStart=earth.p.length,boatWaterStart=water.p.length;
@@ -105,8 +109,8 @@ export function addMalibuWestDock(earth:PaintBatch,water:PaintBatch,night:PaintB
     glow(boat(.36,side*.317,.391),.025,0xffc198);
   }
   cabin(.403,0,.369,.022,.070,.441,0x90c9c6);
-  pipe(P(2.83,W(2.83)-.05,Y(2.83)+.087),boat(-.965,-.382,.219),.011,.011,0xc49373,4);
-  pipe(P(4.19,W(4.19)-.05,Y(4.19)+.087),boat(.70,-.326,.219),.011,.011,0xc49373,4);
+  pipe(P(2.83,-W(2.83)+.05,Y(2.83)+.087),boat(-.965,.382,.219),.011,.011,0xc49373,4);
+  pipe(P(4.19,-W(4.19)+.05,Y(4.19)+.087),boat(.70,.326,.219),.011,.011,0xc49373,4);
 
   // Two small sails, with an actual mast and hull across the local waterline.
   for(const [i,[x,z]] of sails.entries()){
