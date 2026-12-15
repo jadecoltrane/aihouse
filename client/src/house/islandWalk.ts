@@ -108,10 +108,10 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   steppingPath(earth,[.55,.049,7.15],[.55,.049,10.13]);
   steppingPath(earth,[10.585,.049,7.52],[10.585,.049,10.13]);
   steppingPath(earth,[13.385,.052,7.52],lerp(edge(1,1),edge(2,1),.52));
-  steppingPath(earth,[5.35,.049,2.375],[7.14,.049,2.375]);
+  steppingPath(earth,[5.62,.049,2.375],[7.14,.049,2.375]);
   // A single uninterrupted stepping-stone approach outside the north gate.
   const a=boardwalkEdge(4),b=boardwalkEdge(5);
-  steppingPath(earth,[-1.8,.049,-6.85],lerp(a,b,.80));
+  steppingPath(earth,[-1.8,.049,-7.12],lerp(a,b,.80));
   // The ring is set away from the parking apron, leaving a green verge
   // on both sides of the dedicated pedestrian connector.
   const park=ISLAND_WALK.indexOf(westRaw[1]!);

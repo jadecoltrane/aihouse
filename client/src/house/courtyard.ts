@@ -85,7 +85,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     pave(-3.6, 3.6, 2.9, 3.95, m.lawn, Z_EPS); // 主楼南侧绿地（与前院草坪连成一片）
     // （删 z=3.95 两段米白路缘石：前院已是连续草坪，不再需要分界）
 
-    // Courtyard circulation is open lawn; retain only functional platforms.
+    // Keep the original low limestone edging, but no continuous paved path.
+    g.add(box(0.08, 0.05, 0.54, m.paveEdge, -0.29, 0.055, 4.78)); // 西路缘石北段 z 4.51~5.05
+    g.add(box(0.08, 0.05, 1.6, m.paveEdge, -0.29, 0.055, 6.35)); // 西路缘石南段 z 5.55~7.15
+    g.add(box(0.08, 0.05, 0.79, m.paveEdge, 1.39, 0.055, 4.905)); // 东路缘石北段 z 4.51~5.3
+    g.add(box(0.08, 0.05, 1.35, m.paveEdge, 1.39, 0.055, 6.475)); // 东路缘石南段 z 5.8~7.15
 
     // 右侧硬质活动平台：圆角矩形 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3），
     // 四周草坪边距 0.75~0.85（右围栏 0.85／前围栏 0.75／主道 0.85／北缘 0.75），硬质铺装（底 0.03、顶 0.05）
@@ -191,7 +195,16 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     };
     addRoseGate(f.x1, 2.375, 1.45, true, "east_pool_rose_gate");
     addRoseGate(-1.8, f.z0, 1.40, false, "north_pergola_rose_gate");
-    // Gate approaches are generated once outside the fence by addIslandWalk.
+    // Restore the original courtyard stepping stones and gate threshold
+    // stones. Outer approaches start beyond their edges, with no duplicates.
+    for (const sx of [4.25, 4.82, 5.35]) {
+      const stone = cyl(0.24, 0.25, 0.024, m.paveWarm, sx, 0.037, 2.375, 12);
+      stone.castShadow = false;
+      g.add(stone);
+    }
+    const northThreshold = cyl(0.23, 0.24, 0.024, m.paveWarm, -1.8, 0.037, f.z0, 12);
+    northThreshold.castShadow = false;
+    g.add(northThreshold);
 
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
