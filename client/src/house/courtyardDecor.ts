@@ -263,7 +263,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
 
   // Retain the existing standalone botanical accents, without oval beds.
   const accents: [number,number,PlantForm,number,number][]=[
-    [-5.80,5.66,"hydrangea",.55,.465],[-2.19,6.17,"rose",.46,.352],[4.70,6.70,"fern",.42,.34],
+    [-5.80,2.45,"hydrangea",.46,.37],[-.40,-6.12,"rose",.40,.32],[4.82,-1.65,"fern",.38,.30],
   ];
   for(const [i,[x,z,form,w,h]] of accents.entries()){
     const bloom=form==="hydrangea"?blossomCream:blossomPink;

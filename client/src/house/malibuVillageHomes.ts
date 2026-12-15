@@ -65,14 +65,13 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
 
   // Clusters of folded sea-grape leaves and sword ferns around the lit palm
   // feet, with no bright scattered flowers or opaque roofs in the view.
-  for(const [x,z,scale] of [[-7.85,-13.15,.77],[-6.05,-13.42,.60],[-4.39,-14.19,.90],
-    [-2.03,-14.18,.79],[3.76,-12.89,.75],[5.62,-13.46,.73],[6.50,-13.48,.90]] as const){
+  for(const [x,z,scale] of [[-7.85,-13.15,.61],[-4.39,-14.19,.68],[-2.03,-14.18,.62],
+    [3.76,-12.89,.60],[6.50,-13.48,.68],[-14.3,2,.58],[14.1,-6.7,.58]] as const){
     for(let j=0;j<3;j++){
       const u=x+scale*(j-1)*.55,v=z+.15*sin(j*2+x),a=j*2.4+z;
       const Y=ground(u,v),h=scale*(j===1?.85:.55);
       const base:Point=[u,Y-.012,v];
-      earth.geo(new T.OctahedronGeometry(1).scale(.46*scale,.23*scale,.36*scale)
-        .rotateY(a).translate(u,Y+.135*scale,v),j===1?0x27785d:0x408f68);
+      // Individual folded leaves; no polygonal mound beneath the foliage.
       for(let k=0;k<7;k++){
         const t=a+k*2.399,L=scale*(.28+k%3*.10),w=L*.32,H=h*(.66+k%4*.11);
         const P=(q:number,r:number,b:number):Point=>[u+cos(t)*L*q-sin(t)*r,Y+b*H,v+sin(t)*L*q+cos(t)*r];

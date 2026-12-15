@@ -520,59 +520,45 @@ export function buildMalibuNeighborhood():T.Group {
   const LIT_PALMS=new Set(["6.5,-6.4","-11.8,-3.47","15.97,-1.2","4.4,14.99"]);
   PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near,LIT_PALMS.has(`${a},${b}`)));
 
-  // West lawn (x -13.8..-7.6, z -2.5..+6.8) planting: deliberately sparse —
-  // just three small groups (flower mound + tuft + stone / shrub +
-  // mushrooms / flower mound + flower patch) with open grass between,
-  // so the lawn breathes instead of speckling (daytime picnic blankets
-  // are phase-controlled in coastalLife.ts).
+  // Small, open botanical accents distributed across the four garden
+  // sides, not just the old west lawn. No soil disks or foliage mounds.
   {
-    const meadowHues=[0xe9c2cc,0xfaf0e2,0xd8cae0,0xe6b4c3,0xf2e3c6] as const;
-    // Flower-ball mounds: only 2 left, each anchoring one planting group.
-    const clusters:[number,number,number][]=[
-      [-12.4,0.4,1.15],[-7.25,5.5,0.95],
-    ];
-    for(const [i,[cx,cz,sc]] of clusters.entries()){
-      // Soft sage foliage mound + wispy pastel muhly / hydrangea blooms
-      earth.ball(cx,.12*sc,cz,.52*sc,.24*sc,.46*sc,i%2?0x84aa76:0x93b682,0);
-      for(let b=0;b<5;b++){
-        const a=i*1.3+b*1.25, rr=(.16+(b%3)*.12)*sc;
-        const bx=cx+cos(a)*rr, bz=cz+sin(a)*rr;
-        earth.ball(bx,(.24+(b%2)*.07)*sc,bz,.15*sc,.13*sc,.15*sc,meadowHues[(i+b)%meadowHues.length]!,0);
+    const sites=[
+      [-12.4,.4,.82],[-7.25,5.5,.74], // west picnic lawn, fence
+      [-5.8,-9.6,.79],[3.8,-9.3,.76], // north garden
+      [13.1,-4.6,.80],[16,3.4,.72], // east lawn outside pool
+      [-3.6,8.65,.76],[6.25,8.35,.72], // south frontage, clear of car
+    ] as const;
+    const hues=[0xecc0ce,0xfff1e2,0xcac8e6,0xf0d2a3] as const;
+    for(const [i,[x,z,sc]] of sites.entries()){
+      if(nearIslandWalk(x,z,1.10))continue;
+      const y=.016; // every site is inside the flat grass contour
+      for(let j=0;j<5;j++){
+        const a=i*1.7+j*2.399,r=(.08+.09*(j%3))*sc;
+        const X=x+cos(a)*r,Z=z+sin(a)*r,h=(.13+.045*(j%3))*sc;
+        const dx=cos(a)*.055*sc,dz=sin(a)*.055*sc;
+        earth.tube([X,y,Z],[X+dx,y+h,Z+dz],.010*sc,.004*sc,0x84a67a,4,true);
+        for(const side of [-1,1]){
+          const leafA=a+side*1.1,reach=.105*sc;
+          earth.tri([X,y+.033,Z],[X+cos(leafA-.45)*reach*.60,y+.075*sc,Z+sin(leafA-.45)*reach*.60],
+            [X+cos(leafA)*reach,y+.087*sc,Z+sin(leafA)*reach],0x779f70);
+          earth.tri([X,y+.033,Z],[X+cos(leafA)*reach,y+.087*sc,Z+sin(leafA)*reach],
+            [X+cos(leafA+.45)*reach*.60,y+.075*sc,Z+sin(leafA+.45)*reach*.60],0xa0bb87);
+        }
+        const bx=X+dx,bz=Z+dz;
+        for(let k=0;k<5;k++){
+          const t=k*tau/5+a;
+          earth.ball(bx+.032*sc*cos(t),y+h,bz+.032*sc*sin(t),.031*sc,.022*sc,.031*sc,hues[(i+j)%4]!,0);
+        }
+        earth.ball(bx,y+h+.013*sc,bz,.022*sc,.016*sc,.022*sc,0xe9ce8c,0);
       }
     }
-    // Rounded leafy shrubs (layered greens, no flower balls).
-    const shrub=(x:number,z:number,s:number,seed:number)=>{
-      earth.ball(x,.16*s,z,.42*s,.30*s,.38*s,0x7ba171,0);
-      earth.ball(x+.24*s,.24*s,z+.10*s,.28*s,.22*s,.26*s,0x8cb07e,0);
-      earth.ball(x-.22*s,.22*s,z-.12*s,.26*s,.20*s,.24*s,seed%2?0x74925f:0x86ac72,0);
-    };
-    shrub(-12.7,4.4,1.0,2);
-    // Wispy grass tufts: thin blades leaning out from a small base.
-    const tuft=(x:number,z:number,s:number,seed:number)=>{
-      for(let b=0;b<7;b++){
-        const a=seed*1.7+b*.9, lean=.10*s+(b%3)*.05*s;
-        earth.tube([x,.02,z],[x+cos(a)*lean,.34*s+(b%2)*.09*s,z+sin(a)*lean],.020*s,.006*s,b%2?0x9dbb7d:0x86ac72,4,true);
-      }
-    };
-    tuft(-11.6,1.1,.9,1);
-    // Low flower patches: dark leaf mat + tiny mixed blooms, kept flat.
-    const patch=(x:number,z:number,s:number,hues:readonly number[],seed:number)=>{
-      earth.ball(x,.05*s,z,.48*s,.09*s,.42*s,0x6f9a63,0);
-      for(let b=0;b<8;b++){
-        const a=seed*2.1+b*.8, rr=(.10+(b%4)*.09)*s;
-        earth.ball(x+cos(a)*rr,.11*s,z+sin(a)*rr,.055*s,.05*s,.055*s,hues[b%hues.length]!,0);
-      }
-    };
-    patch(-7.6,6.6,.9,[0xf2e3c6,0xf6d98a,0xfaf0e2],2);
-    // Mushroom pair, grouped with the west shrub.
-    {
-      const mx=-13.3,mz=5.5;
-      earth.tube([mx,.02,mz],[mx,.20,mz],.045,.035,0xf3e7d3,5,true);
-      earth.ball(mx,.23,mz,.16,.10,.16,0xd98a76,0);
-      earth.tube([mx+.22,.02,mz+.14],[mx+.22,.13,mz+.14],.034,.027,0xf3e7d3,5,true);
-      earth.ball(mx+.22,.155,mz+.14,.115,.075,.115,0xe5a58d,0);
-    }
-    // One weathered stone, grouped with the north-west flower mound.
+    // Keep the tiny mushroom and pebble details together in the west lawn.
+    const mx=-13.3,mz=5.5;
+    earth.tube([mx,.02,mz],[mx,.20,mz],.045,.035,0xf3e7d3,5,true);
+    earth.ball(mx,.23,mz,.16,.10,.16,0xd98a76,0);
+    earth.tube([mx+.22,.02,mz+.14],[mx+.22,.13,mz+.14],.034,.027,0xf3e7d3,5,true);
+    earth.ball(mx+.22,.155,mz+.14,.115,.075,.115,0xe5a58d,0);
     earth.ball(-13.3,.06,-.6,.26,.11,.21,0xbdb5a5,0);
     // Cozy cream-linen coastal hammock slung between two timber posts at (-10.9, 2.8)
     const hx=-10.9, hz=2.8, hAng=.32;
@@ -596,32 +582,30 @@ export function buildMalibuNeighborhood():T.Group {
     earth.ball(...hp(-.52,.62,0),.16,.09,.22,PINK,0);
   }
 
-  // Daytime flower dressing (Jade 2026-12-14), all inside the existing
-  // earth batch: puffy three-colour hydrangea clusters hugging the white
-  // fence, the gate flanks and the fountain ring, plus a sparse scatter
-  // of tiny wildflowers over the open island lawn.
+  // Evenly spaced tiny lawn accents, at most one per grid cell. The
+  // main landmarks keep their clear grass buffers. No random dense patches.
   {
-    const groundY=(x:number,z:number)=>{
-      const u=Math.hypot(x,z)/malibuShore(Math.atan2(z,x));
-      return .016-.172*smooth((u-.840)/.16);
-    };
-    // Wildflower pinpricks on the open lawn only — deterministic scatter,
-    // kept clear of the house, paths, pool, parking and the bridgehead.
-    let ws=987654321;
-    const wrand=()=>{ws=(ws*1664525+1013904223)>>>0;return ws/4294967296;};
-    const wildCols=[0xffffff,0xffe89a,0xf8cdd8] as const;
-    let placed=0,guard=0;
-    while(placed<110&&guard++<900){
-      const a=wrand()*tau, u=.06+.74*wrand();
-      const r=malibuShore(a)*u, x=r*cos(a), z=r*sin(a);
-      if(x>-7.6&&x<6.6&&z>-8.2&&z<8.2)continue;                    // house + courtyard
-      if(nearIslandWalk(x,z,.83))continue;
-      if(Math.hypot(x-10.45,z-4.1)<3.7)continue;                    // pool
-      if(x>-14&&x<-8.8&&z>-10&&z<-4.6)continue;                     // NW parking
-      if(z>6.6&&z<12.2&&x>-5.6&&x<13.6)continue;                    // stone avenues
-      if(x>-13.4&&x<-7.6&&z>-13.4&&z<-8.6)continue;                 // bridgehead
-      earth.ball(x,groundY(x,z)+.022,z,.030+wrand()*.016,.026+wrand()*.012,.030+wrand()*.016,wildCols[placed%3]!,0);
-      placed++;
+    const reserved=[
+      [-10.9,2.8,1.9],[-11.4,6.2,1.65],[-10.6,4.4,1.45],
+      [-6,12.65,1.1],[3.63,9.4,1.65],[9.3,13.5,2.3],
+      [12.6,12.95,1.4],[7.1,16.4,1.8],[-13.3,5.5,.8],
+      [-12.4,.4,.75],[-7.25,5.5,.75],[-5.8,-9.6,.75],[3.8,-9.3,.75],
+      [13.1,-4.6,.75],[16,3.4,.75],[-3.6,8.65,.75],[6.25,8.35,.75],
+    ] as const;
+    const wildCols=[0xfff6e8,0xf2dfac,0xeec7d3] as const;
+    let k=0;
+    for(let iz=-4;iz<=4;iz++)for(let ix=-4;ix<=4;ix++){
+      const x=ix*3.55+.56*sin(ix*2.1+iz*1.4),z=iz*3.55+.56*cos(iz*1.7-ix*2.1);
+      if(Math.hypot(x,z)/malibuShore(Math.atan2(z,x))>.79)continue;
+      if(x>-7.6&&x<6.6&&z>-8.2&&z<8.2)continue;
+      if(nearIslandWalk(x,z,1.05))continue;
+      if(x>6.75&&x<15.1&&z>0&&z<7.95)continue;
+      if(x>-14&&x<-8.8&&z>-10&&z<-4.6)continue;
+      if(z>10.1&&z<16.3&&x>-6.9&&x<14)continue;
+      if(x>-13.4&&x<-7.6&&z>-13.4&&z<-8.6)continue;
+      if(reserved.some(([a,b,r])=>Math.hypot(x-a,z-b)<r))continue;
+      if(PALMS.some(([a,b])=>Math.hypot(x-a,z-b)<.85))continue;
+      earth.ball(x,.048,z,.040,.032,.040,wildCols[k++%3]!,0);
     }
   }
 

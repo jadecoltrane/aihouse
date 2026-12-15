@@ -237,8 +237,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     g.add(box(1.375, 0.07, 3.4, m.stone, -4.3625, 0.365, -1.25));
     g.add(box(1.425, 0.05, 3.5, m.trim, -4.3875, 0.425, -1.25));
     // Same solid stone profile and shallow nosings as the main entrance.
-    addStoneStairRun(g,m,-4.585,.93,.45,1,.56);
-    addStoneStairRun(g,m,-4.43,1.24,-2.95,-1,.56);
+    addStoneStairRun(g,m,-4.585,.93,.50,1,.51);
+    addStoneStairRun(g,m,-4.43,1.24,-3.00,-1,.51);
     // P1-12 两端两侧三角形奶油石颊板（取代原西侧单边矩形）
     const cheek = (zDeck: number, zToe: number, x: number) => {
       const s = new THREE.Shape();
@@ -296,7 +296,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       fountain.receiveShadow = true;
       g.add(fountain, makeGardenWaterfall(fp.cx, fp.cz, fp.r - .15));
       // Low floral border accents tucked on the outer rim of the fountain terrace
-      for (const [i, ang] of [2.15, 2.75, 3.35, 3.95].entries()) {
+      for (const [i, ang] of [2.35, 3.75].entries()) {
         const fx = fp.cx + Math.cos(ang) * (fp.r + 0.72);
         const fz = fp.cz + Math.sin(ang) * (fp.r + 0.72);
         g.add(plant(i % 2 === 0 ? "rose" : "hydrangea", fx, 0.028, fz, 0.32, 0.26, 71 + i * 19,
