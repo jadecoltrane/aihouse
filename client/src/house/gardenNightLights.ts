@@ -64,13 +64,28 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   }
   for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
 
-  // NW rose pergola warm fairy light swags along both eaves beams (x -2.6..-1.0, z -5.95 / -6.65)
-  for (const pz of [-5.95, -6.65]) {
-    for (let i = 0; i <= 8; i++) {
-      const u = i / 8;
-      const px = -2.6 + u * 1.6;
-      const py = 1.93 - 0.11 * Math.sin(Math.PI * u);
-      breath.mark(px * 0.42 + pz * 0.23, () => bead([px, py, pz], i % 2 === 0 ? .025 : .020, i % 3 === 0 ? 0xffcc84 : milk));
+  // Rear arbour moved away from the gate. Use its shared local layout
+  // plus world offset; the garlands must travel with the actual beams.
+  const rear=LAYOUT.rearArbour;
+  for (const pz of rear.beamZ) {
+    const swag=(u:number):Pt=>[
+      rear.offsetX+T.MathUtils.lerp(rear.beamX0,rear.beamX1,u),
+      rear.beamBottom+.004-.10*Math.sin(Math.PI*u),pz
+    ];
+    for(let i=0;i<=16;i++){
+      const pt=swag(i/16);
+      if(i){
+        const p=new T.Vector3(...swag((i-1)/16)),q=new T.Vector3(...pt);
+        const dir=q.clone().sub(p);
+        const cord=new T.CylinderGeometry(.0045,.0045,dir.length(),3,1,true);
+        cord.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
+        geo(cord.translate(...p.lerp(q,.5).toArray()),gold);
+      }
+      if(i%2===0){
+        const r=i%4===0?.025:.020;
+        const bulb:Pt=[pt[0],pt[1]-r,pt[2]];
+        breath.mark(pt[0]*.42+pz*.23,()=>bead(bulb,r,i%6===0?0xffcc84:milk));
+      }
     }
   }
   // Fairy light beads draping over the east pool rose gate & north pergola rose gate arches
@@ -113,11 +128,12 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
       v(a,0xffd29a,alpha*.56);v(c,0xffca88,0);v(b,0xffd29a,alpha*.56);
     }
   };
-  wash(-1.80,.071,-6.30,1.04,.58,.18);
+  wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.18);
   wash(.55,.058,4.05,.88,.56,.15);
   const outside=positions.length/3;
   stake(-.61,7.86,.016);
   stake(1.70,7.86,.016);
+  const outsideEnd=positions.length/3;
   // Warm string swags along the 1F west wall, above the climbing roses.
   for (let i = 0; i <= 14; i++) {
     const u = i / 14;
@@ -194,8 +210,12 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   // Fence lights stay with the neighborhood. Courtyard and wall-dependent
   // sections bookend them, so cutaways need only change a single drawRange.
   const sync=()=>{
-    const start=groups.courtyard?.visible?0:outside;
-    geometry.setDrawRange(start,count-start);
+    const courtyardVisible=!!groups.courtyard?.visible;
+    geometry.setDrawRange(courtyardVisible?0:outside,courtyardVisible?count:outsideEnd-outside);
+    // All fairy-light halos belong to the courtyard/building, not the
+    // independent outer path lamps. Do not leave them in mid-air in cutaways.
+    beadGlows.visible=courtyardVisible;
+    for(const child of glows.children)if(child!==beadGlows)child.visible=courtyardVisible;
   };
   return {
     sync,

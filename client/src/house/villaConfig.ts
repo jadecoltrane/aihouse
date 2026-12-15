@@ -119,6 +119,8 @@ export const LAYOUT = {
   fence: { x0: -6.45, x1: 5.35, z0: -6.85, z1: 7.15, h: 0.72 },
   tray: { x0: -6.8, x1: 5.7, z0: -7.2, z1: 7.5, y0: -0.3, y1: 0 },
   fountain: { cx: -3.35, cz: 5.55, r: 1.0 }, // 喷泉水塘：缩小 20%（Ø2.0），左草坪居中；弧形步道改道北边让开
+  // Common world offset for the rear arbour, its garlands and ground glow.
+  rearArbour: { offsetX: -2.0, beamX0: -2.6, beamX1: -1.0, beamZ: [-6.65,-5.95], beamBottom: 1.95 },
   gateX: 0.55,
 } as const;
 

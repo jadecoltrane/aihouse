@@ -302,11 +302,12 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         g.add(plant(i % 2 === 0 ? "rose" : "hydrangea", fx, 0.028, fz, 0.32, 0.26, 71 + i * 19,
           { leaf: m.leaf, tip: m.mintLeaf, bloom: i % 2 === 0 ? m.shutterPink : m.windowTrim }, 0.32));
       }
-      // Petite French cream wrought-iron bench tucked cleanly on the SE lawn rim facing the fountain (zero walkway blockage)
+      // Seat faces west toward the fountain. The complete footprint clears
+      // the outer 1.582 m curb and leaves a grass gap; no part rests on the apron.
       const fb = new THREE.Group();
       fb.name = "fountain_french_bench";
-      fb.position.set(fp.cx + 1.48, 0.04, fp.cz + 0.92);
-      fb.rotation.y = Math.PI * 0.68;
+      fb.position.set(fp.cx + fp.r + 1.0, 0.025, fp.cz);
+      fb.rotation.y = -Math.PI / 2;
       fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
       fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));
       for (const sx of [-0.36, 0.36]) {
@@ -359,16 +360,17 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       // Move the complete assembly away from the rear gate's centre line.
       const arbour=new THREE.Group();
       arbour.name="rear_garden_arbour";
-      arbour.position.x=-2.0;
-      for (const x of [-2.6, -1.0]) {
-        for (const z of [-6.65, -5.95]) {
+      const rear=LAYOUT.rearArbour;
+      arbour.position.x=rear.offsetX;
+      for (const x of [rear.beamX0, rear.beamX1]) {
+        for (const z of rear.beamZ) {
           // 柱身坐于柱脚顶 y=0.08 至主梁底 y=1.95，消柱脚底面 y=0 共面
           arbour.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
           arbour.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
         }
       }
       // 顶部：南北两道主梁＋东西向格栅条
-      for (const z of [-6.65, -5.95]) arbour.add(box(1.85, 0.08, 0.08, m.trim, -1.8, 1.99, z));
+      for (const z of rear.beamZ) arbour.add(box(1.85, 0.08, 0.08, m.trim, (rear.beamX0+rear.beamX1)/2, rear.beamBottom+.04, z));
       for (let i = 0; i < 7; i++) {
         arbour.add(box(0.06, 0.05, 0.95, m.trim, -2.6 + i * (1.6 / 6), 2.05, -6.3));
       }

@@ -1,0 +1,33 @@
+import "./canvas-stub.mjs";
+import assert from "node:assert/strict";
+import * as T from "three";
+import {buildVilla} from "../client/src/house/index.ts";
+import {LAYOUT} from "../client/src/house/villaConfig.ts";
+const villa=buildVilla({manualViewAnimation:true});
+villa.setView("show");villa.advanceView(performance.now()+400);
+villa.group.updateMatrixWorld(true);
+const bench=villa.group.getObjectByName("fountain_french_bench");
+const arbour=villa.group.getObjectByName("rear_garden_arbour");
+const lights=villa.group.getObjectByName("night_garden_and_conservatory");
+const halos=villa.group.getObjectByName("batched_fairy_light_glows");
+assert(bench&&arbour&&lights&&halos);
+const {cx,cz,r}=LAYOUT.fountain;
+const bounds=new T.Box3().setFromObject(bench);
+const dx=Math.max(bounds.min.x-cx,0,cx-bounds.max.x);
+const dz=Math.max(bounds.min.z-cz,0,cz-bounds.max.z);
+assert(Math.hypot(dx,dz)>r+.58+.20,"whole bench clears fountain apron by at least 20 cm");
+assert(bounds.max.z<LAYOUT.fence.z1-.2,"bench stays inside fence");
+const forward=new T.Vector3(0,0,1).transformDirection(bench.matrixWorld);
+assert(forward.x<-.99,"bench faces fountain");
+const rear=LAYOUT.rearArbour;
+assert.equal(arbour.position.x,rear.offsetX);
+const p=halos.geometry.getAttribute("position");
+for(const z of rear.beamZ){
+  const beads=[];
+  for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)-z)<.001&&p.getY(i)>1.78&&p.getY(i)<1.96)beads.push(p.getX(i));
+  assert.equal(beads.length,9,"each arbour beam has nine bulbs");
+  assert(Math.abs(Math.min(...beads)-(rear.offsetX+rear.beamX0))<.001);
+  assert(Math.abs(Math.max(...beads)-(rear.offsetX+rear.beamX1))<.001);
+}
+villa.dispose();
+console.log("Arbour garlands follow beams; fountain seat clears complete apron.");
