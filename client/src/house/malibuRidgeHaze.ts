@@ -2,6 +2,7 @@ import * as T from "three";
 import type {DayPhase} from "../houseConfig";
 import {singlePhase,weighted,blendColor,type PhaseWeights} from "./continuousEnvironment";
 import type {PaintBatch} from "./malibu";
+import { GRASS_PHASE_GAIN } from "./islandGrass";
 
 /** A per-vertex mask keeps distant hills readable without brightening the
  * villa, ocean, paths, or nearer foliage. The batched terrain gets no new draw. */
@@ -34,7 +35,7 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #include <opaque_fragment>`);
   };
   const hazeColors=[0xe9c5d3,0xa3b8d0,0xb29ac1,0x405178].map(c=>new T.Color(c));
-  const terrainColors=([[.97,.97,.97],[1,1,1],[.84,.86,.86],[.50,.58,.55]] as const).map(([r,g,b])=>new T.Color(r,g,b));
+  const terrainColors=([GRASS_PHASE_GAIN.morning,GRASS_PHASE_GAIN.day,GRASS_PHASE_GAIN.dusk,GRASS_PHASE_GAIN.night] as const).map(([r,g,b])=>new T.Color(r,g,b));
   return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
     strength.value=weighted(w,[.22,.14,.38,.36]);

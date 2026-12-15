@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
+import { ISLAND_GRASS } from "./islandGrass";
 
 type P=[number,number,number];
 // Keep the original beach beneath the lounge and taper into the deck.
@@ -22,7 +23,7 @@ export function landGrade(z:number) {
 
 export function addMalibuPeninsula(earth:PaintBatch):void {
   const section=[0,.22,.69,1.33] as const;
-  const grass0=new T.Color(0x82c778), grass1=new T.Color(0xa1d483), edgeGrass=new T.Color(0xa7cd83);
+  const grass=new T.Color(ISLAND_GRASS),edgeGrass=grass;
   const wetSand=new T.Color(0xeacf94), drySand=new T.Color(0xf6dfaa);
 
   const surface=(i:number,j:number):P=>{
@@ -43,7 +44,7 @@ export function addMalibuPeninsula(earth:PaintBatch):void {
     if(j===1||j===7||i>=7)return drySand;
     if(j===2||j===6)return drySand.clone().lerp(edgeGrass,.17);
     if(i===6)return drySand.clone().lerp(edgeGrass,.14);
-    return grass0.clone().lerp(grass1,.48+.43*Math.sin(i*.71+j*1.32));
+    return grass;
   };
   for(let i=1;i<LAND.length;i++)for(let j=1;j<9;j++){
     // Rows run toward negative z; winding must face upward.

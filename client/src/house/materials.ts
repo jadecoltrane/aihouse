@@ -2,6 +2,7 @@ import { studioCasement } from "./westStudio";
 import { markBreathingCurtain } from "./indoorLife";
 import * as THREE from "three";
 import { VILLA_COLORS } from "./villaConfig";
+import { ISLAND_GRASS,GRASS_PHASE_GAIN } from "./islandGrass";
 import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 
 export type Phase = DayPhase;
@@ -28,7 +29,7 @@ function canvasTexture(
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
-const SUNNY = { wall:0xf7efea, shade:0x7da470, lawn:0x99bc82 } as const;
+const SUNNY = { wall:0xf7efea, shade:0x7da470 } as const;
 export const facadePaint = (sunlitLook:boolean) => sunlitLook ? SUNNY.wall : VILLA_COLORS.wallCream;
 
 export function wallTexture(rx = 2, ry = 2, sunlitLook = false) {
@@ -267,7 +268,7 @@ export interface Materials {
   entryHalo: THREE.MeshBasicMaterial;
   /** v15 屋顶修：按坡克隆的瓦片材质（贴图已记入 textures，随场景 dispose）。 */
   /** 法式草坪共享材质（M-R8）：原 courtyard.ts 内联新建，合批后丢弃未 dispose，改用它。 */
-  lawn: THREE.MeshStandardMaterial;
+  lawn: THREE.MeshLambertMaterial;
   /** 玫瑰藤叶：深灰绿 #7d966b（v12 西棚玫瑰藤统一叶色）。 */
   leaf: THREE.MeshStandardMaterial;
   gold: THREE.MeshStandardMaterial;
@@ -394,7 +395,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       map:entryHaloTex,transparent:true,opacity:0,visible:false,depthWrite:false,
       side:THREE.DoubleSide,forceSinglePass:true,
     }),
-    lawn: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.lawn : 0xa9c08a, roughness: 1 }),
+    lawn: new THREE.MeshLambertMaterial({ color: ISLAND_GRASS }),
     leaf: new THREE.MeshStandardMaterial({ color: sunlitLook ? SUNNY.shade : 0x76a26c, roughness: 0.88 }),
     gold: new THREE.MeshStandardMaterial({
       color: VILLA_COLORS.champagne, roughness: 0.38, metalness: 0.16,
@@ -509,7 +510,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.shutterSlat.emissive.setHex(0xeccfd6);
   m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .10 : .30;
   // Night-only foliage tint, preserving the authored daylight material colors.
-  m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
+  m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
   m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
   m.mintLeaf.color.setHex(phase === "night" ? 0x638b71 : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑

@@ -9,7 +9,7 @@ export const MANOR_STEPS={
 } as const;
 type Profile=readonly (readonly [number,number])[];
 
-function stairSolid(p:Profile,x0:number,width:number,m:T.Material){
+function stairSolid(p:Profile,x0:number,width:number,m:T.Material,top?:T.Material){
   // Shape x is -world z. This gives one closed, watertight stepped
   // profile for the stair run and cheek walls, with no stacked side planes.
   const shape=new T.Shape();
@@ -18,9 +18,36 @@ function stairSolid(p:Profile,x0:number,width:number,m:T.Material){
   shape.closePath();
   const geo=new T.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,curveSegments:1});
   geo.rotateY(Math.PI/2).translate(x0,0,0);
-  const mesh=new T.Mesh(geo,m);
-  mesh.castShadow=mesh.receiveShadow=true;
-  return mesh;
+  if(!top){
+    const mesh=new T.Mesh(geo,m);
+    mesh.castShadow=mesh.receiveShadow=true;
+    return mesh;
+  }
+  // Split existing triangles by their world-space normal. No second
+  // coplanar cap or overlay is placed on the original stone.
+  const flat=geo.index?geo.toNonIndexed():geo;
+  const pos=flat.getAttribute("position"),normal=flat.getAttribute("normal"),uv=flat.getAttribute("uv");
+  const group=new T.Group();
+  const bins=[{p:[] as number[],n:[] as number[],uv:[] as number[]},{p:[] as number[],n:[] as number[],uv:[] as number[]}];
+  for(let i=0;i<pos.count;i+=3){
+    const bin=bins[normal.getY(i)>.99&&normal.getY(i+1)>.99&&normal.getY(i+2)>.99?1:0]!;
+    for(let j=i;j<i+3;j++){
+      bin.p.push(pos.getX(j),pos.getY(j),pos.getZ(j));
+      bin.n.push(normal.getX(j),normal.getY(j),normal.getZ(j));
+      bin.uv.push(uv.getX(j),uv.getY(j));
+    }
+  }
+  for(const [i,bin] of bins.entries()){
+    if(!bin.p.length)continue;
+    const part=new T.BufferGeometry();
+    part.setAttribute("position",new T.Float32BufferAttribute(bin.p,3));
+    part.setAttribute("normal",new T.Float32BufferAttribute(bin.n,3));
+    part.setAttribute("uv",new T.Float32BufferAttribute(bin.uv,2));
+    const mesh=new T.Mesh(part,i===1?top:m);
+    mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
+  }
+  if(flat!==geo)flat.dispose();geo.dispose();
+  return group;
 }
 
 /** One solid limestone stair profile for every villa entrance. The fourth
@@ -32,10 +59,10 @@ export function addStoneStairRun(g:T.Group,m:Materials,x:number,width:number,dec
     const z=deckZ+dir*tread*j;
     profile.push([z,(4-j)*rise],[z,(3-j)*rise]);
   }
-  g.add(stairSolid(profile,x-width/2,width,m.stone));
+  g.add(stairSolid(profile,x-width/2,width,m.stone,m.trim));
   for(let j=0;j<=3;j++){
     const z=deckZ+dir*tread*j,y=.45-j*rise;
-    g.add(box(width-.008,.024,.018,m.paveEdge,x,y-.012,z+dir*.009));
+    g.add(box(width-.008,.024,.018,m.trim,x,y-.012,z+dir*.009));
   }
 }
 
@@ -92,21 +119,23 @@ export function buildManorSteps(m:Materials){
   // The base stops outside the plinth; only the .45 cap continues to the
   // casing so the door threshold stays flush with the original floor.
   g.add(box(width,.41, .899,m.stone,x,.205,3.5005));
-  g.add(box(width,.04,.974,m.paveEdge,x,.43,3.463));
+  g.add(box(width,.04,.974,m.trim,x,.43,3.463));
   addStoneStairRun(g,m,x,width,3.95,1);
   for(const [i,u] of urns.entries()){
     const dir=i?1:-1,inner=i?right+.001:left-.001;
     const near=dir>0?inner:inner-.245;
     g.add(stairSolid([[3.795,0],[3.795,.499],[3.964,.499],[4.175,.359],
-      [4.505,.359],[4.505,0]],near,.245,m.stone));
+      [4.505,.359],[4.505,0]],near,.245,m.stone,m.trim));
     // Sloping coping follows the solid cheek and ties into the low pilaster.
     const length=Math.hypot(.211,.14);
-    const incline=box(.268,.037,length,m.paveEdge,near+.1225,.44,4.0695);
+    const incline=box(.268,.037,length,m.trim,near+.1225,.44,4.0695);
     incline.rotation.x=Math.atan2(.14,.211);g.add(incline);
-    g.add(box(.270,.038,.170,m.paveEdge,near+.1225,.517,3.88));
-    g.add(box(.337,.33,.315,m.stone,u,.165,4.458));
-    g.add(box(.366,.050,.344,m.paveEdge,u,.355,4.458));
-    g.add(urn(m,u,4.458,.380,i*.62));
+    g.add(box(.270,.038,.170,m.trim,near+.1225,.517,3.88));
+    // Stand both urns beyond the cheek's end, not inside its sloping stone.
+    const urnZ=4.78;
+    g.add(box(.337,.33,.315,m.stone,u,.165,urnZ));
+    g.add(box(.366,.050,.344,m.trim,u,.355,urnZ));
+    g.add(urn(m,u,urnZ,.380,i*.62));
   }
   return g;
 }

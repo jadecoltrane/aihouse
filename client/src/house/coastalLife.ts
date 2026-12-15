@@ -164,17 +164,28 @@ export function addCoastalVillageLife(
     const {x:mx,z:mz}=COAST_MARKET, my = 0.03;
     earth.box(mx, my + 0.28, mz, 1.48, 0.56, 0.62, CREAM, -0.32);
     earth.box(mx, my + 0.57, mz, 1.56, 0.06, 0.70, 0xe8c49b, -0.32);
-    for (const [dx, dz] of [[-0.68, -0.26], [0.68, -0.26], [-0.68, 0.26], [0.68, 0.26]] as const) {
-      const rx = mx + dx * cos(-0.32) - dz * sin(-0.32);
-      const rz = mz + dx * sin(-0.32) + dz * cos(-0.32);
-      earth.tube([rx, my + 0.56, rz], [rx, my + 1.42, rz], 0.022, 0.020, CREAM, 5);
-    }
-    for (let s = 0; s < 6; s++) {
-      const lx = -0.65 + s * 0.26;
-      const rx = mx + lx * cos(-0.32);
-      const rz = mz + lx * sin(-0.32);
-      earth.box(rx, my + 1.44, rz, 0.26, 0.06, 0.88, s % 2 === 0 ? BERRY : CREAM, -0.32);
-      if (s % 2 === 0) night.ball(rx, my + 1.38, rz + 0.34, 0.036, 0.036, 0.036, WARM_BULB, 0);
+    // All roof and pole coordinates share the actual rotated counter frame.
+    const yaw=-.32;
+    const point=(x:number,y:number,z:number):P=>[
+      mx+x*cos(yaw)+z*sin(yaw),my+y,mz-x*sin(yaw)+z*cos(yaw)
+    ];
+    for(const [x,z] of [[-.68,-.26],[.68,-.26],[-.68,.26],[.68,.26]] as const)
+      earth.tube(point(x,.56,z),point(x,1.42,z),.022,.020,CREAM,5);
+    // One continuous closed roof with shared stripe edges. No coincident
+    // box end faces; the front and back fascia are split by colour only.
+    for(let i=0;i<6;i++){
+      const x0=-.78+i*.26,x1=-.78+(i+1)*.26,k=i%2===0?BERRY:CREAM;
+      const t0=point(x0,1.47,-.44),t1=point(x0,1.47,.44);
+      const t2=point(x1,1.47,.44),t3=point(x1,1.47,-.44);
+      const b0=point(x0,1.41,-.44),b1=point(x0,1.41,.44);
+      const b2=point(x1,1.41,.44),b3=point(x1,1.41,-.44);
+      earth.quad(t0,t1,t2,t3,k);
+      earth.quad(b3,b2,b1,b0,k);
+      earth.quad(t1,b1,b2,t2,k);
+      earth.quad(t3,b3,b0,t0,k);
+      if(i===0)earth.quad(t0,b0,b1,t1,k);
+      if(i===5)earth.quad(t2,b2,b3,t3,k);
+      if(i%2===0)night.ball(...point((x0+x1)/2,1.37,.34),.036,.036,.036,WARM_BULB,0);
     }
     for (const [fx, fz, bloom] of [[-0.85, 0.42, LAVENDER], [-0.55, 0.54, BERRY], [0.76, 0.48, BUTTER]] as const) {
       earth.geo(new T.CylinderGeometry(0.11, 0.09, 0.24, 8).translate(mx + fx, my + 0.12, mz + fz), CREAM);

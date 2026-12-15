@@ -1,6 +1,5 @@
 import { addStairLights } from "./entryLights";
 import { buildManorSteps,addStoneStairRun } from "./porchSteps";
-import { facadeFoundationFlowers } from "./facadeAccents";
 import { pergolaReadingBook, porchAccents, verandaAccents } from "./nearHouse";
 import { plant } from "./botanical";
 import { easedSlab } from "./diningDesign";
@@ -192,24 +191,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     };
     addRoseGate(f.x1, 2.375, 1.45, true, "east_pool_rose_gate");
     addRoseGate(-1.8, f.z0, 1.40, false, "north_pergola_rose_gate");
-    // Restore the original courtyard stepping stones and gate threshold
-    // stones. Outer approaches start beyond their edges, with no duplicates.
-    for (const sx of [4.25, 4.82, 5.35]) {
-      const stone = cyl(0.24, 0.25, 0.024, m.paveWarm, sx, 0.037, 2.375, 12);
-      stone.castShadow = false;
-      g.add(stone);
-    }
-    const northThreshold = cyl(0.23, 0.24, 0.024, m.paveWarm, -1.8, 0.037, f.z0, 12);
-    northThreshold.castShadow = false;
-    g.add(northThreshold);
-
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
     // Broad welcome landing and tapered stone cheek walls.
     g.add(buildManorSteps(m));
     addStairLights(g,m);
-    // The two remaining front beds flank the porch, clear of the walk.
-    g.add(facadeFoundationFlowers(m));
 
     // 西侧粉瓦坡棚：贴墙高边咬入外皮，向西泄水，柱脚及通行位置不变。
     const slope = Math.atan2(.425,1.53);
@@ -249,7 +235,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
     g.add(box(1.285, 0.33, 3.4, m.stone, -4.4075, 0.165, -1.25));
     g.add(box(1.375, 0.07, 3.4, m.stone, -4.3625, 0.365, -1.25));
-    g.add(box(1.425, 0.05, 3.5, m.paveEdge, -4.3875, 0.425, -1.25));
+    g.add(box(1.425, 0.05, 3.5, m.trim, -4.3875, 0.425, -1.25));
     // Same solid stone profile and shallow nosings as the main entrance.
     addStoneStairRun(g,m,-4.585,.93,.45,1,.56);
     addStoneStairRun(g,m,-4.43,1.24,-2.95,-1,.56);
@@ -276,7 +262,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // Tea-room rear door: keep its .45 threshold and original footprint,
     // using the same three low risers and warm stone as the other doors.
     g.add(box(1.3,.426,.075,m.stone,1.8,.213,-5.3375));
-    g.add(box(1.3,.024,.15,m.paveEdge,1.8,.438,-5.3));
+    g.add(box(1.3,.024,.15,m.trim,1.8,.438,-5.3));
     addStoneStairRun(g,m,1.8,1.3,-5.375,-1,.56);
 
     // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）
@@ -416,8 +402,6 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       g.add(arbour);
     }
 
-    // 汀步已全部移除（前院地面重构）：原 50 块环线汀步（环线 48＋主轴 2）动线混乱，
-    // 由笔直入户主道＋弧形窄步道替代；前院及全院不再保留零碎踏步。
   }
   return G;
 }

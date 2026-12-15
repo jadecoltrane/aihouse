@@ -1,5 +1,4 @@
 import { teaParasolFabric } from "./patioParasol";
-import { gardenClusters } from "./formalGarden";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
 import * as THREE from "three";
@@ -262,8 +261,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
       plant("iris",ux,base+.359,uz,.37,.51,53,{leaf:leafOlive,tip:leafMint,bloom:irisBloom,heart:blossomCream}));
   }
 
-  g.add(gardenClusters(extraMaterials));
-  // Nest taller botanical specimens into the low mounds, not out on the lawn.
+  // Retain the existing standalone botanical accents, without oval beds.
   const accents: [number,number,PlantForm,number,number][]=[
     [-5.80,5.66,"hydrangea",.55,.465],[-2.19,6.17,"rose",.46,.352],[4.70,6.70,"fern",.42,.34],
   ];

@@ -4,7 +4,7 @@ import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { addFenceBorders,addLowFlowerBed } from "./formalGarden";
+import { ISLAND_GRASS } from "./islandGrass";
 import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
@@ -140,15 +140,8 @@ export function buildMalibuNeighborhood():T.Group {
     const a=az(i),r=malibuShore(a)*u,y=.016-.172*smooth((u-.840)/.16);
     return [r*cos(a),y,r*sin(a)];
   };
-  const terrainTint=(u:number,i:number)=>{
-    // Healing macaron grass (Jade 2026-12-14): the old olive base read
-    // dull against the pink villa, so the whole ramp lifts toward a
-    // tender mint-fruit green (#9CD47E family) with a whisper of pale
-    // yellow-green mottling; the sand/shore blend is unchanged.
-    const a=az(i),c=new T.Color(0x9bc89b).lerp(new T.Color(0xb7d8ad),.46+.29*sin(a*4+u*4));
-    c.lerp(new T.Color(0xc6dfb5),smooth((u-.64)/.2)*.63);
-    c.lerp(new T.Color(0xd9e8c2),.16+.14*sin(a*7.3+u*11.7));
-    return c.lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108));
+  const terrainTint=(u:number,_i:number)=>{
+    return new T.Color(ISLAND_GRASS).lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108));
   };
   for(let j=0;j<levels.length-1;j++)for(let i=0;i<N;i++){
     const u=levels[j]!,v=levels[j+1]!,a=points(u,i),b=points(u,i+1),c=points(v,i+1),d=points(v,i);
@@ -612,18 +605,6 @@ export function buildMalibuNeighborhood():T.Group {
       const u=Math.hypot(x,z)/malibuShore(Math.atan2(z,x));
       return .016-.172*smooth((u-.840)/.16);
     };
-    const hydrangea=(x:number,z:number,s:number,seed:number)=>{
-      // Long low beds follow the fence instead of protruding as round lumps.
-      const turn=x<-6.5||x>5.35?Math.PI/2:0;
-      addLowFlowerBed(earth,x,z,.60*s,turn,groundY(x,z),seed);
-    };
-    // Fence bottom (outside face), gate flanks, fountain ring.
-    const HYDRANGEAS:[number,number,number][]=[
-      [-5.2,7.8,1.0],[4.8,7.75,.9],[-7.0,2.2,.95],[-6.98,-3.6,.85],[6.0,-1.6,.9],
-      [-1.7,8.75,.9],[6.25,8.35,.9],
-      [-4.95,4.95,.85],[-1.8,6.2,.8],[-3.6,3.9,.75],
-    ];
-    HYDRANGEAS.forEach(([x,z,s],i)=>hydrangea(x,z,s,i+1));
     // Wildflower pinpricks on the open lawn only — deterministic scatter,
     // kept clear of the house, paths, pool, parking and the bridgehead.
     let ws=987654321;
@@ -644,7 +625,6 @@ export function buildMalibuNeighborhood():T.Group {
     }
   }
 
-  addFenceBorders(earth);
   // A single optional night-only opaque batch: grounded architectural lamps,
   // warm villa windows, and distant coastal starry pin-lights (no floating water/palm blobs).
   // (breath is created earlier, before the palms are planted.)
