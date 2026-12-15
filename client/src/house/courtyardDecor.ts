@@ -34,7 +34,6 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
   const blossomPink = mkMat(0xf4becb, 0.85);
   const leafOlive = mkMat(FURNITURE_COLORS.oliveLeaf, 0.88);
   const leafMint = mkMat(FURNITURE_COLORS.mintFoliage, 0.88);
-  const lavenderBloom = mkMat(0xbba7db), irisBloom = mkMat(0xb5abde);
   const urnStone = mkMat(0xf3eadc, 0.8);
   const cushionPink = mkMat(FURNITURE_COLORS.blushPink, 0.85);
   const cakeGold = mkMat(FURNITURE_COLORS.brassAntique, 0.4, 0.25);

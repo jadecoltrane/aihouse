@@ -14,7 +14,7 @@ import { addLanding, addSeaBridge } from "./malibuSeaBridge";
 import { addMalibuPeninsula } from "./malibuPeninsula";
 import { installPoolCaustics } from "./poolCaustics";
 import { installNightWater } from "./malibuNightWater";
-import { dominantPhase, singlePhase, weighted, type PhaseWeights } from "./continuousEnvironment";
+import { dominantPhase, singlePhase, weighted } from "./continuousEnvironment";
 import { addFarShoreLights, installFarLightsFog, installRidgeHaze } from "./malibuRidgeHaze";
 import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
