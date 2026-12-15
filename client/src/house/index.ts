@@ -16,7 +16,7 @@ import { buildCourtyardDecor } from "./courtyardDecor";
 import { createViewController } from "./views";
 import { batchWalls } from "./wallBatches";
 import type { DayPhase, FloorView, RoomName } from "../houseConfig";
-import { PHASES, dominantPhase, weighted, blendColor, type PhaseWeights } from "./continuousEnvironment";
+import { singlePhase, PHASES, dominantPhase, weighted, blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * 把无名中间 Group 里的 Mesh 上提到最近的受控组（attach 保世界变换），
@@ -688,7 +688,15 @@ export function buildVilla(opts?: {
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
   const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights,awake?:number)=>void) | undefined;
   const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights,awake?:number)=>void)|undefined;
+  const atticScreenLights=furn.extraMaterials.flatMap(m=>{
+    const light=m.userData.atticScreenLight as {night:{value:number};awake:{value:number}}|undefined;
+    return light?[light]:[];
+  });
+  const setScreenMix=(w:PhaseWeights,awake=1)=>{
+    for(const light of atticScreenLights){light.night.value=w[3]+w[2]*.55;light.awake.value=awake;}
+  };
   const setPhase = (phase: DayPhase) => {
+    setScreenMix(singlePhase(phase));
     const isBright = phase === "day" || phase === "morning";
     if(coastalNightAccents)coastalNightAccents.visible=!isBright;
     setRidgePhase?.(phase);
@@ -802,6 +810,8 @@ export function buildVilla(opts?: {
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
     for(const track of bedtimeTracks)track(w,awake);
+    gardenLights?.setStakeMix(w,awake);
+    setScreenMix(w,awake);
     // Wall clones also carry opacity/visibility; update after the final
     // bedtime values, rather than leaving the previous phase on the clone.
     syncWalls();

@@ -6,11 +6,19 @@ const villa=buildVilla({manualViewAnimation:true});
 const mesh=villa.group.getObjectByName("night_garden_and_conservatory");
 assert(mesh && !mesh.castShadow && !mesh.receiveShadow && mesh.userData.skipVillaPicking);
 assert(mesh.material.isMeshBasicMaterial && mesh.material.vertexColors && !mesh.material.depthWrite);
+const stakes=villa.group.getObjectByName("garden_lamp_posts");
+assert(stakes?.isMesh&&!stakes.material.transparent&&!stakes.castShadow);
+const stakeShader={...T.ShaderLib.standard,uniforms:{}};
+stakes.material.onBeforeCompile(stakeShader,{});
+const lens=stakeShader.uniforms.gardenStakeGain;
+const sp=stakes.geometry.getAttribute("position");
 const geometry=mesh.geometry, p=geometry.getAttribute("position"), colour=geometry.getAttribute("color");
 assert.equal(colour.itemSize,4);assert.equal(colour.count,p.count);
 for(const phase of ["day","dusk","night","day","night"]){
   villa.setPhase(phase);
   assert.equal(mesh.visible,phase==="night"||phase==="dusk");
+  assert(stakes.visible,"physical posts exist in every phase");
+  assert.equal(lens.value,phase==="night"?.72:phase==="dusk"?.32:0);
 }
 function view(name,az=180){
   villa.setView(name);villa.setAzimuth(az);villa.advanceView(performance.now()+400);
@@ -33,7 +41,8 @@ for(let i=0;i<5;i++){
 const lights=[[-5.35,6.47],[3.10,6.78],[-1.84,6.16],[2.43,4.18]];
 for(const x of [-.61,1.70])assert(!has(x,7.86,.12,.02,.5),"isolated gate lamps removed");
 for(const [x,z] of lights){
-  assert(has(x,z,.05,.32,.45),"stake lamp visible above the grass");
+  assert(!has(x,z,.05,.32,.45),"no overlapping luminous stake geometry");
+  assert(Array.from({length:sp.count},(_,i)=>i).some(i=>Math.hypot(sp.getX(i)-x,sp.getZ(i)-z)<.05&&sp.getY(i)>.32&&sp.getY(i)<.45),"physical stake lens visible above grass");
   const grade=z>7.5?.016:.025;
   const slab=new T.Raycaster(new T.Vector3(x,grade+.012,z),new T.Vector3(0,-1,0),0,.026);
   assert(slab.intersectObjects([villa.groups.courtyard,villa.groups.exterior_neighborhood],true).some(k=>Math.abs(k.point.y-grade)<.001),"lamp base touches grass");
@@ -44,8 +53,13 @@ view("open");
 assert.equal(range()[0],0,"fixed conservatory is visible in open mode");
 view("f3");
 assert.equal(geometry.drawRange.count,0,"no courtyard lights float in attic cutaway");
+assert(!stakes.visible,"physical posts follow courtyard cutaway");
 view("show");
 assert.deepEqual(range(),[0,p.count]);
+villa.setPhaseMix([0,0,0,1],0);
+assert(stakes.visible&&lens.value===0,"bedtime turns off only the lens");
+villa.setPhaseMix([0,0,0,1],1);
+assert.equal(lens.value,.72,"preview or waking restores the lens");
 assert(villa.stats().triangles<=300000 && villa.stats().drawCalls<=150);
 console.log("Night garden: four grounded lamps, no isolated gate lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
 villa.dispose();

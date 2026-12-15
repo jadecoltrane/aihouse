@@ -3,6 +3,7 @@ import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
 import { PHASE_LOOK, type DayPhase } from "../houseConfig";
+import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
 
 type Pt=[number,number,number];
 const tau=2*Math.PI;
@@ -53,16 +54,51 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84);
   }
 
-  // Four low spun-brass path lamps inside the garden planting.
-  // Keep the gate centre and the paved approach entirely free of hardware.
+  // Four permanent opaque lanterns in one batch. Only their lens
+  // radiance changes with dusk, night and bedtime; no duplicate overlay.
+  const stakeP:number[]=[],stakeN:number[]=[],stakeC:number[]=[],stakeLens:number[]=[];
+  const lensGain={value:0};
+  function stakePart(x:number,y:number,z:number,top:number,base:number,h:number,tint:number,lens=false){
+    const g=new T.CylinderGeometry(top,base,h,6,1,false).translate(x,y,z);
+    const p=g.getAttribute("position"),n=g.getAttribute("normal"),c=new T.Color(tint);
+    for(let i=0;i<(g.index?.count??p.count);i++){
+      const j=g.index?.getX(i)??i;
+      stakeP.push(p.getX(j),p.getY(j),p.getZ(j));
+      stakeN.push(n.getX(j),n.getY(j),n.getZ(j));
+      stakeC.push(c.r,c.g,c.b);stakeLens.push(lens?1:0);
+    }
+    g.dispose();
+  }
   function stake(x:number,z:number,base:number){
-    const h=.32,phase=x*.162+z*.087;
-    lantern(x,base+h/2,z,.014,.024,h,0x906b48);
-    lantern(x,base+h-.019,z,.056,.027,.037,gold);
-    breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
-    lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
+    const h=.32;
+    stakePart(x,base+h/2,z,.014,.024,h,0x906b48);
+    stakePart(x,base+h-.019,z,.056,.027,.037,gold);
+    stakePart(x,base+h+.045,z,.046,.042,.092,0xf3e5cd,true);
+    stakePart(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
   for(const [x,z] of [[-5.35,6.47],[3.10,6.78],[-1.84,6.16],[2.43,4.18]] as const)stake(x,z,.025);
+  const stakeGeo=new T.BufferGeometry();
+  stakeGeo.setAttribute("position",new T.Float32BufferAttribute(stakeP,3));
+  stakeGeo.setAttribute("normal",new T.Float32BufferAttribute(stakeN,3));
+  stakeGeo.setAttribute("color",new T.Float32BufferAttribute(stakeC,3));
+  stakeGeo.setAttribute("stakeLens",new T.Float32BufferAttribute(stakeLens,1));
+  const stakeMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.82});
+  stakeMat.name="garden_stake_matte";
+  stakeMat.customProgramCacheKey=()=>"garden-stake-lens-v1";
+  stakeMat.onBeforeCompile=shader=>{
+    shader.uniforms.gardenStakeGain=lensGain;
+    shader.vertexShader="attribute float stakeLens; varying float vStakeLens;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>","#include <begin_vertex>\n vStakeLens=stakeLens;");
+    shader.fragmentShader="uniform float gardenStakeGain; varying float vStakeLens;\n"+shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>","#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.66,.32)*gardenStakeGain*vStakeLens;");
+  };
+  const stakes=new T.Mesh(stakeGeo,stakeMat);
+  stakes.name="garden_lamp_posts";stakes.castShadow=false;stakes.receiveShadow=true;
+  stakes.userData.skipVillaPicking=true;
+  // A direct root child like the existing night batch; sync follows the
+  // courtyard cutaway without inheriting the animated wall transform.
+  root.add(stakes);
+  const setStakeMix=(w:PhaseWeights,awake=1)=>{lensGain.value=(w[2]*.32+w[3]*.72)*awake;};
 
   // Rear arbour moved away from the gate. Use its shared local layout
   // plus world offset; the garlands must travel with the actual beams.
@@ -202,6 +238,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   const sync=()=>{
     const courtyardVisible=!!groups.courtyard?.visible;
     geometry.setDrawRange(0,courtyardVisible?count:0);
+    stakes.visible=courtyardVisible;
     // All fairy-light halos belong to the courtyard/building, not the
     // independent outer path lamps. Do not leave them in mid-air in cutaways.
     beadGlows.visible=courtyardVisible;
@@ -209,8 +246,10 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   };
   return {
     sync,
+    setStakeMix,
     dispose(){entryGlowMat.dispose();beadGlowGeo.dispose();glowMat.dispose();glowTex.dispose();},
     setPhase(phase:DayPhase){
+      setStakeMix(singlePhase(phase));
       mesh.visible=phase==="dusk"||phase==="night";
       material.opacity=phase==="dusk"?0.52:phase==="night"?1:0;
       glows.visible=mesh.visible;

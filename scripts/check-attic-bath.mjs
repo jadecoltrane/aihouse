@@ -34,7 +34,11 @@ for(const old of ["attic_ivory_wardrobe","attic_french_vanity","attic_plant_lift
  assert(!attic.getObjectByName(old)&&!obstacles.some(o=>o.id===old));
 }
 const pane=get("attic_bath_fluted_translucent_pane");
-assert(pane.material.transparent&&pane.material.forceSinglePass&&pane.material.opacity<=.42);
+assert(pane.material.transparent&&pane.material.forceSinglePass&&pane.material.opacity===.44);
+assert(pane.material.userData.atticScreenLight,"privacy glass has separate night correction");
+const shader={...T.ShaderLib.standard,uniforms:{}};
+pane.material.onBeforeCompile(shader,{});
+assert(shader.fragmentShader.includes("atticScreenNight")&&shader.fragmentShader.includes("vec3 pearl="));
 const privacy=bounds("attic_bath_privacy_screen"),sink=bounds("attic_bath_washbasin"),rack=bounds("attic_bath_towel_rack"),tub=bounds("attic_bubble_tub");
 assert(privacy.min.x>=1.77&&privacy.max.x<1.85&&pane.material.normalMap,"single sheet with subtle flutes, along left edge");
 assert(Math.abs(sink.max.x-3.525)<1e-5&&Math.abs(rack.max.x-3.525)<1e-5,"sink and towel fittings snug against the actual east wall");

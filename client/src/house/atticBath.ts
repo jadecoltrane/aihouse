@@ -194,6 +194,24 @@ export function addAtticBath(parent:T.Group,p:Palette,tabletop?:T.MeshStandardMa
   p.registerTexture(normals);
   const glass=new T.MeshStandardMaterial({color:0xf4f0ea,transparent:true,opacity:.44,roughness:.44,depthWrite:false,
     side:T.DoubleSide,forceSinglePass:true,normalMap:normals,normalScale:new T.Vector2(.75,1)});
+  // Reeded privacy glass is transparent, so the opaque room-bounce pass
+  // deliberately skips it. Correct its cool night cast here, preserving
+  // the daytime tint, transparency, normal map and single surface.
+  const screenLight={night:{value:0},awake:{value:1}};
+  glass.name="attic_privacy_glass";
+  glass.userData.atticScreenLight=screenLight;
+  glass.customProgramCacheKey=()=>"attic-privacy-neutral-v1";
+  glass.onBeforeCompile=shader=>{
+    shader.uniforms.atticScreenNight=screenLight.night;
+    shader.uniforms.atticScreenAwake=screenLight.awake;
+    shader.fragmentShader="uniform float atticScreenNight,atticScreenAwake;\n"+shader.fragmentShader.replace(
+      "#include <opaque_fragment>",`
+      float glassLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
+      // A neutral warm-grey reflection, not purple glass or a glowing panel.
+      vec3 pearl=vec3(1.,.975,.94)*max(glassLum,mix(.018,.16,atticScreenAwake));
+      outgoingLight=mix(outgoingLight,pearl,atticScreenNight*.88);
+      #include <opaque_fragment>`);
+  };
   p.register(glass);
   const geom=new T.ShapeGeometry(pane,8), position=geom.getAttribute("position"),uv=geom.getAttribute("uv");
   for(let i=0;i<uv.count;i++)uv.setXY(i,(position.getX(i)+.350)/.700,position.getY(i));
