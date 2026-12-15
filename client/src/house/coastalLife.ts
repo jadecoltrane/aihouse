@@ -106,10 +106,10 @@ export function addCoastalVillageLife(
     [4.1, 17.3, SKY, CREAM, -0.4],
     [10.2, 15.6, BUTTER, CREAM, 0.5],
     [13.4, 14.5, CORAL, CREAM, -0.2],
-    [-9.2, 14.4, MINT, CREAM, 0.6],
-    [-12.6, 11.4, BERRY, CREAM, -0.5],
+    [-9.0, 12.2, MINT, CREAM, 0.6],
+    [-12.2, 9.8, BERRY, CREAM, -0.5],
     [-15.2, 7.2, SKY, CREAM, 0.4],
-    [19.4, 2.2, CORAL, CREAM, -0.3],
+    [20.1, 3.0, CORAL, CREAM, -0.3],
     [18.2, -5.8, LAVENDER, CREAM, 0.25],
     [-14.8, -6.5, BUTTER, CREAM, -0.35],
   ];
@@ -436,7 +436,7 @@ export function createCoastalLifeActors(
     addSeatedVisitorTo(dayPeakGroup, px + 0.48, py + 0.04, pz + 0.18, -1.3, SKY, 0x6f4b3a, false);
 
     // 别墅西草坪法式格子野餐垫（仅白天）
-    const gx = -8.65, gz = 4.15;
+    const gx = -10.6, gz = 4.4;
     const ging = new T.Group();
     ging.position.set(gx, 0.036, gz);
     const tileGeo = new T.BoxGeometry(0.31, 0.016, 0.27);

@@ -240,6 +240,7 @@ export function buildMalibuNeighborhood():T.Group {
     for(let j=0;j<5;j++){
       const dx=sin(k+j*1.45)*(.17+j*.12),dz=cos(j*1.70+k)*(.25+j*.084);
       const X=x+dx,Z=z+dz,d=.095+(k+j)%4*.021;
+      if(nearIslandWalk(X,Z,.95))continue;
       const v=T.MathUtils.degToRad(k*51+j*24);
       for(const offset of [0,.7,1.4]){
         const u=v+offset;
@@ -251,7 +252,7 @@ export function buildMalibuNeighborhood():T.Group {
   }
 
   // Exterior circulation and shop connections are generated once by addIslandWalk.
-  const benchX=-5.81,benchZ=14.51;
+  const benchX=-6.00,benchZ=12.65;
   for(const zz of [-.56,.56]){
     earth.box(benchX,.139,benchZ+zz,.40,.178,.10,CREAM);
     earth.box(benchX+.167,.365,benchZ+zz,.048,.29,.064,CREAM);
@@ -260,7 +261,7 @@ export function buildMalibuNeighborhood():T.Group {
     earth.box(benchX-.15+i*.145,.258,benchZ,.127,.055,1.34,0xf3baaf);
     earth.box(benchX+.182,.353+i*.052,benchZ,.05,.043,1.34,0xf3baaf);
   }
-  const tableX=13.97,tableZ=9.63;
+  const tableX=15.60,tableZ=9.00;
   earth.geo(new T.CylinderGeometry(.365,.365,.065,18).translate(tableX,.564,tableZ),CREAM);
   earth.tube([tableX,.060,tableZ],[tableX,.54,tableZ],.075,.041,0xe5af9f,9);
   earth.geo(new T.CylinderGeometry(.14,.19,.046,10).translate(tableX,.078,tableZ),0xe5af9f);
@@ -505,12 +506,12 @@ export function buildMalibuNeighborhood():T.Group {
   }
   const PALMS=[
     [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
-    [10.03,-10.15,3.45,0,false,15,3],[-7.03,-8.05,3.87,4.1,false,15,4],
+    [10.03,-10.15,3.45,0,false,15,3],[-6.88,-8.05,3.87,4.1,false,15,4],
     [-11.8,-3.47,4.06,2.4,true,0,7],[15.97,-1.2,3.79,.2,true,0,8],
     [14.75,7.14,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
     [-10.92,8.78,3.51,3.2,false,0,13],[7.8,19.62,2.70,5.2,false,0,16],
     [20.32,7.92,3.20,.9,false,0,17],[21.12,-2.14,3.04,3.1,false,0,19],
-    [-7.95,-12.41,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
+    [-7.50,-12.80,3.32,3.19,false,15,21],[-4.54,-14.14,3.08,3.42,false,15,22],
     [6.37,-13.47,3.68,.21,false,15,23],
   ] as const;
   // Fairy lights for just four foreground palms (Jade: only some palms,
@@ -534,7 +535,7 @@ export function buildMalibuNeighborhood():T.Group {
     const meadowHues=[0xe9c2cc,0xfaf0e2,0xd8cae0,0xe6b4c3,0xf2e3c6] as const;
     // Flower-ball mounds: only 2 left, each anchoring one planting group.
     const clusters:[number,number,number][]=[
-      [-12.4,0.4,1.15],[-8.3,5.7,0.95],
+      [-12.4,0.4,1.15],[-7.25,5.5,0.95],
     ];
     for(const [i,[cx,cz,sc]] of clusters.entries()){
       // Soft sage foliage mound + wispy pastel muhly / hydrangea blooms
@@ -625,7 +626,7 @@ export function buildMalibuNeighborhood():T.Group {
     };
     // Fence bottom (outside face), gate flanks, fountain ring.
     const HYDRANGEAS:[number,number,number][]=[
-      [-5.2,7.8,1.0],[4.3,7.8,.9],[-7.1,2.2,.95],[-7.1,-3.6,.85],[6.0,-1.6,.9],
+      [-5.2,7.8,1.0],[4.3,7.8,.9],[-7.0,2.2,.95],[-6.98,-3.6,.85],[6.0,-1.6,.9],
       [-1.7,8.75,.9],[2.8,8.75,.9],
       [-4.95,4.95,.85],[-1.8,6.2,.8],[-3.6,3.9,.75],
     ];

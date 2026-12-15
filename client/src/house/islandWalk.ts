@@ -59,12 +59,29 @@ export function sampleIslandWalk(distanceAlong:number,lane=0){
   const [x,y,z]=lerp(offsetPoint(i,lane),offsetPoint(i+1,lane),(d-cumulative[i]!)/(cumulative[i+1]!-cumulative[i]!));
   return {x,y,z};
 }
+function segmentDistance(x:number,z:number,a:Point,b:Point){
+  const dx=b[0]-a[0],dz=b[2]-a[2];
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1)));
+  return Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz);
+}
+const boardwalkEdge=(i:number)=>promenadePoint(i,-.535);
+const accessStones:readonly [Point,Point][]=[
+  [[.55,.049,7.15],[.55,.049,10.13]],
+  [[5.62,.049,2.375],[7.14,.049,2.375]],
+  [[-1.8,.049,-7.12],lerp(boardwalkEdge(4),boardwalkEdge(5),.80)],
+];
+const shopLinks:readonly [number,number,number,number,number][]=[
+  [-4.9,-3.85,11.45,15.945,.049],
+  [-2.02,-1.06,11.45,12.78,.049],
+  [5.38,6.30,11.45,12.13,.049],
+  [-6.53,-4.9,13.73,15.31,.050],
+];
 export function nearIslandWalk(x:number,z:number,r=.8){
-  return ISLAND_WALK.some((a,i)=>{
-    const b=at(i+1),dx=b[0]-a[0],dz=b[2]-a[2];
-    const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz)));
-    return Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz)<r;
-  });
+  if(ISLAND_WALK.some((a,i)=>segmentDistance(x,z,a,at(i+1))<Math.max(r,width(i)+.12,width((i+1)%size)+.12)))return true;
+  const extra=Math.max(.10,r-.66);
+  if(accessStones.some(([a,b])=>segmentDistance(x,z,a,b)<.26+extra))return true;
+  if(shopLinks.some(([a,b,c,d])=>Math.hypot(Math.max(a-x,0,x-b),Math.max(c-z,0,z-d))<extra))return true;
+  return x>-9.525-extra&&x<-7.65+extra&&z>-8.5-extra&&z<-7.6+extra;
 }
 // All new pavement is emitted into the existing coastal batch. Adjacent
 // strips use their identical boundary vertices; no overlays at junctions.
@@ -80,7 +97,6 @@ function band(earth:PaintBatch,a:Point,b:Point,c:Point,d:Point,seed=0,cols=2){
 export function paveGardenRect(earth:PaintBatch,x0:number,x1:number,z0:number,z1:number,y:number,seed=0){
   band(earth,[x0,y,z0],[x0,y,z1],[x1,y,z0],[x1,y,z1],seed,Math.max(1,Math.ceil((z1-z0)/.49)));
 }
-const boardwalkEdge=(i:number)=>promenadePoint(i,-.535);
 // The original villa's cream circular stepping stones, reused on short
 // garden access paths. One merged geometry batch, no new objects or lights.
 function steppingPath(earth:PaintBatch,a:Point,b:Point,r=.24){
@@ -97,21 +113,11 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
     band(earth,edge(i,1),edge(i,-1),edge(i+1,1),edge(i+1,-1),i);
   }
   // The south avenue is the spine: each entrance touches its exact edge.
-  for(const [x0,x1,z0,z1,y] of [
-    [-4.9,-3.85,11.45,15.945,.049],    // ice-cream stand
-    [-2.02,-1.06,11.45,12.78,.049],   // cafe truck
-    [5.38,6.30,11.45,12.13,.049],     // surf shop
-    [-6.53,-4.9,13.73,15.31,.050],    // bench + west dock approach
-  ] as const)paveGardenRect(earth,x0,x1,z0,z1,y);
-  // Villa-to-main avenue and pool approaches return to the original
-  // round cream stepping stones. The main ring and commercial paths stay paved.
-  steppingPath(earth,[.55,.049,7.15],[.55,.049,10.13]);
-  steppingPath(earth,[10.585,.049,7.52],[10.585,.049,10.13]);
-  steppingPath(earth,[13.385,.052,7.52],lerp(edge(1,1),edge(2,1),.52));
-  steppingPath(earth,[5.62,.049,2.375],[7.14,.049,2.375]);
-  // A single uninterrupted stepping-stone approach outside the north gate.
-  const a=boardwalkEdge(4),b=boardwalkEdge(5);
-  steppingPath(earth,[-1.8,.049,-7.12],lerp(a,b,.80));
+  for(const [x0,x1,z0,z1,y] of shopLinks)paveGardenRect(earth,x0,x1,z0,z1,y);
+  // Villa gate approaches use the original round cream stepping stones.
+  // The main ring and commercial paths stay paved.
+  // Keep the lawn outside the pool open; retain the three villa gate approaches.
+  for(const [a,b] of accessStones)steppingPath(earth,a,b);
   // The ring is set away from the parking apron, leaving a green verge
   // on both sides of the dedicated pedestrian connector.
   const park=ISLAND_WALK.indexOf(westRaw[1]!);

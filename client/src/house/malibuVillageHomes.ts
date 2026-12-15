@@ -54,7 +54,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
   }
   // The adjoining garden paths share both end sections, so no end caps.
   // Two compact hydrangea clusters frame the junction without narrowing it.
-  for(const [x,z] of [[-1.10,-12.69],[2.02,-12.54]] as const){
+  for(const [x,z] of [[-1.60,-12.95],[2.02,-12.54]] as const){
     const g=ground(x,z);
     earth.ball(x,g+.10,z,.25,.17,.24,0x87ad83,0);
     for(let j=0;j<5;j++){
@@ -65,7 +65,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
 
   // Clusters of folded sea-grape leaves and sword ferns around the lit palm
   // feet, with no bright scattered flowers or opaque roofs in the view.
-  for(const [x,z,scale] of [[-7.96,-12.43,.77],[-6.05,-12.97,.60],[-4.39,-14.19,.90],
+  for(const [x,z,scale] of [[-7.85,-13.15,.77],[-6.05,-13.42,.60],[-4.39,-14.19,.90],
     [-2.03,-14.18,.79],[3.76,-12.89,.75],[5.62,-13.46,.73],[6.50,-13.48,.90]] as const){
     for(let j=0;j<3;j++){
       const u=x+scale*(j-1)*.55,v=z+.15*sin(j*2+x),a=j*2.4+z;
@@ -87,7 +87,7 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
   // A mint cruiser leans beside, never on, the central path. Flat tire
   // bands and open tube frames stay small yet readable at handset scale.
   {
-    const x=-.47,z=-13.03, y=ground(x,z),a=.22;
+    const x=-.95,z=-13.45, y=ground(x,z),a=.22;
     const P=(u:number,v:number,q=0):Point=>[x+u*cos(a)+q*sin(a),y+v,z-u*sin(a)+q*cos(a)];
     for(const cc of [-.258,.258]){
       const outline=(t:number,r:number,q:number):Point=>P(cc+cos(t)*r,.159+sin(t)*r,q);
