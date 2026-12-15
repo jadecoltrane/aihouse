@@ -154,7 +154,7 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
       land.tri(C,D,[x,yy,z+.054],fold,petal,soft?milk:0xffd7c9);
     }
   }
-  for(const [x,y,z] of [[-.59,.016,-15.41],[1.31,.031,-20.4],[-2.20,.038,-22.45]] as const){
+  for(const [x,y,z] of [[-.59,.016,-15.41],[1.31,.031,-20.4]] as const){
     for(let i=0;i<3;i++){
       const u=x+.31*(i-1),v=z+.16*sin(i*2.37),r=i===1?.35:.24;
       gem(land,[u,y+r*.32,v],r,r*.62,i===1?0x43885d:0x629953);

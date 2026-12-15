@@ -90,7 +90,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 右侧硬质活动平台：圆角矩形 x 2.2~4.5 × z 4.7~6.4（圆角 r=0.3），
     // 四周草坪边距 0.75~0.85（右围栏 0.85／前围栏 0.75／主道 0.85／北缘 0.75），硬质铺装（底 0.03、顶 0.05）
     {
-      const x0 = 2.2, x1 = 4.5, z0 = 4.7, z1 = 6.4, r = 0.3;
+      const tea=LAYOUT.gardenTea;
+      const x0=tea.x-tea.halfWidth,x1=tea.x+tea.halfWidth,z0=tea.z-tea.halfDepth,z1=tea.z+tea.halfDepth,r=.3;
       const y0 = -z1, y1 = -z0; // Shape y=-z
       const s = new THREE.Shape();
       s.moveTo(x0 + r, y0);
@@ -302,12 +303,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         g.add(plant(i % 2 === 0 ? "rose" : "hydrangea", fx, 0.028, fz, 0.32, 0.26, 71 + i * 19,
           { leaf: m.leaf, tip: m.mintLeaf, bloom: i % 2 === 0 ? m.shutterPink : m.windowTrim }, 0.32));
       }
-      // Seat faces west toward the fountain. The complete footprint clears
-      // the outer 1.582 m curb and leaves a grass gap; no part rests on the apron.
+      // Northwest lawn, facing the fountain with a clear apron.
       const fb = new THREE.Group();
       fb.name = "fountain_french_bench";
-      fb.position.set(fp.cx + fp.r + 1.0, 0.025, fp.cz);
-      fb.rotation.y = -Math.PI / 2;
+      fb.position.set(fp.cx-1.92,.025,fp.cz-1.65);
+      fb.rotation.y = Math.atan2(fp.cx-fb.position.x,fp.cz-fb.position.z);
       fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
       fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));
       for (const sx of [-0.36, 0.36]) {

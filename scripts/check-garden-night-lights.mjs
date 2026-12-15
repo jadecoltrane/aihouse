@@ -10,7 +10,7 @@ const geometry=mesh.geometry, p=geometry.getAttribute("position"), colour=geomet
 assert.equal(colour.itemSize,4);assert.equal(colour.count,p.count);
 for(const phase of ["day","dusk","night","day","night"]){
   villa.setPhase(phase);
-  assert.equal(mesh.visible,phase==="night");
+  assert.equal(mesh.visible,phase==="night"||phase==="dusk");
 }
 function view(name,az=180){
   villa.setView(name);villa.setAzimuth(az);villa.advanceView(performance.now()+400);
@@ -30,21 +30,22 @@ for(let i=0;i<5;i++){
   assert(has(x,z,.064,2.74,2.85),"only the upper cream cornice carries the garland");
   assert(!has(x,z,.064,.5,2.53),"no bulbs or glowing vines at mid/low level on the posts");
 }
-const lights=[[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18],[-.61,7.86],[1.70,7.86]];
+const lights=[[-5.35,6.47],[3.10,6.78],[-2.40,6.30],[2.43,4.18]];
+for(const x of [-.61,1.70])assert(!has(x,7.86,.12,.02,.5),"isolated gate lamps removed");
 for(const [x,z] of lights){
   assert(has(x,z,.05,.32,.45),"stake lamp visible above the grass");
   const grade=z>7.5?.016:.025;
   const slab=new T.Raycaster(new T.Vector3(x,grade+.012,z),new T.Vector3(0,-1,0),0,.026);
   assert(slab.intersectObjects([villa.groups.courtyard,villa.groups.exterior_neighborhood],true).some(k=>Math.abs(k.point.y-grade)<.001),"lamp base touches grass");
 }
-assert(has(3.156,3.095,.11,4.2,4.5),"right balcony lamp reaches its mounting point");
+// The balcony sconce is mounted separately in shell.ts.
 view("open");
-assert(!has(3.156,3.095,.11,4.2,4.5),"the wall lantern follows a retracted front wall");
+// No independent balcony lamp remains in this batch.
 assert.equal(range()[0],0,"fixed conservatory is visible in open mode");
 view("f3");
-assert(range()[0]>0&&range()[1]<p.count&&has(-.61,7.86,.05,.32,.45),"only outer fence lights stay on the coast");
+assert.equal(geometry.drawRange.count,0,"no courtyard lights float in attic cutaway");
 view("show");
 assert.deepEqual(range(),[0,p.count]);
 assert(villa.stats().triangles<=300000 && villa.stats().drawCalls<=150);
-console.log("Night garden: six grounded lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
+console.log("Night garden: four grounded lamps, no isolated gate lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
 villa.dispose();

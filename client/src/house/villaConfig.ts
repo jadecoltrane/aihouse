@@ -121,6 +121,7 @@ export const LAYOUT = {
   fountain: { cx: -3.35, cz: 5.55, r: 1.0 }, // 喷泉水塘：缩小 20%（Ø2.0），左草坪居中；弧形步道改道北边让开
   // Common world offset for the rear arbour, its garlands and ground glow.
   rearArbour: { offsetX: -2.0, beamX0: -2.6, beamX1: -1.0, beamZ: [-6.65,-5.95], beamBottom: 1.95 },
+  gardenTea: { x: 3.80, z: 5.55, halfWidth: 1.15, halfDepth: .85, y: .05 },
   gateX: 0.55,
 } as const;
 

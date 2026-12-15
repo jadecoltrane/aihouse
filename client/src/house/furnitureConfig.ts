@@ -9,7 +9,7 @@ import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
 import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
-import { FLOOR_Y } from "./villaConfig";
+import { FLOOR_Y, LAYOUT } from "./villaConfig";
 
 /**
  * 阶段三 · 数据驱动家具与交互点配置表（furnitureConfig）。
@@ -439,12 +439,12 @@ export const FURNITURE_CATALOG: FurnitureItemConfig[] = [
     floor: 0,
     tags: ["Work_Meeting", "Life_Food"],
     blocking: true,
-    footprint: { x0: 2.77, x1: 3.93, z0: 4.97, z1: 6.13 },
+    footprint: { x0: LAYOUT.gardenTea.x-.58, x1: LAYOUT.gardenTea.x+.58, z0: LAYOUT.gardenTea.z-.58, z1: LAYOUT.gardenTea.z+.58 },
     slots: [
-      { id: "meeting_ne", x: 3.95, y: 0.05, z: 4.95, facingDeg: 225, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "meeting_se", x: 3.95, y: 0.05, z: 6.15, facingDeg: 315, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "meeting_sw", x: 2.75, y: 0.05, z: 6.15, facingDeg: 45, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
-      { id: "meeting_nw", x: 2.75, y: 0.05, z: 4.95, facingDeg: 135, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_ne", x: LAYOUT.gardenTea.x+.60, y: LAYOUT.gardenTea.y, z: LAYOUT.gardenTea.z-.60, facingDeg: 225, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_se", x: LAYOUT.gardenTea.x+.60, y: LAYOUT.gardenTea.y, z: LAYOUT.gardenTea.z+.60, facingDeg: 315, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_sw", x: LAYOUT.gardenTea.x-.60, y: LAYOUT.gardenTea.y, z: LAYOUT.gardenTea.z+.60, facingDeg: 45, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
+      { id: "meeting_nw", x: LAYOUT.gardenTea.x-.60, y: LAYOUT.gardenTea.y, z: LAYOUT.gardenTea.z-.60, facingDeg: 135, action: "Sit", seatHeight: SEAT_HEIGHTS.chair },
     ],
   },
 ];

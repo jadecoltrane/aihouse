@@ -53,7 +53,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84);
   }
 
-  // Six low spun-brass path lamps beside (not through) the planting.
+  // Four low spun-brass path lamps inside the garden planting.
   // Keep the gate centre and the paved approach entirely free of hardware.
   function stake(x:number,z:number,base:number){
     const h=.32,phase=x*.162+z*.087;
@@ -62,7 +62,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     breath.mark(phase,()=>lantern(x,base+h+.045,z,.046,.042,.092,milk));
     lantern(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
-  for(const [x,z] of [[-5.35,6.47],[4.50,6.38],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
+  for(const [x,z] of [[-5.35,6.47],[3.10,6.78],[-2.40,6.30],[2.43,4.18]] as const)stake(x,z,.025);
 
   // Rear arbour moved away from the gate. Use its shared local layout
   // plus world offset; the garlands must travel with the actual beams.
@@ -130,10 +130,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   };
   wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.18);
   wash(.55,.058,4.05,.88,.56,.15);
-  const outside=positions.length/3;
-  stake(-.61,7.86,.016);
-  stake(1.70,7.86,.016);
-  const outsideEnd=positions.length/3;
+  // No freestanding lamps outside the main gate.
   // Warm string swags along the 1F west wall, above the climbing roses.
   for (let i = 0; i <= 14; i++) {
     const u = i / 14;
@@ -207,11 +204,10 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   glows.add(beadGlows);
   glows.visible=false;
   root.add(glows);
-  // Fence lights stay with the neighborhood. Courtyard and wall-dependent
-  // sections bookend them, so cutaways need only change a single drawRange.
+  // All remaining fixtures belong to the courtyard; hide the batch in cutaways.
   const sync=()=>{
     const courtyardVisible=!!groups.courtyard?.visible;
-    geometry.setDrawRange(courtyardVisible?0:outside,courtyardVisible?count:outsideEnd-outside);
+    geometry.setDrawRange(0,courtyardVisible?count:0);
     // All fairy-light halos belong to the courtyard/building, not the
     // independent outer path lamps. Do not leave them in mid-air in cutaways.
     beadGlows.visible=courtyardVisible;

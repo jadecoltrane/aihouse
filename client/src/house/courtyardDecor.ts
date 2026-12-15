@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { cyl, type Materials } from "./materials";
 import { FURNITURE_COLORS, SEAT_HEIGHTS, seatsOf, seatRotation } from "./furnitureConfig";
 import type { GroupMap } from "./shell";
+import { LAYOUT } from "./villaConfig";
 
 /**
  * 庭院精装与法式花园（furn_courtyard）：
@@ -61,7 +62,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     { x: -5.15, z: -5.55, scale: 1, h: 2.35, r: 0.95, seed: 11 },
     { x: 4.55, z: -5.95, scale: 0.86, h: 2.15, r: 0.85, seed: 23 },
     { x: -5.42, z: 5.95, scale: 1.04, h: 2.25, r: 0.9, seed: 37 },
-    { x: 4.93, z: 6.42, scale: 0.48, h: 2.05, r: 0.8, seed: 53 },
+    { x: 4.87, z: 6.72, scale: 0.48, h: 2.05, r: 0.8, seed: 53 },
   ];
   for (const t of treeSpecs) {
     const tree = new THREE.Group();
@@ -144,7 +145,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
 
   /* ---------- 2. 右侧硬质平台：奶油荷叶边遮阳伞＋法式下午茶桌椅 ---------- */
   {
-    const cx = 3.35, cz = 5.55, yFloor = 0.05;
+    const {x:cx,z:cz,y:yFloor}=LAYOUT.gardenTea;
     // 遮阳伞石底座（y 0.05~0.12）
     const uBase = cyl(0.22, 0.25, 0.07, urnStone, cx, yFloor + 0.035, cz, 12);
     uBase.castShadow = false;
