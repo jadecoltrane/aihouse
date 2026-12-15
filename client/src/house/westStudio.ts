@@ -50,7 +50,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
   };
   const casing=faceted(points,ix);
   add("arch",casing,m.windowTrim,0,0,0);
-  const sakura=new T.MeshStandardMaterial({color:0xeccfd6,roughness:.76}); // 百叶叶面：冰淇淋屋粉的浅一档，与百叶板同系
+  const sakura=m.shutterSlat; // Shared phase-controlled finish on the exposed louvers and pink roses.
   for(const side of [-1,1]){
     const x=side*width/6;
     const head=hh-.032-rise*(1-Math.sqrt(1-(x/(hw-.039))**2));

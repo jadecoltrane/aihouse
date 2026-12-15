@@ -34,7 +34,7 @@ export function addSunroomCanopy(g:T.Group,m:Materials,top:number){
   // world position before the slab/furniture batch removes child groups.
   const lightAnchor=new T.Object3D();lightAnchor.name="sunroom_main_lamp_anchor";
   lightAnchor.position.set(x,y-.093,z);
-  lightAnchor.userData.roomLamp={y:0,range:3.30,power:1.0,kind:"pendant",priority:5,main:false};
+  lightAnchor.userData.roomLamp={y:0,range:3.30,power:.75,kind:"pendant",priority:5,main:false};
   g.add(lightAnchor);
   stem([x,top,z],[x,y,z],.015,m.brassMatte);
   part(new T.CylinderGeometry(.08,.047,.056,8).translate(x,top-.028,z),m.brassMatte);

@@ -281,6 +281,7 @@ export interface Materials {
   shutterPink: THREE.MeshStandardMaterial;
   /** 百叶本体：与屋顶瓦同款冰淇淋屋粉（主人 2026-12-14 定，替鼠尾草灰绿）。 */
   shutterBody: THREE.MeshStandardMaterial;
+  shutterSlat: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
   walnut: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
@@ -375,7 +376,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     }),
     elevatorTrim: new THREE.MeshStandardMaterial({
       color: 0xfbf6ee, roughness: 0.58, metalness: 0,
-      emissive: 0xfff2dc, emissiveIntensity: 0,
+      emissive: 0xfff2dc, emissiveIntensity: 0, userData:{keepPhaseMaterial:true},
     }),
     // 2026-12-11 屋顶返修 P1：共用瓦片材质同样带极轻微暖粉漫反射（白天 0.06），
     // applyPhaseToMaterials 按相位同步更新（老虎窗带用它，定义见上）
@@ -414,6 +415,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     }),
     shutterPink: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
     shutterBody: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.shutterBodyPink, roughness: 0.7, userData:{keepPhaseMaterial:true} }),
+    // The actual outward-facing louvers used to have an untracked local material.
+    shutterSlat: new THREE.MeshStandardMaterial({color:0xeccfd6,roughness:.76,userData:{keepPhaseMaterial:true}}),
     wood: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodLight, roughness: 0.85 }),
     walnut: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.woodWalnut, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
@@ -501,7 +504,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 粉色法式百叶窗：黄昏/夜晚微暖粉漫反射，在夜色下依旧粉嫩温柔
   m.shutterPink.emissive.setHex(0xf0b2c4);
   m.shutterBody.emissive.setHex(0xe8c3cb);
-  m.shutterPink.emissiveIntensity=m.shutterBody.emissiveIntensity=isBright ? 0.02 : phase === "dusk" ? 0.09 : 0.20;
+  m.shutterPink.emissiveIntensity=isBright ? .02 : phase === "dusk" ? .09 : .20;
+  m.shutterBody.emissiveIntensity=isBright ? .02 : phase === "dusk" ? .09 : .25;
+  m.shutterSlat.emissive.setHex(0xeccfd6);
+  m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .10 : .30;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(phase === "night" ? 0x3d5f4b : (m.sunlitLook ? SUNNY.lawn : 0xa9c08a));
   m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
@@ -513,7 +519,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.mintLeaf.emissiveIntensity = phase === "night" ? 0.16 : phase === "dusk" ? 0.06 : 0;
   // 电梯骨架与轿厢结合 roomBounce 暖光，保持温润奶白不过曝
   m.elevatorTrim.emissive.setHex(0xfff0d8);
-  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .045 : .070;
+  m.elevatorTrim.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .045 : .085;
   m.entryStrip.emissiveIntensity = isBright ? 0 : phase === "dusk" ? .21 : .52;
   m.lampWarm.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffc062);
   m.lampWarm.emissiveIntensity = PHASE_LOOK[phase].lampEmissive;

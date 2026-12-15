@@ -50,7 +50,7 @@ const shaftWash=`
   float strip=1.-smoothstep(.021,.024,length(corner));
   // Broad cabin/shaft fill plus a slightly brighter corner-rail accent.
   // Reuses the same bedtime-gated gain as the rest of the interior.
-  vRoomP.w=.20+.31*strip;
+  vRoomP.w=.24+.12*strip;
 `;
 // Vertex falloff only on the conservatory arc, pergola and front steps.
 // Do not lift the entire garden, sea or sky with a global exposure change.
@@ -64,7 +64,7 @@ const gardenWash=`
   // the wash: the long triangles have no intermediate vertices.
   float porch=(1.-smoothstep(1.30,1.82,abs(p.x-.55)))*(1.-smoothstep(.87,1.6,abs(p.y-3.72)));
   float stone=1.-smoothstep(1.01,1.13,length(p-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz})));
-  vRoomP.w=.32*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
+  vRoomP.w=.14*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
 `;
 // Reuse the wall's existing slot so the glow leaves with the portico.
 // Shade the flutes by orientation; soften the falloff from the pendant
@@ -126,6 +126,7 @@ export function bindRoomBounce(root:T.Group){
     // the mouldings and landing lit along with the vertex-colour parts.
     const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xfffdf9 || mat.emissive.getHex()===0xffebd0;
     const liftIvory=mat.emissive.getHex()===0xfff2dc || mat.emissive.getHex()===0xfff0d8;
+    const liftPart=hasAncestor(o,/^(elevator_shaft|elevator_f[123]|paris_lift_car)$/);
     const entryRanges=o.name==="wall_batch" && (mat.vertexColors||trim) && mat.metalness<.1
       ? o.userData.wallRanges : undefined;
     const entrySlot:number|undefined=entryRanges
@@ -137,7 +138,7 @@ export function bindRoomBounce(root:T.Group){
       :paper?"paper"
       :slab?"floors"
       :roofCeiling?"ceiling"
-      :hasAncestor(o,/^(elevator_f[123]|paris_lift_car)$/)?"lift"
+      :liftPart?"lift"
       :parent==="courtyard"?"garden"
       :hasAncestor(o,/^furn_[123]f$/)?"furniture"
       :null;
@@ -147,7 +148,7 @@ export function bindRoomBounce(root:T.Group){
       if(pass==="furniture"){
         if(mat.metalness>0.55 || isGlowingLamp)return;
       } else if(pass==="lift"){
-        if(mat.metalness>0.35 || (mat.emissive.getHex()!==0 && !liftIvory))return;
+        if(mat.metalness>0.35 || (mat.emissive.getHex()!==0 && !liftIvory && mat.emissiveIntensity>.15))return;
       } else {
         if(mat.metalness>.1 || (mat.emissive.getHex()!==0 && !(pass==="garden" && (mat.vertexColors||trim))))return;
       }
@@ -174,7 +175,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v14-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v15-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -192,6 +193,13 @@ export function bindRoomBounce(root:T.Group){
             outgoingLight += roomBounceGain * spill * ${indoor ? "mix(.45,.42,roomNightMix)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
+          // The elevator has its own broad diffuse floor, rather than
+          // competing with the five lamp slots on each storey. Opaque
+          // panels and rails only; transparent glazing never enters this pass.
+          ${pass==="lift"?`
+            vec3 cabinFill=diffuseColor.rgb*vec3(.39,.365,.345);
+            outgoingLight=mix(outgoingLight,max(outgoingLight,cabinFill),roomBounceGain);
+          `:""}
           // Bedtime plaster is soft rose-taupe, not an illuminated white
           // panel. Relief has its own value so the trim stays legible.
           ${slab||roofCeiling?`

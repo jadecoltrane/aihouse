@@ -741,7 +741,7 @@ export function buildVilla(opts?: {
       });
       phaseTracks=[];
       const offMaterials=new Set<THREE.Material>([mats.lampWarm,mats.entryLamp,mats.entryStrip,mats.lampElevatorCrown,mats.wallInner,mats.curtainCream,mats.curtainPink,mats.floor,mats.roofInner,mats.ceilingTrim,mats.elevatorTrim,mats.glass,mats.glassInner,mats.glassDark,mats.glassElevator]);
-      const exteriorFinishes=new Set<THREE.Material>([mats.wall,mats.trim,mats.windowTrim,mats.roof,mats.shutterPink,mats.shutterBody,mats.mintLeaf,vcBatch.warm,vcBatch.frame,vcBatch.metal,mats.brassMatte,mats.gold,mats.sideDoorCream,mats.sideDoorPink,mats.sideDoorGold]);
+      const exteriorFinishes=new Set<THREE.Material>([mats.wall,mats.trim,mats.windowTrim,mats.roof,mats.shutterPink,mats.shutterBody,mats.shutterSlat,mats.mintLeaf,vcBatch.warm,vcBatch.frame,vcBatch.metal,mats.brassMatte,mats.gold,mats.sideDoorCream,mats.sideDoorPink,mats.sideDoorGold]);
       materials.forEach((m,i)=>{
         const states=snapshots.map(s=>s.mats[i]!);
         const v=m as THREE.MeshStandardMaterial;
