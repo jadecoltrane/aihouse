@@ -26,15 +26,28 @@ export function penaltyOf({ p0 = 0, p1 = 0, p2 = 0, verifyPassed = true }) {
   return p0 * 10 + p1 * 3 + p2 + (verifyPassed ? 0 : 5);
 }
 
+// 卡文案铁律（2026-12-16 Jade 定）：标题/说明/评审/下一步全用人话，
+// 写清谁干了什么、检查结果怎样、你点什么会发生什么。禁止术语
+// （pipeline/typecheck/import/commit/verify/P0/penalty/盲审/流水线…），
+// 术语只留在代码和成员之间的技术文件里，不进给 Jade 看的卡。
 export function formatMetricsReport(history, best) {
-  const lines = history.map(
-    (h) =>
-      `第${h.iter}轮 commit=${h.commitSha ?? "-"} verify=${h.verifyPassed ? "过" : "挂"} ` +
-      `P0=${h.p0} P1=${h.p1} P2=${h.p2} penalty=${h.penalty}${h.summary ? " " + h.summary : ""}`,
-  );
-  if (best) lines.push(`推荐版本：第${best.iter}轮 ${best.commitSha ?? "-"}（未自动回滚，等 Jade 拍板）`);
+  const lines = history.map((h) => {
+    const problems = [];
+    if (h.p0) problems.push(`${h.p0} 个必须改的大问题`);
+    if (h.p1) problems.push(`${h.p1} 个要改的问题`);
+    if (h.p2) problems.push(`${h.p2} 个小毛病`);
+    return (
+      `第 ${h.iter} 轮：${h.verifyPassed ? "自动检查通过了" : "自动检查没通过"}，` +
+      `评审${problems.length ? `挑出 ${problems.join("、")}` : "没挑出问题"}` +
+      `${h.summary ? `。这一轮干的是：${h.summary}` : ""}`
+    );
+  });
+  if (best && history.length > 1)
+    lines.push(`几轮里最好的是第 ${best.iter} 轮。我没有自己退回旧版，留哪一版等你定。`);
   return lines.join("\n");
 }
+
+const severityWords = { P0: "必须改", P1: "要改", P2: "小毛病" };
 
 // 报卡 payload：护栏 3 在这里写死——screenshot 永远不进卡。
 export function buildReportPayload({ actor, title, history, best, latestSha, reviewer, issues, stopReason, changedFiles = [] }) {
@@ -45,11 +58,16 @@ export function buildReportPayload({ actor, title, history, best, latestSha, rev
     changedFiles,
     reviewBy: reviewer,
     reviewText:
-      (stopReason ? `停机原因：${stopReason}\n` : "") +
+      (stopReason ? `为什么停在这里：${stopReason}\n` : "") +
       (issues?.length
-        ? issues.map((i) => `[${i.severity}] ${i.file ?? ""} ${i.fixInstruction ?? ""}`).join("\n")
-        : "盲审无 P0/P1 问题。"),
-    nextStep: "等 Jade 在工作台看过后拍板：继续 / 改方向 / 先停。未拍板不自动下一步。",
+        ? issues
+            .map((i) => `· ${severityWords[i.severity] ?? "要改"}：${i.fixInstruction ?? ""}`)
+            .join("\n")
+        : "评审看过了，没有挑出要改的问题。"),
+    nextStep:
+      "你看完这张卡再点：点「继续」，我就按上面写的接着往下干；" +
+      "点「改方向」，写一句你想改成什么样，我照新方向重来；" +
+      "点「先停」，这件事就停在这里。你不点，什么都不会自己动。",
     commitSha: latestSha ?? undefined,
   };
   delete payload.screenshot;
@@ -112,16 +130,16 @@ export async function runPipeline({
     if (!best || penalty < best.penalty) best = entry;
     else if (iter > 1 && penalty > best.penalty) {
       // 护栏 1：恶化只停机报卡，保留现场，绝不硬回滚。
-      stopReason = `第${iter}轮指标恶化（penalty ${penalty} > 最优 ${best.penalty}），停机保留现场`;
+      stopReason = `第 ${iter} 轮改得比前面还差，我停下来了，改动都留着没动，等你定留哪一版`;
       break;
     }
     if (verifyPassed && p0 === 0 && p1 === 0) break; // 干净通过，出卡停住
-    if (iter === maxIters) stopReason = `返修轮次用完（${maxIters} 轮）仍有 P0/P1 或校验未过，停机报卡`;
+    if (iter === maxIters) stopReason = `来回改了 ${maxIters} 轮，还是有问题没改干净，我停下来等你定怎么办`;
   }
 
   const payload = buildReportPayload({
     actor,
-    title: title ?? `流水线结果：${card.id ?? card.cardId ?? "未命名卡"}`,
+    title: title ?? "这一轮干完了，等你看",
     history,
     best,
     latestSha,
@@ -168,7 +186,7 @@ export function createPipelineLauncher({ stateDir, log }) {
         instruction: "干净会话执行任务，干完 git commit，只回 JSON {commitSha, summary, changedFiles}。禁止 git reset --hard。" });
     const reviewer = async ({ iter, commitSha, verifyLog, screenshotPath, spec, rubric }) =>
       reviewCall({ kind: "pipeline-blind-review", iter, commitSha, verifyLog, screenshotPath, spec, rubric,
-        instruction: "零历史盲审，只看 spec/rubric/diff/校验日志/截图路径，只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}。" });
+        instruction: "零历史盲审，只看 spec/rubric/diff/校验日志/截图路径，只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}。fixInstruction 会原样写进给 Jade 看的卡，必须用人话说清哪里不对、要改成什么样，禁止术语和文件名堆砌。" });
     reviewer.member = context.reviewer;
     const verify = async () => {
       if (!Array.isArray(context.verifyCmd) || !context.verifyCmd.length)

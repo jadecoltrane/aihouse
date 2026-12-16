@@ -16,13 +16,13 @@ assert.throws(() => assertCardGate({ seen: true, decision: "pause" }), /not appr
 let reported = null;
 let reviewerSawScreenshot = false;
 const rounds = [
-  { sha: "aaa111", issues: [{ severity: "P1", file: "a.ts", fixInstruction: "fix a" }] },
-  { sha: "bbb222", issues: [{ severity: "P0", file: "a.ts", fixInstruction: "worse" }] },
+  { sha: "aaa111", issues: [{ severity: "P1", file: "a.ts", fixInstruction: "把 a 处改对" }] },
+  { sha: "bbb222", issues: [{ severity: "P0", file: "a.ts", fixInstruction: "这里改错了，改回去" }] },
 ];
 const result = await runPipeline({
   card,
-  title: "测试流水线",
-  builder: async ({ iter }) => ({ commitSha: rounds[iter - 1].sha, summary: `round ${iter}` }),
+  title: "测试这一轮",
+  builder: async ({ iter }) => ({ commitSha: rounds[iter - 1].sha, summary: `第 ${iter} 轮的改动` }),
   verify: async () => ({ passed: true, log: "ok", screenshotPath: ".aihouse/runs/x/iter.png" }),
   reviewer: Object.assign(
     async ({ iter, screenshotPath }) => {
@@ -34,13 +34,19 @@ const result = await runPipeline({
   reportCard: async (payload) => { reported = payload; },
 });
 assert.equal(result.history.length, 2, "恶化在第 2 轮停机");
-assert.match(result.stopReason, /恶化/);
+assert.match(result.stopReason, /比前面还差/);
 assert.equal(result.best.commitSha, "aaa111", "推荐版本是最优轮");
 assert.equal(reported.commitSha, "bbb222", "卡上填最新现场，不回滚");
 assert.ok(!("screenshot" in reported), "护栏3：报卡 payload 无 screenshot");
 assert.ok(reviewerSawScreenshot, "截图只传给盲审");
-assert.match(reported.summary, /推荐版本/);
-assert.match(reported.nextStep, /等 Jade/);
+assert.match(reported.summary, /最好的是第 1 轮/);
+assert.match(reported.nextStep, /点「继续」/);
+// 卡文案人话：标题/说明/评审/下一步不许有术语
+assert.doesNotMatch(
+  [reported.title, reported.summary, reported.reviewText, reported.nextStep].join("\n"),
+  /pipeline|typecheck|import|commit|verify|penalty|\bP[012]\b|盲审|流水线|返修/i,
+  "卡文案不许有术语",
+);
 
 // 干净通过：一轮出卡即停，不串联
 let cleanReports = 0;

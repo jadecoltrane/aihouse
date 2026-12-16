@@ -13,7 +13,28 @@ import * as schema from "./schema";
  * - 每张卡必须带改动说明（summary 必填）和下一步；截图可选，
  *   只有画面相关的步骤才带，字节存 blobs、库里只存 key，
  *   截图只在工作台里给 Jade 看，不往外发。
+ *
+ * 卡文案铁律（2026-12-16 Jade 定，她原话「这些能不能写人话啊
+ * 我已经看不懂你们在干嘛」）：标题/说明/评审/下一步全用人话，
+ * 写清谁干什么、你点什么、点了会发生什么。禁止术语进卡
+ * （pipeline/typecheck/import/commit/verify/P0/penalty/盲审/
+ * 流水线/返修…），服务端直接拒收带术语的卡，报卡的人改成人话
+ * 再报。文件名只进 changedFiles、版本号只进 commitSha，
+ * 这两个字段不算文案。
  */
+
+const jargonPattern =
+  /pipeline|typecheck|import|commit|verify|penalty|\bP[012]\b|盲审|流水线|返修|校验未过|停机/i;
+
+function assertPlainWords(fields: Record<string, string | undefined>) {
+  for (const [name, text] of Object.entries(fields)) {
+    if (text && jargonPattern.test(text)) {
+      throw Error(
+        `卡的「${name}」里有术语，Jade 看不懂。改成人话再报：写清谁干什么、你点什么、点了会发生什么。`,
+      );
+    }
+  }
+}
 
 const table = schema.workbenchCards;
 
@@ -153,7 +174,7 @@ export const workbenchActions = {
 
   reportWorkbenchStep: defineAction({
     description:
-      "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; attach a screenshot only for visual steps (PNG/JPEG/WebP, generated locally from the real build).",
+      "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; attach a screenshot only for visual steps (PNG/JPEG/WebP, generated locally from the real build). ALL card copy (title/summary/reviewText/nextStep/nextIfNot) must be plain human language Jade can read at a glance: who did what, what she taps, what happens when she taps it. No jargon (pipeline/typecheck/import/commit/verify/P0/penalty/盲审/流水线/返修) — the server rejects cards containing it.",
     request: z.object({
       actor: z.string().trim().min(1).max(40),
       title: z.string().trim().min(1).max(120),
@@ -174,6 +195,13 @@ export const workbenchActions = {
     }),
     response: cardShape,
     async handler(ctx, args) {
+      assertPlainWords({
+        标题: args.title,
+        说明: args.summary,
+        评审: args.reviewText,
+        下一步: args.nextStep,
+        不做会怎样: args.nextIfNot,
+      });
       const id = `W-${crypto.randomUUID()}`;
       let screenshotKey: string | null = null;
       if (args.screenshot) {
@@ -206,6 +234,45 @@ export const workbenchActions = {
       if (!row) throw Error("卡没报上，再试一次。");
       ctx.invalidateQueries(["workbenchCards"]);
       return toOut(ctx, row);
+    },
+  }),
+
+  rewriteWorkbenchCardCopy: defineAction({
+    description:
+      "Host/agent only: rewrite an existing card's copy (title/summary/reviewText/nextStep/nextIfNot) into plain human language without changing its status, seen flag or decision. Same no-jargon rule as reporting a card.",
+    request: z.object({
+      id: z.string(),
+      title: z.string().trim().min(1).max(120).optional(),
+      summary: z.string().trim().min(1).max(2000).optional(),
+      reviewText: z.string().trim().max(4000).optional(),
+      nextStep: z.string().trim().min(1).max(500).optional(),
+      nextIfNot: z.string().trim().max(500).optional(),
+    }),
+    response: cardShape,
+    async handler(ctx, args) {
+      assertPlainWords({
+        标题: args.title,
+        说明: args.summary,
+        评审: args.reviewText,
+        下一步: args.nextStep,
+        不做会怎样: args.nextIfNot,
+      });
+      await readRow(ctx, args.id);
+      const patch: Partial<typeof table.$inferInsert> = {};
+      if (args.title !== undefined) patch.title = args.title;
+      if (args.summary !== undefined) patch.summary = args.summary;
+      if (args.reviewText !== undefined) patch.reviewText = args.reviewText;
+      if (args.nextStep !== undefined) patch.nextStep = args.nextStep;
+      if (args.nextIfNot !== undefined) patch.nextIfNot = args.nextIfNot;
+      const [next] = await ctx
+        .db<typeof schema>()
+        .update(table)
+        .set(patch)
+        .where(eq(table.id, args.id))
+        .returning();
+      if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      ctx.invalidateQueries(["workbenchCards"]);
+      return toOut(ctx, next);
     },
   }),
 

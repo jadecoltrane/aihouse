@@ -328,3 +328,9 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 - Jade 在空间工作台点继续/改方向/先停后，空间先落库（主记录），再把拍板事件追加到 room-journal 分支 `room/workbench-decisions.json`（seq 递增，含 cardId/decision/note/decidedAt）。GitHub 写失败不丢拍板：卡上留 `decision_event_pending=1`，下次列表读取时补写。
 - 桥每 60 秒轮询该文件（`src/workbench-decisions.mjs`）：新 seq 先落本地 `state/workbench-decisions.json`（含 processedSeq 水位去重），再敲门铃 `state/dispatch-doorbell.json`，现有 villa-host-queue Hook 唤醒小叽；小叽从本地 state 读卡号/决定/备注后继续或打回。首次运行只对齐水位、不敲旧事件；桥重启不重复敲。
 - 卡点不变：没看过的卡不能继续/改方向（服务端拦）、无超时自动继续、下游没拍板不启动（小叽派下一棒前先查卡状态）。别墅不恢复派活入口，派活仍走聊天直找成员或跟小叽说。
+
+### 工作台卡文案：全用人话（2026-12-16 Jade 定）
+- Jade 原话：「这些能不能写人话啊 我已经看不懂你们在干嘛」。卡的标题/说明/评审/下一步/不做会怎样，全部写她一眼能看懂的人话：谁干什么、你点什么、点了会发生什么、不点会怎样。
+- 禁止术语进卡：pipeline、typecheck、import、commit、verify、P0/P1/P2、penalty、盲审、流水线、返修等一律不许出现，服务端 `reportWorkbenchStep`/`rewriteWorkbenchCardCopy` 直接拒收。术语只留在代码和成员之间的技术文件里。
+- 说法对照：自动检查（不说 typecheck/verify）、评审看过了（不说盲审）、必须改/要改/小毛病（不说 P0/P1/P2）、来回改了几轮（不说返修轮次）、这一版（不说 commit，版本号只进 commitSha 字段）、改过的文件只进 changedFiles，不堆进正文。
+- 例：标题「第一次试新流程：让网页 GPT 清掉 3 处没用的旧代码」；说明写清谁干、只动什么、不动什么；下一步写清点「继续/改方向/先停」分别发生什么。
