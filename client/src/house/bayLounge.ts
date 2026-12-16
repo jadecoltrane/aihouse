@@ -1,16 +1,48 @@
 import * as T from "three";
-import type {PaintBatch} from "./malibu";
+import type { PaintBatch } from "./malibu";
 
 type P=[number,number,number];
 const IVORY=0xe6d9bf, CORAL=0xd98a9c, OAK=0xb98a63;
-// Whole lounge group moved to the EAST shore (Jade 2026-12-16, repeated):
-// chairs/fire centred at x=6.35, swing further east at the water's edge
-// facing the sea (seat back on the south side, sitter looks north).
+// The lounge layout below is authored on its original frame: fire at
+// (X, Z), swing seaward of it, seat facing north out to sea.
 const X=6.35, Z=-19.39;
+// Jade (2026-12-16, repeated): in her coast view the group still sat on
+// the LEFT — move it to the RIGHT side of that view, at the water's edge
+// and facing the sea. In world space that is the north-east shore: the
+// wrapper rotates the authored frame about the fire anchor by YAW so
+// the seat looks along the shore normal (out over the NE bay), then
+// translates it to ANCHOR. DROP grounds the footings on the sloping
+// sand (shore grade falls ~4cm across the swing's seaward reach).
+const ANCHOR={x:16.8,z:-9.7}, YAW=-Math.PI/3, DROP=.04;
+const CY=Math.cos(YAW), SY=Math.sin(YAW);
+
+/** Rigidly re-frames every authored point: rotate about (X, Z) by YAW,
+ *  translate to ANCHOR, drop by DROP. Geometry, counts and colours are
+ *  untouched — only the frame changes. */
+class MovedBatch {
+  constructor(private inner:PaintBatch){}
+  private pt(p:P):P{
+    const dx=p[0]-X, dz=p[2]-Z;
+    return [ANCHOR.x+dx*CY+dz*SY, p[1]-DROP, ANCHOR.z-dx*SY+dz*CY];
+  }
+  tri(a:P,b:P,c:P,k:number,kb=k,kc=k){ this.inner.tri(this.pt(a),this.pt(b),this.pt(c),k,kb,kc); }
+  quad(a:P,b:P,c:P,d:P,k:number,kb=k,kc=k,kd=k){ this.inner.quad(this.pt(a),this.pt(b),this.pt(c),this.pt(d),k,kb,kc,kd); }
+  geo(g:T.BufferGeometry,k:number){
+    g.translate(-X,0,-Z); g.rotateY(YAW); g.translate(ANCHOR.x,-DROP,ANCHOR.z);
+    this.inner.geo(g,k);
+  }
+  box(x:number,y:number,z:number,w:number,h:number,d:number,k:number,a=0){
+    const [wx,wy,wz]=this.pt([x,y,z]); this.inner.box(wx,wy,wz,w,h,d,k,a+YAW);
+  }
+  tube(a:P,b:P,ra:number,rb:number,k:number,n=7,open=false){
+    this.inner.tube(this.pt(a),this.pt(b),ra,rb,k,n,open);
+  }
+}
 
 /** Open to the sea and the western approach: no platform or tall structure
  * across the neck. Footings embed in the gentle .027–.031 grass grade. */
-export function addBayLounge(land:PaintBatch,night:PaintBatch){
+export function addBayLounge(landIn:PaintBatch,nightIn:PaintBatch){
+  const land=new MovedBatch(landIn), night=new MovedBatch(nightIn);
   const swingZ=-21.15;
   const SX=X+1.0;
   for(const side of [-1,1]){
@@ -86,7 +118,7 @@ export function installBayFire(mat:T.MeshBasicMaterial){
     prior.call(mat,shader,renderer);
     shader.uniforms.bayFireClock=clock;
     shader.vertexShader="uniform float bayFireClock;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-      if(position.y>.16 && position.y<.74 && distance(position.xz,vec2(${X},${Z}))<.30){
+      if(position.y>.16 && position.y<.74 && distance(position.xz,vec2(${ANCHOR.x},${ANCHOR.z}))<.30){
         float tip=max(0.,position.y-.177);
         float wave=sin(bayFireClock*4.35 + position.x*19.)*.63 + sin(bayFireClock*7.7+position.z*11.)*.37;
         transformed.x += wave*tip*.115;
