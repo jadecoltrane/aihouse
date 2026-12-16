@@ -66,3 +66,12 @@
 /* Journal entry: bottom-left circle; badge counts cards waiting on the workbench. */
 .villa-journal-btn{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:grid;place-items:center;width:46px;height:46px;min-height:46px;border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;touch-action:manipulation}
 .villa-journal-badge{position:absolute;top:-4px;right:-4px;display:grid;place-items:center;min-width:19px;height:19px;border-radius:999px;background:#c98a3d;color:#fff;font-size:11px;font-weight:700;padding:0 5px;border:2px solid #fff9ef}
+
+/* 日常页签两节标题 */
+.daily-heading{font-weight:700;font-size:15px;color:#594333;margin:14px 0 8px}
+.daily-heading:first-child{margin-top:2px}
+.agenda-history{margin-top:10px}
+.agenda-history summary{color:#8b7462;font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px}
+/* 成员小气泡：底部悬浮小卡，不遮整屏 */
+.villa-member-bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;width:min(92vw,360px);border-radius:18px;border:1px solid #fff9;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 10px 32px #59433333;padding:10px 12px;color:#594333;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;animation:villa-sheet-in .18s ease-out}
+.villa-member-bubble-close{position:absolute;top:6px;right:8px;display:grid;place-items:center;width:28px;height:28px;min-height:28px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:16px;line-height:1;z-index:1}

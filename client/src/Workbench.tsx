@@ -25,6 +25,15 @@ function commitUrl(sha: string): string | null {
     : null;
 }
 
+/** 项目标签：标题带 [项目名] 前缀就用它，没带默认粉色别墅。 */
+function projectOf(card: Card): string {
+  const m = card.title.match(/^\[([^\]]+)\]\s*/);
+  return m?.[1]?.trim() || "粉色别墅";
+}
+function titleOf(card: Card): string {
+  return card.title.replace(/^\[[^\]]+\]\s*/, "");
+}
+
 function WorkbenchCard({ card }: { card: Card }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(false);
@@ -78,7 +87,7 @@ function WorkbenchCard({ card }: { card: Card }) {
         </span>
         <span className={"wb-status wb-status-" + card.status}>{STATUS_LABEL[card.status]}</span>
       </div>
-      <h3 className="wb-title">{card.title}</h3>
+      <h3 className="wb-title"><span className="wb-project">{projectOf(card)}</span>{titleOf(card)}</h3>
       {waiting && !card.seen && <p className="wb-unseen-tag">还没看过 · 没看过不会自动继续</p>}
       <p className="wb-summary">{card.summary}</p>
       {card.screenshotUrl && (
@@ -95,25 +104,22 @@ function WorkbenchCard({ card }: { card: Card }) {
         )
       ) : (
         <div className="wb-detail">
-          {card.changedFiles.length > 0 && (
-            <div>
-              <h4>改了哪些文件</h4>
-              <ul className="wb-files">
-                {card.changedFiles.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
+          {(card.changedFiles.length > 0 || url) && (
+            <details className="wb-tech">
+              <summary>技术详情</summary>
+              {card.changedFiles.length > 0 && (
+                <ul className="wb-files">
+                  {card.changedFiles.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              )}
               {url && (
                 <a className="wb-commit" href={url} target="_blank" rel="noreferrer">
                   在仓库里看这一版（{card.commitSha!.slice(0, 7)}）↗
                 </a>
               )}
-            </div>
-          )}
-          {card.changedFiles.length === 0 && url && (
-            <a className="wb-commit" href={url} target="_blank" rel="noreferrer">
-              在仓库里看这一版（{card.commitSha!.slice(0, 7)}）↗
-            </a>
+            </details>
           )}
           {card.reviewText && (
             <div>
@@ -213,14 +219,26 @@ export function WorkbenchPanel() {
     staleTime: 15000,
     gcTime: 30 * 60000,
   });
+  const [project, setProject] = useState("全部");
+  const [showHistory, setShowHistory] = useState(false);
   const cards = query.data?.cards ?? [];
-  const waiting = cards.filter((c) => c.status === "waiting");
+  const projects = ["全部", ...Array.from(new Set(cards.map(projectOf)))];
+  const scoped = project === "全部" ? cards : cards.filter((c) => projectOf(c) === project);
+  const waiting = scoped.filter((c) => c.status === "waiting");
+  const history = scoped.filter((c) => c.status !== "waiting");
   const unseen = waiting.filter((c) => !c.seen).length;
   return (
     <div className="wb-panel">
-      {waiting.length > 0 && (
+      {projects.length > 2 && (
+        <nav className="wb-projects" aria-label="按项目看">
+          {projects.map((name) => (
+            <button key={name} type="button" aria-pressed={project === name} onClick={() => setProject(name)}>{name}</button>
+          ))}
+        </nav>
+      )}
+      {scoped.length > 0 && (
         <p className="wb-count" role="status">
-          现在有 {waiting.length} 张卡停在卡点等你{unseen > 0 ? `，其中 ${unseen} 张还没看` : ""}。
+          {project === "全部" ? "全部项目" : project}：待你拍板 {waiting.length} 张{unseen > 0 ? `（${unseen} 张还没看）` : ""}，已处理 {history.length} 张。
         </p>
       )}
       {query.isError && (
@@ -232,9 +250,22 @@ export function WorkbenchPanel() {
       {query.data && cards.length === 0 && (
         <p className="room-empty">还没有工作卡。成员在仓库里做完一步、评审完，卡就会出现在这里等你拍板。</p>
       )}
-      {cards.map((c) => (
+      {query.data && cards.length > 0 && waiting.length === 0 && (
+        <p className="room-empty">现在没有等你拍板的事。</p>
+      )}
+      {waiting.map((c) => (
         <WorkbenchCard key={c.id} card={c} />
       ))}
+      {history.length > 0 && (
+        <div className="wb-history">
+          <button type="button" className="wb-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+            历史记录（{history.length}）{showHistory ? "收起" : "展开"}
+          </button>
+          {showHistory && history.map((c) => (
+            <WorkbenchCard key={c.id} card={c} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

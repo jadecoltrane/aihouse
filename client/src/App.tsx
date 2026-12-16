@@ -4,6 +4,7 @@ import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
 import { TeamBar } from "./TeamBar";
 import { DrawerSheet } from "./VillaDrawer";
+import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import { awakeLighting,localHour } from "./house/continuousEnvironment";
@@ -54,7 +55,7 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
-type Sheet = {kind:"member";memberId:string}|{kind:"detail"}|{kind:"drawer";tab:DrawerTab};
+type Sheet = {kind:"member";memberId:string}|{kind:"detail"}|{kind:"house"}|{kind:"drawer";tab:DrawerTab};
 export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
@@ -87,7 +88,7 @@ export function App() {
   const openTab=useCallback((tab:DrawerTab)=>open({kind:"drawer",tab}),[open]);
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
-    if(action==="journal"||action==="projects"){open({kind:"drawer",tab:action});return;}
+    if(action==="journal"||action==="projects"){open({kind:"drawer",tab:"daily"});return;}
     goFloorView(action);
   },[open,goFloorView]);
   const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
@@ -112,22 +113,24 @@ export function App() {
       {!pure&&!sheet&&<div className="villa-weather" aria-label="上海当前天气">
         <span>上海 · {weatherMode==="live"?(shanghai?shanghai.label+(Number.isFinite(shanghai.temperature)?" "+Math.round(shanghai.temperature)+"°":"")+(weatherStatus==="offline"?"（缓存）":""):weatherStatus==="offline"?"暂不可用":"同步中"):{clear:"晴天预览",cloudy:"阴天预览",rain:"雨天预览",snow:"雪天预览"}[weatherMode]}{dayMode==="auto"&&asleep?" · 休息中":""}</span>
       </div>}
-      {!pure&&!sheet&&<JournalButton onOpen={()=>openTab("journal")}/>}
-      <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
-      {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure} weatherMode={weatherMode} onWeatherMode={setWeatherMode}/>}
+      {!pure&&!sheet&&<JournalButton onOpen={(waiting)=>openTab(waiting>0?"workbench":"daily")}/>}
+      <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
+      {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
     </main>
     {sheet?.kind==="drawer"&&<DrawerSheet key={sheet.tab} initialTab={sheet.tab} height={height} onHeight={setHeight} onClose={close} onLongRead={longRead}/>}
-    {sheet&&(sheet.kind==="member"||sheet.kind==="detail")&&<VillaSheet label={sheet.kind==="member"?"成员状态":"成员状态 · 最近动态"} height={height} onHeight={setHeight} onClose={close}>
-      {sheet.kind==="member"?<MemberSheet key={sheet.memberId} memberId={sheet.memberId} onShowAll={openDrawer}/>:<DetailDrawer/>}
-    </VillaSheet>}
+    {sheet?.kind==="member"&&<div className="villa-member-bubble" role="dialog" aria-label="成员状态">
+      <button type="button" className="villa-member-bubble-close" aria-label="关闭成员状态" onClick={close}>×</button>
+      <MemberSheet key={sheet.memberId} memberId={sheet.memberId}/>
+    </div>}
+    {sheet?.kind==="detail"&&<VillaSheet label="成员状态 · 最近动态" height={height} onHeight={setHeight} onClose={close}><DetailDrawer/></VillaSheet>}
+    {sheet?.kind==="house"&&<VillaSheet label="屋规和共同记忆" height={height} onHeight={setHeight} onClose={close}><HouseSheet/></VillaSheet>}
   </div>;
 }
 
 /**
- * 左下手账圆形按钮：打开统一抽屉的手账页。有卡停在工作台等拍板时
- * 带数字角标，提醒先去拍板。只看和拍板，不派活。
+ * 左下圆形按钮：有卡等拍板直达工作台，没有就进日常。角标是待拍板数。
  */
-function JournalButton({ onOpen }: { onOpen: () => void }) {
+function JournalButton({ onOpen }: { onOpen: (waiting: number) => void }) {
   const query = useQuery({
     queryKey: ["workbenchCards"],
     queryFn: () => api.listWorkbenchCards({}),
@@ -142,8 +145,8 @@ function JournalButton({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       className="villa-journal-btn"
-      aria-label={waiting > 0 ? `打开别墅手账，工作台有 ${waiting} 张卡等你拍板` : "打开别墅手账"}
-      onClick={onOpen}
+      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 张卡等你拍板` : "打开日常"}
+      onClick={() => onOpen(waiting)}
     >
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h13a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5z"/><path d="M5 4v16"/><path d="M9 9h6M9 13h6"/></svg>
       {waiting > 0 && <span className="villa-journal-badge" aria-hidden="true">{waiting}</span>}
@@ -151,12 +154,14 @@ function JournalButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/**
- * 成员卡：点头像打开，只看这个成员（GPT 席位含 Chat／Astra 两位）
- * 现在在干什么。不派活——派活直接找成员本人或跟叽说，别墅里
- * 只留手账、议事和辩论。打开才挂载，数据走轻量状态查询。
- */
-function MemberSheet({ memberId, onShowAll }: { memberId: string; onShowAll: () => void }) {
+/** 屋规 · 共同记忆：从右下「更多」进来，不再占抽屉右上角。 */
+function HouseSheet() {
+  const journal = useRoomJournal();
+  return <div className="villa-journal"><HouseView data={journal.data} /></div>;
+}
+
+/** 成员小气泡：点头像只看在干嘛/休息多久，不占大半屏。 */
+function MemberSheet({ memberId }: { memberId: string }) {
   const memberStatus = useQuery({
     queryKey: ["memberStatus"],
     queryFn: () => api.getMemberStatus({}),
@@ -226,16 +231,7 @@ function MemberSheet({ memberId, onShowAll }: { memberId: string; onShowAll: () 
           })}
         </section>
       )}
-      <p className="mt-3 px-1 text-sm text-[var(--dim)]">
-        要派活儿不用在这里点——直接去找他们，或者跟叽说一声就行。
-      </p>
-      <button
-        type="button"
-        className="mt-2 w-full rounded-full bg-[var(--bg)] px-3 py-2 text-sm font-bold"
-        onClick={onShowAll}
-      >
-        看全员状态 · 最近动态
-      </button>
+
     </div>
   );
 }

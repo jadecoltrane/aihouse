@@ -33,3 +33,12 @@
 .wb-hint{color:#9a8474;font-size:12px;margin:8px 0 0}
 .wb-error{color:#9b5b43;margin:8px 0 0}
 .wb-decided{color:#8b7462;font-size:13px;margin:10px 0 0;border-top:1px solid #f0e2d0;padding-top:8px}
+.wb-projects{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px}
+.wb-projects button{border-radius:999px;padding:5px 13px;background:#f3e7d3;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
+.wb-projects button[aria-pressed=true]{background:#e7c997;color:#594333;font-weight:700}
+.wb-project{display:inline-block;vertical-align:2px;margin-right:7px;border-radius:999px;padding:1px 8px;background:#f3dfb7;color:#7b4d2b;font-size:11px;font-weight:700}
+.wb-summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wb-tech{margin-top:10px}
+.wb-tech summary{color:#8b6138;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
+.wb-history{margin-top:14px;border-top:1px dashed #e7d1b6;padding-top:10px}
+.wb-history-toggle{width:100%;text-align:left;color:#8b7462;font-size:13px;font-weight:700;padding:6px 2px}

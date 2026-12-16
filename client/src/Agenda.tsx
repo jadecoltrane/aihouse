@@ -6,9 +6,9 @@ import { DebateDetail, DebateForm, DEBATE_LABELS } from "./DebatePanel";
 import { SheetSkeleton } from "./SheetSkeleton";
 
 /**
- * 议事：圆桌立项和自由辩论合在同一张列表里，[圆桌]/[辩论] 标签区分，
- * 等 Jade 拍板的排最上面。右上「＋发起」先选立项还是辩论，再进各自
- * 的表单；详情沿用原来的圆桌/辩论详情页。
+ * 闲聊议事（日常页签里）：圆桌和辩论合在同一张列表，[圆桌]/[辩论]
+ * 标签区分。这里不喊拍板——正事只在工作台。已结束/已取消/联调测试
+ * 折进历史，不霸屏。
  */
 type View =
   | { kind: "list" }
@@ -37,22 +37,27 @@ export function AgendaPanel() {
 
   type Item = { kind: "round" | "debate"; id: string; title: string; state: string; waiting: boolean; createdAt: string };
   const items: Item[] = [
-    ...(projects.data?.projects ?? []).map((p): Item => ({ kind: "round", id: p.id, title: p.question, state: p.waitingForJade ? "等你拍板" : p.state === "DECISION" ? "已定下来" : (ROUND_STATES[p.state] ?? p.state), waiting: p.waitingForJade, createdAt: p.createdAt })),
+    ...(projects.data?.projects ?? []).map((p): Item => ({ kind: "round", id: p.id, title: p.question, state: p.waitingForJade ? "讨论中" : p.state === "DECISION" ? "已定下来" : (ROUND_STATES[p.state] ?? p.state), waiting: false, createdAt: p.createdAt })),
     ...(debates.data?.debates ?? []).map((d): Item => ({ kind: "debate", id: d.id, title: d.question, state: DEBATE_LABELS[d.state] ?? d.state, waiting: false, createdAt: d.createdAt })),
-  ].sort((a, b) => Number(b.waiting) - Number(a.waiting) || b.createdAt.localeCompare(a.createdAt));
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const loading = projects.isPending && debates.isPending;
-  return <div className="agenda">
-    <div className="round-heading"><p className="round-muted">圆桌和辩论都在这里，等你拍板的排最上面。</p><button className="round-primary" onClick={() => setView({ kind: "choose" })}>＋ 发起</button></div>
-    {(projects.isError || debates.isError) && <p role="alert">记录暂时打不开。<button onClick={() => { void projects.refetch(); void debates.refetch(); }}>重试</button></p>}
-    {(projects.data?.publicUnavailable || debates.data?.publicUnavailable) && <p className="round-muted">记录暂时打不开。</p>}
-    {loading && <SheetSkeleton />}
-    {!loading && items.length === 0 && <p className="room-empty">茶室还没有议题。点右上「＋ 发起」开一个。</p>}
-    {items.map((it) => (
+  const isHistory = (it: Item) => it.state === "已取消" || it.state === "已归档" || it.state === "已结束" || it.title.includes("联调测试");
+  const active = items.filter((it) => !isHistory(it));
+  const history = items.filter(isHistory);
+  const row = (it: Item) => (
       <button key={it.kind + it.id} className="round-project" onClick={() => setView({ kind: it.kind, id: it.id })}>
         <span className={"agenda-tag agenda-tag-" + it.kind}>{it.kind === "round" ? "圆桌" : "辩论"}</span>
         <span><strong>{it.title}</strong><small>{it.state}</small></span>
         <span>›</span>
       </button>
-    ))}
+  );
+  return <div className="agenda">
+    <div className="round-heading"><p className="round-muted">圆桌和辩论都在这里闲聊，正事去工作台拍板。</p><button className="round-primary" onClick={() => setView({ kind: "choose" })}>＋ 发起</button></div>
+    {(projects.isError || debates.isError) && <p role="alert">记录暂时打不开。<button onClick={() => { void projects.refetch(); void debates.refetch(); }}>重试</button></p>}
+    {(projects.data?.publicUnavailable || debates.data?.publicUnavailable) && <p className="round-muted">记录暂时打不开。</p>}
+    {loading && <SheetSkeleton />}
+    {!loading && active.length === 0 && <p className="room-empty">现在没有在聊的议题。点右上「＋ 发起」开一个。</p>}
+    {active.map(row)}
+    {history.length > 0 && <details className="agenda-history"><summary>历史记录（{history.length}）</summary>{history.map(row)}</details>}
   </div>;
 }
