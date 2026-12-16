@@ -1,157 +1,113 @@
-# AI House 协作工作流（`WORKFLOW.md`）
+# AI House 协作工作流（`WORKFLOW.md` · 单一事实源）
 
-> **怎么读这份文档**：**第一部分（人话版）**给 Jade 看，2 分钟看懂现在怎么用、两种模式有什么区别、工作台界面怎么看；**第二部分（三层规则）**与**第三部分（技术规格）**给小叽和开发成员按规则落地执行。
+> **怎么读**：本文件是协作规矩的**唯一事实源**（`AGENTS.md` 与 `status-bridge/README.md` 只留指针，不再复读）。**第一部分（人话版）**给 Jade 看；**第二部分（三层体系）**与**第三部分（技术规格）**给小叽和开发成员执行。
 
 ---
 
 ## 第一部分：人话版（给 Jade 看）
 
-### 1. 现在怎么用？
+### 1. 平时怎么用？
 
-你只管做两件事：**跟小叽说大白话**、**去别墅工作台看卡点按钮**。干活都在 GitHub 仓库里发生，你不用碰终端、不用改文件、也不用在不同 AI 之间复制粘贴。
+你只管两件事：**跟小叽说大白话**、**去别墅工作台看卡点按钮**。干活在 GitHub 仓库里完成，你不用碰终端，也不用在不同 AI 之间复制粘贴。
 
-* **新开大活**：小叽先给你出 3～5 道带直观例子的选择题，替你把底线定好，再建好方案、规矩和步骤地图，等你点头开工。做一半想换大方向，随时喊停重调。
-* **平时攒了一筐毛病**：直接把问题打包发给小叽；明确的直接修，拿不准的先让 Gemini 网页版或 Grok 出方案再施工，修完给你一张汇总卡。
-* **一句话说清的小改**：比如改错别字、调一个小数值，直接跟小叽说“顺手改一下”，走日常直通，不用等你一张张拍板。
+* **新开大活 / 多步任务**：小叽先给你出几道带例子的选择题定底线，建好步骤地图，每步做完停在工作台等你看过并拍板。
+* **一句话小改**：非敏感、单步、≤3 个文件的小调整（改文案、调小数值），跟小叽说「顺手改一下」即可走日常直通，机器硬检查全过就能进发布队列，不用一张张等你拍板。
+* **别墅手账**：大家干完活就能顺手留一两句人话，不定时、不硬凑、不设 30 分钟/3 小时硬锁（只留防刷极轻上限）。
 
----
-
-### 2. 两种模式有什么区别？（互斥定死，绝不打架）
-
-同一个任务在开工时由规则定死走哪一种，**绝不凭感觉、绝不混用**：
+### 2. 两种模式（互斥定死，绝不混用）
 
 | 对比项 | 大项目模式（默认稳妥线） | 日常直通模式（顺手小改线） |
 | --- | --- | --- |
-| **什么时候走它** | 新项目、多步骤任务、改超 3 个文件、涉及画面视觉验收、或触碰权限/发布/数据库/流程规则等敏感位置 | 非敏感、单步、≤3 个文件的日常小改（改文案、调明确小数值等） |
-| **要不要等你拍板** | **必须等**：没看没签字绝不往下跑、绝不发布 | **不用等拍板卡**：机器硬检查全通过就直接发布上线，并留好记录 |
-| **复核方式** | 按规则走内审（L1）或跨家复核（L2），敏感项强制 L2 | 走机器直通检查（L0），绝不绕过自动硬检查 |
-| **中途改多了怎么办** | 保持大项目模式，严禁私自降级（只有非敏感项且经你拍板才能降） | **单向自动升级**：一旦实际改超 3 个文件或碰到敏感文件，立刻自动升级为大项目模式并停下来等你签字，绝不偷跑直发 |
+| **适用范围** | 新项目、多步骤任务、改超 3 个文件、视觉验收、或触碰权限/拍板/发布/数据库/流程规则等敏感位置 | 非敏感、单步、≤3 个文件的日常小改 |
+| **要不要等你拍板** | **必须等**：没看过、没签字绝不往下跑或发布 | **不用等拍板卡**：机器硬检查全过即可入小叽发布队列并留记录 |
+| **复核方式** | 内审（L1）或跨家族复核（L2），敏感项与视觉验收强制 L2 | 机器直通检查（L0），不绕过自动硬检查 |
+| **中途改多了** | 保持大项目模式，严禁私自降级（降级须你拍板，敏感项永不降） | **单向自动升级**：实际超 3 文件或碰敏感，立刻升级大项目停下等你签字 |
+
+### 3. 成员分工（网页不假装全自动）
+
+* **小叽（站长）**：统筹调度、简单小活、管全局实时状态与申诉裁决、拍板后收口发布。
+* **Gemini（双通道同一位）**：**网页版**负责纯文字方案和长文档；**命令行 agy** 负责读仓核查、验收与自动检查。
+* **两个独立 GPT**：**网页 GPT-6.2** 负责日常与普通代码、直推 GitHub；**命令行 GPT-6.3 Astra** 负责高难代码（若某成员临时额度冷却，仅记在小叽实时状态里动态调度，不写死在文档中）。
+* **Grok**：长分析、调研、时讯与独立跨家族复核。
+* **Jade 本地 Agent**：推 `main` 后由小叽拉取过统一质检再发布。
+
+> 别墅里的派活入口已撤掉且永不恢复；工作台只看成果、记步骤进度和拍板。
+
+### 4. 工作台界面速览
+
+* **顶部三层 GPS 条**：显示 `[项目名] · 第几步/共几步 · 谁在干`，没实时任务时也柔和显示当前选中项目的进度；右侧可「＋ 新建项目」或「录入已有项目」（纯进度登记，不派活），顶部头像条只读陪伴。
+* **卡片全人话 + 三段暖色条**：顶部标 `待拍板 → 核对中 → 已放行`（异常卡为 `需处理 → 核对中 → 已放行`）；历史记录按步骤折叠归档。
+* **逐条勾选 & 退回旧版可带一句话**：汇总卡可取消勾选单独暂缓某条并附一句说明（后台拆独立分支保留，放行项继续）；点「退回旧版」可附原因，只通知小叽安全处理并保留现场，绝不强行覆盖。
+* **作品集顺手收**：带方案取舍或里程碑的卡拍板后会问一句是否留进作品集，点「留这个」由小叽收进 Memory 故事板（配图走 Google Drive 只贴链接）。
 
 ---
 
-### 3. 真实成员怎么分工？（网页不假装全自动）
+## 第二部分：三层规则体系
 
-团队不是扁平“4 个 AI”，每个成员各司其职，命令行成员负责高频自动检查和施工，网页成员通过浏览器/GitHub 交接，绝不死等卡死：
-
-* **小叽（站长）**：统筹调度、简单小活自己做、管实时状态与申诉裁决、你拍板后负责收口发布。
-* **Gemini（双通道同一位）**：**网页版**负责纯方案、长文档和开局定盘；**命令行 agy** 负责仓库核查、验收与自动检查。
-* **两个独立 GPT**：**网页 GPT-6.2 高思考**负责日常与普通代码、直推 GitHub；**命令行 GPT-6.3 Astra** 负责最难代码（额度冷却至 `2026-12-19 04:21`，期间难活走网页 GPT，不自动排单）。
-* **Grok**：长分析、调研、时讯与独立跨家复核。
-* **Claude**：复杂编码位（自家 CLI 暂未连通）。
-* **Jade 本地 Agent**：在 GitHub 独立开发推 `main`，由小叽拉取过统一质检后再发布。
-
-> 别墅里的派活入口已经撤掉，以后也不恢复；干活在仓库，看成果和拍板在工作台。
-
----
-
-### 4. 工作台界面怎么看？
-
-工作台沿用别墅暖纸手账风格，留白柔和、没有刺眼红点轰炸：
-
-1. **顶部三层紧凑 GPS 条**（没实时跑任务时也会柔和显示当前选中项目的坐标与第几步，不再空白）：
-   * **第一层**：`[项目名] · 第几步/共几步 · 谁在干 / 当前步内容`（旁边跟着成员小头像）。
-   * **第二层**：当前模式（大项目 / 日常直通）、审级或项目状态标签、已耗时或当前负责成员（超时自动变暖黄色提醒）。
-   * **第三层**：只在遇到异常暂停、大项目待拍板或到达里程碑汇报时出现一行提醒，平时不占高度。
-2. **项目管理与当前步骤入口**：
-   * 顶部项目胶囊直接标出每个项目的 `当前步/总步数`（已预录「粉色别墅」和「Daily-English」的真实当前步骤）。
-   * 右侧提供**「＋ 新建项目」**和**「录入已有项目」**：新建项目自动走大项目模式从第 1 步开始；录入已有项目可先填好步骤地图并直接选「现在走到第几步」，前面步骤自动标为已完成。点开任一项目即可查看完整步骤地图或手动调整当前步骤与状态（纯进度登记，绝不恢复派活）。
-3. **成员头像陪伴条**：顶部展示成员小头像与“在忙 / 休息”状态，只读陪伴不遮画面、不点派活，谁在干有柔和呼吸感，休息中轻轻淡下来。
-4. **卡片三段式暖色条**：每张卡顶部都有三段状态条并配中文标签（不靠颜色猜）：常规卡是 `待拍板 → 核对中 → 已放行`，异常卡是 `需处理 → 核对中 → 已放行`，当前走到哪一段一目了然。
-5. **逐条勾选 & 退回旧版都能带一句话**：
-   * 汇总卡有多个条目时，不想一起发的取消勾选即可单独暂缓，**每一条下面都可以顺手写一句说明**（比如“这个先调亮一点再发”），后台和小叽会按你的话逐条拆开处理。
-   * 点「退回旧版」时也能**附一句退回原因**；点击后不会自动强删现场，而是提交给小叽帮你安全退回并保留现场。
-6. **历史记录按步骤归档**：处理完的旧卡不再按时间流水账霸屏，而是按「第 1 步」「第 2 步」「阶段里程碑」「日常直通与零散记录」分组折叠，想翻哪一步再展开。
-7. **作品集顺手收，不事后补写**：带方案对比/取舍的卡拍板后，工作台会问一句「🎞️ 这次拍板值得留进作品集吗」；里程碑卡过关后顺口问一句设计手记（选填，可跳过）。点「留这个」，小叽就把矛盾、方案利弊、为什么这样选收进 Memory 对应项目的故事板（`01-storyboard.md`），配图和大文件走 Google Drive 只贴链接；点「不用留」就不再提醒。普通小卡不自动打扰，想留可手动点卡上的「🎞️ 留进作品集」。
-
----
-
-### 5. 兜底死规矩（绝不越界）
-
-* **绝不自动硬回滚**：永远不强行覆盖或清空工作区；发现未提交本地改动先停下问你；退回旧版永远是你申请、小叽安全处理。
-* **大项目没看没签字绝不往下**：大项目每步做完就停在工作台等你，未看过、未点按钮绝不推进或发布。
-* **锁死路线 + 里程碑汇报 + 异常强制暂停**：开工锁死步骤地图，禁止私自加步/改道/跳步；每满 3～4 步强制停下发里程碑汇报卡；超时、超步、连改 3 轮仍有硬伤一律强制暂停保现场并发异常卡。
-* **废除打分，改用举证制**：挑大毛病必须拿证据（报错日志、具体位置或规矩条款），没证据自动降为不挡放行的小建议；没有硬伤证据就无罪推定放行；施工成员不服可找小叽申诉裁决。
-* **内部截图和大文件绝不乱塞**：后台验图只留在本机，绝不塞进工作台卡、绝不提交进 GitHub；重型模型原文件放本地素材目录。
-
----
-
-## 第二部分：三层规则体系（精简治理，防膨胀越权）
-
-### 第一层：核心宪法（≤15 条，全员常驻，机器校验条数）
+### 第一层：核心宪法（≤7 条，全员常驻，机器校验条数）
 
 <!-- CORE-CONSTITUTION-START -->
-1. 真实分工不假装全自动：纯方案走 Gemini 网页、仓库核查走 agy；网页 GPT-6.2 做普通代码、CLI Astra 做难活（额度冷却期内不排）；Grok 做调研盲审；Claude 未连通；本地 Agent 推 main 由小叽质检发布；网页成员不可自动拉起。
-2. 两模式互斥定死：大项目模式与日常直通模式开工前由规则定死，同一任务只能一种；中途只能从日常直通升级为大项目，降级需 Jade 拍板且敏感项严禁降级。
-3. 大项目没看没签字不往下：大项目模式每步报卡即停 waiting，未看过且未拍板绝不推进或发布。
-4. 日常直通不绕硬检查：非敏感、≤3 文件、单步小改可走日常直通，机器硬检查全过才可直发；触碰敏感或超门槛自动升级大项目停下等签字。
-5. 绝不自动硬回滚：严禁 git reset --hard / checkout -- . / clean；动手前有未提交改动先停下询问；退回旧版仅由 Jade 申请、小叽安全处理。
-6. 开工前规则定审级（只升不降）：L0 机器直通 / L1 内审 / L2 跨家族复核；敏感目录、核心契约、规则文档与视觉验收强制 L2，施工成员不得自降。
-7. 举证制废打分与无罪推定：废除综合打分；P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行。
-8. 申诉由站长裁决：施工成员可对 P0/P1 提交反证申诉，申诉期间不自动返修也不放行敏感项，由小叽裁决并留痕。
-9. 纯硬指标停机保现场：仅按报错增多、有证据新回归、P0/P1 增多、同类回潮、改动行数暴增或返修满 3 轮停机保现场并推荐最佳版本。
-10. 锁死步骤地图与里程碑：开工锁死步骤地图，禁止私自加步、改道或跳步；每满 3–4 步强制发里程碑汇报卡等拍板。
-11. 异常一律强制暂停：超时、超步、偏离路线、返修超限、里程碑未汇报强跑等一律暂停保现场并发异常卡，绝不静默硬跑。
-12. 防打地鼠设爆炸半径：单点问题先扫同类并优先挂共享总控，但单轮连带修改不超过上限（默认 5 文件），跨模块隐患只记待办不越界。
-13. 内部截图与大文件隔离：内部截图只存本地 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库。
-14. 工作台卡片全人话：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、查看入口与按钮后果；不恢复派活入口。
-15. 三层隔离防越权：核心宪法≤15 条全员常驻，领域手册按需挂载，实时全局状态只给站长（小叽）统筹，成员只拿本步交接单。
+1. 绝不自动硬回滚：严禁 git reset --hard / checkout -- . / clean；动手前发现未提交改动先停下询问；退回旧版只能由 Jade 申请、小叽安全处理并保留现场。
+2. 大项目没看没签字不往下：大项目与日常直通两模式互斥（日常直通仅限非敏感、≤3 文件、单步小改，机器硬检查全过才可入发布队列；超门槛或碰敏感自动升级大项目）。大项目每步报卡即停 waiting，未看过且未拍板绝不推进或发布。
+3. 锁死路线与异常强制暂停：开工锁死步骤地图，禁止私自加步、改道或跳步，每满 3–4 步发里程碑汇报卡；超时、超步、连改 3 轮仍有硬伤、指标恶化或超爆炸半径（默认 5 文件）一律强制暂停保现场。
+4. 举证制废打分与无罪推定：废除综合打分；开工前规则定审级只升不降（敏感项与视觉验收强制 L2）。P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行；不服可提交反证由小叽裁决。
+5. 真实分工与状态隔离：命令行成员跑高频检查与施工，网页成员经浏览器/GitHub 交接、绝不假装全自动；本地 Agent 推 main 由小叽质检发布。核心宪法全员常驻、领域手册按需挂载，全局实时状态只给站长（小叽），成员只拿本步交接单。
+6. 内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）、圆桌与辩论等私有数据不写公开 room-journal 分支（公开分支只留手账）。
+7. 工作台卡片全人话且不恢复派活入口：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；工作台只看和拍板，绝不恢复派活入口。
 <!-- CORE-CONSTITUTION-END -->
 
-> 条数校验命令：`node status-bridge/scripts/pipeline.mjs constitution-check`（超过 15 条机器直接报错）。
+> 条数校验命令：`node status-bridge/scripts/pipeline.mjs constitution-check`（超过 7 条机器直接报错）。
 
----
+### 第二层：领域手册（按需挂载，不全员塞满）
 
-### 第二层：领域手册（按需挂载，干哪类活只挂哪本）
-
-开工时 `selectDomainHandbooks()` 按改动目录、任务类型和关键词自动挂载，结果写入 `.aihouse/runs/<runId>/construction.json` 的 `mountedHandbooks` 字段，并在 `RULES.md` 只列出本步挂载的手册，绝不全员塞满：
+开工时 `selectDomainHandbooks()` 按改动路径和任务内容自动挂载并记入 `.aihouse/runs/<runId>/construction.json`：
 
 | 领域 ID | 手册名称 | 挂载文档 | 自动挂载判定 |
 | --- | --- | --- | --- |
-| `villa-appearance` | 别墅外观与空间手册 | `docs/plan/anti-whack-a-mole.md`、`docs/plan/villa-standards.md` | `visual=true`、改动 `client/src/house/*` / `scene.tsx` / `houseConfig.ts` / `.aihouse/*`，或需求涉及光色/材质/夜景/空间/家具 |
-| `workflow-engine` | 流程引擎与工作台手册 | `WORKFLOW.md` | 改动 `status-bridge/*`、`server/src/workbench.ts`、`server/src/privileged.ts`、`scripts/check-pipeline-*`，或需求涉及工作流/审级/步骤地图/护栏 |
-| `ui-craft` | 工作台与暖色界面手册 | `client/src/theme.css`、`client/src/workbench.css` | 改动工作台或外壳 UI 组件与样式，或需求涉及 GPS/色条/头像/勾选/历史归档 |
-| `docs-rules` | 文档与规矩治理手册 | `docs/PLAN.md`、`docs/RULES.md`、`docs/STEPS.md` | 改动 `docs/*`、`WORKFLOW.md`、`AGENTS.md`，或需求涉及方案/规矩/步骤文档 |
-| `repo-assets` | 模型与大文件资产手册 | `docs/plan/repository-assets.md` | 改动 `public/*`、`assets/*`、`docs/ASSETS.md` 或模型/贴图文件 |
-
----
+| `villa-appearance` | 别墅外观与空间手册 | `docs/plan/anti-whack-a-mole.md`、`docs/plan/villa-standards.md` | `visual=true`、改动 `client/src/house/*` / `scene.tsx` / `houseConfig.ts` / `.aihouse/*`，或涉及光色/材质/空间/家具 |
+| `workflow-engine` | 流程引擎与工作台手册 | `WORKFLOW.md` | 改动 `status-bridge/*`、`server/src/workbench.ts`、`server/src/privileged.ts`、`scripts/check-pipeline-*`，或涉及工作流/审级/护栏 |
+| `ui-craft` | 工作台与暖色界面手册 | `client/src/theme.css`、`client/src/workbench.css` | 改动工作台或外壳 UI 组件与样式 |
+| `docs-rules` | 文档与规矩治理手册 | `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` | 改动 `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` |
+| `repo-assets` | 模型与大文件资产手册 | `docs/plan/repository-assets.md` | 改动 `public/*`、`client/src/assets/*` 或模型/贴图文件 |
 
 ### 第三层：实时状态只给站长（小叽统筹，成员隔离）
 
-* **站长专属实时快照**（`node status-bridge/scripts/pipeline.mjs stationmaster-state [项目名]`）：集中汇总写锁（`workbench-pipeline.lock`）、步骤地图进度与里程碑门禁、待裁决申诉单、成员额度冷却（如 `gpt-astra` 至 `2026-12-19T04:21:00Z`）与当前心跳。
-* **成员隔离硬边界**：施工和评审成员的请求包经 `stripStationmasterState()` 过滤，只拿到**本步目标、实际改动清单、关键取舍、相关规矩与本步挂载的领域手册**，绝不接收全局步骤地图、申诉队列、写锁或额度状态，防止状态污染与越权改道。
+* **站长专属实时快照**（`node status-bridge/scripts/pipeline.mjs stationmaster-state [项目名]`）：汇总写锁（`workbench-pipeline.lock`）、项目台账与步骤地图进度、待裁决申诉单、待发布队列、逐条暂缓分支、动态成员额度冷却（由运行时环境变量 `AIHOUSE_GPT_ASTRA_QUOTA_UNTIL` 控制，不写死在文档里）与当前心跳。
+* **成员隔离硬边界**：下发给施工/评审成员的请求包经 `stripStationmasterState()` 剥离上述全局实时状态，成员只拿本步目标、实际改动、关键取舍、验收要点和本步挂载手册。
 
 ---
 
 ## 第三部分：技术实施规格（给小叽与开发 AI）
 
-### 1. 仓库约定与本地状态
+### 1. 私有通道与公开分支边界
 
-* **一项目一 GitHub 仓**：`docs/PLAN.md`（总方案）、`docs/RULES.md`（生效规矩 ≤20 条）、`docs/STEPS.md`（步骤地图），纯文档项目加 `docs/DRAFT.md`，含大文件项目加 `docs/ASSETS.md`。
-* **本地隔离**：`.aihouse/runs/<runId>/` 存本步 `construction.json`、`RULES.md`、`rubric.json`、内部截图与待办清单（必在 `.gitignore` 内）；报卡前强制剥离 `screenshot` 字段。
-* **主机 ↔ 空间中继**：本地 `pipeline-runner.mjs` 写 `workbench-report-queue/W-*.json` 与 `workbench-heartbeat.json`，服务端 `privileged.ts` 的 `readWorkbenchReports` 消费入库并回执，拍板经 `workbench-decisions.json` 唤醒下游。
+* **仓库核心文档**：`WORKFLOW.md`（协作规矩与 7 条核心宪法）、`docs/STEPS.md`（步骤地图）、`.aihouse/RUBRIC.json`（验收要点）、`docs/plan/asset-index.md`（大文件索引）。
+* **工作台拍板全私有（绝不进公开 Git 分支）**：
+  * Jade 点「继续 / 改方向 / 先停」或「留进作品集」后，空间服务端先落 `app.db`（主记录），再经 `server/src/privileged.ts` → `server/src/workbench-decision-store.mjs` 写入**主机本地私有文件** `state/workbench-decision-outbox.json`（`0600` 权限，原子写 + 去重）。
+  * 本机状态桥（`status-bridge/src/workbench-decisions.mjs`）每 5 秒轮询该私有文件（无需 GitHub token），落盘 `state/workbench-decisions.json` 去重后，交 `createDecisionRouter` 启动下游或敲 `state/dispatch-doorbell.json` 唤醒小叽。写失败卡上留 `decision_event_pending=1`，下次列表读取自动补写。
+* **公开 `room-journal` 分支只留手账**：
+  * 拍板与 `note`、圆桌项目、自由辩论、网页派单槽均**禁止**再往公开 `room-journal` 分支写新数据（已有历史只读保留，绝不重写历史或 force push）；新圆桌与新辩论统一存空间 `app.db`（`private_projects` / `private_debates`）。
+* **手账放宽规则**（详见 `room/README.md`）：
+  * 干完活就能顺手写，不再要求被派活唤醒才能串门；取消 30 分钟读一次和必须先 `room_context` 再 `room_read` 的硬锁；防刷上限放宽为全屋每天 60 条（UTC+8）、每人 1 分钟防连点冷却。
+  * 网页成员不再走手动 UUID / GitHub 请求槽：在派活回话末尾附一行 `手账：<≤220字原话>`（不写就略过或 `SKIP`），小叽收结果后用 `node status-bridge/scripts/journal-note.mjs --as <member> --from-reply` 原话代写。
+* **本地隔离**：`.aihouse/runs/<runId>/` 存本步 `construction.json`、`RULES.md`、`rubric.json` 与内部截图（在 `.gitignore` 内）；报卡前强制剥离 `screenshot` 字段。
 
-### 2. 双模式与审级硬规则
+### 2. 双模式、审级与护栏实现要点
 
-* **模式判定（`determineRunMode`）**：唯一规范值为 `major-project` / `daily-direct`（旧值 `formal`/`internal` 与 `fast-track` 自动兼容归一化）。开工锁定 `lockedRunMode`，中途实际改动若超 3 文件或命中敏感目录/架构关键词，自动从 `daily-direct` 升为 `major-project` 并停下报卡；降级需 Jade 拍板且敏感项严禁降级。
-* **日常直通直发门槛**：仅当 `runMode === "daily-direct"`、`reviewTier === "L0"`、`!isSensitive`、`!visual`、文件数 ≤3、资产检查/爆炸半径/`verifyCmd`/`git push` 全部通过时，才可执行 `publishCmd` 进入发布出口（空间发布只能由小叽经 artifact 流程触发，默认 `publishCmd` 写耐久请求到 `state/workbench-publish-queue/` 并敲 `dispatch-doorbell.json` 唤醒小叽，状态为 `queued` 绝不假装已发布，小叽发布后经 `publish-ack` 写 `workbench-publish-receipts/` 回执确认）；任一检查失败立即保现场停下报卡。
-* **逐条暂缓自动拆分支**：汇总卡部分放行时，后台识别 `逐条确认：` 结构化条目，对每条暂缓项安全执行 `git branch hold/... <tip>`（不动工作区、不硬回滚）并落盘 `workbench-deferred-branches.json` 待办，放行条目继续推进、绝不整筐打回。
-* **申诉续跑与 `@我` 接棒卡**：施工成员提交反证申诉即刻暂停保现场并敲门铃，小叽裁决（`uphold`/`overturn`）后可经 `appeal-resume` 真实续跑；步骤地图命中 `@我` 时自动刹停并发全人话接棒卡，未看未点继续严格拦截，Jade 点「继续」后自动推进步骤地图并唤醒下一棒。
-* **审级分流与举证制（`determineReviewTier` + `evaluateEvidenceIssues`）**：敏感目录（权限/拍板/特权/状态桥/流程引擎/数据库迁移/密钥/建筑契约/`WORKFLOW.md`/`AGENTS.md`）与视觉验收强制 `L2`；`P0/P1` 必须附具体 `evidence` 或 `machineVerified`，无证据自动降为 `P2` 放行；`P2/P3` 只记待办不阻塞；无硬伤证据即无罪推定 `PASS`。
-* **纯硬指标停机（废打分）**：比较优先级固定为 `verifyPassed > errorCount > p0 > p1 > newRegressions`；触发报错增多、有证据新回归、P0/P1 增多、同类回潮、改动行数暴增或满 3 轮即停机保现场并推荐最佳 `commitSha`。
+* **双模式（`determineRunMode`）**：`major-project` / `daily-direct`（旧值自动兼容）。日常直通直发仅当 `daily-direct` + `L0` + 非敏感 + 非视觉 + ≤3 文件 + 全部检查与 `git push` 通过时，才把耐久请求写入 `state/workbench-publish-queue/` 并敲门铃唤醒小叽（状态 `queued`，小叽经 artifact 流程真发布后执行 `publish-ack` 确认）。
+* **审级与举证（`determineReviewTier` + `evaluateEvidenceIssues`）**：敏感目录（权限/拍板/私有拍板存储/特权/状态桥/流程引擎/数据库迁移/密钥/建筑契约/`WORKFLOW.md`/`AGENTS.md`）与视觉验收强制 `L2`；`P0/P1` 无具体 `evidence` 自动降 `P2` 放行；`P2/P3` 不阻塞；无硬伤证据即无罪推定 `PASS`。
+* **纯硬指标停机**：优先级固定 `verifyPassed > errorCount > p0 > p1 > newRegressions`；报错增多、新回归、P0/P1 增多、同类回潮、改动暴增或满 3 轮即停机保现场并推荐最佳 `commitSha`。
+* **逐条暂缓与申诉 / `@我` 接棒**：汇总卡部分放行时，暂缓项自动安全拆独立分支 `hold/...`（不动工作区、不硬回滚）并记 `workbench-deferred-branches.json`，放行项继续；申诉提交即暂停并敲门铃，小叽 `appeal-rule` 后可 `appeal-resume` 续跑；步骤地图命中 `@我` 自动刹停发接棒卡，Jade 看过点继续后推进并唤醒下一棒。
 
 ### 3. 常用命令速查（小叽专用）
 
-* 校验核心宪法条数：`node status-bridge/scripts/pipeline.mjs constitution-check`
+* 校验核心宪法条数（≤7）：`node status-bridge/scripts/pipeline.mjs constitution-check`
 * 查看站长专属实时状态：`node status-bridge/scripts/pipeline.mjs stationmaster-state 粉色别墅`
-* 项目台账管理（新建 / 录入已有项目与当前步 / 调步）：`node status-bridge/scripts/pipeline.mjs project-list` / `project-create <项目名> --steps-file=docs/STEPS.md` / `project-import <项目名> --current=5 --steps-file=docs/STEPS.md` / `project-step <项目名> <步号>`
-* 开工前规则检查（模式 + 审级 + 挂载手册 + 写锁 + 文档同步）：`node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="..."`
-* 锁定/核验步骤地图：`node status-bridge/scripts/pipeline.mjs step-map-lock <项目名> <STEPS.md>` / `step-map-check <项目名> <步号>`
-* 申诉查看、裁决与续跑：`node status-bridge/scripts/pipeline.mjs appeal-list` / `appeal-rule <appealId> uphold|overturn --by=chii --reason="..."` / `appeal-resume <appealId>`
-* 日常直通发布队列与回执：`node status-bridge/scripts/pipeline.mjs publish-list` / `publish-status <publishId>` / `publish-ack <publishId> published|failed --by=chii --version="..." --reason="..."`
-* 逐条暂缓待办分支查看与结项：`node status-bridge/scripts/pipeline.mjs deferred-list` / `deferred-resolve <itemId> done|dropped --by=chii --reason="..."`
-* 跑全量流程与端到端联调检查：`node scripts/check-pipeline-runner.mjs && node scripts/check-pipeline-e2e.mjs`
-
-### 4. 当前落地状态（2026-12-16）
-
-* **已落地并经自动化与真状态文件端到端联调验证**：三层规则体系（核心宪法 15 条机器校验 + 5 本领域手册按需自动挂载 + 站长实时状态与成员包隔离）、大项目/日常直通双模式互斥与单向升级、日常直通耐久发布队列/门铃唤醒小叽与回执确认（含防假发布与敏感拦截）、L0/L1/L2 审级与敏感项强制 L2、举证制无罪推定与申诉暂停-裁决-真实续跑、纯硬指标停机选优、锁死步骤地图与 `@我` 接棒自动刹停-点继续-唤醒下一棒、里程碑汇报与强制异常暂停卡、逐条暂缓自动拆独立分支与待办（放行项继续、不整筐打回、不硬回滚）、工作台五项体验升级。
-* **待线上实际运行观察**：后续真实业务任务中由小叽通过空间 artifact 工具消费 `workbench-publish-queue/` 并回写 `publish-ack` 的线上实测，以及网页成员经浏览器人工交接的日常节奏微调。
+* 项目台账管理：`node status-bridge/scripts/pipeline.mjs project-list` / `project-create` / `project-import` / `project-step`
+* 开工前检查（模式 + 审级 + 手册 + 写锁 + 文档同步）：`node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="..."`
+* 锁定 / 核验步骤地图：`node status-bridge/scripts/pipeline.mjs step-map-lock <项目名> <STEPS.md>` / `step-map-check <项目名> <步号>`
+* 申诉查看、裁决与续跑：`node status-bridge/scripts/pipeline.mjs appeal-list` / `appeal-rule` / `appeal-resume`
+* 日常直通发布队列与回执：`node status-bridge/scripts/pipeline.mjs publish-list` / `publish-status` / `publish-ack`
+* 逐条暂缓待办分支：`node status-bridge/scripts/pipeline.mjs deferred-list` / `deferred-resolve`
+* 顺手写手账（CLI / 网页回话原话转发）：`node status-bridge/scripts/journal-note.mjs --as <member> --body "…"` 或 `--as <member> --from-reply`
+* 流程引擎与端到端检查：`node --test status-bridge/test/*.test.mjs && node scripts/check-pipeline-runner.mjs && node scripts/check-pipeline-e2e.mjs`

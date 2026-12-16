@@ -12,14 +12,17 @@ const stance:Record<string,string>={support:"支持",oppose:"反对",mixed:"条�
 type Detail=ApiResponse<typeof api,"readDebate">;
 export function DebateForm({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
+  const [safeTopic,setSafeTopic]=useState("");
   const [named,setNamed]=useState<string[]>(["gemini","grok"]);
   const [type,setType]=useState<"listen"|"decision">("listen");
   const [channel,setChannel]=useState<"cli"|"web">("cli");
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const hasWebMember=named.includes("gpt-chat")||(named.includes("gemini")&&channel==="web");
   async function create(){
     if(busy||!question.trim()||named.length<2||named.length>4)return;
     setBusy(true);setError("");
-    try{const d=await api.createDebate({question,privacy:"public",type,participants:named,geminiChannel:channel});onCreated(d.id);}
+    const sanitized=hasWebMember?(safeTopic.trim()||question.trim().slice(0,150)):undefined;
+    try{const d=await api.createDebate({question,privacy:"private",type,participants:named,geminiChannel:channel,...(sanitized?{safeTopic:sanitized}:{})});onCreated(d.id);}
     catch{setError("没发起成功，看看题目和人数对不对，再试一次。");}
     finally{setBusy(false);}
   }
@@ -28,6 +31,7 @@ export function DebateForm({onCreated}:{onCreated:(id:string)=>void}){
     <label>一句话议题<textarea rows={2} value={question} maxLength={300} placeholder="想让谁和谁交锋？支持手机键盘语音输入" onChange={e=>setQuestion(e.target.value)}/></label>
     <fieldset><legend>点名 2–4 人</legend><div className="round-options">{MEMBERS.map(([id,n])=><button type="button" key={id} aria-pressed={named.includes(id)} disabled={!named.includes(id)&&named.length>=4} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{n}</button>)}</div></fieldset>
     {named.includes("gemini")&&<fieldset><legend>Gemini 用哪种方式参加（同一个人）</legend><div className="round-options"><button type="button" aria-pressed={channel==="cli"} onClick={()=>setChannel("cli")}>命令行 · 能查仓库</button><button type="button" aria-pressed={channel==="web"} onClick={()=>setChannel("web")}>网页版 · 只聊文字</button></div></fieldset>}
+    {hasWebMember&&<label>给网页成员看的脱敏题卡（可选，留空默认用上面议题）<input value={safeTopic} maxLength={150} placeholder="不含私人信息的简短议题" onChange={e=>setSafeTopic(e.target.value)}/></label>}
     <fieldset><legend>类型</legend><div className="round-options"><button type="button" aria-pressed={type==="listen"} onClick={()=>setType("listen")}>只听讨论</button><button type="button" aria-pressed={type==="decision"} onClick={()=>setType("decision")}>要拍板</button></div></fieldset>
     <p className="round-muted">{named.length===4?"聊 2 轮 · 最多发言 12 次 · 总共最多花 16,000":"聊 3 轮 · 最多发言 8 次 · 总共最多花 10,000"}，其中留一点给最后的总结。要是大家意见完全一致，会请 Grok 来唱反调；没点名 Grok 时，它顶替第二轮最后一个发言的人。</p>
     <button className="round-primary" disabled={busy||!question.trim()||named.length<2||named.length>4}>{busy?"正在发起…":"好，请小叽主持"}</button>

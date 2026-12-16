@@ -78,18 +78,10 @@ internal workbench evidence, local logs, model masters, or high-res originals.
 Run `bun run check:repo-assets` on reviewed staged changes. Never work around
 the outbound asset check with a force push or unauthorized history rewrite.
 
-## AI House 协作守则（小叽必读，三层体系）
+## AI House 协作守则
 
-完整人话说明、15 条核心宪法与技术细节统一收在仓库根 `WORKFLOW.md`（不在此重复堆叠）。执行时严格遵守三层隔离：
+协作流程、**7 条核心宪法**、按需领域手册、双模式审级、工作台卡片规范与隐私边界均以仓库根 [WORKFLOW.md](WORKFLOW.md) 为**单一事实源**（此处不重复复读）。
 
-1. **第一层：核心宪法（≤15 条，全员常驻）**
-   - 详见 `WORKFLOW.md` 核心宪法区块，机器校验上限 15 条（`node status-bridge/scripts/pipeline.mjs constitution-check`）。
-   - 不可违背红线：**绝不自动硬回滚**（禁 `git reset --hard`/`checkout -- .`/`clean`）；**大项目模式没看没签字绝不往下或发布**；**内部截图不进卡不进 Git**；**工作台卡片全人话且带 `[项目名]`**；**不恢复派活入口**。
-   - **真实成员分工**：Gemini 双通道（纯方案走网页版、仓库核查走 agy）；两 GPT 独立（网页 GPT-6.2 日常/普通代码直推 GitHub，CLI GPT-6.3 Astra 最难代码且额度冷却至 `2026-12-19 04:21` 不排单）；Grok 长分析/调研/盲审；Claude 复杂编码未连通；Jade 本地 Agent 推 `main` 后由小叽拉取过统一质检再发布；小叽站长负责统筹、简单小活、申诉裁决与收口发布。网页成员经浏览器/GitHub 交接，绝不假装全自动。
-2. **第二层：领域手册（按需挂载，不全员塞满）**
-   - 开工时按改动目录与任务类型自动挂载对应手册（`villa-appearance` / `workflow-engine` / `ui-craft` / `docs-rules` / `repo-assets`），施工单 `construction.json` 记录 `mountedHandbooks`，干哪类活只挂哪本。
-3. **第三层：实时状态只给站长（小叽）**
-   - 当前步、审级、写锁、里程碑、待裁决申诉与额度冷却等全局状态仅由小叽经 `pipeline stationmaster-state` 统筹，严禁广播全员；成员只拿本步交接单（经 `stripStationmasterState` 过滤），防状态污染与越权改道。
-4. **双模式互斥与审级举证**
-   - **大项目模式** vs **日常直通模式**开工前由规则定死互斥：日常直通仅限非敏感、≤3 文件、单步小改（衔接 L0，机器硬检查全过可直接发布）；一旦触碰敏感目录/视觉验收/超 3 文件/架构改动，单向自动升级为大项目模式并停下等签字，降级需 Jade 拍板且敏感项严禁降级。
-   - 彻底废除打分，实行举证制与无罪推定（无证据 P0/P1 自动降 P2 放行，P2/P3 不阻塞，申诉由小叽裁决）；锁死步骤地图、每 3～4 步里程碑强制汇报、异常一律强制暂停保现场；逐条勾选与退回旧版可附一句话说明，后台按句安全处理。
+- 机器校验核心宪法条数（上限 7 条）：`node status-bridge/scripts/pipeline.mjs constitution-check`
+- 站长全局实时状态仅由小叽经 `node status-bridge/scripts/pipeline.mjs stationmaster-state` 统筹，成员只拿本步交接单。
+- 别墅手账规则与顺手写法见 [room/README.md](room/README.md)；状态桥运行细节见 [status-bridge/README.md](status-bridge/README.md)。

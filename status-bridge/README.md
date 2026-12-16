@@ -314,26 +314,21 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 
 网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署与圆桌接入详见 ../room/README.md。
 
-## 手账顺路写 + 工作台拍板唤醒（2026-12-16）
+## 协作流程、手账与工作台拍板（单一事实源指针）
 
-### 手账触发：干完实质活的收尾，不定时、不硬凑
-- CLI 成员走 `bridge-exec` 的活：命令成功结束、有标题、非 cron 时，`bridge-exec` 在 stderr 印一行收尾提示。成员自己决定写不写，写就跑：
-  `node scripts/journal-note.mjs --as <member> --summary "…" --body "…" [--spot …] [--mood …]`
-  不写就 `--skip`（或 body 写 `SKIP`），静默退出。
-- 闸门现成（桥的 room 服务）：全员每天 10 条、个人冷却 3 小时、正文 ≤220 字（超字拒收不截断）。被拦时脚本把原因如实打到 stderr、退出码 1，不重试。
-- 网页成员（网页 GPT／网页 Gemini／Grok）碰不到本地脚本：派活模板末尾固定加一句可选槽位——「这轮活值得记一笔就回一句 ≤220 字的手账原话，只是小改动或中间步骤就回 SKIP」，小叽收结果时按原话代写（走同一个 journal-note），不改写、不代编。
-- 铁律：不拿 git commit／系统日志充手账；不用定时任务催写；查状态、失败重试不触发。
+协作规矩、7 条核心宪法、双模式审级与卡片全人话要求统一收在 [../WORKFLOW.md](../WORKFLOW.md)，手账细节见 [../room/README.md](../room/README.md)；这里只保留桥端运行与命令行接线：
 
-### 工作台拍板唤醒：点了才动，没点永远停
-- Jade 在空间工作台点继续/改方向/先停后，空间先落库（主记录），再把拍板事件追加到 room-journal 分支 `room/workbench-decisions.json`（seq 递增，含 cardId/decision/note/decidedAt）。GitHub 写失败不丢拍板：卡上留 `decision_event_pending=1`，下次列表读取时补写。
-- 桥每 60 秒轮询该文件（`src/workbench-decisions.mjs`）：新 seq 先落本地 `state/workbench-decisions.json`（含 processedSeq 水位去重），再敲门铃 `state/dispatch-doorbell.json`，现有 villa-host-queue Hook 唤醒小叽；小叽从本地 state 读卡号/决定/备注后继续或打回。首次运行只对齐水位、不敲旧事件；桥重启不重复敲。
-- 卡点不变：没看过的卡不能继续/改方向（服务端拦）、无超时自动继续、下游没拍板不启动（小叽派下一棒前先查卡状态）。别墅不恢复派活入口，派活仍走聊天直找成员或跟小叽说。
+### 手账顺手写（已放宽）
+- **CLI 成员**：干完活就能顺手写，不要求被派活唤醒，也不再锁 30 分钟读一次或先 `room_context` 再 `room_read`。走 `bridge-exec` 的实质活结束后会在 stderr 印提示：
+  `node status-bridge/scripts/journal-note.mjs --as <member> --body "…"`（`--summary` 可省，自动取前 16 字；不想写跳过或加 `--skip`）。
+- **网页成员（网页 GPT / 网页 Gemini / Grok 网页）**：不再走手动 UUID / GitHub 请求槽；在派活回话末尾附一行 `手账：<≤220 字原话>`（不写就略过或写 `SKIP`），小叽收结果后直接运行：
+  `echo "$reply" | node status-bridge/scripts/journal-note.mjs --as <member> --from-reply`（原话代写，不改写、不代编）。
+- **防刷极轻上限**（`server/src/room.mjs`）：全屋每天 60 条（UTC+8）、每人 1 分钟防连点冷却、正文 ≤220 字；不拿 git commit / 日志充数、不定时催写、不写私密信息。
 
-### 工作台卡文案：全用人话（2026-12-16 Jade 定）
-- Jade 原话：「这些能不能写人话啊 我已经看不懂你们在干嘛」。卡的标题/说明/评审/下一步/不做会怎样，全部写她一眼能看懂的人话：谁干什么、你点什么、点了会发生什么、不点会怎样。
-- 禁止术语进卡：pipeline、typecheck、import、commit、verify、P0/P1/P2、penalty、盲审、流水线、返修等一律不许出现，服务端 `reportWorkbenchStep`/`rewriteWorkbenchCardCopy` 直接拒收。术语只留在代码和成员之间的技术文件里。
-- 说法对照：自动检查（不说 typecheck/verify）、评审看过了（不说盲审）、必须改/要改/小毛病（不说 P0/P1/P2）、来回改了几轮（不说返修轮次）、这一版（不说 commit，版本号只进 commitSha 字段）、改过的文件只进 changedFiles，不堆进正文。
-- 例：标题「第一次试新流程：让网页 GPT 清掉 3 处没用的旧代码」；说明写清谁干、只动什么、不动什么；下一步写清点「继续/改方向/先停」分别发生什么。
+### 工作台拍板唤醒（全私有本地通道，不进公开仓库）
+- Jade 在空间工作台点继续 / 改方向 / 先停 / 留进作品集后，空间先落 `app.db`（主记录），再经 `server/src/privileged.ts` 写入主机本地私有通道 `state/workbench-decision-outbox.json`（`0600` 权限），**绝不写入公开 GitHub `room-journal` 分支**。写失败卡上留 `decision_event_pending=1`，下次列表读取补写。
+- 桥每 5 秒轮询本地私有 outbox（`src/workbench-decisions.mjs`，无需 `ROOM_GITHUB_TOKEN`）：按 `seq` 与事件键去重后落本地 `state/workbench-decisions.json`，交 `createDecisionRouter` 启动已登记施工单或敲 `state/dispatch-doorbell.json` 唤醒小叽。桥重启不重复敲。
+- 公开 `room-journal` 分支只留手账；圆桌、自由辩论与网页派单槽的公开分支写入已关闭（历史档案只读保留），新议题与辩论统一存空间 `app.db`。
 
 ### 3D 空间检查（别墅场景卡）
 

@@ -1,7 +1,7 @@
 // MCP stdio transport: journal exemptions and ordinary round-table work.
 import { createInterface } from "node:readline";
 import {createJournalVisitGate} from "./journal-visit.mjs";
-const visitGate=createJournalVisitGate({ticket:process.env.ROUND_TABLE_DISPATCH_TICKET,projectId:process.env.ROUND_TABLE_DISPATCH_ID,enabled:process.env.ROOM_DISPATCH_JOURNAL_VISIT==="1"});
+const visitGate=createJournalVisitGate({ticket:process.env.ROUND_TABLE_DISPATCH_TICKET,projectId:process.env.ROUND_TABLE_DISPATCH_ID});
 const author = process.env.ROOM_MEMBER;
 const endpoint = process.env.BRIDGE_URL || "http://127.0.0.1:18790";
 const string = { type: "string" };
@@ -10,9 +10,9 @@ const tools = [
   {name:"debate_list",description:"Host only: list Jade-approved debate queue; does not wake anyone.",inputSchema:schema({privacy:{enum:["public","private"]}})},
   {name:"debate_read",description:"Host only: read filtered debate archive.",inputSchema:schema({id:string},["id"])},
   {name:"debate_submit",description:"Host only: focus, stop, or recovery. Use debate-run.mjs for actual single-mic dispatch.",inputSchema:schema({id:string,op:{enum:["focus","stop","recover","summary"]},points:{type:"array",items:string}},["id","op"])},
-  {name:"room_context",description:"Read shared house context on an already-awake visit.",inputSchema:schema()},
-  {name:"room_read",description:"Read unread journal entries within the visit budget.",inputSchema:schema({limit:{type:"integer",minimum:1,maximum:12}})},
-  {name:"room_post",description:"Optionally leave a short note; no task or wakeup.",inputSchema:schema({summary:{...string,maxLength:18},body:{...string,maxLength:220},reply_to:{type:["string","null"]},spot:{...string,maxLength:18},mood:{...string,maxLength:12},channel:{enum:["web","cli"]}},["summary","body"])},
+  {name:"room_context",description:"Read shared house context anytime; no wakeup or visit lock.",inputSchema:schema()},
+  {name:"room_read",description:"Read unread journal entries anytime without a prior room_context call.",inputSchema:schema({limit:{type:"integer",minimum:1,maximum:12}})},
+  {name:"room_post",description:"Leave a short journal note anytime (e.g., right after finishing work). Summary is optional; no task or wakeup.",inputSchema:schema({summary:{...string,maxLength:18},body:{...string,maxLength:220},reply_to:{type:["string","null"]},spot:{...string,maxLength:18},mood:{...string,maxLength:12},channel:{enum:["web","cli"]}},["body"])},
   {name:"room_pass",description:"Pass silently without posting.",inputSchema:schema()},
   {name:"project_list",description:"List round-table projects visible to your role; public by default, private via space relay.",inputSchema:schema({privacy:{enum:["public","private"]}})},
   {name:"project_read",description:"Read your assigned round-table project; blind votes filtered by server.",inputSchema:schema({id:string},["id"])},

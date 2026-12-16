@@ -39,12 +39,13 @@ test("queue claims atomically, survive restart, omit private question",async()=>
     await assert.rejects(q("claim",{...args,author:"grok"},auth),{status:403});
   }finally{await rm(dir,{recursive:true,force:true});}
 });
-test("literal argv, credential removal, optional public-only journal visit",()=>{
+test("literal argv, credential removal, relaxed public journal hint (never private)",()=>{
   assert.deepEqual(configuredArgv("X",{X:'["node","a;b"]'}),["node","a;b"]);
   assert.throws(()=>configuredArgv("X",{X:"bad"}));
   assert.deepEqual(memberEnv({PATH:"x",ROUND_TABLE_TOKEN_CHII:"secret",ROOM_DISPATCH_KEY:"secret",ROOM_GITHUB_TOKEN:"secret"}),{PATH:"x"});
   assert.equal(journalVisitInstruction("S-123456789abc",{ROOM_DISPATCH_JOURNAL_VISIT:"1"}),"");
-  assert.match(journalVisitInstruction("P-123456789abc",{ROOM_DISPATCH_JOURNAL_VISIT:"1"}),/room_pass/);
+  assert.match(journalVisitInstruction("P-123456789abc",{}),/room_post/);
+  assert.equal(journalVisitInstruction("P-123456789abc",{ROOM_DISPATCH_JOURNAL_VISIT:"0"}),"");
 });
 
 test("CLI adapter returns bounded JSON, rejects malformed output and expired task",async()=>{
@@ -55,19 +56,16 @@ test("CLI adapter returns bounded JSON, rejects malformed output and expired tas
   await assert.rejects(createCliAdapter({argv:[process.execPath,"-e",'console.log("bad")']}).dispatch({packet:{},deadline:Date.now()+5000}),/invalid adapter JSON/);
   await assert.rejects(createCliAdapter({argv:[process.execPath,"-e",'setInterval(()=>{},1000)']}).dispatch({packet:{},deadline:Date.now()+100}),/timed out/);
 });
-test("scoped journal hook unlocks only after opinion, allows one visit, never private",()=>{
-  const gate=createJournalVisitGate({ticket:"ticket",projectId:"P-123456789abc",enabled:true});
-  assert.throws(()=>gate.begin("room_context"),/not available/);
-  gate.opinionCommitted();
-  assert.throws(()=>gate.begin("room_read"),/not available/);
-  assert.equal(gate.begin("room_context"),true);gate.finish(true);
-  assert.throws(()=>gate.begin("room_context"),/not available/);
-  gate.begin("room_read");gate.finish(true);gate.begin("room_pass");gate.finish(true);
-  assert.throws(()=>gate.begin("room_context"),/not available/);
-  const priv=createJournalVisitGate({ticket:"ticket",projectId:"S-123456789abc",enabled:true});
-  priv.opinionCommitted();assert.throws(()=>priv.begin("room_context"),/not available/);
-  const failed=createJournalVisitGate({ticket:"ticket",projectId:"P-123456789abc",enabled:true});
-  failed.opinionCommitted();failed.begin("room_context");failed.finish(false);
-  assert.throws(()=>failed.begin("room_context"),/not available/);
-  assert.equal(createJournalVisitGate().begin("room_context"),false);
+test("journal gate stays open for normal/public sessions in any order, still blocks private S-* dispatches",()=>{
+  const pub=createJournalVisitGate({ticket:"ticket",projectId:"P-123456789abc"});
+  assert.equal(pub.begin("room_post"),true);pub.finish(true);
+  assert.equal(pub.begin("room_read"),true);pub.finish(true);
+  assert.equal(pub.begin("room_context"),true);pub.finish(true);
+  const ordinary=createJournalVisitGate();
+  assert.equal(ordinary.begin("room_post"),true);
+  assert.equal(ordinary.begin("project_read"),false);
+  const priv=createJournalVisitGate({ticket:"ticket",projectId:"S-123456789abc"});
+  priv.opinionCommitted();
+  assert.throws(()=>priv.begin("room_context"),/disabled during private/);
+  assert.throws(()=>priv.begin("room_post"),/disabled during private/);
 });

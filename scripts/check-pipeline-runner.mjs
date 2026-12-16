@@ -190,8 +190,10 @@ assert.equal(lockInfo.locked, true);
 assert.equal(lockInfo.pidAlive, true);
 assert.equal(existsSync(join(lockDir, "workbench-pipeline.lock")), true, "检查写锁绝不自动删锁");
 const docRepo = mkdtempSync(join(tmpdir(), "pipeline-docs-"));
-mkdirSync(join(docRepo, "docs"));
-writeFileSync(join(docRepo, "docs", "RULES.md"), Array.from({ length: 21 }, (_, i) => `${i + 1}. 规矩 ${i + 1}`).join("\n"));
+writeFileSync(
+  join(docRepo, "WORKFLOW.md"),
+  ["<!-- CORE-CONSTITUTION-START -->", ...Array.from({ length: MAX_CONSTITUTION_ARTICLES + 1 }, (_, i) => `${i + 1}. 规矩 ${i + 1}`), "<!-- CORE-CONSTITUTION-END -->"].join("\n"),
+);
 const syncCheck = checkDocSync({ cwd: docRepo, changedFiles: ["status-bridge/src/pipeline-runner.mjs"] });
 assert.equal(syncCheck.docSyncNeeded, true);
 assert.equal(syncCheck.rulesOverCap, true);
@@ -348,14 +350,18 @@ for (const cardObj of [mCard, cCard, eCard]) {
     "里程碑/改道/异常卡必须全人话无术语",
   );
 }
-// 第三轮新增校验：三层规则架构（宪法 ≤15 条 + 领域手册按需挂载 + 站长实时状态隔离）
-assert.ok(CORE_CONSTITUTION.length >= 1 && CORE_CONSTITUTION.length <= MAX_CONSTITUTION_ARTICLES, "内置核心宪法必须 ≤15 条");
+// 第三轮新增校验：三层规则架构（宪法 ≤7 条 + 领域手册按需挂载 + 站长实时状态隔离）
+assert.equal(MAX_CONSTITUTION_ARTICLES, 7, "瘦身后核心宪法上限应为 7 条");
+assert.ok(CORE_CONSTITUTION.length >= 1 && CORE_CONSTITUTION.length <= MAX_CONSTITUTION_ARTICLES, "内置核心宪法必须 ≤7 条");
+assert.doesNotMatch(CORE_CONSTITUTION.join("\n"), /2026-12-19/, "核心宪法不得夹带临时冷却日期");
 const workflowMd = readFileSync(new URL("../WORKFLOW.md", import.meta.url), "utf8");
+assert.doesNotMatch(workflowMd, /2026-12-19/, "WORKFLOW.md 不得写死临时冷却日期");
+assert.doesNotMatch(workflowMd, /docs\/PLAN\.md|docs\/RULES\.md/, "WORKFLOW.md 不得引用不存在的 docs/PLAN.md 或 docs/RULES.md");
 const constCheck = validateConstitution(workflowMd);
 assert.equal(constCheck.ok, true, `WORKFLOW.md 核心宪法校验应通过：${constCheck.error}`);
-assert.ok(constCheck.count <= 15, `WORKFLOW.md 核心宪法条数 (${constCheck.count}) 不得超过 15 条`);
-const overConst = validateConstitution(Array.from({ length: 16 }, (_, i) => `${i + 1}. 规则 ${i + 1}`).join("\n"));
-assert.equal(overConst.ok, false, "超过 15 条宪法必须被机器拦截");
+assert.ok(constCheck.count <= MAX_CONSTITUTION_ARTICLES, `WORKFLOW.md 核心宪法条数 (${constCheck.count}) 不得超过 ${MAX_CONSTITUTION_ARTICLES} 条`);
+const overConst = validateConstitution(Array.from({ length: MAX_CONSTITUTION_ARTICLES + 1 }, (_, i) => `${i + 1}. 规则 ${i + 1}`).join("\n"));
+assert.equal(overConst.ok, false, "超过 7 条宪法必须被机器拦截");
 
 // 第二层：领域手册按需挂载（干哪类活只挂哪本，不全员塞满）
 const villaBooks = selectDomainHandbooks({ plannedFiles: ["client/src/house/salon.ts"], visual: true, spec: "调整客厅夜景亮度" });
@@ -369,10 +375,12 @@ assert.ok(Array.isArray(prepConstruction.mountedHandbooks), "construction.json �
 assert.ok(prepConstruction.runMode === "major-project" || prepConstruction.runMode === "daily-direct", "construction.json 必须锁定模式");
 
 // 第三层：实时状态只给站长（小叽），成员请求包剥离全局实时状态
-const smState = buildStationmasterState({ stateDir: mapState, project: "粉色别墅" });
+const smState = buildStationmasterState({ stateDir: mapState, project: "粉色别墅", env: {} });
 assert.equal(smState.audience, "stationmaster-only");
 assert.equal(smState.owner, "chii");
 assert.equal(smState.stepMap.totalSteps, 5);
+assert.equal(smState.quotaCooldown["gpt-astra"].blocked, false, "未设动态环境变量时不得写死旧冷却日期");
+assert.equal(smState.quotaCooldown["gpt-astra"].until, null);
 const stripped = stripStationmasterState({ kind: "pipeline-build", spec: "ok", stepMap: smState.stepMap, writeLock: smState.writeLock, appeals: [], quotaCooldown: smState.quotaCooldown });
 assert.equal("stepMap" in stripped, false, "成员包不得含全局 stepMap");
 assert.equal("writeLock" in stripped, false, "成员包不得含全局 writeLock");

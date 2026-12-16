@@ -98,9 +98,9 @@ export const workbenchCards = sqliteTable("workbench_cards", {
     .notNull()
     .default("waiting"),
   seen: integer("seen").notNull().default(0),
-  /** 拍板事件待补写：decide 时先置 1，事件成功追加到 room-journal 分支的
-   *  workbench-decisions.json 后清 0；GitHub 写失败不丢拍板（DB 是主记录），
-   *  列表读取等下次机会会重试补写 pending=1 的卡。 */
+  /** 拍板事件待补写：decide 时先置 1，事件成功写入主机本地私有通道
+   *  workbench-decision-outbox.json 后清 0（绝不进公开 GitHub 分支）；
+   *  写入失败不丢拍板（DB 是主记录），列表读取等下次机会会重试补写。 */
   decisionEventPending: integer("decision_event_pending").notNull().default(0),
   directionNote: text("direction_note"),
   /** 作品集收割提醒（2026-12-16 Jade 选「接上」）：拍板后自动判断。

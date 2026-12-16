@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, exists
 import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
+import { appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
 import { createPublicProjectStore } from "./project-git.mjs";
 import { createDebateService } from "./debates.mjs";
@@ -148,10 +149,12 @@ export const privileged = definePrivilegedContracts({
     response: z.object({ ok: z.boolean() }),
   },
   workbenchDecision: {
-    // Append Jade's workbench decision to room/workbench-decisions.json on
-    // the room-journal branch; the local status bridge polls that file and
-    // rings the dispatch doorbell. Failure returns ok:false (never throws)
-    // so the caller keeps the DB row flagged pending and retries later.
+    // Append Jade's workbench decision (including private note) to the
+    // host-local private state outbox (workbench-decision-outbox.json, 0600);
+    // the local status bridge polls that private file and rings the doorbell.
+    // Never written to GitHub or the public room-journal branch.
+    // Failure returns ok:false (never throws) so the caller keeps the DB row
+    // flagged pending and retries later.
     request: z.object({
       cardId: z.string(),
       decision: z.enum(["continue", "redirect", "pause", "harvest-keep"]),
@@ -160,7 +163,7 @@ export const privileged = definePrivilegedContracts({
       seen: z.boolean(),
     }),
     response: z.object({ ok: z.boolean(), seq: z.number().nullable() }),
-    timeoutMs: 30000,
+    timeoutMs: 10000,
   },
   readWorkbenchReports: {request:z.object({}),response:z.object({reports:z.array(z.unknown())})},
   ackWorkbenchReport: {request:z.object({id:z.string()}),response:z.object({ok:z.boolean()})},
@@ -237,7 +240,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async workbenchDecision(args) {
     try {
-      const r = await journal.appendWorkbenchDecision(args);
+      const r = appendPrivateWorkbenchDecision(resolveWorkbenchStateDir(), args);
       return { ok: true, seq: typeof r?.seq === "number" ? r.seq : null };
     } catch {
       return { ok: false, seq: null };
@@ -252,7 +255,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     }
   },
   async readWorkbenchReports() {
-    const state = process.env.AIHOUSE_STATE_DIR || (process.env.HOME ?? "") + "/workspace/goals/ai/status-bridge/state";
+    const state = resolveWorkbenchStateDir();
     const dir=state+"/workbench-report-queue";
     const reports: unknown[]=[];
     try {
@@ -357,7 +360,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async ackWorkbenchReport({id}) {
     if(!/^W-[0-9a-f]{32}$/.test(id))return {ok:false};
-    const state=process.env.AIHOUSE_STATE_DIR || (process.env.HOME ?? "") + "/workspace/goals/ai/status-bridge/state";
+    const state = resolveWorkbenchStateDir();
     try {
       mkdirSync(state+"/workbench-report-receipts",{recursive:true});
       renameSync(state+"/workbench-report-queue/"+id+".json",state+"/workbench-report-receipts/"+id+".json");

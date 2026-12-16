@@ -1,20 +1,19 @@
-// One optional public CLI visit, unlocked only by successful opinion submission.
-// The original room service remains the authority for all quotas/cooldown.
-export function createJournalVisitGate({ticket,projectId,enabled}={}){
-  let phase=ticket?"waiting":"unrestricted";
-  let running=null;
-  const order={room_context:"context",room_read:"read",room_post:"finish",room_pass:"finish"};
+// Privacy-only gate for public journal MCP calls:
+// - Normal sessions and non-private work: completely open (read or post anytime,
+//   in any order — no wakeup prerequisite, no forced context->read->post lock).
+// - Private round-table dispatches (S-* with a dispatch ticket): still blocked
+//   from touching the public journal so private topics never leak into GitHub.
+const JOURNAL_TOOLS = new Set(["room_context", "room_read", "room_post", "room_pass"]);
+
+export function createJournalVisitGate({ ticket, projectId } = {}) {
+  const isPrivateDispatch = Boolean(ticket) && /^S-[0-9a-f]{12}$/.test(projectId ?? "");
   return {
-    opinionCommitted(){if(phase==="waiting"&&enabled&&/^P-[0-9a-f]{12}$/.test(projectId??""))phase="context";},
-    begin(tool){
-      if(phase==="unrestricted"||!Object.hasOwn(order,tool))return false;
-      if(running||order[tool]!==phase)throw Error("journal visit not available for this dispatched task");
-      running=tool;return true;
+    opinionCommitted() { /* no-op: non-private sessions are always open */ },
+    begin(tool) {
+      if (!JOURNAL_TOOLS.has(tool)) return false;
+      if (isPrivateDispatch) throw Error("public journal disabled during private round-table dispatch");
+      return true;
     },
-    finish(ok){
-      if(!running)return;
-      phase=!ok?"done":running==="room_context"?"read":running==="room_read"?"finish":"done";
-      running=null;
-    }
+    finish() { /* no-op: no single-use visit lockout */ },
   };
 }

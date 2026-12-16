@@ -64,34 +64,26 @@ export const appearanceStandard = "docs/plan/anti-whack-a-mole.md";
 export const DEFAULT_BLAST_RADIUS_MAX_FILES = 5;
 export const DEFAULT_STEP_TIMEOUT_MS = 15 * 60 * 1000;
 export const DEFAULT_MILESTONE_INTERVAL = 3;
-export const MAX_CONSTITUTION_ARTICLES = 15;
+export const MAX_CONSTITUTION_ARTICLES = 7;
 export const CLI_MEMBERS = ["gpt-astra", "gemini", "grok"];
 export const WEB_MEMBERS = ["gpt-chat", "gemini-web"];
 export const WEB_FALLBACK = { "gpt-chat": "gpt-astra", "gemini-web": "gemini" };
 
 /**
- * 第一层：核心宪法（≤15 条，全员常驻，机器可校验条数）。
- * 只留不可违背的底线；具体领域细则按需挂载第二层领域手册。
+ * 第一层：核心宪法（≤7 条，全员常驻，机器校验条数）。
+ * 只留真红线；不含临时日期/额度状态，领域细则按需挂载第二层手册。
  */
 export const CORE_CONSTITUTION = [
-  "真实分工不假装全自动：纯方案走 Gemini 网页、仓库核查走 agy；网页 GPT-6.2 做普通代码、CLI Astra 做难活（额度冷却期内不排）；Grok 做调研盲审；Claude 未连通；本地 Agent 推 main 由小叽质检发布；网页成员不可自动拉起。",
-  "两模式互斥定死：大项目模式与日常直通模式开工前由规则定死，同一任务只能一种；中途只能从日常直通升级为大项目，降级需 Jade 拍板且敏感项严禁降级。",
-  "大项目没看没签字不往下：大项目模式每步报卡即停 waiting，未看过且未拍板绝不推进或发布。",
-  "日常直通不绕硬检查：非敏感、≤3 文件、单步小改可走日常直通，机器硬检查全过才可直发；触碰敏感或超门槛自动升级大项目停下等签字。",
-  "绝不自动硬回滚：严禁 git reset --hard / checkout -- . / clean；动手前有未提交改动先停下询问；退回旧版仅由 Jade 申请、小叽安全处理。",
-  "开工前规则定审级（只升不降）：L0 机器直通 / L1 内审 / L2 跨家族复核；敏感目录、核心契约、规则文档与视觉验收强制 L2，施工成员不得自降。",
-  "举证制废打分与无罪推定：废除综合打分；P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行。",
-  "申诉由站长裁决：施工成员可对 P0/P1 提交反证申诉，申诉期间不自动返修也不放行敏感项，由小叽裁决并留痕。",
-  "纯硬指标停机保现场：仅按报错增多、有证据新回归、P0/P1 增多、同类回潮、改动行数暴增或返修满 3 轮停机保现场并推荐最佳版本。",
-  "锁死步骤地图与里程碑：开工锁死步骤地图，禁止私自加步、改道或跳步；每满 3–4 步强制发里程碑汇报卡等拍板。",
-  "异常一律强制暂停：超时、超步、偏离路线、返修超限、里程碑未汇报强跑等一律暂停保现场并发异常卡，绝不静默硬跑。",
-  "防打地鼠设爆炸半径：单点问题先扫同类并优先挂共享总控，但单轮连带修改不超过上限（默认 5 文件），跨模块隐患只记待办不越界。",
-  "内部截图与大文件隔离：内部截图只存本地 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库。",
-  "工作台卡片全人话：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、查看入口与按钮后果；不恢复派活入口。",
-  "三层隔离防越权：核心宪法≤15 条全员常驻，领域手册按需挂载，实时全局状态只给站长（小叽）统筹，成员只拿本步交接单。",
+  "绝不自动硬回滚：严禁 git reset --hard / checkout -- . / clean；动手前发现未提交改动先停下询问；退回旧版只能由 Jade 申请、小叽安全处理并保留现场。",
+  "大项目没看没签字不往下：大项目与日常直通两模式互斥（日常直通仅限非敏感、≤3 文件、单步小改，机器硬检查全过才可入发布队列；超门槛或碰敏感自动升级大项目）。大项目每步报卡即停 waiting，未看过且未拍板绝不推进或发布。",
+  "锁死路线与异常强制暂停：开工锁死步骤地图，禁止私自加步、改道或跳步，每满 3–4 步发里程碑汇报卡；超时、超步、连改 3 轮仍有硬伤、指标恶化或超爆炸半径（默认 5 文件）一律强制暂停保现场。",
+  "举证制废打分与无罪推定：废除综合打分；开工前规则定审级只升不降（敏感项与视觉验收强制 L2）。P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行；不服可提交反证由小叽裁决。",
+  "真实分工与状态隔离：命令行成员跑高频检查与施工，网页成员经浏览器/GitHub 交接、绝不假装全自动；本地 Agent 推 main 由小叽质检发布。核心宪法全员常驻、领域手册按需挂载，全局实时状态只给站长（小叽），成员只拿本步交接单。",
+  "内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）、圆桌与辩论等私有数据不写公开 room-journal 分支（公开分支只留手账）。",
+  "工作台卡片全人话且不恢复派活入口：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；工作台只看和拍板，绝不恢复派活入口。",
 ];
 
-/** 机器校验核心宪法条数（必须 1..15 条）。 */
+/** 机器校验核心宪法条数（必须 1..7 条）。 */
 export function validateConstitution(markdownText) {
   if (typeof markdownText !== "string" || !markdownText.trim()) {
     return { ok: false, count: 0, max: MAX_CONSTITUTION_ARTICLES, articles: [], error: "宪法文本为空" };
@@ -138,8 +130,8 @@ export const DOMAIN_HANDBOOKS = [
   {
     id: "docs-rules",
     title: "文档与规矩治理手册",
-    docs: ["docs/PLAN.md", "docs/RULES.md", "docs/STEPS.md"],
-    pathPatterns: [/^docs\/(?:PLAN|RULES|STEPS|DRAFT)\.md$/, /^WORKFLOW\.md$/, /^AGENTS\.md$/],
+    docs: ["WORKFLOW.md", "docs/STEPS.md", "AGENTS.md"],
+    pathPatterns: [/^docs\/STEPS\.md$/, /^WORKFLOW\.md$/, /^AGENTS\.md$/],
     specPattern: /总方案|立规矩|步骤文档|宪法|文档精简|人话版/i,
   },
   {
@@ -206,7 +198,7 @@ export function buildStationmasterState({ stateDir, project = "粉色别墅", en
       heartbeat = null;
     }
   }
-  const quotaUntil = env.AIHOUSE_GPT_ASTRA_QUOTA_UNTIL || "2026-12-19T04:21:00Z";
+  const quotaUntil = env.AIHOUSE_GPT_ASTRA_QUOTA_UNTIL || null;
   return {
     audience: "stationmaster-only",
     owner: "chii",
@@ -266,7 +258,7 @@ export function buildStationmasterState({ stateDir, project = "粉色别墅", en
     })),
     quotaCooldown: {
       "gpt-astra": {
-        blocked: isQuotaBlocked("gpt-astra", { ...env, AIHOUSE_GPT_ASTRA_QUOTA_UNTIL: quotaUntil }, now),
+        blocked: isQuotaBlocked("gpt-astra", env, now),
         until: quotaUntil,
       },
     },
@@ -321,6 +313,7 @@ export const DEFAULT_SENSITIVE_POLICY = {
   pathPatterns: [
     /^server\/src\/privileged\.ts$/,
     /^server\/src\/workbench\.ts$/,
+    /^server\/src\/workbench-decision-store\.mjs$/,
     /^server\/src\/actions\.ts$/,
     /^server\/src\/schema\.ts$/,
     /^server\/src\/project-auth/,
@@ -1583,25 +1576,16 @@ export function sanitizeDeferredSiblings(list) {
 
 export function extractRelevantRules({ cwd = repoRoot, rubric = "", maxRules = 8 } = {}) {
   const rules = [];
-  for (const rel of ["docs/RULES.md", ".aihouse/RUBRIC.json"]) {
-    const p = join(cwd, rel);
-    if (!existsSync(p)) continue;
+  const p = join(cwd, ".aihouse", "RUBRIC.json");
+  if (existsSync(p)) {
     try {
-      const raw = readFileSync(p, "utf8");
-      if (rel.endsWith(".json")) {
-        const parsed = JSON.parse(raw);
-        for (const item of Array.isArray(parsed?.checks) ? parsed.checks : []) {
-          const text = typeof item?.check === "string" ? item.check.trim() : "";
-          if (text) rules.push(`[${item.id ?? "rule"}] ${text.slice(0, 180)}`);
-        }
-      } else {
-        for (const line of raw.split("\n")) {
-          const m = /^\s*(?:\d+[.)、]|[-*])\s+(.+)$/.exec(line);
-          if (m?.[1]) rules.push(m[1].trim().slice(0, 180));
-        }
+      const parsed = JSON.parse(readFileSync(p, "utf8"));
+      for (const item of Array.isArray(parsed?.checks) ? parsed.checks : []) {
+        const text = typeof item?.check === "string" ? item.check.trim() : "";
+        if (text) rules.push(`[${item.id ?? "rule"}] ${text.slice(0, 180)}`);
       }
     } catch {
-      /* ignore unreadable optional rule files */
+      /* ignore unreadable optional rubric file */
     }
   }
   if (typeof rubric === "string" && rubric.trim() && !rules.length) {
@@ -1685,21 +1669,21 @@ export function checkWriteLock(stateDir) {
 export function checkDocSync({ cwd = repoRoot, changedFiles = [] } = {}) {
   const files = Array.isArray(changedFiles) ? changedFiles.filter((f) => typeof f === "string") : [];
   const reminders = [];
-  const touchedDocs = new Set(files.filter((f) => /^(?:WORKFLOW\.md|AGENTS\.md|docs\/(?:PLAN|RULES|STEPS)\.md)$/.test(f)));
-  const touchedWorkflowOrBridge = files.some((f) => /^(?:status-bridge\/src\/|server\/src\/workbench\.ts|server\/src\/schema\.ts)/.test(f));
+  const touchedDocs = new Set(files.filter((f) => /^(?:WORKFLOW\.md|AGENTS\.md|docs\/STEPS\.md)$/.test(f)));
+  const touchedWorkflowOrBridge = files.some((f) => /^(?:status-bridge\/src\/|server\/src\/workbench\.ts|server\/src\/workbench-decision-store\.mjs|server\/src\/schema\.ts)/.test(f));
   if (touchedWorkflowOrBridge && touchedDocs.size === 0) {
-    reminders.push("这轮动了工作流或工作台逻辑，记得顺手核对规则文档和步骤文档是否需要同步。");
+    reminders.push("这轮动了工作流或工作台逻辑，记得顺手核对 WORKFLOW.md 或步骤文档是否需要同步。");
   }
   let rulesCount = 0;
   let rulesOverCap = false;
-  const rulesPath = join(cwd, "docs", "RULES.md");
-  if (existsSync(rulesPath)) {
+  const workflowPath = join(cwd, "WORKFLOW.md");
+  if (existsSync(workflowPath)) {
     try {
-      const lines = readFileSync(rulesPath, "utf8").split("\n");
-      rulesCount = lines.filter((l) => /^\s*(?:\d+[.)、]|[-*])\s+\S/.test(l)).length;
-      if (rulesCount > 20) {
+      const check = validateConstitution(readFileSync(workflowPath, "utf8"));
+      rulesCount = check.count;
+      if (check.count > MAX_CONSTITUTION_ARTICLES) {
         rulesOverCap = true;
-        reminders.push(`当前规矩文档已有 ${rulesCount} 条，超过 20 条上限，建议先合并清理旧规矩。`);
+        reminders.push(`WORKFLOW.md 核心宪法已有 ${check.count} 条，超过 ${MAX_CONSTITUTION_ARTICLES} 条上限，请先合并精简。`);
       }
     } catch {
       /* ignore */
@@ -1860,7 +1844,7 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
     ? ["", "## 第二层：本步按需挂载的领域手册", ...mountedHandbooks.map((h) => `- ${h.title}（${h.docs.join("、")}）`)]
     : ["", "## 第二层：本步按需挂载的领域手册", "- 本步无需额外挂载领域手册。"];
   writeFileSync(join(dir,"RULES.md"),[
-    "# 第一层：核心宪法（全员常驻，≤15 条）",
+    `# 第一层：核心宪法（全员常驻，≤${MAX_CONSTITUTION_ARTICLES} 条）`,
     ...CORE_CONSTITUTION.map((rule, i) => `${i + 1}. ${rule}`),
     "",
     `> 本步锁定模式：${modeInfo.runMode === "daily-direct" ? "日常直通模式" : "大项目模式"}｜审级：${tierInfo.tier}（只能升不能降）。`,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync} from "node:crypto";
-import {createWebHost,createWebWorker} from "../src/web-slot.mjs";
+import {createGitSlot,createWebHost,createWebWorker} from "../src/web-slot.mjs";
 const pair=()=>generateKeyPairSync("rsa",{modulusLength:2048,publicKeyEncoding:{type:"spki",format:"pem"},privateKeyEncoding:{type:"pkcs8",format:"pem"}});
 const host=pair(),web=pair();
 function fixture(){
@@ -33,4 +33,8 @@ test("private archive never reaches Git; busy slot and cancellation fail closed"
 test("tampered host request is rejected by worker",async()=>{
   const f=fixture(),h=f.host({delay:async()=>{f.slots.request.value.deadline++;await assert.rejects(f.worker.take(),/signature rejected/);throw Error("stop");}});
   await assert.rejects(h.dispatch({id:"P-123456789abc",privacy:"public",packet:{task:1},deadline:Date.now()+60000}),/stop/);
+});
+test("Git web slot refuses writes to public room-journal branch",async()=>{
+  const slot=createGitSlot({token:"fake",fetcher:()=>{throw Error("network must not be called");}});
+  await assert.rejects(slot.write("request",{id:"x"},null),/journal-only/);
 });

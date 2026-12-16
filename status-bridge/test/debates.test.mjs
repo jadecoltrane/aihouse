@@ -58,32 +58,26 @@ test("private web requires sanitized topic; no raw topic in model prompt",()=>{
   const d=createDebate({question:"PRIVATE",safeTopic:"safe",privacy:"private",type:"listen",participants:["gpt-chat","gemini"],geminiChannel:"web"});
   const g=next(d);assert.equal(g.channel,"web");assert.ok(!JSON.stringify(g.packet).includes("PRIVATE"));
 });
-test("public Git archive only changes debate paths and seals blind data",async()=>{
-  let head="s0",tree="t0",n=0,conflict=true;
-  const journal={"room/room.json":{messages:[1]},"room/cursors.json":{readers:{}}, "room/house_context.json":{rules:["keep"]}};
-  const trees=new Map([[tree,{...journal,"room/debates/index.json":{version:1,debates:[]}}]]),commits=new Map([[head,tree]]),written=[];
+test("public Git debate archive is read-only for history and blocks all new writes to room-journal",async()=>{
+  const historical=createDebate({question:"legacy public topic",privacy:"public",type:"listen",participants:["gemini","grok"]},1000);
+  const trees=new Map([["t0",{"room/debates/index.json":{version:1,debates:[{id:historical.id,question:historical.question,privacy:"public",state:"OPEN",createdAt:historical.createdAt,participants:historical.participants}]},["room/debates/"+historical.id+"/record.json"]:historical}]]);
+  let writeAttempted=false;
   const fetcher=async(url,opts)=>{
-    const path=url.split("/repos/jadecoltrane/aihouse")[1],body=opts.body?JSON.parse(opts.body):null;let status=200,data;
-    if(path==="/git/ref/heads/room-journal")data={object:{sha:head}};
-    else if(path.startsWith("/git/commits/"))data={tree:{sha:commits.get(path.slice(13))}};
-    else if(path.startsWith("/contents/")){const [file,sha]=path.slice(10).split("?ref=");data={content:Buffer.from(JSON.stringify(trees.get(commits.get(sha))[file]),"utf8").toString("base64")};}
-    else if(path==="/git/trees"){const t=structuredClone(trees.get(body.base_tree));for(const e of body.tree){written.push(e.path);t[e.path]=JSON.parse(e.content);}const sha="t"+ ++n;trees.set(sha,t);data={sha};}
-    else if(path==="/git/commits"){const sha="s"+ ++n;commits.set(sha,body.tree);data={sha};}
-    else if(path==="/git/refs/heads/room-journal"){assert.equal(body.force,false);if(conflict){conflict=false;status=422;data={};}else{head=body.sha;tree=commits.get(head);data={object:{sha:head}};}}
+    if(opts?.method&&opts.method!=="GET"){writeAttempted=true;throw Error("must not write to room-journal");}
+    const path=url.split("/repos/jadecoltrane/aihouse")[1];
+    let data;
+    if(path==="/git/ref/heads/room-journal")data={object:{sha:"s0"}};
+    else if(path.startsWith("/contents/")){const [file]=path.slice(10).split("?ref=");data={content:Buffer.from(JSON.stringify(trees.get("t0")[file]),"utf8").toString("base64")};}
     else throw Error(path);
-    return {ok:status===200,status,json:async()=>data};
+    return {ok:true,status:200,json:async()=>data};
   };
   const store=createPublicDebateStore({token:"fake",secret:"a".repeat(64),fetcher});
   const svc=createDebateService(store,{now:()=>1000});
-  const d=await svc.create({question:"test",privacy:"public",type:"listen",participants:["gemini","grok"]});
-  const g=await svc.change(d.id,"chii",{op:"next"});
-  await svc.change(d.id,"chii",{op:"land",member:g.member,turn_id:g.turn_id,side:"support",body:"BLIND_SENTINEL",tldr:"secret stance",usage:{input:10,output:10}});
-  const snapshot=trees.get(tree);
-  assert.ok(snapshot["room/debates/"+d.id+"/record.json"].sealed);
-  assert.ok(!JSON.stringify(snapshot).includes("BLIND_SENTINEL"));
-  for(const [p,v] of Object.entries(journal))assert.deepEqual(snapshot[p],v);
-  assert.ok(written.every(p=>p.startsWith("room/debates/")));
-  await assert.rejects(store.create(createDebate({question:"private",privacy:"private",type:"listen",participants:["gemini","grok"]})),/private/);
+  assert.equal((await svc.list()).length,1);
+  assert.equal((await svc.read(historical.id)).id,historical.id);
+  await assert.rejects(svc.create({question:"new debate",privacy:"public",type:"listen",participants:["gemini","grok"]}),/journal-only/);
+  await assert.rejects(svc.change(historical.id,"chii",{op:"next"}),/journal-only/);
+  assert.equal(writeAttempted,false);
 });
 test("bridge refuses parallel mic and unauthorized lease; alternating lamps",()=>{
   const token="c".repeat(32),old=process.env.ROUND_TABLE_TOKEN_CHII;process.env.ROUND_TABLE_TOKEN_CHII=token;

@@ -353,9 +353,10 @@ async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut>
 }
 
 /**
- * 拍板唤醒：把一条已落库的拍板追加到 room-journal 分支的
- * workbench-decisions.json（桥每 60 秒轮询、敲门铃唤醒小叽）。
- * DB 永远是主记录：写 GitHub 失败只留 decisionEventPending=1，
+ * 拍板唤醒：把一条已落库的拍板（含私密说明 note）写入主机本地私有通道
+ * （stateDir/workbench-decision-outbox.json，mode 0600），绝不写公开
+ * room-journal 分支。本机状态桥每 5 秒轮询私有通道、去重并敲门铃唤醒小叽。
+ * DB 永远是主记录：本地通道写失败只留 decisionEventPending=1，
  * 不抛错、不回滚拍板，下次列表读取时补写。
  */
 async function sendDecisionEvent(
@@ -389,7 +390,7 @@ async function sendDecisionEvent(
   return true;
 }
 
-/** 补写所有待发拍板事件（每次最多 3 张，避免列表读取被 GitHub 拖慢）。 */
+/** 补写所有待发拍板事件（每次最多 3 张）。 */
 async function flushPendingDecisionEvents(ctx: Ctx) {
   const pending = await ctx
     .db<typeof schema>()
@@ -548,7 +549,7 @@ export const workbenchActions = {
     ],
     async handler(ctx) {
       const drained = await drainWorkbenchReports(ctx).catch(() => ({ heartbeat: null, hostProjects: [] as unknown[] }));
-      // 下次机会补写：之前 GitHub 写失败的拍板事件在这里重试。
+      // 下次机会补写：之前私有通道写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const projects = await ensureAndSyncProjects(ctx, drained.hostProjects).catch(() => [] as ProjectOut[]);
       const rows = await ctx
@@ -856,7 +857,7 @@ export const workbenchActions = {
 
   decideWorkbenchCard: defineAction({
     description:
-      "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting. A successful decision is also appended as an event to the room-journal branch (workbench-decisions.json) so the status bridge can ring the doorbell and wake Chii to act on it; if that write fails the card stays flagged pending and the event is retried on the next list read.",
+      "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting. A successful decision (including note) is written ONLY to the host-local private decision outbox (never to public GitHub / room-journal) so the status bridge can ring the doorbell and wake Chii; if that write fails the card stays flagged pending and is retried on the next list read.",
     request: z.object({
       id: z.string(),
       decision: z.enum(["continue", "redirect", "pause"]),

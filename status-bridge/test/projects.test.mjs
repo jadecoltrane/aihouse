@@ -89,49 +89,33 @@ test("durable audit records actual visibility and not plaintext",async()=>{
   assert.equal(p.meta.timeline.filter(e=>e.kind==="view").length,2);
 });
 
-test("public Git transaction retries safely and never touches journal",async()=>{
-  let head="s0",tree="t0",n=0,conflict=true;
-  const trees=new Map([[tree,{"room/projects/index.json":{version:1,projects:[]},"room/room.json":{messages:[{id:"keep"}]}}]]);
-  const commits=new Map([[head,tree]]),written=[];
+test("public Git project archive is read-only for history and blocks all new writes to room-journal",async()=>{
+  const legacy=make("public",["gemini","grok"]);
+  const files=publicFiles(legacy,secret);
+  const treeFiles={
+    "room/projects/index.json":{version:1,projects:[projectIndex(legacy)]},
+    ["room/projects/"+legacy.meta.id+"/meta.json"]:files["meta.json"],
+    ["room/projects/"+legacy.meta.id+"/review.json"]:files["review.json"],
+  };
+  let writeAttempted=false;
   async function fetcher(url,opts){
-    const path=url.split("/repos/jadecoltrane/aihouse")[1],body=opts.body?JSON.parse(opts.body):null;
-    let status=200,data;
-    if(path==="/git/ref/heads/room-journal")data={object:{sha:head}};
-    else if(path.startsWith("/git/commits/"))data={tree:{sha:commits.get(path.slice(13))}};
+    if(opts?.method&&opts.method!=="GET"){writeAttempted=true;throw Error("must not write to room-journal");}
+    const path=url.split("/repos/jadecoltrane/aihouse")[1];
+    let data;
+    if(path==="/git/ref/heads/room-journal")data={object:{sha:"s0"}};
     else if(path.startsWith("/contents/")){
-      const [file,sha]=path.slice(10).split("?ref=");
-      const v=trees.get(commits.get(sha))[file];
-      if(v===undefined){status=404;data={};}else data={content:Buffer.from(JSON.stringify(v),"utf8").toString("base64")};
-    }else if(path==="/git/trees"){
-      const next=structuredClone(trees.get(body.base_tree));
-      for(const e of body.tree){written.push(e.path);next[e.path]=JSON.parse(e.content);}
-      const sha="t"+ ++n;trees.set(sha,next);data={sha};
-    }else if(path==="/git/commits"){
-      const sha="s"+ ++n;commits.set(sha,body.tree);data={sha};
-    }else if(path==="/git/refs/heads/room-journal"){
-      assert.equal(body.force,false);
-      if(conflict){conflict=false;status=422;data={};}
-      else{head=body.sha;tree=commits.get(head);data={object:{sha:head}};}
+      const [file]=path.slice(10).split("?ref=");
+      data={content:Buffer.from(JSON.stringify(treeFiles[file]),"utf8").toString("base64")};
     }else throw Error("unexpected "+path);
-    return {ok:status===200,status,json:async()=>data};
+    return {ok:true,status:200,json:async()=>data};
   }
   const store=createPublicProjectStore({token:"fake",secret,fetcher});
   const svc=createProjectService(store);
-  const idx=await svc.create({privacy:"public",type:"listen",question:"test",participants:["gemini","grok"]});
   assert.equal((await svc.list("chii")).length,1);
-  await svc.change(idx.id,"chii",{op:"plan"});
-  const a=await svc.change(idx.id,"chii",{op:"dispatch",member:"gemini"});
-  const b=await svc.change(idx.id,"chii",{op:"dispatch",member:"grok"});
-  await svc.change(idx.id,"gemini",{op:"opinion",ticket:a.ticket,stance:"GEMINI_SENTINEL",evidence:"unique",risk:"risk"});
-  const snapshot=()=>trees.get(tree);
-  assert.equal(snapshot()["room/projects/"+idx.id+"/opinions/gemini.json"].sealed,true);
-  assert.deepEqual((await svc.read(idx.id,"grok")).opinions,{});
-  await svc.change(idx.id,"grok",{op:"opinion",ticket:b.ticket,stance:"other",evidence:"unique",risk:"risk"});
-  assert.equal(snapshot()["room/projects/"+idx.id+"/opinions/gemini.json"].first.stance,"GEMINI_SENTINEL");
-  assert.deepEqual(snapshot()["room/room.json"],{messages:[{id:"keep"}]});
-  assert.ok(written.every(p=>p.startsWith("room/projects/")));
-  const privateProject=createProject({privacy:"private",type:"listen",question:"PRIVATE"});
-  await assert.rejects(store.create(privateProject),/private/);
+  assert.equal((await svc.read(legacy.meta.id,"jade")).meta.id,legacy.meta.id);
+  await assert.rejects(svc.create({privacy:"public",type:"listen",question:"new",participants:["gemini","grok"]}),/journal-only/);
+  await assert.rejects(svc.change(legacy.meta.id,"chii",{op:"cancel"}),/journal-only/);
+  assert.equal(writeAttempted,false);
 });
 
 test("split GPT identities and default code routing",()=>{

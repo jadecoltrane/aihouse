@@ -20,7 +20,7 @@ export function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
     if(!question.trim()||named.length===1||named.length>3)return;
     setBusy(true);setError("");
     try{
-      const p=await api.createRoundTable({question,type,privacy:"public",participants:named});
+      const p=await api.createRoundTable({question,type,privacy:"private",participants:named});
       await qc.invalidateQueries({queryKey:["roundTable"]});onCreated(p.id);
     }catch{setError("没建起来，稍后再试一次。");}
     finally{setBusy(false);}

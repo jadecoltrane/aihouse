@@ -31,7 +31,7 @@ export function createGitSlot({token=process.env.ROOM_GITHUB_TOKEN,fetcher=fetch
   }
   return {
     async read(name){const f=await api(name,"GET");return f?{sha:f.sha,value:JSON.parse(Buffer.from(f.content,"base64").toString("utf8"))}:{sha:null,value:null};},
-    async write(name,value,sha){await api(name,"PUT",{branch:"room-journal",message:"dispatch: update encrypted web slot",content:Buffer.from(JSON.stringify(value)+"\n").toString("base64"),...(sha?{sha}:{})});}
+    async write(){fail("room-journal is journal-only; web slot Git writes are disabled");}
   };
 }
 export function createWebHost({store,privateKey,recipientPublic,now=Date.now,delay=sleep}){

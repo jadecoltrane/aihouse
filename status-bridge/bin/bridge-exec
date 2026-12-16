@@ -165,7 +165,7 @@ async function main() {
     // 非 cron」才提示一次；失败、查状态（无标题）、定时任务都不提示。
     // 写不写由成员自己决定，不想写就 --skip，别硬凑、不拿 commit 充数。
     if (!signal && code === 0 && title && !cron) {
-      console.error(`[status-bridge] 收尾提示：这件活干完了，可顺路写一条手账：node scripts/journal-note.mjs --as ${member || "<member>"} --summary "…" --body "…"（≤220 字、自己口吻；不写就加 --skip）`);
+      console.error(`[status-bridge] 收尾提示：这件活干完了，可顺手写一条手账：node status-bridge/scripts/journal-note.mjs --as ${member || "<member>"} --body "…"（≤220 字、自己口吻，--summary 可省；不写就跳过）`);
     }
     process.exit(code ?? 1);
   };
