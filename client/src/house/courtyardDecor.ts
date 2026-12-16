@@ -195,6 +195,18 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     finial.position.set(cx, apexY + 0.04, cz);
     finial.castShadow = false;
     g.add(finial);
+    // Warm string lights under the canopy for the night (Jade 2026-12-16):
+    // emissive bulbs, dim by day via lampWarm phase handling.
+    for(let i=0;i<8;i++){
+      const a=i/8*Math.PI*2+.2,bx=cx+Math.cos(a)*.92,bz=cz+Math.sin(a)*.92;
+      g.add(cyl(.006,.006,.16,cakeGold,bx,yFloor+1.98,bz,5));
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),m.lampWarm);
+      bulb.position.set(bx,yFloor+1.87,bz);bulb.name="parasol_string_light";bulb.castShadow=false;g.add(bulb);
+    }
+    g.add(cyl(.008,.008,.30,cakeGold,cx,yFloor+2.02,cz,5));
+    const lantern=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),m.lampWarm);
+    lantern.scale.y=.82;lantern.position.set(cx,yFloor+1.80,cz);
+    lantern.name="parasol_lantern";lantern.castShadow=false;g.add(lantern);
 
     // 桌上双层点心架＋茶壶＋两只茶杯
     const tY = yFloor + (collection ? .52 : .56);
