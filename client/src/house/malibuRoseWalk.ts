@@ -123,6 +123,10 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
     };
     if(breath)breath.mark(x*.173+z*.093,glow);else glow();
   }
+  // Lamp posts on the right (east) side of the path (Jade 2026-12-16).
+  for(const i of [2,4,6,8,10,12] as const){
+    const [x,y,z]=bands[i]![1];lamp([x+.117,y,z],.48);
+  }
   for(const i of [5,11])lamp(rim(i,Y+.495,R-.052),0);
 
   // A narrow rose arch at the threshold, with all water views left open.
