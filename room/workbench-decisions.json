@@ -1,18 +1,3 @@
 {
-  "events": [
-    {
-      "seq": 1,
-      "cardId": "W-081bb7f5-1142-4e17-a663-56348f6fa492",
-      "decision": "continue",
-      "note": null,
-      "decidedAt": "2026-12-16T03:47:31.826Z"
-    },
-    {
-      "seq": 2,
-      "cardId": "W-TEST-POLLER-DELETE-ME",
-      "decision": "redirect",
-      "note": "测试改方向备注",
-      "decidedAt": "2026-12-16T03:47:54.550Z"
-    }
-  ]
+  "events": []
 }
