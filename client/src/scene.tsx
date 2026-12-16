@@ -649,10 +649,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if (!reduceMotion) effectsTime += dt;
         const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
         const weatherChanged=blendWeather(weather,targetWeather,dt,reduceMotion);
-        // Stop swimming as soon as precipitation is requested; resume only
-        // once the visible weather has faded. This runs even in reduced motion.
-        setCoastalWeather?.(Math.max(weather.rain,targetWeather.rain),Math.max(weather.snow,targetWeather.snow));
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
+        // Stop swimming as soon as precipitation is requested; resume only
+        // once the visible weather has faded. This runs even in reduced
+        // motion, and after the phase update so nothing re-shows swimmers
+        // in the same frame that renders.
+        setCoastalWeather?.(Math.max(weather.rain,targetWeather.rain),Math.max(weather.snow,targetWeather.snow));
         weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
         sky.setAfterRain(tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion));
         sky.tick(effectsTime);

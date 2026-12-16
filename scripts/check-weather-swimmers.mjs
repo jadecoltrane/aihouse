@@ -56,6 +56,19 @@ for(const mobile of [true,false]){
  }
  coast.userData.setCoastalWeather(0,0);
  assert(walkers.every(r=>!r.umbrella.visible));
+ // Regression (Jade 2026-12-16 rain flicker): phase-mix snapshots taken on a
+ // clear startup must not re-show swimmers after rain hides them, however
+ // often the environment re-applies the same day weights.
+ const swimGroup=coast.getObjectByName("coastal_beach_swimmers");
+ v.setPhaseMix([0,1,0,0],1);
+ coast.userData.setCoastalWeather(.32,0);
+ assert(!swimGroup.visible);
+ v.setPhaseMix([0,1,0,0],1);
+ assert(!swimGroup.visible,"phase mix cannot reopen wet swimming");
+ v.setPhaseMix([0,.999,0,.001],1);
+ assert(!swimGroup.visible,"phase drift cannot reopen wet swimming");
+ coast.userData.setCoastalWeather(0,0);
+ assert(swimGroup.visible);
  v.dispose();
 }
 console.log("Larger precipitation, weather-aware swimmers, and rain umbrellas on moving visitors.");

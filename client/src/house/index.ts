@@ -725,7 +725,13 @@ export function buildVilla(opts?: {
   let phaseTracks:((w:PhaseWeights)=>void)[]|undefined;
   let discretePhase:DayPhase|undefined;
   const bedtimeTracks:((w:PhaseWeights,awake:number)=>void)[]=[];
+  let lastMix:PhaseWeights|undefined,lastAwake=-1;
   const setPhaseMix=(w:PhaseWeights,awake=1)=>{
+    // Weather-only environment updates re-enter here with identical phase
+    // weights; re-running every visibility/material track then fights the
+    // weather/view controllers and flickers. Only a real mix change applies.
+    if(phaseTracks&&lastMix&&Math.abs(awake-lastAwake)<1e-7&&w.every((v,i)=>Math.abs(v-lastMix![i]!)<1e-7))return;
+    lastMix=[...w] as PhaseWeights;lastAwake=awake;
     const phase=dominantPhase(w);
     if(!phaseTracks){
       const all=new Set<THREE.Material>();
@@ -804,6 +810,16 @@ export function buildVilla(opts?: {
           phaseTracks!.push(w=>{m.visible=states.some((s,j)=>s.visible&&w[j]!>.0001);});
       });
       objects.forEach((o,i)=>{
+        // Coastal actors are phase+weather controlled (rain hides swimmers,
+        // umbrellas follow precipitation) and cutaway/mount objects are
+        // view-controlled. A phase snapshot track would re-show them on
+        // every environment update, alternating with the real controller
+        // each frame — the rain-day swimmer/house flicker Jade reported.
+        let externallyControlled=false;
+        for(let p:THREE.Object3D|null=o;p;p=p.parent){
+          if(p.name==="malibu_coastal_life_actors"||p.userData.hideWhenCut||p.userData.hideWithWall||p.userData.mountSupport){externallyControlled=true;break;}
+        }
+        if(externallyControlled)return;
         const states=snapshots.map(s=>s.visible[i]!);
         if(states.some(x=>x!==states[0]))
           phaseTracks!.push(w=>{o.visible=states.some((v,j)=>v&&w[j]!>.0001);});
