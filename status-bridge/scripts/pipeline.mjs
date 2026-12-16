@@ -8,12 +8,15 @@ import {
   checkWriteLock, evaluateFastTrack, checkDocSync, determineReviewTier,
   determineRunMode, selectDomainHandbooks, validateConstitution, buildStationmasterState,
   listAppeals, ruleAppeal, parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution,
+  listProjects, registerProject, updateProjectProgress,
+  enqueuePublishRequest, listPublishRequests, listPublishReceipts, getPublishStatus, ackPublishRequest,
+  listDeferredBranches, resolveDeferredBranch,
 } from "../src/pipeline-host.mjs";
 import { createDecisionRouter } from "../src/workbench-decisions.mjs";
-import { createPipelineLauncher } from "../src/pipeline-runner.mjs";
+import { createPipelineLauncher, resumeAfterAppeal } from "../src/pipeline-runner.mjs";
 const [op,id,file]=process.argv.slice(2);
-const stateDir=process.env.AIHOUSE_STATE_DIR||stateRoot;
 const flag=(name)=>process.argv.find(x=>x.startsWith(`--${name}=`))?.slice(name.length+3)??"";
+const stateDir=flag("state-dir")||process.env.AIHOUSE_STATE_DIR||stateRoot;
 try {
   if(op==="tier-check"||op==="fast-track-check"){
     const lock=checkWriteLock(stateDir);
@@ -42,8 +45,53 @@ try {
     const steps=parseStepsMarkdown(md);
     const interval=Number(flag("interval"))||3;
     const mapVersion=flag("version")||"v1";
-    const locked=lockStepMap({stateDir,project,mapVersion,steps,milestoneInterval:interval});
+    const currentStep=Number(flag("current"))||1;
+    const locked=lockStepMap({stateDir,project,mapVersion,steps,milestoneInterval:interval,currentStep});
     console.log(JSON.stringify(locked,null,2));
+  }else if(op==="project-list"){
+    console.log(JSON.stringify(listProjects(stateDir),null,2));
+  }else if(op==="project-create"||op==="project-import"){
+    const project=id;
+    if(!project)throw Error("用法：pipeline project-create|project-import <项目名> [--steps=步1|步2|--steps-file=docs/STEPS.md] [--current=1] [--repo=owner/repo] [--summary=...]");
+    const stepsFile=flag("steps-file");
+    const stepsInline=flag("steps");
+    let steps=[];
+    if(stepsFile){
+      steps=parseStepsMarkdown(readFileSync(stepsFile,"utf8"));
+    }else if(stepsInline){
+      steps=stepsInline.split(/[|\n]/).map((s)=>s.trim()).filter(Boolean);
+    }
+    const currentStep=Number(flag("current"))||1;
+    const rec=registerProject({
+      stateDir,
+      name:project,
+      repo:flag("repo"),
+      summary:flag("summary"),
+      origin:op==="project-import"?"imported":"new",
+      runMode:flag("mode")||"major-project",
+      status:flag("status")||"active",
+      steps,
+      currentStep,
+      currentOwner:flag("owner")||"chii",
+      milestoneInterval:Number(flag("interval"))||3,
+      mapVersion:flag("version")||"v1",
+      overwrite:process.argv.includes("--overwrite"),
+    });
+    console.log(JSON.stringify(rec,null,2));
+  }else if(op==="project-step"){
+    const project=id;
+    const stepNum=Number(file);
+    const updated=updateProjectProgress({
+      stateDir,
+      name:project,
+      currentStep:Number.isInteger(stepNum)?stepNum:undefined,
+      status:flag("status")||undefined,
+      currentOwner:flag("owner")||undefined,
+      summary:flag("summary")||undefined,
+      repo:flag("repo")||undefined,
+      clearMilestonePending:process.argv.includes("--clear-milestone"),
+    });
+    console.log(JSON.stringify(updated,null,2));
   }else if(op==="step-map-check"){
     const project=id||"粉色别墅";
     const stepIndex=Number(file);
@@ -57,6 +105,56 @@ try {
   }else if(op==="appeal-rule"){
     const ruled=ruleAppeal({stateDir,appealId:id,decision:file,ruler:flag("by")||"chii",reason:flag("reason")});
     console.log(JSON.stringify(ruled,null,2));
+  }else if(op==="appeal-resume"){
+    const cwdArg=flag("cwd")||repoRoot;
+    const resumed=await resumeAfterAppeal({stateDir,appealId:id,cwd:cwdArg,log:console});
+    console.log(JSON.stringify(resumed,null,2));
+  }else if(op==="publish-enqueue"){
+    const filesArg=flag("files")?flag("files").split(",").map((s)=>s.trim()).filter(Boolean):[];
+    const queued=enqueuePublishRequest({
+      stateDir,
+      publishId:id,
+      cardId:flag("card")||"W-direct",
+      seq:Number(flag("seq"))||0,
+      project:flag("project")||"粉色别墅",
+      slug:flag("slug")||"ai-xiao-tuan-dui",
+      commitSha:flag("sha"),
+      baseSha:flag("base")||null,
+      changedFiles:filesArg,
+      builder:flag("builder")||"pipeline",
+      title:flag("title")||"",
+      summary:flag("summary")||"",
+      spec:flag("spec")||"",
+      runMode:flag("mode")||"daily-direct",
+      reviewTier:flag("tier")||"L0",
+      visual:process.argv.includes("--visual"),
+    });
+    console.log(JSON.stringify(queued,null,2));
+  }else if(op==="publish-list"){
+    console.log(JSON.stringify({queued:listPublishRequests(stateDir),receipts:listPublishReceipts(stateDir)},null,2));
+  }else if(op==="publish-status"){
+    console.log(JSON.stringify(getPublishStatus(stateDir,id),null,2));
+  }else if(op==="publish-ack"){
+    const receipt=ackPublishRequest({
+      stateDir,
+      publishId:id,
+      status:file||"published",
+      publisher:flag("by")||"chii",
+      artifactVersion:flag("version")||null,
+      note:flag("reason")||flag("note")||"",
+    });
+    console.log(JSON.stringify(receipt,null,2));
+  }else if(op==="deferred-list"){
+    console.log(JSON.stringify(listDeferredBranches(stateDir),null,2));
+  }else if(op==="deferred-resolve"){
+    const resolved=resolveDeferredBranch({
+      stateDir,
+      itemId:id,
+      status:file||"done",
+      ruler:flag("by")||"chii",
+      reason:flag("reason")||"",
+    });
+    console.log(JSON.stringify(resolved,null,2));
   }else if(op==="register"){
     safeId(id);
     const context=JSON.parse(readFileSync(file,"utf8"));
@@ -90,6 +188,6 @@ try {
     if(!event||event.seen!==true||!["continue","redirect"].includes(event.decision))throw Error("没有已看并拍板的真实记录，不开工。");
     const router=createDecisionRouter({stateDir,launchPipeline:createPipelineLauncher({stateDir,log:console}),log:console});
     const out=await router.routeDecision(event);console.log(JSON.stringify(out));
-    if(out.action!=="pipeline-launched")process.exitCode=1;
-  }else throw Error("用法：pipeline register|start|tier-check|fast-track-check|constitution-check|stationmaster-state|step-map-lock|step-map-check|appeal-list|appeal-rule");
+    if(!["pipeline-launched","itemized-split","handoff-woken","rollback-requested"].includes(out.action))process.exitCode=1;
+  }else throw Error("用法：pipeline register|start|tier-check|fast-track-check|constitution-check|stationmaster-state|project-list|project-create|project-import|project-step|step-map-lock|step-map-check|appeal-list|appeal-rule|appeal-resume|publish-enqueue|publish-list|publish-status|publish-ack|deferred-list|deferred-resolve");
 }catch(e){console.error(e.message);process.exitCode=1;}

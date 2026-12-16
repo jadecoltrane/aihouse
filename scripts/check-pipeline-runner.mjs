@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   runPipeline, assertCardGate, createQueuedReporter, countVerifyErrors, detectRegression,
   isBetterRound, buildMilestoneReportPayload, buildStepChangeRequestPayload, buildExceptionPausePayload,
+  buildHumanHandoffPayload,
 } from "../status-bridge/src/pipeline-runner.mjs";
 import { createDecisionRouter } from "../status-bridge/src/workbench-decisions.mjs";
 
@@ -18,6 +19,8 @@ import {
   stripStationmasterState, parseDecisionNotes,
   evaluateEvidenceIssues, fileAppeal, listAppeals, ruleAppeal,
   parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
+  isHumanOwner, enqueuePublishRequest, getPublishStatus, ackPublishRequest,
+  splitItemizedDecision, listDeferredBranches,
 } from "../status-bridge/src/pipeline-host.mjs";
 const card = { id: "W-test", seen: true, decision: "continue" };
 
@@ -418,6 +421,86 @@ assert.equal(parsedItemized.heldItems[0].note, "先调淡一点再发");
 const parsedRollback = parseDecisionNotes("拍板申请退回：请小叽安全退回到最好的是第 1 轮（版本 aaa1112）并保留现场，不要自动强行覆盖工作区。｜原因：第二版颜色太暗了");
 assert.equal(parsedRollback.kind, "rollback-request");
 assert.equal(parsedRollback.rollbackReason, "第二版颜色太暗了");
+
+// 第四轮新增校验：日常直通耐久发布队列与回执 + 逐条暂缓拆分支 + @我 接棒卡解析与文案
+const pubState = mkdtempSync(join(tmpdir(), "pipeline-pub-"));
+assert.throws(
+  () => enqueuePublishRequest({ stateDir: pubState, cardId: "W-sens", seq: 1, commitSha: "abc1234", changedFiles: ["server/src/workbench.ts"], spec: "改拍板" }),
+  /拒绝进入日常直通发布队列/,
+  "敏感文件严禁直接入日常直通发布队列",
+);
+const queuedPub = enqueuePublishRequest({
+  stateDir: pubState,
+  cardId: "W-ok",
+  seq: 1,
+  commitSha: "abc1234",
+  changedFiles: ["client/src/VillaChat.tsx"],
+  spec: "改一个按钮错别字",
+});
+assert.equal(queuedPub.status, "queued");
+assert.equal(getPublishStatus(pubState, queuedPub.id).state, "queued");
+assert.throws(() => ackPublishRequest({ stateDir: pubState, publishId: queuedPub.id, publisher: "gemini", status: "published" }), /只能由小叽/);
+const ackedPub = ackPublishRequest({ stateDir: pubState, publishId: queuedPub.id, publisher: "chii", status: "published", artifactVersion: "v1" });
+assert.equal(ackedPub.status, "published");
+assert.equal(getPublishStatus(pubState, queuedPub.id).state, "published");
+
+// @我 / @小叽 步骤解析与接棒卡全人话
+const hhSteps = parseStepsMarkdown("1. 调整文案 @GPT\n2. 核对配置 @我\n3. 收口发布 @小叽");
+assert.equal(hhSteps[1].owner, "我");
+assert.equal(isHumanOwner(hhSteps[1].owner), true);
+assert.equal(hhSteps[2].owner, "小叽");
+const hhCard = buildHumanHandoffPayload({
+  project: "粉色别墅",
+  stepIndex: 2,
+  totalSteps: 3,
+  stepTitle: "核对配置",
+  previousSummary: "已完成文案调整",
+  nextStepTitle: "收口发布",
+  nextOwner: "小叽",
+});
+assert.ok(!("screenshot" in hhCard));
+assert.doesNotMatch(
+  [hhCard.title, hhCard.summary, hhCard.reviewText, hhCard.nextStep].join("\n"),
+  /pipeline|typecheck|import|commit|verify|penalty|\bP[0123]\b|盲审|流水线|返修/i,
+  "@我 接棒卡必须全人话无术语",
+);
+
+// 逐条暂缓拆分幂等与站长状态隔离 + 退回申请只敲门铃不硬回滚
+const splitState = mkdtempSync(join(tmpdir(), "pipeline-split-"));
+const split1 = await splitItemizedDecision({
+  stateDir: splitState,
+  cwd: null,
+  cardId: "W-split",
+  seq: 5,
+  project: "粉色别墅",
+  commitSha: "deadbee",
+  parsedDecision: parsedItemized,
+});
+assert.equal(split1.created.length, 1);
+assert.equal(listDeferredBranches(splitState).length, 1);
+const split2 = await splitItemizedDecision({
+  stateDir: splitState,
+  cwd: null,
+  cardId: "W-split",
+  seq: 5,
+  project: "粉色别墅",
+  commitSha: "deadbee",
+  parsedDecision: parsedItemized,
+});
+assert.equal(split2.alreadySplit, true, "同事件重复拆分支必须幂等");
+assert.equal(listDeferredBranches(splitState).length, 1);
+const splitSm = buildStationmasterState({ stateDir: splitState, project: "粉色别墅" });
+assert.equal(splitSm.deferredBranches.length, 1);
+assert.equal("deferredBranches" in stripStationmasterState({ kind: "pipeline-build", deferredBranches: splitSm.deferredBranches, pendingPublishes: [] }), false);
+assert.equal("pendingPublishes" in stripStationmasterState({ kind: "pipeline-build", pendingPublishes: [] }), false);
+const rbRes = await router.routeDecision({
+  cardId: "W-1",
+  decision: "redirect",
+  seen: true,
+  seq: 99,
+  note: "拍板申请退回：请小叽安全退回到最好的是第 1 轮（版本 aaa1112）并保留现场，不要自动强行覆盖工作区。｜原因：太暗了",
+});
+assert.equal(rbRes.action, "rollback-requested", "退回旧版申请只能通知小叽安全处理，绝不自动启动施工或硬回滚");
 
 // 工作台 UI 五项结构核查（三层 GPS、三段色条带文字、头像陪伴无派活、逐条/退回带句、历史按步骤折叠）
 const wbTsx = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");

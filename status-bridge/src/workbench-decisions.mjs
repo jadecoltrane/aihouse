@@ -1,10 +1,13 @@
 // Server-issued decisions only; one durable claim per approved event.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadContext, claim, repoRoot } from "./pipeline-host.mjs";
+import {
+  loadContext, claim, repoRoot, parseDecisionNotes,
+  splitItemizedDecision, advanceStepMap, ringDoorbell, command,
+} from "./pipeline-host.mjs";
 import { markEvidenceConsumed } from "./evidence-retention.mjs";
 
-export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot}) {
+export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,run=command}) {
   let active=false;
   async function routeDecision(event) {
     const {cardId,decision,note,seq,seen}=event??{};
@@ -22,8 +25,110 @@ export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot})
     // Older events predate the explicit seen field; fail closed.
     if(seen!==true||!Number.isInteger(seq)||seq<1)return {action:"blocked",cardId};
     const previous=loadContext(stateDir,cardId);
-    if(!previous||typeof launchPipeline!=="function")return {action:"doorbell-only",cardId};
+    if(!previous)return {action:"doorbell-only",cardId};
     if(decision==="redirect"&&(!note||!note.trim()))return {action:"blocked",cardId};
+
+    const parsedNote=parseDecisionNotes(note);
+
+    // 退回旧版申请：绝不自动覆盖或回滚，直接敲门铃交由小叽安全处理并保现场。
+    if(parsedNote.kind==="rollback-request"){
+      if(active)return {action:"busy",cardId};
+      const claimed=claim(stateDir,event);
+      if(!claimed.finish)return {action:claimed.action,cardId};
+      try{
+        ringDoorbell(stateDir,{
+          kind:"rollback-request",
+          cardId,
+          seq,
+          project:previous.project??"粉色别墅",
+          rollbackTarget:parsedNote.rollbackTarget,
+          rollbackReason:parsedNote.rollbackReason,
+        });
+        claimed.finish("done");
+        return {action:"rollback-requested",cardId,rollbackTarget:parsedNote.rollbackTarget,rollbackReason:parsedNote.rollbackReason};
+      }catch(e){claimed.finish("failed");log?.warn?.("[workbench-decisions] rollback notify failed",cardId,e.message);return {action:"failed",cardId};}
+    }
+
+    // 逐条暂缓自动拆分支（checkpoint 卡）：暂缓项拆独立分支+待办，放行项继续推进，不整筐打回、不硬回滚。
+    if(parsedNote.kind==="itemized"&&parsedNote.heldItems.length>0&&previous.checkpoint){
+      if(active)return {action:"busy",cardId};
+      const claimed=claim(stateDir,event);
+      if(!claimed.finish)return {action:claimed.action,cardId};
+      const finish=claimed.finish;
+      active=true;
+      try{
+        const split=await splitItemizedDecision({
+          stateDir,
+          cwd,
+          cardId,
+          seq,
+          project:previous.project??"粉色别墅",
+          commitSha:previous.commitSha??previous.bestSha??null,
+          parsedDecision:parsedNote,
+          run,
+        });
+        if(parsedNote.approvedItems.length>0&&previous.next&&typeof launchPipeline==="function"){
+          const nextContext={...previous.next,itemizedSplit:split};
+          await launchPipeline({card:{id:cardId,seen,decision:"continue"},context:nextContext,event});
+          finish("done");
+          return {action:"pipeline-launched",cardId,itemizedSplit:split};
+        }
+        ringDoorbell(stateDir,{
+          kind:"itemized-split",
+          cardId,
+          seq,
+          project:previous.project??"粉色别墅",
+          splitId:split.splitId,
+          approvedCount:split.approvedItems.length,
+          heldCount:split.created.length,
+          branches:split.created.map((c)=>c.branch??c.plannedBranch),
+        });
+        finish("done");
+        return {action:"itemized-split",cardId,itemizedSplit:split};
+      }catch(e){finish("failed");log?.warn?.("[workbench-decisions] itemized split failed",cardId,e.message);return {action:"failed",cardId};}
+      finally{active=false;}
+    }
+
+    // @我 接棒卡点「继续」：推进步骤地图完成当前人工步，并立刻唤醒下一棒。
+    if(decision==="continue"&&previous.humanHandoff){
+      if(active)return {action:"busy",cardId};
+      const claimed=claim(stateDir,event);
+      if(!claimed.finish)return {action:claimed.action,cardId};
+      const finish=claimed.finish;
+      active=true;
+      try{
+        const hh=previous.humanHandoff;
+        advanceStepMap(stateDir,hh.project||previous.project||"粉色别墅",{
+          completedStep:hh.stepIndex,
+          summary:note?.trim()||`Jade 已完成第 ${hh.stepIndex} 步接棒`,
+        });
+        if(previous.next&&typeof launchPipeline==="function"){
+          const nextContext={
+            ...previous.next,
+            handoffNote:note?.trim()||"",
+            completedHandoffStep:hh.stepIndex,
+          };
+          await launchPipeline({card:{id:cardId,seen,decision},context:nextContext,event});
+          finish("done");
+          return {action:"pipeline-launched",cardId,handoffCompleted:true,completedStep:hh.stepIndex,nextStepIndex:hh.nextStepIndex??null};
+        }
+        ringDoorbell(stateDir,{
+          kind:"handoff-next-baton",
+          cardId,
+          seq,
+          project:hh.project||previous.project||"粉色别墅",
+          completedStep:hh.stepIndex,
+          nextStepIndex:hh.nextStepIndex??null,
+          nextOwner:hh.nextOwner||"",
+          note:note?.trim()||"",
+        });
+        finish("done");
+        return {action:"handoff-woken",cardId,handoffCompleted:true,completedStep:hh.stepIndex,nextStepIndex:hh.nextStepIndex??null};
+      }catch(e){finish("failed");log?.warn?.("[workbench-decisions] handoff resume failed",cardId,e.message);return {action:"failed",cardId};}
+      finally{active=false;}
+    }
+
+    if(typeof launchPipeline!=="function")return {action:"doorbell-only",cardId};
     const context=decision==="continue"&&previous.checkpoint?previous.next:previous;
     if(!context)return {action:"doorbell-only",cardId};
     if(active)return {action:"busy",cardId};

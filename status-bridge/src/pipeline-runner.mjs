@@ -12,10 +12,10 @@
 //    绝不自动串联下一张卡，不设超时自动继续。
 // 3. 截图不发验收：截图只存 .aihouse/runs/<runId>/ 本地、只传盲审会话；
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
-import {inspectAssetChanges} from "../../scripts/check-repo-assets.mjs";
-import { mkdirSync } from "node:fs";
+import { inspectAssetChanges } from "../../scripts/check-repo-assets.mjs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import {
-  plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection,
+  plain, atomicJson, saveContext, loadContext, runId, assertContext, syncMain, translateDirection,
   prepareRun, captureInternal, memberCaller, command, repoRoot, appearancePolicy,
   validAppearanceSweep, DEFAULT_BLAST_RADIUS_MAX_FILES, DEFAULT_STEP_TIMEOUT_MS,
   DEFAULT_MILESTONE_INTERVAL, TIER_ORDER,
@@ -23,9 +23,11 @@ import {
   sanitizeDeferredSiblings, checkBlastRadius, evaluateFastTrack, checkDocSync,
   writeHeartbeat, clearHeartbeat, determineReviewTier, determineRunMode,
   selectDomainHandbooks, stripStationmasterState, parseDecisionNotes,
-  evaluateEvidenceIssues, fileAppeal, loadStepMap, validateStepExecution,
-  checkMilestoneGate, advanceStepMap,
+  evaluateEvidenceIssues, fileAppeal, getAppeal, updateAppeal, loadStepMap, validateStepExecution,
+  checkMilestoneGate, advanceStepMap, isHumanOwner, ringDoorbell,
+  buildDefaultPublishCmd, getPublishStatus, splitItemizedDecision,
 } from "./pipeline-host.mjs";
+import { memberEnv } from "./member-adapter.mjs";
 import { join } from "node:path";
 
 import { createSpatialHooks } from "./pipeline-spatial.mjs";
@@ -215,6 +217,47 @@ export function buildStepChangeRequestPayload({
   return payload;
 }
 
+/** @我 接棒卡：轮到 Jade 亲自操作或拍板时自动刹停，点继续才唤醒下一棒。 */
+export function buildHumanHandoffPayload({
+  actor = "chii",
+  project = "粉色别墅",
+  stepIndex,
+  totalSteps,
+  stepTitle,
+  previousSummary = "",
+  nextStepTitle = "",
+  nextOwner = "",
+  commitSha,
+  changedFiles = [],
+}) {
+  const where = Number.isInteger(stepIndex) && Number.isInteger(totalSteps)
+    ? `第 ${stepIndex}/${totalSteps} 步`
+    : "这一步";
+  const cleanTitle = plain(stepTitle, "等你亲自确认", 80);
+  const parts = [];
+  if (previousSummary) {
+    parts.push(`上一步已经完成：${plain(previousSummary, "已完成前置工作", 300)}。`);
+  }
+  parts.push(`现在轮到你本人接棒：${where}「${cleanTitle}」。`);
+  parts.push("团队已经自动刹停在原位，不会替你往下跑。");
+  if (nextStepTitle) {
+    const ownerLabel = nextOwner ? `${plain(nextOwner, "下一位成员", 30)} 负责：` : "";
+    parts.push(`你处理完点「继续」后，会自动唤醒下一棒（${ownerLabel}${plain(nextStepTitle, "继续下一步", 80)}）。`);
+  }
+  const payload = {
+    actor,
+    title: plain(`[${project}] 轮到你接棒：${where}「${cleanTitle}」`, `[${project}] 轮到你接棒`, 120),
+    summary: parts.join("\n"),
+    changedFiles,
+    reviewBy: "chii",
+    reviewText: "这一步标了需要你本人处理或拍板，大家已经刹停在原位，等你发话再继续。",
+    nextStep: "你处理完后点「继续」，我就立刻唤醒下一棒接着干；如果想改方案点「改方向」；想先歇会点「先停」。你不点，什么都不会自己动。",
+    commitSha: commitSha ?? undefined,
+  };
+  delete payload.screenshot;
+  return payload;
+}
+
 /** 强制暂停异常卡（超时、超步、返修超 3 轮、里程碑未汇报强行继续等） */
 export function buildExceptionPausePayload({
   actor = "chii",
@@ -312,6 +355,7 @@ export async function runPipeline({
   reviewTier = "L2",
   stateDir = null,
   isSensitive = false,
+  appealMeta = null,
   onAppeal = null,
   builder,
   reviewer,
@@ -433,6 +477,15 @@ export async function runPipeline({
             counterEvidence: appealReq.counterEvidence,
             rationale: appealReq.rationale ?? "",
             sensitive: isSensitive || reviewTier === "L2",
+            commitSha: latestSha,
+            baseSha: appealMeta?.baseSha ?? null,
+            changedFiles,
+            project: appealMeta?.project ?? null,
+            stepIndex: appealMeta?.stepIndex ?? null,
+            totalSteps: appealMeta?.totalSteps ?? null,
+            reviewTier,
+            runMode: appealMeta?.runMode ?? null,
+            blockingIssues: evaluated.blockingIssues,
           })
           : { status: "pending", counterEvidence: appealReq.counterEvidence, rationale: appealReq.rationale ?? "" };
         stopReason = "施工成员对评审意见提出了反证申诉，已暂停自动修改并保留现场，等待小叽裁决后再处理";
@@ -507,13 +560,18 @@ export function createQueuedReporter({stateDir,card,event,context}) {
       commitSha:payload.commitSha??undefined};
     // Redirect always revises this job; continue only runs a separately specified
     // next construction order. No implicit rerun or automatic next job.
-    if(!context.next)report.nextStep="看完再点：继续只把决定交给成员安排下一步；改方向会按你写的新要求重新做；先停就不再动。你不点就一直停在这里。";
+    if(!context.next && !meta.humanHandoff && !meta.keepNextStep)report.nextStep="看完再点：继续只把决定交给成员安排下一步；改方向会按你写的新要求重新做；先停就不再动。你不点就一直停在这里。";
     saveContext(stateDir,id,{
       ...context,
       checkpoint:true,
-      next:context.next??null,
+      next:meta.next !== undefined ? meta.next : (context.next??null),
       ...(meta.bestSha?{bestSha:meta.bestSha}:{}),
       ...(Array.isArray(meta.iterHistory)?{iterHistory:meta.iterHistory}:{}),
+      ...(meta.humanHandoff?{humanHandoff:meta.humanHandoff}:{}),
+      ...(meta.appealId?{appealId:meta.appealId,pausedForAppeal:true}:{}),
+      ...(meta.appealCommitSha?{appealCommitSha:meta.appealCommitSha}:{}),
+      ...(meta.appealBaseSha?{appealBaseSha:meta.appealBaseSha}:{}),
+      ...(meta.commitSha?{commitSha:meta.commitSha}:{}),
     });
     atomicJson(join(dir,id+".json"),report);
     return id;
@@ -532,7 +590,18 @@ function parseDiffLines(numstatLog) {
   return total;
 }
 
-export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCaller,run=command}) {
+function readSpaceSlug(cwd, fallback = "ai-xiao-tuan-dui") {
+  try {
+    const p = join(cwd, "space.json");
+    if (existsSync(p)) {
+      const parsed = JSON.parse(readFileSync(p, "utf8"));
+      if (typeof parsed?.slug === "string" && parsed.slug.trim()) return parsed.slug.trim();
+    }
+  } catch { /* fallback */ }
+  return fallback;
+}
+
+export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCaller,run=command,onAppeal=null}) {
   return async ({card,context,event})=>{
     assertCardGate(card);
     const id=runId(card.id,event.seq);
@@ -541,9 +610,68 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
     const stepTimeoutMs=Number.isFinite(context?.stepTimeoutMs)?context.stepTimeoutMs:(Number(process.env.AIHOUSE_STEP_TIMEOUT_MS)||DEFAULT_STEP_TIMEOUT_MS);
     const reporter=(payload,meta)=>createQueuedReporter({stateDir,card,event,context:current})(payload,meta);
     try {
+      const projectName = current?.project || (typeof current?.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
+      const stepMap = current?.stepMap ?? loadStepMap(stateDir, projectName);
+      const stepIndex = current?.stepIndex ?? stepMap?.currentStep ?? undefined;
+      const totalSteps = current?.totalSteps ?? stepMap?.totalSteps ?? undefined;
+
+      // @我 接棒刹停门禁：命中由 Jade 本人负责的步骤时，绝不拉起 AI 施工，直接刹停发接棒卡。
+      if (stepMap && Number.isInteger(stepIndex)) {
+        const stepCheckEarly = validateStepExecution({
+          stepMap,
+          requestedStepIndex: stepIndex,
+          requestedStepId: current?.stepId,
+          requestedSteps: current?.requestedSteps,
+          mapVersion: current?.mapVersion,
+        });
+        if (!stepCheckEarly.ok) {
+          throw Object.assign(Error(stepCheckEarly.reason), {
+            stuckAlert: true,
+            reasonType: stepCheckEarly.reasonType,
+            plainReason: stepCheckEarly.reason,
+          });
+        }
+        const activeStep = stepMap.steps[stepIndex - 1];
+        if (activeStep && isHumanOwner(activeStep.owner)) {
+          const nextStep = stepMap.steps[stepIndex] ?? null;
+          const handoffMeta = {
+            project: projectName,
+            stepIndex: activeStep.index,
+            stepId: activeStep.id,
+            title: activeStep.title,
+            owner: activeStep.owner || "我",
+            nextStepIndex: nextStep?.index ?? null,
+            nextStepTitle: nextStep?.title ?? null,
+            nextOwner: nextStep?.owner ?? "",
+          };
+          const handoffPayload = buildHumanHandoffPayload({
+            actor: "chii",
+            project: projectName,
+            stepIndex: activeStep.index,
+            totalSteps: stepMap.totalSteps,
+            stepTitle: activeStep.title,
+            previousSummary: current?.previousSummary ?? "",
+            nextStepTitle: nextStep?.title ?? "",
+            nextOwner: nextStep?.owner ?? "",
+            commitSha: current?.commitSha ?? undefined,
+          });
+          const handoffCardId = await reporter(handoffPayload, {
+            humanHandoff: handoffMeta,
+            next: current?.afterHandoffNext ?? current?.next ?? null,
+            keepNextStep: true,
+          });
+          log?.info?.("[pipeline] human handoff braked", handoffCardId, `step ${activeStep.index}/${stepMap.totalSteps}`);
+          return {
+            handoffBraked: true,
+            handoffCardId,
+            stepIndex: activeStep.index,
+            nextStepIndex: nextStep?.index ?? null,
+            payload: handoffPayload,
+          };
+        }
+      }
+
       assertContext(context);
-      const projectName = current.project || (typeof current.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
-      const stepMap = current.stepMap ?? loadStepMap(stateDir, projectName);
       const modeDecision = determineRunMode({
         runMode: current.runMode ?? null,
         mode: current.mode ?? "formal",
@@ -552,7 +680,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         spec: current.spec,
         visual: current.visual === true,
         isNewProject: current.isNewProject === true,
-        totalSteps: current.totalSteps ?? stepMap?.totalSteps ?? 1,
+        totalSteps: totalSteps ?? 1,
         hasStepMap: Boolean(stepMap),
         downgradeApprovedBy: current.downgradeApprovedBy ?? null,
         sensitivePolicy: current.sensitivePolicy,
@@ -589,24 +717,6 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         visual: current.visual === true,
         domain: current.domain ?? null,
       });
-      if (stepMap) {
-        const stepCheck = validateStepExecution({
-          stepMap,
-          requestedStepIndex: current.stepIndex ?? stepMap.currentStep,
-          requestedStepId: current.stepId,
-          requestedSteps: current.requestedSteps,
-          mapVersion: current.mapVersion,
-        });
-        if (!stepCheck.ok) {
-          throw Object.assign(Error(stepCheck.reason), {
-            stuckAlert: true,
-            reasonType: stepCheck.reasonType,
-            plainReason: stepCheck.reason,
-          });
-        }
-      }
-      const stepIndex = current.stepIndex ?? stepMap?.currentStep ?? undefined;
-      const totalSteps = current.totalSteps ?? stepMap?.totalSteps ?? undefined;
 
       const isRealCli = call === memberCaller;
       const builderRes = resolveAutoMember({ member: current.builder, otherMember: lockedReviewTier === "L2" ? current.reviewer : null, requireConfiguredCli: isRealCli });
@@ -669,7 +779,62 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       const baseSha=await syncMain(cwd,run);
       latestSha=baseSha;
       const parsedDecision = parseDecisionNotes(event?.note);
-      if(card.decision==="redirect")current=await translateDirection({context:{...current,decisionNotes:parsedDecision},note:event.note,id,cwd,call});
+      let itemizedSplit = current.itemizedSplit ?? null;
+      if (parsedDecision.kind === "rollback-request") {
+        // 退回旧版永远由小叽安全处理，绝不自动覆盖或改写工作区。
+        ringDoorbell(stateDir, {
+          kind: "rollback-request",
+          cardId: card.id,
+          seq: event.seq,
+          project: projectName,
+          rollbackTarget: parsedDecision.rollbackTarget,
+          rollbackReason: parsedDecision.rollbackReason,
+        });
+        return { rollbackRequested: true, rollbackTarget: parsedDecision.rollbackTarget, rollbackReason: parsedDecision.rollbackReason, latestSha };
+      } else if (parsedDecision.kind === "itemized" && parsedDecision.heldItems.length > 0 && !itemizedSplit) {
+        // 逐条暂缓自动拆分支：暂缓条目进独立分支与待办，放行条目继续推进，绝不整筐打回、不硬回滚。
+        itemizedSplit = await splitItemizedDecision({
+          stateDir,
+          cwd,
+          cardId: card.id,
+          seq: event.seq,
+          project: projectName,
+          commitSha: baseSha,
+          parsedDecision,
+          run,
+        });
+        if (parsedDecision.approvedItems.length === 0) {
+          const allHeldPayload = {
+            actor: "chii",
+            title: plain(`[${projectName}] 已将暂缓的 ${itemizedSplit.created.length} 项拆进独立待办`, `[${projectName}] 暂缓条目已独立留档`, 120),
+            summary: `你把这批的 ${itemizedSplit.created.length} 项都点了暂缓，已逐条拆出独立分支并记进待办清单，现场原封不动保留，没有自动退回旧版。`,
+            changedFiles: [],
+            reviewBy: "chii",
+            reviewText: "所有暂缓条目已按你的说明留档，等你决定先处理哪一条。",
+            nextStep: "想先调哪一条可以直接在工作台或找小叽安排；你不点，什么都不会自己动。",
+            commitSha: baseSha,
+          };
+          const splitCardId = await reporter(allHeldPayload, { keepNextStep: true, next: null });
+          return { itemizedSplit, allHeld: true, splitCardId, latestSha };
+        }
+        const approvedLines = parsedDecision.approvedItems.map((a, i) => `${i + 1}. ${a.item}${a.note ? `（Jade 说明：${a.note}）` : ""}`);
+        const heldLines = itemizedSplit.created.map((h, i) => `${i + 1}. ${h.item}${h.note ? `（暂缓说明：${h.note}）` : ""} -> 已单独拆至独立分支 ${h.branch ?? h.plannedBranch}`);
+        current = {
+          ...current,
+          itemizedSplit,
+          spec: `${current.spec}\n\n[逐条放行范围 - 本轮继续推进]\n${approvedLines.join("\n")}\n\n[已自动拆分支的暂缓条目 - 本轮不得回滚或越界修改]\n${heldLines.join("\n")}`,
+        };
+      } else if (card.decision === "redirect" && parsedDecision.kind === "plain") {
+        current=await translateDirection({context:{...current,decisionNotes:parsedDecision},note:event.note,id,cwd,call});
+      }
+      if (itemizedSplit && current.itemizedSplit && !current.spec.includes("[逐条放行范围")) {
+        const approvedLines = (itemizedSplit.approvedItems ?? []).map((a, i) => `${i + 1}. ${a.item}${a.note ? `（Jade 说明：${a.note}）` : ""}`);
+        const heldLines = (itemizedSplit.created ?? []).map((h, i) => `${i + 1}. ${h.item}${h.note ? `（暂缓说明：${h.note}）` : ""} -> 已拆至独立分支 ${h.branch ?? h.plannedBranch}`);
+        current = {
+          ...current,
+          spec: `${current.spec}\n\n[逐条放行范围 - 继续推进]\n${approvedLines.join("\n")}\n\n[已自动拆分支的暂缓条目 - 本轮不触碰]\n${heldLines.join("\n")}`,
+        };
+      }
       const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
       const relevantRules=extractRelevantRules({cwd,rubric});
       const appearance=current.visual===true?appearancePolicy(current):null;
@@ -763,7 +928,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
           spec: current.spec,
           visual: current.visual === true,
           isNewProject: current.isNewProject === true,
-          totalSteps: current.totalSteps ?? stepMap?.totalSteps ?? 1,
+          totalSteps: totalSteps ?? 1,
           hasStepMap: Boolean(stepMap),
           sensitivePolicy: current.sensitivePolicy,
         });
@@ -805,10 +970,36 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         const combinedLog=[spatialResult.log,checked.log,shot.passed?"":"Required internal screenshot unavailable"].filter(Boolean).join("\n");
         return {passed:checked.passed&&shot.passed,visualUnverified:!shot.passed,errorCount:countVerifyErrors(combinedLog),log:combinedLog,screenshotPath:shot.screenshotPath};
       };
+      const effectiveOnAppeal = typeof onAppeal === "function"
+        ? onAppeal
+        : (current.enableAppeal === true
+          ? async ({ iter, blockingIssues, commitSha, isSensitive }) => {
+            emitHeartbeat(current.builder, "核对评审异议", iter);
+            const resp = await buildCall(stripStationmasterState({
+              kind: "pipeline-appeal-check",
+              iter,
+              commitSha,
+              isSensitive,
+              spec: current.spec,
+              blockingIssues,
+              mountedHandbooks: current.mountedHandbooks,
+              instruction: "评审给出了必须修改的意见。如果认可请返回 {appeal:false}；如果你有明确反证或规矩依据向小叽提出申诉，返回 {appeal:true, counterEvidence, rationale}，申诉后系统会立刻暂停保现场等小叽裁决。",
+            }));
+            if (resp?.appeal === true && typeof resp.counterEvidence === "string" && resp.counterEvidence.trim()) {
+              return { counterEvidence: resp.counterEvidence, rationale: resp.rationale ?? "" };
+            }
+            return null;
+          }
+          : null);
       const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,relevantRules,
         reviewTier:lockedReviewTier,stateDir,isSensitive:tierDecision.isSensitive,
+        appealMeta:{baseSha,project:projectName,stepIndex,totalSteps,runMode:lockedRunMode},
+        onAppeal:effectiveOnAppeal,
         builder,reviewer,verify,
         maxIters:lockedRunMode==="daily-direct"?1:(current.maxIters??3)});
+      if (itemizedSplit && itemizedSplit.created?.length) {
+        result.payload.summary += `\n逐条拆分已生效：放行的 ${itemizedSplit.approvedItems?.length ?? 0} 项已继续推进；暂缓的 ${itemizedSplit.created.length} 项已各自拆到独立分支并记入待办清单，没有整批打回，也没改动本地现场。`;
+      }
       if (deferredSiblings.length) {
         atomicJson(join(dir, "deferred-siblings.json"), { cardId: card.id, items: deferredSiblings });
         result.payload.summary += `\n顺手查到 ${deferredSiblings.length} 处跨模块的同类隐患，已记进本地待办清单，这轮没有越界动它们。`;
@@ -825,36 +1016,181 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       }
       const last=result.history.at(-1);
       let finalPayload = result.payload;
+      let extraMeta = { bestSha: result.best?.commitSha ?? null, iterHistory: result.history, reviewTier: lockedReviewTier, commitSha: result.latestSha };
+      if (result.appealPending && result.appealPending.id) {
+        const appealPayload = buildExceptionPausePayload({
+          actor: current.builder,
+          project: projectName,
+          reasonType: "appeal-pending",
+          stepIndex,
+          totalSteps,
+          detail: `成员对评审意见提交了反证申诉，已暂停继续修改，原版本和现场都保留在本机，等待小叽核对裁决后再继续。`,
+          changedFiles,
+          commitSha: result.latestSha,
+        });
+        const appealCardId = await reporter(appealPayload, {
+          ...extraMeta,
+          appealId: result.appealPending.id,
+          appealCommitSha: result.latestSha,
+          appealBaseSha: baseSha,
+          keepNextStep: true,
+        });
+        updateAppeal(stateDir, result.appealPending.id, {
+          reportCardId: appealCardId,
+          commitSha: result.latestSha,
+          baseSha,
+          changedFiles,
+        });
+        ringDoorbell(stateDir, {
+          kind: "appeal-pending",
+          appealId: result.appealPending.id,
+          cardId: appealCardId,
+          project: projectName,
+          commitSha: result.latestSha,
+        });
+        log?.info?.("[pipeline] paused for appeal", appealCardId, result.appealPending.id);
+        return { ...result, appealCardId, itemizedSplit };
+      }
       if(last?.verifyPassed&&last.p0===0&&last.p1===0&&!result.stopReason&&!result.appealPending){
         const verifiedTip=result.latestSha;
         const assets=inspectAssetChanges({cwd,base:baseSha,head:verifiedTip});
         if(assets.problems.length)throw Error("Asset guard refused the verified version");
         const pushed=await run(["git","push","origin",verifiedTip+":refs/heads/main"],{cwd});
         if(!pushed.passed)throw Error("push refused; preserve local commit");
-        // 日常直通模式（L0 且非敏感且全部硬检查通过）：直接进入发布，不等拍板卡。
-        if (lockedRunMode === "daily-direct" && modeDecision.directPublishAllowed && lockedReviewTier === "L0" && !tierDecision.isSensitive) {
-          let published = false;
-          if (Array.isArray(current.publishCmd) && current.publishCmd.length) {
-            emitHeartbeat(current.builder, "日常直通发布中", 1);
-            const pub = await run(current.publishCmd, { cwd });
-            if (!pub.passed) throw Error("daily-direct publish failed; preserve local commit");
-            published = true;
+        // 日常直通模式（L0 且非敏感且全部硬检查通过）：写耐久发布请求到状态桥队列并敲门铃唤醒小叽发布，绝不假装已发布。
+        const finalModeGate = determineRunMode({
+          runMode: lockedRunMode,
+          lockedRunMode,
+          plannedFiles: current.plannedFiles,
+          changedFiles,
+          spec: current.spec,
+          visual: current.visual === true,
+          isNewProject: current.isNewProject === true,
+          totalSteps: totalSteps ?? 1,
+          hasStepMap: Boolean(stepMap),
+          sensitivePolicy: current.sensitivePolicy,
+        });
+        const finalTierGate = determineReviewTier({
+          mode: lockedRunMode === "daily-direct" ? "fast-track" : (current.mode ?? "formal"),
+          plannedFiles: current.plannedFiles,
+          changedFiles,
+          spec: current.spec,
+          visual: current.visual === true,
+          lockedTier: lockedReviewTier,
+          sensitivePolicy: current.sensitivePolicy,
+        });
+        if (lockedRunMode === "daily-direct" && finalModeGate.directPublishAllowed && finalTierGate.tier === "L0" && !finalTierGate.isSensitive) {
+          const publishId = "PUB-" + id;
+          const slug = current.slug || readSpaceSlug(cwd);
+          const effectivePublishCmd = Array.isArray(current.publishCmd) && current.publishCmd.length
+            ? current.publishCmd.map((arg) => String(arg)
+              .replaceAll("{publishId}", publishId)
+              .replaceAll("{stateDir}", stateDir)
+              .replaceAll("{commitSha}", verifiedTip)
+              .replaceAll("{cardId}", card.id)
+              .replaceAll("{project}", projectName)
+              .replaceAll("{slug}", slug))
+            : buildDefaultPublishCmd({
+              stateDir,
+              publishId,
+              cardId: card.id,
+              seq: event.seq,
+              project: projectName,
+              slug,
+              commitSha: verifiedTip,
+              baseSha,
+              changedFiles,
+              builder: current.builder,
+              title: current.title ?? "",
+              summary: last.summary ?? "",
+              spec: current.spec,
+            });
+          emitHeartbeat(current.builder, "日常直通提交发布请求", 1);
+          const pub = await run(effectivePublishCmd, {
+            cwd,
+            env: {
+              ...memberEnv(),
+              AIHOUSE_STATE_DIR: stateDir,
+              AIHOUSE_PUBLISH_ID: publishId,
+              AIHOUSE_COMMIT_SHA: verifiedTip,
+              AIHOUSE_CARD_ID: card.id,
+              AIHOUSE_PROJECT: projectName,
+              AIHOUSE_SLUG: slug,
+            },
+          });
+          if (!pub.passed) throw Error("daily-direct publish request failed; preserve local commit");
+          let pubStatus = getPublishStatus(stateDir, publishId);
+          if (pubStatus.state === "queued" && Number.isFinite(current.waitForPublishReceiptMs) && current.waitForPublishReceiptMs > 0) {
+            const waitUntil = Date.now() + current.waitForPublishReceiptMs;
+            while (Date.now() < waitUntil && pubStatus.state === "queued") {
+              await new Promise((r) => setTimeout(r, 40));
+              pubStatus = getPublishStatus(stateDir, publishId);
+            }
           }
-          log?.info?.("[pipeline] daily-direct completed", card.id, result.latestSha, published ? "published" : "pushed");
-          return { ...result, runMode: lockedRunMode, directPublished: published, skippedApprovalCard: true };
+          if (pubStatus.state === "missing") {
+            throw Error("daily-direct publishCmd did not write a durable publish request or receipt; refusing to pretend published");
+          }
+          if (pubStatus.state === "failed") {
+            throw Error(`daily-direct publish failed: ${pubStatus.receipt?.note || "stationmaster reported failure"}`);
+          }
+          const directPublished = pubStatus.state === "published";
+          const publishQueued = pubStatus.state === "queued";
+          log?.info?.("[pipeline] daily-direct completed", card.id, result.latestSha, directPublished ? "published-confirmed" : "queued-for-chii-publish");
+          return {
+            ...result,
+            runMode: lockedRunMode,
+            publishId,
+            publishState: pubStatus.state,
+            publishQueued,
+            directPublished,
+            awaitingPublishReceipt: publishQueued,
+            publishReceipt: pubStatus.receipt ?? null,
+            skippedApprovalCard: true,
+            itemizedSplit,
+          };
         }
         if (stepMap && Number.isInteger(stepIndex)) {
           const updatedMap = advanceStepMap(stateDir, projectName, {
             completedStep: stepIndex,
             summary: last.summary,
           });
+          const nextStepObj = updatedMap?.steps?.[stepIndex] ?? null;
           const mGate = checkMilestoneGate({
             completedSinceMilestone: updatedMap?.completedSinceMilestone ?? 0,
             milestoneInterval: updatedMap?.milestoneInterval ?? current.milestoneInterval ?? DEFAULT_MILESTONE_INTERVAL,
             milestoneReported: false,
             milestoneApproved: false,
           });
-          if (mGate.mustReport && updatedMap) {
+          if (nextStepObj && isHumanOwner(nextStepObj.owner) && updatedMap) {
+            const afterNext = updatedMap.steps[stepIndex + 1] ?? null;
+            finalPayload = buildHumanHandoffPayload({
+              actor: current.builder,
+              project: projectName,
+              stepIndex: nextStepObj.index,
+              totalSteps: updatedMap.totalSteps,
+              stepTitle: nextStepObj.title,
+              previousSummary: last.summary,
+              nextStepTitle: afterNext?.title ?? "",
+              nextOwner: afterNext?.owner ?? "",
+              commitSha: result.latestSha,
+              changedFiles,
+            });
+            extraMeta = {
+              ...extraMeta,
+              keepNextStep: true,
+              next: current.afterHandoffNext ?? current.next ?? null,
+              humanHandoff: {
+                project: projectName,
+                stepIndex: nextStepObj.index,
+                stepId: nextStepObj.id,
+                title: nextStepObj.title,
+                owner: nextStepObj.owner || "我",
+                nextStepIndex: afterNext?.index ?? null,
+                nextStepTitle: afterNext?.title ?? null,
+                nextOwner: afterNext?.owner ?? "",
+              },
+            };
+          } else if (mGate.mustReport && updatedMap) {
             current = { ...current, next: null };
             const recentDone = updatedMap.completedSteps.slice(-updatedMap.milestoneInterval).map((s) => `${s.title}：${s.summary}`);
             const upcoming = updatedMap.steps.slice(stepIndex, stepIndex + updatedMap.milestoneInterval).map((s) => s.title);
@@ -874,9 +1210,9 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         current={...current,next:null};
         finalPayload.summary+="\n这一版未通过全部检查，改动留在本机，未送到大家共用的版本。";
       }
-      await reporter(finalPayload, { bestSha: result.best?.commitSha ?? null, iterHistory: result.history, reviewTier: lockedReviewTier });
+      const reportCardId = await reporter(finalPayload, extraMeta);
       log?.info?.("[pipeline] checkpoint queued",card.id,result.latestSha);
-      return result;
+      return { ...result, reportCardId, itemizedSplit, handoffBraked: Boolean(extraMeta.humanHandoff) };
     } catch(e) {
       // Preserve the actual current HEAD and all working files. No automatic retry.
       const head=await run(["git","rev-parse","HEAD"],{cwd}).catch(()=>null);
@@ -907,4 +1243,145 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       clearHeartbeat(stateDir);
     }
   };
+}
+
+/**
+ * 申诉裁决后的真实续跑：
+ * - 必须是已裁决（overturned 或 upheld）的申诉，未裁决严禁续跑；
+ * - overturn（采纳反证降级放行）：核验资产后推送原本地提交并出待拍板卡，绝不跳过大项目拍板；
+ * - uphold（维持原判继续修）：保留现场（绝不硬回滚），把裁决要求注入新一轮施工并重新验收出卡。
+ */
+export async function resumeAfterAppeal({
+  stateDir,
+  appealId,
+  cwd = repoRoot,
+  call = memberCaller,
+  run = command,
+  log,
+}) {
+  if (!stateDir) throw Error("missing stateDir");
+  const appeal = getAppeal(stateDir, appealId);
+  if (!appeal) throw Error(`找不到申诉单 ${appealId}`);
+  if (appeal.status === "pending" || !appeal.ruling) {
+    throw Error(`申诉 ${appealId} 还没有小叽或 Jade 的裁决，不能继续`);
+  }
+  if (appeal.resumedAt) {
+    return { alreadyResumed: true, appealId, resumeOutcome: appeal.resumeOutcome, resumeCardId: appeal.resumeCardId, appeal };
+  }
+  const pausedContext = (appeal.reportCardId ? loadContext(stateDir, appeal.reportCardId) : null)
+    ?? loadContext(stateDir, appeal.cardId);
+  if (!pausedContext) throw Error(`找不到申诉单 ${appealId} 对应的施工上下文`);
+
+  const projectName = appeal.project || pausedContext.project || "粉色别墅";
+  const resumeEventSeq = Date.now();
+  const baseCardId = appeal.reportCardId || appeal.cardId;
+
+  if (appeal.status === "overturned") {
+    const tip = appeal.commitSha || pausedContext.appealCommitSha || pausedContext.commitSha;
+    const baseSha = appeal.baseSha || pausedContext.appealBaseSha || null;
+    if (!tip) throw Error(`申诉单 ${appealId} 缺少可放行的提交版本`);
+    if (baseSha) {
+      const assets = inspectAssetChanges({ cwd, base: baseSha, head: tip });
+      if (assets.problems.length) throw Error("Asset guard refused the appealed version");
+    }
+    const pushed = await run(["git", "push", "origin", `${tip}:refs/heads/main`], { cwd });
+    if (!pushed.passed) throw Error("push refused after appeal overturn; preserve local commit");
+
+    const stepMap = pausedContext.stepMap ?? loadStepMap(stateDir, projectName);
+    const stepIndex = appeal.stepIndex ?? pausedContext.stepIndex ?? null;
+    let payload = {
+      actor: appeal.actor || pausedContext.builder || "chii",
+      title: plain(`[${projectName}] 申诉已裁决放行，等你拍板`, `[${projectName}] 申诉已裁决放行`, 120),
+      summary:
+        `小叽核对反证后已采纳成员说明，把有争议的异议降为不影响放行的小建议。\n` +
+        `裁决说明：${plain(appeal.ruling.reason, "核对规矩与反证后同意放行", 300)}。\n` +
+        `当前改动已同步到共用主线，等你看过拍板后再决定下一步。`,
+      changedFiles: appeal.changedFiles ?? [],
+      reviewBy: appeal.ruling.ruler || "chii",
+      reviewText: "小叽已完成申诉裁决，该条异议降为小建议不挡放行，现在由你做最终拍板。",
+      nextStep: "你看完点「继续」，我就推进下一步；点「改方向」我照你的新要求改；点「先停」就停在这里。你不点，什么都不会自己动。",
+      commitSha: tip,
+    };
+    let meta = {
+      commitSha: tip,
+      bestSha: tip,
+      next: pausedContext.next ?? null,
+      keepNextStep: true,
+    };
+    if (stepMap && Number.isInteger(stepIndex)) {
+      const updatedMap = advanceStepMap(stateDir, projectName, {
+        completedStep: stepIndex,
+        summary: `申诉采纳放行：${plain(appeal.ruling.reason, "核对通过", 120)}`,
+      });
+      const nextStepObj = updatedMap?.steps?.[stepIndex] ?? null;
+      if (nextStepObj && isHumanOwner(nextStepObj.owner)) {
+        const afterNext = updatedMap.steps[stepIndex + 1] ?? null;
+        payload = buildHumanHandoffPayload({
+          actor: appeal.actor || pausedContext.builder || "chii",
+          project: projectName,
+          stepIndex: nextStepObj.index,
+          totalSteps: updatedMap.totalSteps,
+          stepTitle: nextStepObj.title,
+          previousSummary: "上一步经小叽裁决放行并同步",
+          nextStepTitle: afterNext?.title ?? "",
+          nextOwner: afterNext?.owner ?? "",
+          commitSha: tip,
+          changedFiles: appeal.changedFiles ?? [],
+        });
+        meta = {
+          ...meta,
+          next: pausedContext.afterHandoffNext ?? pausedContext.next ?? null,
+          humanHandoff: {
+            project: projectName,
+            stepIndex: nextStepObj.index,
+            stepId: nextStepObj.id,
+            title: nextStepObj.title,
+            owner: nextStepObj.owner || "我",
+            nextStepIndex: afterNext?.index ?? null,
+            nextStepTitle: afterNext?.title ?? null,
+            nextOwner: afterNext?.owner ?? "",
+          },
+        };
+      }
+    }
+    const reporter = createQueuedReporter({
+      stateDir,
+      card: { id: baseCardId, seen: true, decision: "continue" },
+      event: { seq: resumeEventSeq },
+      context: { ...pausedContext, pausedForAppeal: false, appealId: undefined },
+    });
+    const resumeCardId = await reporter(payload, meta);
+    updateAppeal(stateDir, appealId, {
+      resumedAt: new Date().toISOString(),
+      resumeOutcome: "overturned-checkpoint-queued",
+      resumeCardId,
+      resumeCommitSha: tip,
+    });
+    log?.info?.("[pipeline] appeal overturned and checkpoint queued", appealId, resumeCardId);
+    return { action: "overturned-checkpoint-queued", appealId, resumeCardId, commitSha: tip, pushed: true, payload };
+  }
+
+  // status === "upheld"：维持原判，保留现场不硬回滚，带着裁决要求继续修完并重新验收。
+  const repairContext = {
+    ...pausedContext,
+    checkpoint: false,
+    pausedForAppeal: false,
+    enableAppeal: false,
+    spec: `${pausedContext.spec}\n\n[小叽申诉裁决：维持原判需修改]\n裁决理由：${appeal.ruling.reason || "请按评审证据完成修改"}\n需解决问题：${appeal.issueSummary}`,
+  };
+  const launch = createPipelineLauncher({ stateDir, log, cwd, call, run });
+  const launched = await launch({
+    card: { id: baseCardId, seen: true, decision: "continue" },
+    context: repairContext,
+    event: { cardId: baseCardId, decision: "continue", seen: true, seq: resumeEventSeq, note: "" },
+  });
+  const resumeCardId = launched.reportCardId ?? ("W-" + runId(baseCardId, resumeEventSeq));
+  updateAppeal(stateDir, appealId, {
+    resumedAt: new Date().toISOString(),
+    resumeOutcome: "upheld-repair-completed",
+    resumeCardId,
+    resumeCommitSha: launched.latestSha ?? null,
+  });
+  log?.info?.("[pipeline] appeal upheld and repair resumed", appealId, resumeCardId);
+  return { action: "upheld-repair-completed", appealId, resumeCardId, result: launched };
 }

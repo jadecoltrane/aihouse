@@ -129,7 +129,9 @@
 ### 2. 双模式与审级硬规则
 
 * **模式判定（`determineRunMode`）**：唯一规范值为 `major-project` / `daily-direct`（旧值 `formal`/`internal` 与 `fast-track` 自动兼容归一化）。开工锁定 `lockedRunMode`，中途实际改动若超 3 文件或命中敏感目录/架构关键词，自动从 `daily-direct` 升为 `major-project` 并停下报卡；降级需 Jade 拍板且敏感项严禁降级。
-* **日常直通直发门槛**：仅当 `runMode === "daily-direct"`、`reviewTier === "L0"`、`!isSensitive`、`!visual`、文件数 ≤3、资产检查/爆炸半径/`verifyCmd`/`git push` 全部通过时，才可执行 `publishCmd` 直接发布并跳过拍板卡；任一检查失败立即保现场停下报卡。
+* **日常直通直发门槛**：仅当 `runMode === "daily-direct"`、`reviewTier === "L0"`、`!isSensitive`、`!visual`、文件数 ≤3、资产检查/爆炸半径/`verifyCmd`/`git push` 全部通过时，才可执行 `publishCmd` 进入发布出口（空间发布只能由小叽经 artifact 流程触发，默认 `publishCmd` 写耐久请求到 `state/workbench-publish-queue/` 并敲 `dispatch-doorbell.json` 唤醒小叽，状态为 `queued` 绝不假装已发布，小叽发布后经 `publish-ack` 写 `workbench-publish-receipts/` 回执确认）；任一检查失败立即保现场停下报卡。
+* **逐条暂缓自动拆分支**：汇总卡部分放行时，后台识别 `逐条确认：` 结构化条目，对每条暂缓项安全执行 `git branch hold/... <tip>`（不动工作区、不硬回滚）并落盘 `workbench-deferred-branches.json` 待办，放行条目继续推进、绝不整筐打回。
+* **申诉续跑与 `@我` 接棒卡**：施工成员提交反证申诉即刻暂停保现场并敲门铃，小叽裁决（`uphold`/`overturn`）后可经 `appeal-resume` 真实续跑；步骤地图命中 `@我` 时自动刹停并发全人话接棒卡，未看未点继续严格拦截，Jade 点「继续」后自动推进步骤地图并唤醒下一棒。
 * **审级分流与举证制（`determineReviewTier` + `evaluateEvidenceIssues`）**：敏感目录（权限/拍板/特权/状态桥/流程引擎/数据库迁移/密钥/建筑契约/`WORKFLOW.md`/`AGENTS.md`）与视觉验收强制 `L2`；`P0/P1` 必须附具体 `evidence` 或 `machineVerified`，无证据自动降为 `P2` 放行；`P2/P3` 只记待办不阻塞；无硬伤证据即无罪推定 `PASS`。
 * **纯硬指标停机（废打分）**：比较优先级固定为 `verifyPassed > errorCount > p0 > p1 > newRegressions`；触发报错增多、有证据新回归、P0/P1 增多、同类回潮、改动行数暴增或满 3 轮即停机保现场并推荐最佳 `commitSha`。
 
@@ -139,10 +141,12 @@
 * 查看站长专属实时状态：`node status-bridge/scripts/pipeline.mjs stationmaster-state 粉色别墅`
 * 开工前规则检查（模式 + 审级 + 挂载手册 + 写锁 + 文档同步）：`node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="..."`
 * 锁定/核验步骤地图：`node status-bridge/scripts/pipeline.mjs step-map-lock <项目名> <STEPS.md>` / `step-map-check <项目名> <步号>`
-* 申诉查看与裁决：`node status-bridge/scripts/pipeline.mjs appeal-list` / `appeal-rule <appealId> uphold|overturn --by=chii --reason="..."`
-* 跑全量流程与宪法检查：`node scripts/check-pipeline-runner.mjs`
+* 申诉查看、裁决与续跑：`node status-bridge/scripts/pipeline.mjs appeal-list` / `appeal-rule <appealId> uphold|overturn --by=chii --reason="..."` / `appeal-resume <appealId>`
+* 日常直通发布队列与回执：`node status-bridge/scripts/pipeline.mjs publish-list` / `publish-status <publishId>` / `publish-ack <publishId> published|failed --by=chii --version="..." --reason="..."`
+* 逐条暂缓待办分支查看与结项：`node status-bridge/scripts/pipeline.mjs deferred-list` / `deferred-resolve <itemId> done|dropped --by=chii --reason="..."`
+* 跑全量流程与端到端联调检查：`node scripts/check-pipeline-runner.mjs && node scripts/check-pipeline-e2e.mjs`
 
 ### 4. 当前落地状态（2026-12-16）
 
-* **已落地并经自动化检查验证**：三层规则体系（核心宪法 15 条机器校验 + 5 本领域手册按需自动挂载 + 站长实时状态与成员包隔离）、大项目/日常直通双模式互斥与单向升级、L0/L1/L2 审级与敏感项强制 L2、举证制无罪推定与申诉落盘、纯硬指标停机选优、锁死步骤地图与里程碑汇报及强制异常暂停卡、工作台五项体验升级（三层 GPS 条、暖色三段色条与文字标签、只读成员头像陪伴条、逐条勾选与退回旧版附一句话说明及后台解析、暖色呼吸感与历史按步骤折叠归档）。
-* **待真任务联调继续补齐**：日常直通真任务直连发布命令的端到端验收、真实会话中施工成员自动提交申诉联调、`@我` 接棒卡真任务联调，以及按逐条暂缓说明自动拆分支。
+* **已落地并经自动化与真状态文件端到端联调验证**：三层规则体系（核心宪法 15 条机器校验 + 5 本领域手册按需自动挂载 + 站长实时状态与成员包隔离）、大项目/日常直通双模式互斥与单向升级、日常直通耐久发布队列/门铃唤醒小叽与回执确认（含防假发布与敏感拦截）、L0/L1/L2 审级与敏感项强制 L2、举证制无罪推定与申诉暂停-裁决-真实续跑、纯硬指标停机选优、锁死步骤地图与 `@我` 接棒自动刹停-点继续-唤醒下一棒、里程碑汇报与强制异常暂停卡、逐条暂缓自动拆独立分支与待办（放行项继续、不整筐打回、不硬回滚）、工作台五项体验升级。
+* **待线上实际运行观察**：后续真实业务任务中由小叽通过空间 artifact 工具消费 `workbench-publish-queue/` 并回写 `publish-ack` 的线上实测，以及网页成员经浏览器人工交接的日常节奏微调。

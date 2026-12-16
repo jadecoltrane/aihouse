@@ -1,5 +1,5 @@
 // Host-only operations. No rollback, no shell interpolation, no automatic next card.
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync, readdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
@@ -177,6 +177,8 @@ export const STATIONMASTER_ONLY_KEYS = [
   "quotaCooldown",
   "milestoneState",
   "stationmasterState",
+  "pendingPublishes",
+  "deferredBranches",
 ];
 
 export function stripStationmasterState(packet) {
@@ -188,9 +190,12 @@ export function stripStationmasterState(packet) {
 
 export function buildStationmasterState({ stateDir, project = "粉色别墅", env = process.env, now = Date.now() } = {}) {
   const stepMap = stateDir ? loadStepMap(stateDir, project) : null;
+  const projects = stateDir ? listProjects(stateDir) : [];
   const writeLock = stateDir ? checkWriteLock(stateDir) : { locked: false, holder: null, pidAlive: false };
   const allAppeals = stateDir ? listAppeals(stateDir) : [];
   const pendingAppeals = allAppeals.filter((a) => a.status === "pending");
+  const pendingPublishes = stateDir ? listPublishRequests(stateDir) : [];
+  const deferredBranches = stateDir ? listDeferredBranches(stateDir).filter((b) => b.status === "deferred") : [];
   let heartbeat = null;
   if (stateDir) {
     try {
@@ -207,6 +212,19 @@ export function buildStationmasterState({ stateDir, project = "粉色别墅", en
     project,
     capturedAt: new Date(now).toISOString(),
     writeLock,
+    projects: projects.map((p) => ({
+      id: p.id,
+      name: p.name,
+      repo: p.repo || "",
+      origin: p.origin,
+      runMode: p.runMode,
+      status: p.status,
+      currentStep: p.currentStep,
+      totalSteps: p.totalSteps,
+      currentStepTitle: p.steps?.[p.currentStep - 1]?.title ?? "",
+      currentOwner: p.currentOwner || "chii",
+      updatedAt: p.updatedAt,
+    })),
     stepMap: stepMap
       ? {
         mapVersion: stepMap.mapVersion,
@@ -224,6 +242,26 @@ export function buildStationmasterState({ stateDir, project = "粉色别墅", en
       severity: a.severity,
       sensitive: a.sensitive === true,
       filedAt: a.filedAt,
+    })),
+    pendingPublishes: pendingPublishes.map((p) => ({
+      id: p.id,
+      cardId: p.cardId,
+      project: p.project,
+      slug: p.slug,
+      commitSha: p.commitSha,
+      changedFiles: p.changedFiles,
+      status: p.status,
+      requestedAt: p.requestedAt,
+    })),
+    deferredBranches: deferredBranches.map((b) => ({
+      id: b.id,
+      splitId: b.splitId,
+      cardId: b.cardId,
+      item: b.item,
+      note: b.note,
+      branch: b.branch,
+      branchCreated: b.branchCreated === true,
+      status: b.status,
     })),
     quotaCooldown: {
       "gpt-astra": {
@@ -611,6 +649,16 @@ export function fileAppeal({
   counterEvidence,
   rationale,
   sensitive = false,
+  commitSha = null,
+  baseSha = null,
+  changedFiles = [],
+  project = null,
+  stepIndex = null,
+  totalSteps = null,
+  reviewTier = null,
+  runMode = null,
+  reportCardId = null,
+  blockingIssues = [],
 }) {
   if (!stateDir) throw Error("missing stateDir");
   if (typeof counterEvidence !== "string" || !counterEvidence.trim()) {
@@ -628,13 +676,40 @@ export function fileAppeal({
     counterEvidence: counterEvidence.trim().slice(0, 1000),
     rationale: typeof rationale === "string" ? rationale.trim().slice(0, 800) : "",
     sensitive: sensitive === true,
+    commitSha: typeof commitSha === "string" && commitSha.trim() ? commitSha.trim() : null,
+    baseSha: typeof baseSha === "string" && baseSha.trim() ? baseSha.trim() : null,
+    changedFiles: Array.isArray(changedFiles) ? changedFiles.filter((f) => typeof f === "string" && f.trim()).slice(0, 60) : [],
+    project: typeof project === "string" && project.trim() ? project.trim() : null,
+    stepIndex: Number.isInteger(stepIndex) ? stepIndex : null,
+    totalSteps: Number.isInteger(totalSteps) ? totalSteps : null,
+    reviewTier: reviewTier ?? null,
+    runMode: runMode ?? null,
+    reportCardId: reportCardId ?? null,
+    blockingIssues: Array.isArray(blockingIssues) ? blockingIssues.slice(0, 20) : [],
     status: "pending",
     filedAt: new Date().toISOString(),
     ruling: null,
+    resumedAt: null,
+    resumeOutcome: null,
+    resumeCardId: null,
   };
   appeals.push(appeal);
   atomicJson(appealsPath(stateDir), appeals);
   return appeal;
+}
+
+export function getAppeal(stateDir, appealId) {
+  return listAppeals(stateDir).find((a) => a.id === appealId) ?? null;
+}
+
+export function updateAppeal(stateDir, appealId, patch = {}) {
+  const appeals = listAppeals(stateDir);
+  const idx = appeals.findIndex((a) => a.id === appealId);
+  if (idx < 0) throw Error(`找不到申诉单 ${appealId}`);
+  const target = { ...appeals[idx], ...patch };
+  appeals[idx] = target;
+  atomicJson(appealsPath(stateDir), appeals);
+  return target;
 }
 
 export function ruleAppeal({ stateDir, appealId, ruler = "chii", decision, reason = "" }) {
@@ -660,6 +735,367 @@ export function ruleAppeal({ stateDir, appealId, ruler = "chii", decision, reaso
   return target;
 }
 
+/** 门铃唤醒（写 stateDir/dispatch-doorbell.json，唤醒小叽处理发布/申诉/接棒） */
+export function ringDoorbell(stateDir, payload = {}) {
+  if (!stateDir) throw Error("missing stateDir");
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  const record = { at: Date.now(), ...payload };
+  atomicJson(join(stateDir, "dispatch-doorbell.json"), record);
+  return record;
+}
+
+/**
+ * 日常直通真实发布队列与回执（空间发布只能由小叽经 artifact 流程触发）：
+ * - 本地代码只写耐久发布请求到 workbench-publish-queue/ 并敲门铃唤醒小叽；
+ * - 绝不假装已发布：状态保持 queued，直到小叽真实发布并写 workbench-publish-receipts/ 回执。
+ */
+export function safePublishId(id) {
+  if (typeof id !== "string" || !/^PUB-[a-zA-Z0-9-]{1,76}$/.test(id)) throw Error("invalid publish ID");
+  return id;
+}
+
+function publishQueueDir(stateDir) {
+  return join(stateDir, "workbench-publish-queue");
+}
+
+function publishReceiptsDir(stateDir) {
+  return join(stateDir, "workbench-publish-receipts");
+}
+
+export function enqueuePublishRequest({
+  stateDir,
+  publishId,
+  cardId = "W-direct",
+  seq = 0,
+  project = "粉色别墅",
+  slug = "ai-xiao-tuan-dui",
+  commitSha,
+  baseSha = null,
+  changedFiles = [],
+  builder = "pipeline",
+  title = "",
+  summary = "",
+  spec = "",
+  runMode = "daily-direct",
+  reviewTier = "L0",
+  visual = false,
+}) {
+  if (!stateDir) throw Error("missing stateDir");
+  if (typeof commitSha !== "string" || !commitSha.trim()) throw Error("missing commitSha for publish request");
+  const files = Array.isArray(changedFiles) ? changedFiles.filter((f) => typeof f === "string" && f.trim()).slice(0, 60) : [];
+  // 二次防绕过核验：即使直接调用入队命令，也禁止敏感项/超 3 文件/非 L0 走日常直通发布。
+  const modeGate = determineRunMode({
+    runMode,
+    plannedFiles: files,
+    changedFiles: files,
+    spec: typeof spec === "string" ? spec : "",
+    visual: visual === true,
+  });
+  if (runMode !== "daily-direct" || reviewTier !== "L0" || !modeGate.directPublishAllowed) {
+    throw Error(`拒绝进入日常直通发布队列：${modeGate.reasons.join("；") || "不符合 L0 非敏感日常直通条件"}`);
+  }
+  const id = safePublishId(publishId || ("PUB-" + runId(safeId(cardId), seq)));
+  const existingReceipt = join(publishReceiptsDir(stateDir), id + ".json");
+  if (existsSync(existingReceipt)) {
+    return JSON.parse(readFileSync(existingReceipt, "utf8"));
+  }
+  const qDir = publishQueueDir(stateDir);
+  mkdirSync(qDir, { recursive: true, mode: 0o700 });
+  const record = {
+    id,
+    cardId,
+    seq,
+    project: String(project || "粉色别墅").slice(0, 48),
+    slug: String(slug || "ai-xiao-tuan-dui").slice(0, 64),
+    commitSha: commitSha.trim().slice(0, 64),
+    baseSha: typeof baseSha === "string" && baseSha.trim() ? baseSha.trim().slice(0, 64) : null,
+    changedFiles: files,
+    builder: String(builder || "pipeline").slice(0, 40),
+    title: plain(title, "日常直通小改待发布", 120),
+    summary: plain(summary, "已通过自动检查并推送，等待小叽触发空间发布。", 500),
+    runMode: "daily-direct",
+    reviewTier: "L0",
+    status: "queued",
+    requiresStationmasterPublish: true,
+    requestedAt: new Date().toISOString(),
+  };
+  atomicJson(join(qDir, id + ".json"), record);
+  ringDoorbell(stateDir, {
+    kind: "daily-direct-publish",
+    publishId: id,
+    cardId,
+    slug: record.slug,
+    commitSha: record.commitSha,
+  });
+  return record;
+}
+
+export function listPublishRequests(stateDir) {
+  const dir = publishQueueDir(stateDir);
+  if (!stateDir || !existsSync(dir)) return [];
+  const out = [];
+  for (const name of readdirSync(dir).filter((n) => /^PUB-[a-zA-Z0-9-]{1,76}\.json$/.test(n)).sort()) {
+    try {
+      const parsed = JSON.parse(readFileSync(join(dir, name), "utf8"));
+      if (parsed && parsed.id + ".json" === name) out.push(parsed);
+    } catch { /* ignore half-written */ }
+  }
+  return out.sort((a, b) => String(a.requestedAt ?? "").localeCompare(String(b.requestedAt ?? "")));
+}
+
+export function listPublishReceipts(stateDir) {
+  const dir = publishReceiptsDir(stateDir);
+  if (!stateDir || !existsSync(dir)) return [];
+  const out = [];
+  for (const name of readdirSync(dir).filter((n) => /^PUB-[a-zA-Z0-9-]{1,76}\.json$/.test(n)).sort()) {
+    try {
+      const parsed = JSON.parse(readFileSync(join(dir, name), "utf8"));
+      if (parsed && parsed.id + ".json" === name) out.push(parsed);
+    } catch { /* ignore */ }
+  }
+  return out.sort((a, b) => String(b.ackedAt ?? "").localeCompare(String(a.ackedAt ?? ""))).slice(0, 50);
+}
+
+export function getPublishStatus(stateDir, publishId) {
+  if (!stateDir) return { state: "missing", request: null, receipt: null };
+  const id = safePublishId(publishId);
+  const receiptFile = join(publishReceiptsDir(stateDir), id + ".json");
+  if (existsSync(receiptFile)) {
+    const receipt = JSON.parse(readFileSync(receiptFile, "utf8"));
+    return { state: receipt.status === "published" ? "published" : "failed", request: null, receipt };
+  }
+  const queueFile = join(publishQueueDir(stateDir), id + ".json");
+  if (existsSync(queueFile)) {
+    const request = JSON.parse(readFileSync(queueFile, "utf8"));
+    return { state: "queued", request, receipt: null };
+  }
+  return { state: "missing", request: null, receipt: null };
+}
+
+export function ackPublishRequest({
+  stateDir,
+  publishId,
+  publisher = "chii",
+  status = "published",
+  artifactVersion = null,
+  note = "",
+}) {
+  if (!stateDir) throw Error("missing stateDir");
+  const id = safePublishId(publishId);
+  const normPub = typeof publisher === "string" ? publisher.trim().toLowerCase() : "";
+  if (normPub !== "chii" && normPub !== "jade") {
+    throw Error("空间发布回执只能由小叽（chii）或 Jade 确认，其他成员不得假装已发布");
+  }
+  if (status !== "published" && status !== "failed") {
+    throw Error("发布回执状态只能是 published 或 failed");
+  }
+  const rDir = publishReceiptsDir(stateDir);
+  mkdirSync(rDir, { recursive: true, mode: 0o700 });
+  const receiptFile = join(rDir, id + ".json");
+  const queueFile = join(publishQueueDir(stateDir), id + ".json");
+  let base;
+  if (existsSync(queueFile)) {
+    base = JSON.parse(readFileSync(queueFile, "utf8"));
+  } else if (existsSync(receiptFile)) {
+    base = JSON.parse(readFileSync(receiptFile, "utf8"));
+  } else {
+    throw Error(`找不到待发布请求 ${id}`);
+  }
+  const receipt = {
+    ...base,
+    status,
+    publisher: normPub,
+    artifactVersion: typeof artifactVersion === "string" && artifactVersion.trim() ? artifactVersion.trim().slice(0, 64) : null,
+    note: typeof note === "string" ? note.trim().slice(0, 500) : "",
+    ackedAt: new Date().toISOString(),
+  };
+  atomicJson(receiptFile, receipt);
+  if (existsSync(queueFile)) unlinkSync(queueFile);
+  return receipt;
+}
+
+export function buildDefaultPublishCmd({
+  stateDir,
+  publishId,
+  cardId,
+  seq = 0,
+  project = "粉色别墅",
+  slug = "ai-xiao-tuan-dui",
+  commitSha,
+  baseSha = null,
+  changedFiles = [],
+  builder = "pipeline",
+  title = "",
+  summary = "",
+  spec = "",
+}) {
+  const scriptPath = fileURLToPath(new URL("../scripts/pipeline.mjs", import.meta.url));
+  const argv = [
+    process.execPath,
+    scriptPath,
+    "publish-enqueue",
+    safePublishId(publishId),
+    `--state-dir=${stateDir}`,
+    `--card=${cardId}`,
+    `--seq=${seq}`,
+    `--project=${project}`,
+    `--slug=${slug}`,
+    `--sha=${commitSha}`,
+    `--builder=${builder}`,
+    `--files=${(changedFiles ?? []).join(",")}`,
+  ];
+  if (baseSha) argv.push(`--base=${baseSha}`);
+  if (title) argv.push(`--title=${String(title).slice(0, 120)}`);
+  if (summary) argv.push(`--summary=${String(summary).slice(0, 300)}`);
+  if (spec) argv.push(`--spec=${String(spec).slice(0, 300)}`);
+  return argv;
+}
+
+/**
+ * 逐条暂缓自动拆分支（不整筐打回，不硬回滚）：
+ * - 对每条暂缓条目创建独立 git 分支（git branch <name> <baseSha>，绝不动工作区也不改 HEAD），
+ *   同时写入耐久待办状态 stateDir/workbench-deferred-branches.json；
+ * - 放行条目继续推进。
+ */
+function deferredBranchesPath(stateDir) {
+  return join(stateDir, "workbench-deferred-branches.json");
+}
+
+export function listDeferredBranches(stateDir) {
+  if (!stateDir) return [];
+  const p = deferredBranchesPath(stateDir);
+  if (!existsSync(p)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(p, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function resolveDeferredBranch({ stateDir, itemId, ruler = "chii", status = "done", reason = "" }) {
+  const norm = typeof ruler === "string" ? ruler.trim().toLowerCase() : "";
+  if (norm !== "chii" && norm !== "jade") throw Error("待办分支只能由小叽（chii）或 Jade 结项");
+  if (status !== "done" && status !== "dropped") throw Error("状态只能是 done 或 dropped");
+  const list = listDeferredBranches(stateDir);
+  const idx = list.findIndex((x) => x.id === itemId);
+  if (idx < 0) throw Error(`找不到暂缓待办 ${itemId}`);
+  list[idx] = {
+    ...list[idx],
+    status,
+    resolution: {
+      ruler: norm,
+      status,
+      reason: typeof reason === "string" ? reason.trim().slice(0, 500) : "",
+      resolvedAt: new Date().toISOString(),
+    },
+  };
+  atomicJson(deferredBranchesPath(stateDir), list);
+  return list[idx];
+}
+
+function makeDeferredBranchName(cardId, seq, itemIndex, itemText) {
+  const cardSlug = String(cardId || "card").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 18) || "card";
+  const hash6 = createHash("sha256").update(`${cardId}:${seq}:${itemIndex}:${itemText}`).digest("hex").slice(0, 6);
+  return `hold/${cardSlug}-s${seq}-i${itemIndex}-${hash6}`;
+}
+
+export async function splitItemizedDecision({
+  stateDir,
+  cwd = repoRoot,
+  cardId,
+  seq = 0,
+  project = "粉色别墅",
+  commitSha = null,
+  parsedDecision,
+  run = command,
+}) {
+  if (!stateDir) throw Error("missing stateDir");
+  if (!parsedDecision || parsedDecision.kind !== "itemized") {
+    throw Error("splitItemizedDecision requires a parsed itemized decision");
+  }
+  const splitId = "SP-" + runId(safeId(cardId), seq);
+  const existing = listDeferredBranches(stateDir);
+  const prev = existing.filter((x) => x.splitId === splitId);
+  if (prev.length > 0 || parsedDecision.heldItems.length === 0) {
+    return {
+      splitId,
+      alreadySplit: prev.length > 0,
+      approvedItems: parsedDecision.approvedItems,
+      heldItems: parsedDecision.heldItems,
+      created: prev,
+      baseSha: prev[0]?.baseSha ?? commitSha ?? null,
+    };
+  }
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+
+  // 只读解析基准提交，绝不切换分支、绝不修改工作区、绝不硬回滚。
+  let resolvedSha = typeof commitSha === "string" && commitSha.trim() ? commitSha.trim() : null;
+  let gitReady = false;
+  if (cwd && existsSync(cwd)) {
+    if (resolvedSha) {
+      const checkCommit = await run(["git", "rev-parse", "--verify", "--quiet", `${resolvedSha}^{commit}`], { cwd });
+      if (checkCommit.passed && checkCommit.log.trim()) {
+        resolvedSha = checkCommit.log.trim();
+        gitReady = true;
+      }
+    }
+    if (!gitReady) {
+      const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], { cwd });
+      if (head.passed && head.log.trim()) {
+        resolvedSha = head.log.trim();
+        gitReady = true;
+      }
+    }
+  }
+
+  const created = [];
+  for (let i = 0; i < parsedDecision.heldItems.length; i++) {
+    const held = parsedDecision.heldItems[i];
+    const itemIndex = i + 1;
+    const branchName = makeDeferredBranchName(cardId, seq, itemIndex, held.item);
+    let branchCreated = false;
+    if (gitReady && resolvedSha) {
+      const verifyRef = await run(["git", "rev-parse", "--verify", "--quiet", `refs/heads/${branchName}`], { cwd });
+      if (verifyRef.passed) {
+        branchCreated = true;
+      } else {
+        // 安全创建独立分支：git branch 不改变 HEAD、不动工作区、不强覆。
+        const mk = await run(["git", "branch", branchName, resolvedSha], { cwd });
+        branchCreated = mk.passed === true;
+      }
+    }
+    const entry = {
+      id: "HB-" + createHash("sha256").update(`${splitId}:${itemIndex}:${held.item}`).digest("hex").slice(0, 12),
+      splitId,
+      cardId,
+      seq,
+      project: String(project || "粉色别墅").slice(0, 48),
+      itemIndex,
+      item: held.item,
+      note: held.note || "",
+      branch: branchCreated ? branchName : null,
+      plannedBranch: branchName,
+      branchCreated,
+      baseSha: resolvedSha,
+      status: "deferred",
+      createdAt: new Date().toISOString(),
+      resolution: null,
+    };
+    created.push(entry);
+    existing.push(entry);
+  }
+  atomicJson(deferredBranchesPath(stateDir), existing);
+  return {
+    splitId,
+    alreadySplit: false,
+    approvedItems: parsedDecision.approvedItems,
+    heldItems: parsedDecision.heldItems,
+    created,
+    baseSha: resolvedSha,
+  };
+}
+
 /** 锁死步骤地图 + 里程碑门禁 */
 function stepMapPath(stateDir, project = "default") {
   const slug = String(project || "default").replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]/g, "_").slice(0, 48);
@@ -670,6 +1106,15 @@ function hashSteps(steps) {
   return createHash("sha256").update(JSON.stringify(steps.map((s) => ({ id: s.id, title: s.title, owner: s.owner ?? "" })))).digest("hex").slice(0, 16);
 }
 
+export function isHumanOwner(owner) {
+  if (typeof owner !== "string") return false;
+  const norm = owner.trim().toLowerCase();
+  return norm === "我" || norm === "jade" || norm === "主人";
+}
+
+const STEP_OWNER_RX = /@(GPT|Gemini|Grok|Claude|Chii|小叽|我)(?=$|[\s，。、；：！？,.;:!?)）\]】])/i;
+const STEP_OWNER_RX_G = /@(GPT|Gemini|Grok|Claude|Chii|小叽|我)(?=$|[\s，。、；：！？,.;:!?)）\]】])/gi;
+
 export function parseStepsMarkdown(mdText) {
   if (typeof mdText !== "string") return [];
   const steps = [];
@@ -677,8 +1122,8 @@ export function parseStepsMarkdown(mdText) {
     const m = /^\s*(?:[-*]\s+\[[ xX]\]\s+|\d+[.)、]\s+)(.+)$/.exec(line);
     if (!m?.[1]) continue;
     const raw = m[1].trim();
-    const ownerMatch = raw.match(/@(GPT|Gemini|Grok|Claude|Chii|小叽|我)\b/i);
-    const title = raw.replace(/@(GPT|Gemini|Grok|Claude|Chii|小叽|我)\b/gi, "").trim() || raw;
+    const ownerMatch = raw.match(STEP_OWNER_RX);
+    const title = raw.replace(STEP_OWNER_RX_G, "").trim() || raw;
     steps.push({
       index: steps.length + 1,
       id: `S${steps.length + 1}`,
@@ -695,6 +1140,10 @@ export function lockStepMap({
   mapVersion = "v1",
   steps = [],
   milestoneInterval = DEFAULT_MILESTONE_INTERVAL,
+  currentStep = 1,
+  completedSteps = null,
+  completedSinceMilestone = 0,
+  milestonePendingApproval = false,
 }) {
   if (!Array.isArray(steps) || steps.length === 0) throw Error("步骤地图至少需要 1 个步骤");
   if (!Number.isInteger(milestoneInterval) || milestoneInterval < 1 || milestoneInterval > 6) {
@@ -706,17 +1155,33 @@ export function lockStepMap({
     title: typeof s === "string" ? s.trim().slice(0, 120) : String(s?.title ?? `第 ${i + 1} 步`).trim().slice(0, 120),
     owner: typeof s?.owner === "string" ? s.owner.trim() : "",
   }));
+  const clampedStep = Number.isInteger(currentStep)
+    ? Math.max(1, Math.min(normalized.length, currentStep))
+    : 1;
+  const nowIso = new Date().toISOString();
+  const initialCompleted = Array.isArray(completedSteps)
+    ? completedSteps
+    : clampedStep > 1
+      ? normalized.slice(0, clampedStep - 1).map((s) => ({
+        stepIndex: s.index,
+        title: s.title,
+        summary: "已有进度（录入时已完成）",
+        completedAt: nowIso,
+        imported: true,
+      }))
+      : [];
   const record = {
     project,
     mapVersion: String(mapVersion),
     locked: true,
-    lockedAt: new Date().toISOString(),
+    lockedAt: nowIso,
+    updatedAt: nowIso,
     totalSteps: normalized.length,
-    currentStep: 1,
-    completedSteps: [],
-    completedSinceMilestone: 0,
+    currentStep: clampedStep,
+    completedSteps: initialCompleted,
+    completedSinceMilestone: Number.isInteger(completedSinceMilestone) && completedSinceMilestone >= 0 ? completedSinceMilestone : 0,
     milestoneInterval,
-    milestonePendingApproval: false,
+    milestonePendingApproval: milestonePendingApproval === true,
     stepMapHash: hashSteps(normalized),
     steps: normalized,
   };
@@ -845,8 +1310,201 @@ export function advanceStepMap(stateDir, project, { completedStep, summary = "",
       map.milestonePendingApproval = true;
     }
   }
+  map.updatedAt = new Date().toISOString();
   atomicJson(stepMapPath(stateDir, project), map);
+  // 同步项目台账里的当前步与里程碑门禁，确保工作台 GPS 实时看到最新一步。
+  try {
+    const projects = listProjects(stateDir);
+    const hit = projects.find((p) => p.name === project);
+    if (hit) {
+      hit.currentStep = map.currentStep;
+      hit.totalSteps = map.totalSteps;
+      hit.completedSinceMilestone = map.completedSinceMilestone;
+      hit.milestonePendingApproval = map.milestonePendingApproval === true;
+      hit.updatedAt = map.updatedAt;
+      atomicJson(projectsRegistryPath(stateDir), projects);
+    }
+  } catch {
+    /* best-effort sync */
+  }
   return map;
+}
+
+/** 项目台账（新建项目 / 录入已有项目与当前步骤），与 step-maps/<slug>.json 保持同步。 */
+function projectsRegistryPath(stateDir) {
+  return join(stateDir, "workbench-projects.json");
+}
+
+export function listProjects(stateDir) {
+  if (!stateDir) return [];
+  const p = projectsRegistryPath(stateDir);
+  if (!existsSync(p)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(p, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getProject(stateDir, name) {
+  const clean = typeof name === "string" ? name.trim() : "";
+  if (!clean) return null;
+  return listProjects(stateDir).find((p) => p.name === clean) ?? null;
+}
+
+export function registerProject({
+  stateDir,
+  id,
+  name,
+  repo = "",
+  summary = "",
+  origin = "new",
+  runMode = "major-project",
+  status = "active",
+  steps = [],
+  currentStep = 1,
+  currentOwner = "chii",
+  milestoneInterval = DEFAULT_MILESTONE_INTERVAL,
+  mapVersion = "v1",
+  overwrite = false,
+}) {
+  const cleanName = typeof name === "string" ? name.trim().slice(0, 60) : "";
+  if (!cleanName) throw Error("项目名称不能为空");
+  if (!["new", "imported"].includes(origin)) throw Error("项目来源只能是 new（新建）或 imported（已有录入）");
+  if (!["active", "paused", "done"].includes(status)) throw Error("项目状态只能是 active、paused 或 done");
+  if (!Array.isArray(steps) || steps.length === 0) throw Error("请至少填写 1 个步骤");
+  const normalizedSteps = steps.map((s, i) => ({
+    index: i + 1,
+    id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `S${i + 1}`,
+    title: (typeof s === "string" ? s : String(s?.title ?? `第 ${i + 1} 步`)).trim().slice(0, 120),
+    owner: typeof s?.owner === "string" ? s.owner.trim() : "",
+  }));
+  if (normalizedSteps.some((s) => !s.title)) throw Error("每个步骤都要有清晰的中文说明");
+  const stepNum = Number.isInteger(currentStep) ? currentStep : Number(currentStep) || 1;
+  if (stepNum < 1 || stepNum > normalizedSteps.length) {
+    throw Error(`当前步骤必须在 1 到 ${normalizedSteps.length} 之间`);
+  }
+  const modeDecision = determineRunMode({
+    runMode,
+    isNewProject: origin === "new",
+    totalSteps: normalizedSteps.length,
+    hasStepMap: normalizedSteps.length > 1,
+    spec: `${cleanName} ${summary}`,
+  });
+  const nowIso = new Date().toISOString();
+  const projects = stateDir ? listProjects(stateDir) : [];
+  const existingIdx = projects.findIndex((p) => p.name === cleanName);
+  if (existingIdx >= 0 && !overwrite) {
+    throw Error(`项目「${cleanName}」已经登记过了，如需调整请更新当前步骤。`);
+  }
+  const prev = existingIdx >= 0 ? projects[existingIdx] : null;
+  const projectId =
+    (typeof id === "string" && id.trim()) ||
+    prev?.id ||
+    "P-" + createHash("sha256").update(`${cleanName}:${Date.now()}`).digest("hex").slice(0, 10);
+
+  const locked = lockStepMap({
+    stateDir,
+    project: cleanName,
+    mapVersion,
+    steps: normalizedSteps,
+    milestoneInterval,
+    currentStep: stepNum,
+  });
+
+  const record = {
+    id: projectId,
+    name: cleanName,
+    repo: typeof repo === "string" ? repo.trim().slice(0, 160) : "",
+    summary: typeof summary === "string" ? summary.trim().slice(0, 400) : "",
+    origin,
+    runMode: modeDecision.runMode,
+    status,
+    currentStep: locked.currentStep,
+    totalSteps: locked.totalSteps,
+    steps: locked.steps,
+    currentOwner: typeof currentOwner === "string" && currentOwner.trim() ? currentOwner.trim().slice(0, 40) : "chii",
+    milestoneInterval: locked.milestoneInterval,
+    completedSinceMilestone: locked.completedSinceMilestone,
+    milestonePendingApproval: locked.milestonePendingApproval,
+    mapVersion: locked.mapVersion,
+    createdAt: prev?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+  };
+
+  if (stateDir) {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    if (existingIdx >= 0) projects[existingIdx] = record;
+    else projects.push(record);
+    atomicJson(projectsRegistryPath(stateDir), projects);
+  }
+  return record;
+}
+
+export function updateProjectProgress({
+  stateDir,
+  name,
+  currentStep,
+  status,
+  currentOwner,
+  summary,
+  repo,
+  steps,
+  clearMilestonePending = false,
+}) {
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  if (!cleanName) throw Error("请指定项目名称");
+  const projects = listProjects(stateDir);
+  const idx = projects.findIndex((p) => p.name === cleanName);
+  if (idx < 0) throw Error(`找不到已登记的项目「${cleanName}」`);
+  const target = { ...projects[idx] };
+  const nextSteps = Array.isArray(steps) && steps.length > 0
+    ? steps.map((s, i) => ({
+      index: i + 1,
+      id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : `S${i + 1}`,
+      title: (typeof s === "string" ? s : String(s?.title ?? `第 ${i + 1} 步`)).trim().slice(0, 120),
+      owner: typeof s?.owner === "string" ? s.owner.trim() : "",
+    }))
+    : target.steps;
+  const nextStep = currentStep !== undefined
+    ? Number(currentStep)
+    : Math.min(target.currentStep, nextSteps.length);
+  if (!Number.isInteger(nextStep) || nextStep < 1 || nextStep > nextSteps.length) {
+    throw Error(`当前步骤必须在 1 到 ${nextSteps.length} 之间`);
+  }
+  if (status !== undefined) {
+    if (!["active", "paused", "done"].includes(status)) throw Error("项目状态只能是 active、paused 或 done");
+    target.status = status;
+  }
+  if (currentOwner !== undefined && typeof currentOwner === "string" && currentOwner.trim()) {
+    target.currentOwner = currentOwner.trim().slice(0, 40);
+  }
+  if (summary !== undefined) target.summary = String(summary).trim().slice(0, 400);
+  if (repo !== undefined) target.repo = String(repo).trim().slice(0, 160);
+
+  const nowIso = new Date().toISOString();
+  const locked = lockStepMap({
+    stateDir,
+    project: cleanName,
+    mapVersion: target.mapVersion || "v1",
+    steps: nextSteps,
+    milestoneInterval: target.milestoneInterval || DEFAULT_MILESTONE_INTERVAL,
+    currentStep: nextStep,
+    completedSinceMilestone: clearMilestonePending ? 0 : (target.completedSinceMilestone ?? 0),
+    milestonePendingApproval: clearMilestonePending ? false : (target.milestonePendingApproval === true),
+  });
+
+  target.steps = locked.steps;
+  target.totalSteps = locked.totalSteps;
+  target.currentStep = locked.currentStep;
+  target.completedSinceMilestone = locked.completedSinceMilestone;
+  target.milestonePendingApproval = locked.milestonePendingApproval;
+  target.updatedAt = nowIso;
+
+  projects[idx] = target;
+  atomicJson(projectsRegistryPath(stateDir), projects);
+  return target;
 }
 
 export function memberFamily(m) {
