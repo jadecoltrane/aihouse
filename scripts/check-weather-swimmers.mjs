@@ -1,0 +1,35 @@
+import "./canvas-stub.mjs";
+import assert from "node:assert/strict";
+import {createCoastalLifeActors,bindCoastalLife} from "../client/src/house/coastalLife.ts";
+import {createWeatherEffects} from "../client/src/house/weatherEffects.ts";
+const host=createCoastalLifeActors();
+const swimmers=host.getObjectByName("coastal_beach_swimmers");
+assert(swimmers&&swimmers.children.length===6);
+const phase=host.userData.setCoastalPhase,weather=host.userData.setCoastalWeather;
+phase("day");weather(0,0);assert(swimmers.visible);
+weather(.32,0);assert(!swimmers.visible);
+phase("night");phase("day");assert(!swimmers.visible,"daytime changes cannot reopen wet swimming");
+const tick=bindCoastalLife(host);
+const before=swimmers.children.map(o=>o.position.clone());
+tick(.1,false);
+assert(swimmers.children.every((o,i)=>o.position.equals(before[i])),"hidden swimmers stop updating");
+weather(.06,0);assert(!swimmers.visible);
+weather(0,0);assert(swimmers.visible);
+weather(0,.35);assert(!swimmers.visible);
+phase("night");weather(0,0);assert(!swimmers.visible);
+phase("day");assert(swimmers.visible);
+for(const mobile of [false,true]){
+ const fx=createWeatherEffects(mobile);
+ const rain=fx.group.getObjectByName("weather_rain_batch"),snow=fx.group.getObjectByName("weather_snow_batch");
+ assert.equal(fx.group.children.length,2);
+ assert.equal(rain.geometry.getAttribute("position").count,(mobile?1000:2000)*2);
+ assert.equal(snow.geometry.getAttribute("position").count,mobile?460:900);
+ assert(rain.material.vertexShader.includes(".37+seed.x*.21"));
+ assert(snow.material.vertexShader.includes("2.25*pixelRatio"));
+ fx.tick(1,{cloud:1,rain:.32,snow:0,wind:.3,mist:0},1,2,true);
+ assert(rain.visible&&!snow.visible);
+ fx.tick(2,{cloud:1,rain:0,snow:.35,wind:.2,mist:0},1,2,true);
+ assert(!rain.visible&&snow.visible);
+ fx.dispose();
+}
+console.log("Larger precipitation, weather-aware swimmers, existing GPU batch count.");

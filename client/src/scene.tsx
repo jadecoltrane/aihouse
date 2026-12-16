@@ -162,6 +162,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickBayFire = bindBayFire(house.group);
     const tickBayWheel=bindBayWheel(house.group);
     const tickCoastalLife=bindCoastalLife(house.group);
+    const setCoastalWeather=house.group.getObjectByName("malibu_coastal_life_actors")?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = bindRoomBounce(house.group);
     const setTerraceGlow=bindTerraceGlow(house.group);
@@ -646,7 +647,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
-        const weatherChanged=blendWeather(weather,propsRef.current.weather??CLEAR_WEATHER,dt,reduceMotion);
+        const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
+        const weatherChanged=blendWeather(weather,targetWeather,dt,reduceMotion);
+        // Stop swimming as soon as precipitation is requested; resume only
+        // once the visible weather has faded. This runs even in reduced motion.
+        setCoastalWeather?.(Math.max(weather.rain,targetWeather.rain),Math.max(weather.snow,targetWeather.snow));
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
         weatherFX.tick(effectsTime,weather,currentWeights[3],renderer.getPixelRatio(),moving);
         sky.setAfterRain(tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion));

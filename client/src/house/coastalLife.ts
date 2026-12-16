@@ -970,6 +970,16 @@ export function createCoastalLifeActors(
   }
 
   const phaseRef: { current: "morning" | "day" | "dusk" | "night" } = { current: "day" };
+  // Visibility is the intersection of time of day and weather. Keep it
+  // separate from animation so reduced motion and a frozen camera cannot
+  // leave swimmers visible during a rain/snow preview.
+  let wetWeather=false;
+  const syncSwimmers=()=>{swimmersGroup.visible=phaseRef.current==="day"&&!wetWeather;};
+  root.userData.setCoastalWeather=(rain:number,snow:number)=>{
+    // A little hysteresis avoids toggling during the weather fade.
+    wetWeather=Math.max(rain,snow)>(wetWeather?.04:.08);
+    syncSwimmers();
+  };
 
   root.userData.setCoastalPhase = (phase: "morning" | "day" | "dusk" | "night") => {
     phaseRef.current = phase;
@@ -978,7 +988,7 @@ export function createCoastalLifeActors(
     const activeBeacon = isNight || phase === "dusk";
 
     dayPeakGroup.visible = isDay;
-    swimmersGroup.visible = isDay;
+    syncSwimmers();
     for (const k of kayaks) k.root.visible = isDay;
     for (const s of strollers) {
       s.rig.root.visible = isDay || s.quietAllowed;
@@ -1296,8 +1306,9 @@ export function bindCoastalLife(root: T.Object3D) {
     }
 
     // 7. 白天浅滩游泳圈戏水 & 海滨游泳游客
-    if (!isNight) {
+    if (state.phaseRef.current === "day") {
       for (const fs of state.floatSwimmers) {
+        if(!fs.root.parent?.visible)continue;
         const a = t * 0.35 + fs.phase;
         fs.root.position.set(
           fs.cx + cos(a) * fs.driftR,
@@ -1310,6 +1321,7 @@ export function bindCoastalLife(root: T.Object3D) {
         fs.ripple.scale.setScalar(rPulse);
       }
       for (const ls of state.lapSwimmers) {
+        if(!ls.root.parent?.visible)continue;
         const a = t * ls.speed + ls.phase;
         const x = ls.cx + cos(a) * ls.rx;
         const z = ls.cz + sin(a) * ls.rz;
