@@ -1016,6 +1016,7 @@ export function dressWindow(
     type?: "A" | "B" | "C";
     renderOrder?: number;
     raisedCasing?: boolean;
+    exteriorDecor?: boolean;
     casingSegments?: number;
     mullionStyle?: "archTop" | "cross" | "plain";
     curtain?: "cream" | "pink" | false;
@@ -1048,24 +1049,26 @@ export function dressWindow(
   parent.add(sash);
 
   // 3. 鲜奶油白外窗套（自墙外皮 +0.075 外出至 +0.104，底坐于窗台板顶 -h/2+0.02，洞边内收 0.022 零共面）
-  const casing = archRingMesh(
-    w + (opts.raisedCasing ? 0.16 : 0.13), -h / 2 + 0.02, h / 2 + (opts.raisedCasing ? 0.07 : 0.045),
-    w - 0.030, -h / 2 + 0.039, h / 2 - 0.015,
-    opts.raisedCasing ? 0.054 : 0.044, mat.windowTrim, spans,
-  );
-  placeOnWall(casing, cx, cy, cz, facing, 0.075);
-  parent.add(casing);
-  // Flared keystone with an inset rose lozenge, carried by the cutaway wall.
-  if(facing!=="n"){
-    const outline=new THREE.Shape();
-    outline.moveTo(-.043,0);outline.lineTo(.043,0);
-    outline.lineTo(.069,.087);outline.lineTo(-.069,.087);outline.closePath();
-    const key=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.040,bevelEnabled:false}),mat.windowTrim);
-    placeOnWall(key,cx,cy+h/2,cz,facing,opts.raisedCasing?.119:.098);
-    const gem=box(.043,.043,.013,mat.pinkDoor,0,0,0,false);
-    placeOnWall(gem,cx,cy+h/2+.044,cz,facing,opts.raisedCasing?.162:.141);
-    gem.rotateZ(Math.PI/4);
-    parent.add(key,gem);
+  if(opts.exteriorDecor!==false){
+    const casing = archRingMesh(
+      w + (opts.raisedCasing ? 0.16 : 0.13), -h / 2 + 0.02, h / 2 + (opts.raisedCasing ? 0.07 : 0.045),
+      w - 0.030, -h / 2 + 0.039, h / 2 - 0.015,
+      opts.raisedCasing ? 0.054 : 0.044, mat.windowTrim, spans,
+    );
+    placeOnWall(casing, cx, cy, cz, facing, 0.075);
+    parent.add(casing);
+    // Flared keystone with an inset rose lozenge, carried by the cutaway wall.
+    if(facing!=="n"){
+      const outline=new THREE.Shape();
+      outline.moveTo(-.043,0);outline.lineTo(.043,0);
+      outline.lineTo(.069,.087);outline.lineTo(-.069,.087);outline.closePath();
+      const key=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.040,bevelEnabled:false}),mat.windowTrim);
+      placeOnWall(key,cx,cy+h/2,cz,facing,opts.raisedCasing?.119:.098);
+      const gem=box(.043,.043,.013,mat.pinkDoor,0,0,0,false);
+      placeOnWall(gem,cx,cy+h/2+.044,cz,facing,opts.raisedCasing?.162:.141);
+      gem.rotateZ(Math.PI/4);
+      parent.add(key,gem);
+    }
   }
 
   // 4. 拱顶装饰样式：archTop 只在顶部半圆弧内留极细十字线（拱底横档＋拱内竖档），下半部分整洁通透；
@@ -1122,7 +1125,7 @@ export function dressWindow(
   }
 
   // Keep all of the metalwork inside the fanlight. No additional glass layers.
-  if(facing!=="n"&&w>=.64){
+  if(opts.exteriorDecor!==false && facing!=="n"&&w>=.64){
     const spring=cy+(h-w)/2;
     const r=w/2-.025;
     const light=new THREE.Group();light.name="manor_fanlight";
@@ -1145,7 +1148,7 @@ export function dressWindow(
   }
 
   // 5. 室内侧向两侧束起的浅奶油白／淡粉小窗帘
-  if (opts.curtain) {
+  if (opts.exteriorDecor!==false && opts.curtain) {
     addTieBackCurtains(parent, mat, cx, cy, cz, w, h, facing, opts.curtain);
   }
 
@@ -1161,7 +1164,7 @@ export function dressPictureWindow(
   parent: THREE.Group, m: Materials,
   cx: number, cy: number, cz: number, w: number, h: number,
   facing: "n" | "s" | "e" | "w", rise: number,
-  dressingGrid = false,
+  dressingGrid = false, exteriorDecor = true,
 ) {
   const trace = (path: THREE.Path, width: number, bottom: number, top: number) => {
     const rx = width / 2;
@@ -1177,7 +1180,7 @@ export function dressPictureWindow(
     path.closePath();
   };
   if (facing === "w") {
-    studioCasement(parent,m,cx,cy,cz,w,h,rise);
+    studioCasement(parent,m,cx,cy,cz,w,h,rise,exteriorDecor);
   } else {
     const sashShape = new THREE.Shape();
     const inner = new THREE.Path();
@@ -1189,13 +1192,15 @@ export function dressPictureWindow(
     sash.receiveShadow = true;
     parent.add(sash);
     // Broad shallow limestone surround, with the same curved head as the original aperture.
-    const outer = new THREE.Shape(), opening = new THREE.Path();
-    trace(outer,w+.16,-h/2-.035,h/2+.065);
-    trace(opening,w+.028,-h/2-.013,h/2+.013);
-    outer.holes.push(opening);
-    const casing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:.045,bevelEnabled:false,curveSegments:8}),m.windowTrim);
-    placeOnWall(casing,cx,cy,cz,facing,.075);
-    casing.receiveShadow=true;parent.add(casing);
+    if(exteriorDecor){
+      const outer = new THREE.Shape(), opening = new THREE.Path();
+      trace(outer,w+.16,-h/2-.035,h/2+.065);
+      trace(opening,w+.028,-h/2-.013,h/2+.013);
+      outer.holes.push(opening);
+      const casing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:.045,bevelEnabled:false,curveSegments:8}),m.windowTrim);
+      placeOnWall(casing,cx,cy,cz,facing,.075);
+      casing.receiveShadow=true;parent.add(casing);
+    }
     addWindowSill(parent,m,cx,cy,cz,w,h,facing);
   }
   const paneShape = new THREE.Shape();
@@ -1223,7 +1228,7 @@ export function dressPictureWindow(
         if(to-from>.02)bar(thick,to-from,x,(to+from)/2);
       }
     }
-    addTieBackCurtains(grid,m,cx,cy,cz,w,h,facing,"pink");
+    if(exteriorDecor) addTieBackCurtains(grid,m,cx,cy,cz,w,h,facing,"pink");
   }
 
 }
@@ -1232,7 +1237,7 @@ export function dressPictureWindow(
 export function dressRoundWindow(
   parent: THREE.Group, mat: Materials,
   cx: number, cy: number, cz: number, r: number,
-  facing: "n" | "s",
+  facing: "n" | "s", exteriorDecor = true,
 ) {
   const sign = facing === "s" ? 1 : -1;
   const glass = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat.glass);
@@ -1248,12 +1253,14 @@ export function dressRoundWindow(
   placeOnWall(sash, cx, cy, cz, facing, -0.05);
   parent.add(sash);
 
-  const casing = circleRingMesh(r + 0.11, r - 0.025, 0.05, mat.windowTrim);
-  placeOnWall(casing, cx, cy, cz, facing, 0.075);
-  parent.add(casing);
-  // A narrow champagne reveal reads as an antique oculus without obscuring the glass.
-  const reveal=circleRingMesh(r+.046,r+.033,.012,mat.windowTrim);
-  placeOnWall(reveal,cx,cy,cz,facing,.125);parent.add(reveal);
+  if(exteriorDecor){
+    const casing = circleRingMesh(r + 0.11, r - 0.025, 0.05, mat.windowTrim);
+    placeOnWall(casing, cx, cy, cz, facing, 0.075);
+    parent.add(casing);
+    // A narrow champagne reveal reads as an antique oculus without obscuring the glass.
+    const reveal=circleRingMesh(r+.046,r+.033,.012,mat.windowTrim);
+    placeOnWall(reveal,cx,cy,cz,facing,.125);parent.add(reveal);
+  }
 
   // v17：加回精致鲜奶油白细十字窗格（竖格分上下两段避让横格，交叉处零重叠零共面；out=+0.005 距玻璃 0.025）
   const barThick = 0.024;

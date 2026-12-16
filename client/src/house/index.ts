@@ -541,6 +541,8 @@ export function buildVilla(opts?: {
   architectureDecor?: boolean;
   /** Override just the migrated facade mouldings or the interior surface finish. */
   facadeTrim?: boolean;
+  windowTrim?: boolean;
+  balconyDecor?: boolean;
   wallCovering?: WallCovering;
   /** Optional kit for the current shell; runs before rendering batches are built. */
   onArchitectureMount?: ShellOptions["onMount"];
@@ -574,6 +576,8 @@ export function buildVilla(opts?: {
   merge(buildShell(mats,{
     mountedDecor:!architectureOnly && opts?.architectureDecor!==false,
     facadeTrim:opts?.facadeTrim ?? !architectureOnly,
+    windowTrim:opts?.windowTrim ?? !architectureOnly,
+    balconyDecor:opts?.balconyDecor ?? !architectureOnly,
     onMount:architectureOnly ? undefined : opts?.onArchitectureMount,
   }));
   merge(buildRoof(mats));

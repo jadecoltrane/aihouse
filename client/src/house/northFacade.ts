@@ -10,7 +10,7 @@ type RearWall="n1w"|"n2"|"gableN";
 // the garden. All relief stays under the wall's existing hideWhenCut node.
 export function dressNorthWindows(
   group:T.Group,m:Materials,wall:RearWall,base:number,z:number,
-  mountWindow:(support:T.Group,mount:WindowMount)=>void,
+  mountWindow:(support:T.Group,mount:WindowMount)=>void,decor=true,
 ){
   const relief=new T.Group();
   relief.name="north_detail_"+wall;
@@ -28,12 +28,14 @@ export function dressNorthWindows(
     const y=w.sillY-base, spring=y+h-span/2;
     const wide=wall==="n1w"||w.id==="w2f_n_studio";
     dressWindow(group,rear,{cx:x,cy:y+h/2,cz:z,w:span,h,facing:"n",type:"B",
-      mullionStyle:"cross",raisedCasing:true,casingSegments:wide?14:wall==="gableN"?8:7,curtain:wall==="gableN"?false:"cream"});
-    block(x,y+h+.052,.149,.117,.078,.034);
-    block(x,y+h+.052,.173,.072,.040,.012,m.brassMatte);
+      mullionStyle:"cross",exteriorDecor:decor,raisedCasing:true,casingSegments:wide?14:wall==="gableN"?8:7,curtain:wall==="gableN"?false:"cream"});
+    if(decor){
+      block(x,y+h+.052,.149,.117,.078,.034);
+      block(x,y+h+.052,.173,.072,.040,.012,m.brassMatte);
+    }
     for(const side of [-1,1]){
       const edge=x+side*(span/2+.036);
-      block(edge,spring,.148,.091,.047,.033);
+      if(decor) block(edge,spring,.148,.091,.047,.033);
       if(wide){
         // Keep all lights on the same recessed sash plane. Tenons meet
         // the spring rail and the curved inner frame, not the outer wall.

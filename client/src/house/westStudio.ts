@@ -4,7 +4,7 @@ import type {Materials} from "./materials";
 /** Local X follows the sill, Z points west. All pieces share the existing
  * wall-cut parent (including the gable ornament and compact planter). */
 export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz:number,
-    width:number,height:number,rise:number) {
+    width:number,height:number,rise:number,decor=true) {
   const hw=width/2, hh=height/2;
   const add=(name:string,geo:T.BufferGeometry,mat:T.Material,x:number,y:number,out:number)=>{
     const o=new T.Mesh(geo,mat);
@@ -29,7 +29,10 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
   // outer bead and return into masonry. No duplicate faces behind a trim.
   const points:number[]=[], ix:number[]=[];
   const n=12, stride=n+3;
-  for(const [offset,out] of [[-.039,-.045],[-.039,.096],[.036,.096],[.059,.131],[.094,.119],[.094,.067]] as const){
+  const profile = decor
+    ? [[-.039,-.045],[-.039,.096],[.036,.096],[.059,.131],[.094,.119],[.094,.067]]
+    : [[-.039,-.045],[-.039,.043],[.014,.043],[.014,-.045]];
+  for(const [offset,out] of profile as [number,number][]){
     const rx=hw+offset;
     points.push(-rx,-hh-offset,out);
     for(let i=0;i<=n;i++){
@@ -38,7 +41,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     }
     points.push(rx,-hh-offset,out);
   }
-  for(let i=0;i<stride*5;i++){
+  for(let i=0;i<stride*(profile.length-1);i++){
     const j=(i+1)%stride===0 ? i+1-stride : i+1;
     ix.push(i,j,i+stride,j,j+stride,i+stride);
   }
@@ -55,6 +58,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     const x=side*width/6;
     const head=hh-.032-rise*(1-Math.sqrt(1-(x/(hw-.039))**2));
     block("mullion",x,(head-hh+.035)/2,.035,.025,head+hh-.035,.045);
+    if(!decor)continue;
     const sx=side*(hw+.318), sy=-rise/2;
     // 百叶板加厚（.052→.068）并整体外移，背板仍嵌墙 .002 不变，
     // 正面多出 .016 的实体厚度，远看不再像贴纸贴墙。
@@ -69,6 +73,7 @@ export function studioCasement(parent:T.Group,m:Materials,cx:number,cy:number,cz
     }
     add("louvers",surface(slats,faces),sakura,sx,sy,.140);
   }
+  if(!decor)return;
   // Small circular rosette carved into the pediment.
   const rosetteY=hh+.81;
   // The back of the moulding is embedded in the wall; only the outward
