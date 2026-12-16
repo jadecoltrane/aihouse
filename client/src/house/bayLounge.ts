@@ -2,7 +2,7 @@ import * as T from "three";
 import type {PaintBatch} from "./malibu";
 
 type P=[number,number,number];
-const IVORY=0xfff6dc, CORAL=0xff93ac, OAK=0xd99866;
+const IVORY=0xe6d9bf, CORAL=0xd98a9c, OAK=0xb98a63;
 const X=4.55, Z=-19.39;
 
 /** Open to the sea and the western approach: no platform or tall structure
@@ -26,7 +26,7 @@ export function addBayLounge(land:PaintBatch,night:PaintBatch){
   land.geo(new T.BoxGeometry(1.55,.43,.06).rotateX(-.18).translate(SX,.654,swingZ-.211),IVORY);
   for(const side of [-1,1]){
     land.geo(new T.BoxGeometry(.35,.278,.125).rotateZ(side*.18).translate(SX+.455*side,.671,swingZ-.104),
-      side===1?0xa2e1d5:0xffc3ce);
+      side===1?0x8fc4b8:0xdba9b4);
   }
   // Two shallow swags tacked to the front of the swing rail.
   const point=(i:number):P=>[SX+(i-4)*.272,2.074-.183*Math.sin(Math.PI*(i%4)/4),swingZ+.071];
@@ -42,7 +42,7 @@ export function addBayLounge(land:PaintBatch,night:PaintBatch){
   for(const side of [-1,1]){
     const a=side*.53, c=Math.cos(a),s=Math.sin(a);
     const pt=(x:number,y:number,z:number):P=>[X+side*.766+c*x+s*z,y,-18.18-s*x+c*z];
-    const hue=side<0?0x73dfd5:0xff9aac;
+    const hue=side<0?0x6db8ae:0xd98a9c;
     for(let i=0;i<7;i++){
       const x=(i-3.5)*.084,k=i%2?IVORY:hue;
       for(const [y,z,yy,zz] of [[.31,-.406,.245,.075],[.245,.075,.856,.455]] as const){

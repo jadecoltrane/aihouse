@@ -272,7 +272,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     {
       const fp = LAYOUT.fountain;
       // A narrow limestone footing, not a second oversized plaza.
-      const apron = cyl(fp.apron-.035,fp.apron,.030,m.paveWarm,fp.cx,.040,fp.cz,48);
+      const apron = cyl(fp.apron-.035,fp.apron,.030,m.fountainStone,fp.cx,.040,fp.cz,48);
       apron.name="fountain_footing";
       apron.castShadow=false;apron.receiveShadow=true;g.add(apron);
       // A single turned, hollow stone bowl with a rounded rolled rim.
@@ -297,7 +297,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         [0,.055],[.76,.055],[.82,.075],[.84,.108],[.845,.15],
         [.865,.205],[.88,.24],[.868,.273],[.83,.285],[.785,.274],
         [.755,.25],[.745,.155],[.72,.12],[0,.12]
-      ],m.stoneCap);
+      ],m.fountainStone);
       const water=cyl(fp.waterRadius,fp.waterRadius,.025,m.water,fp.cx,fp.waterY-.0125,fp.cz,48);
       water.name="fountain_water";m.water.name="manor_fountain_water";
       water.castShadow=false;g.add(water);
@@ -307,16 +307,16 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         [0,.12],[.185,.12],[.20,.15],[.18,.19],[.125,.23],
         [.085,.31],[.075,.43],[.12,.51],[.14,.55],
         [.085,.60],[.07,.71],[.085,.80],[.12,.84],[0,.84]
-      ],m.stoneCap);
+      ],m.fountainStone);
       turned("fountain_lower_petal_bowl",[
         [.105,.51],[.17,.535],[.26,.565],[.325,.61],[.34,.65],
         [.33,.68],[.307,.685],[.287,.65],[.24,.61],[.105,.57]
-      ],m.windowTrim,.025);
+      ],m.fountainStone,.025);
       turned("fountain_upper_petal_bowl",[
         [.075,.77],[.125,.79],[.19,.82],[.23,.86],[.24,.89],
         [.228,.915],[.20,.916],[.18,.88],[.14,.85],[.075,.82]
-      ],m.windowTrim,.025);
-      const finial=new THREE.Mesh(new THREE.SphereGeometry(.049,12,8),m.stoneCap);
+      ],m.fountainStone,.025);
+      const finial=new THREE.Mesh(new THREE.SphereGeometry(.049,12,8),m.fountainStone);
       finial.name="fountain_pearl_finial";finial.position.set(fp.cx,.957,fp.cz);g.add(finial);
       g.add(makeGardenWaterfall(fp.cx,fp.cz,fp.waterRadius,fp.r/.88));
       // A ring of flush ground lights around the footing (Jade
@@ -325,7 +325,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       for(let i=0;i<10;i++){
         const ang=i/10*Math.PI*2+.31,d=fp.apron-.14;
         const fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
-        const rim=cyl(.075,.085,.028,m.stoneCap,fx,.062,fz,12);
+        const rim=cyl(.075,.085,.028,m.fountainStone,fx,.062,fz,12);
         rim.name="fountain_ground_light_rim";rim.castShadow=false;g.add(rim);
         const lens=cyl(.055,.055,.034,m.lampGroundSoft,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
