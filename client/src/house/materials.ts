@@ -303,6 +303,7 @@ export interface Materials {
   entryStrip: THREE.MeshStandardMaterial;
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
   lampElevatorCrown: THREE.MeshStandardMaterial;
+  lampGroundSoft: THREE.MeshStandardMaterial;
   textures: THREE.Texture[];
 }
 
@@ -454,6 +455,10 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     lampElevatorCrown: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
     }),
+    // Fountain ground lights: soft at night, never a bright ring.
+    lampGroundSoft: new THREE.MeshStandardMaterial({
+      color: 0xf5e3bc, emissive: 0xffc98a, emissiveIntensity: 0.18, roughness: 0.5,
+    }),
     textures,
   };
 }
@@ -550,6 +555,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "morning" ? 0.16 : phase === "dusk" ? 0.45 : 0.72;
+  m.lampGroundSoft.emissiveIntensity = phase === "day" ? 0.04 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.22 : 0.34;
 }
 
 /* ---------- 几何助手 ---------- */

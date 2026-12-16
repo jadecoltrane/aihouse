@@ -34,7 +34,7 @@ export function addBayLounge(land:PaintBatch,night:PaintBatch){
     const [x,y,z]=point(i);
     if(i)land.tube(point(i-1),[x,y,z],.009,.009,OAK,3,true);
     land.geo(new T.TetrahedronGeometry(.034).translate(x,y-.021,z),IVORY);
-    night.geo(new T.OctahedronGeometry(.052).translate(x,y-.02,z),i%2?0xffde98:0xfff0be);
+    night.geo(new T.OctahedronGeometry(.044).translate(x,y-.02,z),i%2?0xc7a468:0xd9c69c);
   }
 
   // Slung stripe canvas with crossed timber supports; each chair toes in
@@ -71,7 +71,7 @@ export function addBayLounge(land:PaintBatch,night:PaintBatch){
   for(const [dx,dz,h,r] of [[0,0,.525,.151],[-.139,.051,.295,.087],[.115,.061,.362,.096],[.076,-.13,.275,.082]] as const){
     const foot=(i:number):P=>[X+dx+r*Math.cos(i*Math.PI/3),.177,Z+dz+r*Math.sin(i*Math.PI/3)];
     for(let j=0;j<6;j++)night.tri(foot(j),[X+dx*.76,.177+h,Z+dz*.76],foot(j+1),
-      0xff8a34,0xffed99,0xffae4c);
+      0xc96a34,0xe8c98a,0xd98d4c);
   }
 }
 

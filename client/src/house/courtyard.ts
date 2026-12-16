@@ -327,7 +327,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         const fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
         const rim=cyl(.075,.085,.028,m.stoneCap,fx,.062,fz,12);
         rim.name="fountain_ground_light_rim";rim.castShadow=false;g.add(rim);
-        const lens=cyl(.055,.055,.034,m.lampWarm,fx,.065,fz,12);
+        const lens=cyl(.055,.055,.034,m.lampGroundSoft,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
       }
       // Northwest lawn, facing the fountain with a clear apron.
