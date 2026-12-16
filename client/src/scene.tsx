@@ -273,7 +273,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const t=transition?Math.min(1,(now-transition.start)/2400):1;
       const settle=!!transition&&(t===1||reduced);
       if(settle)transition=null;
-      if(!transition&&!settle&&!(shadowDeferred&&!moving)&&now-lastEnvironment<(weatherChanged?100:1000))return;
+      // While weather blends in, lighting must follow every painted frame:
+      // a 100ms gate made sun/fog/exposure step at ~10Hz, which read as
+      // the house flickering for the first seconds after opening in rain.
+      if(!transition&&!settle&&!weatherChanged&&!(shadowDeferred&&!moving)&&now-lastEnvironment<1000)return;
       const {weights:target,hour:targetHour,awake:targetAwake}=desired();
       const eased=t*t*(3-2*t);
       const w=transition?mixWeights(transition.from,target,eased):target;
