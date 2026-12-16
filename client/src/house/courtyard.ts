@@ -340,7 +340,27 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         const lens=cyl(.055,.055,.034,m.lampGroundSoft,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
       }
-      // The mint French bench now belongs to the east coast, not this lawn.
+      // Northwest lawn, facing the fountain (Jade 2026-12-16: restore
+      // here, closer to the fountain than its original spot).
+      const fb = new THREE.Group();
+      fb.name = "fountain_french_bench";
+      fb.position.set(fp.cx-1.25,.025,fp.cz-1.35);
+      fb.rotation.y = Math.atan2(fp.cx-fb.position.x,fp.cz-fb.position.z);
+      fb.userData.hideWithWall=true; // retain the movable group during static batching
+      fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
+      fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));
+      for (const sx of [-0.36, 0.36]) {
+        for (const sz of [-0.12, 0.12]) fb.add(cyl(0.015, 0.013, 0.32, m.windowTrim, sx, 0.16, sz, 6));
+        fb.add(cyl(0.014, 0.014, 0.56, m.windowTrim, sx, 0.28, -0.14, 6));
+      }
+      const arc = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.36, 0.54, -0.14),
+        new THREE.Vector3(0, 0.65, -0.14),
+        new THREE.Vector3(0.36, 0.54, -0.14),
+      ]);
+      fb.add(new THREE.Mesh(new THREE.TubeGeometry(arc, 14, 0.014, 6, false), m.windowTrim));
+      for (const bx of [-0.18, 0, 0.18]) fb.add(cyl(0.008, 0.008, 0.24, m.windowTrim, bx, 0.46, -0.14, 6));
+      g.add(fb);
 
     }
 
