@@ -9,7 +9,7 @@ const wash=`
       *(1.-smoothstep(.045,.125,abs(p.z-.475)));
     float door = (1.-smoothstep(.06,.14,abs(p.x+1.2)))*smoothstep(.43,.59,p.z)
       *(1.-smoothstep(2.58,2.94,p.z));
-    float gain = plaster*.035+door*.10;
+    float gain = plaster*.015+door*.04;
     outgoingLight += terraceNight * gain * diffuseColor.rgb * vec3(1.,.94,.86);
   }`;
 
@@ -33,7 +33,7 @@ const trim=`
   float dormer = step(.08,p.x)*step(p.x,.54)*step(6.56,p.y)*step(p.y,7.71)*step(abs(p.z+1.975),.72);
   vec2 readingOffset = p.xz-vec2(.17,1.45);
   float reading = step(2.999,p.y)*step(p.y,4.55)*max(0.,1.-.49*dot(readingOffset,readingOffset));
-  vVeranda = vec3(.11*balcony+.09*skylight+.09*dormer+.075*reading);
+  vVeranda = vec3(.035*balcony+.09*skylight+.09*dormer+.075*reading);
 `;
 
 /** Bind once, after bindRoomBounce. Night only. */
@@ -67,10 +67,11 @@ export function bindTerraceGlow(root:T.Object3D){
     variants.set(source,mat);
     const key=source.customProgramCacheKey(), prior=source.onBeforeCompile;
     const mode=wall?"lantern":glass?"pane":tile?"tile":"detail";
-    const vertex=wall||glass?"vVeranda=(modelMatrix*vec4(transformed,1.)).xyz;":tile?"vVeranda=vec3(.31);":trim;
-    const fragment=wall?wash:glass?panes:
+    const vertex=wall||glass?"vVeranda=(modelMatrix*vec4(transformed,1.)).xyz;":tile?"vVeranda=vec3(.045);":trim;
+    const fragment=wall?wash:glass?panes:tile?
+      "outgoingLight *= 1.-.28*terraceNight;":
       "outgoingLight += terraceNight * vVeranda.x * diffuseColor.rgb * vec3(1.,.81,.58);";
-    mat.customProgramCacheKey=()=>key+"|terrace-night-v2-"+mode;
+    mat.customProgramCacheKey=()=>key+"|terrace-night-v3-"+mode;
     mat.onBeforeCompile=(shader,renderer)=>{
       prior.call(source,shader,renderer);
       shader.uniforms.terraceNight=night;

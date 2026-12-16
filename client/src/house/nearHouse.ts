@@ -149,12 +149,12 @@ export function terraceAccents(m:Materials){
   lamp.add(cyl(.039,.041,.015,m.brassMatte,0,.0075,0,11));
   lamp.add(cyl(.009,.013,.092,m.brassMatte,0,.055,0,9));
   lamp.add(cyl(.031,.069,.074,m.windowTrim,0,.132,0,14));
-  lamp.add(cyl(.047,.048,.008,m.lampWarm,0,.095,0,11));
+  lamp.add(cyl(.047,.048,.008,m.terraceLampSoft,0,.095,0,11));
   table.add(lamp);
   // Paired with the slab's top band; share the cart's warm dusk/night batch.
   for(let i=0;i<10;i++){
     const a=Math.PI/2+(i+.5)*Math.PI/20;
-    const bead=new T.Mesh(new T.SphereGeometry(.039,7,4),m.lampWarm);
+    const bead=new T.Mesh(new T.SphereGeometry(.039,7,4),m.terraceLampSoft);
     bead.position.set(-1.2+2.4*Math.cos(a),.666,.5+2.4*Math.sin(a));
     g.add(bead);
   }

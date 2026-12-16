@@ -67,7 +67,7 @@ const gardenWash=`
   float stone=1.-smoothstep(1.01,1.13,length(p-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz})));
   // The conservatory already receives the same lamp pools as other rooms.
   // Keep only a small extra reflected garland wash, not a second room fill.
-  vRoomP.w=.075*arc+.25*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.15*stone;
+  vRoomP.w=.025*arc+.075*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.045*stone;
 `;
 // Reuse the wall's existing slot so the glow leaves with the portico.
 // Shade the flutes by orientation; soften the falloff from the pendant
@@ -119,7 +119,7 @@ const neutralFrameFill=`
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
-  outgoingLight += roomBounceGain*vec3(.035,.115,.17)*(1.-.53*shallow);
+  outgoingLight += roomBounceGain*vec3(.018,.055,.080)*(1.-.53*shallow);
   outgoingLight *= mix(1.,.78,roomNightMix)*mix(1.,.67,roomNightMix*(1.-roomAwake));
 `;
 // Apply after the garden and room lighting passes, in world coordinates
@@ -176,7 +176,7 @@ export function bindRoomBounce(root:T.Group){
   root.traverse(o=>{
     if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
     let mat:T.MeshStandardMaterial=o.material;
-    if(mat.userData.indoorLampReference)return;
+    if(mat.userData.indoorLampReference||mat.name==="garden_arbour_matte")return;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
     // The plinth and all stair/landing pieces are identified by their
     // authored material. Skip spatial garden washes entirely: a whole
@@ -274,7 +274,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v20-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v21-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);

@@ -15,6 +15,7 @@ const X=6.35, Z=-19.39;
 // sand (shore grade falls ~4cm across the swing's seaward reach).
 const ANCHOR={x:16.8,z:-9.7}, YAW=-Math.PI/3, DROP=.04;
 const CY=Math.cos(YAW), SY=Math.sin(YAW);
+const subdued=(hex:number,gain:number)=>new T.Color(hex).multiplyScalar(gain).getHex();
 
 /** Rigidly re-frames every authored point: rotate about (X, Z) by YAW,
  *  translate to ANCHOR, drop by DROP. Geometry, counts and colours are
@@ -67,7 +68,7 @@ export function addBayLounge(landIn:PaintBatch,nightIn:PaintBatch){
     const [x,y,z]=point(i);
     if(i)land.tube(point(i-1),[x,y,z],.009,.009,OAK,3,true);
     land.geo(new T.TetrahedronGeometry(.034).translate(x,y-.021,z),IVORY);
-    night.geo(new T.OctahedronGeometry(.044).translate(x,y-.02,z),i%2?0xc7a468:0xd9c69c);
+    night.geo(new T.OctahedronGeometry(.044).translate(x,y-.02,z),subdued(i%2?0xc7a468:0xd9c69c,.42));
   }
 
   // Slung stripe canvas with crossed timber supports; each chair toes in
@@ -104,7 +105,7 @@ export function addBayLounge(landIn:PaintBatch,nightIn:PaintBatch){
   for(const [dx,dz,h,r] of [[0,0,.525,.151],[-.139,.051,.295,.087],[.115,.061,.362,.096],[.076,-.13,.275,.082]] as const){
     const foot=(i:number):P=>[X+dx+r*Math.cos(i*Math.PI/3),.177,Z+dz+r*Math.sin(i*Math.PI/3)];
     for(let j=0;j<6;j++)night.tri(foot(j),[X+dx*.76,.177+h,Z+dz*.76],foot(j+1),
-      0xc96a34,0xe8c98a,0xd98d4c);
+      subdued(0xc96a34,.62),subdued(0xe8c98a,.62),subdued(0xd98d4c,.62));
   }
 }
 

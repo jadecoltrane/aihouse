@@ -19,11 +19,11 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     colour.setHex(tint);
     positions.push(...p);rgba.push(colour.r,colour.g,colour.b,alpha);
   }
-  function geo(g:T.BufferGeometry,tint:number){
+  function geo(g:T.BufferGeometry,tint:number,alpha=1){
     const pos=g.getAttribute("position");
     for(let i=0;i<(g.index?.count??pos.count);i++){
       const j=g.index?.getX(i)??i;
-      v([pos.getX(j),pos.getY(j),pos.getZ(j)],tint);
+      v([pos.getX(j),pos.getY(j),pos.getZ(j)],tint,alpha);
     }
     g.dispose();
   }
@@ -34,10 +34,11 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     const a=Math.PI/2+u*Math.PI/8;
     return [cx+r*Math.cos(a),y,cz+r*Math.sin(a)];
   };
-  const beadGlowPositions:number[]=[];
-  const bead=(pt:Pt,r:number,tint:number)=>{
-    geo(new T.OctahedronGeometry(r*1.1,0).translate(...pt),tint);
+  const beadGlowPositions:number[]=[],beadGlowColors:number[]=[];
+  const bead=(pt:Pt,r:number,tint:number,gain=1)=>{
+    geo(new T.OctahedronGeometry(r*1.1,0).translate(...pt),tint,gain);
     beadGlowPositions.push(...pt);
+    beadGlowColors.push(gain,gain,gain);
   };
   const cord=(u:number)=>arc(u,2.794-.067*Math.abs(Math.sin(Math.PI*u)),rGlass+.016);
   for(let i=0;i<=24;i++){
@@ -49,7 +50,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
       chain.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
       geo(chain.translate(...p.lerp(q,.5).toArray()),gold);
     }
-    bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84);
+    bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84,.52);
   }
 
   // Two permanent opaque lanterns in one batch. Only their lens
@@ -120,7 +121,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
       if(i%2===0){
         const r=i%4===0?.025:.020;
         const bulb:Pt=[pt[0],pt[1]-r,pt[2]];
-        breath.mark(pt[0]*.42+pz*.23,()=>bead(bulb,r,i%6===0?0xffcc84:milk));
+        breath.mark(pt[0]*.42+pz*.23,()=>bead(bulb,r,i%6===0?0xffcc84:milk,.46));
       }
     }
   }
@@ -147,9 +148,9 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     breath.mark(1.4, () => {
       for (let i = 0; i < 16; i++) {
         const A = fRing(i, .48), B = fRing(i + 1, .48), C = fRing(i + 1, 1), D = fRing(i, 1);
-        v([fp.cx, fp.waterY+.004, fp.cz], 0xd6f6f2, .32); v(A, 0x9ce3e0, .24); v(B, 0x9ce3e0, .24);
-        v(A, 0x9ce3e0, .24); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
-        v(A, 0x9ce3e0, .24); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .24);
+        v([fp.cx, fp.waterY+.004, fp.cz], 0xd6f6f2, .12); v(A, 0x9ce3e0, .09); v(B, 0x9ce3e0, .09);
+        v(A, 0x9ce3e0, .09); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
+        v(A, 0x9ce3e0, .09); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .09);
       }
     });
   }
@@ -164,7 +165,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
       v(a,0xffd29a,alpha*.56);v(c,0xffca88,0);v(b,0xffd29a,alpha*.56);
     }
   };
-  wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.18);
+  wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.065);
   wash(.55,.058,4.05,.88,.56,.15);
   // No freestanding lamps outside the main gate.
   // The old unsupported west-wall bead row is removed; the real porch garland remains.
@@ -210,7 +211,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     tex.needsUpdate=true;
     return tex;
   })();
-  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,size:.23,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.23,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
   const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();
@@ -228,6 +229,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   // batch: each existing fairy-light bead gets its own soft golden halo.
   const beadGlowGeo=new T.BufferGeometry();
   beadGlowGeo.setAttribute("position",new T.Float32BufferAttribute(beadGlowPositions,3));
+  beadGlowGeo.setAttribute("color",new T.Float32BufferAttribute(beadGlowColors,3));
   const beadGlows=new T.Points(beadGlowGeo,glowMat);
   beadGlows.name="batched_fairy_light_glows";beadGlows.renderOrder=14;
   beadGlows.userData.skipVillaPicking=true;beadGlows.raycast=()=>{};

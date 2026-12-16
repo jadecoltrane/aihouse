@@ -330,25 +330,8 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         const lens=cyl(.055,.055,.034,m.lampGroundSoft,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
       }
-      // Northwest lawn, facing the fountain with a clear apron.
-      const fb = new THREE.Group();
-      fb.name = "fountain_french_bench";
-      fb.position.set(fp.cx-1.45,.025,fp.cz-1.55);
-      fb.rotation.y = Math.atan2(fp.cx-fb.position.x,fp.cz-fb.position.z);
-      fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
-      fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));
-      for (const sx of [-0.36, 0.36]) {
-        for (const sz of [-0.12, 0.12]) fb.add(cyl(0.015, 0.013, 0.32, m.windowTrim, sx, 0.16, sz, 6));
-        fb.add(cyl(0.014, 0.014, 0.56, m.windowTrim, sx, 0.28, -0.14, 6));
-      }
-      const arc = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.36, 0.54, -0.14),
-        new THREE.Vector3(0, 0.65, -0.14),
-        new THREE.Vector3(0.36, 0.54, -0.14),
-      ]);
-      fb.add(new THREE.Mesh(new THREE.TubeGeometry(arc, 14, 0.014, 6, false), m.windowTrim));
-      for (const bx of [-0.18, 0, 0.18]) fb.add(cyl(0.008, 0.008, 0.24, m.windowTrim, bx, 0.46, -0.14, 6));
-      g.add(fb);
+      // The mint French bench now belongs to the east coast, not this lawn.
+
     }
 
     // Unified wall-foot planting, with mitred corners and clear door approaches.
@@ -364,26 +347,26 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       for (const x of [rear.beamX0, rear.beamX1]) {
         for (const z of rear.beamZ) {
           // 柱身坐于柱脚顶 y=0.08 至主梁底 y=1.95，消柱脚底面 y=0 共面
-          arbour.add(box(0.09, 1.87, 0.09, m.trim, x, 1.015, z));
-          arbour.add(box(0.15, 0.08, 0.15, m.trim, x, 0.04, z));
+          arbour.add(box(0.09, 1.87, 0.09, m.gardenArbourTrim, x, 1.015, z));
+          arbour.add(box(0.15, 0.08, 0.15, m.gardenArbourTrim, x, 0.04, z));
         }
       }
       // 顶部：南北两道主梁＋东西向格栅条
-      for (const z of rear.beamZ) arbour.add(box(1.85, 0.08, 0.08, m.trim, (rear.beamX0+rear.beamX1)/2, rear.beamBottom+.04, z));
+      for (const z of rear.beamZ) arbour.add(box(1.85, 0.08, 0.08, m.gardenArbourTrim, (rear.beamX0+rear.beamX1)/2, rear.beamBottom+.04, z));
       for (let i = 0; i < 7; i++) {
-        arbour.add(box(0.06, 0.05, 0.95, m.trim, -2.6 + i * (1.6 / 6), 2.05, -6.3));
+        arbour.add(box(0.06, 0.05, 0.95, m.gardenArbourTrim, -2.6 + i * (1.6 / 6), 2.05, -6.3));
       }
       if(fullCollection){
         const bench=new THREE.Group();bench.name="collection_garden_bench";bench.position.set(-1.8,0,-6.32);
         bench.add(easedSlab(1.40,.42,.055,.075,.005,m.wood,0,.390,0));
-        for(const x of [-.58,.58])for(const z of [-.14,.14])bench.add(cyl(.022,.018,.34,m.windowTrim,x,.17,z,8));
-        for(const x of [-.595,.595])bench.add(cyl(.020,.023,.60,m.windowTrim,x,.30,-.169,8));
+        for(const x of [-.58,.58])for(const z of [-.14,.14])bench.add(cyl(.022,.018,.34,m.gardenArbourTrim,x,.17,z,8));
+        for(const x of [-.595,.595])bench.add(cyl(.020,.023,.60,m.gardenArbourTrim,x,.30,-.169,8));
         const backCurve=new THREE.CatmullRomCurve3([[-.59,.56,-.17],[-.37,.672,-.17],[0,.703,-.17],
           [.37,.672,-.17],[.59,.56,-.17]].map(([x,y,z])=>new THREE.Vector3(x,y,z)));
-        bench.add(new THREE.Mesh(new THREE.TubeGeometry(backCurve,24,.019,8,false),m.windowTrim));
+        bench.add(new THREE.Mesh(new THREE.TubeGeometry(backCurve,24,.019,8,false),m.gardenArbourTrim));
         // Fit each spindle from the seat to the actual arched upper rail.
         for(const [x,top] of [[-.44,.649],[-.22,.689],[0,.704],[.22,.689],[.44,.649]] as const) {
-          bench.add(cyl(.012,.012,top-.373,m.trim,x,(top+.373)/2,-.170,8));
+          bench.add(cyl(.012,.012,top-.373,m.gardenArbourTrim,x,(top+.373)/2,-.170,8));
         }
         bench.add(easedSlab(1.21,.299,.044,.061,.004,m.shutterPink,0,.434,.007));
         if(m.sunlitLook) bench.add(pergolaReadingBook(m));
@@ -393,7 +376,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         arbour.add(box(1.4, 0.07, 0.42, m.wood, -1.8, 0.45, -6.32));
         arbour.add(box(1.4, 0.4, 0.06, m.wood, -1.8, 0.72, -6.52));
         for (const x of [-2.42, -1.18]) {
-          for (const z of [-6.48, -6.16]) arbour.add(box(0.07, 0.42, 0.07, m.trim, x, 0.21, z));
+          for (const z of [-6.48, -6.16]) arbour.add(box(0.07, 0.42, 0.07, m.gardenArbourTrim, x, 0.21, z));
         }
       }
       // One small climbing accent on the free-standing rear arbour only.

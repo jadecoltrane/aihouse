@@ -15,7 +15,5 @@ assert(basin.max.y>f.waterY+.06,"water below rolled rim");
 assert(bounds("fountain_water").max.y<basin.max.y);
 const p=g.getObjectByName("garden_waterfall");
 assert.equal(p.position.x,f.cx);assert.equal(p.position.z,f.cz);
-const b=bounds("fountain_french_bench");
-const dx=Math.max(b.min.x-f.cx,0,f.cx-b.max.x),dz=Math.max(b.min.z-f.cz,0,f.cz-b.max.z);
-assert(Math.hypot(dx,dz)>f.apron+.2,"bench clear of footing");
+assert(!g.getObjectByName("fountain_french_bench"),"bench relocated out of courtyard");
 console.log("Compact centred fountain, hollow basin, clear fence and bench.");

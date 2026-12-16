@@ -304,6 +304,8 @@ export interface Materials {
   /** 电梯 3F 顶冠灯独立实例：夜里不再跟全屋壁灯共用 lampWarm 的 1.9。 */
   lampElevatorCrown: THREE.MeshStandardMaterial;
   lampGroundSoft: THREE.MeshStandardMaterial;
+  terraceLampSoft: THREE.MeshStandardMaterial;
+  gardenArbourTrim: THREE.MeshStandardMaterial;
   fountainStone: THREE.MeshStandardMaterial;
   textures: THREE.Texture[];
 }
@@ -456,6 +458,15 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     lampElevatorCrown: new THREE.MeshStandardMaterial({
       color: 0xffe9b0, emissive: 0xffc46b, emissiveIntensity: 0.55, roughness: 0.4,
     }),
+    // Separate outdoor decorative finishes from the indoor lamp reference.
+    terraceLampSoft: new THREE.MeshStandardMaterial({
+      color:0xffe9b0,emissive:0xffc46b,emissiveIntensity:.55,roughness:.4,
+      userData:{keepPhaseMaterial:true},
+    }),
+    gardenArbourTrim: new THREE.MeshStandardMaterial({
+      name:"garden_arbour_matte",color:VILLA_COLORS.windowWhite,roughness:.82,
+      emissive:VILLA_COLORS.windowWhite,emissiveIntensity:.08,userData:{keepPhaseMaterial:true},
+    }),
     // Fountain ground lights: soft at night, never a bright ring.
     lampGroundSoft: new THREE.MeshStandardMaterial({
       color: 0xf5e3bc, emissive: 0xffc98a, emissiveIntensity: 0.18, roughness: 0.5,
@@ -561,7 +572,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "morning" ? 0.16 : phase === "dusk" ? 0.45 : 0.72;
-  m.lampGroundSoft.emissiveIntensity = phase === "day" ? 0.04 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.22 : 0.34;
+  m.lampGroundSoft.emissiveIntensity = phase === "day" ? 0.04 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.12 : 0.13;
+  m.terraceLampSoft.emissive.copy(m.lampWarm.emissive);
+  m.terraceLampSoft.emissiveIntensity=m.lampWarm.emissiveIntensity*(phase==="night"?.38:phase==="dusk"?.65:1);
+  m.gardenArbourTrim.emissive.copy(m.trim.emissive);
+  m.gardenArbourTrim.emissiveIntensity=m.trim.emissiveIntensity*(phase==="night"?.32:phase==="dusk"?.65:1);
   m.fountainStone.color.setHex(phase === "night" ? 0x9aa3ad : phase === "dusk" ? 0xd8cfc0 : 0xf3ead9);
   m.fountainStone.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.03 : 0.05;
   m.water.color.setHex(phase === "night" ? 0x3d6b74 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);

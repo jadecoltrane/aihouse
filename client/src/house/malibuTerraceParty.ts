@@ -84,7 +84,7 @@ export function buildMalibuTerraceParty(m:Materials):T.Group {
       bloom.userData.skipVillaPicking=true;
     }
   }
-  const fairyDot=prop(wreath,new T.SphereGeometry(.010,6,5),m.lampWarm,[0,.122,.072],"malibu_neon_lamp_core");
+  const fairyDot=prop(wreath,new T.SphereGeometry(.010,6,5),m.terraceLampSoft,[0,.122,.072],"malibu_neon_lamp_core");
   fairyDot.userData.skipVillaPicking=true;
   return root;
 }

@@ -1,4 +1,5 @@
 import { buildMalibuNeighborhood } from "./malibu";
+import {buildEastCoastBench} from "./eastCoastBench";
 import * as THREE from "three";
 import { box, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
@@ -20,6 +21,7 @@ export function buildExterior(m: Materials): GroupMap {
   G.exterior_tray = trayGroup;
 
   G.exterior_neighborhood = buildMalibuNeighborhood();
+  G.exterior_neighborhood.add(buildEastCoastBench(m));
 
   // Scene.background supplies the daylight palette; the miniature no longer
   // needs a low-contrast sky dome or an opaque repeating skyline cylinder.
