@@ -9,24 +9,27 @@ const X=4.55, Z=-19.39;
  * across the neck. Footings embed in the gentle .027–.031 grass grade. */
 export function addBayLounge(land:PaintBatch,night:PaintBatch){
   const swingZ=-20.72;
+  // Swing shifted east of the chairs/fire so it no longer blocks them
+  // from the villa view (Jade 2026-12-16).
+  const SX=X+.85;
   for(const side of [-1,1]){
-    const x=X+side*1.04;
+    const x=SX+side*1.04;
     for(const d of [-1,1]){
       land.tube([x,.018,swingZ+d*.49],[x,2.08,swingZ],.055,.046,IVORY,5,true);
-      land.tube([X+side*.75,.43,swingZ+d*.202],[X+side*.75,2.08,swingZ],.016,.016,OAK,3,true);
+      land.tube([SX+side*.75,.43,swingZ+d*.202],[SX+side*.75,2.08,swingZ],.016,.016,OAK,3,true);
     }
-    land.box(X+side*.761,.591,swingZ,.048,.051,.48,IVORY);
+    land.box(SX+side*.761,.591,swingZ,.048,.051,.48,IVORY);
   }
-  land.box(X,2.08,swingZ,2.41,.11,.12,IVORY);
-  land.box(X,.415,swingZ,1.56,.087,.468,IVORY);
-  land.box(X,.492,swingZ+.032,1.45,.07,.36,CORAL);
-  land.geo(new T.BoxGeometry(1.55,.43,.06).rotateX(-.18).translate(X,.654,swingZ-.211),IVORY);
+  land.box(SX,2.08,swingZ,2.41,.11,.12,IVORY);
+  land.box(SX,.415,swingZ,1.56,.087,.468,IVORY);
+  land.box(SX,.492,swingZ+.032,1.45,.07,.36,CORAL);
+  land.geo(new T.BoxGeometry(1.55,.43,.06).rotateX(-.18).translate(SX,.654,swingZ-.211),IVORY);
   for(const side of [-1,1]){
-    land.geo(new T.BoxGeometry(.35,.278,.125).rotateZ(side*.18).translate(X+.455*side,.671,swingZ-.104),
+    land.geo(new T.BoxGeometry(.35,.278,.125).rotateZ(side*.18).translate(SX+.455*side,.671,swingZ-.104),
       side===1?0xa2e1d5:0xffc3ce);
   }
   // Two shallow swags tacked to the front of the swing rail.
-  const point=(i:number):P=>[X+(i-4)*.272,2.074-.183*Math.sin(Math.PI*(i%4)/4),swingZ+.071];
+  const point=(i:number):P=>[SX+(i-4)*.272,2.074-.183*Math.sin(Math.PI*(i%4)/4),swingZ+.071];
   for(let i=0;i<=8;i++){
     const [x,y,z]=point(i);
     if(i)land.tube(point(i-1),[x,y,z],.009,.009,OAK,3,true);
