@@ -1,8 +1,8 @@
-import type {PaintBatch} from "./malibu";
-import {BOARDWALK,GARDEN_STONES} from "./gardenPaving";
+import type { PaintBatch } from "./malibu";
+import { BOARDWALK, GARDEN_STONES } from "./gardenPaving";
+import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
+import { SHOP_PLAZA } from "./malibuVillageShops";
 export {GARDEN_STONES} from "./gardenPaving";
-import {MALIBU_VILLAGE_PIER} from "./malibuVillagePier";
-import {SHOP_PLAZA} from "./malibuVillageShops";
 
 type Point=readonly [number,number,number];
 type P=[number,number,number];
@@ -20,7 +20,12 @@ const eastRaw:Point[]=[
 ];
 const north:Point[]=Array.from(BOARDWALK).reverse().map(([x,z])=>[x,.078,z]);
 const westRaw:Point[]=[
-  [-8.55,.052,-9.65],[-8.15,.052,-8.5],[-8.15,.052,-7.6],
+  // NW junction eased on a cosine curve (Jade 2026-12-16: the old
+  // two-point jog read as a hard kink beside the palm). The centreline
+  // drifts from the boardwalk end (-8.70,-11.04) to the straight west
+  // run at x=-8.15 with no bend sharper than ~10 degrees.
+  [-8.63,.052,-10.45],[-8.45,.052,-9.85],[-8.26,.052,-9.25],
+  [-8.15,.052,-8.5],[-8.15,.052,-7.6],
   [-8.15,.052,-5.4],[-8.15,.052,-3.3],[-8.15,.052,1.4],
   [-8.35,.052,3.5],[-8.85,.052,5.8],[-9.2,.052,7.5],
   [-8.55,.052,9],[-6.9,.052,10.35]
@@ -36,7 +41,7 @@ function rounded(points:Point[],fixed:number[]):Point[]{
   });
 }
 const east=rounded(eastRaw,[0,1,2]);
-const west=rounded(westRaw,[0,1,2]);
+const west=rounded(westRaw,[3,4]);
 export const ISLAND_WALK:readonly Point[]=[...south,...east,...north,...west];
 const size=ISLAND_WALK.length,northStart=south.length+east.length,northEnd=northStart+north.length-1;
 const at=(i:number)=>ISLAND_WALK[(i+size)%size]!;
@@ -133,7 +138,7 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   for(const [x0,x1,z0,z1,y] of shopLinks)paveGardenRect(earth,x0,x1,z0,z1,y);
   // The ring is set away from the parking apron, leaving a green verge
   // on both sides of the dedicated pedestrian connector.
-  const park=ISLAND_WALK.indexOf(westRaw[1]!);
+  const park=ISLAND_WALK.indexOf(westRaw[3]!);
   const A=edge(park+1,-1),B=edge(park,-1);
   band(earth,A,B,[-9.525,.0445,A[2]],[-9.525,.0445,B[2]],2);
   // Village pier: the branch replaces the duplicate paving in the old
