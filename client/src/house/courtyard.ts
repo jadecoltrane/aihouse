@@ -290,7 +290,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
           geo.computeVertexNormals();
         }
         const mesh=new THREE.Mesh(geo,mat);
-        mesh.name=name;mesh.position.set(fp.cx,0,fp.cz);
+        mesh.name=name;mesh.position.set(fp.cx,0,fp.cz);mesh.scale.set(fp.r/.88,1,fp.r/.88);
         mesh.castShadow=false;mesh.receiveShadow=true;g.add(mesh);return mesh;
       };
       turned("fountain_carved_basin",[
@@ -323,11 +323,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       // 2026-12-16: the two stray accents by the fountain read as
       // misplaced little lamps).
       for(let i=0;i<10;i++){
-        const ang=i/10*Math.PI*2+.31,d=fp.apron+.22;
+        const ang=i/10*Math.PI*2+.31,d=fp.apron-.14;
         const fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
-        const rim=cyl(.075,.085,.028,m.stoneCap,fx,.040,fz,12);
+        const rim=cyl(.075,.085,.028,m.stoneCap,fx,.062,fz,12);
         rim.name="fountain_ground_light_rim";rim.castShadow=false;g.add(rim);
-        const lens=cyl(.055,.055,.034,m.lampWarm,fx,.043,fz,12);
+        const lens=cyl(.055,.055,.034,m.lampWarm,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
       }
       // Northwest lawn, facing the fountain with a clear apron.
