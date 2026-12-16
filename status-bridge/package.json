@@ -11,5 +11,8 @@
     "pipeline": "node scripts/pipeline.mjs"
   },
   "type": "module",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "optionalDependencies": {
+    "puppeteer-core": "24.42.0"
+  }
 }

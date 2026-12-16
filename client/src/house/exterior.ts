@@ -2,6 +2,7 @@ import { buildMalibuNeighborhood } from "./malibu";
 import * as THREE from "three";
 import { box, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
+import { markSpatialOrigin } from "./spatialSlots";
 
 /**
  * 外观：延伸石巷、邻里远景和保留的微缩基座（唯一视图）。
@@ -19,7 +20,7 @@ export function buildExterior(m: Materials): GroupMap {
   trayGroup.add(box(12.65, 0.08, 14.85, m.wood, -0.55, -0.05, 0.15, false)); // P0-1：二级木框下沉 0.03，顶面 +0.02→-0.01，与草坪/铺装顶 +0.025 拉开 0.035H，关投影
   G.exterior_tray = trayGroup;
 
-  G.exterior_neighborhood = buildMalibuNeighborhood();
+  G.exterior_neighborhood = markSpatialOrigin(buildMalibuNeighborhood(),"malibu.ts","coast");
 
   // Scene.background supplies the daylight palette; the miniature no longer
   // needs a low-contrast sky dome or an opaque repeating skyline cylinder.

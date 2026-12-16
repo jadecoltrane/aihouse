@@ -1,12 +1,14 @@
 #!/usr/bin/env bun
 import "./canvas-stub.mjs";
-import {mkdirSync, writeFileSync} from "node:fs";
+import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {dirname} from "node:path";
 import {Box3, Mesh, Matrix4, Triangle, Vector3} from "three";
+import {auditLegacySpatial} from "./spatial-legacy.mjs";
+import {checkAccessReservations, checkTeaDoorSweep} from "./spatial-interactions.mjs";
 import {buildVilla} from "../client/src/house/index.ts";
-import {measureSlotLocal} from "../client/src/house/spatialSlots.ts";
+import {measureSlotLocal, spatialOrigin} from "../client/src/house/spatialSlots.ts";
 import {COURTYARD_BOUNDS, LAYOUT, VILLA_PROTECTED_INTERIOR} from "../client/src/house/villaConfig.ts";
 import {captureVillaWalkGeometry} from "../client/src/house/villaWalkGeometry.ts";
 import {createVillaNavigator} from "../client/src/house/villaWalkRoute.ts";
@@ -54,9 +56,10 @@ export function captureSpatialScene(root, groups, slots) {
   const groupNames=new Map(Object.entries(groups).map(([name,g])=>[g,name]));
   const claims=new Map([...slots.claims.values()].map(claim=>[claim.object,claim]));
   const rows=[],solids=[],meshBounds=new Map();
-  function visit(o, group, path, owner) {
+  function visit(o, group, path, owner, provenance) {
     const name=groupNames.get(o)??group;
     const claim=claims.get(o)??owner;
+    const origin=spatialOrigin(o)??provenance;
     const box=new Box3();
     if(o instanceof Mesh){
       box.expandByObject(o,o.children.length===0);
@@ -65,11 +68,11 @@ export function captureSpatialScene(root, groups, slots) {
         if(!o.userData.nonPhysicalWalk)solids.push({object:o,box:box.clone(),path,claim});
       }
     }
-    for(const [i,kid] of o.children.entries())box.union(visit(kid,name,`${path}/${kid.name||kid.type}#${i}`,claim));
+    for(const [i,kid] of o.children.entries())box.union(visit(kid,name,`${path}/${kid.name||kid.type}#${i}`,claim,origin));
     if(o!==root&&o.name&&!box.isEmpty()){
       const b=jsonBounds(box);
-      rows.push({name:o.name, room:claim?.slot.room??roomOf(name,box), group:name, path, boundingBox:b,
-        ownerModule:claim?.ownerModule??null,...(claim?{slotId:claim.slot.id}:{})});
+      rows.push({name:o.name, room:claim?.slot.room??origin?.room??roomOf(name,box), group:name, path, boundingBox:b,
+        ownerModule:claim?.ownerModule??origin?.ownerModule??null,...(claim?{slotId:claim.slot.id}:{})});
     }
     return box;
   }
@@ -182,6 +185,8 @@ function run(args) {
     else throw Error("Usage: bun scripts/check-spatial-reality.mjs [--manifest PATH] [--inventory-only]");
   }
   let manifest,issues=[];
+  const baseline=inventoryOnly?null:JSON.parse(
+    readFileSync(new URL("../.aihouse/spatial-legacy-baseline.json",import.meta.url),"utf8"));
   const villa=buildVilla({manualViewAnimation:true,onSpatialSnapshot(root,groups,slots){
     const snapshot=captureSpatialScene(root,groups,slots);
     manifest={version:1,protectedInterior:VILLA_PROTECTED_INTERIOR,courtyardBounds:COURTYARD_BOUNDS,objects:snapshot.rows,slots:[...slots.slots.values()].map(slot=>({
@@ -189,7 +194,20 @@ function run(args) {
       anchor:vector(slot.support.localToWorld(new Vector3(...slot.position))),
       maxSize:slot.maxSize, contact:slot.contact?.kind??null,
     }))};
-    if(!inventoryOnly)issues=[...checkSpatialClaims(slots,snapshot),...checkSpatialRoutes(root,groups)];
+    manifest.frames=[...slots.frames.values()].map(frame=>({
+      id:frame.id, room:frame.room, kind:frame.kind, ownerModule:frame.ownerModule,
+      occupantModule:frame.occupantModule??null, occupied:!!frame.occupant, yaw:frame.yaw,
+      worldPosition:vector(frame.support.localToWorld(new Vector3(...frame.position))),
+    }));
+    if(!inventoryOnly){
+      const legacy=auditLegacySpatial(snapshot,baseline);
+      manifest.legacyAudit={...legacy.counts,knownFindings:legacy.findings.length-legacy.regressions.length,
+        regressions:legacy.regressions};
+      issues=[...checkSpatialClaims(slots,snapshot),...checkSpatialRoutes(root,groups),
+        ...checkAccessReservations(),...checkTeaDoorSweep(root,groups,snapshot),
+        ...legacy.regressions.map(f=>`LEGACY ${f.rule}: ${f.description} (${f.id})`)];
+      console.log("Legacy inventory audit:",JSON.stringify(manifest.legacyAudit));
+    }
   }});
   try {
     if(location){mkdirSync(dirname(location),{recursive:true});writeFileSync(location,JSON.stringify(manifest,null,2)+"\n");}
@@ -200,7 +218,7 @@ function run(args) {
     console.log(`Spatial reality: ${manifest.objects.length} named objects; ${manifest.slots.length} registered slots; ${inventoryOnly?"inventory only":`${issues.length} failures`}.`);
   } finally {villa.dispose();}
   if(!inventoryOnly&&!issues.length){
-    for(const name of ["check-door-cutaways.mjs","check-rose-walk-clearance.mjs"]){
+    for(const name of ["check-door-cutaways.mjs","check-rose-walk-clearance.mjs","check-sunroom-tea.mjs","check-dining-seat-heights.mjs","check-indoor-lamp-reference.mjs","check-spatial-weather.mjs"]){
       const path=fileURLToPath(new URL(name,import.meta.url));
       const checked=spawnSync(process.execPath,[path],{stdio:"inherit",timeout:60_000});
       if(checked.error||checked.status!==0){

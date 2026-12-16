@@ -22,7 +22,11 @@ export function windowMount(
   return { id, kind: "window-sill", wall, position, yaw: facingYaw[facing], span };
 }
 
-export function installAtMount<T extends Object3D>(support: Group, mount: ArchitectureMount, asset: T): T {
+const installed = new WeakMap<Object3D, Readonly<{id:string;ownerModule?:string}>>();
+export function architectureAttachment(asset: Object3D) { return installed.get(asset); }
+
+export function installAtMount<T extends Object3D>(support: Group, mount: ArchitectureMount, asset: T, ownerModule?:string): T {
+  installed.set(asset,{id:mount.id,ownerModule});
   asset.position.set(...mount.position);
   asset.rotation.y = mount.yaw;
   support.add(asset);

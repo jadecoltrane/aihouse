@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const mapPath = ".aihouse/zone-map.json";
 const inventoryPath = ".aihouse/as-built-manifest.json";
 const checkScript = "scripts/check-spatial-reality.mjs";
+const protectedCheck = /^(?:\.aihouse\/spatial-legacy-baseline\.json|scripts\/(?:check-spatial-reality|spatial-legacy|spatial-interactions)\.mjs)$/;
 const defaultRoot = fileURLToPath(new URL("../../", import.meta.url));
 const readJson = (root, file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 
@@ -36,7 +37,7 @@ export function selectSpatialZones(zones, spec, explicit) {
 }
 
 function forBuilder(root, zones, selected) {
-  const { version, objects, slots } = readJson(root, inventoryPath);
+  const { version, objects, slots, frames } = readJson(root, inventoryPath);
   if (version !== 1 || !Array.isArray(objects)) throw Error("Invalid as-built inventory schema");
   // Keep the packet bounded; also give Builder the complete on-disk inventory.
   return { inventoryPath, zones: selected.map((id) => {
@@ -50,16 +51,17 @@ function forBuilder(root, zones, selected) {
       objects: present.slice(0, 35).map(({name, room, boundingBox, slotId, ownerModule}) =>
         ({name, room, boundingBox, slotId, ownerModule})),
       truncated: present.length > 35,
-      occupiedSlots: Array.isArray(slots) ? slots.filter((slot) => roomIds.has(slot.room)) : [],
+      occupiedSlots: Array.isArray(slots) ? slots.filter((slot) => roomIds.has(slot.room) && slot.ownerModule) : [],
+      frames: Array.isArray(frames) ? frames.filter((frame) => roomIds.has(frame.room)).slice(0,20) : [],
     };
   }) };
 }
 
 const sceneFile = (file) => /^(client\/src\/(?:house\/|houseConfig\.ts$|scene\.tsx$)|\.aihouse\/zone-map\.json$|scripts\/check-spatial-reality\.mjs$)/.test(file);
 
-export function createSpatialHooks(context, command = runCommand) {
+export function createSpatialHooks(context, command = runCommand, checkout) {
   const explicitRoot = process.env.AIHOUSE_REPO_ROOT;
-  const root = resolve(explicitRoot ?? defaultRoot);
+  const root = resolve(checkout ?? explicitRoot ?? defaultRoot);
   const zones = existsSync(resolve(root, mapPath)) ? readJson(root, mapPath) : {};
   if (explicitRoot && !Object.keys(zones).length) throw Error("AIHOUSE_REPO_ROOT is missing " + mapPath);
   const selected = selectSpatialZones(zones, [context.title, context.spec].join(" "), context.spatialZones);
@@ -70,6 +72,7 @@ export function createSpatialHooks(context, command = runCommand) {
   const audit = (inventoryOnly = false) => command(
     [checker, checkScript, ...(inventoryOnly ? ["--inventory-only"] : []), "--manifest", inventoryPath], root);
   return {
+    zones: selected,
     cwd: Object.keys(zones).length ? root : undefined,
     async beforeBuilder() {
       if (!Object.keys(zones).length && !expected) return null;
@@ -85,10 +88,12 @@ export function createSpatialHooks(context, command = runCommand) {
     async verify(files = []) {
       let reported = files;
       if (base) {
-        const changes = await command(["git", "diff", "--name-only", "-z", base, "--", "client/src/", "scripts/check-spatial-reality.mjs", mapPath], root);
+        const changes = await command(["git", "diff", "--name-only", "-z", base, "--", "client/src/", "scripts/", ".aihouse/", mapPath], root);
         if (!changes.passed) return { blocked: true, log: "Could not determine the scene change: " + changes.log };
         reported = [...reported, ...changes.log.split("\0")];
       }
+      if (reported.some(f => protectedCheck.test(f)))
+        return {blocked:true, log:"Automatic scene changes must not alter the protected geometry audit or legacy baseline. Keep the check unchanged and repair the scene instead."};
       expected ||= reported.some(sceneFile);
       if (!expected) return { blocked: false, required: false };
       const result = await audit();
@@ -99,7 +104,7 @@ export function createSpatialHooks(context, command = runCommand) {
       const rubric = readJson(root, ".aihouse/RUBRIC.json");
       const runs = resolve(root, ".aihouse/runs");
       const images = {};
-      for (const angle of ["overhead", "eyeLevel", "beforeOverhead", "beforeEyeLevel"]) {
+      for (const angle of ["overhead", "eyeLevel", "beforeOverhead", "beforeEyeLevel", "nightOverhead", "nightEyeLevel", "beforeNightOverhead", "beforeNightEyeLevel"]) {
         const candidate = screenshotPaths?.[angle];
         if (typeof candidate !== "string") continue;
         const path = resolve(root, candidate);

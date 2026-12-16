@@ -1,6 +1,18 @@
 import * as T from "three";
 import type {WeatherMix} from "../weather";
 import {CLEAR_WEATHER} from "../weather";
+import {LAYOUT, RIDGE_Y} from "./villaConfig";
+
+const {main,tea,teaRoof}=LAYOUT;
+/** Roof allowance around authored wall planes; unchanged for the current villa. */
+export const PRECIPITATION_SHELTER = [
+  {cx:(main.x0+main.x1)/2,cz:(main.z0+main.z1)/2,hx:(main.x1-main.x0)/2+.45,hz:(main.z1-main.z0)/2+.45, top:RIDGE_Y+.52},
+  {cx:(tea.x0+tea.x1)/2,cz:(tea.z0+tea.z1)/2+.025,hx:(tea.x1-tea.x0)/2+.30,hz:(tea.z1-tea.z0)/2+.375,top:teaRoof.ySouth+.35},
+] as const;
+const f=(n:number)=>n.toFixed(4);
+const shelterGlsl=PRECIPITATION_SHELTER.map(({cx,cz,hx,hz,top})=>
+  `(1.-step(${f(hx)},abs(p.x-(${f(cx)}))))*(1.-step(${f(hz)},abs(p.z-(${f(cz)}))))*(1.-step(${f(top)},p.y))`);
+const EAVE_DRIP_X=main.x1+.30;
 
 // Static seeds only. GPU wraps falling particles through a world-space volume.
 // No CPU particle loop, collisions, shadow maps or extra lights. Suppress
@@ -16,7 +28,7 @@ export function createWeatherEffects(mobile:boolean){
         const k=i*n+j;
         // Reserve a small portion of the existing line batch for runoff at
         // the outer eaves; negative seed height is a private drip marker.
-        if(rain&&i<28)positions.set([3.90+rand(i+1,1)*.12,-1-rand(i+1,2)*4.3,(rand(i+1,3)-.5)*5.45],k*3);
+        if(rain&&i<28)positions.set([EAVE_DRIP_X+rand(i+1,1)*.12,-1-rand(i+1,2)*4.3,(rand(i+1,3)-.5)*5.45],k*3);
         else positions.set([(rand(i+1,1)-.5)*52,rand(i+1,2)*19,(rand(i+1,3)-.5)*52],k*3);
         seeds.set([rand(i+1,4),j],k*2);
       }
@@ -40,8 +52,7 @@ export function createWeatherEffects(mobile:boolean){
           ${rain?"p.y+=seed.y*(.37+seed.x*.21);p.x-=seed.y*wind*.095;":"p.x+=sin(clock*.65+seed.x*30.)*.55;p.z+=cos(clock*.47+seed.x*21.)*.35;"}
           float drip=1.-step(0.,position.y);
           if(drip>.5){p.x=position.x;p.z=position.z;p.y=.20+mod(-position.y-clock*3.6,5.55)+seed.y*.18;}
-          float shelter=(1.-step(4.05,abs(p.x)))*(1.-step(3.35,abs(p.z)))*(1.-step(8.5,p.y));
-          shelter=max(shelter,(1.-step(2.1,abs(p.x-1.8)))*(1.-step(1.5,abs(p.z+4.)))*(1.-step(3.6,p.y)));
+          float shelter=max(${shelterGlsl[0]},${shelterGlsl[1]});
           vAlpha=(1.-shelter*(1.-drip))*smoothstep(.0,.55,p.y)*(1.-smoothstep(17.5,19.,p.y))*smoothstep(seed.x-.08,seed.x+.08,strength);
           vec4 mv=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*mv;

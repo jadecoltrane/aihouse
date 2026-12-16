@@ -16,12 +16,16 @@ try{
   git("init","-b","main");git("config","user.name","Test");git("config","user.email","test@example.test");git("add",".");git("commit","-m","fixture");
   execFileSync("git",["init","--bare",remote],{stdio:"ignore"});git("remote","add","origin",remote);git("push","-u","origin","main");
   process.env.AIHOUSE_REPO_ROOT=cwd;
-  const packets=[];let checks=0;
+  const packets=[], shots=[];let checks=0;
   const run=async(argv,opts)=>{
     if(argv[0]==="git"){try{return {passed:true,log:git(...argv.slice(1))};}catch(e){return {passed:false,log:String(e.stderr)}}}
     if(argv.includes("--inventory-only")){writeFileSync(join(cwd,".aihouse/as-built-manifest.json"),JSON.stringify({version:1,objects:[{name:"sofa",room:"living_room",boundingBox:{min:[0,0,0],max:[1,1,1]}}]}));return {passed:true,log:"inventory"};}
     if(argv.includes("scripts/check-spatial-reality.mjs")){checks++;return {passed:checks>1,log:checks===1?"OVERLAP: sofa/candle":"ok"};}
-    if(argv[0]==="capture"){writeFileSync(argv[1],Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(32)]));return {passed:true,log:""};}
+    if(argv.includes("scripts/render-spatial-review.mjs")){
+      const dest=argv[argv.indexOf("--output")+1];
+      shots.push([argv[argv.indexOf("--angle")+1],argv[argv.indexOf("--phase")+1],argv[argv.indexOf("--zone")+1]]);
+      writeFileSync(dest,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(32)]));return {passed:true,log:""};
+    }
     return {passed:true,log:"ok"};
   };
   const call=member=>async packet=>{
@@ -35,7 +39,7 @@ try{
   };
   const launch=createPipelineLauncher({stateDir:join(root,"state"),cwd,call,run});
   const card={id:"W-spatial",seen:true,decision:"continue"};
-  const context={builder:"gpt-astra",reviewer:"gemini",spec:"在客厅放花",verifyCmd:["check"],visual:true,screenshotCmd:["capture","{output}","{angle}"],maxIters:2};
+  const context={builder:"gpt-astra",reviewer:"gemini",spec:"在客厅放花并调整灯光",verifyCmd:["check"],visual:true,maxIters:2};
   await assert.rejects(launch({card:{...card,seen:false},context,event:{seq:1}}),/not seen/);
   const result=await launch({card,context,event:{seq:1}});
   assert.deepEqual(result.history.map(x=>x.phase),["verify","review"]);
@@ -43,7 +47,9 @@ try{
   assert.deepEqual(first.spatialContext.zones.map(z=>z.id),["living_room"]);
   assert.equal(first.spatialContext.zones[0].objects[0].name,"sofa");
   assert.match(second.previousVerifyLog,/OVERLAP: sofa\/candle/);
-  assert.deepEqual(Object.keys(review.spatialReview.images).sort(),["beforeEyeLevel","beforeOverhead","eyeLevel","overhead"]);
+  assert.deepEqual(Object.keys(review.spatialReview.images).sort(),["beforeEyeLevel","beforeNightEyeLevel","beforeNightOverhead","beforeOverhead","eyeLevel","nightEyeLevel","nightOverhead","overhead"]);
+  assert.equal(shots.length,8);
+  assert(shots.every(([, , zone])=>zone==="living_room"));
   assert.ok(!JSON.stringify(result.payload).includes(".png"));
   assert.equal(git("rev-parse","HEAD"),git("rev-parse","origin/main"));
   console.log("pipeline spatial gate, retry, internal views and fast-forward push passed");

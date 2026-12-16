@@ -55,4 +55,6 @@ against `~/workspace/ts-spaces/<slug>/app.db`.
   between what you saw and what you could not verify. Keep review screenshots local.
 - Use this villa's authored dimensions, not full-size defaults (dining seat
   height is 0.28 m above floor). Model intentional supports and seams explicitly;
-  don't solve false positives by exempting a room or an entire layer.
+  don't solve false positives by exempting a room or an entire layer. The legacy
+  baseline is reviewed source evidence, never a file a scene Builder may regenerate
+  to pass a check. Report genuine old defects separately from new regressions.

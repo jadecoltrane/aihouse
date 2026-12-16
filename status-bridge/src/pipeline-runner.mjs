@@ -122,7 +122,7 @@ export async function runPipeline({
     verifyLog = checked?.log ?? "";
     // 护栏 3：screenshotPath 只进盲审入参，绝不进报卡 payload。
     const reviewed = checked?.blocked ? { issues: [{ severity: "P1", fixInstruction:
-      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
+      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
       iter,
       commitSha: latestSha,
       verifyLog: checked?.log ?? "",
@@ -209,7 +209,19 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       latestSha=baseSha;
       if(card.decision==="redirect")current=await translateDirection({context,note:event.note,id,cwd,call});
       const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
-      const spatial=createSpatialHooks(current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}));
+      const spatial=createSpatialHooks(current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}),cwd);
+      if(current.visual===true&&!current.screenshotCmd){
+        // Keep the evidence local; browser CLI renders the same authored Three.js scene.
+        current={...current,screenshotCmd:[process.env.AIHOUSE_BUN??"bun","scripts/render-spatial-review.mjs",
+          "--output","{output}","--angle","{angle}","--phase","{phase}","--zone",spatial.zones.length===1?spatial.zones[0]:""]};
+      }
+      const multiAngle=current.visual===true&&current.screenshotCmd?.some(x=>x.includes("{angle}"));
+      const nightRequired=multiAngle&&(current.spatialLighting===true||
+        (current.spatialLighting!==false&&/夜|照明|灯光|灯具|\b(?:lighting|night)\b/i.test(current.spec)));
+      if(nightRequired&&!current.screenshotCmd.some(x=>x.includes("{phase}")))throw Error("Lighting review capture must support {phase}");
+      const viewPlan=[["overhead","overhead","day"],["eyeLevel","eyeLevel","day"],
+        ...(nightRequired?[["nightOverhead","overhead","night"],["nightEyeLevel","eyeLevel","night"]]:[])];
+      const beforeKey=(key)=>"before"+key[0].toUpperCase()+key.slice(1);
       const buildCall=call(current.builder,cwd),reviewCall=call(current.reviewer,cwd);
       const builder=async ({iter,issues,spec,rubric,verifyLog})=>{
         const spatialContext=await spatial.beforeBuilder();
@@ -229,10 +241,11 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         return {...built,changedFiles};
       };
       const images={...(current.spatialScreenshots??{})};
-      if(current.visual===true&&current.screenshotCmd.some(x=>x.includes("{angle}"))){
-        for(const [key,angle] of [["beforeOverhead","overhead"],["beforeEyeLevel","eyeLevel"]]){
-          const shot=await captureInternal({context:current,dir,iter:0,angle,cwd,run});
-          if(shot.passed)images[key]=shot.screenshotPath;else delete images[key];
+      if(multiAngle){
+        for(const [key,angle,phase] of viewPlan){
+          const shot=await captureInternal({context:current,dir,iter:0,angle,phase,cwd,run});
+          if(!shot.passed)throw Error("Could not capture the pre-edit internal view");
+          images[beforeKey(key)]=shot.screenshotPath;
         }
       }
       const reviewer=async ({iter,commitSha,verifyLog,screenshotPath,spec,rubric})=>{
@@ -241,7 +254,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         const spatialReview=spatial.review(images);
         const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,...(spatialReview?{spatialReview}:{}),
           diffBase:baseSha,instruction:"独立干净会话。读取真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}；fixInstruction 用大白话。没有真实画面不得声称看过。"});
-        return {...reviewed,visualUnverified:reviewed.visualUnverified===true||(current.spatialVisual!==false&&spatialReview!==null&&["overhead","eyeLevel","beforeOverhead","beforeEyeLevel"].some(a=>!spatialReview.images[a]))};
+        return {...reviewed,visualUnverified:reviewed.visualUnverified===true||(current.spatialVisual!==false&&spatialReview!==null&&viewPlan.some(([a])=>!spatialReview.images[a]||!spatialReview.images[beforeKey(a)]))};
       };
       reviewer.member=current.reviewer;
       const verify=async ({iter,changedFiles})=>{
@@ -249,13 +262,14 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         if(spatialResult.blocked)return {passed:false,blocked:true,log:spatialResult.log};
         const checked=await run(current.verifyCmd,{cwd});
         let shot={passed:true,screenshotPath:null};
-        if(current.visual===true&&current.screenshotCmd.some(x=>x.includes("{angle}"))){
-          for(const angle of ["overhead","eyeLevel"]){
-            const captured=await captureInternal({context:current,dir,iter,angle,cwd,run});
-            if(captured.passed)images[angle]=captured.screenshotPath;else {delete images[angle];shot.passed=false;}
+        if(multiAngle){
+          for(const [key,angle,phase] of viewPlan){
+            const captured=await captureInternal({context:current,dir,iter,angle,phase,cwd,run});
+            if(captured.passed)images[key]=captured.screenshotPath;else {delete images[key];shot.passed=false;}
           }
           shot.screenshotPath=images.eyeLevel??null;
         }else shot=await captureInternal({context:current,dir,iter,cwd,run});
+        if(current.visual===true&&!shot.passed)return {passed:false,blocked:true,visualUnverified:true,log:"Could not capture the required internal views"};
         return {passed:checked.passed&&shot.passed,visualUnverified:!shot.passed,log:[spatialResult.log,checked.log,shot.passed?"":"Required internal screenshot unavailable"].filter(Boolean).join("\n"),screenshotPath:shot.screenshotPath};
       };
       const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,builder,reviewer,verify,

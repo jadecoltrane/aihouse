@@ -1,3 +1,4 @@
+import { markSpatialOrigin, type SpatialSlots } from "./spatialSlots";
 import { teaParasolFabric } from "./patioParasol";
 import { plant, type PlantForm } from "./botanical";
 import { createCollection, collectionOutdoorChair, type MemberFinish } from "./collectionPieces";
@@ -15,7 +16,7 @@ import { LAYOUT } from "./villaConfig";
  * - 门廊保留少量法式圆冠；院门与草坪用叶形和高度不同的植物
  * 全件植物与小装饰 castShadow = false，平行面间距 ≥ 0.028 严守防闪门禁。
  */
-export function buildCourtyardDecor(m: Materials, fullCollection = false): { groups: GroupMap; extraMaterials: THREE.Material[] } {
+export function buildCourtyardDecor(m: Materials, fullCollection = false, slots?:SpatialSlots): { groups: GroupMap; extraMaterials: THREE.Material[] } {
   const G: GroupMap = {};
   const g = new THREE.Group();
   g.name = "furn_courtyard";
@@ -145,6 +146,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
   /* ---------- 2. 右侧硬质平台：奶油荷叶边遮阳伞＋法式下午茶桌椅 ---------- */
   {
     const {x:cx,z:cz,y:yFloor}=LAYOUT.gardenTea;
+    let tabletop:THREE.Mesh;
     // 遮阳伞石底座（y 0.05~0.12）
     const uBase = cyl(0.22, 0.25, 0.07, urnStone, cx, yFloor + 0.035, cz, 12);
     uBase.castShadow = false;
@@ -154,7 +156,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
       const shape=new THREE.Shape();shape.absarc(0,0,.56,0,Math.PI*2);
       const hole=new THREE.Path();hole.absarc(0,0,.038,0,Math.PI*2,true);shape.holes.push(hole);
       const top=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.036,curveSegments:24,bevelEnabled:false}),collection.sage);
-      top.rotation.x=-Math.PI/2;top.position.set(cx,yFloor+.484,cz);top.name="collection_garden_table";g.add(top);
+      top.rotation.x=-Math.PI/2;top.position.set(cx,yFloor+.484,cz);top.name="collection_garden_table";g.add(top);tabletop=top;
       const lip=new THREE.Mesh(new THREE.TorusGeometry(.540,.014,7,32),collection.sageDark);
       lip.rotation.x=Math.PI/2;lip.position.set(cx,yFloor+.480,cz);g.add(lip);
       for(let i=0;i<4;i++){
@@ -169,7 +171,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
       // 圆餐桌（高 0.56，顶面 y = 0.61，半径 0.56）
       const tblTop = cyl(0.56, 0.56, 0.048, m.windowTrim, cx, yFloor + 0.536, cz, 20);
       tblTop.castShadow = true;
-      g.add(tblTop);
+      g.add(tblTop);tabletop=tblTop;
       const tblApron = cyl(0.46, 0.46, 0.045, m.windowTrim, cx, yFloor + 0.49, cz, 16);
       tblApron.castShadow = false;
       g.add(tblApron);
@@ -190,7 +192,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
 
     const apexY = yFloor + 2.36;
     const fabric = teaParasolFabric(m,cx,cz,yFloor);
-    g.add(fabric.group);extraMaterials.push(...fabric.materials);
+    g.add(markSpatialOrigin(fabric.group,"patioParasol.ts","courtyard"));extraMaterials.push(...fabric.materials);
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), cakeGold);
     finial.position.set(cx, apexY + 0.04, cz);
     finial.castShadow = false;
@@ -223,6 +225,13 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     teapot.position.set(cx - 0.15, tY + 0.068, cz + 0.08);
     teapot.castShadow = false;
     g.add(teapot);
+    if(slots){
+      slots.noteFrameOccupant("garden.tea.center",tabletop,"courtyardDecor.ts");
+      slots.register({id:"courtyard_tea_table_pot",room:"courtyard",support:g,
+        position:[teapot.position.x,tY,teapot.position.z],maxSize:[.14,.14,.14],
+        contact:{kind:"surface",object:tabletop},exterior:true});
+      slots.claimExisting("courtyard_tea_table_pot","courtyardDecor.ts",teapot);
+    }
 
     // 4 把法式圆背餐椅（环绕圆桌）
     for (const [i, slot] of seatsOf("courtyard_meeting_table").entries()) {

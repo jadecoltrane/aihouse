@@ -10,7 +10,7 @@ import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
 import { DINING_SEAT_HEIGHT,DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
-import type { SpatialSlots } from "./spatialSlots";
+import { markSpatialOrigin, type SpatialSlots } from "./spatialSlots";
 import { buildSalonAccents } from "./salonAccents";
 import { buildDressingSalon } from "./dressingSalon";
 import { addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
@@ -704,10 +704,13 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const g = makeFloorGroup(G, "furn_1f", FLOOR_Y.f1);
 
     /* ---------- 1F 厨房（西北 x -3.525~-0.46, z -2.825~0.44） ---------- */
-    const kitchen=buildIvoryKitchen(tabletop);
+    const kitchen=buildIvoryKitchen(tabletop,spatialSlots);
     const kitchenNorth=wallLinked(g,"wall_1f_n_w");
     kitchenNorth.add(kitchen.hood);
-    g.add(kitchen.fridge,kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso,kitchen.island);
+    const kitchenObjects=[kitchen.fridge,kitchen.fixtures,...kitchen.tops,kitchen.range,kitchen.espresso,kitchen.island];
+    for(const object of [...kitchenObjects,...kitchenNorth.children])markSpatialOrigin(object,"kitchenIvory.ts","kitchen");
+    g.add(...kitchenObjects);
+    spatialSlots?.noteFrameOccupant("room.kitchen.island-floor",kitchen.island,"kitchenIvory.ts");
     extraMaterials.push(...kitchen.materials);
     // Solid pier east of the single broad kitchen arch. Bind these directly
     // to the existing furniture batches so a lowered wall leaves no sconce.
@@ -811,7 +814,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     /* ---------- 1F 客厅与玄关（x -1.1~1.6, z -0.6~2.825） ---------- */
     const setting=LIVING_SALON;
     const lounge=buildSalonAccents();
-    g.add(...lounge.objects);
+    g.add(...lounge.objects.map(object=>markSpatialOrigin(object,"salonAccents.ts","living_room")));
+    spatialSlots?.noteFrameOccupant("room.living.coffee-floor",lounge.coffee,"salonAccents.ts");
     extraMaterials.push(...lounge.materials);
     const book=setting.journal;
     addOpenBook(lounge.coffee,fm,book.x,book.y,book.z,book.rotation);
@@ -838,7 +842,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const hearth=buildLivingHearth({cream:m.trim,trim:m.windowTrim,creamShadow:fm.creamWood,
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
       inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold});
-    hearth.add(lounge.vase);g.add(hearth);
+    hearth.add(lounge.vase);g.add(markSpatialOrigin(hearth,"livingHearth.ts","living_room"));
     if(spatialSlots){
       const shelf=hearth.getObjectByName("hearth_top_shelf")!;
       spatialSlots.register({id:"living_hearth_mantel_left",room:"living_room",support:hearth,
@@ -849,7 +853,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     // The right foyer is one restrained dressing vignette; preserve the traffic lane.
     const dressing=buildDressingSalon(m);
-    g.add(...dressing.objects);
+    g.add(...dressing.objects.map(object=>markSpatialOrigin(object,"dressingSalon.ts","foyer")));
     extraMaterials.push(...dressing.materials);
     addRoomPendant(slabPendants,m,"rose-crystal",setting.coffee.x,ceilingY,setting.coffee.z,.38);
 
@@ -857,10 +861,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // rigid translation from the approved dining fixture.
     const dining=new THREE.Group();dining.name="f1_adjacent_kitchen_dining";
     if(!(preview?.lowDiningChair||preview?.diningDesign)) dining.position.set(DINING_SHIFT.x,0,DINING_SHIFT.z);
-    g.add(dining);
+    g.add(markSpatialOrigin(dining,"furniture.ts","dining"));
+    spatialSlots?.noteFrameOccupant("room.dining.center",dining,"furniture.ts");
     if (preview?.salonDining) {
       const salon = buildSalonDining(tabletop,"round");
-      dining.add(salon.group);
+      dining.add(markSpatialOrigin(salon.group,"salonDining.ts","dining"));
       extraMaterials.push(...salon.materials);
     } else {
       // 1. 法式原木长餐桌（x 2.08~2.93, z -0.85~0.55, 高 0.56）
@@ -939,7 +944,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       sTblLeg.castShadow = false;
       g.add(sTblLeg);
     }
-    g.add(sunroomPlanters(extraMaterials));
+    g.add(markSpatialOrigin(sunroomPlanters(extraMaterials),"sunroomPlanters.ts","sunroom"));
 
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
@@ -1013,9 +1018,15 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         studio.group.position.set(-.120,.003,-.032);
         addRug(g,designedRug,-1.77,-1.199,2.44,2.478,false,.003,"workroom");
       }
-      g.add(studio.group);
+      g.add(markSpatialOrigin(studio.group,"studioDesign.ts","studio"));
       extraMaterials.push(...studio.materials);
       const {x,top,z}=STUDIO_STUDY.table;
+      if(spatialSlots){
+        for(const [suffix,y] of [["floor",0],["top",top]] as const)
+          spatialSlots.registerFrame(studio.group,{id:"room.studio.desk-"+suffix,kind:"furniture-zone",position:[x,y,z],yaw:0},
+            "studio","studioDesign.ts");
+        spatialSlots.noteFrameOccupant("room.studio.desk-floor",studio.group,"studioDesign.ts");
+      }
       for (const dx of [-.748,.748]) addStudioLamp(studio.group,m,x+dx,top,z);
       for (const station of STUDIO_STUDY.stations) {
         const device=addLaptop(studio.group,fm,station.x,STUDIO_STUDY.table.top+STUDIO_STUDY.matH,
@@ -1058,7 +1069,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(suite){
       studioNorth.add(quietBookcase(suite,"studio_compact_arch_shelf",-3.14,-2.61,0,true));
       const library=buildStudioArchBookcase(suite);
-      followsWall("wall_2f_n",library);g.add(library);
+      followsWall("wall_2f_n",library);g.add(markSpatialOrigin(library,"studioDesign.ts","studio"));
     }else{
       addBookcase(studioNorth, fm, -3.14, -2.63, 0.68, 2.02, 0.3, 0, 11);
       addBookcase(studioNorth, fm, -0.03, -2.63, 0.7, 2.02, 0.3, 0, 23);
@@ -1268,7 +1279,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     /* ---------- 2F 东南法式衣帽间（定制花纹地毯＋阶梯大理石中岛＋行李箱长凳＋双拱顶天立地衣柜＋六层灯光包柜＋人台晚礼服） ---------- */
     if(suite){
       const closet=buildWalkInCloset(suite,m,tabletop);
-      g.add(closet.freeGroup,closet.eastWallGroup);
+      g.add(...[closet.freeGroup,closet.eastWallGroup].map(object=>markSpatialOrigin(object,"walkInCloset.ts","dressing")));
+      spatialSlots?.noteFrameOccupant("room.dressing.island-floor",closet.freeGroup,"walkInCloset.ts");
       followsWall("wall_2f_e",closet.eastWallGroup);
       extraMaterials.push(...closet.materials);
     }else{
@@ -1279,7 +1291,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(suite){
       const v=F2_WARDROBE, wardrobe=buildFrenchWardrobe(suite,v);
       wardrobe.name="second_floor_french_wardrobe";
-      wardrobe.position.set(v.x,0,v.z);wardrobe.rotation.y=v.turn;g.add(wardrobe);
+      wardrobe.position.set(v.x,0,v.z);wardrobe.rotation.y=v.turn;g.add(markSpatialOrigin(wardrobe,"frenchWardrobe.ts","dressing"));
       followsWall("wall_2f_s",wardrobe);
     }
     const bedroomPendant = wallLinked(g, "slab_3f");
@@ -1290,7 +1302,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     // Keep the keyboard and bench facing the east-study aisle, clear of lift and bedroom.
     if(suite){
       const {piano,bench,rug,lamp,materials}=buildBabyGrand(suite);
-      g.add(rug,piano,bench,lamp);
+      g.add(...[rug,piano,bench,lamp].map(object=>markSpatialOrigin(object,"babyGrand.ts","study")));
+      spatialSlots?.noteFrameOccupant("room.study.piano-floor",piano,"babyGrand.ts");
       extraMaterials.push(...materials);
     }
 
@@ -1342,8 +1355,12 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(warm) addAtticRug(g,warm);
     else addRug(g,fm.rug,ATTIC_BEDROOM.rug.x,ATTIC_BEDROOM.rug.z,ATTIC_BEDROOM.rug.w,ATTIC_BEDROOM.rug.d,false);
     for(const bed of ATTIC_BEDROOM.beds){
-      if(warm)g.add(collectionBed(warm,bed.x,bed.z,bed.turn,bed.identity,true,
-        bed.atticQuilt?atticQuilt(warm,bed.warm):undefined,warm.princessIvory));
+      if(warm){
+        const body=collectionBed(warm,bed.x,bed.z,bed.turn,bed.identity,true,
+          bed.atticQuilt?atticQuilt(warm,bed.warm):undefined,warm.princessIvory);
+        g.add(markSpatialOrigin(body,"collectionPieces.ts","attic"));
+        spatialSlots?.noteFrameOccupant("room.attic.bed-"+bed.identity,body,"collectionPieces.ts");
+      }
       else addFrenchBed(g,fm,bed.x,bed.z,bed.turn,fm.quilt,bed.warm?fm.blush:fm.rose,true);
     }
 
@@ -1360,7 +1377,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     }
 
     if(warm){
-      addAtticBath(g,warm,tabletop);
+      const existing=g.children.length;
+      const {tub}=addAtticBath(g,warm,tabletop);
+      for(const bathObject of g.children.slice(existing))markSpatialOrigin(bathObject,"atticBath.ts","bath");
+      spatialSlots?.noteFrameOccupant("room.attic.bath-floor",tub,"atticBath.ts");
     }else{
       addBookcase(g,fm,3.3,-1.95,1.15,.6,.28,-Math.PI/2,83);
       addWingbackChair(g,fm,2.48,-1.85,-Math.PI*.78,fm.linen,fm.blush);
@@ -1369,7 +1389,8 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     const atticSouth=wallLinked(g,"wall_3f_s_gable");
     if(warm){
       const {bench,scope}=buildAtticWindowNook(warm);
-      g.add(bench,scope);
+      g.add(markSpatialOrigin(bench,"atticWindowNook.ts","attic"),markSpatialOrigin(scope,"atticWindowNook.ts","attic"));
+      spatialSlots?.noteFrameOccupant("room.attic.window-bench",bench,"atticWindowNook.ts");
       atticSouth.name="attic_stars_wall_mount";
       addAtticStars(atticSouth,warm);
 

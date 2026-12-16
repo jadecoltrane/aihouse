@@ -471,7 +471,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
   const mountWindow = (support:THREE.Group, mount:WindowMount) => {
     options.onMount?.(support,mount);
     if(options.mountedDecor!==false && wantsWindowBox(mount))
-      installAtMount(support,mount,facadeWindowFlowers(m,mount));
+      installAtMount(support,mount,facadeWindowFlowers(m,mount),"facadeFlowers.ts");
   };
   const facadeTrim=options.facadeTrim!==false;
   const decorativeLights=options.mountedDecor!==false;
@@ -769,7 +769,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
       }
       pendant.userData.hideWithWall = "roof_tea";
       options.onMount?.(pendant,mount);
-      if(options.mountedDecor!==false) installAtMount(pendant,mount,createTeaPendant(m));
+      if(options.mountedDecor!==false) installAtMount(pendant,mount,createTeaPendant(m),"ceilingFixtures.ts");
       else if(pendant.children.length) G.tea_pendant = pendant;
     }
   }

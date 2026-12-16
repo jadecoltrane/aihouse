@@ -18,7 +18,7 @@ export function addEntryLights(parent:T.Group, m:Materials, mounts:readonly [Lig
   const brass=m.gold, ivory=m.windowTrim;
   const lamp=new T.Group();
   lamp.name="portico_hanging_lantern";
-  installAtMount(set,mounts[0],lamp);
+  installAtMount(set,mounts[0],lamp,"entryLights.ts");
   lamp.add(cyl(.067,.043,.027,ivory,0,-.0135,0,8),
     tube(.014,.014,.069,brass,0,-.061,0,6),
     cyl(.031,.047,.026,brass,0,-.104,0,8),
@@ -47,7 +47,7 @@ export function addEntryLights(parent:T.Group, m:Materials, mounts:readonly [Lig
     // Inset on the jambs rather than hidden behind the wider porch columns.
     const wall=new T.Group();
     wall.name="portico_jamb_lamp";
-    installAtMount(set,mount,wall);
+    installAtMount(set,mount,wall,"entryLights.ts");
     wall.scale.setScalar(.78);
     wall.add(box(.055,.29,.022,ivory,0,0,.01,false),
       box(.041,.262,.015,brass,0,0,.027,false));

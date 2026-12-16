@@ -66,7 +66,7 @@ export function assertContext(context) {
   const members=["gpt-astra","gpt-chat","gemini","grok"];
   if(!members.includes(context.builder)||!members.includes(context.reviewer)||family(context.builder)===family(context.reviewer)) throw Error("builder and reviewer must be different model families");
   if(!Array.isArray(context.verifyCmd)||!context.verifyCmd.length)throw Error("verifyCmd required");
-  if(context.visual===true&&(!Array.isArray(context.screenshotCmd)||!context.screenshotCmd.length))throw Error("visual work requires screenshotCmd");
+  if(context.screenshotCmd!==undefined&&(!Array.isArray(context.screenshotCmd)||!context.screenshotCmd.length))throw Error("invalid screenshotCmd");
   if(context.maxIters!==undefined&&(!Number.isInteger(context.maxIters)||context.maxIters<1||context.maxIters>3))throw Error("maxIters must be 1–3");
 }
 export function memberCaller(member,cwd=repoRoot) {
@@ -110,11 +110,11 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
   ].join("\n")+"\n",{mode:0o600});
   return {dir,rubric:rubric+"\n"+(context.rubric??"")};
 }
-export async function captureInternal({context,dir,iter,angle,cwd=repoRoot,run=command}) {
+export async function captureInternal({context,dir,iter,angle,phase="day",cwd=repoRoot,run=command}) {
   if(context.visual!==true)return {passed:true,screenshotPath:null};
-  const path=join(dir,"iter-"+iter+(angle?"-"+angle:"")+".png");
+  const path=join(dir,"iter-"+iter+(angle?"-"+angle:"")+(phase==="night"?"-night":"")+".png");
   if(existsSync(path))return {passed:false,screenshotPath:null};
-  const argv=context.screenshotCmd.map(x=>x.replaceAll("{output}",path).replaceAll("{angle}",angle??"eyeLevel"));
+  const argv=context.screenshotCmd.map(x=>x.replaceAll("{output}",path).replaceAll("{angle}",angle??"eyeLevel").replaceAll("{phase}",phase));
   const r=await run(argv,{cwd,env:{...memberEnv(),AIHOUSE_SCREENSHOT_PATH:path}});
   try {
     const st=statSync(path), rel=relative(realpathSync(dir),realpathSync(path));

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { applyTopFinish } from "./tabletopFinishes";
 import { KITCHEN_LAYOUT as l, KITCHEN_TARGETS as targets } from "./kitchenLayout";
+import type { SpatialSlots } from "./spatialSlots";
 import { FLOOR_Y } from "./villaConfig";
 
 const place=(name:string,x=0,y=0,z=0)=>{const g=new T.Group();g.name=name;g.position.set(x,y,z);return g;};
@@ -44,7 +45,7 @@ function pull(g:T.Group,gold:T.Material,x:number,y:number,z:number,w=.086){
   tube(g,gold,[[x-w/2,y,z-.013],[x-w*.41,y,z],[x+w*.41,y,z],[x+w/2,y,z-.013]],.006,5);
 }
 
-export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
+export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined,slots?:SpatialSlots){
   const materials:T.MeshStandardMaterial[]=[];
   const mat=(color:number,roughness=.85,metalness=0)=>{
     const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;
@@ -175,6 +176,12 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
   const top=softFront(island,porcelain,.90,.60,.058,.056,.006,0,0,0);
   top.rotation.x=-Math.PI/2;top.position.set(0,l.island.height-.058+.006,0);
   top.name="collection_tabletop";if(atlas)applyTopFinish(top,atlas,"honed-cream");
+  const islandProp=(id:string,object:T.Group,maxSize:readonly [number,number,number])=>{
+    if(!slots){island.add(object);return;}
+    slots.register({id,room:"kitchen",support:island,position:[object.position.x,l.island.height,object.position.z],
+      maxSize,contact:{kind:"surface",object:top}});
+    slots.mountProp(id,"kitchenIvory.ts",object);
+  };
   const stand=place("kitchen_island_tiered_dessert_stand",-.189,l.island.height,-.025);
   cyl(stand,gold,.080,.084,.012,0,.006,0);
   cyl(stand,gold,.009,.017,.188,0,.100,0);
@@ -187,7 +194,8 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
       cyl(stand,porcelain,.017,.017,.004,x,dy+.016,z,10);
     }
   }
-  mesh(stand,new T.TorusGeometry(.023,.005,4,9),gold,0,.216,0);island.add(stand);
+  mesh(stand,new T.TorusGeometry(.023,.005,4,9),gold,0,.216,0);
+  islandProp("kitchen_island_dessert",stand,[.22,.25,.22]);
   const bowl=place("kitchen_island_pale_fruit_bowl",.171,l.island.height,-.008);
   const profile=[[.040,0],[.046,.014],[.073,.027],[.080,.045],[.080,.049],[.074,.049],[.065,.032],[.031,.020],[.002,.020]];
   mesh(bowl,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),11),porcelain,0,0,0);
@@ -196,7 +204,7 @@ export function buildIvoryKitchen(atlas:T.MeshStandardMaterial|undefined){
     const fruit=mesh(bowl,new T.SphereGeometry(.026,6,5),i===2?cream:fruitCream,Math.cos(a)*r,.048,Math.sin(a)*r);
     fruit.scale.y=1.15;
   }
-  island.add(bowl);
+  islandProp("kitchen_island_fruit",bowl,[.17,.086,.17]);
   // Keep the island case, stone top and accessories within the same compact plan.
   island.scale.set(l.island.w/.90,1,l.island.d/.60);
   target(island,"island");
