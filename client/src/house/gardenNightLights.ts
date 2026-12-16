@@ -52,7 +52,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     bead([a[0],a[1]-.019,a[2]],i%6?.026:.035,i%3?milk:0xffcc84);
   }
 
-  // Four permanent opaque lanterns in one batch. Only their lens
+  // Two permanent opaque lanterns in one batch. Only their lens
   // radiance changes with dusk, night and bedtime; no duplicate overlay.
   const stakeP:number[]=[],stakeN:number[]=[],stakeC:number[]=[],stakeLens:number[]=[];
   const lensGain={value:0};
@@ -74,7 +74,9 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     stakePart(x,base+h+.045,z,.046,.042,.092,0xf3e5cd,true);
     stakePart(x,base+h+.115,z,0,.071,.050,0xd7a263);
   }
-  for(const [x,z] of [[-5.35,6.47],[3.10,6.78],[-1.84,6.16],[2.43,4.18]] as const)stake(x,z,.025);
+  // Front-yard pair by the fountain removed 2026-12-16 (Jade): the
+  // footing ground-light ring replaced them; east pair stays.
+  for(const [x,z] of [[3.10,6.78],[2.43,4.18]] as const)stake(x,z,.025);
   const stakeGeo=new T.BufferGeometry();
   stakeGeo.setAttribute("position",new T.Float32BufferAttribute(stakeP,3));
   stakeGeo.setAttribute("normal",new T.Float32BufferAttribute(stakeN,3));
