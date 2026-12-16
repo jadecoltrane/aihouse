@@ -227,7 +227,7 @@ function dressWallWindows(
         mullionStyle:east?"cross":"plain", raisedCasing:east, casingSegments:east?6:undefined});
     }
     // The south and west windows use the same below-sill planter as north/east.
-    if(sill&&(wall==="s2"||wall==="w2")) {
+    if(sill&&(wall==="s2"||wall==="w2")&&w.id!=="w2f_s_hall") {
       dg.add(facadeWindowFlowers(m,w.id,cx,rel(w.sillY,baseY),cz,w.width,facing));
     }
   }

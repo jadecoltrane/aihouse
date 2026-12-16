@@ -171,11 +171,11 @@ export function addEntryPortico(g: T.Group, m: Materials) {
       const cheek = new T.Shape();
       cheek.moveTo(0, 0);
       cheek.lineTo(roofD - 0.03, 0);
-      cheek.lineTo(0, riseH - 0.02);
+      cheek.lineTo(0, riseH - 0.075);
       cheek.closePath();
-      const cGeo = new T.ExtrudeGeometry(cheek, { depth: 0.06, bevelEnabled: false });
+      const cGeo = new T.ExtrudeGeometry(cheek, { depth: 0.045, bevelEnabled: false });
       cGeo.rotateY(-Math.PI / 2);
-      part("canopy_cheek", cGeo, white, cx + s * (roofW * 0.5 - 0.03) + 0.03, baseY, 2.97);
+      part("canopy_cheek", cGeo, white, cx + s * (roofW * 0.5 - 0.085) + 0.0225, baseY, 2.97);
     }
     // 雨篷顶沿纤细洁白法式蕾丝封边＋瓷白小圆珠收口
     slab("canopy_ridge", roofW + 0.04, 0.045, 0.06, white, cx, baseY + riseH + 0.01, 2.99);
