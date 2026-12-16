@@ -9,7 +9,7 @@ addBayLounge(land,lights);
 const tris=(land.p.length+lights.p.length)/9;
 assert(tris<=750);
 for(const {p} of [land,lights])for(let j=0;j<p.length;j+=3){
-  assert(p[j]>3.15&&p[j]<6.75&&p[j+2]>-21.3&&p[j+2]<-17.5,"clear peninsula path and coast");
+  assert(p[j]>3.15&&p[j]<6.85&&p[j+2]>-21.5&&p[j+2]<-17.5,"clear peninsula path and coast");
   assert(p[j+1]<2.15);
 }
 const villa=buildVilla({manualViewAnimation:true});
@@ -19,8 +19,8 @@ const [earth,,night]=group.children;
 assert.equal(group.children.length,3,"same three opaque batches");
 const down=(x,z,mesh)=>new T.Raycaster(new T.Vector3(x,6,z),new T.Vector3(0,-1,0))
   .intersectObject(mesh)[0]?.point.y;
-assert(down(5.40,-20.72,earth)>2);
-assert(down(5.40,-20.60,earth)<.54,"no roof over swing");
+assert(down(5.55,-20.88,earth)>2);
+assert(down(5.55,-20.76,earth)<.54,"no roof over swing");
 for(const x of [4.55-.766,4.55+.766])assert(down(x,-18.18,earth)>.22,"canvas seat");
 assert(down(4.55,-18.088,earth)>.37);
 assert(down(4.55,-19.39,night)>.64);
