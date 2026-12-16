@@ -96,6 +96,17 @@ img, canvas {
   -webkit-user-drag: none;
   user-drag: none;
 }
+
+/* 取消按压态：按钮/页签按下时不要变色、缩放或出现灰色高亮
+   （iOS 的 tap highlight 和浏览器默认 :active 效果都关掉）。
+   页签的选中态（aria-pressed）是常态样式，不受影响。 */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, [role="button"]:active, a:active, summary:active, label:active {
+  filter: none;
+  opacity: 1;
+}
 input, textarea {
   user-select: text;
   -webkit-user-select: text;
