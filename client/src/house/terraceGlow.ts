@@ -1,5 +1,7 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
+import { SOUTH_BALCONY } from "./balcony";
+import { FLOOR_Y, LAYOUT } from "./villaConfig";
 
 // Keep a subdued reflected room glow, with no orphaned pools from removed sconces.
 const wash=`
@@ -36,10 +38,45 @@ const trim=`
   vVeranda = vec3(.035*balcony+.09*skylight+.09*dormer+.075*reading);
 `;
 
+// Local fill is evaluated after tone mapping, in display-linear RGB, to
+// match the adjacent lit room on either renderer. No new light or shadow pass.
+export const PLATFORM_NIGHT_FILL={base:.38,albedo:.27} as const;
+const terrace=LAYOUT.sunroom;
+const platformCoordinates=`
+  vec4 platformLocal=vec4(transformed,1.);
+  #ifdef USE_INSTANCING
+    platformLocal=instanceMatrix*platformLocal;
+  #endif
+  vPlatform=(modelMatrix*platformLocal).xyz;
+`;
+const bothPlatforms=`
+  vec3 platformP=vPlatform;
+  bool westDeck=platformP.x<${terrace.cx+.006} && platformP.z>${terrace.cz-.012}
+    && distance(platformP.xz,vec2(${terrace.cx},${terrace.cz}))<${terrace.rGlass+.065};
+  bool southDeck=platformP.z>=${SOUTH_BALCONY.z-.012}
+    && distance(platformP.xz,vec2(${SOUTH_BALCONY.x},${SOUTH_BALCONY.z}))<${SOUTH_BALCONY.guardRadius+.05};
+  float platformMask=(westDeck||southDeck) && platformP.y>${FLOOR_Y.f2-.16}
+    && platformP.y<${FLOOR_Y.f2+1.03} ? 1. : 0.;
+`;
+const warmPlatformFill=(mask:string)=>`
+  if (terraceNight > 0.) {
+    ${mask}
+    vec3 platformWeights=vec3(.2126,.7152,.0722);
+    float surfaceLuma=dot(diffuseColor.rgb,platformWeights);
+    float currentLuma=dot(gl_FragColor.rgb,platformWeights);
+    float platformTarget=${PLATFORM_NIGHT_FILL.base}+${PLATFORM_NIGHT_FILL.albedo}*surfaceLuma;
+    // A neutral bounce blended with the actual surface colour, not flat white.
+    vec3 surfaceTint=mix(vec3(1.,.972,.946),
+      diffuseColor.rgb/max(.20,surfaceLuma),.60);
+    float fillLuma=max(0.,platformTarget-currentLuma);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,
+      min(vec3(1.),gl_FragColor.rgb+surfaceTint*fillLuma),terraceNight*platformMask);
+  }`;
+
 /** Bind once, after bindRoomBounce. Night only. */
 export function bindTerraceGlow(root:T.Object3D){
   const night={value:0};
-  const variants=new Map<T.Material,T.Material>();
+  const variants=new Map<T.Material,Map<string,T.Material>>();
   root.traverse(o=>{
     if(!(o instanceof T.Mesh))return;
     const source=o.material;
@@ -50,10 +87,18 @@ export function bindTerraceGlow(root:T.Object3D){
     const glass=group==="roof_main" && source.transparent && o.renderOrder===10;
     const tile=source.map?.name==="balcony_cream_rosettes";
     const detail=(group==="roof_main"||group==="slab_2f"||group==="furn_2f") && source.vertexColors && !source.map;
-    if(!(wall||glass||tile||detail))return;
+    const deck=group==="slab_2f" && source instanceof T.MeshStandardMaterial &&
+      !source.map && !source.transparent && source.metalness<=.10;
+    const patioFurniture=group==="furn_2f" && detail && !source.transparent;
+    if(!(wall||glass||tile||detail||deck))return;
+    const mode=wall?"lantern":glass?"pane":tile?"tile":"detail";
+    const localizedPlatform=deck||patioFurniture;
+    const variantKey=localizedPlatform?mode+"-platform":mode;
     // The wall batch is already local. Others share their source with unrelated
     // floors; limit shader work to the selected meshes, retaining phase changes.
-    const cached=variants.get(source);
+    let materialModes=variants.get(source);
+    if(!materialModes){materialModes=new Map();variants.set(source,materialModes);}
+    const cached=materialModes.get(variantKey);
     if(cached){o.material=cached;return;}
     const mat=wall||tile?source:source.clone();
     if(mat!==source){
@@ -64,14 +109,13 @@ export function bindTerraceGlow(root:T.Object3D){
       }
     }
     o.material=mat;
-    variants.set(source,mat);
+    materialModes.set(variantKey,mat);
     const key=source.customProgramCacheKey(), prior=source.onBeforeCompile;
-    const mode=wall?"lantern":glass?"pane":tile?"tile":"detail";
     const vertex=wall||glass?"vVeranda=(modelMatrix*vec4(transformed,1.)).xyz;":tile?"vVeranda=vec3(.045);":trim;
     const fragment=wall?wash:glass?panes:tile?
-      "outgoingLight *= 1.-.28*terraceNight;":
+      "":
       "outgoingLight += terraceNight * vVeranda.x * diffuseColor.rgb * vec3(1.,.81,.58);";
-    mat.customProgramCacheKey=()=>key+"|terrace-night-v3-"+mode;
+    mat.customProgramCacheKey=()=>key+"|terrace-night-"+mode+"-v4-"+variantKey;
     mat.onBeforeCompile=(shader,renderer)=>{
       prior.call(source,shader,renderer);
       shader.uniforms.terraceNight=night;
@@ -79,6 +123,16 @@ export function bindTerraceGlow(root:T.Object3D){
         "#include <project_vertex>\n{"+vertex+"}\n");
       shader.fragmentShader="varying vec3 vVeranda;\nuniform float terraceNight;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",fragment+"\n#include <opaque_fragment>");
+      if(localizedPlatform){
+        shader.vertexShader="varying vec3 vPlatform;\n"+shader.vertexShader.replace(
+          "#include <project_vertex>","#include <project_vertex>\n"+platformCoordinates);
+        shader.fragmentShader="varying vec3 vPlatform;\n"+shader.fragmentShader;
+      }
+      if(tile||localizedPlatform){
+        shader.fragmentShader=shader.fragmentShader.replace(
+          "#include <tonemapping_fragment>",
+          "#include <tonemapping_fragment>\n"+warmPlatformFill(tile?"float platformMask=1.;":bothPlatforms));
+      }
     };
   });
   return (phase:DayPhase|number)=>{night.value=typeof phase==="number"?phase:phase==="night"?1:0;};
