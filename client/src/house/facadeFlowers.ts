@@ -111,32 +111,44 @@ export function buildFoundationFlowers(m:Materials){
   return g;
 }
 
-// Plant directly on the original .33-high limestone plinth. No extra
-// ground-level stone step, no change to the structural slab or the stairs.
-// Jade 2026-12-16: plant the FULL arc end to end (the plinth arc runs
-// 1.80..2.91) — two dense rows, sprigs at both ends, no bare stretches.
+// Plant on the existing plinth. Its circular frontage is clipped by
+// the straight west/south foundation faces, so continue the soil band
+// around the entire glass quarter arc, narrowing at both returns.
 export function sunroomLedgeFlowers(m:Materials){
   const g=new T.Group();g.name="sunroom_ledge_flowers";
   const {cx,cz,rGlass,rBed}=LAYOUT.sunroom;
-  const inner=rGlass+.047,outer=rBed-.030,center=(inner+outer)/2;
-  const a0=1.815,a1=2.895;
-  const shape=new T.Shape();
-  shape.moveTo(cx+outer*Math.cos(a0),-cz-outer*Math.sin(a0));
-  shape.absarc(cx,-cz,outer,-a0,-a1,true);
-  shape.absarc(cx,-cz,inner,-a1,-a0,false);
-  shape.closePath();
-  // The thin recessed soil surface rises just .035 above the existing
-  // ledge; it reads as a planted inset, not a second limestone platform.
-  const soil=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.060,bevelEnabled:false,curveSegments:20}),m.wood);
-  soil.name="sunroom_ledge_soil";soil.rotation.x=-Math.PI/2;
-  soil.position.y=.305;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
-  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.068);
-  for(let i=0;i<=n;i++){
-    for(const [rr,off] of [[inner+.028,0],[outer-.028,.5]] as const){
-      const aa=a0+(a1-a0)*Math.min(1,i/n+off/n);
-      sites.push({x:cx+rr*Math.cos(aa),y:.365,z:cz+rr*Math.sin(aa),angle:aa+Math.PI/2,scale:.84+.07*Math.sin(i*2.1+off*3)});
+  const inner=rGlass+.025,a0=Math.PI/2+.024,a1=Math.PI-.024;
+  const outer=(a:number)=>Math.min(rBed-.018,
+    2.532/Math.max(.001,-Math.cos(a)),2.532/Math.max(.001,Math.sin(a)));
+  const n=64;
+  const rows=Array.from({length:n+1},(_,i)=>{
+    const a=a0+(a1-a0)*i/n;
+    const pt=(radius:number):Pt=>[cx+radius*Math.cos(a),cz+radius*Math.sin(a)];
+    return {a,outer:outer(a),pt};
+  });
+  // One connected soil bed, with a low cream edging on the outer side.
+  // Neither part extends the structural plinth or overlays a stone face.
+  const bands=(lo:number,hi:number)=>rows.map(({outer,pt})=>[
+    pt(inner+(outer-inner)*lo),pt(inner+(outer-inner)*hi)
+  ] as const);
+  strip(g,m.wood,bands(0,.86),.331,.350);
+  g.children[g.children.length-1]!.name="sunroom_ledge_soil";
+  strip(g,m.exteriorStoneTread,bands(.86,1),.331,.362);
+  g.children[g.children.length-1]!.name="sunroom_ledge_edging";
+  const sites:Sprig[]=[],count=Math.ceil(rGlass*(a1-a0)/.078);
+  for(let i=0;i<=count;i++){
+    const a=a0+(a1-a0)*i/count,w=outer(a)-inner;
+    const rr=inner+w*.43;
+    // Small flowers at the narrow ends; wider middle supports two
+    // staggered rows. Keep every sprig inside the original footprint.
+    const scale=Math.min(.82,w*4.6);
+    sites.push({x:cx+rr*Math.cos(a),y:.350,z:cz+rr*Math.sin(a),angle:a+Math.PI/2,scale});
+    if(w>.14&&i<count){
+      const aa=a0+(a1-a0)*(i+.5)/count,ww=outer(aa)-inner;
+      const ro=inner+ww*.68;
+      sites.push({x:cx+ro*Math.cos(aa),y:.350,z:cz+ro*Math.sin(aa),angle:aa+Math.PI/2,scale:.52});
     }
   }
-  foliage(g,m,sites,1.25);
+  foliage(g,m,sites);
   return g;
 }

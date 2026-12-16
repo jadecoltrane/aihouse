@@ -10,7 +10,7 @@ import { LAYOUT, Z_EPS } from "./villaConfig";
 import { parterreFence } from "./parterreFence";
 import { roseVine, type GroupMap } from "./shell";
 import { buildFoundationFlowers, sunroomLedgeFlowers } from "./facadeFlowers";
-import { box, cyl, projectPitchedRoof, type Materials } from "./materials";
+import { box, cyl, projectPitchedRoof, splitFaceByLocalNormal, type Materials } from "./materials";
 
 /**
  * 庭院与室外（A7）：围栏闭环＋院门、木托盘底面、铺装三色分区＋法式草坪、
@@ -48,6 +48,11 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     base.position.y = 0.33;
     base.castShadow = true;
     base.receiveShadow = true;
+    base.name="villa_plinth_side";
+    // Reassign the original horizontal triangles to the same finish as
+    // the adjoining porch treads. Do not add another cap or coplanar face.
+    const top=splitFaceByLocalNormal(base,0,0,-1,m.exteriorStoneTread);
+    if(top){top.name="villa_plinth_top";g.add(top);}
     g.add(base);
     // 原整块 cap 与基座顶面同为 y=0.33 共面打架（z-fighting），已去掉，只留底座
     g.add(sunroomLedgeFlowers(m));
@@ -236,11 +241,18 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
     // 门廊与侧廊均把压顶计入 0.45 完成面，避免门口再高出 0.04/0.05。
     // 西侧高架原木侧廊：x -5.05~-3.675 × z -2.95~+0.45，y=0.45；南北两端各 3 级台阶
     // P1-3 勘误 S3 真避让：底座 y 0~0.33 段止于 x=-3.75-Z_EPS，顶板 y 0.33~0.45 延至 x=-3.675
-    g.add(box(1.285, 0.33, 3.4, m.exteriorStoneBase, -4.4075, 0.165, -1.25));
-    g.add(box(1.375, 0.07, 3.4, m.exteriorStoneBase, -4.3625, 0.365, -1.25));
+    // Carry the south end of the solid landing all the way to its
+    // existing cap edge at z=.50; no hollow .05 gap under the stairs.
+    g.add(box(1.285, 0.33, 3.45, m.exteriorStoneBase, -4.4075, 0.165, -1.225));
+    g.add(box(1.375, 0.07, 3.45, m.exteriorStoneBase, -4.3625, 0.365, -1.225));
     g.add(box(1.425, 0.05, 3.5, m.exteriorStoneTread, -4.3875, 0.425, -1.25));
     // Same solid stone profile and shallow nosings as the main entrance.
-    addStoneStairRun(g,m,-4.585,.93,.50,1,.51);
+    // The south run now follows the porch's straight outer edge and
+    // ends against the west plinth, with a narrow 6 mm construction seam.
+    // Its solid profile closes both sides; no protruding cheek blocks.
+    const southStair=new THREE.Group();southStair.name="west_south_joined_stair";
+    addStoneStairRun(southStair,m,-4.3955,1.279,.50,1,.46);
+    g.add(southStair);
     addStoneStairRun(g,m,-4.43,1.24,-3.00,-1,.51);
     // P1-12 两端两侧三角形奶油石颊板（取代原西侧单边矩形）
     const cheek = (zDeck: number, zToe: number, x: number) => {
@@ -257,8 +269,6 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       mesh.receiveShadow = true;
       g.add(mesh);
     };
-    cheek(0.45, 1.01, -5.11); // 南端西侧
-    cheek(0.45, 1.01, -4.12); // 南端东侧
     cheek(-2.95, -3.51, -5.11); // 北端西侧
     cheek(-2.95, -3.51, -3.81); // 北端东侧
 

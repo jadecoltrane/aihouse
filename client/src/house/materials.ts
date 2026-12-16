@@ -435,7 +435,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
     // Preserve the stone role through both desktop and phone batching.
     // The night finish is applied to actual surfaces, not spatial masks.
-    exteriorStoneBase: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_base",color:VILLA_COLORS.wallCream,roughness:.9,userData:{keepPhaseMaterial:true}}),
+    exteriorStoneBase: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_base",color:VILLA_COLORS.windowWhite,roughness:.82,emissive:VILLA_COLORS.windowWhite,emissiveIntensity:.04,userData:{keepPhaseMaterial:true}}),
     exteriorStoneTread: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_tread",color:VILLA_COLORS.windowWhite,roughness:.82,emissive:VILLA_COLORS.windowWhite,emissiveIntensity:.08,userData:{keepPhaseMaterial:true,noShadow:true}}),
     stoneCap: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneCap, roughness: 0.85 }),
     stoneDark: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneDark, roughness: 0.9 }),
@@ -511,6 +511,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
     trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
     trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
   }
+  // Match the base and tread albedo in daylight. A modest reflected
+  // fill keeps vertical stone from reading as a different brown material.
+  // The dedicated night stone shader still controls the bedtime finish.
+  m.exteriorStoneBase.emissive.setHex(VILLA_COLORS.windowWhite);
+  m.exteriorStoneBase.emissiveIntensity=phase==="night"?0:phase==="dusk"?.025:.04;
   // Sheer indoor window curtains pick up the room glow at dusk/night instead of dropping into dark blue-grey shadow.
   // 夜间改随奶白主光（主人 2026-12-14 定）：纱帘自发光从暖橘改奶白/粉白，
   // 不再给房间罩一层黄。
