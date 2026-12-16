@@ -26,9 +26,16 @@ for(const mobile of [true,false]){
     stairUniforms.add(shader.uniforms.roomFullNight);
     return;
   }
-  if(!key.includes("fixture-pools-v23-"))return;
+  if(!key.includes("fixture-pools-v24-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
+  if(/fixture-pools-v24-garden(?![A-Za-z])/.test(key)){
+    assert(shader.fragmentShader.includes("float conservatory="),
+      "courtyard-batched conservatory frame carries the night scale too");
+    assert(shader.fragmentShader.indexOf("float conservatory=")>
+      shader.fragmentShader.indexOf("outgoingLight+=localLampGlow"),
+      "frame scale applies after the lamp pools, not before them");
+  }
   if(shader.fragmentShader.includes("neutralPaint")){
     roles.add(key.includes("-partition")?"partition":"frame");
     assert(shader.fragmentShader.includes("if(roomMask>.5) outgoingLight+=localLampGlow"),"local lamp pools illuminate inward frames and partitions");

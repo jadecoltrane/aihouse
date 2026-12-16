@@ -122,11 +122,16 @@ const neutralFrameFill=`
 // rooms behind solid walls stayed hidden (Jade 2026-12-16). Scale only
 // that arc's indoor finishes down toward the exterior night level; the
 // lamp itself, daylight and the neighbouring dining floor are untouched.
+// The white arc frame (mullions, arches, cornice) batches with the
+// courtyard, not the indoor finishes, so it kept the full lamp glow and
+// stayed brighter than everything around it (Jade 2026-12-16); the mask
+// therefore reaches out to the frame ring and the garden pass carries
+// the same scale.
 export const CONSERVATORY_NIGHT_SCALE=.62;
 const conservatoryNight=`
-  float conservatory=(1.-smoothstep(-1.35,-1.05,vRoomP.x))
-    *smoothstep(.30,.62,vRoomP.z)
-    *(1.-smoothstep(2.30,2.46,length(vRoomP.xz-vec2(${cx},${cz}))))
+  float conservatory=(1.-smoothstep(-1.15,-.85,vRoomP.x))
+    *smoothstep(.15,.45,vRoomP.z)
+    *(1.-smoothstep(2.52,2.66,length(vRoomP.xz-vec2(${cx},${cz}))))
     *step(vRoomP.y,2.95);
   outgoingLight*=mix(1.,${CONSERVATORY_NIGHT_SCALE},conservatory*roomFullNight*roomAwake);`;
 const basinWash=`
@@ -287,7 +292,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v23-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v24-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -360,7 +365,7 @@ export function bindRoomBounce(root:T.Group){
         const mask=pass==="garden"?"(vRoomP.x<-.95 && vRoomP.z>.38 && vRoomP.y>=.40 && vRoomP.y<2.90 && length(vRoomP.xz-vec2(-1.2,.5))<2.42)":balanceFrames?"roomMask>.5":"true";
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
           "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n"
-          +(indoor||pass==="partition"?conservatoryNight+"\n":"")+" #include <opaque_fragment>");
+          +(indoor||pass==="partition"||pass==="garden"?conservatoryNight+"\n":"")+" #include <opaque_fragment>");
       }
       if(slab){
         // The rear tea-room floor must not look like an outdoor luminous slab.
