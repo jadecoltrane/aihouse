@@ -41,7 +41,10 @@
 .villa-sheet{position:absolute;inset:auto 0 0;margin:auto;width:100%;max-width:640px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:25px 25px 0 0;border:1px solid #fff9;border-bottom:0;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 -8px 32px #59433326;transition:height .22s ease;animation:villa-sheet-in .22s ease-out;--surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;--border:#f0e2d0;--accent:#e8798a;color-scheme:light}
 @keyframes villa-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
 .villa-sheet-top{flex:none;padding:0 16px 7px}
-.villa-sheet-handle{display:flex;justify-content:center;align-items:center;width:100%;min-height:36px;touch-action:none;cursor:grab}
+.villa-sheet-handle{display:flex;justify-content:center;align-items:center;width:100%;min-height:36px;touch-action:none;cursor:grab;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;padding:0;-webkit-tap-highlight-color:transparent}
+/* The drag target stays invisible, including during pointer capture. */
+.villa-sheet-handle:hover,.villa-sheet-handle:active,.villa-sheet-handle:focus,.villa-sheet-dragging .villa-sheet-handle{background:transparent;box-shadow:none;filter:none;opacity:1;transform:none;outline:none}
+.villa-sheet-handle:focus-visible span{outline:2px solid #b99a81;outline-offset:3px}
 .villa-sheet-dragging{transition:none}
 .villa-sheet-handle span{width:44px;height:5px;background:#d5bda7;border-radius:4px}
 .villa-sheet-headrow{display:flex;align-items:center;gap:8px;min-height:36px}
