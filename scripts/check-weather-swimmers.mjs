@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createCoastalLifeActors,bindCoastalLife} from "../client/src/house/coastalLife.ts";
 import {createWeatherEffects} from "../client/src/house/weatherEffects.ts";
 import {buildVilla} from "../client/src/house/index.ts";
+import {malibuShore} from "../client/src/house/malibu.ts";
 const host=createCoastalLifeActors();
 const swimmers=host.getObjectByName("coastal_beach_swimmers");
 assert(swimmers&&swimmers.children.length===6);
@@ -86,5 +87,12 @@ for(const mobile of [true,false]){
  coast.userData.setCoastalWeather(0,0);
  assert(tables.visible&&dayPeak.visible);
  v.dispose();
+}
+// Kayak loops must stay in the water for the whole ellipse.
+for(const k of host.userData.coastalLifeState.kayaks){
+ for(let i=0;i<72;i++){
+  const a=i/72*Math.PI*2,x=k.cx+Math.cos(a)*k.rx,z=k.cz+Math.sin(a)*k.rz;
+  assert(Math.hypot(x,z)/malibuShore(Math.atan2(z,x))>1.03,"kayak path stays seaward of shoreline");
+ }
 }
 console.log("Larger precipitation, weather-aware swimmers, and rain umbrellas on moving visitors.");

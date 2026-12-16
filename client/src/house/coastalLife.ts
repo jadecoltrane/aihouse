@@ -970,7 +970,9 @@ export function createCoastalLifeActors(
   const kayaks: KayakActor[] = [];
   const kayakSpecs = [
     { cx: -21.5, cz: 17.5, rx: 2.2, rz: 1.8, speed: 0.10, phase: 0.5, hull: CORAL, vest: CREAM },
-    { cx: 25.2, cz: 6.2, rx: 2.1, rz: 2.0, speed: 0.09, phase: 2.9, hull: MINT, vest: BUTTER },
+    // East loop kept wholly seaward of the shoreline (min r/shore 1.036);
+    // the old centre let the ellipse cross onto land (Jade 2026-12-16).
+    { cx: 28.6, cz: 8.4, rx: 1.7, rz: 1.5, speed: 0.09, phase: 2.9, hull: MINT, vest: BUTTER },
   ] as const;
   for (const k of kayakSpecs) {
     const kg = new T.Group();
