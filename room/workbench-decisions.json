@@ -1,3 +1,11 @@
 {
-  "events": []
+  "events": [
+    {
+      "seq": 1,
+      "cardId": "W-af0b67f9-5ecb-47df-8689-372d3d018b22",
+      "decision": "continue",
+      "note": null,
+      "decidedAt": "2026-12-16T04:05:46.906Z"
+    }
+  ]
 }
