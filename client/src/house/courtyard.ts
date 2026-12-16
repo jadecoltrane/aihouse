@@ -319,12 +319,16 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       const finial=new THREE.Mesh(new THREE.SphereGeometry(.049,12,8),m.stoneCap);
       finial.name="fountain_pearl_finial";finial.position.set(fp.cx,.957,fp.cz);g.add(finial);
       g.add(makeGardenWaterfall(fp.cx,fp.cz,fp.waterRadius));
-      // Two low floral accents outside the narrow footing, away from
-      // the house threshold and the open approach from the gate.
-      for(const [i,ang] of [2.1,4.15].entries()){
-        const d=fp.apron+.25,fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
-        g.add(plant(i%2===0?"rose":"hydrangea",fx,.028,fz,.27,.22,71+i*19,
-          {leaf:m.leaf,tip:m.mintLeaf,bloom:i%2===0?m.shutterPink:m.windowTrim},.27));
+      // A ring of flush ground lights around the footing (Jade
+      // 2026-12-16: the two stray accents by the fountain read as
+      // misplaced little lamps).
+      for(let i=0;i<10;i++){
+        const ang=i/10*Math.PI*2+.31,d=fp.apron+.22;
+        const fx=fp.cx+Math.cos(ang)*d,fz=fp.cz+Math.sin(ang)*d;
+        const rim=cyl(.075,.085,.028,m.stoneCap,fx,.040,fz,12);
+        rim.name="fountain_ground_light_rim";rim.castShadow=false;g.add(rim);
+        const lens=cyl(.055,.055,.034,m.lampWarm,fx,.043,fz,12);
+        lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
       }
       // Northwest lawn, facing the fountain with a clear apron.
       const fb = new THREE.Group();
