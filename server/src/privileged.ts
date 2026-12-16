@@ -259,6 +259,25 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
         try {const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));if(report.id+".json"===name)reports.push(report);}catch{}
       }
     }catch{}
+    try {
+      const raw = JSON.parse(readFileSync(state + "/workbench-heartbeat.json", "utf8")) as Record<string, unknown>;
+      const updatedAt = typeof raw.updatedAt === "number" ? raw.updatedAt : 0;
+      const startedAt = typeof raw.startedAt === "number" ? raw.startedAt : updatedAt;
+      if (raw.active === true && updatedAt && Date.now() - updatedAt <= 6 * 3600 * 1000) {
+        reports.push({
+          __kind: "heartbeat",
+          active: true,
+          member: typeof raw.member === "string" ? raw.member.slice(0, 40) : "成员",
+          stage: typeof raw.stage === "string" ? raw.stage.slice(0, 40) : "处理中",
+          iter: typeof raw.iter === "number" ? raw.iter : 1,
+          maxIters: typeof raw.maxIters === "number" ? raw.maxIters : 3,
+          title: typeof raw.title === "string" ? raw.title.slice(0, 120) : "仓库任务",
+          startedAt,
+          updatedAt,
+          timeoutMs: typeof raw.timeoutMs === "number" && raw.timeoutMs > 0 ? raw.timeoutMs : 15 * 60 * 1000,
+        });
+      }
+    } catch {}
     return {reports};
   },
   async ackWorkbenchReport({id}) {

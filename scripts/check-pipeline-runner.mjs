@@ -3,10 +3,19 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runPipeline, assertCardGate, createQueuedReporter } from "../status-bridge/src/pipeline-runner.mjs";
+import {
+  runPipeline, assertCardGate, createQueuedReporter, countVerifyErrors, detectRegression,
+  isBetterRound, buildMilestoneReportPayload, buildStepChangeRequestPayload, buildExceptionPausePayload,
+} from "../status-bridge/src/pipeline-runner.mjs";
 import { createDecisionRouter } from "../status-bridge/src/workbench-decisions.mjs";
 
-import { prepareRun, translateDirection, captureInternal, loadContext, appearancePolicy, validAppearanceSweep } from "../status-bridge/src/pipeline-host.mjs";
+import {
+  prepareRun, translateDirection, captureInternal, loadContext, appearancePolicy,
+  validAppearanceSweep, checkBlastRadius, evaluateFastTrack, checkWriteLock,
+  checkDocSync, resolveAutoMember, writeHeartbeat, clearHeartbeat,
+  determineReviewTier, evaluateEvidenceIssues, fileAppeal, listAppeals, ruleAppeal,
+  parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
+} from "../status-bridge/src/pipeline-host.mjs";
 const card = { id: "W-test", seen: true, decision: "continue" };
 
 // 护栏 2：未看 / 未拍板硬拦截
@@ -17,8 +26,8 @@ assert.throws(() => assertCardGate({ seen: true, decision: "pause" }), /not appr
 let reported = null;
 let reviewerSawScreenshot = false;
 const rounds = [
-  { sha: "aaa111", issues: [{ severity: "P1", file: "a.ts", fixInstruction: "把 a 处改对" }] },
-  { sha: "bbb222", issues: [{ severity: "P0", file: "a.ts", fixInstruction: "这里改错了，改回去" }] },
+  { sha: "aaa111", issues: [{ severity: "P1", file: "a.ts:10", evidence: "自动检查第 10 行报错", fixInstruction: "把 a 处改对" }] },
+  { sha: "bbb222", issues: [{ severity: "P0", file: "a.ts:10", evidence: "自动检查第 10 行崩溃", fixInstruction: "这里改错了，改回去" }] },
 ];
 const result = await runPipeline({
   card,
@@ -34,8 +43,9 @@ const result = await runPipeline({
   ),
   reportCard: async (payload) => { reported = payload; },
 });
-assert.equal(result.history.length, 2, "恶化在第 2 轮停机");
-assert.match(result.stopReason, /比前面还差/);
+assert.equal(result.history.length, 2, "硬伤变多在第 2 轮停机");
+assert.match(result.stopReason, /硬伤反而比前面更多了/);
+assert.equal("penalty" in result.history[0], false, "已彻底废除综合打分/扣分字段");
 assert.equal(result.best.commitSha, "aaa111", "推荐版本是最优轮");
 assert.equal(reported.commitSha, "bbb222", "卡上填最新现场，不回滚");
 assert.ok(!("screenshot" in reported), "护栏3：报卡 payload 无 screenshot");
@@ -97,9 +107,238 @@ const shot=await captureInternal({context,dir,iter:1,cwd,run:async argv=>{writeF
 assert.ok(shot.passed && shot.screenshotPath.startsWith(dir));
 const noShot=await captureInternal({context,dir,iter:2,cwd,run:async()=>({passed:true})});
 assert.equal(noShot.passed,false);
-const queued=await createQueuedReporter({stateDir,card,event:{seq:9},context})( {...reported,screenshot:shot.screenshotPath,screenshotPath:shot.screenshotPath});
+const queued=await createQueuedReporter({stateDir,card,event:{seq:9},context})( {...reported,screenshot:shot.screenshotPath,screenshotPath:shot.screenshotPath},{bestSha:"aaa111",iterHistory:result.history});
 const queuedReport=JSON.parse(readFileSync(join(stateDir,"workbench-report-queue",queued+".json"),"utf8"));
 assert.ok(!("screenshot" in queuedReport)&&!("screenshotPath" in queuedReport));
 assert.equal(loadContext(stateDir,queued).checkpoint,true);
+assert.equal(loadContext(stateDir,queued).bestSha,"aaa111");
 assert.equal((await router.routeDecision({cardId:queued,decision:"continue",seen:true,seq:10})).action,"doorbell-only");
 console.log("direction, rules, internal capture, receipt and no-next gate passed");
+
+// 缺陷 1：结构化交接单（本步目标、实际改动清单、关键取舍理由、相关规矩条款）
+let receivedHandoff = null;
+await runPipeline({
+  card,
+  spec: "调整工作台心跳条样式",
+  relevantRules: ["工作台全用人话，不堆术语"],
+  builder: async () => ({
+    commitSha: "ddd444",
+    summary: "加了顶部心跳条",
+    changedFiles: ["client/src/Workbench.tsx"],
+    tradeoffs: ["沿用手账纸面色，不另起配色体系"],
+  }),
+  verify: async () => ({ passed: true, log: "" }),
+  reviewer: async ({ handoff }) => {
+    receivedHandoff = handoff;
+    return { issues: [] };
+  },
+});
+assert.equal(receivedHandoff.goal, "调整工作台心跳条样式");
+assert.deepEqual(receivedHandoff.changedFiles, ["client/src/Workbench.tsx"]);
+assert.deepEqual(receivedHandoff.tradeoffs, ["沿用手账纸面色，不另起配色体系"]);
+assert.deepEqual(receivedHandoff.relevantRules, ["工作台全用人话，不堆术语"]);
+
+// 缺陷 2：硬指标优先（报错数增加、审稿标新回归、单轮改动行数暴增）且零术语
+assert.equal(countVerifyErrors("a.ts:1:1 - error TS2304: Cannot find name\nFAILED test"), 2);
+const errStop = await runPipeline({
+  card,
+  builder: async ({ iter }) => ({ commitSha: iter === 1 ? "e111111" : "e222222", summary: "修报错", diffLines: 20 }),
+  verify: async ({ iter }) => ({ passed: false, errorCount: iter === 1 ? 1 : 3, log: "error TS1" }),
+  reviewer: async () => ({ issues: [{ severity: "P1", file: "a.ts:1", evidence: "error TS1", fixInstruction: "把报错修掉" }] }),
+});
+assert.equal(errStop.history.length, 2);
+assert.match(errStop.stopReason, /报错变多了/);
+assert.doesNotMatch(errStop.payload.summary, /pipeline|typecheck|import|commit|verify|penalty|\bP[0123]\b|盲审|流水线|返修/i);
+
+const regStop = detectRegression({
+  history: [],
+  best: { iter: 1, errorCount: 0, diffLines: 20, p0: 0, p1: 1 },
+  current: { iter: 2, errorCount: 0, diffLines: 30, p0: 0, p1: 1, newRegressions: 1, recurringIssues: 0 },
+});
+assert.equal(regStop.regressed, true);
+assert.match(regStop.reason, /引入了 1 处新问题/);
+
+const diffSpike = detectRegression({
+  history: [],
+  best: { iter: 1, errorCount: 0, diffLines: 25, p0: 0, p1: 1 },
+  current: { iter: 2, errorCount: 0, diffLines: 800, p0: 0, p1: 1, newRegressions: 0, recurringIssues: 0 },
+});
+assert.equal(diffSpike.regressed, true);
+assert.match(diffSpike.reason, /行数突然暴增/);
+
+// 缺陷 3：爆炸半径上限（默认 5 文件 + 目录边界）
+assert.equal(checkBlastRadius({ changedFiles: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"] }).ok, true);
+assert.equal(checkBlastRadius({ changedFiles: ["1.ts", "2.ts", "3.ts", "4.ts", "5.ts", "6.ts"] }).ok, false);
+assert.equal(checkBlastRadius({ changedFiles: ["client/src/Workbench.tsx", "server/src/schema.ts"], allowedDirs: ["client/src"] }).ok, false);
+
+// 缺陷 4：直通车硬门槛 + 写锁检测 + 轻量文档同步检查（含 RULES <= 20 上限）
+assert.equal(evaluateFastTrack({ changedFiles: ["client/src/Workbench.tsx"], spec: "改一个按钮文案" }).allowed, true);
+assert.equal(evaluateFastTrack({ changedFiles: ["a", "b", "c", "d"], spec: "改四处" }).upgradeRequired, true);
+assert.equal(evaluateFastTrack({ changedFiles: ["server/src/schema.ts"], spec: "加字段" }).upgradeRequired, true);
+const lockDir = mkdtempSync(join(tmpdir(), "pipeline-lock-"));
+assert.equal(checkWriteLock(lockDir).locked, false);
+writeFileSync(join(lockDir, "workbench-pipeline.lock"), JSON.stringify({ pid: process.pid, cardId: "W-1", seq: 1 }));
+const lockInfo = checkWriteLock(lockDir);
+assert.equal(lockInfo.locked, true);
+assert.equal(lockInfo.pidAlive, true);
+assert.equal(existsSync(join(lockDir, "workbench-pipeline.lock")), true, "检查写锁绝不自动删锁");
+const docRepo = mkdtempSync(join(tmpdir(), "pipeline-docs-"));
+mkdirSync(join(docRepo, "docs"));
+writeFileSync(join(docRepo, "docs", "RULES.md"), Array.from({ length: 21 }, (_, i) => `${i + 1}. 规矩 ${i + 1}`).join("\n"));
+const syncCheck = checkDocSync({ cwd: docRepo, changedFiles: ["status-bridge/src/pipeline-runner.mjs"] });
+assert.equal(syncCheck.docSyncNeeded, true);
+assert.equal(syncCheck.rulesOverCap, true);
+
+// 缺陷 5：角色分层、网页自动降级命令行备胎、额度冷却拦截
+const futureQuota = { AIHOUSE_GPT_ASTRA_QUOTA_UNTIL: new Date(Date.now() + 3600_000).toISOString() };
+const degraded = resolveAutoMember({ member: "gpt-chat", otherMember: "gemini", env: {}, requireConfiguredCli: false });
+assert.equal(degraded.ok, true);
+assert.equal(degraded.resolved, "gpt-astra");
+assert.equal(degraded.degradedFrom, "gpt-chat");
+const blockedByQuota = resolveAutoMember({ member: "gpt-chat", otherMember: "gemini", env: futureQuota, requireConfiguredCli: false });
+assert.equal(blockedByQuota.ok, false);
+assert.equal(blockedByQuota.reason, "web-no-fallback");
+const sameFamilyBlocked = resolveAutoMember({ member: "gemini-web", otherMember: "gemini", env: {}, requireConfiguredCli: false });
+assert.equal(sameFamilyBlocked.ok, false);
+
+// 缺陷 6 + 新组二：心跳/GPS 坐标条合并为一行 + 逐条确认/申请退回入口
+writeHeartbeat(stateDir, { project: "粉色别墅", member: "gemini", stage: "正在评审", iter: 1, maxIters: 3, stepIndex: 2, totalSteps: 6, reviewTier: "L2", title: "测试", startedAt: Date.now(), timeoutMs: 900000 });
+const hbSaved = JSON.parse(readFileSync(join(stateDir, "workbench-heartbeat.json"), "utf8"));
+assert.equal(hbSaved.active, true);
+assert.equal(hbSaved.project, "粉色别墅");
+assert.equal(hbSaved.stepIndex, 2);
+assert.equal(hbSaved.totalSteps, 6);
+assert.equal(hbSaved.reviewTier, "L2");
+clearHeartbeat(stateDir);
+assert.equal(existsSync(join(stateDir, "workbench-heartbeat.json")), false);
+const wbSource = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
+assert.match(wbSource, /WorkbenchGpsBar/);
+assert.doesNotMatch(wbSource, /WorkbenchHeartbeatBar/, "心跳条与 GPS 坐标条必须合并为唯一一行");
+assert.match(wbSource, /parseSummaryItems/);
+assert.match(wbSource, /退回旧版/);
+
+// 补充硬规则第一组：改前分流定审级（L0/L1/L2，敏感强制 L2，只升不降，降级需小叽/Jade 拍板）
+const l0Tier = determineReviewTier({ mode: "fast-track", plannedFiles: ["client/src/Workbench.tsx"], spec: "微调按钮文案" });
+assert.equal(l0Tier.tier, "L0");
+const l1Tier = determineReviewTier({ mode: "internal", plannedFiles: ["client/src/Workbench.tsx"], spec: "优化卡片折叠交互" });
+assert.equal(l1Tier.tier, "L1");
+const sensitiveTier = determineReviewTier({ mode: "fast-track", plannedFiles: ["server/src/privileged.ts"], spec: "小改一行" });
+assert.equal(sensitiveTier.tier, "L2");
+assert.equal(sensitiveTier.isSensitive, true);
+const autoUpgrade = determineReviewTier({ mode: "fast-track", lockedTier: "L0", changedFiles: ["status-bridge/src/pipeline-runner.mjs"], spec: "改文案" });
+assert.equal(autoUpgrade.tier, "L2");
+assert.equal(autoUpgrade.upgradedFrom, "L0");
+const selfDowngradeDenied = determineReviewTier({ mode: "formal", lockedTier: "L2", requestedTier: "L1", plannedFiles: ["client/src/Workbench.tsx"], spec: "常规调整" });
+assert.equal(selfDowngradeDenied.downgradeBlocked, true);
+assert.equal(selfDowngradeDenied.tier, "L2");
+const chiiDowngradeOk = determineReviewTier({ mode: "formal", lockedTier: "L2", requestedTier: "L1", plannedFiles: ["client/src/Workbench.tsx"], spec: "常规调整", downgradeApprovedBy: "chii" });
+assert.equal(chiiDowngradeOk.downgradeBlocked, false);
+assert.equal(chiiDowngradeOk.tier, "L1");
+const sensitiveDowngradeDenied = determineReviewTier({ mode: "formal", lockedTier: "L2", requestedTier: "L1", plannedFiles: ["server/src/workbench.ts"], spec: "改拍板逻辑", downgradeApprovedBy: "chii" });
+assert.equal(sensitiveDowngradeDenied.downgradeBlocked, true);
+assert.equal(sensitiveDowngradeDenied.tier, "L2");
+
+// L0 直通运行：只跑机器检查，不调用 AI reviewer
+let l0ReviewerCalled = false;
+const l0Run = await runPipeline({
+  card,
+  reviewTier: "L0",
+  builder: async () => ({ commitSha: "l000001", summary: "改了错别字", changedFiles: ["client/src/Workbench.tsx"] }),
+  verify: async () => ({ passed: true, log: "" }),
+  reviewer: async () => { l0ReviewerCalled = true; return { issues: [] }; },
+});
+assert.equal(l0ReviewerCalled, false, "L0 直通只需机器检查，不走 AI 评审");
+assert.equal(l0Run.history.length, 1);
+
+// 举证制 + 无罪推定 PASS + 分级处置（无证据 P1 自动降 P2 放行，P2/P3 不阻塞不返修）
+const evEval = evaluateEvidenceIssues([
+  { severity: "P1", fixInstruction: "我觉得颜色可以再好看一点", evidence: "感觉不太好" },
+  { severity: "P3", fixInstruction: "变量命名可以更顺口" },
+]);
+assert.equal(evEval.blockingIssues.length, 0);
+assert.equal(evEval.downgradedNoEvidence.length, 1);
+assert.equal(evEval.innocentPass, true);
+const innocentRun = await runPipeline({
+  card,
+  reviewTier: "L2",
+  builder: async () => ({ commitSha: "pass001", summary: "调了样式" }),
+  verify: async () => ({ passed: true, log: "" }),
+  reviewer: async () => ({
+    issues: [
+      { severity: "P1", fixInstruction: "感觉还可以更精致一点" },
+      { severity: "P2", fixInstruction: "注释可以顺手补一句" },
+      { severity: "P3", fixInstruction: "空行可以少一行" },
+    ],
+  }),
+});
+assert.equal(innocentRun.history.length, 1, "无证据 P1 自动降 P2，P2/P3 不返修，一轮无罪推定放行");
+assert.equal(innocentRun.stopReason, null);
+assert.equal(innocentRun.downgradedNoEvidenceCount, 1);
+assert.equal(innocentRun.advisoryIssues.length, 3);
+assert.equal(isBetterRound({ verifyPassed: true, errorCount: 0, p0: 0, p1: 0, newRegressions: 0 }, { verifyPassed: true, errorCount: 0, p0: 0, p1: 1, newRegressions: 0 }), true);
+
+// 干活 AI 申诉 + 小叽裁决（申诉期间不自动返修、不自动放行，裁决落盘）
+const appealState = mkdtempSync(join(tmpdir(), "pipeline-appeal-"));
+const appealedRun = await runPipeline({
+  card,
+  reviewTier: "L2",
+  stateDir: appealState,
+  isSensitive: true,
+  builder: async () => ({ commitSha: "app001", summary: "调整权限校验" }),
+  verify: async () => ({ passed: true, log: "" }),
+  reviewer: async () => ({
+    issues: [{ severity: "P1", file: "server/src/workbench.ts:28", evidence: "第 28 行未拦截某词", fixInstruction: "补拦截规则" }],
+  }),
+  onAppeal: async () => ({
+    counterEvidence: "该词属于业务正常用语，已在 RULES.md 第 5 条明确允许",
+    rationale: "避免误杀正常人话卡片",
+  }),
+});
+assert.equal(appealedRun.history.length, 1, "申诉后立刻停下不自动返修");
+assert.ok(appealedRun.appealPending && appealedRun.appealPending.status === "pending");
+const appeals = listAppeals(appealState);
+assert.equal(appeals.length, 1);
+assert.throws(() => ruleAppeal({ stateDir: appealState, appealId: appeals[0].id, ruler: "gpt-astra", decision: "overturn" }), /只能由小叽/);
+const ruled = ruleAppeal({ stateDir: appealState, appealId: appeals[0].id, ruler: "chii", decision: "overturn", reason: "核对规矩后采纳反证" });
+assert.equal(ruled.status, "overturned");
+assert.equal(ruled.ruling.ruler, "chii");
+
+// 补充硬规则第二组：锁死步骤地图 + 里程碑强制汇报卡（默认 3 步） + 强制暂停异常卡
+const mapState = mkdtempSync(join(tmpdir(), "pipeline-map-"));
+const parsedSteps = parseStepsMarkdown([
+  "1. 准备配置 @GPT",
+  "2. 接入审级分流 @GPT",
+  "3. 落地举证制 @GPT",
+  "4. 接入工作台 GPS 条 @GPT",
+  "5. 全量核验 @Gemini",
+].join("\n"));
+assert.equal(parsedSteps.length, 5);
+const lockedMap = lockStepMap({ stateDir: mapState, project: "粉色别墅", mapVersion: "v1", steps: parsedSteps, milestoneInterval: 3 });
+assert.equal(lockedMap.totalSteps, 5);
+assert.equal(validateStepExecution({ stepMap: lockedMap, requestedStepIndex: 1, mapVersion: "v1" }).ok, true);
+assert.equal(validateStepExecution({ stepMap: lockedMap, requestedStepIndex: 3, mapVersion: "v1" }).reasonType, "step-map-drift", "禁止跳步");
+assert.equal(validateStepExecution({ stepMap: lockedMap, requestedStepIndex: 6, mapVersion: "v1" }).reasonType, "step-overflow", "超步强制拦截");
+assert.equal(validateStepExecution({ stepMap: lockedMap, requestedStepIndex: 1, mapVersion: "v2" }).reasonType, "step-map-drift", "禁止私自换地图版本");
+assert.equal(validateStepExecution({ stepMap: lockedMap, requestedSteps: [...parsedSteps, { id: "S6", title: "私自加步" }] }).reasonType, "step-map-drift", "禁止私自加步骤");
+
+advanceStepMap(mapState, "粉色别墅", { completedStep: 1, summary: "完成配置" });
+advanceStepMap(mapState, "粉色别墅", { completedStep: 2, summary: "完成审级" });
+const afterThree = advanceStepMap(mapState, "粉色别墅", { completedStep: 3, summary: "完成举证" });
+assert.equal(afterThree.completedSinceMilestone, 3);
+assert.equal(afterThree.milestonePendingApproval, true);
+assert.equal(checkMilestoneGate({ completedSinceMilestone: 3, milestoneInterval: 3 }).mustReport, true);
+assert.equal(validateStepExecution({ stepMap: afterThree, requestedStepIndex: 4 }).reasonType, "milestone-unreported", "里程碑未汇报拍板禁止继续");
+
+// 里程碑汇报卡、改道申请卡、异常暂停卡均全人话且无 screenshot
+const mCard = buildMilestoneReportPayload({ project: "粉色别墅", stepIndex: 3, totalSteps: 5, completedSummaries: ["完成前 3 步"], upcomingSteps: ["接入 GPS 条"] });
+const cCard = buildStepChangeRequestPayload({ project: "粉色别墅", currentStep: 3, totalSteps: 5, proposedChange: "在第 4 步前补一次核对", reason: "发现额外依赖" });
+const eCard = buildExceptionPausePayload({ project: "粉色别墅", reasonType: "step-timeout", stepIndex: 3, totalSteps: 5, detail: "这一步跑超过 15 分钟了" });
+for (const cardObj of [mCard, cCard, eCard]) {
+  assert.ok(!("screenshot" in cardObj));
+  assert.doesNotMatch(
+    [cardObj.title, cardObj.summary, cardObj.reviewText, cardObj.nextStep].join("\n"),
+    /pipeline|typecheck|import|commit|verify|penalty|\bP[0123]\b|盲审|流水线|返修/i,
+    "里程碑/改道/异常卡必须全人话无术语",
+  );
+}
+console.log("All guardrails (6 defects + tiering/evidence/appeal/no-score + locked step-map/GPS/milestone/exception) passed");

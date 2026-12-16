@@ -13,8 +13,17 @@
 // 3. 截图不发验收：截图只存 .aihouse/runs/<runId>/ 本地、只传盲审会话；
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
 import {inspectAssetChanges} from "../../scripts/check-repo-assets.mjs";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection, prepareRun, captureInternal, memberCaller, command, repoRoot, appearancePolicy, validAppearanceSweep } from "./pipeline-host.mjs";
+import { mkdirSync } from "node:fs";
+import {
+  plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection,
+  prepareRun, captureInternal, memberCaller, command, repoRoot, appearancePolicy,
+  validAppearanceSweep, DEFAULT_BLAST_RADIUS_MAX_FILES, DEFAULT_STEP_TIMEOUT_MS,
+  DEFAULT_MILESTONE_INTERVAL, TIER_ORDER,
+  resolveAutoMember, buildReviewHandoff, extractRelevantRules, sanitizeTradeoffs,
+  sanitizeDeferredSiblings, checkBlastRadius, evaluateFastTrack, checkDocSync,
+  writeHeartbeat, clearHeartbeat, determineReviewTier, evaluateEvidenceIssues,
+  fileAppeal, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
+} from "./pipeline-host.mjs";
 import { join } from "node:path";
 
 import { createSpatialHooks } from "./pipeline-spatial.mjs";
@@ -26,8 +35,91 @@ export function assertCardGate(card) {
     throw Error("pipeline: card not approved (continue) by Jade; refusing to advance");
 }
 
-export function penaltyOf({ p0 = 0, p1 = 0, p2 = 0, verifyPassed = true }) {
-  return p0 * 10 + p1 * 3 + p2 + (verifyPassed ? 0 : 5);
+/**
+ * 客观硬指标比较（彻底废除综合打分/扣分）：
+ * 仅按确定性优先级比较：机器检查通过 > 确定性报错数更少 > 有证据 P0 更少 > 有证据 P1 更少 > 新回归更少。
+ * P2/P3 不影响优劣与放行判定。
+ */
+export function isBetterRound(current, best) {
+  if (!best) return true;
+  if (Boolean(current.verifyPassed) !== Boolean(best.verifyPassed)) return Boolean(current.verifyPassed);
+  if ((current.errorCount ?? 0) !== (best.errorCount ?? 0)) return (current.errorCount ?? 0) < (best.errorCount ?? 0);
+  if ((current.p0 ?? 0) !== (best.p0 ?? 0)) return (current.p0 ?? 0) < (best.p0 ?? 0);
+  if ((current.p1 ?? 0) !== (best.p1 ?? 0)) return (current.p1 ?? 0) < (best.p1 ?? 0);
+  if ((current.newRegressions ?? 0) !== (best.newRegressions ?? 0)) return (current.newRegressions ?? 0) < (best.newRegressions ?? 0);
+  return false;
+}
+
+/** 从自动检查日志里统计确定性报错条数（硬指标优先）。 */
+export function countVerifyErrors(log) {
+  if (typeof log !== "string" || !log.trim()) return 0;
+  let count = 0;
+  for (const line of log.split("\n")) {
+    if (/(?:\berror\s+TS\d+\b|\bFAILED\b|\bAssertionError\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bOVERLAP:|^\s*Error:)/i.test(line)) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function issueSignatures(issues) {
+  if (!Array.isArray(issues)) return new Set();
+  return new Set(
+    issues
+      .filter((i) => i.severity === "P0" || i.severity === "P1")
+      .map((i) => `${i.file ?? ""}|${i.rubricId ?? ""}|${(i.fixInstruction ?? "").slice(0, 40)}`)
+      .filter((s) => s !== "||"),
+  );
+}
+
+/**
+ * 纯客观硬指标退化判据（已废除综合打分/扣分）：
+ * 1. 自动检查报错数增加；
+ * 2. 评审有证据标出引入新回归（issue.regression === true）；
+ * 3. 有证据的必须改问题（P0/P1）反而变多；
+ * 4. 同类必须改问题回潮且未减少；
+ * 5. 单轮改动行数暴增。
+ * 所有返回文案均为人话，不含术语。
+ */
+export function detectRegression({ history, current, best, diffLimit = 500 }) {
+  if (!best || current.iter <= 1) return { regressed: false, reason: null };
+  if (current.errorCount > best.errorCount) {
+    return {
+      regressed: true,
+      reason: `第 ${current.iter} 轮自动检查报错变多了（从 ${best.errorCount} 条涨到 ${current.errorCount} 条），我停下来保现场了，改动都留着没动，等你定留哪一版`,
+    };
+  }
+  if (current.newRegressions > 0) {
+    return {
+      regressed: true,
+      reason: `第 ${current.iter} 轮被评审举证标出引入了 ${current.newRegressions} 处新问题，我停下来保现场了，改动都留着没动，等你定留哪一版`,
+    };
+  }
+  if ((current.p0 ?? 0) > (best.p0 ?? 0) || ((current.p0 ?? 0) === (best.p0 ?? 0) && (current.p1 ?? 0) > (best.p1 ?? 0))) {
+    return {
+      regressed: true,
+      reason: `第 ${current.iter} 轮必须改的硬伤反而比前面更多了，我停下来保现场了，改动都留着没动，等你定留哪一版`,
+    };
+  }
+  if (current.recurringIssues > 0 && ((current.p0 ?? 0) + (current.p1 ?? 0)) >= ((best.p0 ?? 0) + (best.p1 ?? 0))) {
+    return {
+      regressed: true,
+      reason: `第 ${current.iter} 轮出现同类硬伤回潮，我停下来保现场了，改动都留着没动，等你定留哪一版`,
+    };
+  }
+  if (
+    Number.isFinite(current.diffLines) &&
+    current.diffLines > diffLimit &&
+    Number.isFinite(best.diffLines) &&
+    best.diffLines > 0 &&
+    current.diffLines >= best.diffLines * 3
+  ) {
+    return {
+      regressed: true,
+      reason: `第 ${current.iter} 轮改动行数突然暴增（${current.diffLines} 行），为了防改动失控我先停下来保现场，等你定留哪一版`,
+    };
+  }
+  return { regressed: false, reason: null };
 }
 
 // 卡文案铁律（2026-12-16 Jade 定）：标题/说明/评审/下一步全用人话，
@@ -40,34 +132,155 @@ export function formatMetricsReport(history, best) {
     if (h.p0) problems.push(`${h.p0} 个必须改的大问题`);
     if (h.p1) problems.push(`${h.p1} 个要改的问题`);
     if (h.p2) problems.push(`${h.p2} 个小毛病`);
+    const extra = [];
+    if (h.errorCount > 0) extra.push(`报错 ${h.errorCount} 条`);
+    if (h.diffLines > 0) extra.push(`改动约 ${h.diffLines} 行`);
     return (
-      `第 ${h.iter} 轮：${h.verifyPassed ? "自动检查通过了" : "自动检查没通过"}，` +
+      `第 ${h.iter} 轮：${h.verifyPassed ? "自动检查通过了" : "自动检查没通过"}` +
+      `${extra.length ? `（${extra.join("，")}）` : ""}，` +
       `评审${problems.length ? `挑出 ${problems.join("、")}` : "没挑出问题"}` +
       `${h.summary ? `。这一轮干的是：${plain(h.summary,"已按施工要求修改")}` : ""}`
     );
   });
-  if (best && history.length > 1)
-    lines.push(`几轮里最好的是第 ${best.iter} 轮。我没有自己退回旧版，留哪一版等你定。`);
+  if (best && history.length > 1) {
+    const tag = typeof best.commitSha === "string" && best.commitSha.length >= 7 ? `（版本 ${best.commitSha.slice(0, 7)}）` : "";
+    lines.push(`几轮里最好的是第 ${best.iter} 轮${tag}。我没有自己退回旧版，留哪一版等你定。`);
+  }
   return lines.join("\n");
 }
 
-const severityWords = { P0: "必须改", P1: "要改", P2: "小毛病" };
+const severityWords = { P0: "必须改", P1: "要改", P2: "小建议（不挡放行）", P3: "顺手记下（不挡放行）" };
+const tierHumanLabel = { L0: "机器直通检查", L1: "内部复核", L2: "跨家复核" };
+
+/** 里程碑汇报卡（每满 3–4 步强制停下汇报，未看未拍不继续） */
+export function buildMilestoneReportPayload({
+  actor = "chii",
+  project = "粉色别墅",
+  stepIndex,
+  totalSteps,
+  completedSummaries = [],
+  upcomingSteps = [],
+  latestSha,
+  changedFiles = [],
+}) {
+  const doneList = completedSummaries.length
+    ? completedSummaries.map((s, i) => `${i + 1}. ${plain(s, "已完成这一步")}`).join("\n")
+    : "最近几步都已按锁定地图完成。";
+  const nextList = upcomingSteps.length
+    ? upcomingSteps.map((s, i) => `${i + 1}. ${plain(s, "按地图推进下一步")}`).join("\n")
+    : "已走到本阶段末尾，等你确认收尾。";
+  const payload = {
+    actor,
+    title: plain(`[${project}] 里程碑汇报：已走到第 ${stepIndex}/${totalSteps} 步`, `[${project}] 阶段里程碑汇报`, 120),
+    summary:
+      `当前进度：已经走完第 ${stepIndex} 步（共 ${totalSteps} 步），按规矩停下来向你汇报。\n` +
+      `这几步做了啥：\n${doneList}\n` +
+      `接下来打算做：\n${nextList}`,
+    changedFiles,
+    reviewBy: "chii",
+    reviewText: "按里程碑规矩暂停汇报，等你看过拍板后再往下走。",
+    nextStep: "点「继续」我就按锁定路线接着做下面几步；点「改方向」可以调整后续路线；点「先停」就停在这里。没看过没拍板绝不会自己往前跑。",
+    commitSha: latestSha ?? undefined,
+  };
+  delete payload.screenshot;
+  return payload;
+}
+
+/** 步骤加步/改道申请卡（开工锁死地图后，确需改道必须先申请等 Jade 拍板） */
+export function buildStepChangeRequestPayload({
+  actor = "chii",
+  project = "粉色别墅",
+  currentStep,
+  totalSteps,
+  proposedChange,
+  reason,
+  latestSha,
+}) {
+  const payload = {
+    actor,
+    title: plain(`[${project}] 申请调整路线（当前停在第 ${currentStep}/${totalSteps} 步）`, `[${project}] 申请调整步骤路线`, 120),
+    summary:
+      `现在停在锁定路线的第 ${currentStep} 步（共 ${totalSteps} 步），没有擅自改道。\n` +
+      `想怎么调：${plain(proposedChange, "需要微调后续步骤顺序或增补步骤")}\n` +
+      `为什么想调：${plain(reason, "现场发现原路线需要补充调整")}`,
+    changedFiles: [],
+    reviewBy: "chii",
+    reviewText: "开工前路线已锁死，未经你拍板前绝不先斩后奏。",
+    nextStep: "点「继续」同意按新路线更新并往下做；点「改方向」告诉我想怎么调；点「先停」保持现状不动。",
+    commitSha: latestSha ?? undefined,
+  };
+  delete payload.screenshot;
+  return payload;
+}
+
+/** 强制暂停异常卡（超时、超步、返修超 3 轮、里程碑未汇报强行继续等） */
+export function buildExceptionPausePayload({
+  actor = "chii",
+  project = "粉色别墅",
+  reasonType,
+  stepIndex,
+  totalSteps,
+  detail,
+  changedFiles = [],
+  commitSha,
+}) {
+  const where = Number.isInteger(stepIndex) && Number.isInteger(totalSteps)
+    ? `第 ${stepIndex}/${totalSteps} 步`
+    : "当前这一步";
+  const reasonTitles = {
+    "step-timeout": `[${project}] 异常暂停：${where}超时，已保现场`,
+    "step-overflow": `[${project}] 异常暂停：超出锁定步数，已拦下`,
+    "step-map-drift": `[${project}] 异常暂停：发现偏离锁定路线，已停在原步`,
+    "repair-limit": `[${project}] 异常暂停：连改三轮仍有硬伤，已保现场`,
+    "milestone-unreported": `[${project}] 异常暂停：到了里程碑还没汇报拍板，已拦下`,
+    "appeal-pending": `[${project}] 暂停等待裁决：成员对评审结论提出申诉`,
+  };
+  const payload = {
+    actor,
+    title: plain(reasonTitles[reasonType] ?? `[${project}] 异常暂停：${where}已停下保现场`, `[${project}] 异常暂停，已保现场`, 120),
+    summary:
+      `卡在哪里：${where}。\n` +
+      `发生了什么：${plain(detail, "触发了保护规则，已自动暂停")}\n` +
+      `现场状态：所有改动都原封不动留在本机，没有删文件，也没有自动退回旧版，绝不会自己硬往下跑。`,
+    changedFiles,
+    reviewBy: "chii",
+    reviewText: "已按保护规矩强制暂停，等你看过现场再定下一步。",
+    nextStep: "请你选一个：点「改方向」写明怎么处理或改道；点「先停」就彻底停在这里；核对妥当后再点「继续」。",
+    commitSha: commitSha ?? undefined,
+  };
+  delete payload.screenshot;
+  return payload;
+}
 
 // 报卡 payload：护栏 3 在这里写死——screenshot 永远不进卡。
-export function buildReportPayload({ actor, title, history, best, latestSha, reviewer, issues, stopReason, changedFiles = [], visualUnverified = false, reviewSkipped = false }) {
+export function buildReportPayload({
+  actor, title, history, best, latestSha, reviewer, issues, advisoryIssues = [],
+  downgradedNoEvidenceCount = 0, reviewTier = "L2", stopReason, changedFiles = [],
+  visualUnverified = false, reviewSkipped = false, appealPending = null,
+}) {
+  const tierNote = tierHumanLabel[reviewTier] ? `本次按规则走的是：${tierHumanLabel[reviewTier]}。` : "";
+  const advisoryNote = advisoryIssues.length
+    ? `\n另顺手记下 ${advisoryIssues.length} 条不影响放行的小建议（不挡这一版继续${downgradedNoEvidenceCount ? `，其中 ${downgradedNoEvidenceCount} 条因缺少明确依据已自动归为小建议` : ""}）。`
+    : "";
+  const appealNote = appealPending
+    ? `\n施工成员对评审意见提出了反证申诉，当前已暂停并保留现场，等待小叽裁决后再处理。`
+    : "";
+  const blocking = (issues ?? []).filter((i) => i.severity === "P0" || i.severity === "P1");
   const payload = {
     actor,
     title: plain(title,"这一轮干完了，等你看",120),
-    summary: formatMetricsReport(history, best).slice(0,2000),
+    summary: (tierNote + "\n" + formatMetricsReport(history, best) + advisoryNote + appealNote).trim().slice(0,2000),
     changedFiles,
     reviewBy: reviewer,
     reviewText:
       (stopReason ? `为什么停在这里：${stopReason}\n` : "") +
-      (issues?.length
-        ? issues
+      (blocking.length
+        ? blocking
             .map((i) => `· ${severityWords[i.severity] ?? "要改"}：${plain(i.fixInstruction,"有一处需要再核对，具体细节已留给施工成员")}`)
             .join("\n").slice(0,3500)
-        : reviewSkipped ? "这一轮没有送去看画面。" : "评审看过了，没有挑出要改的问题。") +
+        : reviewSkipped
+          ? (reviewTier === "L0" ? "本次属于非敏感小改动，自动检查通过直接放行。" : "这一轮没有送去看画面。")
+          : "按举证规则核对完毕，没有需要拦下的硬伤，直接放行。") +
       (visualUnverified ? "\n缺少俯视、平视或改动前的对照图，画面还没看全。" : ""),
     nextStep:
       "你看完这张卡再点：点「继续」，我就按上面写的接着往下干；" +
@@ -93,19 +306,31 @@ export async function runPipeline({
   title,
   spec = "",
   rubric = "",
+  relevantRules = [],
+  reviewTier = "L2",
+  stateDir = null,
+  isSensitive = false,
+  onAppeal = null,
   builder,
   reviewer,
   verify,
   reportCard,
   maxIters = 3,
+  diffLimit = 500,
 }) {
   assertCardGate(card);
-  if (typeof builder !== "function" || typeof reviewer !== "function" || typeof verify !== "function")
-    throw Error("pipeline: builder/reviewer/verify are required");
+  if (typeof builder !== "function" || typeof verify !== "function")
+    throw Error("pipeline: builder and verify are required");
+  if (reviewTier !== "L0" && typeof reviewer !== "function")
+    throw Error("pipeline: reviewer is required for L1/L2");
   if (!Number.isInteger(maxIters) || maxIters < 1 || maxIters > 3) throw Error("invalid maxIters");
   const history = [];
+  const seenIssueSigs = new Set();
   let best = null;
   let issues = [];
+  let advisoryIssues = [];
+  let downgradedNoEvidenceCount = 0;
+  let appealPending = null;
   let latestSha = null;
   let changedFiles = [];
   let stopReason = null;
@@ -116,41 +341,121 @@ export async function runPipeline({
   for (let iter = 1; iter <= maxIters; iter++) {
     const built = await builder({ iter, issues, spec, rubric, verifyLog });
     latestSha = built?.commitSha ?? latestSha;
-    if (Array.isArray(built?.changedFiles)) changedFiles = [...new Set([...changedFiles,...built.changedFiles.filter(f=>typeof f==="string"&&!f.startsWith(".aihouse/runs/"))])].slice(0,60);
+    const iterChangedFiles = Array.isArray(built?.changedFiles)
+      ? built.changedFiles.filter((f) => typeof f === "string" && !f.startsWith(".aihouse/runs/"))
+      : [];
+    if (iterChangedFiles.length) changedFiles = [...new Set([...changedFiles, ...iterChangedFiles])].slice(0, 60);
+    const tradeoffs = sanitizeTradeoffs(built?.tradeoffs);
+    const handoff = buildReviewHandoff({
+      spec,
+      changedFiles: iterChangedFiles.length ? iterChangedFiles : changedFiles,
+      tradeoffs,
+      relevantRules,
+    });
     const checked = built?.setupBlocked
       ? { passed: false, blocked: true, log: built.setupBlocked }
-      : await verify({ iter, commitSha: latestSha, changedFiles });
+      : await verify({ iter, commitSha: latestSha, changedFiles: iterChangedFiles.length ? iterChangedFiles : changedFiles });
     verifyLog = checked?.log ?? "";
+
+    // 审级 L0：机器检查即可，通过直接放行；未通过则不跳过问题。
+    const skipAiReview = checked?.blocked === true || (reviewTier === "L0" && checked?.passed === true && !checked?.visualUnverified);
     // 护栏 3：screenshotPath 只进盲审入参，绝不进报卡 payload。
-    const reviewed = checked?.blocked ? { issues: [{ severity: "P1", fixInstruction:
-      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : checked.assetBlocked ? "发现不能进仓库的素材或内部截图，这一版没有上传。" : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
-      iter,
-      commitSha: latestSha,
-      verifyLog: checked?.log ?? "",
-      screenshotPath: checked?.screenshotPath ?? null,
-      spec,
-      rubric,
-    });
+    const reviewed = checked?.blocked ? { issues: [{ severity: "P1", machineVerified: true, evidence: checked.log || "自动检查未通过", fixInstruction:
+      built?.setupBlocked ? "先恢复生成房间清单所需的环境。"
+      : checked.assetBlocked ? "发现不能进仓库的素材或内部截图，这一版没有上传。"
+      : checked.blastRadiusBlocked ? `这一轮连带改动超出上限（${checked.log || "请缩小改动范围，跨模块同类问题只记待办"}）。`
+      : checked.fastTrackBlocked ? `这次改动超出顺手小改范围，需要走正式流程（${checked.log || "文件数或架构变更超限"}）。`
+      : checked.tierUpgradedBlocked ? `实际改动触及敏感范围，审级已自动升为 L2，需换跨家族成员复核后再放行。`
+      : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。"
+      : "自动检查挡住了这版，先修好它标出的空间问题。" }] }
+      : skipAiReview
+        ? { issues: [] }
+        : await reviewer({
+          iter,
+          commitSha: latestSha,
+          verifyLog: checked?.log ?? "",
+          screenshotPath: checked?.screenshotPath ?? null,
+          spec,
+          rubric,
+          handoff,
+          reviewTier,
+        });
     visualUnverified = checked?.visualUnverified === true || reviewed?.visualUnverified === true;
-    reviewSkipped = checked?.blocked === true;
-    if (!Array.isArray(reviewed?.issues) || reviewed.issues.some(i=>!i || !["P0","P1","P2"].includes(i.severity) || typeof i.fixInstruction!=="string" || !i.fixInstruction.trim())) throw Error("invalid review response");
-    issues = reviewed.issues.map(({severity,file,rubricId,fixInstruction})=>({severity,file,rubricId,fixInstruction:fixInstruction.replace(/[^\s]*\.aihouse[\\/]+runs[^\s]*/gi,"内部画面")}));
-    const p0 = issues.filter((i) => i.severity === "P0").length;
-    const p1 = issues.filter((i) => i.severity === "P1").length;
-    const p2 = issues.filter((i) => i.severity === "P2").length;
+    reviewSkipped = skipAiReview;
+
+    // 举证制 + 分级处置：无证据的 P0/P1 自动降为 P2 放行；P2/P3 只记录不阻塞。
+    const evaluated = evaluateEvidenceIssues(reviewed?.issues);
+    issues = evaluated.blockingIssues;
+    advisoryIssues = evaluated.advisoryIssues;
+    downgradedNoEvidenceCount = evaluated.downgradedNoEvidence.length;
+
+    const p0 = evaluated.blockingIssues.filter((i) => i.severity === "P0").length;
+    const p1 = evaluated.blockingIssues.filter((i) => i.severity === "P1").length;
+    const p2 = evaluated.advisoryIssues.filter((i) => i.severity === "P2").length;
+    const p3 = evaluated.advisoryIssues.filter((i) => i.severity === "P3").length;
+    const newRegressions = evaluated.blockingIssues.filter((i) => i.regression === true).length;
+    const currentSigs = issueSignatures(evaluated.blockingIssues);
+    const recurringIssues = iter > 1 ? [...currentSigs].filter((s) => seenIssueSigs.has(s)).length : 0;
+    for (const s of currentSigs) seenIssueSigs.add(s);
+    const errorCount = Number.isInteger(checked?.errorCount) ? checked.errorCount : countVerifyErrors(verifyLog);
+    const diffLines = Number.isFinite(built?.diffLines) ? built.diffLines : 0;
     const verifyPassed = checked?.passed === true && !visualUnverified;
-    const penalty = penaltyOf({ p0, p1, p2, verifyPassed });
-    const entry = { iter, phase: checked?.blocked ? "verify" : "review", commitSha: latestSha, verifyPassed, p0, p1, p2, penalty, summary: plain(built?.summary,"已按施工要求修改") };
+    const entry = {
+      iter,
+      phase: checked?.blocked ? "verify" : (reviewTier === "L0" ? "verify-l0" : "review"),
+      reviewTier,
+      commitSha: latestSha,
+      verifyPassed,
+      p0, p1, p2, p3,
+      downgradedNoEvidence: downgradedNoEvidenceCount,
+      errorCount,
+      diffLines,
+      newRegressions,
+      recurringIssues,
+      summary: plain(built?.summary, "已按施工要求修改"),
+    };
     history.push(entry);
 
-    if (!best || penalty < best.penalty) best = entry;
-    else if (iter > 1 && penalty > best.penalty) {
-      // 护栏 1：恶化只停机报卡，保留现场，绝不硬回滚。
-      stopReason = `第 ${iter} 轮改得比前面还差，我停下来了，改动都留着没动，等你定留哪一版`;
+    // 干活 AI 申诉通道：对 P0/P1 判定提交反证/取舍理由，申诉期间不自动返修、也不自动放行，停下等小叽裁决。
+    if ((p0 > 0 || p1 > 0) && !checked?.blocked && typeof onAppeal === "function") {
+      const appealReq = await onAppeal({ iter, blockingIssues: evaluated.blockingIssues, commitSha: latestSha, isSensitive });
+      if (appealReq && typeof appealReq.counterEvidence === "string" && appealReq.counterEvidence.trim()) {
+        appealPending = stateDir
+          ? fileAppeal({
+            stateDir,
+            cardId: card.id,
+            iter,
+            actor,
+            severity: evaluated.blockingIssues[0]?.severity ?? "P1",
+            issueSummary: evaluated.blockingIssues.map((i) => i.fixInstruction).join("；"),
+            counterEvidence: appealReq.counterEvidence,
+            rationale: appealReq.rationale ?? "",
+            sensitive: isSensitive || reviewTier === "L2",
+          })
+          : { status: "pending", counterEvidence: appealReq.counterEvidence, rationale: appealReq.rationale ?? "" };
+        stopReason = "施工成员对评审意见提出了反证申诉，已暂停自动修改并保留现场，等待小叽裁决后再处理";
+        break;
+      }
+    }
+
+    const regressionCheck = detectRegression({ history, current: entry, best, diffLimit });
+    if (!best || (!regressionCheck.regressed && isBetterRound(entry, best))) {
+      best = entry;
+    } else if (regressionCheck.regressed) {
+      // 护栏 1：纯硬指标恶化，只停下保现场并报卡，绝不硬回滚。
+      stopReason = regressionCheck.reason;
       break;
     }
     if (checked?.assetBlocked) {
       stopReason="发现不该进仓库的文件，改动保留在本机，等你决定怎么处理。";
+      break;
+    }
+    if (checked?.fastTrackBlocked) {
+      stopReason="这次改动超出了顺手小改的范围，改动保留在本机，请改走正式流程后再继续。";
+      break;
+    }
+    if (checked?.tierUpgradedBlocked) {
+      stopReason="实际改动触及敏感范围，审级已自动升高，改动保留在本机，需安排跨家复核后再放行。";
       break;
     }
     if (built?.setupBlocked) {
@@ -158,8 +463,9 @@ export async function runPipeline({
       break;
     }
     if (visualUnverified && !checked?.blocked) {stopReason="缺少必要画面，不能算检查通过，先等你安排。";break;}
-    if (verifyPassed && p0 === 0 && p1 === 0) break; // 干净通过，出卡停住
-    if (iter === maxIters) stopReason = `来回改了 ${maxIters} 轮，还是有问题没改干净，我停下来等你定怎么办`;
+    // 无罪推定 PASS：机器检查通过且无有证据的 P0/P1，P2/P3 直接放行。
+    if (verifyPassed && p0 === 0 && p1 === 0) break;
+    if (iter === maxIters) stopReason = `来回改了 ${maxIters} 轮，还是有硬伤没改干净，我停下来保现场等你定怎么办`;
   }
 
   const payload = buildReportPayload({
@@ -168,23 +474,27 @@ export async function runPipeline({
     history,
     best,
     latestSha,
-    reviewer: reviewer.member ?? "blind-review",
+    reviewer: reviewTier === "L0" ? "机器直通" : (reviewer?.member ?? "blind-review"),
     issues,
+    advisoryIssues,
+    downgradedNoEvidenceCount,
+    reviewTier,
     stopReason,
     changedFiles,
     visualUnverified,
     reviewSkipped,
+    appealPending,
   });
   // 护栏 2：出卡即停。只报这一张 waiting 卡，不串联下一张、不自动继续。
   if (typeof reportCard === "function") await reportCard(payload);
-  return { history, best, latestSha, stopReason, payload };
+  return { history, best, latestSha, stopReason, payload, advisoryIssues, downgradedNoEvidenceCount, appealPending };
 }
 
 // Stable receipt ID: the space imports this exact card once; the next context is
 // registered BEFORE publishing the waiting card. No screenshot field ever crosses.
 export function createQueuedReporter({stateDir,card,event,context}) {
   const id="W-"+runId(card.id,event.seq);
-  return async payload=>{
+  return async (payload, meta = {})=>{
     const dir=join(stateDir,"workbench-report-queue");
     mkdirSync(dir,{recursive:true,mode:0o700});
     const report={id,actor:payload.actor,title:plain(payload.title,"这一轮先停在这里",120),
@@ -196,24 +506,135 @@ export function createQueuedReporter({stateDir,card,event,context}) {
     // Redirect always revises this job; continue only runs a separately specified
     // next construction order. No implicit rerun or automatic next job.
     if(!context.next)report.nextStep="看完再点：继续只把决定交给成员安排下一步；改方向会按你写的新要求重新做；先停就不再动。你不点就一直停在这里。";
-    saveContext(stateDir,id,{...context,checkpoint:true,next:context.next??null});
+    saveContext(stateDir,id,{
+      ...context,
+      checkpoint:true,
+      next:context.next??null,
+      ...(meta.bestSha?{bestSha:meta.bestSha}:{}),
+      ...(Array.isArray(meta.iterHistory)?{iterHistory:meta.iterHistory}:{}),
+    });
     atomicJson(join(dir,id+".json"),report);
     return id;
   };
+}
+
+function parseDiffLines(numstatLog) {
+  if (typeof numstatLog !== "string" || !numstatLog.trim()) return 0;
+  let total = 0;
+  for (const line of numstatLog.trim().split("\n")) {
+    const [added, deleted] = line.split("\t");
+    const a = Number(added), d = Number(deleted);
+    if (Number.isFinite(a)) total += a;
+    if (Number.isFinite(d)) total += d;
+  }
+  return total;
 }
 
 export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCaller,run=command}) {
   return async ({card,context,event})=>{
     assertCardGate(card);
     const id=runId(card.id,event.seq);
+    const startedAt=Date.now();
     let current=context, latestSha, changedFiles=[];
-    const reporter=payload=>createQueuedReporter({stateDir,card,event,context:current})(payload);
+    const stepTimeoutMs=Number.isFinite(context?.stepTimeoutMs)?context.stepTimeoutMs:(Number(process.env.AIHOUSE_STEP_TIMEOUT_MS)||DEFAULT_STEP_TIMEOUT_MS);
+    const reporter=(payload,meta)=>createQueuedReporter({stateDir,card,event,context:current})(payload,meta);
     try {
       assertContext(context);
+      const projectName = current.project || (typeof current.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
+      const tierDecision = determineReviewTier({
+        mode: current.mode ?? "formal",
+        plannedFiles: current.plannedFiles,
+        spec: current.spec,
+        visual: current.visual === true,
+        requestedTier: current.reviewTier ?? null,
+        lockedTier: current.lockedReviewTier ?? null,
+        downgradeApprovedBy: current.downgradeApprovedBy ?? null,
+        sensitivePolicy: current.sensitivePolicy,
+      });
+      if (tierDecision.downgradeBlocked) {
+        throw Object.assign(Error(tierDecision.downgradeReason), {
+          stuckAlert: true,
+          reasonType: "step-map-drift",
+          plainReason: tierDecision.downgradeReason,
+        });
+      }
+      const lockedReviewTier = tierDecision.tier;
+      const stepMap = current.stepMap ?? loadStepMap(stateDir, projectName);
+      if (stepMap) {
+        const stepCheck = validateStepExecution({
+          stepMap,
+          requestedStepIndex: current.stepIndex ?? stepMap.currentStep,
+          requestedStepId: current.stepId,
+          requestedSteps: current.requestedSteps,
+          mapVersion: current.mapVersion,
+        });
+        if (!stepCheck.ok) {
+          throw Object.assign(Error(stepCheck.reason), {
+            stuckAlert: true,
+            reasonType: stepCheck.reasonType,
+            plainReason: stepCheck.reason,
+          });
+        }
+      }
+      const stepIndex = current.stepIndex ?? stepMap?.currentStep ?? undefined;
+      const totalSteps = current.totalSteps ?? stepMap?.totalSteps ?? undefined;
+
+      const isRealCli = call === memberCaller;
+      const builderRes = resolveAutoMember({ member: current.builder, otherMember: lockedReviewTier === "L2" ? current.reviewer : null, requireConfiguredCli: isRealCli });
+      if (!builderRes.ok) throw Object.assign(Error(builderRes.message), { stuckAlert: true, plainReason: builderRes.message });
+      let reviewerResolved = current.reviewer ?? current.builder;
+      const degradedNotes = [];
+      if (builderRes.degradedFrom) degradedNotes.push(`原定由 ${builderRes.degradedFrom} 施工，已自动改由命令行成员 ${builderRes.resolved} 顶上`);
+      if (lockedReviewTier !== "L0") {
+        const reviewerRes = resolveAutoMember({
+          member: current.reviewer ?? builderRes.resolved,
+          otherMember: lockedReviewTier === "L2" ? builderRes.resolved : null,
+          requireConfiguredCli: isRealCli,
+        });
+        if (!reviewerRes.ok) throw Object.assign(Error(reviewerRes.message), { stuckAlert: true, plainReason: reviewerRes.message });
+        if (reviewerRes.degradedFrom) degradedNotes.push(`原定由 ${reviewerRes.degradedFrom} 评审，已自动改由命令行成员 ${reviewerRes.resolved} 顶上`);
+        reviewerResolved = reviewerRes.resolved;
+      }
+      current = {
+        ...current,
+        project: projectName,
+        builder: builderRes.resolved,
+        reviewer: reviewerResolved,
+        reviewTier: lockedReviewTier,
+        lockedReviewTier,
+        ...(Number.isInteger(stepIndex) ? { stepIndex } : {}),
+        ...(Number.isInteger(totalSteps) ? { totalSteps } : {}),
+      };
+
+      if (current.mode === "fast-track") {
+        const preGate = evaluateFastTrack({ spec: current.spec });
+        if (preGate.upgradeRequired) {
+          throw Object.assign(Error(preGate.reasons.join("；")), {
+            stuckAlert: true,
+            plainReason: `这次改动不适合走顺手小改直通车（${preGate.reasons.join("；")}），已拦下，请改走正式流程。`,
+          });
+        }
+      }
+
+      const emitHeartbeat = (member, stage, iter) => writeHeartbeat(stateDir, {
+        project: projectName,
+        member,
+        stage,
+        iter,
+        maxIters: current.maxIters ?? 3,
+        stepIndex,
+        totalSteps,
+        reviewTier: lockedReviewTier,
+        title: current.title ?? "仓库任务",
+        startedAt,
+        timeoutMs: stepTimeoutMs,
+      });
+      emitHeartbeat(current.builder, "准备开工", 1);
       const baseSha=await syncMain(cwd,run);
       latestSha=baseSha;
-      if(card.decision==="redirect")current=await translateDirection({context,note:event.note,id,cwd,call});
+      if(card.decision==="redirect")current=await translateDirection({context:current,note:event.note,id,cwd,call});
       const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
+      const relevantRules=extractRelevantRules({cwd,rubric});
       const appearance=current.visual===true?appearancePolicy(current):null;
       const spatial=createSpatialHooks(appearance?{...current,spatial:true}:current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}),cwd);
       if(current.visual===true&&!current.screenshotCmd){
@@ -235,25 +656,37 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         ...(nightRequired?[["nightOverhead","overhead","night",appearance?wholeZone:zone]]:[]),
         ["eyeLevel","eyeLevel","day",zone],...(nightRequired?[["nightEyeLevel","eyeLevel","night",zone]]:[])];
       const beforeKey=(key)=>"before"+key[0].toUpperCase()+key.slice(1);
-      const buildCall=call(current.builder,cwd),reviewCall=call(current.reviewer,cwd);
+      const buildCall=call(current.builder,cwd,{timeoutMs:stepTimeoutMs});
+      const reviewCall=lockedReviewTier==="L0"?null:call(current.reviewer,cwd,{timeoutMs:stepTimeoutMs});
+      const maxChangedFiles=current.maxChangedFiles??DEFAULT_BLAST_RADIUS_MAX_FILES;
+      const deferredSiblings=[];
       let latestSweep;
+      let prevRoundSha=baseSha;
       const builder=async ({iter,issues,spec,rubric,verifyLog})=>{
+        emitHeartbeat(current.builder, "正在修改", iter);
         const spatialContext=await spatial.beforeBuilder();
         if(spatialContext?.failed)return {setupBlocked:spatialContext.log,commitSha:latestSha};
-        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
-          instruction:"干净会话，只做施工单范围，只提交到本机当前分支，由工作台在检查通过后推送；施工成员不得自行推送。禁止硬回滚、强推、改写历史和提交 .aihouse/runs、内部日志及模型源文件。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。"});
+        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),maxChangedFiles,...(current.allowedDirs?{allowedDirs:current.allowedDirs}:{}),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
+          instruction:`干净会话，只做施工单范围，单轮连带改动不超过 ${maxChangedFiles} 个文件；跨模块同类隐患只记入 deferredSiblings 数组，不在本轮动刀。只提交到本机当前分支，由工作台在检查通过后推送；施工成员不得自行推送。禁止硬回滚、强推、改写历史和提交 .aihouse/runs、内部日志及模型源文件。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles,tradeoffs:[关键取舍理由],deferredSiblings:[跨模块同类待办]}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。`});
         latestSweep=built.appearanceSweep;
+        for (const item of sanitizeDeferredSiblings(built.deferredSiblings)) {
+          if (!deferredSiblings.includes(item)) deferredSiblings.push(item);
+        }
         const head=await run(["git","rev-parse","HEAD"],{cwd});
         const status=await run(["git","status","--porcelain"],{cwd});
         if(!head.passed||!status.passed||status.log.trim()||!built.commitSha||head.log.trim()!==built.commitSha)throw Error("builder did not leave a clean committed HEAD");
+        const roundFrom=prevRoundSha;
         latestSha=built.commitSha;
+        prevRoundSha=latestSha;
         const ancestor=await run(["git","merge-base","--is-ancestor",baseSha,latestSha],{cwd});
         if(!ancestor.passed)throw Error("history changed; stop without rollback");
         const diff=await run(["git","diff","--name-only",baseSha,latestSha],{cwd});
         if(!diff.passed)throw Error("cannot inspect changed files");
         changedFiles=diff.log.trim().split("\n").filter(Boolean);
         if(changedFiles.some(f=>f.startsWith(".aihouse/runs/")))throw Error("internal evidence staged; preserve locally and stop");
-        return {...built,changedFiles};
+        const numstat=await run(["git","diff","--numstat",roundFrom,latestSha],{cwd});
+        const diffLines=numstat.passed?parseDiffLines(numstat.log):0;
+        return {...built,changedFiles,diffLines};
       };
       const images={...(current.spatialScreenshots??{})};
       if(multiAngle){
@@ -263,24 +696,47 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
           images[beforeKey(key)]=shot.screenshotPath;
         }
       }
-      const reviewer=async ({iter,commitSha,verifyLog,screenshotPath,spec,rubric})=>{
+      const reviewer=async ({iter,commitSha,verifyLog,screenshotPath,spec,rubric,handoff})=>{
+        emitHeartbeat(current.reviewer, "正在评审", iter);
         const diff=await run(["git","diff",baseSha,commitSha],{cwd});
         if(!diff.passed)throw Error("cannot inspect diff");
         const spatialReview=spatial.review(images);
-        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,...(spatialReview?{spatialReview}:{}),...(appearance?{appearancePolicy:appearance,appearanceSweep:latestSweep}:{}),
-          diffBase:baseSha,instruction:"独立干净会话。读取真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}；fixInstruction 用大白话。没有真实画面不得声称看过。若收到 appearancePolicy，按 reviewOrder 先读全景前后图，找同类里新增的亮暗、色差或材质异常，再看局部；核实共用设置、刻意例外和范围外未变。只有看过真实全景、局部及共用设置才另回 appearanceReviewed:true。"});
+        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,handoff,reviewTier:lockedReviewTier,...(spatialReview?{spatialReview}:{}),...(appearance?{appearancePolicy:appearance,appearanceSweep:latestSweep}:{}),
+          diffBase:baseSha,instruction:"独立干净会话。先读结构化交接单 handoff（含本步目标、实际改动清单、关键取舍理由、相关规矩条款），再读真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。实行举证制与无罪推定：已废除打分制，每条 P0/P1 意见必须附具体证据 evidence（机器检查结果、具体文件行号/位置、复现步骤或对照规矩条款），没证据会被系统自动降为 P2 放行；P2/P3 只记录不阻塞。尊重 handoff.tradeoffs 里合理且不违背规矩的刻意取舍，严禁硬凑毛病；无证据证明有硬伤时直接返回空 issues:[]。只回 JSON {issues:[{severity:P0|P1|P2|P3,file,rubricId,evidence,fixInstruction,regression?:boolean}],deferredSiblings?:[跨模块待办]}；fixInstruction 用大白话，若属于本轮新引入的回归请标 regression:true。没有真实画面不得声称看过。若收到 appearancePolicy，按 reviewOrder 先读全景前后图，找同类里新增的亮暗、色差或材质异常，再看局部；核实共用设置、刻意例外和范围外未变。只有看过真实全景、局部及共用设置才另回 appearanceReviewed:true。"});
+        for (const item of sanitizeDeferredSiblings(reviewed.deferredSiblings)) {
+          if (!deferredSiblings.includes(item)) deferredSiblings.push(item);
+        }
         const viewsMissing=spatialReview!==null&&viewPlan.some(([a])=>!spatialReview.images[a]||!spatialReview.images[beforeKey(a)]);
         const appearanceMissing=appearance&&(reviewed.appearanceReviewed!==true||reviewed.visualUnverified===true||viewsMissing);
         const issues=Array.isArray(reviewed.issues)?reviewed.issues:[];
-        if(appearanceMissing)issues.push({severity:"P1",rubricId:"appearance-family-sweep",
+        if(appearanceMissing)issues.push({severity:"P1",rubricId:"appearance-family-sweep",machineVerified:true,evidence:"全景或局部对照核对未完成",
           fixInstruction:"还没按全景核对同类，再看一遍整体和局部，确认共用设置和例外。"});
         return {...reviewed,issues,visualUnverified:appearanceMissing||reviewed.visualUnverified===true||(current.spatialVisual!==false&&viewsMissing)};
       };
       reviewer.member=current.reviewer;
-      const verify=async ({iter,changedFiles})=>{
+      const verify=async ({iter,changedFiles:files})=>{
+        emitHeartbeat(current.builder, "自动检查", iter);
         const assets=inspectAssetChanges({cwd,base:baseSha,head:latestSha});
         if(assets.problems.length)return {passed:false,blocked:true,assetBlocked:true,log:assets.problems.join("\n")};
-        const spatialResult=await spatial.verify(changedFiles);
+        const actualTier = determineReviewTier({
+          mode: current.mode ?? "formal",
+          plannedFiles: current.plannedFiles,
+          changedFiles: files,
+          spec: current.spec,
+          visual: current.visual === true,
+          lockedTier: lockedReviewTier,
+          sensitivePolicy: current.sensitivePolicy,
+        });
+        if (TIER_ORDER[actualTier.tier] > TIER_ORDER[lockedReviewTier]) {
+          return { passed: false, blocked: true, tierUpgradedBlocked: true, log: actualTier.reasons.join("；") };
+        }
+        if (current.mode === "fast-track") {
+          const ft = evaluateFastTrack({ changedFiles: files, spec: current.spec });
+          if (ft.upgradeRequired) return { passed: false, blocked: true, fastTrackBlocked: true, log: ft.reasons.join("；") };
+        }
+        const blast = checkBlastRadius({ changedFiles: files, maxFiles: maxChangedFiles, allowedDirs: current.allowedDirs });
+        if (!blast.ok) return { passed: false, blocked: true, blastRadiusBlocked: true, log: blast.reason };
+        const spatialResult=await spatial.verify(files);
         if(spatialResult.blocked)return {passed:false,blocked:true,log:spatialResult.log};
         if(appearance&&!validAppearanceSweep(latestSweep))return {passed:false,blocked:true,
           log:"缺少同类检查：至少列出两个核对位置及结果、参考物、共用设置，以及有理由的例外（没有就留空）。"};
@@ -294,22 +750,67 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
           shot.screenshotPath=images.eyeLevel??null;
         }else shot=await captureInternal({context:current,dir,iter,cwd,run});
         if(current.visual===true&&!shot.passed)return {passed:false,blocked:true,visualUnverified:true,log:"Could not capture the required internal views"};
-        return {passed:checked.passed&&shot.passed,visualUnverified:!shot.passed,log:[spatialResult.log,checked.log,shot.passed?"":"Required internal screenshot unavailable"].filter(Boolean).join("\n"),screenshotPath:shot.screenshotPath};
+        const combinedLog=[spatialResult.log,checked.log,shot.passed?"":"Required internal screenshot unavailable"].filter(Boolean).join("\n");
+        return {passed:checked.passed&&shot.passed,visualUnverified:!shot.passed,errorCount:countVerifyErrors(combinedLog),log:combinedLog,screenshotPath:shot.screenshotPath};
       };
-      const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,builder,reviewer,verify,
-        maxIters:current.maxIters??3});
+      const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,relevantRules,
+        reviewTier:lockedReviewTier,stateDir,isSensitive:tierDecision.isSensitive,
+        builder,reviewer,verify,
+        maxIters:current.mode==="fast-track"?1:(current.maxIters??3)});
+      if (deferredSiblings.length) {
+        atomicJson(join(dir, "deferred-siblings.json"), { cardId: card.id, items: deferredSiblings });
+        result.payload.summary += `\n顺手查到 ${deferredSiblings.length} 处跨模块的同类隐患，已记进本地待办清单，这轮没有越界动它们。`;
+      }
+      if (result.advisoryIssues?.length) {
+        atomicJson(join(dir, "advisory-issues.json"), { cardId: card.id, items: result.advisoryIssues });
+      }
+      if (degradedNotes.length) {
+        result.payload.summary += `\n${degradedNotes.join("；")}。`;
+      }
+      const docSync = checkDocSync({ cwd, changedFiles });
+      if (docSync.docSyncNeeded) {
+        result.payload.summary += `\n${docSync.reminders.join(" ")}`;
+      }
       const last=result.history.at(-1);
-      if(last?.verifyPassed&&last.p0===0&&last.p1===0&&!result.stopReason){
+      let finalPayload = result.payload;
+      if(last?.verifyPassed&&last.p0===0&&last.p1===0&&!result.stopReason&&!result.appealPending){
         const verifiedTip=result.latestSha;
         const assets=inspectAssetChanges({cwd,base:baseSha,head:verifiedTip});
         if(assets.problems.length)throw Error("Asset guard refused the verified version");
         const pushed=await run(["git","push","origin",verifiedTip+":refs/heads/main"],{cwd});
         if(!pushed.passed)throw Error("push refused; preserve local commit");
+        if (stepMap && Number.isInteger(stepIndex)) {
+          const updatedMap = advanceStepMap(stateDir, projectName, {
+            completedStep: stepIndex,
+            summary: last.summary,
+          });
+          const mGate = checkMilestoneGate({
+            completedSinceMilestone: updatedMap?.completedSinceMilestone ?? 0,
+            milestoneInterval: updatedMap?.milestoneInterval ?? current.milestoneInterval ?? DEFAULT_MILESTONE_INTERVAL,
+            milestoneReported: false,
+            milestoneApproved: false,
+          });
+          if (mGate.mustReport && updatedMap) {
+            current = { ...current, next: null };
+            const recentDone = updatedMap.completedSteps.slice(-updatedMap.milestoneInterval).map((s) => `${s.title}：${s.summary}`);
+            const upcoming = updatedMap.steps.slice(stepIndex, stepIndex + updatedMap.milestoneInterval).map((s) => s.title);
+            finalPayload = buildMilestoneReportPayload({
+              actor: current.builder,
+              project: projectName,
+              stepIndex,
+              totalSteps: updatedMap.totalSteps,
+              completedSummaries: recentDone,
+              upcomingSteps: upcoming,
+              latestSha: result.latestSha,
+              changedFiles,
+            });
+          }
+        }
       }else{
         current={...current,next:null};
-        result.payload.summary+="\n这一版未通过全部检查，改动留在本机，未送到大家共用的版本。";
+        finalPayload.summary+="\n这一版未通过全部检查，改动留在本机，未送到大家共用的版本。";
       }
-      await reporter(result.payload);
+      await reporter(finalPayload, { bestSha: result.best?.commitSha ?? null, iterHistory: result.history, reviewTier: lockedReviewTier });
       log?.info?.("[pipeline] checkpoint queued",card.id,result.latestSha);
       return result;
     } catch(e) {
@@ -317,11 +818,29 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       const head=await run(["git","rev-parse","HEAD"],{cwd}).catch(()=>null);
       if(head?.passed)latestSha=head.log.trim();
       current={...current,next:null};
-      await reporter({actor:current.builder,title:"这一步没做完，先停下来",summary:"这次没有完整走完，我保留了现在的成果，没有退回旧版。",
-        reviewText:"还有检查没有完成，不能当作已经通过。",nextStep:"你看完再决定：点「改方向」重新安排，点「先停」就不再动。继续前请先让成员核对现场。",
-        changedFiles,commitSha:latestSha});
+      const isTimeout=/timed out|deadline expired/i.test(String(e?.message||""));
+      const projectName = current.project || (typeof current.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
+      const reasonType = e?.reasonType ?? (isTimeout ? "step-timeout" : "execution-failed");
+      const detail = e?.stuckAlert && e?.plainReason
+        ? e.plainReason
+        : isTimeout
+          ? "这一步跑超时了，已自动暂停，绝不会死等或硬往下跑。"
+          : "这次没有完整走完，已自动暂停。";
+      const exceptionPayload = buildExceptionPausePayload({
+        actor: current.builder,
+        project: projectName,
+        reasonType,
+        stepIndex: current.stepIndex,
+        totalSteps: current.totalSteps,
+        detail,
+        changedFiles,
+        commitSha: latestSha,
+      });
+      await reporter(exceptionPayload);
       log?.warn?.("[pipeline] stopped without rollback",card.id,e.message);
-      return {latestSha,stopReason:"execution failed"};
+      return {latestSha,stopReason:isTimeout?"step timeout":(e?.reasonType??(e?.stuckAlert?"stuck alert":"execution failed"))};
+    } finally {
+      clearHeartbeat(stateDir);
     }
   };
 }

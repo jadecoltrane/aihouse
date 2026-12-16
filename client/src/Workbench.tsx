@@ -3,13 +3,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
-
-const FIELDS = actionFields<typeof Actions>();
+import { TEAM_POLL_MS } from "./houseConfig";
 import { relTime } from "./team";
 import { SheetSkeleton } from "./SheetSkeleton";
 import "./workbench.css";
 
-type Card = ApiResponse<typeof api, "listWorkbenchCards">["cards"][number];
+const FIELDS = actionFields<typeof Actions>();
+
+type ListResp = ApiResponse<typeof api, "listWorkbenchCards">;
+type Card = ListResp["cards"][number];
+type Heartbeat = NonNullable<ListResp["heartbeat"]>;
 
 const STATUS_LABEL: Record<Card["status"], string> = {
   waiting: "停在卡点，等你拍板",
@@ -17,6 +20,39 @@ const STATUS_LABEL: Record<Card["status"], string> = {
   redirected: "已改方向",
   paused: "先停着",
 };
+
+const MEMBER_LABELS: Record<string, string> = {
+  chii: "小叽",
+  gemini: "Gemini",
+  "gemini-web": "Gemini 网页",
+  grok: "Grok",
+  "gpt-chat": "GPT 网页",
+  "gpt-astra": "GPT 命令行",
+};
+
+function memberLabel(id: string): string {
+  return MEMBER_LABELS[id] ?? id;
+}
+
+function formatDurationMs(ms: number): string {
+  const mins = Math.max(0, Math.floor(ms / 60000));
+  if (mins < 1) return "刚开始";
+  if (mins < 60) return `已耗时 ${mins} 分钟`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `已耗时 ${h} 小时 ${m} 分` : `已耗时 ${h} 小时`;
+}
+
+/** 从汇总卡正文里提取可逐条确认的条目（至少 2 条才显示勾选框，避免单条画蛇添足）。 */
+export function parseSummaryItems(summary: string): string[] {
+  const lines = summary
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .filter((l) => !/^(?:几轮里最好的是|这一版未通过|顺手查到|这轮动了|当前规矩文档|原定由)/.test(l));
+  const itemized = lines.filter((l) => /^(?:[1-9]\d*[.)、]|[①②③④⑤⑥⑦⑧⑨⑩]|[-·•*]|\s*第\s*\d+\s*轮)/.test(l));
+  return itemized.length >= 2 ? itemized.slice(0, 12) : [];
+}
 
 /** 仓库版本号链接：仓库是成员干活的地方，卡只负责把人带回原版看。 */
 function commitUrl(sha: string): string | null {
@@ -34,15 +70,90 @@ function titleOf(card: Card): string {
   return card.title.replace(/^\[[^\]]+\]\s*/, "");
 }
 
+/**
+ * 工作台顶部一行 GPS 坐标条（与心跳条合并为唯一一行）：
+ * 有任务时一眼看清：哪个项目、第几步/共几步、当前谁在干、审级 L 几、耗时/是否超时；
+ * 没任务时完全隐藏，不占空间。
+ */
+function WorkbenchGpsBar({ heartbeat }: { heartbeat: Heartbeat | null }) {
+  const memberStatus = useQuery({
+    queryKey: ["memberStatus"],
+    queryFn: () => api.getMemberStatus({}),
+    refetchInterval: TEAM_POLL_MS,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const now = Date.now();
+  if (heartbeat?.active) {
+    const elapsed = Math.max(0, now - heartbeat.startedAt);
+    const overdue = elapsed >= (heartbeat.timeoutMs || 15 * 60000);
+    const projectName =
+      heartbeat.project?.trim() ||
+      heartbeat.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() ||
+      "粉色别墅";
+    const stepText =
+      typeof heartbeat.stepIndex === "number" && typeof heartbeat.totalSteps === "number" && heartbeat.totalSteps > 0
+        ? `第 ${heartbeat.stepIndex}/${heartbeat.totalSteps} 步`
+        : `第 ${heartbeat.iter}/${heartbeat.maxIters} 轮`;
+    const tierText = heartbeat.reviewTier ? `审级 ${heartbeat.reviewTier}` : null;
+    return (
+      <div className={"wb-heartbeat" + (overdue ? " wb-heartbeat-warn" : "")} role="status" aria-live="polite">
+        <span className="wb-hb-dot" aria-hidden="true" />
+        <span className="wb-hb-text">
+          <span className="wb-gps-project">{projectName}</span>
+          {" · "}
+          {stepText}
+          {" · "}
+          <strong>{memberLabel(heartbeat.member)}</strong>
+          {" "}
+          {heartbeat.stage}
+          {tierText ? ` · ${tierText}` : ""}
+          {" · "}
+          {formatDurationMs(elapsed)}
+          {overdue ? "（已超时）" : ""}
+        </span>
+      </div>
+    );
+  }
+  const working = (memberStatus.data?.members ?? []).filter((m) => m.status === "working");
+  if (!working.length) return null;
+  const primary = working[0]!;
+  const elapsed = Math.max(0, now - new Date(primary.updated_at).getTime());
+  const overdue = elapsed >= 15 * 60000;
+  return (
+    <div className={"wb-heartbeat" + (overdue ? " wb-heartbeat-warn" : "")} role="status" aria-live="polite">
+      <span className="wb-hb-dot" aria-hidden="true" />
+      <span className="wb-hb-text">
+        <span className="wb-gps-project">粉色别墅</span>
+        {" · "}
+        <strong>{primary.name}</strong>
+        {working.length > 1 ? ` 等 ${working.length} 位` : ""}
+        正在干活
+        {primary.task ? `（${primary.task}）` : ""}
+        {" · "}
+        {formatDurationMs(elapsed)}
+        {overdue ? "（已超时）" : ""}
+      </span>
+    </div>
+  );
+}
+
 function WorkbenchCard({ card }: { card: Card }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const [rollbackConfirm, setRollbackConfirm] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const items = parseSummaryItems(card.summary);
+  const [checkedItems, setCheckedItems] = useState<boolean[]>(() => items.map(() => true));
   const waiting = card.status === "waiting";
   const url = card.commitSha ? commitUrl(card.commitSha) : null;
+  const hasChecklist = waiting && card.seen && items.length >= 2;
+  const selectedCount = checkedItems.filter(Boolean).length;
+  const isPartialSelection = hasChecklist && selectedCount > 0 && selectedCount < items.length;
+  const canRequestRollback = waiting && card.seen && (Boolean(card.commitSha) || /最好的是第/.test(card.summary));
 
   async function refresh() {
     await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
@@ -57,8 +168,9 @@ function WorkbenchCard({ card }: { card: Card }) {
       /* 标记没存上也不挡着看内容，下次展开会再试 */
     }
   }
-  async function decide(decision: "continue" | "redirect" | "pause") {
-    if (decision === "redirect" && !note.trim()) {
+  async function decide(decision: "continue" | "redirect" | "pause", customNote?: string) {
+    const finalNote = (customNote ?? note).trim();
+    if (decision === "redirect" && !finalNote) {
       setError("改方向要先写一句：新方向是什么。");
       return;
     }
@@ -68,15 +180,27 @@ function WorkbenchCard({ card }: { card: Card }) {
       await api.decideWorkbenchCard({
         id: card.id,
         decision,
-        note: decision === "redirect" ? note.trim() : undefined,
+        note: decision === "redirect" ? finalNote.slice(0, 500) : undefined,
       });
       setRedirecting(false);
+      setRollbackConfirm(false);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "没拍上板，刷新后再试。");
     } finally {
       setBusy(false);
     }
+  }
+  function submitPartialApproval() {
+    const kept = items.filter((_, i) => checkedItems[i]).map((s) => s.slice(0, 36));
+    const held = items.filter((_, i) => !checkedItems[i]).map((s) => s.slice(0, 36));
+    const msg = `逐条确认：同意放行 ${kept.length} 项（${kept.join("；")}）；暂缓 ${held.length} 项（${held.join("；")}），请先拆开处理，不要整筐一起发。`;
+    void decide("redirect", msg);
+  }
+  function submitRollbackRequest() {
+    const bestMatch = card.summary.match(/最好的是第\s*\d+\s*轮（版本\s*[0-9a-f]{7}）/);
+    const target = bestMatch ? bestMatch[0] : "上一版或推荐的最好那一版";
+    void decide("redirect", `拍板申请退回：请小叽安全退回到${target}并保留现场，不要自动强行覆盖工作区。`);
   }
 
   return (
@@ -137,6 +261,23 @@ function WorkbenchCard({ card }: { card: Card }) {
           </button>
         </div>
       )}
+      {hasChecklist && (
+        <div className="wb-checklist" role="group" aria-label="逐条确认放行">
+          <p className="wb-checklist-title">逐条确认（不想一起发的取消勾选即可单独拦下）：</p>
+          {items.map((item, idx) => (
+            <label key={idx} className="wb-check-item">
+              <input
+                type="checkbox"
+                checked={checkedItems[idx] ?? true}
+                onChange={(e) =>
+                  setCheckedItems((prev) => prev.map((v, i) => (i === idx ? e.target.checked : v)))
+                }
+              />
+              <span>{item}</span>
+            </label>
+          ))}
+        </div>
+      )}
       {waiting && !card.seen ? (
         <div className="wb-actions">
           <div className="wb-row">
@@ -151,7 +292,19 @@ function WorkbenchCard({ card }: { card: Card }) {
         </div>
       ) : waiting ? (
         <div className="wb-actions">
-          {redirecting ? (
+          {rollbackConfirm ? (
+            <div className="wb-rollback-box">
+              <p className="wb-hint">不会自动删掉本地改动。点确认后会通知小叽帮你安全退回推荐版本并保留现场。</p>
+              <div className="wb-row">
+                <button type="button" className="wb-btn wb-btn-warn" disabled={busy} onClick={submitRollbackRequest}>
+                  确认申请退回旧版
+                </button>
+                <button type="button" className="wb-btn" disabled={busy} onClick={() => setRollbackConfirm(false)}>
+                  算了
+                </button>
+              </div>
+            </div>
+          ) : redirecting ? (
             <div className="wb-redirect">
               <textarea
                 {...FIELDS.decideWorkbenchCard.note}
@@ -172,14 +325,25 @@ function WorkbenchCard({ card }: { card: Card }) {
             </div>
           ) : (
             <div className="wb-row">
-              <button
-                type="button"
-                className="wb-btn wb-btn-main"
-                disabled={busy}
-                onClick={() => void decide("continue")}
-              >
-                继续
-              </button>
+              {isPartialSelection ? (
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-main"
+                  disabled={busy}
+                  onClick={submitPartialApproval}
+                >
+                  只放行勾选的（{selectedCount}/{items.length}）
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-main"
+                  disabled={busy || (hasChecklist && selectedCount === 0)}
+                  onClick={() => void decide("continue")}
+                >
+                  继续
+                </button>
+              )}
               <button
                 type="button"
                 className="wb-btn"
@@ -188,10 +352,23 @@ function WorkbenchCard({ card }: { card: Card }) {
               >
                 改方向
               </button>
-              <button type="button" className="wb-btn" disabled={busy} onClick={() => void decide("pause")}>
+              {canRequestRollback && (
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-small"
+                  disabled={busy}
+                  onClick={() => setRollbackConfirm(true)}
+                >
+                  退回旧版
+                </button>
+              )}
+              <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void decide("pause")}>
                 先停
               </button>
             </div>
+          )}
+          {hasChecklist && selectedCount === 0 && (
+            <p className="wb-hint">当前一项都没勾，请至少勾选一项，或点「改方向」/「先停」。</p>
           )}
           {error && <p role="alert" className="wb-error">{error}</p>}
         </div>
@@ -222,6 +399,7 @@ export function WorkbenchPanel() {
   const [project, setProject] = useState("全部");
   const [showHistory, setShowHistory] = useState(false);
   const cards = query.data?.cards ?? [];
+  const heartbeat = query.data?.heartbeat ?? null;
   const projects = ["全部", ...Array.from(new Set(cards.map(projectOf)))];
   const scoped = project === "全部" ? cards : cards.filter((c) => projectOf(c) === project);
   const waiting = scoped.filter((c) => c.status === "waiting");
@@ -229,6 +407,7 @@ export function WorkbenchPanel() {
   const unseen = waiting.filter((c) => !c.seen).length;
   return (
     <div className="wb-panel">
+      <WorkbenchGpsBar heartbeat={heartbeat} />
       {projects.length > 2 && (
         <nav className="wb-projects" aria-label="按项目看">
           {projects.map((name) => (

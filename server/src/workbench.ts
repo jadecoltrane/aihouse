@@ -23,7 +23,7 @@ import * as schema from "./schema";
  */
 
 const jargonPattern =
-  /pipeline|typecheck|import|commit|verify|penalty|\bP[012]\b|盲审|流水线|返修|校验未过|停机/i;
+  /pipeline|typecheck|import|commit|verify|penalty|\bP[0123]\b|盲审|流水线|返修|校验未过|停机/i;
 
 function assertPlainWords(fields: Record<string, string | undefined>) {
   for (const [name, text] of Object.entries(fields)) {
@@ -162,9 +162,32 @@ const queuedReportShape=z.object({
   nextStep:z.string().trim().min(1).max(500),
   commitSha:z.string().trim().max(64).optional(),
 }).strict();
-async function drainWorkbenchReports(ctx:Ctx) {
+const heartbeatShape = z.object({
+  active: z.boolean(),
+  project: z.string().optional(),
+  member: z.string(),
+  stage: z.string(),
+  iter: z.number(),
+  maxIters: z.number(),
+  stepIndex: z.number().optional(),
+  totalSteps: z.number().optional(),
+  reviewTier: z.enum(["L0", "L1", "L2"]).optional(),
+  title: z.string(),
+  startedAt: z.number(),
+  updatedAt: z.number(),
+  timeoutMs: z.number(),
+});
+type HeartbeatOut = z.infer<typeof heartbeatShape>;
+
+async function drainWorkbenchReports(ctx:Ctx): Promise<HeartbeatOut | null> {
   const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
+  let heartbeat: HeartbeatOut | null = null;
   for(const raw of reports){
+    if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "heartbeat"){
+      const parsedHb = heartbeatShape.safeParse(raw);
+      if(parsedHb.success) heartbeat = parsedHb.data;
+      continue;
+    }
     const parsed=queuedReportShape.safeParse(raw);
     if(!parsed.success)continue;
     const r=parsed.data;
@@ -179,16 +202,25 @@ async function drainWorkbenchReports(ctx:Ctx) {
       await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
     }catch{/* Keep the file for retry; never reset a decided card. */}
   }
+  return heartbeat;
 }
+
 export const workbenchActions = {
   listWorkbenchCards: defineAction({
     description:
       "List workbench checkpoint cards, newest first: each finished repo step with its change summary, changed files, review, proposed next step and Jade's decision state. Waiting cards never expire or auto-continue.",
     request: z.object({}),
-    response: z.object({ cards: z.array(cardShape) }),
-    privileged: [privileged.workbenchDecision, privileged.readWorkbenchReports, privileged.ackWorkbenchReport],
+    response: z.object({
+      cards: z.array(cardShape),
+      heartbeat: heartbeatShape.nullable().optional(),
+    }),
+    privileged: [
+      privileged.workbenchDecision,
+      privileged.readWorkbenchReports,
+      privileged.ackWorkbenchReport,
+    ],
     async handler(ctx) {
-      await drainWorkbenchReports(ctx).catch(() => {});
+      const heartbeat = await drainWorkbenchReports(ctx).catch(() => null);
       // 下次机会补写：之前 GitHub 写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const rows = await ctx
@@ -199,7 +231,7 @@ export const workbenchActions = {
         .limit(100);
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards };
+      return { cards, heartbeat };
     },
   }),
 
