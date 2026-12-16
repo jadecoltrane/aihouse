@@ -59,7 +59,7 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false): { gro
     parent.add(im);
   };
   const treeSpecs = [
-    { x: -5.15, z: -5.55, scale: 1, h: 2.35, r: 0.95, seed: 11 },
+    { x: -5.80, z: -5.55, scale: 1, h: 2.35, r: 0.95, seed: 11 },
     { x: 4.55, z: -5.95, scale: 0.86, h: 2.15, r: 0.85, seed: 23 },
     { x: 4.87, z: 6.72, scale: 0.48, h: 2.05, r: 0.8, seed: 53 },
   ];
