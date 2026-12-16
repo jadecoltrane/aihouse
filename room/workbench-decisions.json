@@ -6,6 +6,13 @@
       "decision": "continue",
       "note": null,
       "decidedAt": "2026-12-16T03:47:31.826Z"
+    },
+    {
+      "seq": 2,
+      "cardId": "W-TEST-POLLER-DELETE-ME",
+      "decision": "redirect",
+      "note": "测试改方向备注",
+      "decidedAt": "2026-12-16T03:47:54.550Z"
     }
   ]
 }
