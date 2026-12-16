@@ -3,14 +3,15 @@ import type {PaintBatch} from "./malibu";
 
 type P=[number,number,number];
 const IVORY=0xe6d9bf, CORAL=0xd98a9c, OAK=0xb98a63;
-const X=4.55, Z=-19.39;
+// Whole lounge group moved to the EAST shore (Jade 2026-12-16, repeated):
+// chairs/fire centred at x=6.35, swing further east at the water's edge
+// facing the sea (seat back on the south side, sitter looks north).
+const X=6.35, Z=-19.39;
 
 /** Open to the sea and the western approach: no platform or tall structure
  * across the neck. Footings embed in the gentle .027–.031 grass grade. */
 export function addBayLounge(land:PaintBatch,night:PaintBatch){
-  const swingZ=-20.88;
-  // Swing shifted east of the chairs/fire so it no longer blocks them
-  // from the villa view (Jade 2026-12-16).
+  const swingZ=-21.15;
   const SX=X+1.0;
   for(const side of [-1,1]){
     const x=SX+side*1.04;

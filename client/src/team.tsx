@@ -37,16 +37,20 @@ export function relTime(iso: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-/** Member discs: the character portraits were removed with the old
- *  resident models, so the bar/panels/widget use a plain initial disc
- *  in each member's tile colour. Memoized: status refreshes re-render
- *  the member bar, and the disc must not be repainted when only the
- *  status dot changed. */
-const AVATARS: Record<Figure, { label: string; tile: string }> = {
-  chick: { label: "叽", tile: "#fdeedd" },
-  gemini: { label: "Ge", tile: "#ece7fb" },
-  grok: { label: "Gr", tile: "#f3e9dc" },
-  codex: { label: "GPT", tile: "#dfe4f3" },
+/** Member avatars: Jade picked four character portraits (2026-12-16)
+ *  and cute chibi versions were generated for the four seats, in the
+ *  order she sent them: 叽 / Gemini / Grok / GPT. Memoized: status
+ *  refreshes re-render the member bar, and the disc must not be
+ *  repainted when only the status dot changed. */
+import chiiAvatar from "./assets/avatars/chii.webp";
+import geminiAvatar from "./assets/avatars/gemini.webp";
+import grokAvatar from "./assets/avatars/grok.webp";
+import gptAvatar from "./assets/avatars/gpt.webp";
+const AVATARS: Record<Figure, { label: string; tile: string; img: string }> = {
+  chick: { label: "叽", tile: "#fdeedd", img: chiiAvatar },
+  gemini: { label: "Ge", tile: "#ece7fb", img: geminiAvatar },
+  grok: { label: "Gr", tile: "#f3e9dc", img: grokAvatar },
+  codex: { label: "GPT", tile: "#dfe4f3", img: gptAvatar },
 };
 
 export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
@@ -57,7 +61,7 @@ export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figu
       style={{ width: size, height: size, background: avatar.tile, fontSize: size * (avatar.label.length > 2 ? 0.3 : 0.38) }}
       aria-hidden="true"
     >
-      {avatar.label}
+      <img src={avatar.img} alt="" className="h-full w-full object-cover" draggable={false} />
     </span>
   );
 },(a,b)=>a.figure===b.figure&&a.size===b.size);

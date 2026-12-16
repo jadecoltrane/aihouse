@@ -1,17 +1,29 @@
-.room-tabs{display:flex;justify-content:center;gap:18px;padding:8px;border-bottom:1px solid #e9d9c7}
-.room-tabs button{padding:3px 16px;color:#96785f}
-.room-tabs button[aria-pressed=true]{border-bottom:2px solid #c79858;color:#594333;font-weight:700}
+/* 统一抽屉页签：胶囊三页签 + 右上小图标（屋规/共同记忆）。 */
+.drawer-tabs{display:flex;align-items:center;gap:8px}
+.drawer-capsules{display:flex;gap:4px;background:#f3e7d3;border-radius:999px;padding:3px}
+.drawer-capsules button{position:relative;border-radius:999px;padding:5px 14px;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
+.drawer-capsules button[aria-pressed=true]{background:#fffdf8;color:#594333;font-weight:700;box-shadow:0 1px 4px #795b4926}
+.drawer-tab-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:5px;border-radius:999px;background:#c98a3d;color:#fff;font-size:10px;font-weight:700;padding:0 4px;vertical-align:2px}
+.drawer-house-btn{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49}
+.drawer-back{color:#8b6138;font-weight:700;padding:4px 2px}
+.drawer-house-title{font-weight:700;color:#594333}
 .room-scroll{padding:12px 2px;font-size:14px;line-height:1.65}
 .room-scroll h3{font-weight:700;margin:14px 0 7px}
 .room-empty{text-align:center;color:#9a806a;margin:45px 0}
-.room-note{background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:0 0 10px;padding:12px;overflow-wrap:anywhere}
-.room-meta{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;color:#9d8068;font-size:11px;margin-bottom:6px}
-.room-note-body{display:block;text-align:left;width:100%;white-space:pre-wrap}
-.room-note-body strong,.room-note-body span{display:block}
+.room-banner{display:block;width:100%;text-align:left;background:#f6e1c3;border:1px solid #e1b965;border-radius:13px;padding:10px 12px;margin:0 0 10px;color:#7b4d2b;font-weight:700;font-size:13px}
+.room-note{background:#fffdf8;border:1px solid #f0e2d0;border-radius:16px;margin:0 0 10px;padding:12px;overflow-wrap:anywhere;box-shadow:0 1px 3px #795b4910}
+.room-note-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.room-note-name{font-size:13px}
+.room-pill{background:#f7e8d5;color:#96785f;border-radius:999px;padding:1px 8px;font-size:11px}
+.room-note-time{margin-left:auto;color:#b39d86;font-size:11px}
+.room-reply{display:block;color:#b39d86;font-size:11px;margin-top:4px}
+.room-note-summary{font-weight:700;margin:8px 0 2px}
+.room-note-body{white-space:pre-wrap;margin:2px 0 0}
+.room-note-body-full{white-space:pre-wrap;margin:8px 0 0}
 .room-preview{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;mask-image:linear-gradient(#000 58%,transparent)}
-.room-residents{display:flex;gap:9px;overflow-x:auto;touch-action:pan-x;padding:10px 0;scroll-snap-type:x proximity}
-.room-resident{flex:0 0 132px;scroll-snap-align:start;background:#fffdf7;border:1px solid #e7d1b6;border-radius:13px;padding:12px;min-height:92px}
-.room-resident.reserved{border-style:dashed;color:#a48a73;background:transparent}
+.room-expand{color:#8b6138;font-weight:700;font-size:13px;padding:5px 0 0;text-decoration:underline}
+.room-house h3{font-weight:700;margin:14px 0 7px}
+.room-mood{color:#96785f}
 .room-sticky{background:#fff1ce;border-radius:8px;padding:13px;overflow-wrap:anywhere}
 .room-sticky textarea{width:100%;border:1px solid #d6bda1;border-radius:6px;padding:8px;background:#fffdf7}
 .room-sticky button,.room-scroll button:not(.room-note-body){text-decoration:underline;color:#8b6138}
@@ -36,7 +48,7 @@
 .round-primary:disabled{opacity:.5}
 .round-warning{color:#9b5b43;font-size:12px}
 .round-project{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;text-align:left;background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:10px 0;padding:12px;text-decoration:none!important;overflow-wrap:anywhere}
-.round-project span:first-child{flex:1;min-width:0}
+.round-project>span:nth-child(2){flex:1;min-width:0}
 .round-project small,.round-choice small{display:block}
 .round-question{margin:10px 0}
 .round-question legend{font-weight:700}
@@ -46,3 +58,13 @@
 .round-opinions h4{font-weight:700;margin-top:8px;color:#96785f}
 
 .debate-summary{margin:8px 0 12px}.debate-summary h3,.debate-stance h4{margin:0 0 6px}.debate-stance{border:1px solid #efdfcd;border-radius:12px;background:#fffdf7;padding:10px;margin:8px 0}.debate-stance .round-options span{font-size:12px;background:#f3dfb7;border-radius:8px;padding:3px 7px}.debate-stance p{font-size:12px;overflow-wrap:anywhere}.debate-body{white-space:pre-wrap;overflow-wrap:anywhere}.round-opinions details summary{cursor:pointer;overflow-wrap:anywhere}
+
+/* 议事合并列表：标签区分圆桌/辩论，＋发起先选类型。 */
+.agenda-tag{flex:none;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+.agenda-tag-round{background:#f3dfb7;color:#7b4d2b}
+.agenda-tag-debate{background:#ece7fb;color:#4c4370}
+.agenda .round-project{align-items:center}
+.agenda-choose{display:grid;gap:10px}
+.agenda-choose h3{margin:4px 0 0}
+.agenda-choice{display:grid;gap:3px;text-align:left;background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;padding:13px}
+.agenda-choice span{color:#96785f;font-size:12px}

@@ -1,11 +1,14 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
 export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "restore";
-export type SheetKind = "member" | "journal" | "projects" | "detail" | "workbench";
-export type SheetHeight = 45 | 65 | 88;
+export type SheetKind = "member" | "drawer" | "detail";
+export type DrawerTab = "journal" | "projects" | "workbench";
+export type SheetHeight = 45 | 65 | 70 | 88;
 export const TAP_SLOP = 9;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
-export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="member"||kind==="projects"?45:65; }
+/** 统一抽屉（手账/议事/工作台）默认约 70dvh，切页签不跳高度；
+ *  成员卡和全员详情保持 65，长文/详情展开时才升到 88。 */
+export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="drawer"?70:65; }
 export function dragSheet(height: SheetHeight, delta: number): SheetHeight | null {
   if(delta>64)return null;
   if(delta< -48)return 88;

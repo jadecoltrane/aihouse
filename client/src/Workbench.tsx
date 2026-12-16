@@ -88,9 +88,11 @@ function WorkbenchCard({ card }: { card: Card }) {
         </figure>
       )}
       {!expanded ? (
-        <button type="button" className="wb-expand" onClick={() => void markSeen()}>
-          {card.seen ? "展开看改动和评审" : "展开看完这张卡"}
-        </button>
+        (card.seen || !waiting) && (
+          <button type="button" className="wb-expand" onClick={() => void markSeen()}>
+            展开看改动和评审
+          </button>
+        )
       ) : (
         <div className="wb-detail">
           {card.changedFiles.length > 0 && (
@@ -129,7 +131,19 @@ function WorkbenchCard({ card }: { card: Card }) {
           </button>
         </div>
       )}
-      {waiting ? (
+      {waiting && !card.seen ? (
+        <div className="wb-actions">
+          <div className="wb-row">
+            <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void markSeen()}>
+              展开核对
+            </button>
+            <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void decide("pause")}>
+              先停
+            </button>
+          </div>
+          {error && <p role="alert" className="wb-error">{error}</p>}
+        </div>
+      ) : waiting ? (
         <div className="wb-actions">
           {redirecting ? (
             <div className="wb-redirect">
@@ -155,8 +169,7 @@ function WorkbenchCard({ card }: { card: Card }) {
               <button
                 type="button"
                 className="wb-btn wb-btn-main"
-                disabled={busy || !card.seen}
-                title={!card.seen ? "先展开看完这张卡，才能继续" : undefined}
+                disabled={busy}
                 onClick={() => void decide("continue")}
               >
                 继续
@@ -164,8 +177,7 @@ function WorkbenchCard({ card }: { card: Card }) {
               <button
                 type="button"
                 className="wb-btn"
-                disabled={busy || !card.seen}
-                title={!card.seen ? "先展开看完这张卡，才能改方向" : undefined}
+                disabled={busy}
                 onClick={() => setRedirecting(true)}
               >
                 改方向
@@ -175,7 +187,6 @@ function WorkbenchCard({ card }: { card: Card }) {
               </button>
             </div>
           )}
-          {!card.seen && <p className="wb-hint">先展开看完这张卡，「继续」和「改方向」才会亮；不点就一直停在这里，没有超时。</p>}
           {error && <p role="alert" className="wb-error">{error}</p>}
         </div>
       ) : (
@@ -207,9 +218,6 @@ export function WorkbenchPanel() {
   const unseen = waiting.filter((c) => !c.seen).length;
   return (
     <div className="wb-panel">
-      <p className="wb-intro">
-        成员在仓库里干活，这里只看和拍板。每一步做完先停住，你没看过、没点继续，下一步不会自己走，也没有超时自动继续。
-      </p>
       {waiting.length > 0 && (
         <p className="wb-count" role="status">
           现在有 {waiting.length} 张卡停在卡点等你{unseen > 0 ? `，其中 ${unseen} 张还没看` : ""}。

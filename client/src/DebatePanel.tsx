@@ -1,16 +1,16 @@
 import {useState} from "react";
-import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {useQuery} from "@tanstack/react-query";
 import {api} from "./api";
 import {ChatMessage,ChatThread,WaitLine,useReveal} from "./VillaChat";
 import {SheetSkeleton} from "./SheetSkeleton";
 import type {ApiResponse} from "./api";
 const MEMBERS=[["chii","小叽"],["gemini","Gemini"],["grok","Grok"],["gpt-chat","GPT Chat"],["gpt-astra","GPT Astra"]] as const;
 const names:Record<string,string>=Object.fromEntries(MEMBERS);
-const label:Record<string,string>={OPEN:"等小叽主持",RUNNING:"辩论中",SUMMARIZING:"正在整理结论",DONE:"已结束"};
+export const DEBATE_LABELS:Record<string,string>={OPEN:"等小叽主持",RUNNING:"辩论中",SUMMARIZING:"正在整理结论",DONE:"已结束"};
+const label=DEBATE_LABELS;
 const stance:Record<string,string>={support:"支持",oppose:"反对",mixed:"条件支持"};
 type Detail=ApiResponse<typeof api,"readDebate">;
-const queryKey=["debates"];
-function Form({onCreated}:{onCreated:(id:string)=>void}){
+export function DebateForm({onCreated}:{onCreated:(id:string)=>void}){
   const [question,setQuestion]=useState("");
   const [named,setNamed]=useState<string[]>(["gemini","grok"]);
   const [type,setType]=useState<"listen"|"decision">("listen");
@@ -50,7 +50,7 @@ function Stances({d}:{d:Detail}){
   const count=(s:string)=>d.turns.filter(t=>t.position===s&&t.round>1&&t.status==="OK").length;
   return <section className="debate-stance"><h4>立场变化</h4><div className="round-options">{["坚持","让步","倒戈"].map(s=><span key={s}>{s} {count(s)}</span>)}</div>{rows.map(([id,v])=>{const first=d.turns.find(t=>t.member===id&&t.status==="OK");return <p key={id}><b>{names[id]??id}</b> · {stance[first?.side??""]??"—"} → {stance[v.side]??v.side} · {v.tldr}</p>;})}</section>;
 }
-function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
+export function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
   const q=useQuery({queryKey:["debate",id],queryFn:()=>api.readDebate({id}),refetchInterval:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:15000,gcTime:30*60000});
   const d=q.data;
   const reveal=useReveal(d?.blind??false);
@@ -72,10 +72,4 @@ function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
     </ChatThread>
   </>}</>;
 }
-export function DebatePanel(_props:{onLongRead:()=>void}){
-  const qc=useQueryClient(),[selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false);
-  const list=useQuery({queryKey,queryFn:()=>api.listDebates({}),refetchInterval:20000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:30000,gcTime:30*60000});
-  if(selected)return <DebateDetail id={selected} onBack={()=>{setSelected(null);void list.refetch();}}/>;
-  if(creating)return <><button className="round-back" onClick={()=>setCreating(false)}>‹ 返回</button><Form onCreated={id=>{setCreating(false);setSelected(id);void qc.invalidateQueries({queryKey});}}/></>;
-  return <><div className="round-heading"><div><h3>自由辩论</h3><p className="round-muted">第一轮各自写，之后轮流发言。</p></div><button className="round-primary" onClick={()=>setCreating(true)}>＋ 发起辩论</button></div>{list.isError&&<p role="alert">记录暂时打不开 <button onClick={()=>void list.refetch()}>重试</button></p>}{list.data?.publicUnavailable&&<p className="round-muted">辩论记录暂时打不开。</p>}{list.isPending&&<SheetSkeleton/>}{list.data?.debates.length===0&&<p className="room-empty">茶室还没有辩论。</p>}{list.data?.debates.map(d=><button className="round-project" key={d.id} onClick={()=>{setSelected(d.id);}}><span><strong>{d.question}</strong><small>{label[d.state]}</small></span><span>›</span></button>)}</>;
-}
+
