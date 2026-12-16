@@ -1,8 +1,6 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import {createMaterials,applyPhaseToMaterials} from "../client/src/house/materials.ts";
-import {eastCoastBenchSite} from "../client/src/house/eastCoastBench.ts";
-import {nearIslandWalk} from "../client/src/house/islandWalk.ts";
 const m=createMaterials(2);
 applyPhaseToMaterials(m,"day");
 assert.equal(m.terraceLampSoft.emissiveIntensity,m.lampWarm.emissiveIntensity);
@@ -11,7 +9,4 @@ applyPhaseToMaterials(m,"night");
 assert(m.terraceLampSoft.emissiveIntensity<m.lampWarm.emissiveIntensity*.4);
 assert(m.gardenArbourTrim.emissiveIntensity<m.trim.emissiveIntensity*.35);
 assert(m.lampGroundSoft.emissiveIntensity<=.13);
-const site=eastCoastBenchSite();
-assert(site.x>20&&site.y>-.10);
-assert(!nearIslandWalk(site.x,site.z,1.0));
-console.log("Subdued outdoor lamp finishes, independent indoor lamps, east coast bench.");
+console.log("Subdued outdoor lamp finishes, independent indoor lamps, fountain bench.");

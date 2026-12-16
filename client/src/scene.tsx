@@ -10,7 +10,6 @@ import { bindCoastalLife } from "./house/coastalLife";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
-import { bindRoomBounce } from "./house/roomBounce";
 import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
 import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
@@ -164,7 +163,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickCoastalLife=bindCoastalLife(house.group);
     const setCoastalWeather=house.group.getObjectByName("malibu_coastal_life_actors")?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
-    const setBounce = bindRoomBounce(house.group);
+    const setBounce = house.bindRoomLighting();
     const setTerraceGlow=bindTerraceGlow(house.group);
     const tickIslandWeather=bindIslandWeather(house.group);
     house.setView(propsRef.current.floorView, propsRef.current.focusRoom);

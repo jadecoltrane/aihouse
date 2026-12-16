@@ -40,8 +40,6 @@ export function captureRoomFixtures(root:T.Group){
     world.set(0,lamp.y,0);o.localToWorld(world);
     floors[floorOf(world.y)]!.push({...lamp,point:[world.x,world.y,world.z]});
   });
-  // The glazed tea room has its own shell-authored chandelier.
-  if(root.getObjectByName("tea_pendant"))floors[0]!.push({point:[1.8,2.42,-4.025],range:3.05,power:1.12,kind:"pendant",priority:3});
   // Reserve main fixtures, then favour spatial coverage over several adjacent
   // desk lamps. Quiet rooms still receive a low uniform reflected-light floor.
   root.userData.roomFixtures=floors.map(list=>{

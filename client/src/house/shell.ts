@@ -1,3 +1,4 @@
+import { FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { addSouthBalcony, roundBalusterMesh, SOUTH_BALCONY } from "./balcony";
 import { addResidentDoorLeaf } from "./residentDoors";
 import { addEntryPortico } from "./entryPortico";
@@ -11,7 +12,7 @@ import { addSlabMouldings, facadeFairyLine, gableLace, upperCornice } from "./fa
 export { UPPER_CORNICE } from "./facadeFinish";
 import { facadeWindowFlowers } from "./facadeFlowers";
 import { installAtMount, wantsWindowBox, windowMount, type ArchitectureMount, type LightMount, type WindowMount } from "./architectureMounts";
-import { createFloorFinishes, finishSlab } from "./floorFinishes";
+import { createFloorFinishes, finishSlab, type FloorCovering } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
@@ -461,6 +462,7 @@ export type ShellOptions = {
   facadeTrim?: boolean;
   windowTrim?: boolean;
   balconyDecor?: boolean;
+  floorCovering?: FloorCovering;
   /** Use the unbatched support frame to attach other assets or export a mount manifest. */
   onMount?: (support: THREE.Group, mount: ArchitectureMount) => void;
 };
@@ -477,11 +479,13 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
   const G: GroupMap = {};
   const H = 2.55; // 外墙通高至上层完成面（勘误 B4，废止 2.4）
   const f1 = FLOOR_Y.f1, f2 = FLOOR_Y.f2, f3 = FLOOR_Y.f3;
-  const finish = createFloorFinishes(m);
+  const finish = createFloorFinishes(m,options.floorCovering);
 
   /* ---------- 1F 楼板（slab_1f）：主楼＋茶室段 ---------- */
   {
     const g = makeGroup(G, "slab_1f", f1 - 0.12, 0.12);
+    const dining=FIRST_FLOOR_PLAN.dining;
+    options.onMount?.(g,{id:"room.dining.center",kind:"furniture-zone",position:[dining.x,.12,dining.z],yaw:0});
     // 主楼板按西南花房弧 R=2.4 裁剪（圆心 (-1.2,0.5)），不再挑出弧外
     g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape(), m.floor), finish.ground));
     g.add(finishSlab(box(3.6, 0.12, 2.25, m.floor, 1.8, 0.06, -4.025), finish.ground)); // 茶室楼板（v13 镜像东移）
@@ -499,7 +503,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
     const terrace=arcCutSlabMesh(terraceSlabShape(),m.windowTrim);
     // The extruded slab is rotated -90° on X, so its local +Z is the walking surface.
-    const tiles=splitFaceByLocalNormal(terrace,0,0,1,cafeTile(m));
+    const tiles=splitFaceByLocalNormal(terrace,0,0,1,finish.terrace ?? cafeTile(m));
     if(tiles){tiles.castShadow=true;g.add(tiles);}
     g.add(terrace);
     if(facadeTrim) addSlabMouldings(g,m);
@@ -538,10 +542,10 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const g = makeGroup(G, "slab_3f", f3 - 0.12, 0.12);
     // P1-3：四块板外缘内收至墙内皮（x ±3.525、z ±2.825，3F 西缘收至 0.225），
     // 电梯洞口四边各外扩 0.02（x 0.43~1.37、z -2.62~-1.33，电梯井道零改动）
-    g.add(finishSlab(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0), finish.upper)); // 西条 x 0.225~0.43
-    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), atticBathFinish(m,finish.upper))); // 东块 x 1.37~3.525
-    g.add(finishSlab(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225), finish.upper)); // 北段 z -2.825~-2.62
-    g.add(finishSlab(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475), finish.upper)); // 南段 z -1.33~+2.825
+    g.add(finishSlab(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0), finish.attic ?? finish.upper)); // 西条 x 0.225~0.43
+    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), finish.attic ?? atticBathFinish(m,finish.upper))); // 东块 x 1.37~3.525
+    g.add(finishSlab(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225), finish.attic ?? finish.upper)); // 北段 z -2.825~-2.62
+    g.add(finishSlab(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475), finish.attic ?? finish.upper)); // 南段 z -1.33~+2.825
   }
 
   /* ---------- 1F 北墙：按 x=0.3 拆东/西两段（P1-R2）——

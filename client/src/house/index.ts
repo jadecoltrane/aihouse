@@ -1,20 +1,13 @@
+import { assembleVillaContent, type FurniturePreview, type VillaAssembly } from "./villaAssembly";
+import type { FloorCovering } from "./floorFinishes";
 import type { WallCovering } from "./wallCovering";
-import {captureRoomFixtures} from "./roomLightBudget";
-import {installIndoorLampFinish} from "./indoorLampFinish";
 import { RESIDENT_DOOR_LEAF } from "./residentDoors";
 import { overviewIndices } from "./overviewIndices";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } from "./materials";
 
-import { buildShell, type GroupMap, type ShellOptions } from "./shell";
-import { buildRoof } from "./roof";
-import { buildElevator } from "./elevator";
-import { installGardenLights } from "./gardenNightLights";
-import { buildCourtyard, buildVillaPlinth } from "./courtyard";
-import { buildExterior } from "./exterior";
-import { buildFurniture } from "./furniture";
-import { buildCourtyardDecor } from "./courtyardDecor";
+import { type GroupMap, type ShellOptions } from "./shell";
 import { createViewController } from "./views";
 import { batchWalls } from "./wallBatches";
 import type { DayPhase, FloorView, RoomName } from "../houseConfig";
@@ -477,6 +470,8 @@ export type Villa = {
   setPhase: (phase: DayPhase) => void;
   setPhaseMix: (weights: PhaseWeights, awake?:number) => void;
   dispose: () => void;
+  /** Install the selected room-light rig once and return its phase driver. */
+  bindRoomLighting: () => (phase:DayPhase|PhaseWeights,awake?:number)=>void;
   setView: (view: FloorView, room?: RoomName | null) => void;
   /** 相机方位角联动（P1-13）：scene.tsx 帧循环传入当前 az，驱动 views.ts 动态规则。 */
   setAzimuth: (azimuthDeg: number) => void;
@@ -544,10 +539,13 @@ export function buildVilla(opts?: {
   windowTrim?: boolean;
   balconyDecor?: boolean;
   wallCovering?: WallCovering;
+  floorCovering?: FloorCovering;
+  /** Builders for alternate architecture, furnishings, landscape, lights and world. */
+  assembly?: VillaAssembly;
   /** Optional kit for the current shell; runs before rendering batches are built. */
   onArchitectureMount?: ShellOptions["onMount"];
   /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
-  furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
+  furniturePreview?: FurniturePreview;
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
   onShadowRefresh?: () => void;
   /** Let Scene3D drive cutaway from the same animation frame as OrbitControls. */
@@ -573,37 +571,19 @@ export function buildVilla(opts?: {
       if (!g.parent) root.add(g);
     }
   };
-  merge(buildShell(mats,{
+  const assembled=assembleVillaContent(mats,{
     mountedDecor:!architectureOnly && opts?.architectureDecor!==false,
     facadeTrim:opts?.facadeTrim ?? !architectureOnly,
     windowTrim:opts?.windowTrim ?? !architectureOnly,
     balconyDecor:opts?.balconyDecor ?? !architectureOnly,
-    onMount:architectureOnly ? undefined : opts?.onArchitectureMount,
-  }));
-  merge(buildRoof(mats));
-  merge(buildElevator(mats));
-  if (architectureOnly) merge({ plinth_base: buildVillaPlinth(mats) });
-  else merge(buildCourtyard(mats, furniture.fullCollection));
-  const cDecor = architectureOnly ? undefined : buildCourtyardDecor(mats, furniture.fullCollection);
-  if (cDecor) {
-    merge(cDecor.groups);
-    merge(buildExterior(mats));
-  }
-  const furn = architectureOnly ? undefined : buildFurniture(mats,furniture);
-  if (furn) {
-    for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
-    // Keep the tea light in the floor batches; its roof visibility is applied per triangle.
-    const pendant = groups.tea_pendant;
-    if (pendant) {
-      furn.groups.furn_1f!.add(pendant);
-      pendant.position.y = 0; // Both groups originate at the same floor height.
-      delete groups.tea_pendant;
-    }
-    merge(furn.groups);
-  }
+    floorCovering:opts?.floorCovering ?? (architectureOnly ? "plain" : "villa"),
+    onMount:opts?.onArchitectureMount,
+  },furniture,architectureOnly,opts?.assembly,groups,merge);
   root.updateMatrixWorld(true);
-  captureRoomFixtures(root);
-  const indoorLampFinish=installIndoorLampFinish(root,mats);
+  const indoorLampFinish=assembled.lighting?.prepare?.(root,mats);
+  let roomLighting:ReturnType<Villa["bindRoomLighting"]>|undefined;
+  const bindRoomLighting:Villa["bindRoomLighting"]=()=>roomLighting??=
+    assembled.lighting?.bind?.(root) ?? (()=>{});
   for (const name of [
     "slab_2f_pendants", "slab_3f_pendant", "west_roof_pendant",
     "tea_pendant", "studio_wall_frame", "bedroom_wall_frame",
@@ -686,11 +666,12 @@ export function buildVilla(opts?: {
 
   const syncWalls = batchWalls(root, groups,opts?.mobile);
   const syncMounts = createMountSync(root, groups,!!opts?.mobile);
-  const gardenLights = !opts?.architecturePreview && furniture.fullCollection ? installGardenLights(root,groups,mats.entryHalo.map!) : undefined;
+  const gardenLights = assembled.hasLandscape && furniture.fullCollection ?
+    assembled.lighting?.garden?.(root,groups,mats.entryHalo.map!) : undefined;
   let nearDetail=false;
   const setNearDetail=(near:boolean)=>{if(near===nearDetail)return;nearDetail=near;syncMounts(nearDetail);};
   const syncVisibility = () => { syncWalls(); syncMounts(nearDetail); gardenLights?.sync(); };
-  const { setView, setAzimuth, advance:advanceView, cancel } = createViewController(groups, syncVisibility, (opacity) => {
+  const { setView, setAzimuth, advance:advanceView, cancel } = (opts?.assembly?.viewController ?? createViewController)(groups, syncVisibility, (opacity) => {
     mats.glassElevator.opacity = opacity;
   }, opts?.onShadowRefresh, opts?.manualViewAnimation);
 
@@ -701,7 +682,7 @@ export function buildVilla(opts?: {
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
   const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights,awake?:number)=>void) | undefined;
   const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights,awake?:number)=>void)|undefined;
-  const atticScreenLights=(furn?.extraMaterials ?? []).flatMap(m=>{
+  const atticScreenLights=assembled.extraMaterials.flatMap(m=>{
     const light=m.userData.atticScreenLight as {night:{value:number};awake:{value:number}}|undefined;
     return light?[light]:[];
   });
@@ -722,7 +703,7 @@ export function buildVilla(opts?: {
     }
     setSeaPhase?.(phase);
     applyPhaseToMaterials(mats, phase);
-    indoorLampFinish.setMix(singlePhase(phase));
+    indoorLampFinish?.setMix(singlePhase(phase));
     vcBatch.warm.emissive.copy(mats.wall.emissive);
     vcBatch.warm.emissiveIntensity = mats.wall.emissiveIntensity;
     vcBatch.frame.emissive.copy(mats.windowTrim.emissive);
@@ -840,7 +821,7 @@ export function buildVilla(opts?: {
     if(discretePhase!==phase){setPhase(phase);discretePhase=phase;}
     for(const track of phaseTracks)track(w);
     for(const track of bedtimeTracks)track(w,awake);
-    indoorLampFinish.setMix(w,awake);
+    indoorLampFinish?.setMix(w,awake);
     gardenLights?.setStakeMix(w,awake);
     setScreenMix(w,awake);
     // Wall clones also carry opacity/visibility; update after the final
@@ -876,31 +857,21 @@ export function buildVilla(opts?: {
   const dispose = () => {
     cancel();
     gardenLights?.dispose();
-    root.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.geometry.dispose();
-        const ms = Array.isArray(o.material) ? o.material : [o.material];
-        for (const mm of ms) {
-          if (mm !== mats.glass && mm !== mats.glassInner && mm !== mats.glassElevator) mm.dispose();
-        }
+    const geometry=new Set<THREE.BufferGeometry>();
+    const materials=new Set<THREE.Material>(assembled.extraMaterials);
+    for(const mm of Object.values(mats))if(mm instanceof THREE.Material)materials.add(mm);
+    for(const mm of [vcBatch.single,vcBatch.double,vcBatch.warm,vcBatch.frame,vcBatch.metal])materials.add(mm);
+    root.traverse(o=>{
+      if(o instanceof THREE.Mesh) {
+        geometry.add(o.geometry);
+        for(const material of (Array.isArray(o.material)?o.material:[o.material]))materials.add(material);
       }
     });
-    for (const t of mats.textures) t.dispose();
-    for (const t of (furn?.extraTextures ?? [])) t.dispose();
-    for (const mm of (furn?.extraMaterials ?? [])) mm.dispose();
-    for (const mm of (cDecor?.extraMaterials ?? [])) mm.dispose();
-    for (const mm of Object.values(mats)) {
-      if (mm instanceof THREE.Material) mm.dispose();
-    }
-    // M-R8：顶点色合批材质随场景释放（double 当前 0 Mesh 使用，不经
-    // traverse 也要释放）。warm/frame 同理。
-    vcBatch.single.dispose();
-    vcBatch.double.dispose();
-    vcBatch.warm.dispose();
-    vcBatch.frame.dispose();
-    vcBatch.metal.dispose();
+    for(const item of geometry)item.dispose();
+    for(const item of materials)item.dispose();
+    for(const item of new Set([...mats.textures,...assembled.extraTextures]))item.dispose();
   };
 
   setView("daily");
-  return { group: root, groups, setPhase, setPhaseMix, dispose, setView, setAzimuth, setNearDetail, advanceView, stats };
+  return { group: root, groups, setPhase, setPhaseMix, dispose, bindRoomLighting, setView, setAzimuth, setNearDetail, advanceView, stats };
 }

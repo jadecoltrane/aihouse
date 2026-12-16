@@ -6,7 +6,8 @@ type Point = readonly [x: number, y: number, z: number];
 type Frame = Readonly<{ id: string; position: Point; yaw: number }>;
 export type WindowMount = Frame & Readonly<{ kind: "window-sill"; wall: WallId; span: number }>;
 export type LightMount = Frame & Readonly<{ kind: "ceiling-light" | "wall-light" }>;
-export type ArchitectureMount = WindowMount | LightMount;
+export type PlacementMount = Frame & Readonly<{ kind: "furniture-zone" | "garden-feature" }>;
+export type ArchitectureMount = WindowMount | LightMount | PlacementMount;
 
 const facingYaw: Readonly<Record<Facing, number>> = {
   n: Math.PI, e: Math.PI / 2, s: 0, w: -Math.PI / 2,

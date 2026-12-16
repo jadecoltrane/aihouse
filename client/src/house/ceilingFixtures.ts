@@ -6,6 +6,7 @@ import { cyl, type Materials } from "./materials";
 export function createTeaPendant(m:Materials):THREE.Group {
   const fixture = new THREE.Group();
   fixture.name = "tea_ceiling_fixture";
+  fixture.userData.roomLamp={y:-.70,range:3.05,power:1.12,kind:"pendant",priority:3};
   fixture.add(
     cyl(.012,.012,.50,m.gold,0,-.25,0,6),
     cyl(.07,.07,.16,m.lampWarm,0,-.58,0,6),

@@ -297,8 +297,21 @@ function floorMap(m: Materials, upper: boolean) {
   return mat;
 }
 
-export function createFloorFinishes(m: Materials) {
-  return { ground: floorMap(m,false), upper: floorMap(m,true) };
+export type FloorRole = "ground" | "upper" | "attic" | "terrace";
+export type FloorCovering = "villa" | "plain" | Partial<Record<FloorRole, THREE.ColorRepresentation>>;
+
+export function createFloorFinishes(m:Materials, covering:FloorCovering="villa") {
+  if(covering==="villa") return {ground:floorMap(m,false),upper:floorMap(m,true)};
+  const fill=(role:FloorRole,fallback:number)=>{
+    const color=typeof covering==="string" ? fallback : covering[role]??fallback;
+    const mat=new THREE.MeshStandardMaterial({color,roughness:.91});
+    mat.name="villa_floor_finish_"+role;
+    return mat;
+  };
+  return {
+    ground:fill("ground",0xe3dbd3),upper:fill("upper",0xe3dbd3),
+    attic:fill("attic",0xe3dbd3),terrace:fill("terrace",0xe8e0d7),
+  };
 }
 
 // Remap only the actual existing slab faces; no extra plane, altered holes or

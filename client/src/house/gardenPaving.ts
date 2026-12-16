@@ -1,6 +1,8 @@
 // Shared land paving data: no Three.js dependencies or circular imports.
 type P=[number,number,number];
-export const GARDEN_STONES=[0xf2e7d9,0xf6ebdf,0xefe3d6,0xf4e9dc] as const;
+// Low contrast French limestone and a restrained, integral border.
+export const GARDEN_STONES=[0xf3e9dd,0xf5ebdf,0xf1e7db,0xf4eade] as const;
+export const GARDEN_EDGE=0xe7d9ca;
 export const BOARDWALK=[
   [-8.70,-11.04],[-7.51,-11.44],[-6.15,-11.77],[-4.52,-12.06],[-3.14,-12.16],
   [-1.56,-11.99],[-.24,-11.63],[1.52,-11.47],[3.11,-11.42],[4.71,-11.34],
