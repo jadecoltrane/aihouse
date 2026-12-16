@@ -2,19 +2,29 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import {createCoastalLifeActors,bindCoastalLife} from "../client/src/house/coastalLife.ts";
 import {createWeatherEffects} from "../client/src/house/weatherEffects.ts";
+import {buildVilla} from "../client/src/house/index.ts";
 const host=createCoastalLifeActors();
 const swimmers=host.getObjectByName("coastal_beach_swimmers");
 assert(swimmers&&swimmers.children.length===6);
 const phase=host.userData.setCoastalPhase,weather=host.userData.setCoastalWeather;
+const rigs=[...host.userData.coastalLifeState.strollers.map(s=>s.rig),...host.userData.coastalLifeState.ferry.guests.map(s=>s.rig)];
+assert.equal(rigs.length,8);
+for(const rig of rigs){
+ assert(rig.umbrella.isMesh&&rig.umbrella.parent===rig.bodyGroup);
+ assert(!rig.umbrella.visible&&!rig.umbrella.castShadow&&!rig.umbrella.receiveShadow);
+ assert(rig.umbrella.geometry.getAttribute("color"));
+}
 phase("day");weather(0,0);assert(swimmers.visible);
 weather(.32,0);assert(!swimmers.visible);
+assert(rigs.every(r=>r.umbrella.visible&&r.armL.rotation.x===-1.25));
 phase("night");phase("day");assert(!swimmers.visible,"daytime changes cannot reopen wet swimming");
 const tick=bindCoastalLife(host);
 const before=swimmers.children.map(o=>o.position.clone());
 tick(.1,false);
+assert(rigs.every(r=>r.umbrella.visible&&r.armL.rotation.x===-1.25));
 assert(swimmers.children.every((o,i)=>o.position.equals(before[i])),"hidden swimmers stop updating");
 weather(.06,0);assert(!swimmers.visible);
-weather(0,0);assert(swimmers.visible);
+weather(0,0);assert(swimmers.visible);assert(rigs.every(r=>!r.umbrella.visible));
 weather(0,.35);assert(!swimmers.visible);
 phase("night");weather(0,0);assert(!swimmers.visible);
 phase("day");assert(swimmers.visible);
@@ -32,4 +42,20 @@ for(const mobile of [false,true]){
  assert(!rain.visible&&snow.visible);
  fx.dispose();
 }
-console.log("Larger precipitation, weather-aware swimmers, existing GPU batch count.");
+// Verify the moving umbrella mesh survives the villa's actual static batching.
+for(const mobile of [true,false]){
+ const v=buildVilla({mobile,manualViewAnimation:true});
+ const coast=v.group.getObjectByName("malibu_coastal_life_actors");
+ assert(coast);
+ const state=coast.userData.coastalLifeState;
+ const walkers=[...state.strollers.map(s=>s.rig),...state.ferry.guests.map(s=>s.rig)];
+ coast.userData.setCoastalPhase("day");coast.userData.setCoastalWeather(.78,0);
+ for(const rig of walkers){
+   assert(rig.umbrella.parent===rig.bodyGroup&&rig.umbrella.visible);
+   assert(v.group.getObjectById(rig.umbrella.id),"rain umbrella remains in actual scene");
+ }
+ coast.userData.setCoastalWeather(0,0);
+ assert(walkers.every(r=>!r.umbrella.visible));
+ v.dispose();
+}
+console.log("Larger precipitation, weather-aware swimmers, and rain umbrellas on moving visitors.");

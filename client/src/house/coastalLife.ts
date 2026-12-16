@@ -1,4 +1,5 @@
 import * as T from "three";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import type { PaintBatch } from "./malibu";
 import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
@@ -260,6 +261,7 @@ interface WalkerRig {
   armL: T.Mesh;
   armR: T.Mesh;
   bodyGroup: T.Group;
+  umbrella: T.Mesh;
 }
 
 interface StrollerActor {
@@ -390,6 +392,38 @@ export function createCoastalLifeActors(
   const crownGeo = new T.CylinderGeometry(0.105, 0.115, 0.068, 10);
   const ribbonGeo = new T.CylinderGeometry(0.118, 0.118, 0.018, 10);
 
+  // A single low-poly coloured mesh per umbrella, shared by outfit.
+  // The shaft ends at the left hand and the canopy covers the head/hat.
+  const umbrellaMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const umbrellaGeometries=new Map<number,T.BufferGeometry>();
+  const umbrellaGeometry=(outfit:number)=>{
+    const old=umbrellaGeometries.get(outfit);
+    if(old)return old;
+    const canopySource=new T.LatheGeometry([
+      new T.Vector2(.45,.95),new T.Vector2(.36,1.035),
+      new T.Vector2(.20,1.095),new T.Vector2(0,1.12)
+    ],8);
+    const shaftSource=new T.CylinderGeometry(.012,.012,.63,6).translate(0,.805,0);
+    const canopy=canopySource.toNonIndexed(),shaft=shaftSource.toNonIndexed();
+    canopySource.dispose();shaftSource.dispose();
+    const pastel=new T.Color(outfit).lerp(new T.Color(0xfff5ee),.42);
+    const cream=new T.Color(0xfff3df),handle=new T.Color(0x9d7967);
+    for(const [geo,isCanopy] of [[canopy,true],[shaft,false]] as const){
+      const p=geo.getAttribute("position"),colors=new Float32Array(p.count*3);
+      for(let i=0;i<p.count;i+=3){
+        const x=p.getX(i)+p.getX(i+1)+p.getX(i+2),z=p.getZ(i)+p.getZ(i+1)+p.getZ(i+2);
+        const panel=Math.floor((Math.atan2(x,z)+tau)%tau/(tau/8));
+        const color=isCanopy?(panel%2===0?pastel:cream):handle;
+        for(let j=0;j<3;j++)colors.set([color.r,color.g,color.b],(i+j)*3);
+      }
+      geo.setAttribute("color",new T.BufferAttribute(colors,3));
+    }
+    const geo=mergeGeometries([canopy,shaft],false);
+    canopy.dispose();shaft.dispose();
+    if(!geo)throw Error("Unable to merge visitor umbrella");
+    umbrellaGeometries.set(outfit,geo);
+    return geo;
+  };
   const buildWalker = (outfit: number, hair: number, hasHat = false): WalkerRig => {
     const g = new T.Group();
     const legL = new T.Mesh(legGeo, skinMat);
@@ -419,9 +453,15 @@ export function createCoastalLifeActors(
       band.position.y = 0.812;
       bodyGroup.add(brim, crown, band);
     }
+    const umbrella=new T.Mesh(umbrellaGeometry(outfit),umbrellaMat);
+    umbrella.name="coastal_walker_umbrella";
+    // Left arm extends forward at -1.25 rad; its hand is at z≈.209,
+    // y≈.491 relative to the torso. The umbrella follows the body bob.
+    umbrella.position.set(-.115,0,.209);
+    umbrella.visible=false;bodyGroup.add(umbrella);
     g.add(legL, legR, bodyGroup);
     markNoPick(g);
-    return { root: g, legL, legR, armL, armR, bodyGroup };
+    return { root: g, legL, legR, armL, armR, bodyGroup, umbrella };
   };
 
   const addSeatedVisitorTo = (
@@ -973,12 +1013,24 @@ export function createCoastalLifeActors(
   // Visibility is the intersection of time of day and weather. Keep it
   // separate from animation so reduced motion and a frozen camera cannot
   // leave swimmers visible during a rain/snow preview.
-  let wetWeather=false;
+  let wetWeather=false,umbrellaWeather=false;
+  const walkers=[...strollers.map(s=>s.rig),...ferryGuests.map(f=>f.rig)];
+  const syncUmbrellas=(rain:number)=>{
+    const show=rain>(umbrellaWeather?.04:.08);
+    if(show===umbrellaWeather)return;
+    umbrellaWeather=show;
+    // Also update the hand immediately when animation is frozen.
+    for(const rig of walkers){
+      rig.umbrella.visible=show;
+      rig.armL.rotation.x=show?-1.25:0;
+    }
+  };
   const syncSwimmers=()=>{swimmersGroup.visible=phaseRef.current==="day"&&!wetWeather;};
   root.userData.setCoastalWeather=(rain:number,snow:number)=>{
     // A little hysteresis avoids toggling during the weather fade.
     wetWeather=Math.max(rain,snow)>(wetWeather?.04:.08);
     syncSwimmers();
+    syncUmbrellas(rain);
   };
 
   root.userData.setCoastalPhase = (phase: "morning" | "day" | "dusk" | "night") => {
@@ -1068,6 +1120,8 @@ export function bindCoastalLife(root: T.Object3D) {
       rig.armR.rotation.x = 0;
       rig.bodyGroup.position.y = Math.sin(phase * 0.25) * 0.008;
     }
+    // Keep the umbrella hand steady; the other arm can walk or shop.
+    if(rig.umbrella.visible)rig.armL.rotation.x=-1.25;
   };
 
   const samplePolyline = (pts: readonly [number, number, number][], u: number): { x: number; y: number; z: number; dx: number; dz: number } => {
