@@ -119,7 +119,7 @@ const neutralFrameFill=`
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
-  outgoingLight += roomBounceGain*vec3(.018,.055,.080)*(1.-.53*shallow);
+  outgoingLight += roomBounceGain*vec3(.014,.026,.033)*(1.-.53*shallow);
   outgoingLight *= mix(1.,.78,roomNightMix)*mix(1.,.67,roomNightMix*(1.-roomAwake));
 `;
 // Apply after the garden and room lighting passes, in world coordinates
@@ -274,7 +274,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v21-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v22-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
@@ -347,6 +347,17 @@ export function bindRoomBounce(root:T.Group){
         const mask=pass==="garden"?"(vRoomP.x<-.95 && vRoomP.z>.38 && vRoomP.y>=.40 && vRoomP.y<2.90 && length(vRoomP.xz-vec2(-1.2,.5))<2.42)":balanceFrames?"roomMask>.5":"true";
         shader.fragmentShader=poolFragment+shader.fragmentShader.replace("#include <opaque_fragment>",
           "if("+mask+") outgoingLight+=localLampGlow(vRoomP.xyz,inverseTransformDirection(normal,viewMatrix))*diffuseColor.rgb;\n #include <opaque_fragment>");
+      }
+      if(slab){
+        // The rear tea-room floor must not look like an outdoor luminous slab.
+        // Limit only the upward-facing finish in its actual footprint, after
+        // the indoor lamp pools. Other rooms keep their authored brightness.
+        shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+          float rearFloor=step(.25,vRoomP.x)*step(vRoomP.x,3.60)*step(-5.70,vRoomP.z)*step(vRoomP.z,-2.90)
+            *step(.3,vRoomP.y)*step(vRoomP.y,.62)*smoothstep(.70,.95,vRoomP.w);
+          float rearLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
+          outgoingLight*=mix(1.,min(.78,.20/max(rearLum,.001)),rearFloor*roomFullNight*roomAwake);
+          #include <opaque_fragment>`);
       }
       if(pass==="balcony"){
         shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",

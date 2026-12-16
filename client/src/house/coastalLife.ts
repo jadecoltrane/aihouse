@@ -1050,7 +1050,7 @@ export function createCoastalLifeActors(
     const dryDay=phaseRef.current==="day"&&!wetWeather;
     swimmersGroup.visible=dryDay;
     dayPeakGroup.visible=dryDay;
-    outdoorFurnitureGroup.visible=!wetWeather;
+    outdoorFurnitureGroup.visible=!wetWeather && phaseRef.current!=="night";
     for(const k of kayaks)k.root.visible=dryDay;
   };
   root.userData.setCoastalWeather=(rain:number,snow:number)=>{
@@ -1068,7 +1068,7 @@ export function createCoastalLifeActors(
 
     syncOutdoor();
     for (const s of strollers) {
-      s.rig.root.visible = isDay || s.quietAllowed;
+      s.rig.root.visible = !isNight && (isDay || s.quietAllowed);
     }
     for (const b of boats) {
       b.root.visible = !isNight || b.keepAtNight;

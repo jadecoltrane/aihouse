@@ -148,9 +148,9 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     breath.mark(1.4, () => {
       for (let i = 0; i < 16; i++) {
         const A = fRing(i, .48), B = fRing(i + 1, .48), C = fRing(i + 1, 1), D = fRing(i, 1);
-        v([fp.cx, fp.waterY+.004, fp.cz], 0xd6f6f2, .12); v(A, 0x9ce3e0, .09); v(B, 0x9ce3e0, .09);
-        v(A, 0x9ce3e0, .09); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
-        v(A, 0x9ce3e0, .09); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .09);
+        v([fp.cx, fp.waterY+.004, fp.cz], 0xd6f6f2, .055); v(A, 0x9ce3e0, .045); v(B, 0x9ce3e0, .045);
+        v(A, 0x9ce3e0, .045); v(D, 0x80ccd4, 0); v(C, 0x80ccd4, 0);
+        v(A, 0x9ce3e0, .045); v(C, 0x80ccd4, 0); v(B, 0x9ce3e0, .045);
       }
     });
   }

@@ -52,7 +52,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   const poolNight={value:0},poolAwake={value:1};
   const mask=makePoolCausticMask();
   const prior=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v1";
+  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v2";
   mat.onBeforeCompile=(shader,renderer)=>{
     prior.call(mat,shader,renderer);
     shader.uniforms.poolClock=poolClock;
@@ -85,12 +85,12 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
           float shore=smoothstep(.22,1.,edges);
           float web=lattice*(.63+.37*flicker)+.22*flicker;
           vec3 blu=mix(outgoingLight*vec3(.24,.64,.96),outgoingLight*vec3(.43,.81,1.0),shore);
-          vec3 darkBlu=mix(vec3(.021,.10,.183),vec3(.046,.216,.255),shore);
+          vec3 darkBlu=mix(vec3(.020,.048,.072),vec3(.033,.078,.099),shore);
           vec3 poolColor=mix(blu,darkBlu,poolNight);
           poolColor=mix(poolColor,poolColor*vec3(.91,.86,1.),poolEvening*.32);
-          vec3 glint=mix(vec3(.50,.89,1.),vec3(.16,.55,.66),poolNight);
+          vec3 glint=mix(vec3(.50,.89,1.),vec3(.24,.37,.43),poolNight);
           float rest=poolNight*(1.-poolAwake);
-          outgoingLight=poolColor*mix(1.,.54,rest)+glint*web*mix(.66,.39,poolNight)*mix(1.,.16,rest);
+          outgoingLight=poolColor*mix(1.,.54,rest)+glint*web*mix(.66,.12,poolNight)*mix(1.,.16,rest);
         }
         #include <opaque_fragment>`);
   };

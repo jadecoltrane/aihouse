@@ -534,14 +534,14 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 电梯顶冠灯单独调暗：夜里 1.9 是全屋最亮点，降到 0.7；壁灯仍用 lampWarm
   m.lampElevatorCrown.emissive.setHex(phase === "night" ? NIGHT_SILK : 0xffb45e);
   m.lampElevatorCrown.emissiveIntensity = phase === "day" ? 0.10 : phase === "morning" ? 0.16 : phase === "dusk" ? 0.45 : 0.72;
-  m.lampGroundSoft.emissiveIntensity = phase === "day" ? 0.04 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.12 : 0.13;
+  m.lampGroundSoft.emissiveIntensity = phase === "day" ? 0.04 : phase === "morning" ? 0.06 : phase === "dusk" ? 0.12 : 0.085;
   m.terraceLampSoft.emissive.copy(m.lampWarm.emissive);
   m.terraceLampSoft.emissiveIntensity=m.lampWarm.emissiveIntensity*(phase==="night"?.38:phase==="dusk"?.65:1);
   m.gardenArbourTrim.emissive.copy(m.trim.emissive);
   m.gardenArbourTrim.emissiveIntensity=m.trim.emissiveIntensity*(phase==="night"?.32:phase==="dusk"?.65:1);
-  m.fountainStone.color.setHex(phase === "night" ? 0x9aa3ad : phase === "dusk" ? 0xd8cfc0 : 0xf3ead9);
+  m.fountainStone.color.setHex(phase === "night" ? 0xc7c5bf : phase === "dusk" ? 0xd8cfc0 : 0xf3ead9);
   m.fountainStone.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.03 : 0.05;
-  m.water.color.setHex(phase === "night" ? 0x3d6b74 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);
+  m.water.color.setHex(phase === "night" ? 0x405d66 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);
 }
 
 /* ---------- 几何助手 ---------- */

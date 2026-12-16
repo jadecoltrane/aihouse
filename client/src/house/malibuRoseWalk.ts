@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
+import type {PathLampSite} from "./pathLampLighting";
 import { GARDEN_STONES,ROSE_JUNCTION_STOPS,junctionRow } from "./gardenPaving";
 import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
@@ -11,7 +12,7 @@ export const ROSE_POINT={x:-1.30,z:-25.60,r:1.55,y:.109} as const;
 const {x:X,z:Z,r:R,y:Y}=ROSE_POINT;
 const rim=(i:number,h:number=Y,r:number=R):P=>[X+r*sin(i*PI/8),h,Z+r*cos(i*PI/8)];
 
-export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights){
+export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights,pathLamps?:PathLampSite[]){
   const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
   const blend=(a:P,b:P,t:number):P=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   // The timber skirt is retained only on the circular lookout deck.
@@ -114,7 +115,10 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
   }
   function lamp([x,y,z]:P,h:number){
     const p=(v:number):P=>[x,y+v,z];
-    if(h>0)land.tube(p(-.092),p(h),.041,.027,bronze,4,true);
+    if(h>0){
+      land.tube(p(-.092),p(h),.041,.027,bronze,4,true);
+      pathLamps?.push({x,z,y:y+h+.074});
+    }
     land.tube(p(h),p(h+.148),.070,.095,0xffedb8,4,true);
     land.tube(p(h+.148),p(h+.257),.135,.009,bronze,4,true);
     const glow=()=>{

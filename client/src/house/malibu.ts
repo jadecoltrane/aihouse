@@ -21,6 +21,7 @@ import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
 import { addCoastalVillageLife, createCoastalLifeActors, coastalGroundHeight } from "./coastalLife";
 import {addIslandWalk,nearIslandWalk,paveGardenRect} from "./islandWalk";
+import {addRingPathLamps,installPathLampLighting,type PathLampSite} from "./pathLampLighting";
 
 type P=[number,number,number];
 type Paint=number|T.Color;
@@ -646,7 +647,9 @@ export function buildMalibuNeighborhood():T.Group {
   const islandGrade=(x:number,z:number)=>coastalGroundHeight(x,z,malibuShore);
   addVillageHomes(earth,night,islandGrade,breath);
   addIslandWalk(earth,malibuShore);
-  addRoseWalk(earth,night,islandGrade,breath);
+  const pathLamps:PathLampSite[]=[];
+  addRoseWalk(earth,night,islandGrade,breath,pathLamps);
+  addRingPathLamps(earth,night,islandGrade,malibuShore,pathLamps,PALMS.map(([x,z])=>[x,z] as const));
   addBayLounge(earth,night);
   addCoastalVillageLife(earth,night,malibuShore);
   const nightMesh=night.mesh("malibu_night_accents",false,[lightsStart/3,lightsEnd/3]);
@@ -664,6 +667,8 @@ export function buildMalibuNeighborhood():T.Group {
   const land=earth.mesh("malibu_coastal_static_batch",true,[ridgeStart/3,ridgeEnd/3],[[wheelTerrainStart,wheelTerrainEnd],[wheelPropsStart,wheelPropsEnd]]);
   if(!(land.material instanceof T.MeshLambertMaterial))throw new Error("Malibu land must be Lambert");
   g.userData.setRidgePhase=installRidgeHaze(land as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>);
+  const setPathLampMix=installPathLampLighting(land.material,pathLamps);
+  land.userData.pathLampSites=pathLamps;
   const sea=water.mesh("malibu_sea_and_pool_batch",false);
   if(!(sea.material instanceof T.MeshBasicMaterial))throw new Error("Malibu sea must be unlit");
   const seaSky=installNightWater(sea.material);
@@ -691,6 +696,7 @@ export function buildMalibuNeighborhood():T.Group {
     }
     setSea(w);
     coastAwake.value=awake;
+    setPathLampMix(weighted(w,[0,0,.35,1])*awake);
     poolEffect.setAwake(awake);
     poolEffect.setMix(w);
     // Actors include the relay cars, ferry with its guests, sailboats,

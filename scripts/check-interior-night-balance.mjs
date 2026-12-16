@@ -24,7 +24,7 @@ for(const mobile of [true,false]){
     stairUniforms.add(shader.uniforms.roomFullNight);
     return;
   }
-  if(!key.includes("fixture-pools-v21-"))return;
+  if(!key.includes("fixture-pools-v22-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
   if(shader.fragmentShader.includes("neutralPaint")){

@@ -1,5 +1,4 @@
 import type { BreathingLights } from "./breathingLights";
-import * as T from "three";
 import type { PaintBatch } from "./malibu";
 import { BOARDWALK,GARDEN_STONES,GARDEN_EDGE,NORTH_JUNCTION_STOPS,promenadePoint,junctionRow } from "./gardenPaving";
 export { BOARDWALK } from "./gardenPaving";
@@ -10,7 +9,7 @@ const milk=0xfff6df, brass=0xb7855b;
 // Open, low promenade. Leave the narrow peninsula access free between
 // the two runs of seaward railing, opposite the central garden approach.
 
-export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath:BreathingLights):void {
+export function addVillageHomes(earth:PaintBatch,_night:PaintBatch,ground:(x:number,z:number)=>number,_breath:BreathingLights):void {
   // The pool access is part of the shared garden route, not a parallel ribbon.
   const pt=promenadePoint;
   const y=.078,half=.535;
@@ -41,20 +40,13 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
       }
     }
     // Only the sea edge has a handrail; the villa side has open access.
-    // Two flush light disks bracket the break in the middle as well.
     const [x,,z]=pt(i,half-.067,y);
     earth.box(x,y+.218,z,.067,.449,.067,milk);
     earth.box(x,y+.462,z,.096,.044,.096,milk);
     if(!last&&i!==6)for(const h of [.415,.194]){
       earth.tube(pt(i,half-.067,y+h),pt(i+1,half-.067,y+h),.024,.024,milk,4,true);
     }
-    const [u,,v]=pt(i,half-.174,y);
-    earth.geo(new T.CylinderGeometry(.067,.073,.039,8).translate(u,y+.016,v),brass);
-    breath.mark(i*.118,()=>{
-      night.geo(new T.OctahedronGeometry(1).scale(.061,.027,.061).translate(u,y+.037,v),0xffdb98);
-      const glow=(j:number):Point=>[u+.173*cos(j*PI/4),y+.006,v+.173*sin(j*PI/4)];
-      for(let j=0;j<8;j++)night.tri([u,y+.006,v],glow(j+1),glow(j),0xe4ad66,0x493533,0x493533);
-    });
+    // No in-pavement disks: the shared promenade lanterns illuminate this route.
   }
   // The adjoining garden paths share both end sections, so no end caps.
   // Two compact hydrangea clusters frame the junction without narrowing it.
