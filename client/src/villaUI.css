@@ -36,13 +36,14 @@
 .villa-bubble[data-tone="work"]{background:#f5fbf7ee;border-color:#b7e3c9;color:#2f5e47}
 .villa-bubble[data-badge="1"]{background:linear-gradient(135deg,#fffbf0f5,#fff0f6f5);border-color:#e9be69;box-shadow:0 0 12px #f6cc707a,0 3px 10px #704b5324;color:#7b4d2b}
 .villa-bubble[hidden],.villa-pure .villa-bubbles,main[inert] .villa-bubbles{display:none}
-.villa-sheet-overlay{position:absolute;inset:0;z-index:100;isolation:isolate;touch-action:pan-y;color:#594333}
-.villa-sheet-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#4c30241c;touch-action:manipulation}
+.villa-sheet-overlay{position:absolute;inset:0;z-index:100;isolation:isolate;touch-action:none;overscroll-behavior:none;color:#594333}
+.villa-sheet-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#4c30241c;touch-action:none}
 .villa-sheet{position:absolute;inset:auto 0 0;margin:auto;width:100%;max-width:640px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:25px 25px 0 0;border:1px solid #fff9;border-bottom:0;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 -8px 32px #59433326;transition:height .22s ease;animation:villa-sheet-in .22s ease-out;--surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;--border:#f0e2d0;--accent:#e8798a;color-scheme:light}
 @keyframes villa-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
 .villa-sheet-top{flex:none;padding:0 16px 7px}
-.villa-sheet-handle{display:flex;justify-content:center;align-items:center;width:100%;min-height:28px;touch-action:none}
-.villa-sheet-handle span{width:38px;height:4px;background:#d5bda7;border-radius:4px}
+.villa-sheet-handle{display:flex;justify-content:center;align-items:center;width:100%;min-height:36px;touch-action:none;cursor:grab}
+.villa-sheet-dragging{transition:none}
+.villa-sheet-handle span{width:44px;height:5px;background:#d5bda7;border-radius:4px}
 .villa-sheet-headrow{display:flex;align-items:center;gap:8px;min-height:36px}
 .villa-sheet-header{flex:1;min-width:0}
 .villa-sheet-close{flex:none;display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:19px;line-height:1}

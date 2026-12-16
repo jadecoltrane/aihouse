@@ -71,7 +71,14 @@
   }
 }
 
+/* 小屋是全屏画面，不要下拉刷新：页面层禁 overscroll 并锁住滚动，
+   抽屉内容自己的滚动不受影响（它有 overscroll-behavior: contain）。 */
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
 body {
+  overflow: hidden;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 

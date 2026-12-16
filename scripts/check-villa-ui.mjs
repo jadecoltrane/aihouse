@@ -1,7 +1,7 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
+import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
 const s=(id,x,y,time)=>({id,x,y,time});
 test("short single tap and long press, no drag or double pointer furniture activation",()=>{
  const t=createTapTracker();
@@ -20,7 +20,9 @@ test("floor double tap same floor, nearby and within time window",()=>{
 });
 test("sheet snaps and dismisses with one gesture policy",()=>{
  assert.equal(defaultSheetHeight("member"),65);assert.equal(defaultSheetHeight("drawer"),70);assert.equal(defaultSheetHeight("detail"),65);
- assert.equal(dragSheet(45,-70),88);assert.equal(dragSheet(65,-70),88);assert.equal(dragSheet(88,-70),88);assert.equal(dragSheet(88,70),null);assert.equal(dragSheet(65,20),65);
+ assert.equal(sheetDragHeight(70,-80,800),80);assert.equal(sheetDragHeight(70,160,800),50);assert.equal(sheetDragHeight(88,-400,800),92);
+ assert.equal(snapSheet(80),88);assert.equal(snapSheet(55),45);assert.equal(snapSheet(62),70);assert.equal(snapSheet(30),null);
+ assert.equal(dragSheet(70,-160,800),88);assert.equal(dragSheet(70,200,800),45);assert.equal(dragSheet(45,200,800),null);
 });
 test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
  let d="auto";for(const expected of ["day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
