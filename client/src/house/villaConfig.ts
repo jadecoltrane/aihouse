@@ -66,8 +66,8 @@ export const WINDOWS: {
   picture?: { rise: number };
 }[] = [
   // ---------- 1F（宽大舒展观景大拱窗，头高统一 y=2.62） ----------
-  // 1F 南墙：只留餐厅低弧顶观景窗 x=+2.35（与 2F 卧室 A 法式门同轴）；客厅大拱窗 w1f_s_living 已删改回实心外墙
-  { id: "w1f_s_dining", wall: "s1", center: 2.35, width: 1.64, type: "B", sillY: 0.78, height: 1.84, picture: { rise: 0.25 } },
+  // 1F 南墙：只留餐厅低弧顶观景窗 x=+2.60（居中于门廊右沿与东南角之间，Jade 2026-12-16 定，原 2.35 太靠左）；客厅大拱窗 w1f_s_living 已删改回实心外墙
+  { id: "w1f_s_dining", wall: "s1", center: 2.60, width: 1.64, type: "B", sillY: 0.78, height: 1.84, picture: { rise: 0.25 } },
   // 1F 东墙：加宽采光，原轴线与窗台不变
   { id: "w1f_e_a1", wall: "e1", center: -1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },
   { id: "w1f_e_a2", wall: "e1", center: 1.45, width: 1.24, type: "B", sillY: 1.02, height: 1.66 },

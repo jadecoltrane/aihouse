@@ -5,10 +5,10 @@ import { blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
- * slowly right, sparse falling
- * petals / gold dust motes, twinkling sea-and-pool sparkles and two soft
+ * slowly right, sparse gold dust motes (falling sakura petals removed
+ * 2026-12-16 at Jade's request), twinkling sea-and-pool sparkles and two soft
  * glow sprites standing in for bloom. Everything lives in one group the
- * scene keeps clouds all day; local petals/glints are daylight-only. No new lights,
+ * scene keeps clouds all day; local motes/glints are daylight-only. No new lights,
  * a handful of draw calls. The villa itself is untouched.
  */
 
@@ -96,16 +96,16 @@ export function createDayDream() {
     clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
-  // --- Falling petals + gold dust motes around the courtyard. ---
+  // --- Gold dust motes around the courtyard (no falling sakura petals). ---
   const moteTex = softDotTexture("rgba(255,255,255,1)", "rgba(255,255,255,.38)");
-  const MOTES = 34;
+  const MOTES = 12;
   const motePos = new Float32Array(MOTES * 3);
   const moteCol = new Float32Array(MOTES * 3);
   const moteSeed: { x: number; z: number; speed: number; phase: number }[] = [];
   for (let i = 0; i < MOTES; i++) {
     const x = -13 + rand() * 28, z = -11 + rand() * 26, y = 0.4 + rand() * 7;
     motePos.set([x, y, z], i * 3);
-    const c = new T.Color(i < 22 ? 0xf8c3d4 : 0xffd98c);
+    const c = new T.Color(0xffd98c);
     moteCol.set([c.r, c.g, c.b], i * 3);
     moteSeed.push({ x, z, speed: 0.16 + rand() * 0.2, phase: rand() * tau });
   }
