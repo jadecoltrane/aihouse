@@ -96,7 +96,6 @@ export function makeGardenWaterfall(cx:number,cz:number,radius:number,scale=1){
   for(let i=0;i<STOPS;i++){
     const ang=i*TAU/STOPS+.12+.08*Math.sin(i*2.35);
     const dx=Math.cos(ang), dz=Math.sin(ang);
-    const upper=i%2===0;
     ids.push(new T.Vector2(dx,dz));
     const fall=(startR:number,startY:number,endR:number,endY:number,halfWidth:number,offset:number)=>{
       const cols=5,rows=13,base=p.length/3;
