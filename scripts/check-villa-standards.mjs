@@ -26,6 +26,7 @@ const TASKS={
     ["interior-night-balance","室内反光、局部灯池和花房夜色"],
     ["indoor-lamp-reference","室内灯具和两处平台亮度参考"],
     ["spatial-weather","下雨下雪不进主屋和茶室"],
+    ["night-strollers","清醒夜间保留少量海边行人，睡眠和天气限制不变"],
   ],
   mobile:[
     ["scene-budget","移动和停下的像素预算、闲时刷新及阴影策略"],

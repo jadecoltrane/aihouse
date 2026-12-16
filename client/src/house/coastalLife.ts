@@ -269,6 +269,7 @@ interface StrollerActor {
   speed: number;
   timeOffset: number;
   quietAllowed: boolean;
+  nightAllowed: boolean;
 }
 
 interface FerryGuestActor {
@@ -580,7 +581,7 @@ export function createCoastalLifeActors(
     const hair=[0x5d4137,0x3b2f38,0x463532,0x6f4b3a,0x3f3234,0x4c3733][i]!;
     const rig=buildWalker(outfit,hair,i%3===0||i===4);
     root.add(rig.root);
-    return {rig,direction:i%2===0?1:-1,speed:[.98,.94,.96,.92,.95,.91][i]!,timeOffset:i*WALK_LENGTH/6,quietAllowed:i%2===0};
+    return {rig,direction:i%2===0?1:-1,speed:[.98,.94,.96,.92,.95,.91][i]!,timeOffset:i*WALK_LENGTH/6,quietAllowed:i%2===0,nightAllowed:i===0||i===4};
   });
 
   // --- 0C. 海边浅滩游泳圈戏水 & 自由泳游客（白天开放，早晚与夜晚收起） ---
@@ -1068,7 +1069,9 @@ export function createCoastalLifeActors(
 
     syncOutdoor();
     for (const s of strollers) {
-      s.rig.root.visible = !isNight && (isDay || s.quietAllowed);
+      // Keep two of the existing dusk walkers on their same paved circuit at
+      // night. The separate coastal host still hides and pauses at bedtime.
+      s.rig.root.visible = isNight ? s.nightAllowed : (isDay || s.quietAllowed);
     }
     for (const b of boats) {
       b.root.visible = !isNight || b.keepAtNight;
