@@ -20,6 +20,14 @@
       "decision": "continue",
       "note": null,
       "decidedAt": "2026-12-16T08:43:26.065Z"
+    },
+    {
+      "seq": 4,
+      "cardId": "W-5e60720e-d6bc-49c4-aa05-ff0d519bf56b",
+      "decision": "continue",
+      "note": null,
+      "decidedAt": "2026-12-16T08:53:48.122Z",
+      "seen": true
     }
   ]
 }
