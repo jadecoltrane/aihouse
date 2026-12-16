@@ -178,11 +178,12 @@ export function checkSpatialRoutes(root,groups) {
 }
 
 function run(args) {
-  let location, inventoryOnly=false;
+  let location, inventoryOnly=false, coreOnly=false;
   for(let i=0;i<args.length;i++){
     if(args[i]==="--manifest"&&args[i+1]&&!args[i+1].startsWith("--"))location=args[++i];
     else if(args[i]==="--inventory-only")inventoryOnly=true;
-    else throw Error("Usage: bun scripts/check-spatial-reality.mjs [--manifest PATH] [--inventory-only]");
+    else if(args[i]==="--core-only")coreOnly=true;
+    else throw Error("Usage: bun scripts/check-spatial-reality.mjs [--manifest PATH] [--inventory-only] [--core-only]");
   }
   let manifest,issues=[];
   const baseline=inventoryOnly?null:JSON.parse(
@@ -217,7 +218,7 @@ function run(args) {
     }
     console.log(`Spatial reality: ${manifest.objects.length} named objects; ${manifest.slots.length} registered slots; ${inventoryOnly?"inventory only":`${issues.length} failures`}.`);
   } finally {villa.dispose();}
-  if(!inventoryOnly&&!issues.length){
+  if(!inventoryOnly&&!coreOnly&&!issues.length){
     for(const name of ["check-door-cutaways.mjs","check-rose-walk-clearance.mjs","check-sunroom-tea.mjs","check-dining-seat-heights.mjs","check-indoor-lamp-reference.mjs","check-spatial-weather.mjs","check-outdoor-night-balance.mjs"]){
       const path=fileURLToPath(new URL(name,import.meta.url));
       const checked=spawnSync(process.execPath,[path],{stdio:"inherit",timeout:60_000});

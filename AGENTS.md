@@ -36,6 +36,9 @@ against `~/workspace/ts-spaces/<slug>/app.db`.
 
 ## Villa scene edits: shared spatial contract
 
+Start with the [whole-villa standards and coverage map](docs/plan/villa-standards.md).
+Before handing off a villa scene change, run the complete `bun run check:villa-standards`.
+
 - Keep structure, finish/furnishings, courtyard, and coast separate. The structure's
   `villaConfig.ts`, layout files, and `architectureMounts.ts` own floor levels,
   wall/opening geometry and authoring frames. Attach to those frames or a named

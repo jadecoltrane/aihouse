@@ -20,7 +20,7 @@ try{
   const run=async(argv,opts)=>{
     if(argv[0]==="git"){try{return {passed:true,log:git(...argv.slice(1))};}catch(e){return {passed:false,log:String(e.stderr)}}}
     if(argv.includes("--inventory-only")){writeFileSync(join(cwd,".aihouse/as-built-manifest.json"),JSON.stringify({version:1,objects:[{name:"sofa",room:"living_room",boundingBox:{min:[0,0,0],max:[1,1,1]}}]}));return {passed:true,log:"inventory"};}
-    if(argv.includes("scripts/check-spatial-reality.mjs")){checks++;return {passed:checks>1,log:checks===1?"OVERLAP: sofa/candle":"ok"};}
+    if(argv.includes("scripts/check-villa-standards.mjs")){checks++;return {passed:checks>1,log:checks===1?"OVERLAP: sofa/candle":"ok"};}
     if(argv.includes("scripts/render-spatial-review.mjs")){
       const dest=argv[argv.indexOf("--output")+1];
       shots.push([argv[argv.indexOf("--angle")+1],argv[argv.indexOf("--phase")+1],argv[argv.indexOf("--zone")+1]]);

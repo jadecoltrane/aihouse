@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "goal": { "drawCalls": 150, "triangles": 300000 },
+  "knownOverageBaseline": {
+    "desktop": { "drawCalls": 519, "triangles": 368642 },
+    "mobile": { "drawCalls": 485, "triangles": 368642 }
+  },
+  "measuredFrom": "73a2a1430d4df6d4b21ce9e0e1521dc208e747c1",
+  "scope": "Default full-collection villa, counts all model geometry, 3D camera scene only; not visible GPU batches, assets outside the villa, or real device FPS."
+}

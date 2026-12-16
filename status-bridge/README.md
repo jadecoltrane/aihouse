@@ -368,3 +368,12 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 安装桥的可选依赖 `npm install --prefix status-bridge`，并用 `AIHOUSE_CHROMIUM` 指向可运行的
 Chromium/Chrome 绝对路径。测试渲染只允许本机文件，不启动对外端口。缺必要视图时，不把该版当成
 可通过的作品；截图只供内部评审，回执不带文件或链接。
+
+
+#### 全屋验收入口
+
+正式场景单改完会执行 `bun run check:villa-standards` 的同一组检查：结构、空间、画面、
+移动端和工作台规则；预览仍是实际画面，不能以测试日志代替独立看图。可用
+`bun scripts/check-villa-standards.mjs --list` 看每条覆盖，旧探针另走 `--profile diagnostics`。
+绘制和面数的原预算仍有效；普通改动不得比已核对的现状更重，不会把已有超标当作达标。
+详细见[别墅规范总览](../docs/plan/villa-standards.md)。

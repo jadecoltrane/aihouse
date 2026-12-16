@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import {scenePixelRatio,shouldPaintScene,shouldRefreshVillaShadow,MOBILE_SCENE_PIXEL_BUDGET,MOBILE_INTERACTIVE_PIXEL_BUDGET,MOBILE_INTERACTIVE_DPR} from "../client/src/sceneBudget.ts";
+import {stableScenePixelRatio,MOBILE_STABLE_PIXEL_BUDGET,scenePixelRatio,shouldPaintScene,shouldRefreshVillaShadow,MOBILE_SCENE_PIXEL_BUDGET,MOBILE_INTERACTIVE_PIXEL_BUDGET,MOBILE_INTERACTIVE_DPR} from "../client/src/sceneBudget.ts";
 for(const [w,h,d] of [[390,844,3],[430,932,3],[932,430,3],[810,1080,2.0],[1310,1400,2.0]]){
  const ratio=scenePixelRatio(w,h,d,true);
  const moving=scenePixelRatio(w,h,d,true,true);
+ const stable=stableScenePixelRatio(w,h,d,true);
+ assert(stable<=ratio);
+ assert(w*h*stable*stable<=MOBILE_STABLE_PIXEL_BUDGET+1e-5,"shipping canvas pixel cap");
  assert(ratio<=1.5&&ratio<=d);
  assert(w*h*ratio*ratio<=MOBILE_SCENE_PIXEL_BUDGET+1e-5);
  assert(moving<=MOBILE_INTERACTIVE_DPR&&moving<=ratio);
@@ -24,4 +27,5 @@ assert(!shouldRefreshVillaShadow(true,true,true));
 assert(shouldRefreshVillaShadow(true,true,false));
 assert(shouldRefreshVillaShadow(true,false,true));
 assert(!shouldRefreshVillaShadow(false,true,false));
-console.log("Scene budget OK: mobile orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, ~30 idle and desktop behavior preserved.");
+assert.equal(MOBILE_STABLE_PIXEL_BUDGET,720000,"paid-down buffer budget is a shared visual/performance constraint");
+console.log("Scene budget OK: current fixed buffer ≤720k; adaptive helper: mobile orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, ~30 idle and desktop behavior preserved.");

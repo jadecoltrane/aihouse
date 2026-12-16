@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const mapPath = ".aihouse/zone-map.json";
 const inventoryPath = ".aihouse/as-built-manifest.json";
 const checkScript = "scripts/check-spatial-reality.mjs";
-const protectedCheck = /^(?:\.aihouse\/spatial-legacy-baseline\.json|scripts\/(?:check-spatial-reality|spatial-legacy|spatial-interactions|check-outdoor-night-balance)\.mjs)$/;
+const standardsScript = "scripts/check-villa-standards.mjs";
+const protectedCheck = /^(?:\.aihouse\/(?:spatial-legacy-baseline|villa-static-budget)\.json|scripts\/(?:check-spatial-reality|check-villa-standards|check-villa-static-budget|check-mobile-transparent|spatial-legacy|spatial-interactions|check-outdoor-night-balance)\.mjs)$/;
 const defaultRoot = fileURLToPath(new URL("../../", import.meta.url));
 const readJson = (root, file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 
@@ -40,7 +41,7 @@ function forBuilder(root, zones, selected) {
   const { version, objects, slots, frames } = readJson(root, inventoryPath);
   if (version !== 1 || !Array.isArray(objects)) throw Error("Invalid as-built inventory schema");
   // Keep the packet bounded; also give Builder the complete on-disk inventory.
-  return { inventoryPath, zones: selected.map((id) => {
+  return { inventoryPath, standardsPath: "docs/plan/villa-standards.md", zones: selected.map((id) => {
     const config = zones[id];
     const roomIds = new Set([id, ...(config.rooms ?? [])]);
     const present = objects.filter((object) => roomIds.has(object.room));
@@ -70,7 +71,7 @@ export function createSpatialHooks(context, command = runCommand, checkout) {
   let base = null;
   let expected = selected.length > 0 || context.spatial === true;
   const audit = (inventoryOnly = false) => command(
-    [checker, checkScript, ...(inventoryOnly ? ["--inventory-only"] : []), "--manifest", inventoryPath], root);
+    [checker, inventoryOnly ? checkScript : standardsScript, ...(inventoryOnly ? ["--inventory-only"] : []), "--manifest", inventoryPath], root, inventoryOnly ? 120_000 : 360_000);
   return {
     zones: selected,
     cwd: Object.keys(zones).length ? root : undefined,
@@ -88,14 +89,19 @@ export function createSpatialHooks(context, command = runCommand, checkout) {
     async verify(files = []) {
       let reported = files;
       if (base) {
-        const changes = await command(["git", "diff", "--name-only", "-z", base, "--", "client/src/", "scripts/", ".aihouse/", mapPath], root);
+        const changes = await command(["git", "diff", "--name-only", "-z", base, "--", "client/src/", "scripts/", ".aihouse/", "status-bridge/src/", mapPath], root);
         if (!changes.passed) return { blocked: true, log: "Could not determine the scene change: " + changes.log };
         reported = [...reported, ...changes.log.split("\0")];
       }
       if (reported.some(f => protectedCheck.test(f)))
         return {blocked:true, log:"Automatic scene changes must not alter the protected geometry audit or legacy baseline. Keep the check unchanged and repair the scene instead."};
       expected ||= reported.some(sceneFile);
-      if (!expected) return { blocked: false, required: false };
+      if (!expected) {
+        if (!reported.some(file => /^(?:status-bridge\/src\/pipeline-|\.aihouse\/RUBRIC\.json$)/.test(file)))
+          return { blocked: false, required: false };
+        const workflow = await command([checker, standardsScript, "--profile", "workflow"], root, 120_000);
+        return { blocked: !workflow.passed, required: true, log: workflow.log };
+      }
       const result = await audit();
       return { blocked: !result.passed, required: true, log: result.log };
     },
