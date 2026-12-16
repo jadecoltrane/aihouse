@@ -1,0 +1,377 @@
+{
+  "living_room": {
+    "aliases": [
+      "客厅",
+      "壁炉",
+      "沙发",
+      "茶几",
+      "living room",
+      "living hearth"
+    ],
+    "files": [
+      "firstFloorLayout.ts",
+      "shell.ts",
+      "furniture.ts",
+      "livingHearth.ts",
+      "salonAccents.ts",
+      "interiorAccents.ts",
+      "tabletopFinishes.ts",
+      "indoorLife.ts"
+    ]
+  },
+  "dining": {
+    "aliases": [
+      "餐厅",
+      "餐椅",
+      "餐桌",
+      "dining room",
+      "dining chair"
+    ],
+    "files": [
+      "firstFloorLayout.ts",
+      "shell.ts",
+      "furniture.ts",
+      "furnitureConfig.ts",
+      "diningDesign.ts",
+      "salonDining.ts",
+      "salonAccents.ts",
+      "interiorAccents.ts",
+      "tabletopFinishes.ts"
+    ]
+  },
+  "kitchen": {
+    "aliases": [
+      "厨房",
+      "kitchen"
+    ],
+    "files": [
+      "firstFloorLayout.ts",
+      "kitchenLayout.ts",
+      "kitchenIvory.ts",
+      "shell.ts",
+      "furniture.ts",
+      "interiorAccents.ts",
+      "tabletopFinishes.ts"
+    ]
+  },
+  "sunroom": {
+    "aliases": [
+      "花房",
+      "玻璃房",
+      "sunroom",
+      "orangerie"
+    ],
+    "files": [
+      "sunroomLayout.ts",
+      "sunroomFrame.ts",
+      "sunroomCanopy.ts",
+      "sunroomTea.ts",
+      "sunroomPlanters.ts",
+      "shell.ts",
+      "courtyard.ts"
+    ]
+  },
+  "studio": {
+    "aliases": [
+      "工作室",
+      "画室",
+      "studio"
+    ],
+    "files": [
+      "westStudio.ts",
+      "studioDesign.ts",
+      "sharedStudioBoard.ts",
+      "furniture.ts",
+      "shell.ts",
+      "interiorAccents.ts"
+    ]
+  },
+  "study": {
+    "aliases": [
+      "书房",
+      "阅读区",
+      "study"
+    ],
+    "files": [
+      "secondFloorSuite.ts",
+      "furniture.ts",
+      "interiorAccents.ts",
+      "shell.ts"
+    ]
+  },
+  "piano": {
+    "aliases": [
+      "钢琴",
+      "piano"
+    ],
+    "files": [
+      "pianoLayout.ts",
+      "babyGrand.ts",
+      "furniture.ts",
+      "shell.ts",
+      "interiorAccents.ts"
+    ],
+    "rooms": [
+      "hall_2f",
+      "studio",
+      "study"
+    ]
+  },
+  "bedroom": {
+    "aliases": [
+      "卧室",
+      "bedroom"
+    ],
+    "files": [
+      "secondFloorSuite.ts",
+      "atticBedroomLayout.ts",
+      "individualBedDesign.ts",
+      "atticDecor.ts",
+      "shell.ts",
+      "furniture.ts",
+      "interiorTextiles.ts"
+    ]
+  },
+  "dressing": {
+    "aliases": [
+      "衣帽间",
+      "更衣室",
+      "dressing room",
+      "wardrobe"
+    ],
+    "files": [
+      "dressingSalon.ts",
+      "walkInCloset.ts",
+      "frenchWardrobe.ts",
+      "secondFloorWardrobe.ts",
+      "secondFloorSuite.ts",
+      "atticDecor.ts"
+    ],
+    "rooms": [
+      "bedroom",
+      "attic"
+    ]
+  },
+  "bath": {
+    "aliases": [
+      "浴室",
+      "卫生间",
+      "洗手间",
+      "bathroom"
+    ],
+    "files": [
+      "atticBathLayout.ts",
+      "atticBath.ts",
+      "atticBathFinish.ts",
+      "atticDecor.ts",
+      "shell.ts"
+    ],
+    "rooms": [
+      "attic"
+    ]
+  },
+  "attic": {
+    "aliases": [
+      "阁楼",
+      "attic"
+    ],
+    "files": [
+      "atticDecor.ts",
+      "atticBedroomLayout.ts",
+      "atticBathLayout.ts",
+      "atticWindowNook.ts",
+      "atticWindowNookLayout.ts",
+      "roof.ts",
+      "shell.ts"
+    ]
+  },
+  "facade_south": {
+    "aliases": [
+      "南立面",
+      "正立面",
+      "门廊",
+      "south facade",
+      "porch"
+    ],
+    "files": [
+      "villaConfig.ts",
+      "architectureMounts.ts",
+      "shell.ts",
+      "porchSteps.ts",
+      "entryPortico.ts",
+      "facadeFinish.ts",
+      "facadeAccents.ts",
+      "facadeFlowers.ts",
+      "courtyard.ts",
+      "nearHouse.ts"
+    ],
+    "rooms": [
+      "villa_structure",
+      "courtyard"
+    ]
+  },
+  "courtyard": {
+    "aliases": [
+      "庭院",
+      "花园",
+      "露台",
+      "阳台",
+      "courtyard",
+      "garden",
+      "balcony",
+      "terrace"
+    ],
+    "files": [
+      "villaConfig.ts",
+      "courtyard.ts",
+      "courtyardDecor.ts",
+      "gardenPaving.ts",
+      "gardenNightLights.ts",
+      "parterreFence.ts",
+      "nearHouse.ts",
+      "porchSteps.ts",
+      "balcony.ts"
+    ]
+  },
+  "coast": {
+    "aliases": [
+      "海边",
+      "小亭",
+      "沙滩",
+      "步道",
+      "海景",
+      "海岸",
+      "beach",
+      "coast",
+      "lookout"
+    ],
+    "files": [
+      "exterior.ts",
+      "malibu.ts",
+      "malibuPeninsula.ts",
+      "malibuRoseWalk.ts",
+      "coastalLife.ts",
+      "bayWheel.ts",
+      "gardenPaving.ts",
+      "islandWalk.ts"
+    ]
+  },
+  "foyer": {
+    "aliases": [
+      "玄关",
+      "门厅",
+      "楼梯",
+      "foyer",
+      "staircase"
+    ],
+    "files": [
+      "firstFloorLayout.ts",
+      "villaWalkRoute.ts",
+      "shell.ts",
+      "furniture.ts",
+      "interiorAccents.ts",
+      "roomPendants.ts"
+    ]
+  },
+  "tea_room": {
+    "aliases": [
+      "茶室",
+      "tea room"
+    ],
+    "files": [
+      "firstFloorLayout.ts",
+      "shell.ts",
+      "furniture.ts",
+      "interiorAccents.ts",
+      "tabletopFinishes.ts",
+      "sunroomTea.ts"
+    ]
+  },
+  "hall_2f": {
+    "aliases": [
+      "二楼大厅",
+      "二楼走廊",
+      "second floor hall"
+    ],
+    "files": [
+      "secondFloorSuite.ts",
+      "shell.ts",
+      "furniture.ts",
+      "interiorAccents.ts",
+      "villaWalkRoute.ts"
+    ]
+  },
+  "villa_structure": {
+    "aliases": [
+      "白模",
+      "全屋",
+      "别墅本体",
+      "shell",
+      "white model",
+      "外墙",
+      "facade"
+    ],
+    "files": [
+      "villaAssembly.ts",
+      "villaConfig.ts",
+      "architectureMounts.ts",
+      "shell.ts",
+      "roof.ts",
+      "courtyard.ts"
+    ],
+    "rooms": [
+      "facade_north",
+      "facade_south",
+      "facade_west",
+      "facade_east"
+    ]
+  },
+  "facade_north": {
+    "aliases": [
+      "北立面",
+      "背立面",
+      "north facade"
+    ],
+    "files": [
+      "villaConfig.ts",
+      "architectureMounts.ts",
+      "shell.ts",
+      "northFacade.ts",
+      "facadeFinish.ts",
+      "facadeAccents.ts",
+      "facadeFlowers.ts",
+      "courtyard.ts"
+    ]
+  },
+  "facade_east": {
+    "aliases": [
+      "东立面",
+      "east facade"
+    ],
+    "files": [
+      "villaConfig.ts",
+      "architectureMounts.ts",
+      "shell.ts",
+      "eastElevation.ts",
+      "facadeFinish.ts",
+      "facadeAccents.ts",
+      "facadeFlowers.ts",
+      "nearHouse.ts"
+    ]
+  },
+  "facade_west": {
+    "aliases": [
+      "西立面",
+      "west facade"
+    ],
+    "files": [
+      "villaConfig.ts",
+      "architectureMounts.ts",
+      "shell.ts",
+      "facadeFinish.ts",
+      "facadeAccents.ts",
+      "facadeFlowers.ts",
+      "nearHouse.ts"
+    ]
+  }
+}

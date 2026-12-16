@@ -26,3 +26,7 @@ app.db-wal
 client/.tsbuildinfo.client
 .space-build-staging/
 .space-build-cvm-staging/
+
+# Generated authoring inventory and internal review screenshots
+.aihouse/as-built-manifest.json
+.aihouse/runs/

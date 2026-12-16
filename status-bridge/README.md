@@ -334,3 +334,18 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 - 禁止术语进卡：pipeline、typecheck、import、commit、verify、P0/P1/P2、penalty、盲审、流水线、返修等一律不许出现，服务端 `reportWorkbenchStep`/`rewriteWorkbenchCardCopy` 直接拒收。术语只留在代码和成员之间的技术文件里。
 - 说法对照：自动检查（不说 typecheck/verify）、评审看过了（不说盲审）、必须改/要改/小毛病（不说 P0/P1/P2）、来回改了几轮（不说返修轮次）、这一版（不说 commit，版本号只进 commitSha 字段）、改过的文件只进 changedFiles，不堆进正文。
 - 例：标题「第一次试新流程：让网页 GPT 清掉 3 处没用的旧代码」；说明写清谁干、只动什么、不动什么；下一步写清点「继续/改方向/先停」分别发生什么。
+
+### 3D 空间检查（别墅场景卡）
+
+- 派活时可在本地卡的上下文填 `spatialZones: ["living_room"]`（名称见仓库根目录
+  `.aihouse/zone-map.json`），或 `spatial: true` 检查全屋。未填时，已知区域可由标题、
+  任务文字识别。开工前重新装配场景，传入目标区域的文件、实测占用和完整清单路径。
+- 场景改动做完后先运行空间检查。即使没识别到标题里的区域，仍能从代码改动识别场景任务。
+  空间检查失败则不进入评审；下一轮收到具体失败原因。已有 `verifyCmd` 仍保留，可继续跑额外检查。
+- 从仓库运行桥可自动定位源代码。如果桥单独部署，设置 `AIHOUSE_REPO_ROOT` 为实际
+  AI House checkout 的绝对路径，且 checkout 已安装客户端依赖；Bun 不在 PATH 时设
+  `AIHOUSE_BUN` 为实际执行文件。配置后同步桥源码并按现有方式重启才会加载新逻辑。
+- 画面变更给评审准备本机的俯视和平视图。卡上下文的 `spatialScreenshots` 只接受
+  `.aihouse/runs/` 下的文件，字段是 `overhead`、`eyeLevel`、`beforeOverhead`、
+  `beforeEyeLevel`。按根目录 `.aihouse/RUBRIC.json` 核对功能、材料和原有装饰。
+  当前不自动渲染；缺图不算已经看过，截图不放进工作台卡。

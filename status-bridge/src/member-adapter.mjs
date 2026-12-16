@@ -16,7 +16,7 @@ export function journalVisitInstruction(id,env=process.env){
  * JSON mode collects a bounded structured reply; MCP mode waits for the
  * transparent wrapper, then the caller verifies the committed opinion.
  */
-export function createCliAdapter({argv,env=memberEnv(),mode="json"}){
+export function createCliAdapter({argv,env=memberEnv(),mode="json",cwd}){
   if(!Array.isArray(argv)||!argv.length||argv.some(x=>typeof x!=="string"||!x||x.includes("\0"))||!["json","mcp"].includes(mode))throw Error("invalid CLI adapter");
   return {dispatch({packet,deadline},{shouldStop=()=>false}={}){
     if((mode==="json"||deadline!==undefined)&&(!Number.isFinite(deadline)||deadline<=Date.now()))return Promise.reject(Error("adapter deadline expired"));
@@ -24,7 +24,7 @@ export function createCliAdapter({argv,env=memberEnv(),mode="json"}){
     const input=mode==="json"?JSON.stringify(packet):packet;
     if(typeof input!=="string")return Promise.reject(Error("invalid adapter packet"));
     return new Promise((resolve,reject)=>{
-      const child=spawn(argv[0],argv.slice(1),{stdio:mode==="json"?["pipe","pipe","ignore"]:["pipe","inherit","inherit"],env,detached:true});
+      const child=spawn(argv[0],argv.slice(1),{stdio:mode==="json"?["pipe","pipe","ignore"]:["pipe","inherit","inherit"],env,cwd,detached:true});
       let chunks=[],size=0,failed=false,done=false;
       const stop=()=>{if(done||failed)return;failed=true;try{process.kill(-child.pid,"SIGKILL");}catch{child.kill("SIGKILL");}};
       const timer=deadline===undefined?undefined:setTimeout(stop,Math.max(1,deadline-Date.now()));

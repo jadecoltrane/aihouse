@@ -10,6 +10,7 @@ import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
 import { DINING_SEAT_HEIGHT,DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
+import type { SpatialSlots } from "./spatialSlots";
 import { buildSalonAccents } from "./salonAccents";
 import { buildDressingSalon } from "./dressingSalon";
 import { addAtticRug, addAtticStars, atticPalette, atticQuilt } from "./atticDecor";
@@ -674,7 +675,7 @@ function addStudioDeskBits(parent:THREE.Group,fm:FurnMats,station:typeof STUDIO_
 
 /* ==================== 主入口：按楼层搭建全部室内软装 ==================== */
 
-export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean }): {
+export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean }, spatialSlots?:SpatialSlots): {
   groups: GroupMap;
   extraMaterials: THREE.Material[];
   extraTextures: THREE.Texture[];
@@ -814,6 +815,21 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     extraMaterials.push(...lounge.materials);
     const book=setting.journal;
     addOpenBook(lounge.coffee,fm,book.x,book.y,book.z,book.rotation);
+    if(spatialSlots){
+      const tabletop=lounge.coffee.getObjectByName("collection_tabletop")!;
+      const tray=lounge.coffee.getObjectByName("living_afternoon_tea_tray")!;
+      const journal=lounge.coffee.getObjectByName("interior_open_book")!;
+      const contact={kind:"surface",object:tabletop} as const;
+      spatialSlots.register({id:"living_coffee_table_center",room:"living_room",support:lounge.coffee,
+        position:[tray.position.x,book.y,tray.position.z],maxSize:[.23,.10,.20],contact});
+      spatialSlots.claimExisting("living_coffee_table_center","salonAccents.ts",tray);
+      spatialSlots.register({id:"living_coffee_table_journal",room:"living_room",support:lounge.coffee,
+        position:[book.x,book.y,book.z],yaw:book.rotation,maxSize:[.185,.04,.17],contact});
+      spatialSlots.claimExisting("living_coffee_table_journal","furniture.ts",journal);
+      spatialSlots.register({id:"living_sofa_floor_lamp",room:"living_room",support:g,
+        position:[lounge.lamp.position.x,0,lounge.lamp.position.z],maxSize:[.23,1.04,.23],contact:{kind:"floor",localY:0}});
+      spatialSlots.claimExisting("living_sofa_floor_lamp","salonAccents.ts",lounge.lamp);
+    }
 
     // 4. 将原石材壁炉整体平移至东北实墙，台面、炉膛与炉火不改。
     const hearthFinish=(color:number)=>{
@@ -823,6 +839,13 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       clay:hearthFinish(0x8f644a),wood:hearthFinish(0x594036),soot:hearthFinish(0x34292a),
       inner:hearthFinish(0x483436),lining:hearthFinish(0xceab96),mortar:hearthFinish(0xe1c2ac),gilt:m.gold});
     hearth.add(lounge.vase);g.add(hearth);
+    if(spatialSlots){
+      const shelf=hearth.getObjectByName("hearth_top_shelf")!;
+      spatialSlots.register({id:"living_hearth_mantel_left",room:"living_room",support:hearth,
+        position:[lounge.vase.position.x,lounge.vase.position.y,lounge.vase.position.z],
+        maxSize:[.12,.17,.12],contact:{kind:"surface",object:shelf}});
+      spatialSlots.claimExisting("living_hearth_mantel_left","salonAccents.ts",lounge.vase);
+    }
 
     // The right foyer is one restrained dressing vignette; preserve the traffic lane.
     const dressing=buildDressingSalon(m);

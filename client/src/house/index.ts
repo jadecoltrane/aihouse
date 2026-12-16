@@ -550,6 +550,9 @@ export function buildVilla(opts?: {
   onShadowRefresh?: () => void;
   /** Let Scene3D drive cutaway from the same animation frame as OrbitControls. */
   manualViewAnimation?: boolean;
+  /** Read-only authoring snapshot for offline tooling, before optimization and cutaways. */
+  onSpatialSnapshot?: (root:THREE.Group,groups:Readonly<GroupMap>,
+    slots:import("./spatialSlots").SpatialSlots)=>void;
 }): Villa {
   const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
   const architectureOnly = !!opts?.architecturePreview;
@@ -580,6 +583,7 @@ export function buildVilla(opts?: {
     onMount:opts?.onArchitectureMount,
   },furniture,architectureOnly,opts?.assembly,groups,merge);
   root.updateMatrixWorld(true);
+  opts?.onSpatialSnapshot?.(root,groups,assembled.spatialSlots);
   const indoorLampFinish=assembled.lighting?.prepare?.(root,mats);
   let roomLighting:ReturnType<Villa["bindRoomLighting"]>|undefined;
   const bindRoomLighting:Villa["bindRoomLighting"]=()=>roomLighting??=

@@ -1,4 +1,5 @@
 import type {Group, Material, Texture} from "three";
+import {createSpatialSlots, type SpatialSlots} from "./spatialSlots";
 import type {ArchitectureMount} from "./architectureMounts";
 import {buildShell, type GroupMap, type ShellOptions} from "./shell";
 import {buildRoof} from "./roof";
@@ -28,6 +29,7 @@ type LayerToggle = false | LayerFactory;
 export type VillaLayerContext = Readonly<{
   /** Live authoring frames; valid until render batching. */
   groups:Readonly<GroupMap>;
+  spatialSlots:SpatialSlots;
   mounts:ReadonlyMap<string,Readonly<{support:Group;mount:ArchitectureMount}>>;
 }>;
 type PhaseMix = (phase:DayPhase | PhaseWeights,awake?:number)=>void;
@@ -72,7 +74,8 @@ export function assembleVillaContent(
 ) {
   const custom=!!kit?.structure;
   const mounts=new Map<string,{support:Group;mount:ArchitectureMount}>();
-  const context:VillaLayerContext={groups,mounts};
+  const spatialSlots=createSpatialSlots();
+  const context:VillaLayerContext={groups,mounts,spatialSlots};
   const register=(support:Group,mount:ArchitectureMount)=>{
     if(mounts.has(mount.id))throw Error("Duplicate villa mount: "+mount.id);
     mounts.set(mount.id,{support,mount});
@@ -103,7 +106,7 @@ export function assembleVillaContent(
 
   const furniture=architectureOnly ? false : kit?.furnishings ?? !custom;
   if(furniture) {
-    const layer=furniture===true ? buildFurniture(m,style) : furniture(m,style,context);
+    const layer=furniture===true ? buildFurniture(m,style,spatialSlots) : furniture(m,style,context);
     for(const tex of layer.extraTextures??[])tex.anisotropy=Math.min(tex.anisotropy,m.roof.map!.anisotropy);
     // The original light stays tied to its roof, even when a different
     // furniture provider omits the legacy first-floor batch.
@@ -115,5 +118,5 @@ export function assembleVillaContent(
     use(layer);
   }
   const lighting=kit?.lighting===false ? undefined : kit?.lighting ?? (custom ? undefined : pinkVillaLighting);
-  return {extraMaterials,extraTextures,lighting,hasLandscape};
+  return {extraMaterials,extraTextures,lighting,hasLandscape,spatialSlots};
 }

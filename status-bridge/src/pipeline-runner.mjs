@@ -14,6 +14,7 @@
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createSpatialHooks, runCommand } from "./pipeline-spatial.mjs";
 
 export function assertCardGate(card) {
   if (!card || typeof card !== "object") throw Error("pipeline: missing card context");
@@ -50,7 +51,7 @@ export function formatMetricsReport(history, best) {
 const severityWords = { P0: "必须改", P1: "要改", P2: "小毛病" };
 
 // 报卡 payload：护栏 3 在这里写死——screenshot 永远不进卡。
-export function buildReportPayload({ actor, title, history, best, latestSha, reviewer, issues, stopReason, changedFiles = [] }) {
+export function buildReportPayload({ actor, title, history, best, latestSha, reviewer, issues, stopReason, changedFiles = [], visualUnverified = false, reviewSkipped = false }) {
   const payload = {
     actor,
     title,
@@ -63,7 +64,8 @@ export function buildReportPayload({ actor, title, history, best, latestSha, rev
         ? issues
             .map((i) => `· ${severityWords[i.severity] ?? "要改"}：${i.fixInstruction ?? ""}`)
             .join("\n")
-        : "评审看过了，没有挑出要改的问题。"),
+        : reviewSkipped ? "这一轮没有送去看画面。" : "评审看过了，没有挑出要改的问题。") +
+      (visualUnverified ? "\n缺少俯视、平视或改动前的对照图，画面还没看全。" : ""),
     nextStep:
       "你看完这张卡再点：点「继续」，我就按上面写的接着往下干；" +
       "点「改方向」，写一句你想改成什么样，我照新方向重来；" +
@@ -103,14 +105,21 @@ export async function runPipeline({
   let latestSha = null;
   let changedFiles = [];
   let stopReason = null;
+  let verifyLog = "";
+  let visualUnverified = false;
+  let reviewSkipped = false;
 
   for (let iter = 1; iter <= maxIters; iter++) {
-    const built = await builder({ iter, issues, spec, rubric });
+    const built = await builder({ iter, issues, spec, rubric, verifyLog });
     latestSha = built?.commitSha ?? latestSha;
     if (Array.isArray(built?.changedFiles)) changedFiles = built.changedFiles;
-    const checked = await verify({ iter, commitSha: latestSha });
+    const checked = built?.setupBlocked
+      ? { passed: false, blocked: true, log: built.setupBlocked }
+      : await verify({ iter, commitSha: latestSha, changedFiles });
+    verifyLog = checked?.log ?? "";
     // 护栏 3：screenshotPath 只进盲审入参，绝不进报卡 payload。
-    const reviewed = await reviewer({
+    const reviewed = checked?.blocked ? { issues: [{ severity: "P1", fixInstruction:
+      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
       iter,
       commitSha: latestSha,
       verifyLog: checked?.log ?? "",
@@ -118,19 +127,25 @@ export async function runPipeline({
       spec,
       rubric,
     });
+    visualUnverified = reviewed?.visualUnverified === true;
+    reviewSkipped = checked?.blocked === true;
     issues = Array.isArray(reviewed?.issues) ? reviewed.issues : [];
     const p0 = issues.filter((i) => i.severity === "P0").length;
     const p1 = issues.filter((i) => i.severity === "P1").length;
     const p2 = issues.filter((i) => i.severity === "P2").length;
     const verifyPassed = checked?.passed === true;
     const penalty = penaltyOf({ p0, p1, p2, verifyPassed });
-    const entry = { iter, phase: "review", commitSha: latestSha, verifyPassed, p0, p1, p2, penalty, summary: built?.summary ?? "" };
+    const entry = { iter, phase: checked?.blocked ? "verify" : "review", commitSha: latestSha, verifyPassed, p0, p1, p2, penalty, summary: built?.summary ?? "" };
     history.push(entry);
 
     if (!best || penalty < best.penalty) best = entry;
     else if (iter > 1 && penalty > best.penalty) {
       // 护栏 1：恶化只停机报卡，保留现场，绝不硬回滚。
       stopReason = `第 ${iter} 轮改得比前面还差，我停下来了，改动都留着没动，等你定留哪一版`;
+      break;
+    }
+    if (built?.setupBlocked) {
+      stopReason = "开始前没能生成房间清单，这一轮没有改动。";
       break;
     }
     if (verifyPassed && p0 === 0 && p1 === 0) break; // 干净通过，出卡停住
@@ -147,6 +162,8 @@ export async function runPipeline({
     issues,
     stopReason,
     changedFiles,
+    visualUnverified,
+    reviewSkipped,
   });
   // 护栏 2：出卡即停。只报这一张 waiting 卡，不串联下一张、不自动继续。
   if (typeof reportCard === "function") await reportCard(payload);
@@ -173,32 +190,41 @@ export function createQueuedReporter({ stateDir }) {
 export function createPipelineLauncher({ stateDir, log }) {
   return async ({ card, context }) => {
     const { configuredArgv, memberEnv, createCliAdapter } = await import("./member-adapter.mjs");
-    const { spawn } = await import("node:child_process");
+    const spatial = createSpatialHooks(context);
     const memberCall = (member) => {
       const argv = configuredArgv("ROUND_TABLE_CLI_" + member.toUpperCase().replaceAll("-", "_"));
-      const adapter = createCliAdapter({ argv, env: memberEnv(), mode: "json" });
+      const adapter = createCliAdapter({ argv, env: memberEnv(), mode: "json", cwd: spatial.cwd });
       return (packet) => adapter.dispatch({ packet, deadline: Date.now() + 2 * 3600000 });
     };
     const buildCall = memberCall(context.builder);
     const reviewCall = memberCall(context.reviewer);
-    const builder = async ({ iter, issues, spec, rubric }) =>
-      buildCall({ kind: "pipeline-build", iter, spec, rubric, fixIssues: issues,
-        instruction: "干净会话执行任务，干完 git commit，只回 JSON {commitSha, summary, changedFiles}。禁止 git reset --hard。" });
-    const reviewer = async ({ iter, commitSha, verifyLog, screenshotPath, spec, rubric }) =>
-      reviewCall({ kind: "pipeline-blind-review", iter, commitSha, verifyLog, screenshotPath, spec, rubric,
-        instruction: "零历史盲审，只看 spec/rubric/diff/校验日志/截图路径，只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}。fixInstruction 会原样写进给 Jade 看的卡，必须用人话说清哪里不对、要改成什么样，禁止术语和文件名堆砌。" });
+    const builder = async ({ iter, issues, spec, rubric, verifyLog }) => {
+      const spatialContext = await spatial.beforeBuilder();
+      if (spatialContext?.failed) {
+        log?.info?.("[pipeline] spatial inventory failed: " + spatialContext.log);
+        return { setupBlocked: spatialContext.log };
+      }
+      return buildCall({ kind: "pipeline-build", iter, spec, rubric, fixIssues: issues,
+        ...(verifyLog ? { previousVerifyLog: verifyLog.slice(-8000) } : {}),
+        ...(spatialContext ? { spatialContext } : {}),
+        instruction: "干净会话执行任务，先看空间清单和相关区域文件再改，干完 git commit，只回 JSON {commitSha, summary, changedFiles}。禁止 git reset --hard。" });
+    };
+    const reviewer = async ({ iter, commitSha, verifyLog, screenshotPath, spec, rubric }) => {
+      const spatialReview = spatial.review(context.spatialScreenshots);
+      const result = await reviewCall({ kind: "pipeline-blind-review", iter, commitSha, verifyLog, screenshotPath, spec, rubric,
+        ...(spatialReview ? { spatialReview } : {}),
+        instruction: "零历史盲审，只看 spec/rubric/diff/校验日志/本地截图。逐条核对功能、朝向、灯具材质和存量保护；没有俯视或平视图就标明没看，不能当作已经验证。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}。fixInstruction 会原样写进给 Jade 看的卡，必须用人话说清哪里不对、要改成什么样，禁止术语和文件名堆砌。" });
+      return { ...result, visualUnverified: context.spatialVisual !== false && spatialReview !== null &&
+        ["overhead", "eyeLevel", "beforeOverhead", "beforeEyeLevel"].some((angle) => !spatialReview.images[angle]) };
+    };
     reviewer.member = context.reviewer;
-    const verify = async () => {
-      if (!Array.isArray(context.verifyCmd) || !context.verifyCmd.length)
-        return { passed: true, log: "no verifyCmd configured", screenshotPath: null };
-      return new Promise((resolve) => {
-        const child = spawn(context.verifyCmd[0], context.verifyCmd.slice(1), { stdio: ["ignore", "pipe", "pipe"] });
-        let logText = "";
-        child.stdout.on("data", (c) => { logText += c; });
-        child.stderr.on("data", (c) => { logText += c; });
-        child.once("error", (e) => resolve({ passed: false, log: String(e), screenshotPath: null }));
-        child.once("close", (code) => resolve({ passed: code === 0, log: logText.slice(-4000), screenshotPath: null }));
-      });
+    const verify = async ({ changedFiles }) => {
+      const spatialResult = await spatial.verify(changedFiles);
+      if (spatialResult.blocked) return { passed: false, blocked: true, log: spatialResult.log };
+      const custom = Array.isArray(context.verifyCmd) && context.verifyCmd.length
+        ? await runCommand(context.verifyCmd, spatial.cwd, 15 * 60_000)
+        : { passed: true, log: "no additional verifyCmd configured" };
+      return { ...custom, log: [spatialResult.log, custom.log].filter(Boolean).join("\n"), screenshotPath: null };
     };
     const result = await runPipeline({
       card,

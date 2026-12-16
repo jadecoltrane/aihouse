@@ -33,3 +33,26 @@ This artifact's data lives in `~/workspace/ts-spaces/<slug>/app.db`, managed by
 the app. If you are the main agent, follow your own Artifacts instructions for
 reading and changing a web artifact's records. Do not run sqlite or scripts
 against `~/workspace/ts-spaces/<slug>/app.db`.
+
+## Villa scene edits: shared spatial contract
+
+- Keep structure, finish/furnishings, courtyard, and coast separate. The structure's
+  `villaConfig.ts`, layout files, and `architectureMounts.ts` own floor levels,
+  wall/opening geometry and authoring frames. Attach to those frames or a named
+  support/slot; do not copy their world coordinates into another layer.
+- Before editing, read the relevant entries in `.aihouse/zone-map.json`, including
+  adjacent zones if the edit borders another layer. Run
+  `bun scripts/check-spatial-reality.mjs --inventory-only --manifest .aihouse/as-built-manifest.json`
+  and check the as-built bounds before adding props. The inventory is generated,
+  not a hand-maintained layout or a list of vacant slots.
+- New furniture, decor or fixture placements must use a named `mountProp` slot.
+  Use a real supporting group or an architecture mount instead of a second set of
+  layout constants. Prefer migrating only the existing placements you touch.
+  Do not move or remove unrelated objects to make the checks pass.
+- Before reporting a scene change, run `bun run check:spatial` and the neighborhood's
+  existing targeted checks. The physical gate doesn't replace reviewing an
+  overhead and eye-level render. Use `.aihouse/RUBRIC.json` and distinguish
+  between what you saw and what you could not verify. Keep review screenshots local.
+- Use this villa's authored dimensions, not full-size defaults (dining seat
+  height is 0.28 m above floor). Model intentional supports and seams explicitly;
+  don't solve false positives by exempting a room or an entire layer.

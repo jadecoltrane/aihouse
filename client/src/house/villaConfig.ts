@@ -128,6 +128,20 @@ export const LAYOUT = {
   gateX: 0.55,
 } as const;
 
+/** Shared courtyard envelope and the rectangular interior air we protect.
+ * Use interior air, not the outer ground footprint: a step, bed or wall trim
+ * may legitimately touch the building. The unboxed curved sunroom is not
+ * part of this first rectangular protection contract. */
+export const COURTYARD_BOUNDS = LAYOUT.fence;
+export const VILLA_PROTECTED_INTERIOR = [
+  { zone: "main", layout: LAYOUT.main, floorY: FLOOR_Y.f1, topY: FLOOR_Y.f3 },
+  { zone: "tea_room", layout: LAYOUT.tea, floorY: FLOOR_Y.f1, topY: FLOOR_Y.f2 },
+].map(({zone, layout, floorY, topY}) => ({
+  zone,
+  min: [layout.x0 + WALL_T / 2, floorY, layout.z0 + WALL_T / 2] as const,
+  max: [layout.x1 - WALL_T / 2, topY, layout.z1 - WALL_T / 2] as const,
+}));
+
 /** 主西坡方程（勘误 B2/B3 锁死）：y(x)=6.25+1.0029·(x−0.15)。 */
 export function mainWestRoofY(x: number): number {
   return 6.25 + 1.0029 * (x - 0.15);
