@@ -1247,7 +1247,11 @@ export function bindCoastalLife(root: T.Object3D) {
         car.root.scale.setScalar(1);
         for (const hl of car.headLights) hl.visible = false;
       } else if (mode === "arriving") {
-        const eased = seg < 0.86 ? (seg / 0.86) * 0.91 : 0.91 + 0.09 * smooth01((seg - 0.86) / 0.14);
+        // One continuous ease-out over the whole approach: speed bleeds
+        // off gradually from mid-route and reaches zero at the bay, so
+        // the car creeps into the parking shed instead of braking late
+        // and stopping abruptly (Jade 2026-12-16).
+        const eased = 1 - Math.pow(1 - seg, 1.65);
         const u = Math.max(0, Math.min(1, 1 - eased));
         const uNext = Math.max(0, u - 0.005);
         const [x0, y0, z0] = coastalBayRoadPoint(car.bay, u, -0.25, 0.02);
@@ -1255,7 +1259,10 @@ export function bindCoastalLife(root: T.Object3D) {
         const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
         const horiz = Math.hypot(dx, dz) || 1e-4;
         car.root.position.set(x0, y0, z0);
-        car.root.rotation.y = u < 0.006 ? 0 : Math.atan2(dx, dz);
+        // Straighten into the bay gradually, never snap the yaw at rest.
+        const roadYaw = Math.atan2(dx, dz);
+        const straighten = smooth01((0.06 - u) / 0.06);
+        car.root.rotation.y = roadYaw + shortestAngleDelta(roadYaw, 0) * straighten;
         car.root.rotation.x = -Math.atan2(dy, horiz);
         const farFade = u > 0.92 ? Math.max(0.001, (1 - u) / 0.08) : 1;
         car.root.scale.setScalar(farFade);
