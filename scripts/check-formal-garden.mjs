@@ -23,7 +23,7 @@ const check=(mesh,list,y)=>{
     if(list===COURTYARD_CLUSTERS)assert(x>-6.41&&x<5.31&&z>-6.81&&z<7.11,"plants inside fence");
     else assert(z>7.18,"outside gate posts");
     assert(!(x>2.45&&x<4.81&&z>8.76&&z<10.14),"car apron clear");
-    assert(Math.hypot(x+3.95,z-4.90)>1.02,"fountain clear");
+    assert(Math.hypot(x+4.45,z-4.90)>1.02,"fountain clear");
   }
 };
 for(const m of beds.children){check(m,COURTYARD_CLUSTERS,.025);assert(!m.castShadow&&m.geometry.attributes.uv);}

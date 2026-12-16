@@ -146,6 +146,20 @@ export const privileged = definePrivilegedContracts({
     request: z.object({ actor: z.string(), token: z.string() }),
     response: z.object({ ok: z.boolean() }),
   },
+  workbenchDecision: {
+    // Append Jade's workbench decision to room/workbench-decisions.json on
+    // the room-journal branch; the local status bridge polls that file and
+    // rings the dispatch doorbell. Failure returns ok:false (never throws)
+    // so the caller keeps the DB row flagged pending and retries later.
+    request: z.object({
+      cardId: z.string(),
+      decision: z.enum(["continue", "redirect", "pause"]),
+      note: z.string().nullable(),
+      decidedAt: z.string(),
+    }),
+    response: z.object({ ok: z.boolean(), seq: z.number().nullable() }),
+    timeoutMs: 30000,
+  },
   ringDispatchDoorbell: {
     // 带 task 时把任务 JSON 落进桥的本地队列目录（dispatch-queue/），
     // 桥的本地执行器扫到就直接跑，不再经小叽预检中转；无 task 只写门铃时间戳。
@@ -216,6 +230,14 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async publicProjectChange({ id, actor, args }) {
     return { data: await publicProjects.change(id, actor as Actor, args) };
+  },
+  async workbenchDecision(args) {
+    try {
+      const r = await journal.appendWorkbenchDecision(args);
+      return { ok: true, seq: typeof r?.seq === "number" ? r.seq : null };
+    } catch {
+      return { ok: false, seq: null };
+    }
   },
   async verifyMemberToken({ actor, token }) {
     try {

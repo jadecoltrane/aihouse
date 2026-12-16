@@ -113,12 +113,13 @@ export function buildFoundationFlowers(m:Materials){
 
 // Plant directly on the original .33-high limestone plinth. No extra
 // ground-level stone step, no change to the structural slab or the stairs.
-// Stop before the two end returns so both entrances remain clear.
+// Jade 2026-12-16: plant the FULL arc end to end (the plinth arc runs
+// 1.80..2.91) — two dense rows, sprigs at both ends, no bare stretches.
 export function sunroomLedgeFlowers(m:Materials){
   const g=new T.Group();g.name="sunroom_ledge_flowers";
   const {cx,cz,rGlass,rBed}=LAYOUT.sunroom;
   const inner=rGlass+.047,outer=rBed-.030,center=(inner+outer)/2;
-  const a0=1.84,a1=2.86;
+  const a0=1.815,a1=2.895;
   const shape=new T.Shape();
   shape.moveTo(cx+outer*Math.cos(a0),-cz-outer*Math.sin(a0));
   shape.absarc(cx,-cz,outer,-a0,-a1,true);
@@ -129,14 +130,13 @@ export function sunroomLedgeFlowers(m:Materials){
   const soil=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.060,bevelEnabled:false,curveSegments:20}),m.wood);
   soil.name="sunroom_ledge_soil";soil.rotation.x=-Math.PI/2;
   soil.position.y=.305;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
-  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.085);
-  for(let i=0;i<n;i++){
-    const a=a0+(a1-a0)*(i+.5)/n;
-    for(const [rr,off] of [[inner+.035,0],[outer-.035,.5]] as const){
-      const aa=a+off*(a1-a0)/n;
-      sites.push({x:cx+rr*Math.cos(aa),y:.365,z:cz+rr*Math.sin(aa),angle:aa+Math.PI/2,scale:.62+.06*Math.sin(i*2.1+off*3)});
+  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.068);
+  for(let i=0;i<=n;i++){
+    for(const [rr,off] of [[inner+.028,0],[outer-.028,.5]] as const){
+      const aa=a0+(a1-a0)*Math.min(1,i/n+off/n);
+      sites.push({x:cx+rr*Math.cos(aa),y:.365,z:cz+rr*Math.sin(aa),angle:aa+Math.PI/2,scale:.84+.07*Math.sin(i*2.1+off*3)});
     }
   }
-  foliage(g,m,sites);
+  foliage(g,m,sites,1.25);
   return g;
 }

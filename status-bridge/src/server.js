@@ -19,9 +19,10 @@ import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
 import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
 import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
 import {createHostAutostart} from "./host-autostart.mjs";
+import {createWorkbenchDecisionPoller} from "./workbench-decisions.mjs";
 const room = createRoomService();
 const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart;
+let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -155,12 +156,16 @@ server.listen(PORT, HOST, () => {
     // Mechanical conditional Git polling only, never an AI wakeup or lease.
     const drain=()=>{void room.drainWebChat().catch(e=>log.warn("[room-web] request drain failed:",e.message));void drainWebProjectRequests().catch(e=>log.warn("[project-web] request drain failed:",e.message));};
     void drain();webJournalTimer=setInterval(drain,60000);webJournalTimer.unref();
+    // 工作台拍板唤醒：每 60 秒轮询 room/workbench-decisions.json，
+    // 新拍板落本地 state 并敲门铃（唤醒走现有 Hook，不在这里派活）。
+    const poller=createWorkbenchDecisionPoller({room,stateDir:join(ROOT,"state"),log});
+    void poller.tick();workbenchTimer=setInterval(()=>void poller.tick(),60000);workbenchTimer.unref();
   }
 });
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(webJournalTimer);clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
+  clearInterval(webJournalTimer);clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
   const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
   if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();

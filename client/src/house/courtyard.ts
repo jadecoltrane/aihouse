@@ -333,7 +333,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       // Northwest lawn, facing the fountain with a clear apron.
       const fb = new THREE.Group();
       fb.name = "fountain_french_bench";
-      fb.position.set(fp.cx-1.75,.025,fp.cz-1.40);
+      fb.position.set(fp.cx-1.45,.025,fp.cz-1.55);
       fb.rotation.y = Math.atan2(fp.cx-fb.position.x,fp.cz-fb.position.z);
       fb.add(easedSlab(0.84, 0.34, 0.04, 0.05, 0.004, m.windowTrim, 0, 0.34, 0));
       fb.add(easedSlab(0.76, 0.28, 0.032, 0.04, 0.004, m.mintLeaf, 0, 0.376, 0.01));

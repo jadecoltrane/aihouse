@@ -38,7 +38,12 @@ for(let i=0;i<5;i++){
   assert(has(x,z,.064,2.74,2.85),"only the upper cream cornice carries the garland");
   assert(!has(x,z,.064,.5,2.53),"no bulbs or glowing vines at mid/low level on the posts");
 }
-const lights=[[-5.35,6.47],[3.10,6.78],[-1.84,6.16],[2.43,4.18]];
+// Jade 2026-12-16: the front-yard pair by the fountain ([-5.35,6.47] and
+// [-1.84,6.16]) is removed for good; only the east pair remains.
+const lights=[[3.10,6.78],[2.43,4.18]];
+for(const [x,z] of [[-5.35,6.47],[-1.84,6.16]]){
+  assert(!Array.from({length:sp.count},(_,i)=>i).some(i=>Math.hypot(sp.getX(i)-x,sp.getZ(i)-z)<.05&&sp.getY(i)>.32&&sp.getY(i)<.45),"removed front-yard lamp posts stay removed");
+}
 for(const x of [-.61,1.70])assert(!has(x,7.86,.12,.02,.5),"isolated gate lamps removed");
 for(const [x,z] of lights){
   assert(!has(x,z,.05,.32,.45),"no overlapping luminous stake geometry");
@@ -61,5 +66,5 @@ assert(stakes.visible&&lens.value===0,"bedtime turns off only the lens");
 villa.setPhaseMix([0,0,0,1],1);
 assert.equal(lens.value,.72,"preview or waking restores the lens");
 assert(villa.stats().triangles<=300000 && villa.stats().drawCalls<=150);
-console.log("Night garden: four grounded lamps, no isolated gate lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
+console.log("Night garden: two grounded lamps (front-yard pair removed), no isolated gate lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
 villa.dispose();

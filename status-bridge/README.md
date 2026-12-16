@@ -313,3 +313,18 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 成员现为 chii/gemini/grok/gpt-chat/gpt-astra。旧配置由 normalizeRoutingConfig 兼容；codex CLI 映射 gpt-astra，chatgpt.com 映射 gpt-chat。旧显式 codex 若无网页 URL 按 CLI 兼容处理，历史记录不重新归因。
 
 网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署与圆桌接入详见 ../room/README.md。
+
+## 手账顺路写 + 工作台拍板唤醒（2026-12-16）
+
+### 手账触发：干完实质活的收尾，不定时、不硬凑
+- CLI 成员走 `bridge-exec` 的活：命令成功结束、有标题、非 cron 时，`bridge-exec` 在 stderr 印一行收尾提示。成员自己决定写不写，写就跑：
+  `node scripts/journal-note.mjs --as <member> --summary "…" --body "…" [--spot …] [--mood …]`
+  不写就 `--skip`（或 body 写 `SKIP`），静默退出。
+- 闸门现成（桥的 room 服务）：全员每天 10 条、个人冷却 3 小时、正文 ≤220 字（超字拒收不截断）。被拦时脚本把原因如实打到 stderr、退出码 1，不重试。
+- 网页成员（网页 GPT／网页 Gemini／Grok）碰不到本地脚本：派活模板末尾固定加一句可选槽位——「这轮活值得记一笔就回一句 ≤220 字的手账原话，只是小改动或中间步骤就回 SKIP」，小叽收结果时按原话代写（走同一个 journal-note），不改写、不代编。
+- 铁律：不拿 git commit／系统日志充手账；不用定时任务催写；查状态、失败重试不触发。
+
+### 工作台拍板唤醒：点了才动，没点永远停
+- Jade 在空间工作台点继续/改方向/先停后，空间先落库（主记录），再把拍板事件追加到 room-journal 分支 `room/workbench-decisions.json`（seq 递增，含 cardId/decision/note/decidedAt）。GitHub 写失败不丢拍板：卡上留 `decision_event_pending=1`，下次列表读取时补写。
+- 桥每 60 秒轮询该文件（`src/workbench-decisions.mjs`）：新 seq 先落本地 `state/workbench-decisions.json`（含 processedSeq 水位去重），再敲门铃 `state/dispatch-doorbell.json`，现有 villa-host-queue Hook 唤醒小叽；小叽从本地 state 读卡号/决定/备注后继续或打回。首次运行只对齐水位、不敲旧事件；桥重启不重复敲。
+- 卡点不变：没看过的卡不能继续/改方向（服务端拦）、无超时自动继续、下游没拍板不启动（小叽派下一棒前先查卡状态）。别墅不恢复派活入口，派活仍走聊天直找成员或跟小叽说。

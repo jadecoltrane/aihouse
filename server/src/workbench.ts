@@ -1,5 +1,6 @@
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { desc, eq } from "drizzle-orm";
+import { privileged } from "@space/privileged";
+import { and, desc, eq, ne } from "drizzle-orm";
 import * as schema from "./schema";
 
 /**
@@ -68,6 +69,55 @@ async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut>
   };
 }
 
+/**
+ * 拍板唤醒：把一条已落库的拍板追加到 room-journal 分支的
+ * workbench-decisions.json（桥每 60 秒轮询、敲门铃唤醒小叽）。
+ * DB 永远是主记录：写 GitHub 失败只留 decisionEventPending=1，
+ * 不抛错、不回滚拍板，下次列表读取时补写。
+ */
+async function sendDecisionEvent(
+  ctx: Ctx,
+  row: typeof table.$inferSelect,
+): Promise<boolean> {
+  if (!row.decidedAt || row.status === "waiting") return false;
+  const decision =
+    row.status === "continued"
+      ? ("continue" as const)
+      : row.status === "redirected"
+        ? ("redirect" as const)
+        : ("pause" as const);
+  try {
+    const r = await ctx.executePrivileged(privileged.workbenchDecision, {
+      cardId: row.id,
+      decision,
+      note: row.directionNote ?? null,
+      decidedAt: row.decidedAt.toISOString(),
+    });
+    if (!r.ok) return false;
+  } catch {
+    return false;
+  }
+  await ctx
+    .db<typeof schema>()
+    .update(table)
+    .set({ decisionEventPending: 0 })
+    .where(eq(table.id, row.id));
+  return true;
+}
+
+/** 补写所有待发拍板事件（每次最多 3 张，避免列表读取被 GitHub 拖慢）。 */
+async function flushPendingDecisionEvents(ctx: Ctx) {
+  const pending = await ctx
+    .db<typeof schema>()
+    .select()
+    .from(table)
+    .where(
+      and(eq(table.decisionEventPending, 1), ne(table.status, "waiting")),
+    )
+    .limit(3);
+  for (const row of pending) await sendDecisionEvent(ctx, row);
+}
+
 async function readRow(ctx: Ctx, id: string) {
   const [row] = await ctx
     .db<typeof schema>()
@@ -85,7 +135,10 @@ export const workbenchActions = {
       "List workbench checkpoint cards, newest first: each finished repo step with its change summary, changed files, review, proposed next step and Jade's decision state. Waiting cards never expire or auto-continue.",
     request: z.object({}),
     response: z.object({ cards: z.array(cardShape) }),
+    privileged: [privileged.workbenchDecision],
     async handler(ctx) {
+      // 下次机会补写：之前 GitHub 写失败的拍板事件在这里重试。
+      await flushPendingDecisionEvents(ctx).catch(() => {});
       const rows = await ctx
         .db<typeof schema>()
         .select()
@@ -178,13 +231,14 @@ export const workbenchActions = {
 
   decideWorkbenchCard: defineAction({
     description:
-      "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting.",
+      "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting. A successful decision is also appended as an event to the room-journal branch (workbench-decisions.json) so the status bridge can ring the doorbell and wake Chii to act on it; if that write fails the card stays flagged pending and the event is retried on the next list read.",
     request: z.object({
       id: z.string(),
       decision: z.enum(["continue", "redirect", "pause"]),
       note: z.string().trim().max(500).optional(),
     }),
     response: cardShape,
+    privileged: [privileged.workbenchDecision],
     async handler(ctx, args) {
       const row = await readRow(ctx, args.id);
       if (row.status !== "waiting") throw Error("这张卡已经拍过板了，刷新看看。");
@@ -208,12 +262,22 @@ export const workbenchActions = {
           seen: 1,
           directionNote: args.decision === "redirect" ? (args.note ?? null) : null,
           decidedAt: new Date(),
+          decisionEventPending: 1,
         })
         .where(eq(table.id, args.id))
         .returning();
       if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      // 拍板已落库（主记录）；事件写出失败不回滚，pending 标记会
+      // 在下次列表读取时补写。桥轮询到事件后敲门铃唤醒小叽。
+      await sendDecisionEvent(ctx, next);
+      const [fresh] = await ctx
+        .db<typeof schema>()
+        .select()
+        .from(table)
+        .where(eq(table.id, args.id))
+        .limit(1);
       ctx.invalidateQueries(["workbenchCards"]);
-      return toOut(ctx, next);
+      return toOut(ctx, fresh ?? next);
     },
   }),
 };

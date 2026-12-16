@@ -80,13 +80,13 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
           if(receipt.id===webId)return receipt;
           if(req.id!==webId)fail("web request replaced before processing",409);
         }
-        let result,archives={};
-        try{({result,archives={}}=await fn(draft));}
+        let result,archives={},files={};
+        try{({result,archives={},files={}}=await fn(draft));}
         catch(e){
           if(!webId||![400,409,429].includes(e.status))throw e;
           draft=structuredClone(s);result={error:e.message,status:e.status};
         }
-        const changes = { ...archives };
+        const changes = { ...archives, ...files };
         if(webId)changes["web-chat/result.json"]={id:webId,ok:!result.error,...result};
         for (const [key, name] of [["context", PATHS[0]], ["room", PATHS[1]], ["cursors", PATHS[2]]]) {
           if (compact(s[key]) !== compact(draft[key])) changes[name] = draft[key];
@@ -231,6 +231,35 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
     })();
     try{return await webDrain;}finally{webDrain=null;}
   }
+  // Workbench decision events live in their own file on the same branch
+  // (room/workbench-decisions.json): {events:[{seq,cardId,decision,note,
+  // decidedAt}]}. The space appends on Jade's decision; the local bridge
+  // polls and rings the dispatch doorbell. Journal state files are never
+  // touched by this channel.
+  async function readDecisionsFile(sha) {
+    try {
+      const value = await file("workbench-decisions.json", sha);
+      return value && Array.isArray(value.events) ? value : { events: [] };
+    } catch { return { events: [] }; }
+  }
+  async function appendWorkbenchDecision(ev) {
+    const cardId = line(ev?.cardId, 80, "cardId");
+    if (!["continue", "redirect", "pause"].includes(ev?.decision)) fail("invalid workbench decision");
+    const note = ev.note == null ? null : line(ev.note, 500, "note");
+    const decidedAt = line(ev.decidedAt, 40, "decidedAt");
+    return mutate(async s => {
+      const cur = await readDecisionsFile(s.sha);
+      const dup = cur.events.find(e => e.cardId === cardId && e.decidedAt === decidedAt);
+      if (dup) return { result: { seq: dup.seq, duplicate: true } };
+      const seq = (cur.events.at(-1)?.seq ?? 0) + 1;
+      cur.events.push({ seq, cardId, decision: ev.decision, note, decidedAt });
+      return { result: { seq }, files: { "workbench-decisions.json": cur } };
+    }, "room: workbench decision");
+  }
+  async function readWorkbenchDecisions() {
+    const s = await snapshot(true);
+    return readDecisionsFile(s.sha);
+  }
   async function view() {
     const s = await snapshot();
     return { ...contextResult(s), messages: s.room.messages, readers: s.cursors.readers, revision: s.sha };
@@ -244,5 +273,5 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       return { result: contextResult(s) };
     }, "room: edit house rules");
   }
-  return { room_context: getContext, room_read: read, room_post: post, room_pass: pass, view, editRules, drainWebChat };
+  return { room_context: getContext, room_read: read, room_post: post, room_pass: pass, view, editRules, drainWebChat, appendWorkbenchDecision, readWorkbenchDecisions };
 }

@@ -433,7 +433,7 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
     stone: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneWarm, roughness: 0.9 }),
     // Preserve the stone role through both desktop and phone batching.
     // The night finish is applied to actual surfaces, not spatial masks.
-    exteriorStoneBase: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_base",color:0xf2e9e0,roughness:.9,userData:{keepPhaseMaterial:true}}),
+    exteriorStoneBase: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_base",color:VILLA_COLORS.wallCream,roughness:.9,userData:{keepPhaseMaterial:true}}),
     exteriorStoneTread: new THREE.MeshStandardMaterial({name:"villa_exterior_stone_tread",color:VILLA_COLORS.windowWhite,roughness:.82,emissive:VILLA_COLORS.windowWhite,emissiveIntensity:.08,userData:{keepPhaseMaterial:true,noShadow:true}}),
     stoneCap: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneCap, roughness: 0.85 }),
     stoneDark: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.stoneDark, roughness: 0.9 }),

@@ -98,6 +98,10 @@ export const workbenchCards = sqliteTable("workbench_cards", {
     .notNull()
     .default("waiting"),
   seen: integer("seen").notNull().default(0),
+  /** 拍板事件待补写：decide 时先置 1，事件成功追加到 room-journal 分支的
+   *  workbench-decisions.json 后清 0；GitHub 写失败不丢拍板（DB 是主记录），
+   *  列表读取等下次机会会重试补写 pending=1 的卡。 */
+  decisionEventPending: integer("decision_event_pending").notNull().default(0),
   directionNote: text("direction_note"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()

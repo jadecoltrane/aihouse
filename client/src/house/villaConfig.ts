@@ -118,7 +118,7 @@ export const LAYOUT = {
   gable3f: { x0: 0.15, x1: 3.6, kneeH: 0.7 },
   fence: { x0: -6.45, x1: 5.35, z0: -6.85, z1: 7.15, h: 0.72 },
   tray: { x0: -6.8, x1: 5.7, z0: -7.2, z1: 7.5, y0: -0.3, y1: 0 },
-  fountain: { cx: -4.20, cz: 4.90, r: 1.04, apron: 1.18, waterRadius: .90, waterY: .20 }, // Compact fountain centred in the west lawn, clear of the fence
+  fountain: { cx: -4.45, cz: 4.90, r: 1.04, apron: 1.18, waterRadius: .90, waterY: .20 }, // Fountain shifted further left in the west lawn (Jade 2026-12-16), still clear of the fence
   // Common world offset for the rear arbour, its garlands and ground glow.
   rearArbour: { offsetX: -2.0, beamX0: -2.6, beamX1: -1.0, beamZ: [-6.65,-5.95], beamBottom: 1.95 },
   gardenTea: { x: 3.80, z: 5.55, halfWidth: 1.15, halfDepth: .85, y: .05 },
