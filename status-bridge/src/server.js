@@ -19,7 +19,8 @@ import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
 import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
 import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
 import {createHostAutostart} from "./host-autostart.mjs";
-import {createWorkbenchDecisionPoller} from "./workbench-decisions.mjs";
+import {createWorkbenchDecisionPoller,createDecisionRouter} from "./workbench-decisions.mjs";
+import {createPipelineLauncher} from "./pipeline-runner.mjs";
 const room = createRoomService();
 const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
 let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer;
@@ -158,7 +159,8 @@ server.listen(PORT, HOST, () => {
     void drain();webJournalTimer=setInterval(drain,60000);webJournalTimer.unref();
     // 工作台拍板唤醒：每 60 秒轮询 room/workbench-decisions.json，
     // 新拍板落本地 state 并敲门铃（唤醒走现有 Hook，不在这里派活）。
-    const poller=createWorkbenchDecisionPoller({room,stateDir:join(ROOT,"state"),log});
+    const router=createDecisionRouter({stateDir:join(ROOT,"state"),launchPipeline:createPipelineLauncher({stateDir:join(ROOT,"state"),log}),log});
+    const poller=createWorkbenchDecisionPoller({room,stateDir:join(ROOT,"state"),log,onDecision:(e)=>router.routeDecision(e)});
     void poller.tick();workbenchTimer=setInterval(()=>void poller.tick(),60000);workbenchTimer.unref();
   }
 });
