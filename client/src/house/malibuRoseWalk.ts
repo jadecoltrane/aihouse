@@ -123,9 +123,9 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
     };
     if(breath)breath.mark(x*.173+z*.093,glow);else glow();
   }
-  // Lamp posts on the right (east) side of the path (Jade 2026-12-16).
-  for(const i of [2,4,6,8,10,12] as const){
-    const [x,y,z]=bands[i]![1];lamp([x+.117,y,z],.48);
+  // Lamp posts staggered left/right along the path (Jade 2026-12-16).
+  for(const [i,k] of [[2,1],[4,0],[6,1],[8,0],[10,1],[12,0]] as const){
+    const [x,y,z]=bands[i]![k];lamp([x+(k?.117:-.117),y,z],.48);
   }
   for(const i of [5,11])lamp(rim(i,Y+.495,R-.052),0);
 
