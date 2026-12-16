@@ -13,13 +13,15 @@
 // 3. 截图不发验收：截图只存 .aihouse/runs/<runId>/ 本地、只传盲审会话；
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
 import { mkdirSync, writeFileSync } from "node:fs";
+import { plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection, prepareRun, captureInternal, memberCaller, command, repoRoot } from "./pipeline-host.mjs";
 import { join } from "node:path";
-import { createSpatialHooks, runCommand } from "./pipeline-spatial.mjs";
+
+import { createSpatialHooks } from "./pipeline-spatial.mjs";
 
 export function assertCardGate(card) {
   if (!card || typeof card !== "object") throw Error("pipeline: missing card context");
   if (card.seen !== true) throw Error("pipeline: card not seen by Jade yet; refusing to advance");
-  if (card.decision !== "continue" && card.status !== "continued")
+  if (!["continue","redirect"].includes(card.decision))
     throw Error("pipeline: card not approved (continue) by Jade; refusing to advance");
 }
 
@@ -40,7 +42,7 @@ export function formatMetricsReport(history, best) {
     return (
       `第 ${h.iter} 轮：${h.verifyPassed ? "自动检查通过了" : "自动检查没通过"}，` +
       `评审${problems.length ? `挑出 ${problems.join("、")}` : "没挑出问题"}` +
-      `${h.summary ? `。这一轮干的是：${h.summary}` : ""}`
+      `${h.summary ? `。这一轮干的是：${plain(h.summary,"已按施工要求修改")}` : ""}`
     );
   });
   if (best && history.length > 1)
@@ -54,16 +56,16 @@ const severityWords = { P0: "必须改", P1: "要改", P2: "小毛病" };
 export function buildReportPayload({ actor, title, history, best, latestSha, reviewer, issues, stopReason, changedFiles = [], visualUnverified = false, reviewSkipped = false }) {
   const payload = {
     actor,
-    title,
-    summary: formatMetricsReport(history, best),
+    title: plain(title,"这一轮干完了，等你看",120),
+    summary: formatMetricsReport(history, best).slice(0,2000),
     changedFiles,
     reviewBy: reviewer,
     reviewText:
       (stopReason ? `为什么停在这里：${stopReason}\n` : "") +
       (issues?.length
         ? issues
-            .map((i) => `· ${severityWords[i.severity] ?? "要改"}：${i.fixInstruction ?? ""}`)
-            .join("\n")
+            .map((i) => `· ${severityWords[i.severity] ?? "要改"}：${plain(i.fixInstruction,"有一处需要再核对，具体细节已留给施工成员")}`)
+            .join("\n").slice(0,3500)
         : reviewSkipped ? "这一轮没有送去看画面。" : "评审看过了，没有挑出要改的问题。") +
       (visualUnverified ? "\n缺少俯视、平视或改动前的对照图，画面还没看全。" : ""),
     nextStep:
@@ -99,6 +101,7 @@ export async function runPipeline({
   assertCardGate(card);
   if (typeof builder !== "function" || typeof reviewer !== "function" || typeof verify !== "function")
     throw Error("pipeline: builder/reviewer/verify are required");
+  if (!Number.isInteger(maxIters) || maxIters < 1 || maxIters > 3) throw Error("invalid maxIters");
   const history = [];
   let best = null;
   let issues = [];
@@ -112,7 +115,7 @@ export async function runPipeline({
   for (let iter = 1; iter <= maxIters; iter++) {
     const built = await builder({ iter, issues, spec, rubric, verifyLog });
     latestSha = built?.commitSha ?? latestSha;
-    if (Array.isArray(built?.changedFiles)) changedFiles = built.changedFiles;
+    if (Array.isArray(built?.changedFiles)) changedFiles = [...new Set([...changedFiles,...built.changedFiles.filter(f=>typeof f==="string"&&!f.startsWith(".aihouse/runs/"))])].slice(0,60);
     const checked = built?.setupBlocked
       ? { passed: false, blocked: true, log: built.setupBlocked }
       : await verify({ iter, commitSha: latestSha, changedFiles });
@@ -127,15 +130,16 @@ export async function runPipeline({
       spec,
       rubric,
     });
-    visualUnverified = reviewed?.visualUnverified === true;
+    visualUnverified = checked?.visualUnverified === true || reviewed?.visualUnverified === true;
     reviewSkipped = checked?.blocked === true;
-    issues = Array.isArray(reviewed?.issues) ? reviewed.issues : [];
+    if (!Array.isArray(reviewed?.issues) || reviewed.issues.some(i=>!i || !["P0","P1","P2"].includes(i.severity) || typeof i.fixInstruction!=="string" || !i.fixInstruction.trim())) throw Error("invalid review response");
+    issues = reviewed.issues.map(({severity,file,rubricId,fixInstruction})=>({severity,file,rubricId,fixInstruction:fixInstruction.replace(/[^\s]*\.aihouse[\\/]+runs[^\s]*/gi,"内部画面")}));
     const p0 = issues.filter((i) => i.severity === "P0").length;
     const p1 = issues.filter((i) => i.severity === "P1").length;
     const p2 = issues.filter((i) => i.severity === "P2").length;
-    const verifyPassed = checked?.passed === true;
+    const verifyPassed = checked?.passed === true && !visualUnverified;
     const penalty = penaltyOf({ p0, p1, p2, verifyPassed });
-    const entry = { iter, phase: checked?.blocked ? "verify" : "review", commitSha: latestSha, verifyPassed, p0, p1, p2, penalty, summary: built?.summary ?? "" };
+    const entry = { iter, phase: checked?.blocked ? "verify" : "review", commitSha: latestSha, verifyPassed, p0, p1, p2, penalty, summary: plain(built?.summary,"已按施工要求修改") };
     history.push(entry);
 
     if (!best || penalty < best.penalty) best = entry;
@@ -148,6 +152,7 @@ export async function runPipeline({
       stopReason = "开始前没能生成房间清单，这一轮没有改动。";
       break;
     }
+    if (visualUnverified && !checked?.blocked) {stopReason="缺少必要画面，不能算检查通过，先等你安排。";break;}
     if (verifyPassed && p0 === 0 && p1 === 0) break; // 干净通过，出卡停住
     if (iter === maxIters) stopReason = `来回改了 ${maxIters} 轮，还是有问题没改干净，我停下来等你定怎么办`;
   }
@@ -170,75 +175,112 @@ export async function runPipeline({
   return { history, best, latestSha, stopReason, payload };
 }
 
-// 默认报卡：本地没有直连空间 action 的端点，沿用现有文件队列+门铃模式——
-// payload 落 state/workbench-report-queue/，敲门铃唤醒小叽经 reportWorkbenchStep 报卡。
-export function createQueuedReporter({ stateDir }) {
-  return async (payload) => {
-    const dir = join(stateDir, "workbench-report-queue");
-    mkdirSync(dir, { recursive: true });
-    const file = join(dir, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`);
-    writeFileSync(file, JSON.stringify(payload, null, 2) + "\n");
-    writeFileSync(join(stateDir, "dispatch-doorbell.json"), JSON.stringify({ at: Date.now() }));
-    return file;
+// Stable receipt ID: the space imports this exact card once; the next context is
+// registered BEFORE publishing the waiting card. No screenshot field ever crosses.
+export function createQueuedReporter({stateDir,card,event,context}) {
+  const id="W-"+runId(card.id,event.seq);
+  return async payload=>{
+    const dir=join(stateDir,"workbench-report-queue");
+    mkdirSync(dir,{recursive:true,mode:0o700});
+    const report={id,actor:payload.actor,title:plain(payload.title,"这一轮先停在这里",120),
+      summary:plain(payload.summary,"这一步已经停下，具体改动请看仓库里的版本。",2000),
+      reviewBy:payload.reviewBy,reviewText:plain(payload.reviewText,"这次检查没有完整结束，请先核对现有成果。",4000),
+      nextStep:plain(payload.nextStep,"看完再决定接下来怎么做。",500),
+      changedFiles:(payload.changedFiles??[]).filter(f=>typeof f==="string"&&!f.includes(".aihouse/runs")).slice(0,60),
+      commitSha:payload.commitSha??undefined};
+    // Redirect always revises this job; continue only runs a separately specified
+    // next construction order. No implicit rerun or automatic next job.
+    if(!context.next)report.nextStep="看完再点：继续只把决定交给成员安排下一步；改方向会按你写的新要求重新做；先停就不再动。你不点就一直停在这里。";
+    saveContext(stateDir,id,{...context,checkpoint:true,next:context.next??null});
+    atomicJson(join(dir,id+".json"),report);
+    return id;
   };
 }
 
-// 真实接线：builder/reviewer 走 member-adapter 干净会话（JSON 模式），
-// 成员 argv 从 ROUND_TABLE_CLI_<MEMBER> 配置，与 project-dispatch 同源。
-// 上下文（state/workbench-cards-meta.json[cardId]）字段：
-// {title, spec, rubric, builder, reviewer, verifyCmd:[argv...], maxIters}
-export function createPipelineLauncher({ stateDir, log }) {
-  return async ({ card, context }) => {
-    const { configuredArgv, memberEnv, createCliAdapter } = await import("./member-adapter.mjs");
-    const spatial = createSpatialHooks(context);
-    const memberCall = (member) => {
-      const argv = configuredArgv("ROUND_TABLE_CLI_" + member.toUpperCase().replaceAll("-", "_"));
-      const adapter = createCliAdapter({ argv, env: memberEnv(), mode: "json", cwd: spatial.cwd });
-      return (packet) => adapter.dispatch({ packet, deadline: Date.now() + 2 * 3600000 });
-    };
-    const buildCall = memberCall(context.builder);
-    const reviewCall = memberCall(context.reviewer);
-    const builder = async ({ iter, issues, spec, rubric, verifyLog }) => {
-      const spatialContext = await spatial.beforeBuilder();
-      if (spatialContext?.failed) {
-        log?.info?.("[pipeline] spatial inventory failed: " + spatialContext.log);
-        return { setupBlocked: spatialContext.log };
+export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCaller,run=command}) {
+  return async ({card,context,event})=>{
+    assertCardGate(card);
+    const id=runId(card.id,event.seq);
+    let current=context, latestSha, changedFiles=[];
+    const reporter=payload=>createQueuedReporter({stateDir,card,event,context:current})(payload);
+    try {
+      assertContext(context);
+      const baseSha=await syncMain(cwd,run);
+      latestSha=baseSha;
+      if(card.decision==="redirect")current=await translateDirection({context,note:event.note,id,cwd,call});
+      const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
+      const spatial=createSpatialHooks(current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}));
+      const buildCall=call(current.builder,cwd),reviewCall=call(current.reviewer,cwd);
+      const builder=async ({iter,issues,spec,rubric,verifyLog})=>{
+        const spatialContext=await spatial.beforeBuilder();
+        if(spatialContext?.failed)return {setupBlocked:spatialContext.log,commitSha:latestSha};
+        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),
+          instruction:"干净会话，只做施工单范围，提交到当前 main；禁止硬回滚、强推、改写历史和提交 .aihouse/runs。改方向时将 RUBRIC.json 新增审美标准一并提交。只回 JSON {commitSha,summary,changedFiles}；summary 用大白话，不带路径或术语。"});
+        const head=await run(["git","rev-parse","HEAD"],{cwd});
+        const status=await run(["git","status","--porcelain"],{cwd});
+        if(!head.passed||!status.passed||status.log.trim()||!built.commitSha||head.log.trim()!==built.commitSha)throw Error("builder did not leave a clean committed HEAD");
+        latestSha=built.commitSha;
+        const ancestor=await run(["git","merge-base","--is-ancestor",baseSha,latestSha],{cwd});
+        if(!ancestor.passed)throw Error("history changed; stop without rollback");
+        const diff=await run(["git","diff","--name-only",baseSha,latestSha],{cwd});
+        if(!diff.passed)throw Error("cannot inspect changed files");
+        changedFiles=diff.log.trim().split("\n").filter(Boolean);
+        if(changedFiles.some(f=>f.startsWith(".aihouse/runs/")))throw Error("internal evidence staged; preserve locally and stop");
+        return {...built,changedFiles};
+      };
+      const images={...(current.spatialScreenshots??{})};
+      if(current.visual===true&&current.screenshotCmd.some(x=>x.includes("{angle}"))){
+        for(const [key,angle] of [["beforeOverhead","overhead"],["beforeEyeLevel","eyeLevel"]]){
+          const shot=await captureInternal({context:current,dir,iter:0,angle,cwd,run});
+          if(shot.passed)images[key]=shot.screenshotPath;else delete images[key];
+        }
       }
-      return buildCall({ kind: "pipeline-build", iter, spec, rubric, fixIssues: issues,
-        ...(verifyLog ? { previousVerifyLog: verifyLog.slice(-8000) } : {}),
-        ...(spatialContext ? { spatialContext } : {}),
-        instruction: "干净会话执行任务，先看空间清单和相关区域文件再改，干完 git commit，只回 JSON {commitSha, summary, changedFiles}。禁止 git reset --hard。" });
-    };
-    const reviewer = async ({ iter, commitSha, verifyLog, screenshotPath, spec, rubric }) => {
-      const spatialReview = spatial.review(context.spatialScreenshots);
-      const result = await reviewCall({ kind: "pipeline-blind-review", iter, commitSha, verifyLog, screenshotPath, spec, rubric,
-        ...(spatialReview ? { spatialReview } : {}),
-        instruction: "零历史盲审，只看 spec/rubric/diff/校验日志/本地截图。逐条核对功能、朝向、灯具材质和存量保护；没有俯视或平视图就标明没看，不能当作已经验证。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}。fixInstruction 会原样写进给 Jade 看的卡，必须用人话说清哪里不对、要改成什么样，禁止术语和文件名堆砌。" });
-      return { ...result, visualUnverified: context.spatialVisual !== false && spatialReview !== null &&
-        ["overhead", "eyeLevel", "beforeOverhead", "beforeEyeLevel"].some((angle) => !spatialReview.images[angle]) };
-    };
-    reviewer.member = context.reviewer;
-    const verify = async ({ changedFiles }) => {
-      const spatialResult = await spatial.verify(changedFiles);
-      if (spatialResult.blocked) return { passed: false, blocked: true, log: spatialResult.log };
-      const custom = Array.isArray(context.verifyCmd) && context.verifyCmd.length
-        ? await runCommand(context.verifyCmd, spatial.cwd, 15 * 60_000)
-        : { passed: true, log: "no additional verifyCmd configured" };
-      return { ...custom, log: [spatialResult.log, custom.log].filter(Boolean).join("\n"), screenshotPath: null };
-    };
-    const result = await runPipeline({
-      card,
-      actor: context.builder,
-      title: context.title,
-      spec: context.spec ?? "",
-      rubric: context.rubric ?? "",
-      builder,
-      reviewer,
-      verify,
-      reportCard: createQueuedReporter({ stateDir }),
-      maxIters: context.maxIters ?? 3,
-    });
-    log?.info?.(`[pipeline] card ${card.id} done, latest=${result.latestSha} stop=${result.stopReason ?? "clean"}`);
-    return result;
+      const reviewer=async ({iter,commitSha,verifyLog,screenshotPath,spec,rubric})=>{
+        const diff=await run(["git","diff",baseSha,commitSha],{cwd});
+        if(!diff.passed)throw Error("cannot inspect diff");
+        const spatialReview=spatial.review(images);
+        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,...(spatialReview?{spatialReview}:{}),
+          diffBase:baseSha,instruction:"独立干净会话。读取真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}；fixInstruction 用大白话。没有真实画面不得声称看过。"});
+        return {...reviewed,visualUnverified:reviewed.visualUnverified===true||(current.spatialVisual!==false&&spatialReview!==null&&["overhead","eyeLevel","beforeOverhead","beforeEyeLevel"].some(a=>!spatialReview.images[a]))};
+      };
+      reviewer.member=current.reviewer;
+      const verify=async ({iter,changedFiles})=>{
+        const spatialResult=await spatial.verify(changedFiles);
+        if(spatialResult.blocked)return {passed:false,blocked:true,log:spatialResult.log};
+        const checked=await run(current.verifyCmd,{cwd});
+        let shot={passed:true,screenshotPath:null};
+        if(current.visual===true&&current.screenshotCmd.some(x=>x.includes("{angle}"))){
+          for(const angle of ["overhead","eyeLevel"]){
+            const captured=await captureInternal({context:current,dir,iter,angle,cwd,run});
+            if(captured.passed)images[angle]=captured.screenshotPath;else {delete images[angle];shot.passed=false;}
+          }
+          shot.screenshotPath=images.eyeLevel??null;
+        }else shot=await captureInternal({context:current,dir,iter,cwd,run});
+        return {passed:checked.passed&&shot.passed,visualUnverified:!shot.passed,log:[spatialResult.log,checked.log,shot.passed?"":"Required internal screenshot unavailable"].filter(Boolean).join("\n"),screenshotPath:shot.screenshotPath};
+      };
+      const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,builder,reviewer,verify,
+        maxIters:current.maxIters??3});
+      const last=result.history.at(-1);
+      if(last?.verifyPassed&&last.p0===0&&last.p1===0&&!result.stopReason){
+        const pushed=await run(["git","push","origin","HEAD:main"],{cwd});
+        if(!pushed.passed)throw Error("push refused; preserve local commit");
+      }else{
+        current={...current,next:null};
+        result.payload.summary+="\n这一版未通过全部检查，改动留在本机，未送到大家共用的版本。";
+      }
+      await reporter(result.payload);
+      log?.info?.("[pipeline] checkpoint queued",card.id,result.latestSha);
+      return result;
+    } catch(e) {
+      // Preserve the actual current HEAD and all working files. No automatic retry.
+      const head=await run(["git","rev-parse","HEAD"],{cwd}).catch(()=>null);
+      if(head?.passed)latestSha=head.log.trim();
+      current={...current,next:null};
+      await reporter({actor:current.builder,title:"这一步没做完，先停下来",summary:"这次没有完整走完，我保留了现在的成果，没有退回旧版。",
+        reviewText:"还有检查没有完成，不能当作已经通过。",nextStep:"你看完再决定：点「改方向」重新安排，点「先停」就不再动。继续前请先让成员核对现场。",
+        changedFiles,commitSha:latestSha});
+      log?.warn?.("[pipeline] stopped without rollback",card.id,e.message);
+      return {latestSha,stopReason:"execution failed"};
+    }
   };
 }

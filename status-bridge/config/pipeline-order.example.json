@@ -1,0 +1,15 @@
+{
+  "title": "调整花园的颜色",
+  "spec": "只调整指定花园区域；保留原有布局和其他装饰。",
+  "builder": "gpt-astra",
+  "reviewer": "gemini",
+  "translator": "gemini",
+  "verifyCmd": [
+    "bun",
+    "run",
+    "typecheck"
+  ],
+  "visual": false,
+  "maxIters": 3,
+  "next": null
+}

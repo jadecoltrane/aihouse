@@ -11,8 +11,7 @@ import * as schema from "./schema";
  *   任何自动继续的路径；Jade 点了按钮才变状态。
  * - 没看过的卡（seen=0）服务端直接拒绝拍板，不靠前端自觉。
  * - 每张卡必须带改动说明（summary 必填）和下一步；截图可选，
- *   只有画面相关的步骤才带，字节存 blobs、库里只存 key，
- *   截图只在工作台里给 Jade 看，不往外发。
+ *   新卡禁止附截图；历史截图保留，内部检查图片不进工作台。
  *
  * 卡文案铁律（2026-12-16 Jade 定，她原话「这些能不能写人话啊
  * 我已经看不懂你们在干嘛」）：标题/说明/评审/下一步全用人话，
@@ -113,6 +112,7 @@ async function sendDecisionEvent(
       decision,
       note: row.directionNote ?? null,
       decidedAt: row.decidedAt.toISOString(),
+      seen: row.seen === 1,
     });
     if (!r.ok) return false;
   } catch {
@@ -150,14 +150,45 @@ async function readRow(ctx: Ctx, id: string) {
   return row;
 }
 
+// Import the text-only host outbox into the actual waiting-card table.
+const queuedReportShape=z.object({
+  id:z.string().regex(/^W-[0-9a-f]{32}$/),
+  actor:z.string().trim().min(1).max(40),
+  title:z.string().trim().min(1).max(120),
+  summary:z.string().trim().min(1).max(2000),
+  changedFiles:z.array(z.string().trim().min(1).max(300)).max(60),
+  reviewBy:z.string().trim().max(40).optional(),
+  reviewText:z.string().trim().max(4000).optional(),
+  nextStep:z.string().trim().min(1).max(500),
+  commitSha:z.string().trim().max(64).optional(),
+}).strict();
+async function drainWorkbenchReports(ctx:Ctx) {
+  const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
+  for(const raw of reports){
+    const parsed=queuedReportShape.safeParse(raw);
+    if(!parsed.success)continue;
+    const r=parsed.data;
+    try{
+      assertPlainWords({标题:r.title,说明:r.summary,评审:r.reviewText,下一步:r.nextStep});
+      if([r.title,r.summary,r.reviewText,r.nextStep,...r.changedFiles].some(s=>s&&/(?:\.aihouse[\\/]+runs|data:image\/|screenshot(?:Path)?)/i.test(s)))continue;
+      await ctx.db<typeof schema>().insert(table).values({
+        id:r.id,actor:r.actor,title:r.title,summary:r.summary,changedFiles:JSON.stringify(r.changedFiles),
+        reviewBy:r.reviewBy??null,reviewText:r.reviewText??null,nextStep:r.nextStep,commitSha:r.commitSha??null,
+        screenshotKey:null,screenshotCaption:null,status:"waiting",seen:0,
+      }).onConflictDoNothing({target:table.id});
+      await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
+    }catch{/* Keep the file for retry; never reset a decided card. */}
+  }
+}
 export const workbenchActions = {
   listWorkbenchCards: defineAction({
     description:
       "List workbench checkpoint cards, newest first: each finished repo step with its change summary, changed files, review, proposed next step and Jade's decision state. Waiting cards never expire or auto-continue.",
     request: z.object({}),
     response: z.object({ cards: z.array(cardShape) }),
-    privileged: [privileged.workbenchDecision],
+    privileged: [privileged.workbenchDecision, privileged.readWorkbenchReports, privileged.ackWorkbenchReport],
     async handler(ctx) {
+      await drainWorkbenchReports(ctx).catch(() => {});
       // 下次机会补写：之前 GitHub 写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const rows = await ctx
@@ -174,7 +205,7 @@ export const workbenchActions = {
 
   reportWorkbenchStep: defineAction({
     description:
-      "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; attach a screenshot only for visual steps (PNG/JPEG/WebP, generated locally from the real build). ALL card copy (title/summary/reviewText/nextStep/nextIfNot) must be plain human language Jade can read at a glance: who did what, what she taps, what happens when she taps it. No jargon (pipeline/typecheck/import/commit/verify/P0/penalty/盲审/流水线/返修) — the server rejects cards containing it.",
+      "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; Screenshots are internal review evidence only; never attach them to a card. ALL card copy (title/summary/reviewText/nextStep/nextIfNot) must be plain human language Jade can read at a glance: who did what, what she taps, what happens when she taps it. No jargon (pipeline/typecheck/import/commit/verify/P0/penalty/盲审/流水线/返修) — the server rejects cards containing it.",
     request: z.object({
       actor: z.string().trim().min(1).max(40),
       title: z.string().trim().min(1).max(120),
@@ -202,15 +233,8 @@ export const workbenchActions = {
         下一步: args.nextStep,
         不做会怎样: args.nextIfNot,
       });
+      if(args.screenshot)throw Error("截图只给内部评审，不能发到工作台。");
       const id = `W-${crypto.randomUUID()}`;
-      let screenshotKey: string | null = null;
-      if (args.screenshot) {
-        const bin = atob(args.screenshot.dataBase64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        screenshotKey = `workbench/${id}`;
-        await ctx.blobs.put(screenshotKey, bytes, { contentType: args.screenshot.mimeType });
-      }
       const [row] = await ctx
         .db<typeof schema>()
         .insert(table)
@@ -225,8 +249,8 @@ export const workbenchActions = {
           nextStep: args.nextStep,
           nextIfNot: args.nextIfNot ?? null,
           commitSha: args.commitSha ?? null,
-          screenshotKey,
-          screenshotCaption: args.screenshot?.caption ?? null,
+          screenshotKey:null,
+          screenshotCaption:null,
           status: "waiting",
           seen: 0,
         })
@@ -331,9 +355,9 @@ export const workbenchActions = {
           decidedAt: new Date(),
           decisionEventPending: 1,
         })
-        .where(eq(table.id, args.id))
+        .where(and(eq(table.id,args.id),eq(table.status,"waiting")))
         .returning();
-      if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      if (!next) throw Error("这张卡已经拍过板了，刷新看看。");
       // 拍板已落库（主记录）；事件写出失败不回滚，pending 标记会
       // 在下次列表读取时补写。桥轮询到事件后敲门铃唤醒小叽。
       await sendDecisionEvent(ctx, next);

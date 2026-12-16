@@ -245,6 +245,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   async function appendWorkbenchDecision(ev) {
     const cardId = line(ev?.cardId, 80, "cardId");
     if (!["continue", "redirect", "pause"].includes(ev?.decision)) fail("invalid workbench decision");
+    if(ev.decision!=="pause" && ev.seen!==true) fail("workbench card not seen");
     const note = ev.note == null ? null : line(ev.note, 500, "note");
     const decidedAt = line(ev.decidedAt, 40, "decidedAt");
     return mutate(async s => {
@@ -252,7 +253,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
       const dup = cur.events.find(e => e.cardId === cardId && e.decidedAt === decidedAt);
       if (dup) return { result: { seq: dup.seq, duplicate: true } };
       const seq = (cur.events.at(-1)?.seq ?? 0) + 1;
-      cur.events.push({ seq, cardId, decision: ev.decision, note, decidedAt });
+      cur.events.push({ seq, cardId, decision: ev.decision, note, decidedAt, seen: ev.seen === true });
       return { result: { seq }, files: { "workbench-decisions.json": cur } };
     }, "room: workbench decision");
   }

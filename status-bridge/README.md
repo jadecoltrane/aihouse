@@ -348,4 +348,13 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 - 画面变更给评审准备本机的俯视和平视图。卡上下文的 `spatialScreenshots` 只接受
   `.aihouse/runs/` 下的文件，字段是 `overhead`、`eyeLevel`、`beforeOverhead`、
   `beforeEyeLevel`。按根目录 `.aihouse/RUBRIC.json` 核对功能、材料和原有装饰。
-  当前不自动渲染；缺图不算已经看过，截图不放进工作台卡。
+  配置 screenshotCmd 后自动渲染；有 {angle} 时开工前及每轮分别生成 overhead/eyeLevel 画面，缺图不算已经看过，截图不放进工作台卡。
+
+### 多 AI 实际开工（主机）
+1. 将施工单 JSON 登记到完整卡号：`node status-bridge/scripts/pipeline.mjs register W-<完整卡号> /path/to/order.json`。
+2. Jade 展开核对，再点继续或改方向。桥读取服务端明确的 seen 拍板事件；手动启动同样只读本机已同步的真实事件：`node status-bridge/scripts/pipeline.mjs start W-<完整卡号>`。不重放旧事件、不伪造已看、不重复认领。先停永远不运行。
+3. 施工单示例见 `config/pipeline-order.example.json`。主机须配置对应 ROUND_TABLE_CLI_* 的干净 JSON 会话、仓库根目录 AIHOUSE_REPO_ROOT（默认当前源码根）、空间与桥共用的 AIHOUSE_STATE_DIR（默认现有桥 state 目录）。截图命令必须实际渲染指定视角，将 PNG 写到 {output}；画面任务未配截图或截图失败不算检查通过。
+4. 开工先 git pull --ff-only，生成 .aihouse/runs/<runId>/RULES.md、construction.json、rubric.json；改方向由翻译成员把原话变成施工单与可检验审美项，追加到版本化 .aihouse/RUBRIC.json，交施工成员一并提交。每轮检查 HEAD 和祖先关系；仅完整通过空间检查和独立评审后普通 push，未通过或冲突则保留本机提交，不硬回退。
+5. 截图只在本地忽略目录供独立评审读；报卡只走文字白名单。桥写稳定卡号和上下文到 state，再由工作台列表读取（界面每 20 秒刷新）导入 DB waiting/seen=0 卡；成功后移入 receipts，重复读不重复插卡。明确配置 next 才有可自动执行的下一张施工单，仍需 Jade 看卡并点继续。
+6. 同一仓库只允许一轮开工；进程异常退出遗留 workbench-pipeline.lock 时由主机管理员确认原进程已退出、检查现场后人工处理锁，绝不自动重跑或回滚。已认领事件不重跑；没有上下文或没有下一单走原人工门铃。旧版无 seen 字段的历史事件不自动执行。
+7. 本地验证：`node scripts/check-pipeline-runner.mjs`（假成员、假截屏，无需真实模型）。主机同步代码、重启桥、发布空间后再做真实端到端验收。

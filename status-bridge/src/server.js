@@ -159,8 +159,9 @@ server.listen(PORT, HOST, () => {
     void drain();webJournalTimer=setInterval(drain,60000);webJournalTimer.unref();
     // 工作台拍板唤醒：每 60 秒轮询 room/workbench-decisions.json，
     // 新拍板落本地 state 并敲门铃（唤醒走现有 Hook，不在这里派活）。
-    const router=createDecisionRouter({stateDir:join(ROOT,"state"),launchPipeline:createPipelineLauncher({stateDir:join(ROOT,"state"),log}),log});
-    const poller=createWorkbenchDecisionPoller({room,stateDir:join(ROOT,"state"),log,onDecision:(e)=>router.routeDecision(e)});
+    const stateDir=process.env.AIHOUSE_STATE_DIR||join(ROOT,"state");
+    const router=createDecisionRouter({stateDir,launchPipeline:createPipelineLauncher({stateDir,log}),log});
+    const poller=createWorkbenchDecisionPoller({room,stateDir,log,onDecision:(e)=>router.routeDecision(e)});
     void poller.tick();workbenchTimer=setInterval(()=>void poller.tick(),60000);workbenchTimer.unref();
   }
 });

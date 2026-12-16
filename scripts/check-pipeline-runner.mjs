@@ -1,11 +1,12 @@
 // 多 AI 流水线第 1+2 步检查：三条护栏 + routeDecision 三分支（假注入，不调模型）
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runPipeline, assertCardGate } from "../status-bridge/src/pipeline-runner.mjs";
+import { runPipeline, assertCardGate, createQueuedReporter } from "../status-bridge/src/pipeline-runner.mjs";
 import { createDecisionRouter } from "../status-bridge/src/workbench-decisions.mjs";
 
+import { prepareRun, translateDirection, captureInternal, loadContext } from "../status-bridge/src/pipeline-host.mjs";
 const card = { id: "W-test", seen: true, decision: "continue" };
 
 // 护栏 2：未看 / 未拍板硬拦截
@@ -65,11 +66,33 @@ const stateDir = mkdtempSync(join(tmpdir(), "pipeline-check-"));
 writeFileSync(join(stateDir, "workbench-cards-meta.json"), JSON.stringify({ "W-1": { builder: "gpt-astra", reviewer: "gemini" } }));
 let launched = null;
 const router = createDecisionRouter({ stateDir, launchPipeline: async (x) => { launched = x; } });
-assert.equal((await router.routeDecision({ cardId: "W-1", decision: "continue", seq: 1 })).action, "pipeline-launched");
+assert.equal((await router.routeDecision({ cardId: "W-1", decision: "continue", seen:true, seq: 1 })).action, "pipeline-launched");
 assert.equal(launched.card.seen, true);
-assert.equal((await router.routeDecision({ cardId: "W-unknown", decision: "continue", seq: 2 })).action, "doorbell-only");
-assert.equal((await router.routeDecision({ cardId: "W-1", decision: "redirect", note: "改方向", seq: 3 })).action, "redirect-queued");
-assert.equal(JSON.parse(readFileSync(join(stateDir, "workbench-redirects.json"), "utf8"))[0].note, "改方向");
+assert.equal((await router.routeDecision({ cardId: "W-unknown", decision: "continue", seen:true, seq: 2 })).action, "doorbell-only");
+assert.equal((await router.routeDecision({ cardId: "W-1", decision: "redirect", note: "改方向", seen:true, seq: 3 })).action, "pipeline-launched");
+assert.equal(launched.card.decision,"redirect");
+assert.equal(launched.event.note,"改方向");
 assert.equal((await router.routeDecision({ cardId: "W-1", decision: "pause", seq: 4 })).action, "recorded");
 
 console.log("pipeline-runner: 三护栏 + 自动分发三分支通过。");
+
+assert.equal((await router.routeDecision({cardId:"W-1",decision:"continue",seen:false,seq:5})).action,"blocked");
+assert.equal((await router.routeDecision({cardId:"W-1",decision:"continue",seen:true,seq:1})).action,"already-claimed");
+const cwd=mkdtempSync(join(tmpdir(),"pipeline-repo-"));
+mkdirSync(join(cwd,".aihouse"));
+writeFileSync(join(cwd,".aihouse","RUBRIC.json"),JSON.stringify({checks:[{id:"existing",check:"保留原有设计"}]}));
+const context={builder:"gpt-astra",reviewer:"gemini",spec:"改花园",visual:true,screenshotCmd:["capture","{output}"]};
+const revised=await translateDirection({context,note:"颜色再淡点",id:"test",cwd,call:()=>async()=>({spec:"降低颜色饱和度",checks:["比原来的颜色淡"]})});
+assert.equal(JSON.parse(readFileSync(join(cwd,".aihouse","RUBRIC.json"),"utf8")).checks.length,2);
+const {dir}=prepareRun({cwd,id:"test",context:revised,card,baseSha:"abc"});
+assert.ok(existsSync(join(dir,"RULES.md")));
+const shot=await captureInternal({context,dir,iter:1,cwd,run:async argv=>{writeFileSync(argv[1],Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(32)]));return {passed:true};}});
+assert.ok(shot.passed && shot.screenshotPath.startsWith(dir));
+const noShot=await captureInternal({context,dir,iter:2,cwd,run:async()=>({passed:true})});
+assert.equal(noShot.passed,false);
+const queued=await createQueuedReporter({stateDir,card,event:{seq:9},context})( {...reported,screenshot:shot.screenshotPath,screenshotPath:shot.screenshotPath});
+const queuedReport=JSON.parse(readFileSync(join(stateDir,"workbench-report-queue",queued+".json"),"utf8"));
+assert.ok(!("screenshot" in queuedReport)&&!("screenshotPath" in queuedReport));
+assert.equal(loadContext(stateDir,queued).checkpoint,true);
+assert.equal((await router.routeDecision({cardId:queued,decision:"continue",seen:true,seq:10})).action,"doorbell-only");
+console.log("direction, rules, internal capture, receipt and no-next gate passed");

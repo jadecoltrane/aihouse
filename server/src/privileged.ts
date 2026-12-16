@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
@@ -156,10 +156,13 @@ export const privileged = definePrivilegedContracts({
       decision: z.enum(["continue", "redirect", "pause"]),
       note: z.string().nullable(),
       decidedAt: z.string(),
+      seen: z.boolean(),
     }),
     response: z.object({ ok: z.boolean(), seq: z.number().nullable() }),
     timeoutMs: 30000,
   },
+  readWorkbenchReports: {request:z.object({}),response:z.object({reports:z.array(z.unknown())})},
+  ackWorkbenchReport: {request:z.object({id:z.string()}),response:z.object({ok:z.boolean()})},
   ringDispatchDoorbell: {
     // 带 task 时把任务 JSON 落进桥的本地队列目录（dispatch-queue/），
     // 桥的本地执行器扫到就直接跑，不再经小叽预检中转；无 task 只写门铃时间戳。
@@ -246,6 +249,26 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     } catch {
       return { ok: false };
     }
+  },
+  async readWorkbenchReports() {
+    const state = process.env.AIHOUSE_STATE_DIR || (process.env.HOME ?? "") + "/workspace/goals/ai/status-bridge/state";
+    const dir=state+"/workbench-report-queue";
+    const reports: unknown[]=[];
+    try {
+      for(const name of readdirSync(dir).filter(n=>/^W-[0-9a-f]{32}\.json$/.test(n)).sort().slice(0,20)){
+        try {const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));if(report.id+".json"===name)reports.push(report);}catch{}
+      }
+    }catch{}
+    return {reports};
+  },
+  async ackWorkbenchReport({id}) {
+    if(!/^W-[0-9a-f]{32}$/.test(id))return {ok:false};
+    const state=process.env.AIHOUSE_STATE_DIR || (process.env.HOME ?? "") + "/workspace/goals/ai/status-bridge/state";
+    try {
+      mkdirSync(state+"/workbench-report-receipts",{recursive:true});
+      renameSync(state+"/workbench-report-queue/"+id+".json",state+"/workbench-report-receipts/"+id+".json");
+      return {ok:true};
+    }catch{return {ok:false};}
   },
   async ringDispatchDoorbell(args) {
     // Doorbell timestamp always; with a task, also drop the task JSON into
