@@ -205,7 +205,7 @@ export function bindRoomBounce(root:T.Group){
       };
       return;
     }
-    const paper=mat.map?.name==="villa_indoor_wallpaper";
+    const paper=mat.userData.interiorWallFinish===true || mat.map?.name==="villa_indoor_wallpaper";
     const slab=mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak"||mat.name==="villa_greige_oak_with_attic_bath";
     const moulding=mat.name==="villa_ceiling_moulding";
     const roofCeiling=mat.name==="villa_roof_inner"||moulding;

@@ -1,3 +1,6 @@
+import { canvasTexture } from "./canvasTexture";
+import { createWallCovering, type WallCovering } from "./wallCovering";
+export { wallpaperTexture } from "./wallCovering";
 import { studioCasement } from "./westStudio";
 import { markBreathingCurtain } from "./indoorLife";
 import * as THREE from "three";
@@ -9,23 +12,6 @@ export type Phase = DayPhase;
 
 /* ---------- 程序化贴图（沿用旧 dollhouse 写法，改色为 v11 瓦/墙） ---------- */
 
-function canvasTexture(
-  size: number,
-  draw: (g: CanvasRenderingContext2D, s: number) => void,
-  rx = 1, ry = 1,
-): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const g = canvas.getContext("2d")!;
-  draw(g, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(rx, ry);
-  tex.anisotropy = 4;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
@@ -131,36 +117,6 @@ export function floorTexture(rx = 1, ry = 1) {
       g.fillRect(x + cw - 2, 0, 2, s);
       const jointY = ((i * 79 + 37) % 190) + 28;
       g.fillRect(x, jointY, cw, 2);
-    }
-  }, rx, ry);
-}
-
-/** 柔和法式奶油肌理暗纹壁纸（暖奶油底＋极淡燕麦暗条＋微缩干枯玫瑰小碎花，消除眩晕竖条纹）。 */
-export function wallpaperTexture(rx = 2, ry = 2) {
-  return canvasTexture(256, (g, s) => {
-    g.fillStyle = "#fbf4ea";
-    g.fillRect(0, 0, s, s);
-    // 极柔和低对比暗纹（不抢家具层次）
-    const stripes = 8, sw = s / stripes;
-    for (let i = 0; i < stripes; i++) {
-      if (i % 2 === 0) {
-        g.fillStyle = "rgba(222,196,184,0.09)";
-        g.fillRect(i * sw, 0, sw, s);
-      }
-      g.fillStyle = "rgba(255,252,246,0.18)";
-      g.fillRect(i * sw, 0, 1.5, s);
-    }
-    // 细腻法式淡粉玫瑰＋鼠尾草小叶点缀
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        const cx = (c + (r % 2 ? 0.5 : 0)) * (s / 4) + 16;
-        const cy = r * (s / 4) + 24;
-        g.fillStyle = "rgba(214,162,175,0.16)";
-        g.beginPath(); g.arc(cx, cy, 3.6, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "rgba(164,182,150,0.14)";
-        g.beginPath(); g.arc(cx - 4.5, cy + 3.5, 2.2, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(cx + 4.5, cy + 3.5, 2.2, 0, Math.PI * 2); g.fill();
-      }
     }
   }, rx, ry);
 }
@@ -310,13 +266,13 @@ export interface Materials {
   textures: THREE.Texture[];
 }
 
-export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass = false): Materials {
+export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass = false, wallCovering:WallCovering = "villa"): Materials {
   const terraceTile = terraceTileTexture();
   const haloTex = haloTexture();
   const entryHaloTex = haloTexture("255,242,228");
-  const wallInnerTex = wallpaperTexture();
-  wallInnerTex.name="villa_indoor_wallpaper";
-  const textures = [wallTexture(2,2,sunlitLook), roofTexture(), floorTexture(), terraceTile, haloTex, wallInnerTex, entryHaloTex];
+  const interior = createWallCovering(wallCovering);
+  const textures:THREE.Texture[] = [wallTexture(2,2,sunlitLook), roofTexture(), floorTexture(), terraceTile, haloTex, entryHaloTex];
+  if(interior.map) textures.push(interior.map);
   // P0-6：全局各向异性 4→Math.min(8, maxAniso)，改善掠射角纹理走样
   for (const t of textures) t.anisotropy = Math.min(8, maxAniso);
   // v17：极透清玻璃（opacity 0.14 ∈ [0.12, 0.18]，极轻微浅天蓝镜面高光/反光，不发灰不糊室内小人）
@@ -364,7 +320,8 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       ...baseSurfaceOffset,
     }),
     wallInner: new THREE.MeshStandardMaterial({
-      map: wallInnerTex, color: 0xffffff, roughness: 0.86,
+      ...interior, roughness: 0.86,
+      userData: { interiorWallFinish:true, keepPhaseMaterial:interior.map===null },
       emissive: 0xffe4be, emissiveIntensity: 0.04,
       ...baseSurfaceOffset,
     }),

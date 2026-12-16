@@ -6,10 +6,10 @@ import { roofLace } from "./roofLace";
 import { addSunroomFrame } from "./sunroomFrame";
 import { facadePanel } from "./facadePanel";
 import { dressEast } from "./eastElevation";
-import { frontRightBelt } from "./facadeAccents";
+import { addSlabMouldings, facadeFairyLine, gableLace, upperCornice } from "./facadeFinish";
+export { UPPER_CORNICE } from "./facadeFinish";
 import { facadeWindowFlowers } from "./facadeFlowers";
 import { installAtMount, wantsWindowBox, windowMount, type ArchitectureMount, type LightMount, type WindowMount } from "./architectureMounts";
-import { westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
@@ -470,64 +470,11 @@ export function flowerBox(
   // Keep all foliage and blooms above the planter lip; no trailing strands.
 }
 
-/** Keep both rakes with their cut-dependent gable, not the roof slab. */
-// Batched beads and soft planes reuse existing phase-driven emissive and halo materials.
-function facadeFairyLine(g: THREE.Group,m: Materials,a:[number,number,number],b:[number,number,number],yaw:number){
-  const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.13)+1);
-  const beads=new THREE.InstancedMesh(new THREE.SphereGeometry(.022,6,4),m.lampWarm,n);
-  const halos=new THREE.InstancedMesh(new THREE.PlaneGeometry(.17,.17),m.halo,n);
-  const matrix=new THREE.Matrix4(), q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
-  const scale=new THREE.Vector3(1,1,1);
-  for(let i=0;i<n;i++){
-    const t=i/(n-1), p=new THREE.Vector3(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t);
-    beads.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z));
-    p.x+=Math.sin(yaw)*.027; p.z+=Math.cos(yaw)*.027;
-    halos.setMatrixAt(i,matrix.compose(p,q,scale));
-  }
-  beads.castShadow=false;beads.receiveShadow=false;halos.castShadow=false;halos.receiveShadow=false;
-  beads.name="facade_fairy_beads";halos.name="facade_fairy_halos";halos.renderOrder=13;
-  beads.userData.skipVillaPicking=true;halos.userData.skipVillaPicking=true;g.add(beads,halos);
-}
-// A single source of truth for the continuous second-floor cornice.
-// The front and rear own the square corner; the east strip ends at their
-// inner faces. Every bulb sits directly beneath its own supporting trim.
-export const UPPER_CORNICE={
-  bottom:2.365,top:2.435,
-  front:{x0:-1.2,x1:3.795,z0:2.971,z1:3.095},
-  east:{x0:3.671,x1:3.795,z0:-2.971,z1:2.971},
-  north:{x0:-3.675,x1:3.795,z0:-3.060,z1:-2.971},
-} as const;
-function upperCornice(g:THREE.Group,m:Materials,side:"front"|"east"|"north"){
-  const {bottom,top}=UPPER_CORNICE;
-  const {x0,x1,z0,z1}=UPPER_CORNICE[side];
-  // One elevation at every corner. The shallower rear projection keeps
-  // the low west roof clear without introducing a step at the east return.
-  const beam=box(x1-x0,top-bottom,z1-z0,m.windowTrim,(x0+x1)/2,(top+bottom)/2,(z0+z1)/2,false);
-  beam.name="upper_cornice_"+side;g.add(beam);
-  const y=bottom-.015;
-  if(side==="east"){
-    facadeFairyLine(g,m,[x1-.027,y,z0+.025],[x1-.027,y,z1-.025],Math.PI/2);
-  }else{
-    const z=side==="front"?z1-.027:z0+.027;
-    facadeFairyLine(g,m,[x0+.035,y,z],[x1-.035,y,z],side==="front"?0:Math.PI);
-  }
-}
-
-function gableLace(g: THREE.Group, m: Materials, z: number): void {
-  const left:[number,number,number]=[.15,.742,z];
-  const peak:[number,number,number]=[1.875,2.468,z];
-  const right:[number,number,number]=[3.6,.742,z];
-  roofLace(g,m,left,peak,false,.066);
-  roofLace(g,m,peak,right,false,.066);
-  const out=z+Math.sign(z)*.040,yaw=z>0?0:Math.PI;
-  // Mount along the face of the actual lace rather than in front of it.
-  facadeFairyLine(g,m,[.18,.710,out],[1.84,2.369,out],yaw);
-  facadeFairyLine(g,m,[1.91,2.369,out],[3.57,.710,out],yaw);
-}
-
 export type ShellOptions = {
   /** Skip the independently authored decor while keeping openings, joinery and glazing. */
   mountedDecor?: boolean;
+  /** Applied ledges and linework; never affects the structural shell. */
+  facadeTrim?: boolean;
   /** Use the unbatched support frame to attach other assets or export a mount manifest. */
   onMount?: (support: THREE.Group, mount: ArchitectureMount) => void;
 };
@@ -538,6 +485,8 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     if(options.mountedDecor!==false && wantsWindowBox(mount))
       installAtMount(support,mount,facadeWindowFlowers(m,mount));
   };
+  const facadeTrim=options.facadeTrim!==false;
+  const decorativeLights=options.mountedDecor!==false;
   const G: GroupMap = {};
   const H = 2.55; // 外墙通高至上层完成面（勘误 B4，废止 2.4）
   const f1 = FLOOR_Y.f1, f2 = FLOOR_Y.f2, f3 = FLOOR_Y.f3;
@@ -566,23 +515,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const tiles=splitFaceByLocalNormal(terrace,0,0,1,cafeTile(m));
     if(tiles){tiles.castShadow=true;g.add(tiles);}
     g.add(terrace);
-    // Painted cream-ivory curved cornice moulding along the southwest terrace underside & rim
-    for (const [cy, cr] of [[0.008, 0.018], [0.112, 0.013]] as const) {
-      const corniceGeo = new THREE.TorusGeometry(2.406, cr, 8, 32, Math.PI / 2);
-      corniceGeo.rotateX(Math.PI / 2);
-      corniceGeo.rotateY(-Math.PI / 2);
-      const cornice = new THREE.Mesh(corniceGeo, m.windowTrim);
-      cornice.position.set(-1.2, cy, 0.5);
-      cornice.castShadow = false;
-      cornice.receiveShadow = true;
-      g.add(cornice);
-    }
-    // A single mitred cream moulding on the approved front and east faces.
-    g.add(frontRightBelt(m));
-    g.add(box(3.67, 0.15, 0.14, m.windowTrim, -1.835, 0.095, -3.035, false));
-    // 背面腰线补齐东半段，与西半段同高同厚，整圈拉通（原先只到 x=0 为止）
-    g.add(box(3.67, 0.15, 0.14, m.windowTrim, 1.835, 0.095, -3.035, false));
-    g.add(westStoneBelt(m));
+    if(facadeTrim) addSlabMouldings(g,m);
     // P1-3：2F 卧室 A 南法式门洞（x 1.85~2.85）内加高 0.03 奶油石门槛压条（y 3.00~3.03），
     // 盖住内收后门洞下 1F 南墙顶（组基面 2.88，相对 y 0.135）；
     // 2026-12-11 系统性防闪：原 0.02 厚时顶面距楼板顶仅 0.02（近共面），加厚到 0.03 拉开到 0.03
@@ -966,7 +899,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     g.add(loftBond);
     dressNorthWindows(makeCutDecor(g), m, "n2", f2, -2.9,mountWindow);
     const northLights=makeCutDecor(g);
-    upperCornice(northLights,m,"north");
+    if(facadeTrim) upperCornice(northLights,m,"north",decorativeLights);
   }
 
   /* ---------- 2F 南墙（含工作室南外墙 z=0.40、v17 删正中窗改甜品招牌、左侧大厅方窗＋右侧阳台门） ---------- */
@@ -985,8 +918,8 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     // Solid pink central wall above the portico; keep the horizontal cornice only.
     // Lower roof edge, attached to the cutaway wall rather than floating in world space.
     // Hang the beads directly under the real tiled eave, close to the plaster.
-    facadeFairyLine(dgS2,m,[-3.54,2.34,.50],[-1.37,2.34,.50],0);
-    upperCornice(dgS2,m,"front");
+    if(facadeTrim && decorativeLights) facadeFairyLine(dgS2,m,[-3.54,2.34,.50],[-1.37,2.34,.50],0);
+    if(facadeTrim) upperCornice(dgS2,m,"front",decorativeLights);
     // 卧室 A 南拱顶法式阳台门：拱形内凹微蓝清玻璃（out=-0.030）＋鲜奶油白拱形外门套＋拱顶法式双开内框（v19 P0-4：已删拱顶上方残留直横过梁）
     const doorGlass = new THREE.Mesh(new THREE.ShapeGeometry(archShape(0.98, balconyDoorH), 16), m.glass);
     placeOnWall(doorGlass, 2.35, balconyDoorH / 2, 2.9, "s", -0.03);
@@ -1081,7 +1014,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     dressWallWindows(g, m, "e2", f2, "e", 0,mountWindow,3.6);
     const dgE2 = makeCutDecor(g);
     dressEast(dgE2,m,"e2",f2);
-    upperCornice(dgE2,m,"east");
+    if(facadeTrim) upperCornice(dgE2,m,"east",decorativeLights);
     // 书房东室内暖光壁灯（墙面 x=3.525，朝西向室内）
     dressLantern(dgE2, m, 3.525, rel(4.6, f2), -2.4, "w");
 
@@ -1181,9 +1114,9 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     }
     // Subtle valance on the three exposed lips only. The two side returns
     // start behind the corner and end just short of the upstairs wall.
-    roofLace(g,m,[tr.x0-.074,.035,tr.z0-.071],[tr.x1+.074,.035,tr.z0-.071]);
+    if(facadeTrim) roofLace(g,m,[tr.x0-.074,.035,tr.z0-.071],[tr.x1+.074,.035,tr.z0-.071]);
     for(const x of [tr.x0-.076,tr.x1+.076]){
-      roofLace(g,m,[x,.034,tr.z0-.047],[x,.278,zSouthFace-.013],false,.039);
+      if(facadeTrim) roofLace(g,m,[x,.034,tr.z0-.047],[x,.278,zSouthFace-.013],false,.039);
     }
   }
 
@@ -1197,7 +1130,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const nIn = splitFaceByLocalNormal(n, 0, 0, 1, m.wallInner);
     if (nIn) g.add(nIn);
     dressNorthWindows(makeCutDecor(g), m, "gableN", f3, -2.9,mountWindow);
-    gableLace(makeCutDecor(g), m, -3.002);
+    if(facadeTrim) gableLace(makeCutDecor(g), m, -3.002,decorativeLights);
     // The full-width cornice lives on the supporting second-floor wall.
   }
   {
@@ -1210,7 +1143,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const sIn = splitFaceByLocalNormal(s, 0, 0, -1, m.wallInner);
     if (sIn) g.add(sIn);
     dressRoundWindow(makeCutDecor(g), m, rw.center, rw.y - f3, 2.9, rw.r, "s");
-    gableLace(makeCutDecor(g), m, 3.002);
+    if(facadeTrim) gableLace(makeCutDecor(g), m, 3.002,decorativeLights);
     // No short, duplicate gable-base beam above the continuous cornice.
   }
   {

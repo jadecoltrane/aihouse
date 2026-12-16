@@ -1,3 +1,4 @@
+import type { WallCovering } from "./wallCovering";
 import {captureRoomFixtures} from "./roomLightBudget";
 import {installIndoorLampFinish} from "./indoorLampFinish";
 import { RESIDENT_DOOR_LEAF } from "./residentDoors";
@@ -538,6 +539,9 @@ export function buildVilla(opts?: {
   architecturePreview?: boolean;
   /** Disable the extracted window and lighting decor without changing the furniture layers. */
   architectureDecor?: boolean;
+  /** Override just the migrated facade mouldings or the interior surface finish. */
+  facadeTrim?: boolean;
+  wallCovering?: WallCovering;
   /** Optional kit for the current shell; runs before rendering batches are built. */
   onArchitectureMount?: ShellOptions["onMount"];
   /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
@@ -548,7 +552,9 @@ export function buildVilla(opts?: {
   manualViewAnimation?: boolean;
 }): Villa {
   const furniture = opts?.furniturePreview ?? (opts?.architecturePreview ? {} : { fullCollection: true });
-  const mats: Materials = createMaterials(opts?.maxAniso, true, opts?.lowCostGlass);
+  const architectureOnly = !!opts?.architecturePreview;
+  const mats: Materials = createMaterials(opts?.maxAniso, true, opts?.lowCostGlass,
+    opts?.wallCovering ?? (architectureOnly ? "plain" : "villa"));
   const root = new THREE.Group();
   root.name = "houseRoot";
   const groups: GroupMap = {};
@@ -565,9 +571,9 @@ export function buildVilla(opts?: {
       if (!g.parent) root.add(g);
     }
   };
-  const architectureOnly = !!opts?.architecturePreview;
   merge(buildShell(mats,{
     mountedDecor:!architectureOnly && opts?.architectureDecor!==false,
+    facadeTrim:opts?.facadeTrim ?? !architectureOnly,
     onMount:architectureOnly ? undefined : opts?.onArchitectureMount,
   }));
   merge(buildRoof(mats));

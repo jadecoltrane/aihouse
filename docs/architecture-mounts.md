@@ -16,3 +16,10 @@
 - 余下墙纸、线脚、窗框、部分庭院和室内点位仍在旧模块，后续按层迁移。当前不承诺换任意房屋后，所有旧装饰、照明和动线就自动适配。
 
 回归验证：`bun scripts/check-architecture-mounts.mjs` 和 `bun scripts/check-exterior-night-stone.mjs`。
+
+## 第二轮：独立墙纸和立面线脚
+
+- 内墙表面可选 `wallCovering: "villa"`（现有碎花墙纸）、`"plain"`（无纹样底色）或自定义 `{ color, createTexture }`。换墙纸不会复制墙面或门窗洞；材料仍跟随房间照明和休息模式。自定义贴图工厂须为每次构建提供新贴图。
+- `facadeTrim: false` 可关闭已拆出的腰线、檐口和山墙花边；对应檐口灯带一起去掉，避免悬空。不会移除支撑它们的墙、门窗和楼板。正常模式默认仍开启。
+- 建筑预览默认用无纹样内墙并去掉这一批立面线脚；仍可单独开启用于定位。窗套、阳台构件及其余硬装并未全部迁移。
+- 回归验证：`bun scripts/check-villa-finish-layers.mjs`。
