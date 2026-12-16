@@ -1,5 +1,6 @@
 import type { PaintBatch } from "./malibu";
-import { BOARDWALK, GARDEN_STONES } from "./gardenPaving";
+import { BOARDWALK, GARDEN_STONES, GARDEN_EDGE, promenadePoint } from "./gardenPaving";
+import { LAYOUT } from "./villaConfig";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
 import { SHOP_PLAZA } from "./malibuVillageShops";
 export {GARDEN_STONES} from "./gardenPaving";
@@ -35,9 +36,12 @@ function rounded(points:Point[],fixed:number[]):Point[]{
   return points.flatMap((p,i)=>{
     if(i===0||i===points.length-1||fixed.includes(i))return [p];
     const a=points[i-1]!,b=points[i+1]!;
-    const u=lerp(p,a,Math.min(.25,.48/distance(p,a)));
-    const v=lerp(p,b,Math.min(.25,.48/distance(p,b)));
-    return [u,lerp(lerp(u,p,.5),lerp(p,v,.5),.5),v];
+    const radius=Math.min(1.25,.36*distance(p,a),.36*distance(p,b));
+    const u=lerp(p,a,radius/distance(p,a)),v=lerp(p,b,radius/distance(p,b));
+    const sections=Math.max(3,Math.ceil((distance(u,p)+distance(p,v))/.40));
+    return Array.from({length:sections+1},(_,j)=>{
+      const t=j/sections;return lerp(lerp(u,p,t),lerp(p,v,t),t);
+    });
   });
 }
 const east=rounded(eastRaw,[0,1,2]);
@@ -57,7 +61,7 @@ function offsetPoint(i:number,lane:number):P{
   const dx=next[0]-prev[0],dz=next[2]-prev[2],n=lane/Math.hypot(dx,dz);
   return [a[0]+dz*n,a[1],a[2]-dx*n];
 }
-const width=(i:number)=>i<2?.66:i>=northStart&&i<=northEnd?.535:.46;
+const width=(i:number)=>i<2?.66:i>=northStart&&i<=northEnd?.535:.52;
 const edge=(i:number,side:number)=>offsetPoint(i,side*width((i+size)%size));
 export function sampleIslandWalk(distanceAlong:number,lane=0){
   const d=((distanceAlong%WALK_LENGTH)+WALK_LENGTH)%WALK_LENGTH;
@@ -96,12 +100,18 @@ function segmentDistance(x:number,z:number,a:Point,b:Point){
   const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1)));
   return Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz);
 }
-// Unpaved gate approaches remain clear of randomly scattered vegetation.
-const gateClearances:readonly [Point,Point][]=[
-  [[.55,.049,7.15],[.55,.049,10.13]],
-  [[5.62,.049,2.375],[7.14,.049,2.375]],
-  [[-1.8,.049,-7.12],[-1.8,.078,-11.5]],
+// Real paved connections, terminating on existing surface boundaries.
+const northJoin=(x:number):P=>{
+  const a=promenadePoint(4,-.535),b=promenadePoint(5,-.535);
+  return lerp(a,b,(x-a[0])/(b[0]-a[0]));
+};
+export const GARDEN_LINKS:readonly (readonly [Point,Point,Point,Point])[]=[
+  [[.02,.049,LAYOUT.fence.z1],[1.08,.049,LAYOUT.fence.z1],[-.11,.049,10.13],[1.21,.049,10.13]],
+  [[LAYOUT.fence.x1,.049,1.86],[LAYOUT.fence.x1,.049,2.89],[7.14,.080,1.86],[7.14,.080,2.89]],
+  [[10.00,.080,7.52],[11.18,.080,7.52],[9.94,.049,10.13],[11.24,.049,10.13]],
+  [[-2.32,.049,LAYOUT.fence.z0],[-1.28,.049,LAYOUT.fence.z0],northJoin(-2.39),northJoin(-1.67)],
 ];
+const gateClearances=GARDEN_LINKS.map(([a,b,c,d])=>[lerp(a,b,.5),lerp(c,d,.5)] as const);
 const shopLinks:readonly [number,number,number,number,number][]=[
   [-4.9,-3.85,11.45,15.945,.049],
   [-2.02,-1.06,11.45,12.78,.049],
@@ -111,7 +121,7 @@ const shopLinks:readonly [number,number,number,number,number][]=[
 export function nearIslandWalk(x:number,z:number,r=.8){
   if(ISLAND_WALK.some((a,i)=>segmentDistance(x,z,a,at(i+1))<Math.max(r,width(i)+.12,width((i+1)%size)+.12)))return true;
   const extra=Math.max(.10,r-.66);
-  if(gateClearances.some(([a,b])=>segmentDistance(x,z,a,b)<.26+extra))return true;
+  if(gateClearances.some(([a,b])=>segmentDistance(x,z,a,b)<.67+extra))return true;
   if(shopLinks.some(([a,b,c,d])=>Math.hypot(Math.max(a-x,0,x-b),Math.max(c-z,0,z-d))<extra))return true;
   return x>-9.525-extra&&x<-7.65+extra&&z>-8.5-extra&&z<-7.6+extra;
 }
@@ -129,18 +139,36 @@ function band(earth:PaintBatch,a:Point,b:Point,c:Point,d:Point,seed=0,cols=2){
 export function paveGardenRect(earth:PaintBatch,x0:number,x1:number,z0:number,z1:number,y:number,seed=0){
   band(earth,[x0,y,z0],[x0,y,z1],[x1,y,z0],[x1,y,z1],seed,Math.max(1,Math.ceil((z1-z0)/.49)));
 }
+// The border is part of the surface rather than a coplanar overlay.
+function gardenBand(earth:PaintBatch,a:Point,b:Point,c:Point,d:Point,seed=0){
+  const n=Math.max(1,Math.ceil((distance(a,c)+distance(b,d))/1.32));
+  const quad=(A:Point,B:Point,C:Point,D:Point,k:number)=>{
+    const normal=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]);
+    if(normal>=0)earth.quad(A,B,C,D,k);
+    else earth.quad(D,C,B,A,k);
+  };
+  for(let i=0;i<n;i++){
+    const A=lerp(a,c,i/n),B=lerp(b,d,i/n),C=lerp(a,c,(i+1)/n),D=lerp(b,d,(i+1)/n);
+    const cuts=[0,.075,.5,.925,1];
+    for(let j=0;j<4;j++){
+      const u=cuts[j]!,v=cuts[j+1]!;
+      const tint=j===0||j===3?GARDEN_EDGE:GARDEN_STONES[(seed+i+(j===1?0:1))%4]!;
+      quad(lerp(A,B,u),lerp(A,B,v),lerp(C,D,v),lerp(C,D,u),tint);
+    }
+  }
+}
 export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   for(let i=0;i<size;i++){
-    if(i>=northStart&&i<northEnd)continue; // shared north stone promenade and junction
-    band(earth,edge(i,1),edge(i,-1),edge(i+1,1),edge(i+1,-1),i);
+    if(i>=northStart&&i<northEnd)continue;
+    gardenBand(earth,edge(i,1),edge(i,-1),edge(i+1,1),edge(i+1,-1),Math.floor(cumulative[i]!/.66));
   }
-  // The south avenue is the spine: each entrance touches its exact edge.
-  for(const [x0,x1,z0,z1,y] of shopLinks)paveGardenRect(earth,x0,x1,z0,z1,y);
+  for(const [x0,x1,z0,z1,y] of shopLinks)gardenBand(earth,[x0,y,z0],[x1,y,z0],[x0,y,z1],[x1,y,z1]);
+  for(const [a,b,c,d] of GARDEN_LINKS)gardenBand(earth,a,b,c,d);
   // The ring is set away from the parking apron, leaving a green verge
   // on both sides of the dedicated pedestrian connector.
   const park=ISLAND_WALK.indexOf(westRaw[3]!);
   const A=edge(park+1,-1),B=edge(park,-1);
-  band(earth,A,B,[-9.525,.0445,A[2]],[-9.525,.0445,B[2]],2);
+  gardenBand(earth,A,B,[-9.525,.0445,A[2]],[-9.525,.0445,B[2]],2);
   // Village pier: the branch replaces the duplicate paving in the old
   // dock builder, and shares the exact outside edge of the ring.
   const pier=ISLAND_WALK.indexOf(eastRaw[1]!);
@@ -148,6 +176,6 @@ export function addIslandWalk(earth:PaintBatch,shore:(a:number)=>number){
   const root=shore(angle)-landBack,ca=Math.cos(angle),sa=Math.sin(angle);
   const P=(u:number,v:number,y:number):P=>[(root+u)*ca-v*sa,y,(root+u)*sa+v*ca];
   const C=P(-1.1,-.64,.065),D=P(-1.1,.64,.065);
-  band(earth,edge(pier+1,-1),edge(pier,-1),C,D,2);
-  band(earth,C,D,P(0,-half,.08),P(0,half,.08),1);
+  gardenBand(earth,edge(pier+1,-1),edge(pier,-1),C,D,2);
+  gardenBand(earth,C,D,P(0,-half,.08),P(0,half,.08),1);
 }

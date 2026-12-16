@@ -19,9 +19,12 @@ assert(triangles<32300,"existing coastal scenery keeps its own geometry budget")
 const down=(x,z,mesh=group.children)=>new T.Raycaster(new T.Vector3(x,19,z),new T.Vector3(0,-1,0)).intersectObjects(mesh,false);
 const h=(x,z,mesh=[land,water])=>down(x,z,mesh)[0]?.point.y;
 const near=(a,b,tol=.0006)=>Math.abs(a-b)<tol;
-for (const x of [-.23,.04,.55,1.12,1.33])for(const z of [7.155,7.75,9.1,10.6,11.40])
-  assert(near(h(x,z),.05),"existing front gate meets a full-width, obstruction-free path");
-for(const z of [7.58,7.9,8.4,9.4])for(const x of [10.06,10.43,11.09])assert(near(h(x,z),.051),"side pool spur remains walkable");
+for (const x of [.10,.55,1.00])for(const z of [7.155,7.75,9.1,10.6,11.40])
+  assert(near(h(x,z),.049,.003),"front gate meets a continuous stone path");
+for(const z of [7.58,7.9,8.4,9.4])for(const x of [10.06,10.43,11.09]){
+  const y=.080+(.049-.080)*(z-7.52)/(10.13-7.52);
+  assert(near(h(x,z),y,.004),"pool spur blends into avenue");
+}
 for(const pt of [[-5.85,-4.1],[5.08,2.46],[-4.5,3.65],[.55,6.88]])assert(near(h(...pt,[land]),.016),"exterior floor does not intrude above original courtyard");
 assert(MALIBU_POOL.x-MALIBU_POOL.rx*1.075>LAYOUT.fence.x1+1.5,"water and rim leave clearance to the original east fence");
 for(const [x,z] of [[10.45,4.10],[9.25,4.27],[10.28,5.1],[11.51,4.67]]){

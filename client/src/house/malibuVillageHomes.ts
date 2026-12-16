@@ -1,7 +1,7 @@
 import type { BreathingLights } from "./breathingLights";
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
-import { BOARDWALK,GARDEN_STONES,NORTH_JUNCTION_STOPS,promenadePoint,junctionRow } from "./gardenPaving";
+import { BOARDWALK,GARDEN_STONES,GARDEN_EDGE,NORTH_JUNCTION_STOPS,promenadePoint,junctionRow } from "./gardenPaving";
 export { BOARDWALK } from "./gardenPaving";
 
 type Point=[number,number,number];
@@ -29,8 +29,12 @@ export function addVillageHomes(earth:PaintBatch,night:PaintBatch,ground:(x:numb
       const low=([x,,z]:Point):Point=>[x,ground(x,z)-.012,z];
       for(let j=0;j<stops.length-1;j++){
         const a=stops[j]!,b=stops[j+1]!;
-        for(const [l,r] of [[-half,0],[0,half]] as const)
-          earth.quad(row(a,l),row(b,l),row(b,r),row(a,r),GARDEN_STONES[(i+j+(l===0?2:0))%4]!);
+        const cuts=[-half,-half*.85,0,half*.85,half];
+        for(let k=0;k<4;k++){
+          const l=cuts[k]!,r=cuts[k+1]!;
+          earth.quad(row(a,l),row(b,l),row(b,r),row(a,r),
+            k===0||k===3?GARDEN_EDGE:GARDEN_STONES[(i+j+k)%4]!);
+        }
         const A=row(a,-half),B=row(b,-half),C=row(a,half),D=row(b,half);
         earth.quad(A,low(A),low(B),B,0xe8dccb);
         earth.quad(C,D,low(D),low(C),0xe8dccb);
