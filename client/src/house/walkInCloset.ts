@@ -12,7 +12,7 @@ type Palette = ReturnType<typeof createCollection>;
  * 并完整留出四个角色走道节点（closet_south / closet_aisle_w / closet_north / closet_vanity_app）。
  */
 export const F2_CLOSET = {
-  rug: { x: 2.34, z: 1.15, w: 1.92, d: 2.32 },
+  rug: { x: 2.48, z: 1.16, w: 1.70, d: 2.14 },
   island: {
     x: 2.12, z: 0.90, w: 0.48, d: 0.68, h: 0.56,
     footprint: { x0: 1.84, x1: 2.40, z0: 0.56, z1: 1.56 },
@@ -36,8 +36,8 @@ export const F2_CLOSET = {
     footprint: { x0: 3.12, x1: 3.50, z0: 2.09, z1: 2.77 },
   },
   fullMirror: {
-    x: 1.52, z: 2.38, rot: Math.PI * 0.84,
-    footprint: { x0: 1.30, x1: 1.76, z0: 2.18, z1: 2.60 },
+    x: 1.65, z: 2.28, rot: Math.PI * 0.84,
+    footprint: { x0: 1.43, x1: 1.89, z0: 2.08, z1: 2.50 },
   },
   dressForm: {
     x: 1.52, z: 0.08, r: 0.18,
@@ -436,24 +436,11 @@ export function buildWalkInCloset(
     bracelet.position.set(standX - 0.02, h + 0.082, standZ + 0.015);
     island.add(bracelet);
 
-    // (c) 雾霾蓝法式精品手提包 + 奶油白托特包 + 翻开的时尚画册 + 水晶香水
+    // (c) Keep a single display bag and a perfume bottle; leave breathing room.
     const blueBag = luxuryHandbag(dustySlate, brass, 1.05, "kelly");
     blueBag.position.set(-0.08, h, 0.12);
     blueBag.rotation.y = 0.42;
     island.add(blueBag);
-
-    const creamBag = luxuryHandbag(champagneSilk, brass, 0.95, "tote");
-    creamBag.position.set(0.11, h, -0.22);
-    creamBag.rotation.y = -0.45;
-    island.add(creamBag);
-
-    // 时尚杂志与香水
-    const book = boxPart(0.125, 0.016, 0.160, charcoalGown, 0.08, h + 0.008, 0.18);
-    book.rotation.y = -0.18;
-    island.add(book);
-    const page = boxPart(0.110, 0.004, 0.142, pearlWhite, 0.08, h + 0.018, 0.18);
-    page.rotation.y = -0.18;
-    island.add(page);
 
     const p1 = perfumeBottle(showcaseGlass, blushSilk, brass, 1.0);
     p1.position.set(-0.14, h, 0.24);
@@ -492,11 +479,6 @@ export function buildWalkInCloset(
     trunkBag.position.set(-0.12, th + 0.015, 0.0);
     trunkBag.rotation.y = 0.16;
     trunk.add(trunkBag);
-
-    const boots = kneeHighBoots(pearlWhite, marbleVein, 0.96);
-    boots.position.set(0.13, th + 0.015, -0.01);
-    boots.rotation.y = -0.18;
-    trunk.add(boots);
 
     island.add(trunk);
     freeGroup.add(island);

@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {F2_SUITE,loungePlacement} from "../client/src/house/secondFloorSuite.ts";
+import {F2_CLOSET} from "../client/src/house/walkInCloset.ts";
+const {linen,rose}=F2_SUITE.chairs;
+const a=loungePlacement(linen),b=loungePlacement(rose);
+assert.equal(a.rotation,0);assert.equal(b.rotation,0);
+assert(a.footprint.x1<b.footprint.x0,"parallel chairs do not intersect");
+assert.equal(linen.z,rose.z);
+assert(F2_SUITE.rug.x+F2_SUITE.rug.diameter/2<F2_CLOSET.rug.x-F2_CLOSET.rug.w/2);
+assert(-.55+.84/2<F2_SUITE.rug.x-F2_SUITE.rug.diameter/2);
+console.log("Reading pair faces south, separate runner and closet rugs.");

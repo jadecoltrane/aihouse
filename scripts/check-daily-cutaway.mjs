@@ -26,12 +26,20 @@ for(const mobile of [true,false]){
     assert(ray(1.1,1,-4,0,-1,0,.34),"tea table remains");
     assert(ray(-1.94,1.4,-1.06,0,-1,0,.49),"island remains");
   }
+  const glazing=v.group.getObjectByName("sunroom_daily_glazing");
+  const porch=v.group.getObjectByName("near_house_porched_entry");
+  assert(glazing&&porch,"independent daily-hide groups survive batching");
   v.setPhase("night");v.setView("daily");
+  assert(!glazing.visible&&!porch.visible);
+  v.setPhase("day");assert(!glazing.visible&&!porch.visible,"phase cannot re-show daily decor");
   check(10.5,false);
   // Small direction reversals at the boundary must not strobe mounted objects.
   check(124,false);check(126,false);check(129,true);check(124,true);
   check(180,true);check(40,false);
   v.setView("show");check(10.5,true);
+  assert(glazing.visible&&porch.visible,"complete facade restored in show");
+  v.setView("daily");v.advanceView(performance.now()+500);
+  assert(!glazing.visible&&!porch.visible);
   v.dispose();
 }
 console.log("Daily cutaway: tea wall disappears and returns, low and freestanding furniture stays.");

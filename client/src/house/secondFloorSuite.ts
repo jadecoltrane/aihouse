@@ -1,7 +1,7 @@
 /** Measured to the original lounge models, in 1H scene units. */
 const chairs = {
-  linen:{x:.755,z:.580,facingDeg:263.1},
-  rose:{x:.825,z:1.480,facingDeg:276.9},
+  linen:{x:.35,z:.82,facingDeg:180},
+  rose:{x:1.05,z:.82,facingDeg:180},
 };
 export const F2_SUITE = {
   chairs,
@@ -10,8 +10,8 @@ export const F2_SUITE = {
   cushionLocalZ:.025,
   chairHalfWidth:.295,
   chairHalfDepth:.275,
-  rug:{x:.790,z:1.030,diameter:1.620},
-  sideTable:{x:.867,z:1.029,diameter:.238,height:.360},
+  rug:{x:.70,z:1.04,diameter:1.55},
+  sideTable:{x:.70,z:1.59,diameter:.238,height:.360},
   bed:{x:2.93, roseZ:.40, blueZ:1.53, approachX:2.15, coverLocalZ:.087, surfaceY:.360},
   cabinet:{x:3.30,z:.963,width:.320,depth:.330,top:.412},
 } as const;

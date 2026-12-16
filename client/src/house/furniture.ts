@@ -1081,9 +1081,11 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       extraMaterials.push(runnerMat, runnerBorder, runnerInner);
       const runnerGroup = new THREE.Group();
       runnerGroup.name = "f2_landing_runner_rug";
-      const rOuter = box(1.00, 0.005, 1.66, runnerBorder, -0.34, 0.003, 1.46, false);
-      const rMid = box(0.90, 0.006, 1.56, runnerInner, -0.34, 0.0038, 1.46, false);
-      const rCore = box(0.84, 0.007, 1.50, runnerMat, -0.34, 0.0044, 1.46, false);
+      // A slim runner with nested, non-coplanar top faces; leave a clear
+      // wooden strip between it and the reading nook's circular rug.
+      const rOuter = box(.84, .003, 1.52, runnerBorder, -.55, .003, 1.46, false);
+      const rMid = box(.74, .002, 1.42, runnerInner, -.55, .0056, 1.46, false);
+      const rCore = box(.68, .001, 1.36, runnerMat, -.55, .0072, 1.46, false);
       rOuter.userData.skipVillaPicking = rMid.userData.skipVillaPicking = rCore.userData.skipVillaPicking = true;
       runnerGroup.add(rOuter, rMid, rCore);
       g.add(runnerGroup);

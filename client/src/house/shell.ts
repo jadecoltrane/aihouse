@@ -682,6 +682,14 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
   {
     const g = makeGroup(G, "wall_1f_sunroom", f1, H);
     addSunroomFrame(g,m,H);
+    // Keep the structural sill and cornice, but allow the window assembly
+    // to disappear in daily mode without hiding the furniture or plinth.
+    const glazing=new THREE.Group();glazing.name="sunroom_daily_glazing";
+    glazing.userData.hideInDaily=true;
+    for(const child of [...g.children]){
+      if(!/sunroom_(continuous_foot|ivory_relief_cornice|cornice_relief)/.test(child.name))glazing.add(child);
+    }
+    g.add(glazing);
     // The former low stone annulus blocked the west stair approach.
     // Planting now sits on the existing plinth ledge (courtyard.ts).
     // 花房北界 z=0.50（勘误 S2）：满铺 x -3.60~-1.20，0.45H 护墙裙＋细格栅透明玻璃隔断，仅东口通行
@@ -690,9 +698,9 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const part = new THREE.Mesh(new THREE.PlaneGeometry(2.4, paneHeight), m.glassInner);
     part.position.set(-2.4, 0.45 + paneHeight / 2, 0.52); // 黄标闪烁修：玻璃面从 z=0.50 移出，与 1F 西墙南端面（z=0.50）脱开共面
     part.renderOrder = 11;
-    g.add(part);
+    glazing.add(part);
     for (let i = 0; i < 6; i++) {
-      g.add(box(0.03, paneHeight, 0.03, m.trim, -3.45 + i * 0.45, 0.45 + paneHeight / 2, 0.5, false));
+      glazing.add(box(0.03, paneHeight, 0.03, m.trim, -3.45 + i * 0.45, 0.45 + paneHeight / 2, 0.5, false));
     }
     // P0-2：花房北界顶梁下沉至 H-0.145（顶 2.88，紧贴 slab_2f 底面），
     // 彻底脱离 2F 露台瓷砖顶面 y=3.00（原顶 3.00 与露台面 2.40×0.095 整条精确共面，已核实）
