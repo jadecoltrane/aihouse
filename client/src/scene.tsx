@@ -12,7 +12,7 @@ import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
-import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky, createNightFireflies } from "./house/continuousEnvironment";
+import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
 import { bindIslandWeather } from "./house/islandWeather";
 import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
@@ -89,7 +89,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // Retain logarithmic depth for architectural surfaces. The sky is a
     // depth-independent fullscreen triangle; custom weather honors log depth.
     const sky = createContinuousSky();
-    const fireflies = createNightFireflies();
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -109,7 +108,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const weatherFX=createWeatherEffects(mobileBudget);
     const weather:WeatherMix={...CLEAR_WEATHER};
     const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x273655),hemiWeather=new THREE.Color(0xd9deed);
-    scene.add(sky.mesh,fireflies.mesh,weatherFX.group);
+    scene.add(sky.mesh,weatherFX.group);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
     scene.fog = horizonFog;
@@ -153,7 +152,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
-    // The same cloud meshes drift through all phases; local motes and glints fade.
+    // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
     const tickWaterfall = bindGardenWaterfall(house.group);
@@ -661,9 +660,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         sky.setAfterRain(tickIslandWeather(dt,effectsTime,weather,currentWeights[3],reduceMotion));
         sky.tick(effectsTime);
         tickSeaBodies?.(effectsTime);
-        // Natural fireflies are independent of the artificial bedtime lamps.
-        const insectWeather=1-Math.max(weather.rain,weather.snow)*.95;
-        fireflies.tick(effectsTime,Math.min(1,(currentWeights[3]*(1+.10*(1-currentAwake))+currentWeights[2]*.22)*insectWeather));
         // Local effects tick only when the canvas can paint; reduced motion freezes them.
         tickWaterfall(dt, reduceMotion, camera,currentWeights[3],currentAwake);
         tickPool(dt, reduceMotion, camera);
@@ -720,7 +716,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       house.dispose();
       sun.shadow.dispose();
       sky.dispose();
-      fireflies.dispose();
       weatherFX.dispose();
       renderer.dispose();
       wrap.removeChild(renderer.domElement);

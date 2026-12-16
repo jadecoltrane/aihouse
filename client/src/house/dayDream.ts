@@ -5,10 +5,11 @@ import { blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
  * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
- * slowly right, sparse gold dust motes (falling sakura petals removed
- * 2026-12-16 at Jade's request), twinkling sea-and-pool sparkles and two soft
- * glow sprites standing in for bloom. Everything lives in one group the
- * scene keeps clouds all day; local motes/glints are daylight-only. No new lights,
+ * slowly right, twinkling sea-and-pool sparkles and two soft
+ * glow sprites standing in for bloom. No airborne particles at all
+ * (sakura petals and gold dust motes removed 2026-12-16 at Jade's request).
+ * Everything lives in one group the
+ * scene keeps clouds all day; local glints are daylight-only. No new lights,
  * a handful of draw calls. The villa itself is untouched.
  */
 
@@ -96,29 +97,7 @@ export function createDayDream() {
     clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
-  // --- Gold dust motes around the courtyard (no falling sakura petals). ---
-  const moteTex = softDotTexture("rgba(255,255,255,1)", "rgba(255,255,255,.38)");
-  const MOTES = 12;
-  const motePos = new Float32Array(MOTES * 3);
-  const moteCol = new Float32Array(MOTES * 3);
-  const moteSeed: { x: number; z: number; speed: number; phase: number }[] = [];
-  for (let i = 0; i < MOTES; i++) {
-    const x = -13 + rand() * 28, z = -11 + rand() * 26, y = 0.4 + rand() * 7;
-    motePos.set([x, y, z], i * 3);
-    const c = new T.Color(0xffd98c);
-    moteCol.set([c.r, c.g, c.b], i * 3);
-    moteSeed.push({ x, z, speed: 0.16 + rand() * 0.2, phase: rand() * tau });
-  }
-  const moteGeo = new T.BufferGeometry();
-  moteGeo.setAttribute("position", new T.BufferAttribute(motePos, 3));
-  moteGeo.setAttribute("color", new T.BufferAttribute(moteCol, 3));
-  const moteMat = new T.PointsMaterial({
-    size: 0.42, map: moteTex ?? undefined, transparent: true, opacity: 0.85,
-    vertexColors: true, depthWrite: false, sizeAttenuation: true, fog: false,
-  });
-  const motes = new T.Points(moteGeo, moteMat);
-  motes.frustumCulled = false;
-  group.add(motes);
+  const sparkTex = softDotTexture("rgba(255,255,255,1)", "rgba(255,255,255,.38)");
 
   // --- Twinkling diamond sparkles on the sea and the pool. ---
   const SPARKS = 48;
@@ -134,7 +113,7 @@ export function createDayDream() {
   const sparkGeo = new T.BufferGeometry();
   sparkGeo.setAttribute("position", new T.BufferAttribute(sparkPos, 3));
   const sparkMat = new T.PointsMaterial({
-    size: 0.55, map: moteTex ?? undefined, transparent: true, opacity: 0.4,
+    size: 0.55, map: sparkTex ?? undefined, transparent: true, opacity: 0.4,
     color: 0xf4feff, depthWrite: false, sizeAttenuation: true,
     blending: T.AdditiveBlending, fog: false,
   });
@@ -177,10 +156,10 @@ export function createDayDream() {
     cloudMat.color.lerp(stormCloud,cloud*.82);
     // Opaque cloud puffs share one depth buffer: no transparent self-overlap.
     // Phase colour still gives them a soft silver-blue night appearance.
-    motes.visible=sparks.visible=gain>.001;
+    sparks.visible=gain>.001;
     group.traverse(o=>{if(o instanceof T.Sprite)o.visible=gain>.001;});
     for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
-    sparkMat.opacity=.44*gain;moteMat.opacity=.80*gain;
+    sparkMat.opacity=.44*gain;
   }
   group.visible = true;
   const tick = (dt: number, t: number, reduced: boolean) => {
@@ -192,22 +171,6 @@ export function createDayDream() {
       c.mesh.position.x=Math.cos(c.angle)*c.radius;
       c.mesh.position.z=Math.sin(c.angle)*c.radius;
     }
-    if(gain<=.001)return;
-    const pos = moteGeo.getAttribute("position");
-    for (let i = 0; i < MOTES; i++) {
-      const seed = moteSeed[i]!;
-      let y = pos.getY(i) - seed.speed * dt;
-      if (y < 0.25) {
-        y = 6.6 + ((i * 37) % 13) * 0.11;
-        pos.setX(i, seed.x);
-        pos.setZ(i, seed.z);
-      } else {
-        pos.setX(i, seed.x + Math.sin(t * 0.7 + seed.phase) * 0.35);
-      }
-      pos.setY(i, y);
-    }
-    pos.needsUpdate = true;
-    moteMat.opacity = gain*(0.72 + 0.16 * Math.sin(t * 2.3));
   };
   return { group, tick, setMix };
 }
