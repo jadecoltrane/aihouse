@@ -630,7 +630,7 @@ export function buildMalibuNeighborhood():T.Group {
   addVillagePier(earth,water,night,malibuShore);
   addVillageShops(earth,night);
   addMalibuCabriolet(earth);
-  addMalibuPeninsula(earth);
+  addMalibuPeninsula(earth,malibuShore);
   addSeaBridge(earth,night);
   const lightsStart=night.p.length;
   addFarShoreLights(night,ridgeHeight);

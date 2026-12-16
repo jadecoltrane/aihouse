@@ -14,26 +14,30 @@ const X=6.35, Z=-19.39;
 // translates it to ANCHOR. DROP grounds the footings on the sloping
 // sand (shore grade falls ~4cm across the swing's seaward reach).
 const ANCHOR={x:16.8,z:-9.7}, YAW=-Math.PI/3, DROP=.04;
-const CY=Math.cos(YAW), SY=Math.sin(YAW);
+// Swing remains on the NE shore. The two chairs, tea table and hearth
+// form a separate small seating nook farther left along the beach.
+export const BAY_SEATING_ANCHOR={x:10.8,z:-15.3} as const;
+const SEATING_YAW=-.62;
 const subdued=(hex:number,gain:number)=>new T.Color(hex).multiplyScalar(gain).getHex();
 
 /** Rigidly re-frames every authored point: rotate about (X, Z) by YAW,
  *  translate to ANCHOR, drop by DROP. Geometry, counts and colours are
  *  untouched — only the frame changes. */
 class MovedBatch {
-  constructor(private inner:PaintBatch){}
+  constructor(private inner:PaintBatch,private anchor:{x:number;z:number}=ANCHOR,private yaw=YAW,private drop=DROP){}
   private pt(p:P):P{
     const dx=p[0]-X, dz=p[2]-Z;
-    return [ANCHOR.x+dx*CY+dz*SY, p[1]-DROP, ANCHOR.z-dx*SY+dz*CY];
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
+    return [this.anchor.x+dx*c+dz*s,p[1]-this.drop,this.anchor.z-dx*s+dz*c];
   }
   tri(a:P,b:P,c:P,k:number,kb=k,kc=k){ this.inner.tri(this.pt(a),this.pt(b),this.pt(c),k,kb,kc); }
   quad(a:P,b:P,c:P,d:P,k:number,kb=k,kc=k,kd=k){ this.inner.quad(this.pt(a),this.pt(b),this.pt(c),this.pt(d),k,kb,kc,kd); }
   geo(g:T.BufferGeometry,k:number){
-    g.translate(-X,0,-Z); g.rotateY(YAW); g.translate(ANCHOR.x,-DROP,ANCHOR.z);
+    g.translate(-X,0,-Z); g.rotateY(this.yaw); g.translate(this.anchor.x,-this.drop,this.anchor.z);
     this.inner.geo(g,k);
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,k:number,a=0){
-    const [wx,wy,wz]=this.pt([x,y,z]); this.inner.box(wx,wy,wz,w,h,d,k,a+YAW);
+    const [wx,wy,wz]=this.pt([x,y,z]); this.inner.box(wx,wy,wz,w,h,d,k,a+this.yaw);
   }
   tube(a:P,b:P,ra:number,rb:number,k:number,n=7,open=false){
     this.inner.tube(this.pt(a),this.pt(b),ra,rb,k,n,open);
@@ -43,7 +47,7 @@ class MovedBatch {
 /** Open to the sea and the western approach: no platform or tall structure
  * across the neck. Footings embed in the gentle .027–.031 grass grade. */
 export function addBayLounge(landIn:PaintBatch,nightIn:PaintBatch){
-  const land=new MovedBatch(landIn), night=new MovedBatch(nightIn);
+  let land=new MovedBatch(landIn), night=new MovedBatch(nightIn);
   const swingZ=-21.15;
   const SX=X+1.0;
   for(const side of [-1,1]){
@@ -71,6 +75,10 @@ export function addBayLounge(landIn:PaintBatch,nightIn:PaintBatch){
     night.geo(new T.OctahedronGeometry(.044).translate(x,y-.02,z),subdued(i%2?0xc7a468:0xd9c69c,.42));
   }
 
+  // Re-frame only the seating cluster. Its footings start on the flat
+  // grass just inland of the sand, without moving the swing or its bulbs.
+  land=new MovedBatch(landIn,BAY_SEATING_ANCHOR,SEATING_YAW,.012);
+  night=new MovedBatch(nightIn,BAY_SEATING_ANCHOR,SEATING_YAW,.012);
   // Slung stripe canvas with crossed timber supports; each chair toes in
   // toward the embers. Front and back share the same narrow stripe layout.
   for(const side of [-1,1]){
@@ -119,7 +127,7 @@ export function installBayFire(mat:T.MeshBasicMaterial){
     prior.call(mat,shader,renderer);
     shader.uniforms.bayFireClock=clock;
     shader.vertexShader="uniform float bayFireClock;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-      if(position.y>.16 && position.y<.74 && distance(position.xz,vec2(${ANCHOR.x},${ANCHOR.z}))<.30){
+      if(position.y>.16 && position.y<.74 && distance(position.xz,vec2(${BAY_SEATING_ANCHOR.x},${BAY_SEATING_ANCHOR.z}))<.30){
         float tip=max(0.,position.y-.177);
         float wave=sin(bayFireClock*4.35 + position.x*19.)*.63 + sin(bayFireClock*7.7+position.z*11.)*.37;
         transformed.x += wave*tip*.115;

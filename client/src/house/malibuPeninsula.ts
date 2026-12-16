@@ -21,7 +21,7 @@ export function landGrade(z:number) {
   return LAND[LAND.length-1]![3];
 }
 
-export function addMalibuPeninsula(earth:PaintBatch):void {
+export function addMalibuPeninsula(earth:PaintBatch,shore?:(a:number)=>number):void {
   const section=[0,.22,.69,1.33] as const;
   const grass=new T.Color(ISLAND_GRASS),edgeGrass=grass;
   const wetSand=new T.Color(0xeacf94), drySand=new T.Color(0xf6dfaa);
@@ -46,10 +46,40 @@ export function addMalibuPeninsula(earth:PaintBatch):void {
     if(i===6)return drySand.clone().lerp(edgeGrass,.14);
     return grass;
   };
+  // The first wide rows overlap the main island. Blend them below its
+  // surface on the inland side and match the shared beach palette at the
+  // seam. Subdivide only the transition rows so no long sand triangle
+  // cuts abruptly into the lawn. Keep the far headland profile unchanged.
+  const smooth=(t:number)=>{t=T.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
+  const blend=(p:P,c:T.Color):{p:P;c:T.Color}=>{
+    if(!shore)return {p,c};
+    const [x,y,z]=p,u=Math.hypot(x,z)/shore(Math.atan2(z,x));
+    const mainGrade=.016-.172*smooth((u-.840)/.16);
+    const islandTint=grass.clone().lerp(new T.Color(u>.966?0xfff3e0:0xf4e7ce),smooth((u-.843)/.108));
+    // Hide the redundant overlap under dry grass; ease the visible join
+    // into the same sand/grass hue, rather than showing a separate patch.
+    const hide=1-smooth((u-.86)/.13);
+    const yy=T.MathUtils.lerp(y,Math.min(y,mainGrade-.012),hide);
+    const match=1-smooth((u-.92)/.13);
+    return {p:[x,yy,z],c:c.clone().lerp(islandTint,match)};
+  };
   for(let i=1;i<LAND.length;i++)for(let j=1;j<9;j++){
-    // Rows run toward negative z; winding must face upward.
-    earth.quad(surface(i-1,j-1),surface(i-1,j),surface(i,j),surface(i,j-1),
-      color(i-1,j-1),color(i-1,j),color(i,j),color(i,j-1));
+    const corners=[surface(i-1,j-1),surface(i-1,j),surface(i,j),surface(i,j-1)];
+    const colors=[color(i-1,j-1),color(i-1,j),color(i,j),color(i,j-1)];
+    const n=shore&&i<=7?4:1;
+    const point=(u:number,v:number)=>{
+      const w=[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v];
+      const p:P=[0,0,0],c=new T.Color(0,0,0);
+      for(let k=0;k<4;k++){
+        for(let d=0;d<3;d++)p[d]!+=corners[k]![d]!*w[k]!;
+        c.r+=colors[k]!.r*w[k]!;c.g+=colors[k]!.g*w[k]!;c.b+=colors[k]!.b*w[k]!;
+      }
+      return blend(p,c);
+    };
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++){
+      const A=point(a/n,b/n),B=point((a+1)/n,b/n),C=point((a+1)/n,(b+1)/n),D=point(a/n,(b+1)/n);
+      earth.quad(A.p,B.p,C.p,D.p,A.c,B.c,C.c,D.c);
+    }
   }
   const scrub=new T.OctahedronGeometry(1).scale(.43,.36*.43,.62*.43).rotateY(-1.6);
   earth.geo(scrub.translate(-1.6,landGrade(-21.2)+.18*.43,-21.2),0x80b877);

@@ -1,7 +1,7 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
-import {PaintBatch} from "../client/src/house/malibu.ts";
+import {PaintBatch,malibuShore} from "../client/src/house/malibu.ts";
 import {addMalibuPeninsula} from "../client/src/house/malibuPeninsula.ts";
 import {buildVilla} from "../client/src/house/index.ts";
 const villa=buildVilla({manualViewAnimation:true});
@@ -34,6 +34,17 @@ for(const [z,x] of survey.slice(4,6)){
 }
 // The beach tapers down under the deck. Both side edges still cross tide.
 // Survey only sand, not the flower lanterns and low shrubs above it.
+const transition=new PaintBatch();
+addMalibuPeninsula(transition,malibuShore);
+let overlap=0;
+for(let i=0;i<transition.p.length;i+=3){
+  const [x,y,z]=transition.p.slice(i,i+3);
+  if(Math.hypot(x,z)/malibuShore(Math.atan2(z,x))<.85){
+    assert(y<=.016,"old peninsula surface does not protrude through inland grass");
+    overlap++;
+  }
+}
+assert(overlap>0,"transition includes original overlap");
 const batch=new PaintBatch();
 addMalibuPeninsula(batch);
 const shore=batch.mesh("shore",true);
