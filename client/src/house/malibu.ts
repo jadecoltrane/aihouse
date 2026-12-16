@@ -1,3 +1,4 @@
+import { nearRoseApproach } from "./gardenPaving";
 import {BAY_WHEEL,createBayWheel} from "./bayWheel";
 import {addBayWheelPlaza,addBayWheelTerrain,BAY_WHEEL_PLAZA} from "./bayWheelPlaza";
 import { BreathingLights } from "./breathingLights";
@@ -233,7 +234,7 @@ export function buildMalibuNeighborhood():T.Group {
     for(let j=0;j<5;j++){
       const dx=sin(k+j*1.45)*(.17+j*.12),dz=cos(j*1.70+k)*(.25+j*.084);
       const X=x+dx,Z=z+dz,d=.095+(k+j)%4*.021;
-      if(nearIslandWalk(X,Z,.95))continue;
+      if(nearIslandWalk(X,Z,.95)||nearRoseApproach(X,Z,.12))continue;
       const v=T.MathUtils.degToRad(k*51+j*24);
       for(const offset of [0,.7,1.4]){
         const u=v+offset;
@@ -611,7 +612,7 @@ export function buildMalibuNeighborhood():T.Group {
       const x=ix*3.55+.56*sin(ix*2.1+iz*1.4),z=iz*3.55+.56*cos(iz*1.7-ix*2.1);
       if(Math.hypot(x,z)/malibuShore(Math.atan2(z,x))>.79)continue;
       if(x>-7.6&&x<6.6&&z>-8.2&&z<8.2)continue;
-      if(nearIslandWalk(x,z,1.05))continue;
+      if(nearIslandWalk(x,z,1.05)||nearRoseApproach(x,z,.08))continue;
       if(x>6.75&&x<15.1&&z>0&&z<7.95)continue;
       if(x>-14&&x<-8.8&&z>-10&&z<-4.6)continue;
       if(z>10.1&&z<16.3&&x>-6.9&&x<14)continue;

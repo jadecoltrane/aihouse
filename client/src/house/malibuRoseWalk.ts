@@ -1,13 +1,13 @@
 import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
-import { GARDEN_STONES,ROSE_JUNCTION_STOPS,junctionRow } from "./gardenPaving";
+import { GARDEN_STONES,ROSE_JUNCTION_STOPS,ROSE_LOOKOUT,ROSE_WALK_STATIONS,junctionRow } from "./gardenPaving";
 import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
 type P=[number,number,number];
 const {sin,cos,PI}=Math;
 const milk=0xfff9ed, honey=0xffdc92;
-export const ROSE_POINT={x:-1.30,z:-25.60,r:1.55,y:.109} as const;
+export const ROSE_POINT=ROSE_LOOKOUT;
 const {x:X,z:Z,r:R,y:Y}=ROSE_POINT;
 const rim=(i:number,h:number=Y,r:number=R):P=>[X+r*sin(i*PI/8),h,Z+r*cos(i*PI/8)];
 
@@ -22,15 +22,7 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
   const surface=(x:number,z:number)=>Math.max(ground(x,z),peninsulaGrade(z));
   const stones=GARDEN_STONES;
   const bands:[P,P][]=[];
-  for(const [x,z,w,slope] of [
-    [.408,-12.50,.49,.047],[.532,-13.10,.45,.096],
-    [.75,-14.12,.43,.17],[1.10,-15.10,.44,.144],
-    [1.21,-16.06,.43,-.012],[1.02,-17.03,.44,-.162],
-    [.51,-18.12,.44,-.20],[-.02,-19.22,.43,-.14],
-    [-.19,-20.22,.44,.044],[.035,-21.26,.45,.085],
-    [-.127,-22.20,.44,-.227],[-.79,-23.11,.49,-.334],
-    [-.94,-23.70,.48,-.122],
-  ] as const){
+  for(const [x,z,w,slope] of ROSE_WALK_STATIONS){
     const a:P=[x-w,surface(x-w,z-slope)+.026,z-slope];
     const b:P=[x+w,surface(x+w,z+slope)+.026,z+slope];
     bands.push([a,b]);
