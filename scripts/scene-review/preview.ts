@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { buildVilla } from "../../client/src/house/index";
 import { PHASE_LOOK, ROOM_FOCUS, type DayPhase, type RoomName } from "../../client/src/houseConfig";
+import { bindTerraceGlow } from "../../client/src/house/terraceGlow";
+import { singlePhase } from "../../client/src/house/continuousEnvironment";
 import { FLOOR_Y, VIEW_CAMERA } from "../../client/src/house/villaConfig";
 
 const roomFor: Record<string,RoomName> = {
@@ -23,7 +25,9 @@ try {
   scene.add(sky,sun,fill);
   const villa=buildVilla({ manualViewAnimation:true });
   scene.add(villa.group);
-  villa.setPhase(phase);
+  const weights=singlePhase(phase);
+  const bounce=villa.bindRoomLighting(), terrace=bindTerraceGlow(villa.group);
+  villa.setPhaseMix(weights,1);bounce(weights,1);terrace(weights[3]);
   const room = Object.hasOwn(roomFor,zone) ? roomFor[zone] : undefined;
   const focus = room ? ROOM_FOCUS[room] : undefined;
   const coast = zone === "coast" || zone === "courtyard";
@@ -55,6 +59,7 @@ try {
   renderer.setSize(1024,768);
   renderer.toneMapping=THREE.NeutralToneMapping;
   renderer.toneMappingExposure=look.exposure;
+  renderer.debug.onShaderError=(_gl,_program,vertex,fragment)=>{throw Error([_gl.getShaderInfoLog(vertex),_gl.getShaderInfoLog(fragment)].filter(Boolean).join("\n"));};
   renderer.render(scene,camera);
   if(renderer.info.render.triangles<100) throw Error("No villa geometry in render");
   const image=renderer.domElement.toDataURL("image/png").split(",")[1];

@@ -218,7 +218,7 @@ function run(args) {
     console.log(`Spatial reality: ${manifest.objects.length} named objects; ${manifest.slots.length} registered slots; ${inventoryOnly?"inventory only":`${issues.length} failures`}.`);
   } finally {villa.dispose();}
   if(!inventoryOnly&&!issues.length){
-    for(const name of ["check-door-cutaways.mjs","check-rose-walk-clearance.mjs","check-sunroom-tea.mjs","check-dining-seat-heights.mjs","check-indoor-lamp-reference.mjs","check-spatial-weather.mjs"]){
+    for(const name of ["check-door-cutaways.mjs","check-rose-walk-clearance.mjs","check-sunroom-tea.mjs","check-dining-seat-heights.mjs","check-indoor-lamp-reference.mjs","check-spatial-weather.mjs","check-outdoor-night-balance.mjs"]){
       const path=fileURLToPath(new URL(name,import.meta.url));
       const checked=spawnSync(process.execPath,[path],{stdio:"inherit",timeout:60_000});
       if(checked.error||checked.status!==0){

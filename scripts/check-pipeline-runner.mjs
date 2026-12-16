@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { runPipeline, assertCardGate, createQueuedReporter } from "../status-bridge/src/pipeline-runner.mjs";
 import { createDecisionRouter } from "../status-bridge/src/workbench-decisions.mjs";
 
-import { prepareRun, translateDirection, captureInternal, loadContext } from "../status-bridge/src/pipeline-host.mjs";
+import { prepareRun, translateDirection, captureInternal, loadContext, appearancePolicy, validAppearanceSweep } from "../status-bridge/src/pipeline-host.mjs";
 const card = { id: "W-test", seen: true, decision: "continue" };
 
 // 护栏 2：未看 / 未拍板硬拦截
@@ -82,7 +82,14 @@ const cwd=mkdtempSync(join(tmpdir(),"pipeline-repo-"));
 mkdirSync(join(cwd,".aihouse"));
 writeFileSync(join(cwd,".aihouse","RUBRIC.json"),JSON.stringify({checks:[{id:"existing",check:"保留原有设计"}]}));
 const context={builder:"gpt-astra",reviewer:"gemini",spec:"改花园",visual:true,screenshotCmd:["capture","{output}"]};
-const revised=await translateDirection({context,note:"颜色再淡点",id:"test",cwd,call:()=>async()=>({spec:"降低颜色饱和度",checks:["比原来的颜色淡"]})});
+assert.equal(appearancePolicy({spec:"摆放新书"}),null);
+assert.ok(appearancePolicy({spec:"外墙色调太暗"}));
+assert.equal(validAppearanceSweep({reference:"参考",sharedControl:"共享",inspected:["甲","甲"],exceptions:[]}),false);
+const revised=await translateDirection({context,note:"颜色再淡点",id:"test",cwd,call:()=>async packet=>{
+  assert.match(packet.appearancePolicy.standard,/anti-whack-a-mole/);
+  assert.match(packet.instruction,/不扩大授权/);
+  return {spec:"降低颜色饱和度",checks:["比原来的颜色淡"]};
+}});
 assert.equal(JSON.parse(readFileSync(join(cwd,".aihouse","RUBRIC.json"),"utf8")).checks.length,2);
 const {dir}=prepareRun({cwd,id:"test",context:revised,card,baseSha:"abc"});
 assert.ok(existsSync(join(dir,"RULES.md")));

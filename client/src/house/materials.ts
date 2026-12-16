@@ -1,3 +1,4 @@
+import {EXTERIOR_WHITE, exteriorWhiteFill, exteriorWhitePaintTag} from "./exteriorWhite";
 import { canvasTexture } from "./canvasTexture";
 import { createWallCovering, type WallCovering } from "./wallCovering";
 export { wallpaperTexture } from "./wallCovering";
@@ -326,12 +327,12 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
       ...baseSurfaceOffset,
     }),
     trim: new THREE.MeshStandardMaterial({
-      color: VILLA_COLORS.windowWhite, roughness: 0.82,
-      emissive: VILLA_COLORS.windowWhite, emissiveIntensity: 0.08,
+      color: EXTERIOR_WHITE.baseColor, roughness: 0.82,
+      emissive: EXTERIOR_WHITE.baseColor, emissiveIntensity: EXTERIOR_WHITE.fill.day, userData: exteriorWhitePaintTag,
     }),
     windowTrim: new THREE.MeshStandardMaterial({
-      color: VILLA_COLORS.windowWhite, roughness: 0.82,
-      emissive: VILLA_COLORS.windowWhite, emissiveIntensity: 0.08,
+      color: EXTERIOR_WHITE.baseColor, roughness: 0.82,
+      emissive: EXTERIOR_WHITE.baseColor, emissiveIntensity: EXTERIOR_WHITE.fill.day, userData: exteriorWhitePaintTag,
     }),
     awningPink: new THREE.MeshStandardMaterial({ color: sunlitLook ? 0xeab3c2 : VILLA_COLORS.awningPink, roughness: 0.78 }),
     curtainCream: new THREE.MeshStandardMaterial({ color: VILLA_COLORS.curtainCream, roughness: 0.92, transparent: true, opacity: 0.78, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
@@ -461,12 +462,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
   m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .020;
-  // 全屋白柱/拱门/窗框夜间统一暖奶白 #FFF5EB 托底 0.12（主人
-  // 2026-12-14 定 0.10~0.15）：二楼玻璃房立柱、正门门廊柱与一楼
-  // 花房对齐，不再一截白一截灰；其余时段仍随墙面。侧门材质不动。
+  // Shared paint family; the separate stone shader still owns stairs.
+  const whiteFill=exteriorWhiteFill(phase);
   for(const trim of [m.trim,m.windowTrim,m.exteriorStoneTread]){
-    trim.emissive.setHex(phase === "night" ? 0xfff5eb : VILLA_COLORS.windowWhite);
-    trim.emissiveIntensity = phase === "night" ? .175 : phase === "dusk" ? .125 : .08;
+    trim.emissive.setHex(whiteFill.color);
+    trim.emissiveIntensity=whiteFill.intensity;
   }
   // Match the base and tread albedo in daylight. A modest reflected
   // fill keeps vertical stone from reading as a different brown material.

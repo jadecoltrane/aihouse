@@ -58,3 +58,12 @@ against `~/workspace/ts-spaces/<slug>/app.db`.
   don't solve false positives by exempting a room or an entire layer. The legacy
   baseline is reviewed source evidence, never a file a scene Builder may regenerate
   to pass a check. Report genuine old defects separately from new regressions.
+
+## Villa appearance edits: same-family sweep
+
+Follow [AI House 场景改动规范](docs/plan/anti-whack-a-mole.md). Before changing a
+surface, tint, light or shade, locate the same material/use/lighting family
+across the relevant assembly layers. Record what changes, what is inspected
+but stays unchanged, and any justified exception. Prefer a shared named
+control. This is a whole-scene inspection, not permission to redesign it.
+Review matched before/after whole-scene images first, then local evidence.

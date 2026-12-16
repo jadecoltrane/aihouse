@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const mapPath = ".aihouse/zone-map.json";
 const inventoryPath = ".aihouse/as-built-manifest.json";
 const checkScript = "scripts/check-spatial-reality.mjs";
-const protectedCheck = /^(?:\.aihouse\/spatial-legacy-baseline\.json|scripts\/(?:check-spatial-reality|spatial-legacy|spatial-interactions)\.mjs)$/;
+const protectedCheck = /^(?:\.aihouse\/spatial-legacy-baseline\.json|scripts\/(?:check-spatial-reality|spatial-legacy|spatial-interactions|check-outdoor-night-balance)\.mjs)$/;
 const defaultRoot = fileURLToPath(new URL("../../", import.meta.url));
 const readJson = (root, file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 

@@ -1,8 +1,22 @@
 {
   "scope": "Apply to visual scene edits; compare with the pre-edit snapshot. If the required view is unavailable, mark it unverified rather than claiming a pass.",
   "checks": [
-    {"id":"room-use", "check":"Check room function and orientation: seating faces its intended use, frames face into the room, and curtains align with a real opening."},
-    {"id":"light-material", "check":"Check each new glow has a visible physical fixture and its material matches its purpose. Inspect both day and night when changing lighting."},
-    {"id":"preserve-existing", "check":"Compare overhead and normal eye-level views before and after. Check requested objects do not hide or remove existing key decor or cover paths, doors, and windows. Check the adjacent zone as well."}
-  ]
+    {
+      "id": "room-use",
+      "check": "Check room function and orientation: seating faces its intended use, frames face into the room, and curtains align with a real opening."
+    },
+    {
+      "id": "light-material",
+      "check": "Check each new glow has a visible physical fixture and its material matches its purpose. Inspect both day and night when changing lighting."
+    },
+    {
+      "id": "preserve-existing",
+      "check": "Compare overhead and normal eye-level views before and after. Check requested objects do not hide or remove existing key decor or cover paths, doors, and windows. Check the adjacent zone as well."
+    },
+    {
+      "id": "appearance-family-sweep",
+      "check": "For light/material/color changes, review before/after whole-scene images first and find new bright, dark, or mismatched members of the same use/material/phase family. Then check local and adjacent views. Verify reuse of a named shared control and written reasons for deliberate exceptions; do not approve unrelated changes or missing whole-scene evidence."
+    }
+  ],
+  "standard": "docs/plan/anti-whack-a-mole.md"
 }

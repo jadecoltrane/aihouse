@@ -13,7 +13,7 @@
 // 3. 截图不发验收：截图只存 .aihouse/runs/<runId>/ 本地、只传盲审会话；
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
 import { mkdirSync, writeFileSync } from "node:fs";
-import { plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection, prepareRun, captureInternal, memberCaller, command, repoRoot } from "./pipeline-host.mjs";
+import { plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection, prepareRun, captureInternal, memberCaller, command, repoRoot, appearancePolicy, validAppearanceSweep } from "./pipeline-host.mjs";
 import { join } from "node:path";
 
 import { createSpatialHooks } from "./pipeline-spatial.mjs";
@@ -209,25 +209,35 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       latestSha=baseSha;
       if(card.decision==="redirect")current=await translateDirection({context,note:event.note,id,cwd,call});
       const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
-      const spatial=createSpatialHooks(current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}),cwd);
+      const appearance=current.visual===true?appearancePolicy(current):null;
+      const spatial=createSpatialHooks(appearance?{...current,spatial:true}:current,(argv,root,timeout)=>run(argv,{cwd:root,timeout}),cwd);
       if(current.visual===true&&!current.screenshotCmd){
         // Keep the evidence local; browser CLI renders the same authored Three.js scene.
         current={...current,screenshotCmd:[process.env.AIHOUSE_BUN??"bun","scripts/render-spatial-review.mjs",
-          "--output","{output}","--angle","{angle}","--phase","{phase}","--zone",spatial.zones.length===1?spatial.zones[0]:""]};
+          "--output","{output}","--angle","{angle}","--phase","{phase}","--zone","{zone}"]};
       }
       const multiAngle=current.visual===true&&current.screenshotCmd?.some(x=>x.includes("{angle}"));
+      if(appearance&&(!multiAngle||!current.screenshotCmd.some(x=>x.includes("{zone}"))))
+        throw Error("Appearance review requires overhead/eye-level and a selectable zone");
+      const zone=appearance?(spatial.zones[0]??""):(spatial.zones.length===1?spatial.zones[0]:"");
+      // The coast panorama keeps the exterior upright and includes the garden;
+      // the unscoped cutaway is the overview for interior material families.
+      const wholeZone=spatial.zones.some(z=>z==="coast"||z==="courtyard"||z.startsWith("facade_"))?"coast":"";
       const nightRequired=multiAngle&&(current.spatialLighting===true||
         (current.spatialLighting!==false&&/夜|照明|灯光|灯具|\b(?:lighting|night)\b/i.test(current.spec)));
       if(nightRequired&&!current.screenshotCmd.some(x=>x.includes("{phase}")))throw Error("Lighting review capture must support {phase}");
-      const viewPlan=[["overhead","overhead","day"],["eyeLevel","eyeLevel","day"],
-        ...(nightRequired?[["nightOverhead","overhead","night"],["nightEyeLevel","eyeLevel","night"]]:[])];
+      const viewPlan=[["overhead","overhead","day",appearance?wholeZone:zone],
+        ...(nightRequired?[["nightOverhead","overhead","night",appearance?wholeZone:zone]]:[]),
+        ["eyeLevel","eyeLevel","day",zone],...(nightRequired?[["nightEyeLevel","eyeLevel","night",zone]]:[])];
       const beforeKey=(key)=>"before"+key[0].toUpperCase()+key.slice(1);
       const buildCall=call(current.builder,cwd),reviewCall=call(current.reviewer,cwd);
+      let latestSweep;
       const builder=async ({iter,issues,spec,rubric,verifyLog})=>{
         const spatialContext=await spatial.beforeBuilder();
         if(spatialContext?.failed)return {setupBlocked:spatialContext.log,commitSha:latestSha};
-        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),
-          instruction:"干净会话，只做施工单范围，提交到当前 main；禁止硬回滚、强推、改写历史和提交 .aihouse/runs。改方向时将 RUBRIC.json 新增审美标准一并提交。只回 JSON {commitSha,summary,changedFiles}；summary 用大白话，不带路径或术语。"});
+        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
+          instruction:"干净会话，只做施工单范围，提交到当前 main；禁止硬回滚、强推、改写历史和提交 .aihouse/runs。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。"});
+        latestSweep=built.appearanceSweep;
         const head=await run(["git","rev-parse","HEAD"],{cwd});
         const status=await run(["git","status","--porcelain"],{cwd});
         if(!head.passed||!status.passed||status.log.trim()||!built.commitSha||head.log.trim()!==built.commitSha)throw Error("builder did not leave a clean committed HEAD");
@@ -242,8 +252,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       };
       const images={...(current.spatialScreenshots??{})};
       if(multiAngle){
-        for(const [key,angle,phase] of viewPlan){
-          const shot=await captureInternal({context:current,dir,iter:0,angle,phase,cwd,run});
+        for(const [key,angle,phase,viewZone] of viewPlan){
+          const shot=await captureInternal({context:current,dir,iter:0,angle,phase,zone:viewZone,cwd,run});
           if(!shot.passed)throw Error("Could not capture the pre-edit internal view");
           images[beforeKey(key)]=shot.screenshotPath;
         }
@@ -252,19 +262,26 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         const diff=await run(["git","diff",baseSha,commitSha],{cwd});
         if(!diff.passed)throw Error("cannot inspect diff");
         const spatialReview=spatial.review(images);
-        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,...(spatialReview?{spatialReview}:{}),
-          diffBase:baseSha,instruction:"独立干净会话。读取真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}；fixInstruction 用大白话。没有真实画面不得声称看过。"});
-        return {...reviewed,visualUnverified:reviewed.visualUnverified===true||(current.spatialVisual!==false&&spatialReview!==null&&viewPlan.some(([a])=>!spatialReview.images[a]||!spatialReview.images[beforeKey(a)]))};
+        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,...(spatialReview?{spatialReview}:{}),...(appearance?{appearancePolicy:appearance,appearanceSweep:latestSweep}:{}),
+          diffBase:baseSha,instruction:"独立干净会话。读取真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。只回 JSON {issues:[{severity:P0|P1|P2,file,rubricId,fixInstruction}]}；fixInstruction 用大白话。没有真实画面不得声称看过。若收到 appearancePolicy，按 reviewOrder 先读全景前后图，找同类里新增的亮暗、色差或材质异常，再看局部；核实共用设置、刻意例外和范围外未变。只有看过真实全景、局部及共用设置才另回 appearanceReviewed:true。"});
+        const viewsMissing=spatialReview!==null&&viewPlan.some(([a])=>!spatialReview.images[a]||!spatialReview.images[beforeKey(a)]);
+        const appearanceMissing=appearance&&(reviewed.appearanceReviewed!==true||reviewed.visualUnverified===true||viewsMissing);
+        const issues=Array.isArray(reviewed.issues)?reviewed.issues:[];
+        if(appearanceMissing)issues.push({severity:"P1",rubricId:"appearance-family-sweep",
+          fixInstruction:"还没按全景核对同类，再看一遍整体和局部，确认共用设置和例外。"});
+        return {...reviewed,issues,visualUnverified:appearanceMissing||reviewed.visualUnverified===true||(current.spatialVisual!==false&&viewsMissing)};
       };
       reviewer.member=current.reviewer;
       const verify=async ({iter,changedFiles})=>{
         const spatialResult=await spatial.verify(changedFiles);
         if(spatialResult.blocked)return {passed:false,blocked:true,log:spatialResult.log};
+        if(appearance&&!validAppearanceSweep(latestSweep))return {passed:false,blocked:true,
+          log:"缺少同类检查：至少列出两个核对位置及结果、参考物、共用设置，以及有理由的例外（没有就留空）。"};
         const checked=await run(current.verifyCmd,{cwd});
         let shot={passed:true,screenshotPath:null};
         if(multiAngle){
-          for(const [key,angle,phase] of viewPlan){
-            const captured=await captureInternal({context:current,dir,iter,angle,phase,cwd,run});
+          for(const [key,angle,phase,viewZone] of viewPlan){
+            const captured=await captureInternal({context:current,dir,iter,angle,phase,zone:viewZone,cwd,run});
             if(captured.passed)images[key]=captured.screenshotPath;else {delete images[key];shot.passed=false;}
           }
           shot.screenshotPath=images.eyeLevel??null;

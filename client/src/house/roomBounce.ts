@@ -1,3 +1,4 @@
+import {bindExteriorWhiteCeiling} from "./exteriorWhite";
 import * as T from "three";
 import { LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
@@ -384,6 +385,7 @@ export function bindRoomBounce(root:T.Group){
       }
     };
   });
+  bindExteriorWhiteCeiling(root,fullNight);
   const originalShade=lace?.emissiveIntensity;
   return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
