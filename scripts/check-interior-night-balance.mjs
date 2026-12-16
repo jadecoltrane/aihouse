@@ -2,7 +2,9 @@ import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
-import {bindRoomBounce} from "../client/src/house/roomBounce.ts";
+import {bindRoomBounce,CONSERVATORY_NIGHT_SCALE} from "../client/src/house/roomBounce.ts";
+assert(CONSERVATORY_NIGHT_SCALE>=.55&&CONSERVATORY_NIGHT_SCALE<=.7,
+  "conservatory night scale brings the glass arc toward the exterior level without darkening the room");
 import {roomEmission,NIGHT_ROOM_LIGHT} from "../client/src/house/roomLightBudget.ts";
 const pools=roomEmission();
 pools.setPhase("night");assert.equal(pools.uniforms.roomFill.value,NIGHT_ROOM_LIGHT.fill);
@@ -24,14 +26,23 @@ for(const mobile of [true,false]){
     stairUniforms.add(shader.uniforms.roomFullNight);
     return;
   }
-  if(!key.includes("fixture-pools-v22-"))return;
+  if(!key.includes("fixture-pools-v23-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
   if(shader.fragmentShader.includes("neutralPaint")){
     roles.add(key.includes("-partition")?"partition":"frame");
     assert(shader.fragmentShader.includes("if(roomMask>.5) outgoingLight+=localLampGlow"),"local lamp pools illuminate inward frames and partitions");
   }
-  if(shader.fragmentShader.includes("float shoulder="))roles.add("interior");
+  if(shader.fragmentShader.includes("float shoulder=")){
+    roles.add("interior");
+    if(!key.includes("-lift")){
+      assert(shader.fragmentShader.includes("float conservatory="),
+        "indoor finishes carry the conservatory night scale");
+      assert(shader.fragmentShader.indexOf("float conservatory=")>
+        shader.fragmentShader.indexOf("outgoingLight+=localLampGlow"),
+        "conservatory scale applies after the lamp pools, not before them");
+    }
+  }
   if(o.name==="wall_batch")assert(shader.vertexShader.includes("villaWallTransform"));
   uniforms.add(shader.uniforms.roomNightMix);
 

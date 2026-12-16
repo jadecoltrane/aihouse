@@ -38,9 +38,12 @@ const trim=`
   vVeranda = vec3(.035*balcony+.09*skylight+.09*dormer+.075*reading);
 `;
 
-// Local fill is evaluated after tone mapping, in display-linear RGB, to
-// match the adjacent lit room on either renderer. No new light or shadow pass.
-export const PLATFORM_NIGHT_FILL={base:.38,albedo:.27} as const;
+// Local fill is evaluated after tone mapping, in display-linear RGB.
+// The decks are outdoors, so their floor sits just above the exterior
+// stone treads (0.165 awake) and well below the lit rooms behind glass;
+// lifting them to interior brightness made both terraces glow against
+// the night facade (Jade 2026-12-16). No new light or shadow pass.
+export const PLATFORM_NIGHT_FILL={base:.10,albedo:.14} as const;
 const terrace=LAYOUT.sunroom;
 const platformCoordinates=`
   vec4 platformLocal=vec4(transformed,1.);
@@ -115,7 +118,7 @@ export function bindTerraceGlow(root:T.Object3D){
     const fragment=wall?wash:glass?panes:tile?
       "":
       "outgoingLight += terraceNight * vVeranda.x * diffuseColor.rgb * vec3(1.,.81,.58);";
-    mat.customProgramCacheKey=()=>key+"|terrace-night-"+mode+"-v4-"+variantKey;
+    mat.customProgramCacheKey=()=>key+"|terrace-night-"+mode+"-v5-"+variantKey;
     mat.onBeforeCompile=(shader,renderer)=>{
       prior.call(source,shader,renderer);
       shader.uniforms.terraceNight=night;
