@@ -9,7 +9,8 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  *
  * P1-R2：1F 北墙按 x=0.3 拆成 wall_1f_n_w / wall_1f_n_e，
  * living 只藏东段，西段满高保留；其余视角两段同规则。
- * 屋顶在 daily/show 下始终保持盖合状态，不随相机方位角自动掀开或伸缩。
+ * 主屋顶在 daily/show 下始终保持盖合状态，不随相机方位角自动掀开或伸缩；
+ * 茶室瓦顶例外：daily 正面藏起看茶室，转到背面随北侧墙一起补上。
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
  * wall_1f_tea_nw；不再整组压 wall_3f_gables /
@@ -25,7 +26,8 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 整组压矮会连护墙裙/植带一起压扁，须先在 shell.ts 拆组才能动，
  * 故接受现状（见 dynamicNames 注释）。
  * 改法一：茶室改单坡粉瓦顶 roof_tea，
- * daily/open/focus（含 f1/f2/f3 分层规则）一律 hide，show 才露面；
+ * daily 正面 hide、转到背面随北侧墙补上；open/focus（含 f1/f2/f3
+ * 分层规则）一律 hide，show 露面；
  * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
 export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide";
@@ -252,9 +254,10 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   focus: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
 };
 /** 日常南北翻转联动的北侧墙组：转到南面（az∈[125°,235°]）自动升起；
- * 屋顶不纳入联动，日常视图下始终保持盖合。 */
+ * 主屋顶不纳入联动、始终盖合，茶室瓦顶随茶室墙一起补上/藏起。 */
 const NORTH_GROUPS = [
   "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
+  "roof_tea", // 茶室瓦顶：背面补上，正面藏起看茶室
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
 ];
 

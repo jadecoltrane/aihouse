@@ -16,6 +16,7 @@ for(const mobile of [true,false]){
     v.setAzimuth(az);
     v.advanceView(performance.now()+500);v.group.updateMatrixWorld(true);
     assert.equal(side.visible,closed);
+    assert.equal(v.groups.roof_tea.visible,closed,"tea roof returns with the tea walls at the back");
     // Actual batched draw ranges, including the mobile wall and furnishing indices.
     assert.equal(ray(4.15,1.46,-4,-1,0,0,.74),closed,"tea room arch wall");
     assert.equal(ray(3.26,1.4,-4,0,-1,0,.55),true,"tea chest");
