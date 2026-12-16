@@ -1,16 +1,14 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { malibuShore } from "./malibu";
 import { blendColor, type PhaseWeights } from "./continuousEnvironment";
 
 /**
- * Daytime dreamy-air layer (Jade 2026-12-14): puffy anime clouds drifting
- * slowly right, twinkling sea-and-pool sparkles and two soft
- * glow sprites standing in for bloom. No airborne particles at all
- * (sakura petals and gold dust motes removed 2026-12-16 at Jade's request).
- * Everything lives in one group the
- * scene keeps clouds all day; local glints are daylight-only. No new lights,
- * a handful of draw calls. The villa itself is untouched.
+ * Daytime sky layer (Jade 2026-12-14): puffy anime clouds drifting
+ * slowly around the island — and nothing else. Every soft floating
+ * dot is gone: sakura petals, gold dust motes, sea/pool sparkle points
+ * and the two glow sprites were all removed 2026-12-16 at Jade's
+ * request ("天上飘的小絮絮都删了"). No new lights, a handful of draw
+ * calls. The villa itself is untouched.
  */
 
 const tau = Math.PI * 2;
@@ -22,22 +20,6 @@ const rng = (seed: number) => {
     return s / 4294967296;
   };
 };
-
-function softDotTexture(inner: string, outer: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  g.addColorStop(0, inner);
-  g.addColorStop(0.55, outer);
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
-}
 
 function colored(geo: T.BufferGeometry, hex: number) {
   const c = new T.Color(hex);
@@ -97,74 +79,20 @@ export function createDayDream() {
     clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
-  const sparkTex = softDotTexture("rgba(255,255,255,1)", "rgba(255,255,255,.38)");
-
-  // --- Twinkling diamond sparkles on the sea and the pool. ---
-  const SPARKS = 48;
-  const sparkPos = new Float32Array(SPARKS * 3);
-  for (let i = 0; i < SPARKS; i++) {
-    if (i < 42) {
-      const a = rand() * tau, r = malibuShore(a) + 1.5 + rand() * 13;
-      sparkPos.set([r * Math.cos(a), -0.126, r * Math.sin(a)], i * 3);
-    } else {
-      sparkPos.set([10.45 + (rand() - 0.5) * 4.6, 0.138, 4.1 + (rand() - 0.5) * 2.7], i * 3);
-    }
-  }
-  const sparkGeo = new T.BufferGeometry();
-  sparkGeo.setAttribute("position", new T.BufferAttribute(sparkPos, 3));
-  const sparkMat = new T.PointsMaterial({
-    size: 0.55, map: sparkTex ?? undefined, transparent: true, opacity: 0.4,
-    color: 0xf4feff, depthWrite: false, sizeAttenuation: true,
-    blending: T.AdditiveBlending, fog: false,
-  });
-  const sparks = new T.Points(sparkGeo, sparkMat);
-  sparks.frustumCulled = false;
-  group.add(sparks);
-
-  // --- Soft glow sprites: the low-cost bloom stand-in, only on the
-  // brightest daytime highlights (fountain crown, pool glint). ---
-  const glowTex = softDotTexture("rgba(255,252,240,.9)", "rgba(255,244,214,.28)");
-  if (glowTex) {
-    const glowAt = (x: number, y: number, z: number, s: number, opacity: number) => {
-      const mat = new T.SpriteMaterial({
-        map: glowTex, transparent: true, opacity, depthWrite: false,
-        blending: T.AdditiveBlending, fog: false,
-      });
-      const spr = new T.Sprite(mat);
-      spr.position.set(x, y, z);
-      spr.scale.set(s, s, 1);
-      group.add(spr);
-    };
-    glowAt(-4.45, 1.7, 4.90, 3.4, 0.15); // fountain crown splash
-    glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
-  }
-
   const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0x4d608b].map(c=>new T.Color(c));
   const stormCloud=new T.Color(),stormDay=new T.Color(0xc9cedf),stormNight=new T.Color(0x49577b),stormDusk=new T.Color(0xe0c5d9);
-  let gain=1,windGain=1;
-  const staticMaterials=new Map<T.Material,number>();
-  group.traverse(o=>{
-    if(o instanceof T.Mesh||o instanceof T.Sprite){
-      const materials=Array.isArray(o.material)?o.material:[o.material];
-      for(const mat of materials)if(mat!==cloudMat)staticMaterials.set(mat,mat.opacity);
-    }
-  });
+  let windGain=1;
   function setMix(w:PhaseWeights,cloud=0,wind=0){
-    gain=w[1]*(1-cloud*.92);windGain=1+wind*1.35;
+    windGain=1+wind*1.35;
     blendColor(cloudMat.color,w,cloudColors);
     stormCloud.copy(stormDay).lerp(stormDusk,w[2]*.65).lerp(stormNight,w[3]);
     cloudMat.color.lerp(stormCloud,cloud*.82);
     // Opaque cloud puffs share one depth buffer: no transparent self-overlap.
     // Phase colour still gives them a soft silver-blue night appearance.
-    sparks.visible=gain>.001;
-    group.traverse(o=>{if(o instanceof T.Sprite)o.visible=gain>.001;});
-    for(const [mat,base] of staticMaterials)mat.opacity=base*gain;
-    sparkMat.opacity=.44*gain;
   }
   group.visible = true;
-  const tick = (dt: number, t: number, reduced: boolean) => {
+  const tick = (dt: number, _t: number, reduced: boolean) => {
     if (!group.visible) return;
-    sparkMat.opacity = gain*(0.30 + 0.28 * (0.5 + 0.5 * Math.sin(t * 2.6)));
     if (reduced) return;
     for (const c of clouds) {
       c.angle=(c.angle+c.speed*dt*windGain/c.radius)%tau;
