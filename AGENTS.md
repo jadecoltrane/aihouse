@@ -70,3 +70,10 @@ across the relevant assembly layers. Record what changes, what is inspected
 but stays unchanged, and any justified exception. Prefer a shared named
 control. This is a whole-scene inspection, not permission to redesign it.
 Review matched before/after whole-scene images first, then local evidence.
+
+## Asset safety
+
+Follow [the villa asset policy](docs/plan/repository-assets.md). Do not stage
+internal workbench evidence, local logs, model masters, or high-res originals.
+Run `bun run check:repo-assets` on reviewed staged changes. Never work around
+the outbound asset check with a force push or unauthorized history rewrite.

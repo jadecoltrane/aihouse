@@ -1,12 +1,21 @@
 // Server-issued decisions only; one durable claim per approved event.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadContext, claim } from "./pipeline-host.mjs";
+import { loadContext, claim, repoRoot } from "./pipeline-host.mjs";
+import { markEvidenceConsumed } from "./evidence-retention.mjs";
 
-export function createDecisionRouter({stateDir,launchPipeline,log}) {
+export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot}) {
   let active=false;
   async function routeDecision(event) {
     const {cardId,decision,note,seq,seen}=event??{};
+    // The room emits this only after the persisted decision. The retention
+    // helper independently requires the imported receipt; merely queueing or
+    // displaying a card does not make the evidence eligible for cleanup.
+    const finished=typeof cardId==="string"?cardId.match(/^W-([0-9a-f]{32})$/):null;
+    if(finished&&seen===true&&Number.isSafeInteger(seq)&&seq>0&&["continue","redirect","pause"].includes(decision)){
+      try{await markEvidenceConsumed({repoRoot:cwd,stateDir,runId:finished[1],receiptId:cardId});}
+      catch(e){log?.warn?.("[workbench] keep evidence, could not record consumption:",e.message);}
+    }
     if(decision==="pause")return {action:"recorded",cardId};
     if(!["continue","redirect"].includes(decision))return {action:"ignored",cardId};
     // The room journal is written only by the server after its DB gate.

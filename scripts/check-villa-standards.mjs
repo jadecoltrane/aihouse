@@ -35,6 +35,8 @@ const TASKS={
   workflow:[
     ["pipeline-runner","已看/拍板门槛、独立验收、文字回执、停机留现场"],
     ["pipeline-spatial","改前清单、自动拦截、全景先于局部、证据不入回执"],
+    ["repo-assets-fixtures","模型、内部证据和超额资产不进外发提交"],
+    ["evidence-retention","只清理过期、已处理的本机评审截图"],
   ],
   diagnostics:[
     ["scene","旧整场检查：已知部分屋面覆盖探针失败"],

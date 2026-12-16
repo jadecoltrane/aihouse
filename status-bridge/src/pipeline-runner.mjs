@@ -12,6 +12,7 @@
 //    绝不自动串联下一张卡，不设超时自动继续。
 // 3. 截图不发验收：截图只存 .aihouse/runs/<runId>/ 本地、只传盲审会话；
 //    报卡 payload 显式 delete screenshot，验收卡只有文字结论+commitSha。
+import {inspectAssetChanges} from "../../scripts/check-repo-assets.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { plain, atomicJson, saveContext, runId, assertContext, syncMain, translateDirection, prepareRun, captureInternal, memberCaller, command, repoRoot, appearancePolicy, validAppearanceSweep } from "./pipeline-host.mjs";
 import { join } from "node:path";
@@ -122,7 +123,7 @@ export async function runPipeline({
     verifyLog = checked?.log ?? "";
     // 护栏 3：screenshotPath 只进盲审入参，绝不进报卡 payload。
     const reviewed = checked?.blocked ? { issues: [{ severity: "P1", fixInstruction:
-      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
+      built?.setupBlocked ? "先恢复生成房间清单所需的环境。" : checked.assetBlocked ? "发现不能进仓库的素材或内部截图，这一版没有上传。" : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。" : "自动检查挡住了这版，先修好它标出的空间问题。" }] } : await reviewer({
       iter,
       commitSha: latestSha,
       verifyLog: checked?.log ?? "",
@@ -146,6 +147,10 @@ export async function runPipeline({
     else if (iter > 1 && penalty > best.penalty) {
       // 护栏 1：恶化只停机报卡，保留现场，绝不硬回滚。
       stopReason = `第 ${iter} 轮改得比前面还差，我停下来了，改动都留着没动，等你定留哪一版`;
+      break;
+    }
+    if (checked?.assetBlocked) {
+      stopReason="发现不该进仓库的文件，改动保留在本机，等你决定怎么处理。";
       break;
     }
     if (built?.setupBlocked) {
@@ -236,7 +241,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         const spatialContext=await spatial.beforeBuilder();
         if(spatialContext?.failed)return {setupBlocked:spatialContext.log,commitSha:latestSha};
         const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
-          instruction:"干净会话，只做施工单范围，提交到当前 main；禁止硬回滚、强推、改写历史和提交 .aihouse/runs。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。"});
+          instruction:"干净会话，只做施工单范围，只提交到本机当前分支，由工作台在检查通过后推送；施工成员不得自行推送。禁止硬回滚、强推、改写历史和提交 .aihouse/runs、内部日志及模型源文件。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。"});
         latestSweep=built.appearanceSweep;
         const head=await run(["git","rev-parse","HEAD"],{cwd});
         const status=await run(["git","status","--porcelain"],{cwd});
@@ -273,6 +278,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       };
       reviewer.member=current.reviewer;
       const verify=async ({iter,changedFiles})=>{
+        const assets=inspectAssetChanges({cwd,base:baseSha,head:latestSha});
+        if(assets.problems.length)return {passed:false,blocked:true,assetBlocked:true,log:assets.problems.join("\n")};
         const spatialResult=await spatial.verify(changedFiles);
         if(spatialResult.blocked)return {passed:false,blocked:true,log:spatialResult.log};
         if(appearance&&!validAppearanceSweep(latestSweep))return {passed:false,blocked:true,
@@ -293,7 +300,10 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         maxIters:current.maxIters??3});
       const last=result.history.at(-1);
       if(last?.verifyPassed&&last.p0===0&&last.p1===0&&!result.stopReason){
-        const pushed=await run(["git","push","origin","HEAD:main"],{cwd});
+        const verifiedTip=result.latestSha;
+        const assets=inspectAssetChanges({cwd,base:baseSha,head:verifiedTip});
+        if(assets.problems.length)throw Error("Asset guard refused the verified version");
+        const pushed=await run(["git","push","origin",verifiedTip+":refs/heads/main"],{cwd});
         if(!pushed.passed)throw Error("push refused; preserve local commit");
       }else{
         current={...current,next:null};

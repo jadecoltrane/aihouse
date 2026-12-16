@@ -7,7 +7,7 @@
 // 无外部依赖，纯 Node 标准库。事件处理全是内存操作，响应 < 5ms。
 
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
@@ -21,9 +21,11 @@ import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
 import {createHostAutostart} from "./host-autostart.mjs";
 import {createWorkbenchDecisionPoller,createDecisionRouter} from "./workbench-decisions.mjs";
 import {createPipelineLauncher} from "./pipeline-runner.mjs";
+import {repoRoot} from "./pipeline-host.mjs";
+import {pruneConsumedEvidence} from "./evidence-retention.mjs";
 const room = createRoomService();
 const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer;
+let webJournalTimer,dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer,evidenceTimer;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -163,12 +165,23 @@ server.listen(PORT, HOST, () => {
     const router=createDecisionRouter({stateDir,launchPipeline:createPipelineLauncher({stateDir,log}),log});
     const poller=createWorkbenchDecisionPoller({room,stateDir,log,onDecision:(e)=>router.routeDecision(e)});
     void poller.tick();workbenchTimer=setInterval(()=>void poller.tick(),60000);workbenchTimer.unref();
+    // Local files only. Check daily without waking a model or touching cloud storage.
+    const day=24*60*60*1000;
+    let pruning=false;
+    const retain=async ()=>{
+      if(pruning||existsSync(join(stateDir,"workbench-pipeline.lock")))return;
+      pruning=true;
+      try{const retired=await pruneConsumedEvidence({repoRoot,stateDir,dryRun:false});if(retired.removed.length)log.info("[workbench] expired evidence pruned",retired.removed.length,"runs",retired.bytes,"bytes");}
+      catch(e){log.warn("[workbench] evidence cleanup skipped:",e.message);}
+      finally{pruning=false;}
+    };
+    void retain();evidenceTimer=setInterval(()=>void retain(),day);evidenceTimer.unref();
   }
 });
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(webJournalTimer);clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
+  clearInterval(webJournalTimer);clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
   const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
   if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();

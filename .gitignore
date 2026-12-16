@@ -30,3 +30,20 @@ client/.tsbuildinfo.client
 # Generated authoring inventory and internal review screenshots
 .aihouse/as-built-manifest.json
 .aihouse/runs/
+
+# Internal workbench evidence and per-worktree artwork scratch
+.aihouse/logs/
+/.model-assets/
+*.blend
+*.blend[0-9]*
+*.vroid
+*.vrm
+*.glb
+*.gltf
+*.fbx
+*.psd
+*.psb
+*.kra
+*.exr
+*.tif
+*.tiff

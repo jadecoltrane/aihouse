@@ -7,7 +7,7 @@ const mapPath = ".aihouse/zone-map.json";
 const inventoryPath = ".aihouse/as-built-manifest.json";
 const checkScript = "scripts/check-spatial-reality.mjs";
 const standardsScript = "scripts/check-villa-standards.mjs";
-const protectedCheck = /^(?:\.aihouse\/(?:spatial-legacy-baseline|villa-static-budget)\.json|scripts\/(?:check-spatial-reality|check-villa-standards|check-villa-static-budget|check-mobile-transparent|spatial-legacy|spatial-interactions|check-outdoor-night-balance)\.mjs)$/;
+const protectedCheck = /^(?:\.aihouse\/(?:spatial-legacy-baseline|villa-static-budget)\.json|scripts\/(?:check-spatial-reality|check-villa-standards|check-repo-assets|check-villa-static-budget|check-mobile-transparent|spatial-legacy|spatial-interactions|check-outdoor-night-balance)\.mjs)$/;
 const defaultRoot = fileURLToPath(new URL("../../", import.meta.url));
 const readJson = (root, file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 

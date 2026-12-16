@@ -8,6 +8,7 @@
     "check:scene": "bun x tsc -p client/tsconfig.scene.json && bun run check:villa-standards",
     "check:scene:diagnostics": "bun scripts/check-villa-standards.mjs --profile diagnostics",
     "check:villa-standards": "bun scripts/check-villa-standards.mjs --manifest .aihouse/as-built-manifest.json",
+    "check:repo-assets": "node scripts/check-repo-assets.mjs --staged",
     "check:spatial": "bun scripts/check-spatial-reality.mjs --manifest .aihouse/as-built-manifest.json",
     "check:coplanar": "bun scripts/check-coplanar.mjs",
     "build": "bun run build:server && bun run build:client",

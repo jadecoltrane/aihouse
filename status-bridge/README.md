@@ -377,3 +377,13 @@ Chromium/Chrome 绝对路径。测试渲染只允许本机文件，不启动对�
 `bun scripts/check-villa-standards.mjs --list` 看每条覆盖，旧探针另走 `--profile diagnostics`。
 绘制和面数的原预算仍有效；普通改动不得比已核对的现状更重，不会把已有超标当作达标。
 详细见[别墅规范总览](../docs/plan/villa-standards.md)。
+
+### 大文件与内部截图
+
+工作台在自动检查前检查整段待推送历史，阻止本地截图、建模源文件和过大的素材进入 Git。
+即使后一次提交把文件删了，也不上传仍带该文件的前一次提交。暂停后保留本机成果，不改写历史。
+素材目录与 Drive 索引见[资产规范](../docs/plan/repository-assets.md)。
+
+结果卡必须已导入且有明确处理记录，内部截图才进入本机留存检查。运行中的桥每天清理过期且可识别的截图，
+默认至少留最近 10 次、不清理不足 14 天的记录。未处理、来源不明和已被 Git 跟踪的文件保留。
+`node status-bridge/scripts/evidence-retention.mjs --dry-run` 只预览，不删除。
