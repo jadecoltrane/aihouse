@@ -20,7 +20,10 @@ type Fixture=Lamp&{point:[number,number,number]};
 // sources that previously lost their illumination when only five survived.
 export const ROOM_LAMP_SLOTS=7;
 const SLOTS=ROOM_LAMP_SLOTS;
-export const NIGHT_ROOM_LIGHT={fill:.205,poolShoulder:.52,ordinaryRange:2.15,mainRange:4.20} as const;
+export const NIGHT_ROOM_LIGHT={
+  fill:.108,poolShoulder:.35,downwash:.58,ordinaryRange:2.15,mainRange:4.20,
+  annexFill:.205,annexShoulder:.52,
+} as const;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
 // Capture fixture world coordinates before the furniture batches flatten
@@ -69,11 +72,12 @@ export function roomEmission(root?:T.Group){
   const evening=[.035,.012,.58,1.00];
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
-  const roomFill={value:0},roomPoolNight={value:0};
+  const roomFill={value:0},annexFill={value:0},roomPoolNight={value:0};
   const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffe4ca].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
     roomFill.value=(w[2]*.105+w[3]*NIGHT_ROOM_LIGHT.fill)*awake;
+    annexFill.value=(w[2]*.105+w[3]*NIGHT_ROOM_LIGHT.annexFill)*awake;
     roomPoolNight.value=w[3];
     sharedTint.setRGB(0,0,0);
     for(let j=0;j<4;j++){
@@ -95,7 +99,7 @@ export function roomEmission(root?:T.Group){
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
   setPhase("day");
-  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints},roomMain:{value:mainFlags},roomFill,roomPoolNight}};
+  return {setPhase,setMix,uniforms:{roomCentre:{value:centres},roomTint:{value:tints},roomMain:{value:mainFlags},roomFill,annexFill,roomPoolNight}};
 }
 
 // Evaluate only the bounded sources on the current floor. Per-fragment
@@ -104,7 +108,7 @@ export const poolFragment=`
   uniform vec4 roomCentre[${3*SLOTS}];
   uniform vec3 roomTint[${3*SLOTS}];
   uniform float roomMain[${3*SLOTS}];
-  uniform float roomFill,roomPoolNight;
+  uniform float roomFill,annexFill,roomPoolNight;
   vec3 localLampGlow(vec3 p,vec3 n){
     // No local illumination on the lawn or exposed terrace.
     bool mainHouse=abs(p.x)<3.59 && abs(p.z)<2.89;
@@ -112,6 +116,10 @@ export const poolFragment=`
     bool teaRoom=p.x>-.1 && p.x<3.7 && p.z<-2.8 && p.z>-5.7 && p.y<2.95;
     if(!mainHouse&&!teaRoom&&!conservatory)return vec3(0.);
     if(p.y>=3. && p.y<5.5 && p.x<-1.2 && p.z>.4)return vec3(0.);
+    // All three storeys share the same restrained night response.
+    // Keep the detached tea room and glass conservatory on their own authored look.
+    bool houseInterior=mainHouse&&!conservatory&&!teaRoom;
+    float indoorNight=houseInterior?roomPoolNight:0.;
     int start=p.y>=5.5?${2*SLOTS}:(p.y>=2.95?${SLOTS}:0);
     vec3 glow=vec3(0.);
     for(int k=0;k<${SLOTS};k++){
@@ -134,15 +142,16 @@ export const poolFragment=`
       float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
       float horizontal=dot(delta.xz,delta.xz);
       float pool=1.-smoothstep(.12,3.15,horizontal);
-      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.15,.30,main),roomPoolNight)*down*pool;
+      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.15,.30,main),roomPoolNight)*down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight);
     }
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.
     float peak=max(glow.r,max(glow.g,glow.b));
-    glow*=mix(1.,1./(1.+peak/${NIGHT_ROOM_LIGHT.poolShoulder}),roomPoolNight);
+    float poolShoulder=houseInterior?${NIGHT_ROOM_LIGHT.poolShoulder}:${NIGHT_ROOM_LIGHT.annexShoulder};
+    glow*=mix(1.,1./(1.+peak/poolShoulder),roomPoolNight);
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=mix(p.y>=5.5?.85:(p.y>=2.95?.95:1.),1.,roomPoolNight);
-    glow+=mix(vec3(1.,.935,.875),vec3(1.,.915,.805),roomPoolNight)*roomFill*storey*(.95+.05*max(0.,n.y));
+    glow+=mix(vec3(1.,.935,.875),vec3(1.,.915,.805),roomPoolNight)*(houseInterior?roomFill:annexFill)*storey*(.95+.05*max(0.,n.y));
     return min(glow,vec3(1.30));
   }
 `;

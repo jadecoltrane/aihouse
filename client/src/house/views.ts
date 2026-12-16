@@ -1,3 +1,4 @@
+import { createElevatorCutFloor } from "./elevator";
 import * as THREE from "three";
 import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../houseConfig";
 
@@ -328,6 +329,8 @@ export function createViewController(
   const cutDecor = new Map<THREE.Group, THREE.Object3D[]>();
   const openViewDecor:THREE.Object3D[]=[];
   const entries = Object.entries(groups);
+  const shaft=groups.elevator_shaft, car=groups.elevator_car;
+  let cutFloor:ReturnType<typeof createElevatorCutFloor>|undefined;
   for (const [,group] of entries) {
     for (const child of group.children) {
       const wall = groups[child.userData.hideWithWall];
@@ -404,6 +407,17 @@ export function createViewController(
     sector=d.key;
     const now=performance.now();
     const segs=new Set(view==="focus"?focusElevatorSegments(focus):ELEVATOR_SEGMENTS[view]);
+    const isolated=segs.size===1;
+    const segment=isolated?groups[[...segs][0]!]:undefined;
+    // The ground storey already has a solid structural floor under the lift.
+    if(shaft&&segment&&segment!==groups.elevator_f1){
+      cutFloor??=createElevatorCutFloor();
+      cutFloor.position.y=segment.position.y-.016;
+      if(cutFloor.parent!==shaft)shaft.add(cutFloor);
+    }else cutFloor?.removeFromParent();
+    // Do not move the real car for the sake of a cutaway. If it is parked
+    // on a hidden storey, it must disappear with that storey.
+    if(car)car.visible=!segment||Math.abs(car.position.y-segment.position.y)<.08;
     const hidden=new Set<string>();
     for(const [name,g] of entries){
       if(g.userData.neverCut||name.startsWith("exterior_"))continue;
@@ -441,6 +455,12 @@ export function createViewController(
     if(rafId)cancelAnimationFrame(rafId);
     rafId=0;pendingShadowRefresh=null;dirty=false;
     allTargets.clear();transitions.clear();
+    if(cutFloor){
+      cutFloor.removeFromParent();
+      cutFloor.geometry.dispose();
+      cutFloor.material.dispose();
+      cutFloor=undefined;
+    }
   }
   return { setView, setAzimuth, advance, cancel };
 }

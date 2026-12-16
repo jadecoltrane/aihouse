@@ -12,6 +12,7 @@ const TASKS={
     ["architecture-mounts","白模和装饰独立、挂点随结构、允许替换外观"],
     ["villa-assembly","原别墅和不同格局的替代白模可装配"],
     ["door-cutaways","开口和切墙后的视口正常，恢复不缺件"],
+    ["elevator-cutaways","三层剖视的井底遮挡、轿厢归属及全屋恢复"],
     ["roof-openings","屋顶开口保留，空洞不被面片挡住"],
     ["audit-architecture","指定屋顶、茶室与外墙接缝的高面积共面检查"],
   ],

@@ -14,12 +14,19 @@ assert.equal(pools.uniforms.roomFill.value,NIGHT_ROOM_LIGHT.fill);
 assert.equal(pools.uniforms.roomCentre.value.length,ROOM_LAMP_SLOTS*3);
 assert.equal(pools.uniforms.roomCentre.value[0].w,1/(NIGHT_ROOM_LIGHT.ordinaryRange**2));
 assert.equal(pools.uniforms.roomCentre.value[1].w,1/(NIGHT_ROOM_LIGHT.mainRange**2));
-assert(poolFragment.includes("peak/"+NIGHT_ROOM_LIGHT.poolShoulder));
+assert.equal(pools.uniforms.annexFill.value,.205,"tea room and conservatory keep their original fill");
+assert(NIGHT_ROOM_LIGHT.fill<=.13 && NIGHT_ROOM_LIGHT.poolShoulder<=.4 && NIGHT_ROOM_LIGHT.downwash<=.65,
+ "hold down main-house night fill, hotspot buildup and broad floor wash without dimming fixtures");
+assert(poolFragment.includes(`float poolShoulder=houseInterior?${NIGHT_ROOM_LIGHT.poolShoulder}:${NIGHT_ROOM_LIGHT.annexShoulder}`));
+assert(poolFragment.includes("peak/poolShoulder"));
+assert(poolFragment.includes(`down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight)`));
 assert(poolFragment.includes("k<"+ROOM_LAMP_SLOTS));
 pools.setMix([0,0,0,1],0);
 assert(pools.uniforms.roomTint.value.every(c=>c.r===0&&c.g===0&&c.b===0));
 assert.equal(pools.uniforms.roomFill.value,0);
+assert.equal(pools.uniforms.annexFill.value,0);
 pools.setPhase("day");
+assert.equal(pools.uniforms.roomPoolNight.value,0);
 assert.equal(pools.uniforms.roomCentre.value[0].w,1/4);
 assert.equal(pools.uniforms.roomCentre.value[1].w,1/9);
 for(const mobile of [false,true]){

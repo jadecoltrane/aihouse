@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FLOOR_Y, LAYOUT } from "./villaConfig";
+import { ELEVATOR_SLAB_OPENING, FLOOR_Y, LAYOUT } from "./villaConfig";
 import { box, cyl, type Materials } from "./materials";
 import type { GroupMap } from "./shell";
 
@@ -199,4 +199,21 @@ export function buildElevator(m: Materials): GroupMap {
   shaft.traverse(o=>{ if(o instanceof THREE.Mesh) o.castShadow=false; });
   G.elevator_shaft = shaft;
   return G;
+}
+
+/** Presentation-only floor at the exposed cross-section, not a physical
+ * obstruction in the glass shaft. Kept out of the assembled scene unless
+ * the view isolates a storey. */
+export function createElevatorCutFloor() {
+  const {x0,x1,z0,z1}=ELEVATOR_SLAB_OPENING;
+  // Overlap the slab's narrow clearance so oblique views cannot see
+  // terrain through the seam. The top remains just below the slab.
+  const edge=.005;
+  const mat=new THREE.MeshStandardMaterial({color:0xc7b8bb,roughness:.92});
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(x1-x0+2*edge,.024,z1-z0+2*edge),mat);
+  mesh.position.set((x0+x1)/2,0,(z0+z1)/2);
+  mesh.name="elevator_cutaway_floor";
+  mesh.receiveShadow=false;
+  mesh.userData.skipVillaPicking=true;
+  return mesh;
 }

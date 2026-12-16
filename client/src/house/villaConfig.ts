@@ -128,6 +128,13 @@ export const LAYOUT = {
   gateX: 0.55,
 } as const;
 
+/** Structural aperture shared by the upper slabs and the view-only shaft cap. */
+export const ELEVATOR_SLAB_OPENING = {
+  x0: LAYOUT.elevator.x0-.02, x1: LAYOUT.elevator.x1+.02,
+  z0: LAYOUT.elevator.z0-.02, z1: LAYOUT.elevator.z1+.02,
+} as const;
+
+
 /** Shared courtyard envelope and the rectangular interior air we protect.
  * Use interior air, not the outer ground footprint: a step, bed or wall trim
  * may legitimately touch the building. The unboxed curved sunroom is not

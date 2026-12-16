@@ -16,7 +16,7 @@ import { createFloorFinishes, finishSlab, type FloorCovering } from "./floorFini
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
-DOOR_H, FLOOR_Y, LAYOUT, MAIN_ENTRY, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY, type WallId,
+DOOR_H, ELEVATOR_SLAB_OPENING, FLOOR_Y, LAYOUT, MAIN_ENTRY, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY, type WallId,
 } from "./villaConfig";
 import {
 cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
@@ -500,7 +500,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     // 主楼板按西南花房弧 R=2.4 裁剪＋电梯洞口 x 0.43~1.37 × z -2.62~-1.33（旧洞口实板回填）；
     // P1-3：室内片外缘内收 0.075 至墙内皮（±3.525/±2.825），电梯洞口四边各外扩 0.02（电梯井道零改动）；
     // 露台片另挤一片（m.terraceFloor）：与室内片同厚同高、共边不重叠，面层换浅奶油大方砖
-    g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape({ x0: 0.43, x1: 1.37, z0: -2.62, z1: -1.33 }, true, 0.075), m.floor), finish.upper));
+    g.add(finishSlab(arcCutSlabMesh(arcCutSlabShape(ELEVATOR_SLAB_OPENING, true, 0.075), m.floor), finish.upper));
     const terrace=arcCutSlabMesh(terraceSlabShape(),m.windowTrim);
     // The extruded slab is rotated -90° on X, so its local +Z is the walking surface.
     const tiles=splitFaceByLocalNormal(terrace,0,0,1,finish.terrace ?? cafeTile(m));
@@ -542,10 +542,12 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const g = makeGroup(G, "slab_3f", f3 - 0.12, 0.12);
     // P1-3：四块板外缘内收至墙内皮（x ±3.525、z ±2.825，3F 西缘收至 0.225），
     // 电梯洞口四边各外扩 0.02（x 0.43~1.37、z -2.62~-1.33，电梯井道零改动）
-    g.add(finishSlab(box(0.205, 0.12, 5.65, m.floor, 0.3275, 0.06, 0), finish.attic ?? finish.upper)); // 西条 x 0.225~0.43
-    g.add(finishSlab(box(2.155, 0.12, 5.65, m.floor, 2.4475, 0.06, 0), finish.attic ?? atticBathFinish(m,finish.upper))); // 东块 x 1.37~3.525
-    g.add(finishSlab(box(0.94, 0.12, 0.205, m.floor, 0.9, 0.06, -2.7225), finish.attic ?? finish.upper)); // 北段 z -2.825~-2.62
-    g.add(finishSlab(box(0.94, 0.12, 4.155, m.floor, 0.9, 0.06, 0.7475), finish.attic ?? finish.upper)); // 南段 z -1.33~+2.825
+    const {x0,x1,z0,z1}=ELEVATOR_SLAB_OPENING;
+    const atticSlab=(a:number,b:number,c:number,d:number)=>box(b-a,.12,d-c,m.floor,(a+b)/2,.06,(c+d)/2);
+    g.add(finishSlab(atticSlab(.225,x0,-2.825,2.825),finish.attic??finish.upper));
+    g.add(finishSlab(atticSlab(x1,3.525,-2.825,2.825),finish.attic??atticBathFinish(m,finish.upper)));
+    g.add(finishSlab(atticSlab(x0,x1,-2.825,z0),finish.attic??finish.upper));
+    g.add(finishSlab(atticSlab(x0,x1,z1,2.825),finish.attic??finish.upper));
   }
 
   /* ---------- 1F 北墙：按 x=0.3 拆东/西两段（P1-R2）——
