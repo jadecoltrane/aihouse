@@ -156,7 +156,7 @@ export function createDayDream() {
       spr.scale.set(s, s, 1);
       group.add(spr);
     };
-    glowAt(-3.35, 1.7, 5.55, 3.4, 0.15); // fountain crown splash
+    glowAt(-3.55, 1.7, 5.00, 3.4, 0.15); // fountain crown splash
     glowAt(10.45, 0.55, 4.1, 4.4, 0.11); // pool sun glint
   }
 

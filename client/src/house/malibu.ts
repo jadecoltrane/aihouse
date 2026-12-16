@@ -299,18 +299,23 @@ export function buildMalibuNeighborhood():T.Group {
   for(let i=0;i<3;i++)earth.box(x-rx+.15+i*.16,poolY+.005+i*.016,z+.36,.13,.036,.82,0xe4f2ec);
   // Wooden outdoor poolside shower post + teak slatted deck + potted privacy screen
   {
-    const sx=7.62, sz=1.95;
-    earth.box(sx,deck+.018,sz,.66,.036,.66,0xc9a37b);
-    earth.box(sx,deck+.82,sz-.24,.12,1.60,.08,0xb88f68);
-    earth.tube([sx,deck+1.52,sz-.22],[sx,deck+1.64,sz-.02],.018,.018,0xd7b77d,6);
-    earth.geo(new T.CylinderGeometry(.095,.032,.042,10).translate(sx,deck+1.61,sz+.02),0xd7b77d);
-    earth.ball(sx,deck+1.06,sz-.18,.026,.026,.026,0xd7b77d);
-    // Flanking coastal planter shrubs framing the shower
-    for(const dx of [-.48,.48]){
-      earth.box(sx+dx,deck+.16,sz-.20,.30,.32,.30,CREAM);
-      earth.ball(sx+dx,deck+.46,sz-.20,.24,.28,.24,0x84ad79,0);
-      earth.ball(sx+dx+.05,deck+.56,sz-.16,.065,.060,.065,PINK,0);
-    }
+    const sx=7.62, sz=1.95, CHROME=0xdfe6ea, CHROME_D=0xaebbc2;
+    // Round drain base, chrome column, gooseneck arm and a wide rain head
+    // so it reads as a shower at phone scale (Jade 2026-12-16).
+    earth.geo(new T.CylinderGeometry(.34,.38,.05,18).translate(sx,deck+.025,sz),0xf3ead9);
+    earth.geo(new T.CylinderGeometry(.20,.20,.056,18).translate(sx,deck+.028,sz),CHROME_D);
+    earth.tube([sx,deck+.05,sz-.26],[sx,deck+1.78,sz-.26],.045,.040,CHROME,8);
+    earth.ball(sx,deck+.07,sz-.26,.085,.05,.085,CHROME_D);
+    earth.tube([sx,deck+1.78,sz-.26],[sx,deck+1.86,sz-.10],.034,.030,CHROME,7);
+    earth.tube([sx,deck+1.86,sz-.10],[sx,deck+1.84,sz+.06],.030,.026,CHROME,7);
+    earth.geo(new T.CylinderGeometry(.19,.15,.055,16).translate(sx,deck+1.80,sz+.06),CHROME);
+    earth.geo(new T.CylinderGeometry(.165,.165,.018,16).translate(sx,deck+1.768,sz+.06),CHROME_D);
+    for(let i=0;i<8;i++){const a=i/8*tau;earth.ball(sx+cos(a)*.10,deck+1.752,sz+.06+sin(a)*.10,.014,.014,.014,0x7f929c);}
+    earth.ball(sx,deck+1.752,sz+.06,.016,.016,.016,0x7f929c);
+    // Mixer knob + lever on the column, facing the pool deck.
+    earth.tube([sx,deck+1.02,sz-.26],[sx,deck+1.02,sz-.15],.052,.052,CHROME_D,8);
+    earth.tube([sx,deck+1.02,sz-.15],[sx+.13,deck+1.10,sz-.15],.020,.016,CHROME,6);
+    earth.ball(sx+.14,deck+1.105,sz-.15,.030,.030,.030,ROSE);
   }
 
   const slidePts:P[]=[[12.99,1.53,1.53],[13.45,1.47,1.72],[13.76,1.25,2.00],[13.80,.91,2.34],[13.59,.61,2.65],[13.18,.38,2.82],[12.72,.30,2.95]];
@@ -346,12 +351,12 @@ export function buildMalibuNeighborhood():T.Group {
   earth.ball(fx+.426,.626,fz-.068,.012,.012,.009,0x503647);
 
   const TIFFANY=0x72d4cc, TIFFANY_SOFT=0x9de3dc;
-  function lounger(x:number,z:number,a:number){
+  function lounger(x:number,z:number,a:number,stripe=TIFFANY_SOFT){
     const point=(u:number,y:number,v:number):P=>[x+u*cos(a)+v*sin(a),y,z+v*cos(a)-u*sin(a)];
     for(const [u,v] of [[-.26,-.49],[.26,-.49],[-.26,.46],[.26,.46]] as const)earth.tube(point(u,deck,v),point(u,.235,v),.030,.030,CREAM,5);
     earth.box(x,.218,z,.59,.064,1.28,CREAM,a);
     for(let i=0;i<7;i++){
-      const l=-.28+i*.08,r=l+.08,k=i%2?CREAM:TIFFANY_SOFT;
+      const l=-.28+i*.08,r=l+.08,k=i%2?CREAM:stripe;
       earth.quad(point(l,.259,-.69),point(l,.259,.19),point(r,.259,.19),point(r,.259,-.69),k);
       earth.quad(point(l,.259,.19),point(l,.51,.66),point(r,.51,.66),point(r,.259,.19),k);
       earth.quad(point(r,.259,.19),point(r,.51,.66),point(l,.51,.66),point(l,.259,.19),k);
@@ -359,7 +364,7 @@ export function buildMalibuNeighborhood():T.Group {
     for(const t of [-.30,.30])earth.tube(point(t,.23,.17),point(t,.509,.68),.024,.020,CREAM,5);
   }
   // Keep the footing and lower pole upright; only the hinged sun shade tips.
-  function parasol(x:number,z:number,a:number,tilt:number){
+  function parasol(x:number,z:number,a:number,tilt:number,stripe=TIFFANY){
     const pivot=1.26,c=cos(a),s=sin(a),ct=cos(tilt),st=sin(tilt);
     const p=(r:number,y:number,u:number):P=>{
       const along=r*cos(u),v=r*sin(u),d=y-pivot;
@@ -372,7 +377,7 @@ export function buildMalibuNeighborhood():T.Group {
     earth.ball(...p(0,1.72,0),.048,.055,.048,0xd9b984);
     const n=8;
     for(let i=0;i<n;i++){
-      const t=i/n*tau,b=(i+1)/n*tau,shade=i%2?0xfffdf8:TIFFANY;
+      const t=i/n*tau,b=(i+1)/n*tau,shade=i%2?0xfffdf8:stripe;
       earth.tri(p(0,1.69,0),p(.41,1.61,b),p(.41,1.61,t),shade);
       earth.quad(p(.41,1.61,t),p(.41,1.61,b),p(.86,1.47,b),p(.86,1.47,t),shade);
       earth.quad(p(.86,1.47,b),p(.86,1.47,t),p(.86,1.36,t),p(.86,1.36,b),shade);
@@ -380,8 +385,8 @@ export function buildMalibuNeighborhood():T.Group {
     }
   }
   lounger(8.45,6.78,-.16);lounger(9.26,6.76,-.16);
-  lounger(12.63,6.85,.24);lounger(13.43,6.72,.24);
-  parasol(8.84,7.12,.52,.16);parasol(13.14,7.16,-.4,-.14);
+  lounger(12.63,6.85,.24,0xf6a8b8);lounger(13.43,6.72,.24,0xf6a8b8);
+  parasol(8.84,7.12,.52,.16);parasol(13.14,7.16,-.4,-.14,0xf28ba8);
 
   function palm(x:number,z:number,h:number,azimuth:number,near:boolean,lit=false){
     // Natural coastal pebble & grass mound grounding the trunk base.
