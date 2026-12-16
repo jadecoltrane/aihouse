@@ -318,7 +318,7 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
       ],m.windowTrim,.025);
       const finial=new THREE.Mesh(new THREE.SphereGeometry(.049,12,8),m.stoneCap);
       finial.name="fountain_pearl_finial";finial.position.set(fp.cx,.957,fp.cz);g.add(finial);
-      g.add(makeGardenWaterfall(fp.cx,fp.cz,fp.waterRadius));
+      g.add(makeGardenWaterfall(fp.cx,fp.cz,fp.waterRadius,fp.r/.88));
       // A ring of flush ground lights around the footing (Jade
       // 2026-12-16: the two stray accents by the fountain read as
       // misplaced little lamps).
@@ -329,6 +329,12 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
         rim.name="fountain_ground_light_rim";rim.castShadow=false;g.add(rim);
         const lens=cyl(.055,.055,.034,m.lampWarm,fx,.065,fz,12);
         lens.name="fountain_ground_light";lens.castShadow=false;g.add(lens);
+      }
+      // Pink flower ring around the base, villa-style (Jade reference).
+      for(let i=0;i<8;i++){
+        const ang=i/8*Math.PI*2+.55,d=fp.apron+.30;
+        g.add(plant(i%2===0?"rose":"hydrangea",fp.cx+Math.cos(ang)*d,.028,fp.cz+Math.sin(ang)*d,.34,.26,91+i*17,
+          {leaf:m.leaf,tip:m.mintLeaf,bloom:i%2===0?m.shutterPink:m.windowTrim},.34));
       }
       // Northwest lawn, facing the fountain with a clear apron.
       const fb = new THREE.Group();
