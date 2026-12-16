@@ -59,7 +59,7 @@ function openBook(m:Materials){
 /** On the original .45H porch, outside the twin door opening and post line. */
 export function porchAccents(m:Materials){
   const g=floorGroup("near_house_porched_entry",0,.45,0);
-  g.userData.hideInDaily=true;
+  g.userData.hideInOpenView=true;
   const perch=bench(m,.56,.195,.292);
   perch.name="near_house_shoe_bench";
   perch.position.set(-.119,0,3.305);perch.rotation.y=Math.PI/2;

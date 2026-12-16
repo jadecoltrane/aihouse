@@ -323,14 +323,14 @@ export function createViewController(
   let pendingShadowRefresh: (() => void) | null = null;
   const linkedFurniture: [THREE.Object3D, THREE.Group][] = [];
   const cutDecor = new Map<THREE.Group, THREE.Object3D[]>();
-  const dailyDecor:THREE.Object3D[]=[];
+  const openViewDecor:THREE.Object3D[]=[];
   const entries = Object.entries(groups);
   for (const [,group] of entries) {
     for (const child of group.children) {
       const wall = groups[child.userData.hideWithWall];
       if (wall) linkedFurniture.push([child, wall]);
     }
-    dailyDecor.push(...group.children.filter(child=>child.userData.hideInDaily));
+    openViewDecor.push(...group.children.filter(child=>child.userData.hideInOpenView));
     const decor=group.children.filter(child=>child.userData.hideWhenCut);
     if(decor.length)cutDecor.set(group,decor);
   }
@@ -392,7 +392,8 @@ export function createViewController(
 
   function setView(view: FloorView, room: RoomName | null = null) {
     activeView=view;
-    for(const child of dailyDecor)child.visible=view!=="daily";
+    // Only the fully open view removes these foreground fittings.
+    for(const child of openViewDecor)child.visible=view!=="open";
     const focus=view==="focus"?room:null;
     dynamic=new Set(dynamicNames(view,focus));
     activeRules=view==="focus"?focusRules(focus):VIEW_RULES[view];

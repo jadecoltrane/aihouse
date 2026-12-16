@@ -25,7 +25,7 @@ function hoistAnonymousGroups(group: THREE.Group, controlled: Set<string>) {
     hoistAnonymousGroups(child, controlled);
     // 保留受控组、压矮隐藏装饰组（hideWhenCut）和随墙隐藏家具组（hideWithWall），
     // 让 views.ts 运行时能独立控制它们的 visible，同时其内部静态网格仍正常合批。
-    if (controlled.has(child.name) || child.userData.hideWhenCut || child.userData.hideWithWall || child.userData.hideInDaily) continue;
+    if (controlled.has(child.name) || child.userData.hideWhenCut || child.userData.hideWithWall || child.userData.hideInOpenView) continue;
     for (const m of [...child.children]) {
       if (m instanceof THREE.Mesh) group.attach(m);
     }
@@ -510,7 +510,7 @@ function mergeGroupsInto(
   }
   const meshes: THREE.Object3D[] = [];
   const collect = (o: THREE.Object3D) => {
-    if (o instanceof THREE.Mesh || o.userData.hideInDaily) meshes.push(o);
+    if (o instanceof THREE.Mesh || o.userData.hideInOpenView) meshes.push(o);
     else for (const c of [...o.children]) collect(c);
   };
   for (const g of sources) collect(g);
@@ -809,7 +809,7 @@ export function buildVilla(opts?: {
         // each frame — the rain-day swimmer/house flicker Jade reported.
         let externallyControlled=false;
         for(let p:THREE.Object3D|null=o;p;p=p.parent){
-          if(p.name==="malibu_coastal_life_actors"||p.userData.hideWhenCut||p.userData.hideWithWall||p.userData.hideInDaily||p.userData.mountSupport){externallyControlled=true;break;}
+          if(p.name==="malibu_coastal_life_actors"||p.userData.hideWhenCut||p.userData.hideWithWall||p.userData.hideInOpenView||p.userData.mountSupport){externallyControlled=true;break;}
         }
         if(externallyControlled)return;
         const states=snapshots.map(s=>s.visible[i]!);

@@ -683,9 +683,9 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     const g = makeGroup(G, "wall_1f_sunroom", f1, H);
     addSunroomFrame(g,m,H);
     // Keep the structural sill and cornice, but allow the window assembly
-    // to disappear in daily mode without hiding the furniture or plinth.
+    // to disappear in fully open mode without hiding the furniture or plinth.
     const glazing=new THREE.Group();glazing.name="sunroom_daily_glazing";
-    glazing.userData.hideInDaily=true;
+    glazing.userData.hideInOpenView=true;
     for(const child of [...g.children]){
       if(!/sunroom_(continuous_foot|ivory_relief_cornice|cornice_relief)/.test(child.name))glazing.add(child);
     }

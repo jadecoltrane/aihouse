@@ -28,18 +28,22 @@ for(const mobile of [true,false]){
   }
   const glazing=v.group.getObjectByName("sunroom_daily_glazing");
   const porch=v.group.getObjectByName("near_house_porched_entry");
-  assert(glazing&&porch,"independent daily-hide groups survive batching");
+  assert(glazing&&porch,"independent open-view groups survive batching");
   v.setPhase("night");v.setView("daily");
-  assert(!glazing.visible&&!porch.visible);
-  v.setPhase("day");assert(!glazing.visible&&!porch.visible,"phase cannot re-show daily decor");
+  assert(glazing.visible&&porch.visible,"normal daily mode retains all three fittings");
+  v.setPhase("day");assert(glazing.visible&&porch.visible,"phase cannot hide daily fittings");
   check(10.5,false);
   // Small direction reversals at the boundary must not strobe mounted objects.
   check(124,false);check(126,false);check(129,true);check(124,true);
   check(180,true);check(40,false);
   v.setView("show");check(10.5,true);
   assert(glazing.visible&&porch.visible,"complete facade restored in show");
+  v.setView("open");v.advanceView(performance.now()+500);
+  assert(!glazing.visible&&!porch.visible,"only fully open mode hides the glazing, shoe bench and umbrella stand");
+  v.setPhase("night");assert(!glazing.visible&&!porch.visible,"phase cannot re-show open-view fittings");
+  v.setPhase("day");assert(!glazing.visible&&!porch.visible);
   v.setView("daily");v.advanceView(performance.now()+500);
-  assert(!glazing.visible&&!porch.visible);
+  assert(glazing.visible&&porch.visible,"returning to normal restores fittings");
   v.dispose();
 }
 console.log("Daily cutaway: tea wall disappears and returns, low and freestanding furniture stays.");

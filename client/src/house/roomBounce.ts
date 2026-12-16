@@ -209,7 +209,7 @@ export function bindRoomBounce(root:T.Group){
     const slab=mat.name.startsWith("villa_floor_finish_")||mat.name==="villa_partitioned_ground_floors"||mat.name==="villa_greige_wide_oak"||mat.name==="villa_greige_oak_with_attic_bath";
     const moulding=mat.name==="villa_ceiling_moulding";
     const roofCeiling=mat.name==="villa_roof_inner"||moulding;
-    const parent=o.parent?.userData.hideInDaily?"courtyard":o.parent?.name??"";
+    const parent=o.parent?.userData.hideInOpenView?"courtyard":o.parent?.name??"";
     // A single unbaked windowTrim mesh can remain in either batch. Keep
     // the mouldings and landing lit along with the vertex-colour parts.
     const trim=mat.emissive.getHex()===0xfff7ed || mat.emissive.getHex()===0xfffdf8 || mat.emissive.getHex()===0xfffdf9 || mat.emissive.getHex()===0xffebd0;
