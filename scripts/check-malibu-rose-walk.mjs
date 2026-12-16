@@ -1,11 +1,14 @@
 import "./canvas-stub.mjs";
 import assert from "node:assert/strict";
 import * as T from "three";
-import {PaintBatch} from "../client/src/house/malibu.ts";
+import {PaintBatch,malibuShore} from "../client/src/house/malibu.ts";
+import {coastalGroundHeight} from "../client/src/house/coastalLife.ts";
 import {addRoseWalk,ROSE_POINT} from "../client/src/house/malibuRoseWalk.ts";
 
 const land=new PaintBatch(),night=new PaintBatch();
-addRoseWalk(land,night);
+addRoseWalk(land,night,(x,z)=>coastalGroundHeight(x,z,malibuShore));
+// The only remaining night accents belong to the lookout itself.
+for(let i=2;i<night.p.length;i+=3)assert(night.p[i]<-23.9,"no lanterns on the approach");
 assert(land.p.length/9<=1150 && (land.p.length+night.p.length)/9<=1360);
 const walk=land.mesh("promenade",true);
 const down=new T.Vector3(0,-1,0);
@@ -18,7 +21,7 @@ for(const lateral of [-.35,0,.35]){
     const [x,z]=spine[i-1],[u,v]=spine[i];
     for(let j=0;j<24;j++){
       const y=height(x+(u-x)*j/24+lateral,z+(v-z)*j/24);
-      assert(y>.02&&y<.12,"walk stays clear beneath arch and between lanterns");
+      assert(y>.02&&y<.12,"walk stays clear beneath arch");
       if(previous!==undefined)assert(Math.abs(y-previous)<.01,"no steps or gaps");
       previous=y;
     }

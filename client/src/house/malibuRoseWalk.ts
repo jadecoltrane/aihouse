@@ -1,18 +1,17 @@
 import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
-import type {PathLampSite} from "./pathLampLighting";
 import { GARDEN_STONES,ROSE_JUNCTION_STOPS,junctionRow } from "./gardenPaving";
 import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
 type P=[number,number,number];
 const {sin,cos,PI}=Math;
-const milk=0xfff9ed, honey=0xffdc92, bronze=0x995d44;
+const milk=0xfff9ed, honey=0xffdc92;
 export const ROSE_POINT={x:-1.30,z:-25.60,r:1.55,y:.109} as const;
 const {x:X,z:Z,r:R,y:Y}=ROSE_POINT;
 const rim=(i:number,h:number=Y,r:number=R):P=>[X+r*sin(i*PI/8),h,Z+r*cos(i*PI/8)];
 
-export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights,pathLamps?:PathLampSite[]){
+export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:number)=>number,breath?:BreathingLights){
   const oak=[0xeabf94,0xf4d1a4,0xe6b68c,0xeac69f,0xe0ae80];
   const blend=(a:P,b:P,t:number):P=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   // The timber skirt is retained only on the circular lookout deck.
@@ -113,25 +112,7 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
   function gem(batch:PaintBatch,[x,y,z]:P,r:number,h:number,tint:number){
     batch.geo(new T.OctahedronGeometry(1).scale(r,h,r).translate(x,y,z),tint);
   }
-  function lamp([x,y,z]:P,h:number){
-    const p=(v:number):P=>[x,y+v,z];
-    if(h>0){
-      land.tube(p(-.092),p(h),.041,.027,bronze,4,true);
-      pathLamps?.push({x,z,y:y+h+.074});
-    }
-    land.tube(p(h),p(h+.148),.070,.095,0xffedb8,4,true);
-    land.tube(p(h+.148),p(h+.257),.135,.009,bronze,4,true);
-    const glow=()=>{
-      night.tube(p(h),p(h+.148),.077,.102,honey,4,true);
-      gem(night,p(h+.242),.038,.041,honey);
-    };
-    if(breath)breath.mark(x*.173+z*.093,glow);else glow();
-  }
-  // Lamp posts staggered left/right along the path (Jade 2026-12-16).
-  for(const [i,k] of [[2,1],[4,0],[6,1],[8,0],[10,1],[12,0]] as const){
-    const [x,y,z]=bands[i]![k];lamp([x+(k?.117:-.117),y,z],.48);
-  }
-  for(const i of [5,11])lamp(rim(i,Y+.495,R-.052),0);
+  // No roadside lanterns; the lookout's decorative garland remains separate.
 
   // A narrow rose arch at the threshold, with all water views left open.
   const crown=(i:number):P=>[X+.725*cos(i*PI/10),Y+1.29+.725*sin(i*PI/10),Z+1.295];

@@ -154,13 +154,6 @@ function addCoastalParkingLot(land: PaintBatch, night: PaintBatch) {
   land.box(px, py + ch * 0.52, pz + cd / 2 - 0.04, cw - 0.12, ch * 0.92, 0.07, 0xeadfce);
   night.ball(px, py + ch - 0.04, pz - 0.18, 0.055, 0.038, 0.055, 0xffe4aa, 0);
 
-  // Low coastal stone bollard lamps flanking the lot entrance (daytime-visible stone posts)
-  for (const [bx, bz] of [[-12.95, -9.28], [-9.43, -9.28]] as const) {
-    land.box(bx, y + 0.16, bz, 0.22, 0.32, 0.22, stone);
-    land.box(bx, y + 0.35, bz, 0.26, 0.06, 0.26, trim);
-    land.ball(bx, y + 0.44, bz, 0.075, 0.085, 0.075, 0xfff5dc, 0);
-    night.ball(bx, y + 0.44, bz, 0.082, 0.088, 0.082, 0xffe4aa, 0);
-  }
   // Soft hydrangea planter beside the west curb
   land.box(-13.15, y + 0.14, -7.35, 0.28, 0.26, 1.35, stone);
   for (let i = -2; i <= 2; i++) {
@@ -202,8 +195,7 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
     const [px, py, pz] = pt(0, side * (outer + .10), 0);
     land.box(px, py + 0.28, pz, 0.25, 0.56, 0.25, stone, 0.34);
     land.box(px, py + 0.59, pz, 0.29, 0.06, 0.29, trim, 0.34);
-    land.ball(px, py + 0.69, pz, 0.085, 0.095, 0.085, 0xfff4da, 0);
-    night.geo(new T.OctahedronGeometry(0.105).translate(px, py + 0.69, pz), 0xffe2a8);
+    // Structural bridgehead pillar with a plain stone cap, no lamp.
   }
 
   for (let i = 0; i < segments; i++) {
@@ -216,12 +208,6 @@ export function addSeaBridge(land: PaintBatch, night: PaintBatch) {
       const rail = (j: number) => pt(j, side * edge, 0.40);
       land.tube(rail(i), rail(n), 0.034, 0.034, trim, 4, true);
       land.tube(pt(i, side * edge), rail(i), 0.024, 0.022, stone, 3, true);
-      if (i % 6 === 3 && i < segments - 2) {
-        const lamp = pt(i, side * edge, 0.50);
-        land.tube(rail(i), lamp, 0.042, 0.048, trim, 4, true);
-        land.ball(lamp[0], lamp[1] + 0.03, lamp[2], 0.058, 0.064, 0.058, 0xfff5dc, 0);
-        night.geo(new T.OctahedronGeometry(0.082).translate(lamp[0], lamp[1] + 0.03, lamp[2]), 0xffe4aa);
-      }
     }
     // Piers every 4 segments: thick tapered shafts rooted at -0.62
     // (waterline is -0.141, so the shaft stands visibly in the sea and

@@ -46,7 +46,7 @@ export function addVillageHomes(earth:PaintBatch,_night:PaintBatch,ground:(x:num
     if(!last&&i!==6)for(const h of [.415,.194]){
       earth.tube(pt(i,half-.067,y+h),pt(i+1,half-.067,y+h),.024,.024,milk,4,true);
     }
-    // No in-pavement disks: the shared promenade lanterns illuminate this route.
+    // No in-pavement disks or lanterns; this route uses the shared ambient light.
   }
   // The adjoining garden paths share both end sections, so no end caps.
   // Two compact hydrangea clusters frame the junction without narrowing it.

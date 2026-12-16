@@ -46,7 +46,7 @@ for(let i=0;i<BOARDWALK.length;i++){
   const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);
   const at=(d)=>[x+dz*d/n,z-dx*d/n];
   assert(near(walkHeight(...at(.468)),.562,.005),"low white rail post is seated");
-  assert(near(h(...at(.361),[night]),.142,.004),"deck has a small warm light on its sea edge");
+  assert(near(walkHeight(...at(.361)),.078,.005),"no ground-light fixture on the seaward paving");
   if(i<BOARDWALK.length-1)for(const w of [-.27,0,.22]){
     const [px,pz]=at(w);
     assert(near(walkHeight(px+.35*(b[0]-x),pz+.35*(b[1]-z)),.078),"boardwalk has a clear continuous deck");
