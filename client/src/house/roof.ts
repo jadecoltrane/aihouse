@@ -118,7 +118,7 @@ export function buildRoof(m: Materials): GroupMap {
     // Fit only the exposed toe; leave the west valley and the glass clear.
     roofLace(east,m,[ridgeX,ridgeY+.054,-2.97],[ridgeX,ridgeY+.054,2.97],true,.076);
     roofLace(east,m,[3.916,6.006,-2.978],[3.916,6.006,2.978]);
-    roofLace(west,m,[-.108,mainWestRoofY(-.05)+.012,.58],[-.108,mainWestRoofY(-.05)+.012,3.006]);
+    roofLace(west,m,[-.108,mainWestRoofY(-.05)+.012,-3.006],[-.108,mainWestRoofY(-.05)+.012,3.006]);
     addChimney(east,m,eAng);
 
     /* 老虎窗（子 Group，归入主西坡，随日常半剖联动，勘误 S3） */
