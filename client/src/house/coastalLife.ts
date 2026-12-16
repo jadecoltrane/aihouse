@@ -38,9 +38,11 @@ const HAT = 0xf4dca8;
 // One anchor for the shore market, both tables, lamps and seated visitors.
 // Keep this commercial group away from the pool loungers and palm.
 const COAST_MARKET={x:9.3,z:13.5} as const;
+// Spread well clear of the stall and each other (Jade 2026-12-16: the
+// cluster read as one crowded lump from her phone).
 const MARKET_TABLES=[
-  [COAST_MARKET.x-1.55,COAST_MARKET.z+1.10],
-  [COAST_MARKET.x+1.60,COAST_MARKET.z+.05],
+  [COAST_MARKET.x-2.45,COAST_MARKET.z+1.45],
+  [COAST_MARKET.x+2.55,COAST_MARKET.z-.25],
 ] as const;
 
 export function addCoastalVillageLife(
@@ -200,11 +202,8 @@ export function addCoastalVillageLife(
       earth.geo(new T.CylinderGeometry(0.11, 0.09, 0.24, 8).translate(mx + fx, my + 0.12, mz + fz), CREAM);
       earth.ball(mx + fx, my + 0.29, mz + fz, 0.16, 0.13, 0.16, bloom, 1);
     }
-    for (const [tx, tz] of MARKET_TABLES) {
-      earth.geo(new T.CylinderGeometry(0.28, 0.28, 0.04, 10).translate(tx, my + 0.44, tz), CREAM);
-      earth.tube([tx, my, tz], [tx, my + 0.43, tz], 0.024, 0.032, CREAM, 6);
-      night.ball(tx, my + 0.50, tz, 0.038, 0.048, 0.038, WARM_BULB, 0);
-    }
+    // Market tables live in the dynamic actors group (not this static
+    // batch) so rain can clear the outdoor tables and their guests.
   }
 }
 
@@ -557,6 +556,24 @@ export function createCoastalLifeActors(
   }
   markNoPick(dayPeakGroup);
   root.add(dayPeakGroup);
+
+  // Outdoor market tables: dynamic so precipitation clears them (guests
+  // are in dayPeakGroup and clear with the same weather switch).
+  const outdoorFurnitureGroup = new T.Group();
+  outdoorFurnitureGroup.name = "coastal_outdoor_tables";
+  for (const [tx, tz] of MARKET_TABLES) {
+    const ty = shoreFn ? coastalGroundHeight(tx, tz, shoreFn) : .016;
+    const top = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.04, 10), creamMat);
+    top.position.set(tx, ty + 0.44, tz);
+    const leg = new T.Mesh(new T.CylinderGeometry(0.024, 0.032, 0.43, 6), creamMat);
+    leg.position.set(tx, ty + 0.215, tz);
+    const bulb = new T.Mesh(new T.SphereGeometry(0.042, 8, 6),
+      new T.MeshBasicMaterial({ color: WARM_BULB }));
+    bulb.position.set(tx, ty + 0.50, tz);
+    outdoorFurnitureGroup.add(top, leg, bulb);
+  }
+  markNoPick(outdoorFurnitureGroup);
+  root.add(outdoorFurnitureGroup);
 
   // Six walkers share the paved circuit, alternating travel directions.
   const strollers:StrollerActor[]=[BERRY,SKY,MINT,BUTTER,CORAL,LAVENDER].map((outfit,i)=>{
@@ -1025,11 +1042,19 @@ export function createCoastalLifeActors(
       rig.armL.rotation.x=show?-1.25:0;
     }
   };
-  const syncSwimmers=()=>{swimmersGroup.visible=phaseRef.current==="day"&&!wetWeather;};
+  // Rain clears every fair-weather outdoor scene: swimmers, picnic/cafe
+  // guests, market tables and kayaks. Walkers stay, under umbrellas.
+  const syncOutdoor=()=>{
+    const dryDay=phaseRef.current==="day"&&!wetWeather;
+    swimmersGroup.visible=dryDay;
+    dayPeakGroup.visible=dryDay;
+    outdoorFurnitureGroup.visible=!wetWeather;
+    for(const k of kayaks)k.root.visible=dryDay;
+  };
   root.userData.setCoastalWeather=(rain:number,snow:number)=>{
     // A little hysteresis avoids toggling during the weather fade.
     wetWeather=Math.max(rain,snow)>(wetWeather?.04:.08);
-    syncSwimmers();
+    syncOutdoor();
     syncUmbrellas(rain);
   };
 
@@ -1039,9 +1064,7 @@ export function createCoastalLifeActors(
     const isNight = phase === "night";
     const activeBeacon = isNight || phase === "dusk";
 
-    dayPeakGroup.visible = isDay;
-    syncSwimmers();
-    for (const k of kayaks) k.root.visible = isDay;
+    syncOutdoor();
     for (const s of strollers) {
       s.rig.root.visible = isDay || s.quietAllowed;
     }

@@ -245,14 +245,16 @@ export function buildMalibuNeighborhood():T.Group {
   }
 
   // Exterior circulation and shop connections are generated once by addIslandWalk.
+  // Sea-view bench: long axis east-west, backrest on the south side so
+  // sitters face north across the beach to the sea (Jade 2026-12-16).
   const benchX=-6.00,benchZ=12.65;
-  for(const zz of [-.56,.56]){
-    earth.box(benchX,.139,benchZ+zz,.40,.178,.10,CREAM);
-    earth.box(benchX+.167,.365,benchZ+zz,.048,.29,.064,CREAM);
+  for(const xx of [-.56,.56]){
+    earth.box(benchX+xx,.139,benchZ,.10,.178,.40,CREAM);
+    earth.box(benchX+xx,.365,benchZ-.167,.064,.29,.048,CREAM);
   }
   for(let i=0;i<3;i++){
-    earth.box(benchX-.15+i*.145,.258,benchZ,.127,.055,1.34,0xf3baaf);
-    earth.box(benchX+.182,.353+i*.052,benchZ,.05,.043,1.34,0xf3baaf);
+    earth.box(benchX,.258,benchZ-.15+i*.145,1.34,.055,.127,0xf3baaf);
+    earth.box(benchX,.353+i*.052,benchZ-.182,1.34,.043,.05,0xf3baaf);
   }
   // Move the separate cafe table out of the pool lawn to the commercial shore.
   const tableX=12.60,tableZ=12.95;

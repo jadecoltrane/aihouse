@@ -69,6 +69,22 @@ for(const mobile of [true,false]){
  assert(!swimGroup.visible,"phase drift cannot reopen wet swimming");
  coast.userData.setCoastalWeather(0,0);
  assert(swimGroup.visible);
+ // Rain also clears outdoor tables, picnic/cafe guests and kayaks;
+ // the spread tables stay clear of the stall and each other.
+ const tables=coast.getObjectByName("coastal_outdoor_tables");
+ const dayPeak=coast.getObjectByName("coastal_day_peak_life");
+ assert(tables&&dayPeak&&tables.visible&&dayPeak.visible);
+ const tops=tables.children.filter(o=>o.geometry?.type==="CylinderGeometry"&&o.position.y>.3);
+ assert.equal(tops.length,2);
+ assert(Math.hypot(tops[0].position.x-tops[1].position.x,tops[0].position.z-tops[1].position.z)>4,"tables spread apart");
+ for(const t of tops)assert(Math.hypot(t.position.x-9.3,t.position.z-13.5)>2.4,"table clear of stall");
+ coast.userData.setCoastalWeather(.32,0);
+ assert(!tables.visible&&!dayPeak.visible,"rain clears outdoor tables and guests");
+ assert(state.kayaks.every(k=>!k.root.visible),"rain clears kayaks");
+ v.setPhaseMix([0,1,0,0],1);
+ assert(!tables.visible&&!dayPeak.visible,"phase mix cannot reopen rainy outdoor scene");
+ coast.userData.setCoastalWeather(0,0);
+ assert(tables.visible&&dayPeak.visible);
  v.dispose();
 }
 console.log("Larger precipitation, weather-aware swimmers, and rain umbrellas on moving visitors.");
