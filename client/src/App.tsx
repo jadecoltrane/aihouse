@@ -4,6 +4,7 @@ import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
 import { TeamBar } from "./TeamBar";
 import { RoomJournal } from "./RoomJournal";
+import { WorkbenchPanel } from "./Workbench";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import { awakeLighting,localHour } from "./house/continuousEnvironment";
@@ -54,7 +55,7 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
 };
 
-type Sheet = {kind:"member";memberId:string}|{kind:"journal"|"projects"|"detail"};
+type Sheet = {kind:"member";memberId:string}|{kind:"journal"|"projects"|"detail"|"workbench"};
 export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
@@ -99,12 +100,13 @@ export function App() {
       void queryClient.prefetchQuery({ queryKey: ["roomJournal"], queryFn: () => api.getRoomJournal({}), staleTime: 60000 });
       void queryClient.prefetchQuery({ queryKey: ["roundTable"], queryFn: () => api.listRoundTable({}), staleTime: 30000 });
       void queryClient.prefetchQuery({ queryKey: ["debates"], queryFn: () => api.listDebates({}), staleTime: 30000 });
+      void queryClient.prefetchQuery({ queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}), staleTime: 15000 });
     }, 1200);
     return () => window.clearTimeout(t);
   }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   const longRead=useCallback(()=>setHeight(88),[]);
-  const title=sheet?.kind==="member"?"成员状态":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":"成员状态 · 最近动态";
+  const title=sheet?.kind==="member"?"成员状态":sheet?.kind==="journal"?"别墅手账":sheet?.kind==="projects"?"别墅议事":sheet?.kind==="workbench"?"别墅工作台":"成员状态 · 最近动态";
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
@@ -115,13 +117,42 @@ export function App() {
         </select>
         <small title="灯光修订 2026-12-14 · R2">Open-Meteo{dayMode==="auto"&&asleep?" · 休息模式":""}</small>
       </div>}
+      {!pure&&!sheet&&<WorkbenchButton onOpen={()=>open({kind:"workbench"})}/>}
       <TeamBar hidden={pure||!!sheet} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
       {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure}/>}
     </main>
     {sheet&&<VillaSheet title={title} height={height} onHeight={setHeight} onClose={close}>
-      {sheet.kind==="member"?<MemberSheet key={sheet.memberId} memberId={sheet.memberId} onShowAll={openDrawer}/>:sheet.kind==="detail"?<DetailDrawer/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead} onTabChange={tab=>setHeight(tab==="projects"?45:65)}/>}
+      {sheet.kind==="member"?<MemberSheet key={sheet.memberId} memberId={sheet.memberId} onShowAll={openDrawer}/>:sheet.kind==="detail"?<DetailDrawer/>:sheet.kind==="workbench"?<WorkbenchPanel/>:<RoomJournal key={sheet.kind} initialTab={sheet.kind} onLongRead={longRead} onTabChange={tab=>setHeight(tab==="projects"?45:65)}/>}
     </VillaSheet>}
   </div>;
+}
+
+/**
+ * 工作台入口：左上角天气下面的一颗小药丸。有卡停在卡点等拍板时
+ * 带数字角标；没有就安安静静写「工作台」。只看和拍板，不派活。
+ */
+function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
+  const query = useQuery({
+    queryKey: ["workbenchCards"],
+    queryFn: () => api.listWorkbenchCards({}),
+    refetchInterval: 20000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 15000,
+  });
+  const waiting = (query.data?.cards ?? []).filter((c) => c.status === "waiting").length;
+  return (
+    <button
+      type="button"
+      className="villa-workbench-btn"
+      aria-label={waiting > 0 ? `打开别墅工作台，有 ${waiting} 张卡等你拍板` : "打开别墅工作台"}
+      onClick={onOpen}
+    >
+      工作台
+      {waiting > 0 && <span className="villa-workbench-badge" aria-hidden="true">{waiting}</span>}
+    </button>
+  );
 }
 
 /**

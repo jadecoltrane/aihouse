@@ -1,4 +1,5 @@
 import {dispatchActions} from "./dispatch-tasks";
+import {workbenchActions} from "./workbench";
 import {debateIndexShape,debateCreateShape,debateViewShape,debateAgentShape,listDebates,createDebateForJade,readDebateForJade,debateAgent} from "./debates-space";
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, count, desc, eq, lt } from "drizzle-orm";
@@ -126,6 +127,7 @@ const memberShape = z.object({
 
 export const Actions = {
   ...dispatchActions,
+  ...workbenchActions,
   listDebates:defineAction({description:"List Jade's debate archives; no wakeups.",request:z.object({}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicDebateList],handler:listDebates}),
   createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,privileged:[privileged.publicDebateCreate],handler:createDebateForJade}),
   readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string()}),response:debateViewShape,privileged:[privileged.publicDebateRead],async handler(ctx,args){return readDebateForJade(ctx,args.id);}}),

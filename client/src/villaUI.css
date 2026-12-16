@@ -56,3 +56,7 @@
 /* Weather is independent of the time-of-day button and hidden in pure view. */
 .villa-weather{position:absolute;left:12px;top:calc(9px + env(safe-area-inset-top));z-index:30;display:grid;gap:1px;justify-items:start;border-radius:17px;padding:5px 9px 4px;background:#fff9efed;color:#795b49;box-shadow:0 2px 12px #63412b24;max-width:55%;touch-action:manipulation}
 .villa-weather select{max-width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;min-height:24px;cursor:pointer}.villa-weather small{font-size:8px;opacity:.65;line-height:1.1;padding-left:3px}
+
+/* Workbench entry: sits under the weather pill, top-left. View/decide only. */
+.villa-workbench-btn{position:absolute;left:12px;top:calc(64px + env(safe-area-inset-top));z-index:30;display:inline-flex;align-items:center;gap:6px;border-radius:17px;padding:6px 12px;background:#fff9efed;color:#795b49;box-shadow:0 2px 12px #63412b24;font-size:12px;font-weight:700;touch-action:manipulation}
+.villa-workbench-badge{display:grid;place-items:center;min-width:18px;height:18px;border-radius:999px;background:#c98a3d;color:#fff;font-size:11px;padding:0 5px}

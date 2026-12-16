@@ -72,6 +72,39 @@ export const privateDebates = sqliteTable("private_debates",{
   id:text("id").primaryKey(),revision:integer("revision").notNull(),payload:text("payload").notNull(),
 });
 
+/**
+ * 工作台卡片：成员在仓库里做完一步、评审完，由叽（或成员本人经叽）
+ * 报一张卡进来。卡点规则：status=waiting 就是真停住，没有超时字段、
+ * 没有自动继续路径；Jade 点继续/改方向/先停才变状态。seen=0 的卡
+ * 服务端拒绝拍板（未看过不许继续）。截图可选，只在画面相关步骤带，
+ * 字节存 ctx.blobs，这里只存 key。
+ */
+export const workbenchCards = sqliteTable("workbench_cards", {
+  id: text("id").primaryKey(),
+  actor: text("actor").notNull(),
+  title: text("title").notNull(),
+  /** 改动说明：这一步改了什么，人话一句到几句。必填，报卡时没说明不算交付。 */
+  summary: text("summary").notNull(),
+  /** 改动文件列表，JSON 数组字符串。 */
+  changedFiles: text("changed_files").notNull().default("[]"),
+  reviewBy: text("review_by"),
+  reviewText: text("review_text"),
+  nextStep: text("next_step").notNull().default(""),
+  nextIfNot: text("next_if_not"),
+  commitSha: text("commit_sha"),
+  screenshotKey: text("screenshot_key"),
+  screenshotCaption: text("screenshot_caption"),
+  status: text("status", { enum: ["waiting", "continued", "redirected", "paused"] })
+    .notNull()
+    .default("waiting"),
+  seen: integer("seen").notNull().default(0),
+  directionNote: text("direction_note"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
+});
+
 // Single-person dispatch receipts are private to the space. Revision guards every transition.
 export const dispatchTasks=sqliteTable("dispatch_tasks",{
  id:text("id").primaryKey(),memberId:text("member_id",{enum:["chii","gemini","grok","gpt-chat","gpt-astra"]}).notNull(),task:text("task").notNull(),

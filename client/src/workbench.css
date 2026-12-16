@@ -1,0 +1,34 @@
+/* 工作台卡片流：住在抽屉里，沿用手账的纸面色，不另起一套视觉。 */
+.wb-panel{font-size:14px;line-height:1.6}
+.wb-intro{color:#8b7462;margin:2px 0 10px}
+.wb-count{font-weight:700;margin:0 0 10px}
+.wb-card{background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:0 0 10px;padding:12px;overflow-wrap:anywhere}
+.wb-card.wb-unseen{border-color:#e1b965;box-shadow:0 0 0 1px #e1b96555}
+.wb-meta{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;color:#9d8068;font-size:11px;margin-bottom:4px}
+.wb-status{border-radius:999px;padding:2px 8px;font-weight:700;background:#f3e7d3;color:#795b49}
+.wb-status-waiting{background:#f6e1c3;color:#7b4d2b}
+.wb-status-continued{background:#dff2e4;color:#2f5e47}
+.wb-status-redirected{background:#ece7fb;color:#4c4370}
+.wb-status-paused{background:#eceae6;color:#77706a}
+.wb-title{font-weight:700;font-size:15px;margin:2px 0}
+.wb-unseen-tag{color:#a4762a;font-size:12px;font-weight:700;margin:0 0 4px}
+.wb-summary{white-space:pre-wrap;margin:4px 0}
+.wb-shot{margin:8px 0}
+.wb-shot img{width:100%;border-radius:10px;border:1px solid #efdfcd;display:block}
+.wb-shot figcaption{color:#9d8068;font-size:12px;margin-top:4px}
+.wb-expand{color:#8b6138;text-decoration:underline;padding:4px 0}
+.wb-detail h4{font-weight:700;margin:10px 0 4px;color:#795b49}
+.wb-files{list-style:none;margin:0;padding:0;font-size:12px;color:#6d5744}
+.wb-files li{padding:2px 0;border-bottom:1px dashed #f0e2d0;overflow-wrap:anywhere}
+.wb-commit{display:inline-block;margin-top:6px;color:#8b6138;text-decoration:underline;font-size:13px}
+.wb-review{white-space:pre-wrap;background:#fffaf0;border:1px solid #f0e2d0;border-radius:10px;padding:8px 10px}
+.wb-muted{color:#9a8474}
+.wb-actions{margin-top:10px;border-top:1px solid #f0e2d0;padding-top:10px}
+.wb-row{display:flex;gap:8px;flex-wrap:wrap}
+.wb-btn{flex:1;min-width:86px;border-radius:999px;border:1px solid #e7d1b6;background:#fffdf7;padding:8px 10px;font-weight:700;color:#594333}
+.wb-btn-main{background:#e7c997;border-color:#c79b61}
+.wb-btn:disabled{opacity:.45}
+.wb-redirect textarea{width:100%;background:#fffdf7;border:1px solid #e7d1b6;border-radius:10px;padding:8px;margin-bottom:8px;resize:vertical}
+.wb-hint{color:#9a8474;font-size:12px;margin:8px 0 0}
+.wb-error{color:#9b5b43;margin:8px 0 0}
+.wb-decided{color:#8b7462;font-size:13px;margin:10px 0 0;border-top:1px solid #f0e2d0;padding-top:8px}

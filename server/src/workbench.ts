@@ -1,0 +1,219 @@
+import { defineAction, z, type Ctx } from "@hatch/space-sdk";
+import { desc, eq } from "drizzle-orm";
+import * as schema from "./schema";
+
+/**
+ * 别墅工作台（最小版）：仓库仍是干活的地方，这里只看和拍板。
+ *
+ * 卡点规则（2026-12-16 定）：
+ * - 一步做完先报一张卡，status=waiting 就停住，没有超时、没有
+ *   任何自动继续的路径；Jade 点了按钮才变状态。
+ * - 没看过的卡（seen=0）服务端直接拒绝拍板，不靠前端自觉。
+ * - 每张卡必须带改动说明（summary 必填）和下一步；截图可选，
+ *   只有画面相关的步骤才带，字节存 blobs、库里只存 key，
+ *   截图只在工作台里给 Jade 看，不往外发。
+ */
+
+const table = schema.workbenchCards;
+
+const cardShape = z.object({
+  id: z.string(),
+  actor: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  changedFiles: z.array(z.string()),
+  reviewBy: z.string().nullable(),
+  reviewText: z.string().nullable(),
+  nextStep: z.string(),
+  nextIfNot: z.string().nullable(),
+  commitSha: z.string().nullable(),
+  screenshotUrl: z.string().nullable(),
+  screenshotCaption: z.string().nullable(),
+  status: z.enum(["waiting", "continued", "redirected", "paused"]),
+  seen: z.boolean(),
+  directionNote: z.string().nullable(),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+});
+type CardOut = z.infer<typeof cardShape>;
+
+function parseFiles(raw: string): string[] {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut> {
+  return {
+    id: row.id,
+    actor: row.actor,
+    title: row.title,
+    summary: row.summary,
+    changedFiles: parseFiles(row.changedFiles),
+    reviewBy: row.reviewBy ?? null,
+    reviewText: row.reviewText ?? null,
+    nextStep: row.nextStep,
+    nextIfNot: row.nextIfNot ?? null,
+    commitSha: row.commitSha ?? null,
+    screenshotUrl: row.screenshotKey ? await ctx.blobs.getUrl(row.screenshotKey) : null,
+    screenshotCaption: row.screenshotCaption ?? null,
+    status: row.status,
+    seen: row.seen === 1,
+    directionNote: row.directionNote ?? null,
+    createdAt: row.createdAt.toISOString(),
+    decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
+  };
+}
+
+async function readRow(ctx: Ctx, id: string) {
+  const [row] = await ctx
+    .db<typeof schema>()
+    .select()
+    .from(table)
+    .where(eq(table.id, id))
+    .limit(1);
+  if (!row) throw Error("这张卡找不到了，刷新后再试。");
+  return row;
+}
+
+export const workbenchActions = {
+  listWorkbenchCards: defineAction({
+    description:
+      "List workbench checkpoint cards, newest first: each finished repo step with its change summary, changed files, review, proposed next step and Jade's decision state. Waiting cards never expire or auto-continue.",
+    request: z.object({}),
+    response: z.object({ cards: z.array(cardShape) }),
+    async handler(ctx) {
+      const rows = await ctx
+        .db<typeof schema>()
+        .select()
+        .from(table)
+        .orderBy(desc(table.createdAt))
+        .limit(100);
+      const cards: CardOut[] = [];
+      for (const row of rows) cards.push(await toOut(ctx, row));
+      return { cards };
+    },
+  }),
+
+  reportWorkbenchStep: defineAction({
+    description:
+      "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; attach a screenshot only for visual steps (PNG/JPEG/WebP, generated locally from the real build).",
+    request: z.object({
+      actor: z.string().trim().min(1).max(40),
+      title: z.string().trim().min(1).max(120),
+      summary: z.string().trim().min(1).max(2000),
+      changedFiles: z.array(z.string().trim().min(1).max(300)).max(60).default([]),
+      reviewBy: z.string().trim().max(40).optional(),
+      reviewText: z.string().trim().max(4000).optional(),
+      nextStep: z.string().trim().min(1).max(500),
+      nextIfNot: z.string().trim().max(500).optional(),
+      commitSha: z.string().trim().max(64).optional(),
+      screenshot: z
+        .object({
+          dataBase64: z.string().min(1),
+          mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+          caption: z.string().trim().max(200).optional(),
+        })
+        .optional(),
+    }),
+    response: cardShape,
+    async handler(ctx, args) {
+      const id = `W-${crypto.randomUUID()}`;
+      let screenshotKey: string | null = null;
+      if (args.screenshot) {
+        const bin = atob(args.screenshot.dataBase64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        screenshotKey = `workbench/${id}`;
+        await ctx.blobs.put(screenshotKey, bytes, { contentType: args.screenshot.mimeType });
+      }
+      const [row] = await ctx
+        .db<typeof schema>()
+        .insert(table)
+        .values({
+          id,
+          actor: args.actor,
+          title: args.title,
+          summary: args.summary,
+          changedFiles: JSON.stringify(args.changedFiles),
+          reviewBy: args.reviewBy ?? null,
+          reviewText: args.reviewText ?? null,
+          nextStep: args.nextStep,
+          nextIfNot: args.nextIfNot ?? null,
+          commitSha: args.commitSha ?? null,
+          screenshotKey,
+          screenshotCaption: args.screenshot?.caption ?? null,
+          status: "waiting",
+          seen: 0,
+        })
+        .returning();
+      if (!row) throw Error("卡没报上，再试一次。");
+      ctx.invalidateQueries(["workbenchCards"]);
+      return toOut(ctx, row);
+    },
+  }),
+
+  markWorkbenchSeen: defineAction({
+    description:
+      "Mark one workbench card as seen by Jade. A card cannot be decided (continue/redirect) until it has been seen; pausing is always allowed.",
+    request: z.object({ id: z.string() }),
+    response: cardShape,
+    async handler(ctx, args) {
+      const row = await readRow(ctx, args.id);
+      if (row.seen === 1) return toOut(ctx, row);
+      const [next] = await ctx
+        .db<typeof schema>()
+        .update(table)
+        .set({ seen: 1 })
+        .where(eq(table.id, args.id))
+        .returning();
+      if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      ctx.invalidateQueries(["workbenchCards"]);
+      return toOut(ctx, next);
+    },
+  }),
+
+  decideWorkbenchCard: defineAction({
+    description:
+      "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting.",
+    request: z.object({
+      id: z.string(),
+      decision: z.enum(["continue", "redirect", "pause"]),
+      note: z.string().trim().max(500).optional(),
+    }),
+    response: cardShape,
+    async handler(ctx, args) {
+      const row = await readRow(ctx, args.id);
+      if (row.status !== "waiting") throw Error("这张卡已经拍过板了，刷新看看。");
+      if (args.decision !== "pause" && row.seen !== 1) {
+        throw Error("这张卡还没看过，先打开看看再拍板。");
+      }
+      if (args.decision === "redirect" && !args.note) {
+        throw Error("改方向要先写一句新方向是什么。");
+      }
+      const status =
+        args.decision === "continue"
+          ? ("continued" as const)
+          : args.decision === "redirect"
+            ? ("redirected" as const)
+            : ("paused" as const);
+      const [next] = await ctx
+        .db<typeof schema>()
+        .update(table)
+        .set({
+          status,
+          seen: 1,
+          directionNote: args.decision === "redirect" ? (args.note ?? null) : null,
+          decidedAt: new Date(),
+        })
+        .where(eq(table.id, args.id))
+        .returning();
+      if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      ctx.invalidateQueries(["workbenchCards"]);
+      return toOut(ctx, next);
+    },
+  }),
+};
