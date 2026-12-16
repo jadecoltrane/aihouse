@@ -14,6 +14,7 @@ const FIELDS = actionFields<typeof Actions>();
 type ListResp = ApiResponse<typeof api, "listWorkbenchCards">;
 type Card = ListResp["cards"][number];
 type Heartbeat = NonNullable<ListResp["heartbeat"]>;
+type WorkbenchProject = NonNullable<ListResp["projects"]>[number];
 
 const STATUS_LABEL: Record<Card["status"], string> = {
   waiting: "停在卡点，等你拍板",
@@ -21,6 +22,43 @@ const STATUS_LABEL: Record<Card["status"], string> = {
   redirected: "已按新方向",
   paused: "先停着",
 };
+
+const PROJECT_STATUS_LABEL: Record<WorkbenchProject["status"], string> = {
+  active: "推进中",
+  paused: "暂挂候命",
+  done: "已结项",
+};
+
+const OWNER_OPTIONS = [
+  { id: "chii", label: "小叽" },
+  { id: "gemini", label: "Gemini" },
+  { id: "gemini-web", label: "Gemini 网页" },
+  { id: "gpt-chat", label: "GPT 网页" },
+  { id: "gpt-astra", label: "GPT 命令行" },
+  { id: "grok", label: "Grok" },
+];
+
+/** 把多行步骤文本解析成干净的步骤数组（支持带序号、勾选框或纯一行一步）。 */
+export function parseProjectStepLines(raw: string): Array<{ title: string }> {
+  return raw
+    .split("\n")
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^(?:[-*·•]\s+(?:\[[ xX]\]\s+)?|\d+[.)、]\s+)/, "")
+        .trim(),
+    )
+    .filter(Boolean)
+    .slice(0, 30)
+    .map((title) => ({ title: title.slice(0, 120) }));
+}
+
+function repoUrl(repo: string): string | null {
+  const clean = repo.trim();
+  if (/^https?:\/\//i.test(clean)) return clean;
+  if (/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(clean)) return `https://github.com/${clean}`;
+  return null;
+}
 
 const MEMBER_LABELS: Record<string, string> = {
   chii: "小叽",
@@ -125,17 +163,21 @@ function cardStripeState(card: Card): {
 
 /**
  * 工作台顶部三层紧凑 GPS 坐标条：
- * - 第一层主坐标：项目 · 第几步/共几步 · 谁在干（带小头像）
- * - 第二层元信息：模式（大项目/日常直通） · 审级 · 耗时（超时变黄）
- * - 第三层提示（仅在异常/超时/里程碑提醒时显示，无则隐藏）
- * 没任务时整体隐藏，不占屏幕。
+ * - 第一层主坐标：项目 · 第几步/共几步 · 谁在干 / 当前步内容（带小头像）
+ * - 第二层元信息：模式（大项目/日常直通） · 审级/状态 · 耗时或待拍板数
+ * - 第三层提示（仅在异常/超时/里程碑提醒/大项目待拍板时显示，无则隐藏）
+ * 没任务也没录项目时整体隐藏，不占屏幕。
  */
 function WorkbenchGpsBar({
   heartbeat,
   members,
+  focusedProject,
+  waitingCount,
 }: {
   heartbeat: Heartbeat | null;
   members: Array<{ id: string; name: string; status: "working" | "idle"; task: string | null; updated_at: string; animal: Figure }>;
+  focusedProject: WorkbenchProject | null;
+  waitingCount: number;
 }) {
   const now = Date.now();
   if (heartbeat?.active) {
@@ -144,6 +186,7 @@ function WorkbenchGpsBar({
     const projectName =
       heartbeat.project?.trim() ||
       heartbeat.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() ||
+      focusedProject?.name ||
       "粉色别墅";
     const stepText =
       typeof heartbeat.stepIndex === "number" && typeof heartbeat.totalSteps === "number" && heartbeat.totalSteps > 0
@@ -188,36 +231,78 @@ function WorkbenchGpsBar({
   }
 
   const working = members.filter((m) => m.status === "working");
-  if (!working.length) return null;
-  const primary = working[0]!;
-  const elapsed = Math.max(0, now - new Date(primary.updated_at).getTime());
-  const overdue = elapsed >= 15 * 60000;
+  if (working.length) {
+    const primary = working[0]!;
+    const elapsed = Math.max(0, now - new Date(primary.updated_at).getTime());
+    const overdue = elapsed >= 15 * 60000;
+    const stepBadge = focusedProject ? `第 ${focusedProject.currentStep}/${focusedProject.totalSteps} 步` : null;
+    return (
+      <div className={"wb-gps" + (overdue ? " wb-gps-warn" : "")} role="status" aria-live="polite">
+        <div className="wb-gps-row1">
+          <span className="wb-gps-avatar-wrap">
+            <MemberHead figure={primary.animal} status="working" size={22} />
+            <span className="wb-hb-dot" aria-hidden="true" />
+          </span>
+          <span className="wb-gps-main">
+            <span className="wb-gps-project">{focusedProject?.name ?? "粉色别墅"}</span>
+            {stepBadge ? <>{" · "}<strong>{stepBadge}</strong></> : null}
+            {" · "}
+            <strong>{primary.name}</strong>
+            {working.length > 1 ? ` 等 ${working.length} 位` : ""}
+            {" 正在干活"}
+            {primary.task ? `（${primary.task}）` : ""}
+          </span>
+        </div>
+        <div className="wb-gps-row2">
+          <span className="wb-gps-chip">{focusedProject ? (MODE_LABELS[focusedProject.runMode] ?? "大项目模式") : "进行中"}</span>
+          <span className="wb-gps-time">
+            {formatDurationMs(elapsed)}
+            {overdue ? "（已超时）" : ""}
+          </span>
+        </div>
+        {overdue && (
+          <div className="wb-gps-row3">
+            <span>耗时偏长，可留意是否需要小叽介入核对</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!focusedProject) return null;
+  const currentStepItem = focusedProject.steps[focusedProject.currentStep - 1];
+  const stepTitle = currentStepItem?.title ?? `第 ${focusedProject.currentStep} 步`;
+  const standbyTip = focusedProject.milestonePendingApproval
+    ? "已走到里程碑节点，等你看过拍板后再往下推进"
+    : waitingCount > 0
+      ? `有 ${waitingCount} 张卡等你看过并拍板，没签字不会自己往下跑`
+      : null;
+
   return (
-    <div className={"wb-gps" + (overdue ? " wb-gps-warn" : "")} role="status" aria-live="polite">
+    <div className={"wb-gps wb-gps-standby" + (focusedProject.milestonePendingApproval ? " wb-gps-warn" : "")} role="status" aria-live="polite">
       <div className="wb-gps-row1">
         <span className="wb-gps-avatar-wrap">
-          <MemberHead figure={primary.animal} status="working" size={22} />
-          <span className="wb-hb-dot" aria-hidden="true" />
+          <MemberHead figure={figureOfMember(focusedProject.currentOwner)} status="idle" size={22} />
+          <span className="wb-hb-dot wb-hb-dot-idle" aria-hidden="true" />
         </span>
         <span className="wb-gps-main">
-          <span className="wb-gps-project">粉色别墅</span>
+          <span className="wb-gps-project">{focusedProject.name}</span>
           {" · "}
-          <strong>{primary.name}</strong>
-          {working.length > 1 ? ` 等 ${working.length} 位` : ""}
-          {" 正在干活"}
-          {primary.task ? `（${primary.task}）` : ""}
+          <strong>第 {focusedProject.currentStep}/{focusedProject.totalSteps} 步</strong>
+          {" · "}
+          <span>{stepTitle}</span>
         </span>
       </div>
       <div className="wb-gps-row2">
-        <span className="wb-gps-chip">进行中</span>
+        <span className="wb-gps-chip">{MODE_LABELS[focusedProject.runMode] ?? "大项目模式"}</span>
+        <span className="wb-gps-chip">{PROJECT_STATUS_LABEL[focusedProject.status]}</span>
         <span className="wb-gps-time">
-          {formatDurationMs(elapsed)}
-          {overdue ? "（已超时）" : ""}
+          {waitingCount > 0 ? `待拍板 ${waitingCount} 张` : `当前负责：${memberLabel(focusedProject.currentOwner)}`}
         </span>
       </div>
-      {overdue && (
+      {standbyTip && (
         <div className="wb-gps-row3">
-          <span>耗时偏长，可留意是否需要小叽介入核对</span>
+          <span>{standbyTip}</span>
         </div>
       )}
     </div>
@@ -590,6 +675,359 @@ function groupHistoryByStep(cards: Card[]): Array<{ stepLabel: string; cards: Ca
   return Array.from(map.entries()).map(([stepLabel, groupCards]) => ({ stepLabel, cards: groupCards }));
 }
 
+/** 新建项目 / 录入已有项目与当前步骤（纯登记与进度管理，不恢复派活入口）。 */
+function ProjectRegisterForm({
+  mode,
+  onCancel,
+  onSaved,
+}: {
+  mode: "new" | "imported";
+  onCancel: () => void;
+  onSaved: (name: string) => void;
+}) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [repo, setRepo] = useState("");
+  const [summary, setSummary] = useState("");
+  const [stepsText, setStepsText] = useState(
+    mode === "new"
+      ? "1. 调研参考与敲定方案\n2. 搭建核心功能\n3. 联调核对与收尾"
+      : "1. 已完成的前期步骤\n2. 当前正在做的这一步\n3. 后面计划要做的事",
+  );
+  const parsedSteps = parseProjectStepLines(stepsText);
+  const [currentStep, setCurrentStep] = useState(mode === "imported" ? 2 : 1);
+  const [status, setStatus] = useState<"active" | "paused" | "done">("active");
+  const [owner, setOwner] = useState("chii");
+  const [runMode, setRunMode] = useState<"major-project" | "daily-direct">("major-project");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const clampedStep = Math.max(1, Math.min(Math.max(1, parsedSteps.length), currentStep));
+  const mustBeMajor = mode === "new" || parsedSteps.length > 1;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanName = name.trim();
+    if (!cleanName) {
+      setError("先给项目起个名字。");
+      return;
+    }
+    if (parsedSteps.length === 0) {
+      setError("至少写 1 个步骤，一行写一步就行。");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await api.registerWorkbenchProject({
+        name: cleanName,
+        repo: repo.trim(),
+        summary: summary.trim(),
+        origin: mode,
+        runMode: mustBeMajor ? "major-project" : runMode,
+        status,
+        steps: parsedSteps,
+        currentStep: mode === "new" ? 1 : clampedStep,
+        currentOwner: owner,
+        milestoneInterval: 3,
+      });
+      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      await qc.invalidateQueries({ queryKey: ["workbenchProjects"] });
+      onSaved(saved.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "没存上，稍后再试一次。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="wb-proj-form" onSubmit={(e) => void submit(e)}>
+      <div className="wb-proj-form-head">
+        <h4>{mode === "new" ? "新建项目" : "录入已有项目和当前步骤"}</h4>
+        <button type="button" className="wb-expand" onClick={onCancel}>收起</button>
+      </div>
+      <p className="wb-proj-form-hint">
+        {mode === "new"
+          ? "新建项目默认走「大项目模式」并从第 1 步开始，每步做完等你看过拍板再往下走。"
+          : "把已经在做的老项目补录进来，选好现在走到第几步，前面的步骤会自动标成已完成。"}
+      </p>
+      <label className="wb-field">
+        <span>项目名称</span>
+        <input
+          type="text"
+          maxLength={60}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={mode === "new" ? "比如：作品集改版" : "比如：Portfolio 或 个人知识库"}
+        />
+      </label>
+      <label className="wb-field">
+        <span>仓库地址（选填）</span>
+        <input
+          type="text"
+          maxLength={160}
+          value={repo}
+          onChange={(e) => setRepo(e.target.value)}
+          placeholder="比如：jadecoltrane/Portfolio"
+        />
+      </label>
+      <label className="wb-field">
+        <span>一句话说明（选填）</span>
+        <input
+          type="text"
+          maxLength={400}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder="这个项目主要做什么、做到哪一步算完成"
+        />
+      </label>
+      <label className="wb-field">
+        <span>步骤地图（一行写一步，按顺序填，共识别 {parsedSteps.length} 步）</span>
+        <textarea
+          rows={4}
+          value={stepsText}
+          onChange={(e) => setStepsText(e.target.value)}
+          placeholder={"1. 第一步做什么\n2. 第二步做什么\n3. 第三步做什么"}
+        />
+      </label>
+      {mode === "imported" && parsedSteps.length > 0 && (
+        <label className="wb-field">
+          <span>现在走到第几步（前面的步骤会自动标已完成）</span>
+          <select
+            value={clampedStep}
+            onChange={(e) => setCurrentStep(Number(e.target.value))}
+          >
+            {parsedSteps.map((s, idx) => (
+              <option key={idx} value={idx + 1}>
+                第 {idx + 1}/{parsedSteps.length} 步：{s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="wb-field-row">
+        <label className="wb-field">
+          <span>当前负责</span>
+          <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+            {OWNER_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>{o.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="wb-field">
+          <span>项目状态</span>
+          <select value={status} onChange={(e) => setStatus(e.target.value as "active" | "paused" | "done")}>
+            <option value="active">推进中</option>
+            <option value="paused">暂挂候命</option>
+            <option value="done">已结项</option>
+          </select>
+        </label>
+      </div>
+      {!mustBeMajor && (
+        <label className="wb-field">
+          <span>运行模式（单步小项可选）</span>
+          <select value={runMode} onChange={(e) => setRunMode(e.target.value as "major-project" | "daily-direct")}>
+            <option value="major-project">大项目模式（做完等你看再发）</option>
+            <option value="daily-direct">日常直通（非敏感单步，机器检查全过直接发）</option>
+          </select>
+        </label>
+      )}
+      {error && <p role="alert" className="wb-error">{error}</p>}
+      <div className="wb-row">
+        <button type="submit" className="wb-btn wb-btn-main" disabled={busy}>
+          {busy ? "正在保存…" : mode === "new" ? "保存新建项目" : "保存并录入进度"}
+        </button>
+        <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={onCancel}>
+          先不填
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** 当前选中项目的步骤地图与进度卡片（支持查看每一步和手动调整当前步骤）。 */
+function ProjectProgressCard({ project }: { project: WorkbenchProject }) {
+  const qc = useQueryClient();
+  const [openMap, setOpenMap] = useState(false);
+  const [editingSteps, setEditingSteps] = useState(false);
+  const [stepsDraft, setStepsDraft] = useState(() =>
+    project.steps.map((s) => `${s.index}. ${s.title}`).join("\n"),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const currentItem = project.steps[project.currentStep - 1];
+  const doneCount = project.status === "done" ? project.totalSteps : Math.max(0, project.currentStep - 1);
+  const pct = Math.round((doneCount / Math.max(1, project.totalSteps)) * 100);
+  const gitUrl = repoUrl(project.repo);
+
+  async function patchProject(patch: {
+    currentStep?: number;
+    status?: "active" | "paused" | "done";
+    currentOwner?: string;
+    steps?: Array<{ title: string }>;
+  }) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.updateWorkbenchProject({ id: project.id, ...patch });
+      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      await qc.invalidateQueries({ queryKey: ["workbenchProjects"] });
+      setEditingSteps(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "没更新上，刷新后再试。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="wb-proj-card" aria-label={`项目 ${project.name} 的当前进度`}>
+      <div className="wb-proj-card-top">
+        <div className="wb-proj-card-title">
+          <strong>{project.name}</strong>
+          <span className={"wb-proj-badge wb-proj-badge-" + project.status}>{PROJECT_STATUS_LABEL[project.status]}</span>
+          <span className="wb-proj-badge">{MODE_LABELS[project.runMode] ?? "大项目模式"}</span>
+        </div>
+        {gitUrl && (
+          <a className="wb-proj-repo" href={gitUrl} target="_blank" rel="noreferrer">
+            {project.repo} ↗
+          </a>
+        )}
+      </div>
+      {project.summary && <p className="wb-proj-summary">{project.summary}</p>}
+      <div className="wb-proj-step-now">
+        <span>
+          当前第 <strong>{project.currentStep}/{project.totalSteps}</strong> 步：{currentItem?.title ?? `第 ${project.currentStep} 步`}
+        </span>
+        <span className="wb-proj-pct">已完成 {doneCount}/{project.totalSteps}</span>
+      </div>
+      <div className="wb-proj-bar-track" aria-hidden="true">
+        <span className="wb-proj-bar-fill" style={{ width: `${Math.max(6, pct)}%` }} />
+      </div>
+      <div className="wb-proj-card-foot">
+        <button
+          type="button"
+          className="wb-expand"
+          aria-expanded={openMap}
+          onClick={() => {
+            setOpenMap((v) => !v);
+            setStepsDraft(project.steps.map((s) => `${s.index}. ${s.title}`).join("\n"));
+          }}
+        >
+          {openMap ? "收起步骤地图" : `查看步骤地图 / 调整当前步（共 ${project.totalSteps} 步）`}
+        </button>
+      </div>
+      {openMap && (
+        <div className="wb-proj-map">
+          <ol className="wb-proj-steps">
+            {project.steps.map((step) => {
+              const isDone = project.status === "done" || step.index < project.currentStep;
+              const isCurrent = project.status !== "done" && step.index === project.currentStep;
+              return (
+                <li
+                  key={step.id}
+                  className={
+                    "wb-proj-step-item " +
+                    (isCurrent ? "wb-step-current" : isDone ? "wb-step-done" : "wb-step-todo")
+                  }
+                >
+                  <span className="wb-step-mark" aria-hidden="true">
+                    {isDone ? "✓" : isCurrent ? "●" : "○"}
+                  </span>
+                  <span className="wb-step-text">
+                    第 {step.index} 步：{step.title}
+                  </span>
+                  {!isCurrent && (
+                    <button
+                      type="button"
+                      className="wb-step-set"
+                      disabled={busy}
+                      onClick={() =>
+                        void patchProject({
+                          currentStep: step.index,
+                          ...(project.status === "done" ? { status: "active" } : {}),
+                        })
+                      }
+                    >
+                      设为当前步
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="wb-proj-quick-controls">
+            <label className="wb-inline-select">
+              <span>状态</span>
+              <select
+                value={project.status}
+                disabled={busy}
+                onChange={(e) => void patchProject({ status: e.target.value as "active" | "paused" | "done" })}
+              >
+                <option value="active">推进中</option>
+                <option value="paused">暂挂候命</option>
+                <option value="done">已结项</option>
+              </select>
+            </label>
+            <label className="wb-inline-select">
+              <span>负责</span>
+              <select
+                value={project.currentOwner}
+                disabled={busy}
+                onChange={(e) => void patchProject({ currentOwner: e.target.value })}
+              >
+                {OWNER_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="wb-expand"
+              onClick={() => setEditingSteps((v) => !v)}
+            >
+              {editingSteps ? "取消改步骤" : "编辑步骤列表"}
+            </button>
+          </div>
+          {editingSteps && (
+            <div className="wb-proj-steps-edit">
+              <textarea
+                rows={4}
+                value={stepsDraft}
+                onChange={(e) => setStepsDraft(e.target.value)}
+                aria-label="编辑步骤列表"
+              />
+              <div className="wb-row">
+                <button
+                  type="button"
+                  className="wb-btn wb-btn-main"
+                  disabled={busy}
+                  onClick={() => {
+                    const next = parseProjectStepLines(stepsDraft);
+                    if (!next.length) {
+                      setError("至少留 1 个步骤。");
+                      return;
+                    }
+                    void patchProject({ steps: next });
+                  }}
+                >
+                  保存步骤地图
+                </button>
+                <button type="button" className="wb-btn wb-btn-small" onClick={() => setEditingSteps(false)}>
+                  算了
+                </button>
+              </div>
+            </div>
+          )}
+          {error && <p role="alert" className="wb-error">{error}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function WorkbenchPanel() {
   const query = useQuery({
     queryKey: ["workbenchCards"],
@@ -609,26 +1047,114 @@ export function WorkbenchPanel() {
   });
   const [project, setProject] = useState("全部");
   const [showHistory, setShowHistory] = useState(false);
+  const [registerMode, setRegisterMode] = useState<"new" | "imported" | null>(null);
   const cards = query.data?.cards ?? [];
   const heartbeat = query.data?.heartbeat ?? null;
+  const registeredProjects = query.data?.projects ?? [];
+  const projectByName = new Map(registeredProjects.map((p) => [p.name, p]));
   const seats = displaySeats(memberStatus.data?.members ?? []);
-  const projects = ["全部", ...Array.from(new Set(cards.map(projectOf)))];
+  const projectNames = [
+    "全部",
+    ...Array.from(new Set([...registeredProjects.map((p) => p.name), ...cards.map(projectOf)])),
+  ];
   const scoped = project === "全部" ? cards : cards.filter((c) => projectOf(c) === project);
   const waiting = scoped.filter((c) => c.status === "waiting");
   const history = scoped.filter((c) => c.status !== "waiting");
   const historyGroups = groupHistoryByStep(history);
   const unseen = waiting.filter((c) => !c.seen).length;
+
+  const selectedProjectObj = project !== "全部" ? (projectByName.get(project) ?? null) : null;
+  const focusedProject =
+    selectedProjectObj ??
+    registeredProjects.find((p) => p.status === "active") ??
+    registeredProjects[0] ??
+    null;
+
   return (
     <div className="wb-panel">
-      <WorkbenchGpsBar heartbeat={heartbeat} members={seats} />
+      <WorkbenchGpsBar
+        heartbeat={heartbeat}
+        members={seats}
+        focusedProject={focusedProject}
+        waitingCount={waiting.length}
+      />
       <CompanionStrip members={seats} />
-      {projects.length > 2 && (
+      <div className="wb-proj-toolbar">
         <nav className="wb-projects" aria-label="按项目看">
-          {projects.map((name) => (
-            <button key={name} type="button" aria-pressed={project === name} onClick={() => setProject(name)}>{name}</button>
-          ))}
+          {projectNames.map((name) => {
+            const pObj = projectByName.get(name);
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={project === name}
+                onClick={() => setProject(name)}
+              >
+                <span>{name}</span>
+                {pObj && (
+                  <span className="wb-proj-pill-step">
+                    {pObj.currentStep}/{pObj.totalSteps}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
+        <div className="wb-proj-actions">
+          <button
+            type="button"
+            className="wb-proj-add-btn"
+            aria-expanded={registerMode === "new"}
+            onClick={() => setRegisterMode((m) => (m === "new" ? null : "new"))}
+          >
+            ＋ 新建项目
+          </button>
+          <button
+            type="button"
+            className="wb-proj-add-btn wb-proj-import-btn"
+            aria-expanded={registerMode === "imported"}
+            onClick={() => setRegisterMode((m) => (m === "imported" ? null : "imported"))}
+          >
+            录入已有项目
+          </button>
+        </div>
+      </div>
+
+      {registerMode && (
+        <ProjectRegisterForm
+          key={registerMode}
+          mode={registerMode}
+          onCancel={() => setRegisterMode(null)}
+          onSaved={(savedName) => {
+            setRegisterMode(null);
+            setProject(savedName);
+          }}
+        />
       )}
+
+      {selectedProjectObj ? (
+        <ProjectProgressCard key={selectedProjectObj.id} project={selectedProjectObj} />
+      ) : registeredProjects.length > 0 && (
+        <div className="wb-proj-overview" aria-label="已录入项目一览">
+          {registeredProjects.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="wb-proj-mini"
+              onClick={() => setProject(p.name)}
+            >
+              <span className="wb-proj-mini-head">
+                <strong>{p.name}</strong>
+                <span className={"wb-proj-badge wb-proj-badge-" + p.status}>{PROJECT_STATUS_LABEL[p.status]}</span>
+              </span>
+              <span className="wb-proj-mini-step">
+                第 {p.currentStep}/{p.totalSteps} 步 · {p.steps[p.currentStep - 1]?.title ?? `第 ${p.currentStep} 步`}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {scoped.length > 0 && (
         <p className="wb-count" role="status">
           {project === "全部" ? "全部项目" : project}：待你拍板 {waiting.length} 张{unseen > 0 ? `（${unseen} 张还没看）` : ""}，已归档 {history.length} 张。
@@ -641,7 +1167,7 @@ export function WorkbenchPanel() {
       )}
       {!query.data && !query.isError && <SheetSkeleton />}
       {query.data && cards.length === 0 && (
-        <p className="room-empty">还没有工作卡。成员在仓库里做完一步、评审完，卡就会出现在这里等你拍板。</p>
+        <p className="room-empty">还没有待拍板的工作卡。上面的项目进度已经录好，成员在仓库做完一步、评审完，卡就会出现在这里等你拍板。</p>
       )}
       {query.data && cards.length > 0 && waiting.length === 0 && (
         <p className="room-empty">现在没有等你拍板的事，大家都在安静候命。</p>

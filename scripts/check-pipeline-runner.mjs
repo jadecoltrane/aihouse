@@ -19,6 +19,7 @@ import {
   stripStationmasterState, parseDecisionNotes,
   evaluateEvidenceIssues, fileAppeal, listAppeals, ruleAppeal,
   parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
+  listProjects, registerProject, updateProjectProgress,
   isHumanOwner, enqueuePublishRequest, getPublishStatus, ackPublishRequest,
   splitItemizedDecision, listDeferredBranches,
 } from "../status-bridge/src/pipeline-host.mjs";
@@ -502,13 +503,57 @@ const rbRes = await router.routeDecision({
 });
 assert.equal(rbRes.action, "rollback-requested", "退回旧版申请只能通知小叽安全处理，绝不自动启动施工或硬回滚");
 
-// 工作台 UI 五项结构核查（三层 GPS、三段色条带文字、头像陪伴无派活、逐条/退回带句、历史按步骤折叠）
+// 第五轮新增校验：项目台账（新建项目 / 录入已有项目与当前步骤 / 调步与 step-map 同步 / GPS 待命显示）
+const projState = mkdtempSync(join(tmpdir(), "pipeline-proj-"));
+const createdProj = registerProject({
+  stateDir: projState,
+  name: "新作品集",
+  repo: "jadecoltrane/Portfolio",
+  summary: "整理年度代表项目并导出作品集",
+  origin: "new",
+  runMode: "daily-direct", // 新建项目必须被护栏强制锁为大项目模式
+  steps: ["调研参考", "补齐截图", "排版导出"],
+  currentStep: 1,
+});
+assert.equal(createdProj.runMode, "major-project", "新建项目必须强制走大项目模式");
+assert.equal(createdProj.currentStep, 1);
+assert.equal(createdProj.totalSteps, 3);
+
+const importedProj = registerProject({
+  stateDir: projState,
+  name: "粉色别墅",
+  repo: "jadecoltrane/aihouse",
+  summary: "粉色法式别墅与协作工作台",
+  origin: "imported",
+  status: "active",
+  steps: ["平面布局", "三层空房", "法式软装", "协作流程", "真任务联调", "扩展玩法"],
+  currentStep: 5,
+});
+assert.equal(importedProj.currentStep, 5);
+assert.equal(importedProj.totalSteps, 6);
+const importedMap = loadStepMap(projState, "粉色别墅");
+assert.equal(importedMap.currentStep, 5, "录入已有项目必须同步写入对应 step-map 当前步");
+assert.equal(importedMap.completedSteps.length, 4, "录入第 5 步时前 4 步自动记为已完成");
+assert.equal(listProjects(projState).length, 2);
+
+const movedProj = updateProjectProgress({ stateDir: projState, name: "粉色别墅", currentStep: 6, status: "active" });
+assert.equal(movedProj.currentStep, 6);
+assert.equal(loadStepMap(projState, "粉色别墅").currentStep, 6, "调步必须同步更新 step-map");
+
+const projSm = buildStationmasterState({ stateDir: projState, project: "粉色别墅" });
+assert.equal(projSm.projects.length, 2, "站长实时状态应能看到全部已登记项目");
+assert.equal("projects" in stripStationmasterState({ kind: "pipeline-build", projects: projSm.projects }), false, "成员请求包不得泄漏全局项目台账");
+
+// 工作台 UI 五项结构 + 项目新建/录入与 GPS 当前步核查
 const wbTsx = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
 assert.match(wbTsx, /wb-gps-row1[\s\S]*wb-gps-row2[\s\S]*wb-gps-row3/, "GPS 条应具备三层布局");
+assert.match(wbTsx, /wb-gps-standby[\s\S]*focusedProject\.currentStep/, "GPS 条在待命时也应显示当前项目和当前步");
+assert.match(wbTsx, /ProjectRegisterForm[\s\S]*新建项目[\s\S]*录入已有项目/, "工作台应提供新建项目与录入已有项目入口");
+assert.match(wbTsx, /ProjectProgressCard[\s\S]*设为当前步/, "工作台应支持查看步骤地图与调整当前步");
 assert.match(wbTsx, /wb-stripe[\s\S]*wb-stripe-label/, "卡片色条应三段式且带色盲友好文字标签");
 assert.match(wbTsx, /CompanionStrip[\s\S]*MemberHead/, "工作台应带成员头像陪伴感");
 assert.doesNotMatch(wbTsx, /createDispatchTask|dispatchTask|派活按钮|派给ta/i, "工作台不得恢复派活入口");
 assert.match(wbTsx, /wb-item-note[\s\S]*wb-rollback-input/, "逐条勾选与退回旧版应支持一句话说明");
 assert.match(wbTsx, /groupHistoryByStep[\s\S]*wb-step-group/, "历史记录应按步骤折叠归档");
 
-console.log("All guardrails (6 defects + tiering/evidence/appeal/no-score + locked step-map/GPS/milestone/exception + 3-layer rules/dual-mode/UI) passed");
+console.log("All guardrails (6 defects + tiering/evidence/appeal/no-score + locked step-map/GPS/milestone/exception + 3-layer rules/dual-mode/UI + project registry) passed");

@@ -36,6 +36,263 @@ function assertPlainWords(fields: Record<string, string | undefined>) {
 }
 
 const table = schema.workbenchCards;
+const projectsTable = schema.workbenchProjects;
+
+const projectStepShape = z.object({
+  index: z.number().int().min(1),
+  id: z.string(),
+  title: z.string(),
+  owner: z.string().optional(),
+});
+type ProjectStepOut = z.infer<typeof projectStepShape>;
+
+const projectShape = z.object({
+  id: z.string(),
+  name: z.string(),
+  repo: z.string(),
+  summary: z.string(),
+  origin: z.enum(["new", "imported"]),
+  runMode: z.enum(["major-project", "daily-direct"]),
+  status: z.enum(["active", "paused", "done"]),
+  currentStep: z.number().int().min(1),
+  totalSteps: z.number().int().min(1),
+  steps: z.array(projectStepShape),
+  currentOwner: z.string(),
+  milestoneInterval: z.number().int().min(1).max(6),
+  completedSinceMilestone: z.number().int().min(0),
+  milestonePendingApproval: z.boolean(),
+  mapVersion: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+type ProjectOut = z.infer<typeof projectShape>;
+
+/** 首次初始化时自动录入仓库里已确认的真实项目与当前步骤（不编造进度）。 */
+const SEED_WORKBENCH_PROJECTS: Array<{
+  id: string;
+  name: string;
+  repo: string;
+  summary: string;
+  origin: "imported";
+  runMode: "major-project";
+  status: "active" | "paused";
+  currentStep: number;
+  currentOwner: string;
+  milestoneInterval: number;
+  steps: Array<{ title: string; owner?: string }>;
+}> = [
+  {
+    id: "P-aihouse",
+    name: "粉色别墅",
+    repo: "jadecoltrane/aihouse",
+    summary: "AI 小团队的粉色法式奶油别墅与多成员协作工作台。",
+    origin: "imported",
+    runMode: "major-project",
+    status: "active",
+    currentStep: 5,
+    currentOwner: "chii",
+    milestoneInterval: 3,
+    steps: [
+      { title: "平面布局与建筑体块锁定（v19）", owner: "chii" },
+      { title: "三层空房与门窗结构搭建", owner: "gpt-chat" },
+      { title: "法式精装家具、庭院海滨与夜景光色", owner: "gemini" },
+      { title: "工作台与三层协作流程基建落地", owner: "chii" },
+      { title: "新流程真任务联调与角色素体接入", owner: "chii" },
+      { title: "客厅互动、日常小报与漂流瓶等扩展玩法", owner: "grok" },
+    ],
+  },
+  {
+    id: "P-daily-english",
+    name: "Daily-English",
+    repo: "jadecoltrane/Daily-English",
+    summary: "场景与连续剧情导向的英语口语表达练习应用。",
+    origin: "imported",
+    runMode: "major-project",
+    status: "paused",
+    currentStep: 3,
+    currentOwner: "chii",
+    milestoneInterval: 3,
+    steps: [
+      { title: "核心学习主干与剧情听口表达库搭建", owner: "gpt-chat" },
+      { title: "设计系统统一与音频引导界面打磨", owner: "gemini" },
+      { title: "已验证邮箱登录与媒体接口鉴权收口", owner: "chii" },
+      { title: "补齐核心学习流程的最小自动回归检查", owner: "gpt-chat" },
+    ],
+  },
+];
+
+function normalizeProjectSteps(steps: Array<{ title: string; owner?: string; id?: string }>): ProjectStepOut[] {
+  return steps.map((s, i) => ({
+    index: i + 1,
+    id: typeof s.id === "string" && s.id.trim() ? s.id.trim().slice(0, 16) : `S${i + 1}`,
+    title: s.title.trim().slice(0, 120),
+    ...(s.owner?.trim() ? { owner: s.owner.trim().slice(0, 40) } : {}),
+  }));
+}
+
+function parseProjectSteps(raw: string): ProjectStepOut[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
+      .map((s, i) => ({
+        index: i + 1,
+        id: typeof s.id === "string" && s.id.trim() ? s.id.trim() : `S${i + 1}`,
+        title: typeof s.title === "string" && s.title.trim() ? s.title.trim() : `第 ${i + 1} 步`,
+        ...(typeof s.owner === "string" && s.owner.trim() ? { owner: s.owner.trim() } : {}),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function projectRowToOut(row: typeof projectsTable.$inferSelect): ProjectOut {
+  const steps = parseProjectSteps(row.stepsJson);
+  const totalSteps = Math.max(1, steps.length || row.totalSteps);
+  const currentStep = Math.max(1, Math.min(totalSteps, row.currentStep));
+  return {
+    id: row.id,
+    name: row.name,
+    repo: row.repo,
+    summary: row.summary,
+    origin: row.origin,
+    runMode: row.runMode,
+    status: row.status,
+    currentStep,
+    totalSteps,
+    steps,
+    currentOwner: row.currentOwner,
+    milestoneInterval: row.milestoneInterval,
+    completedSinceMilestone: row.completedSinceMilestone,
+    milestonePendingApproval: row.milestonePendingApproval === 1,
+    mapVersion: row.mapVersion,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+const hostProjectShape = z.object({
+  id: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(60),
+  repo: z.string().max(160).optional().default(""),
+  summary: z.string().max(400).optional().default(""),
+  origin: z.enum(["new", "imported"]).optional().default("imported"),
+  runMode: z.enum(["major-project", "daily-direct"]).optional().default("major-project"),
+  status: z.enum(["active", "paused", "done"]).optional().default("active"),
+  currentStep: z.number().int().min(1).optional().default(1),
+  totalSteps: z.number().int().min(1).optional().default(1),
+  steps: z.array(projectStepShape).min(1).max(30),
+  currentOwner: z.string().max(40).optional().default("chii"),
+  milestoneInterval: z.number().int().min(1).max(6).optional().default(3),
+  completedSinceMilestone: z.number().int().min(0).optional().default(0),
+  milestonePendingApproval: z.boolean().optional().default(false),
+  mapVersion: z.string().max(24).optional().default("v1"),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+const STATUS_SORT_ORDER: Record<ProjectOut["status"], number> = {
+  active: 0,
+  paused: 1,
+  done: 2,
+};
+
+async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Promise<ProjectOut[]> {
+  const db = ctx.db<typeof schema>();
+  const existing = await db.select().from(projectsTable);
+  if (existing.length === 0) {
+    const now = new Date();
+    for (const seed of SEED_WORKBENCH_PROJECTS) {
+      const steps = normalizeProjectSteps(seed.steps);
+      await db
+        .insert(projectsTable)
+        .values({
+          id: seed.id,
+          name: seed.name,
+          repo: seed.repo,
+          summary: seed.summary,
+          origin: seed.origin,
+          runMode: seed.runMode,
+          status: seed.status,
+          currentStep: seed.currentStep,
+          totalSteps: steps.length,
+          stepsJson: JSON.stringify(steps),
+          currentOwner: seed.currentOwner,
+          milestoneInterval: seed.milestoneInterval,
+          completedSinceMilestone: 0,
+          milestonePendingApproval: 0,
+          mapVersion: "v1",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing({ target: projectsTable.name });
+    }
+  }
+
+  // 与主机侧 workbench-projects.json / step-maps/*.json 合并（CLI 新录项目或后台推进一步自动入库）。
+  const currentRows = await db.select().from(projectsTable);
+  const byName = new Map(currentRows.map((r) => [r.name, r]));
+
+  for (const raw of hostProjects) {
+    const parsed = hostProjectShape.safeParse(raw);
+    if (!parsed.success) continue;
+    const hp = parsed.data;
+    const hostUpdatedMs = hp.updatedAt ? Date.parse(hp.updatedAt) : 0;
+    const hostCreatedMs = hp.createdAt ? Date.parse(hp.createdAt) : (hostUpdatedMs || Date.now());
+    const dbRow = byName.get(hp.name);
+    const steps = normalizeProjectSteps(hp.steps);
+    const clampedStep = Math.max(1, Math.min(steps.length, hp.currentStep));
+    if (!dbRow) {
+      await db
+        .insert(projectsTable)
+        .values({
+          id: hp.id,
+          name: hp.name,
+          repo: hp.repo,
+          summary: hp.summary,
+          origin: hp.origin,
+          runMode: hp.runMode,
+          status: hp.status,
+          currentStep: clampedStep,
+          totalSteps: steps.length,
+          stepsJson: JSON.stringify(steps),
+          currentOwner: hp.currentOwner,
+          milestoneInterval: hp.milestoneInterval,
+          completedSinceMilestone: hp.completedSinceMilestone,
+          milestonePendingApproval: hp.milestonePendingApproval ? 1 : 0,
+          mapVersion: hp.mapVersion,
+          createdAt: new Date(Number.isFinite(hostCreatedMs) ? hostCreatedMs : Date.now()),
+          updatedAt: new Date(Number.isFinite(hostUpdatedMs) && hostUpdatedMs > 0 ? hostUpdatedMs : Date.now()),
+        })
+        .onConflictDoNothing({ target: projectsTable.name });
+    } else if (Number.isFinite(hostUpdatedMs) && hostUpdatedMs > dbRow.updatedAt.getTime()) {
+      await db
+        .update(projectsTable)
+        .set({
+          currentStep: clampedStep,
+          totalSteps: steps.length,
+          stepsJson: JSON.stringify(steps),
+          completedSinceMilestone: hp.completedSinceMilestone,
+          milestonePendingApproval: hp.milestonePendingApproval ? 1 : 0,
+          mapVersion: hp.mapVersion,
+          status: hp.status,
+          currentOwner: hp.currentOwner,
+          updatedAt: new Date(hostUpdatedMs),
+        })
+        .where(eq(projectsTable.id, dbRow.id));
+    }
+  }
+
+  const finalRows = await db.select().from(projectsTable);
+  return finalRows
+    .map(projectRowToOut)
+    .sort((a, b) => {
+      const diff = STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status];
+      if (diff !== 0) return diff;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+}
 
 const cardShape = z.object({
   id: z.string(),
@@ -182,13 +439,18 @@ const heartbeatShape = z.object({
 });
 type HeartbeatOut = z.infer<typeof heartbeatShape>;
 
-async function drainWorkbenchReports(ctx:Ctx): Promise<HeartbeatOut | null> {
+async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut | null; hostProjects: unknown[] }> {
   const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
   let heartbeat: HeartbeatOut | null = null;
+  const hostProjects: unknown[] = [];
   for(const raw of reports){
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "heartbeat"){
       const parsedHb = heartbeatShape.safeParse(raw);
       if(parsedHb.success) heartbeat = parsedHb.data;
+      continue;
+    }
+    if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "project"){
+      hostProjects.push(raw);
       continue;
     }
     const parsed=queuedReportShape.safeParse(raw);
@@ -205,17 +467,18 @@ async function drainWorkbenchReports(ctx:Ctx): Promise<HeartbeatOut | null> {
       await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
     }catch{/* Keep the file for retry; never reset a decided card. */}
   }
-  return heartbeat;
+  return { heartbeat, hostProjects };
 }
 
 export const workbenchActions = {
   listWorkbenchCards: defineAction({
     description:
-      "List workbench checkpoint cards, newest first: each finished repo step with its change summary, changed files, review, proposed next step and Jade's decision state. Waiting cards never expire or auto-continue.",
+      "List workbench checkpoint cards (newest first), live heartbeat, and registered projects with their current steps. Waiting cards never expire or auto-continue.",
     request: z.object({}),
     response: z.object({
       cards: z.array(cardShape),
       heartbeat: heartbeatShape.nullable().optional(),
+      projects: z.array(projectShape).optional(),
     }),
     privileged: [
       privileged.workbenchDecision,
@@ -223,9 +486,10 @@ export const workbenchActions = {
       privileged.ackWorkbenchReport,
     ],
     async handler(ctx) {
-      const heartbeat = await drainWorkbenchReports(ctx).catch(() => null);
+      const drained = await drainWorkbenchReports(ctx).catch(() => ({ heartbeat: null, hostProjects: [] as unknown[] }));
       // 下次机会补写：之前 GitHub 写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
+      const projects = await ensureAndSyncProjects(ctx, drained.hostProjects).catch(() => [] as ProjectOut[]);
       const rows = await ctx
         .db<typeof schema>()
         .select()
@@ -234,7 +498,181 @@ export const workbenchActions = {
         .limit(100);
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, heartbeat };
+      return { cards, heartbeat: drained.heartbeat, projects };
+    },
+  }),
+
+  listWorkbenchProjects: defineAction({
+    description:
+      "List all registered workbench projects with their step maps and current step progress (auto-seeds confirmed existing projects on first read and merges host step maps).",
+    request: z.object({}),
+    response: z.object({
+      projects: z.array(projectShape),
+    }),
+    privileged: [privileged.readWorkbenchReports],
+    async handler(ctx) {
+      const { reports } = await ctx
+        .executePrivileged(privileged.readWorkbenchReports, {})
+        .catch(() => ({ reports: [] as unknown[] }));
+      const hostProjects = reports.filter(
+        (r) => Boolean(r && typeof r === "object" && (r as Record<string, unknown>).__kind === "project"),
+      );
+      const projects = await ensureAndSyncProjects(ctx, hostProjects);
+      return { projects };
+    },
+  }),
+
+  registerWorkbenchProject: defineAction({
+    description:
+      "Register a brand-new project (origin=new) or import an existing project along with its step map and current step (origin=imported). New projects and multi-step projects automatically lock into major-project mode. Plain human language required; never dispatches work.",
+    request: z.object({
+      name: z.string().trim().min(1).max(60),
+      repo: z.string().trim().max(160).default(""),
+      summary: z.string().trim().max(400).default(""),
+      origin: z.enum(["new", "imported"]).default("new"),
+      runMode: z.enum(["major-project", "daily-direct"]).default("major-project"),
+      status: z.enum(["active", "paused", "done"]).default("active"),
+      steps: z
+        .array(
+          z.object({
+            title: z.string().trim().min(1).max(120),
+            owner: z.string().trim().max(40).optional(),
+          }),
+        )
+        .min(1)
+        .max(30),
+      currentStep: z.number().int().min(1).default(1),
+      currentOwner: z.string().trim().min(1).max(40).default("chii"),
+      milestoneInterval: z.number().int().min(1).max(6).default(3),
+    }),
+    response: projectShape,
+    async handler(ctx, args) {
+      assertPlainWords({
+        项目名: args.name,
+        项目说明: args.summary,
+        ...Object.fromEntries(args.steps.map((s, i) => [`第${i + 1}步`, s.title])),
+      });
+      await ensureAndSyncProjects(ctx).catch(() => []);
+      const db = ctx.db<typeof schema>();
+      const [dup] = await db
+        .select({ id: projectsTable.id })
+        .from(projectsTable)
+        .where(eq(projectsTable.name, args.name))
+        .limit(1);
+      if (dup) {
+        throw Error(`项目「${args.name}」已经录过了，直接点开它就能改当前步骤。`);
+      }
+      const normalizedSteps = normalizeProjectSteps(args.steps);
+      const currentStep = args.origin === "new"
+        ? 1
+        : Math.max(1, Math.min(normalizedSteps.length, args.currentStep));
+      // 护栏：新建项目或多步骤项目强制走大项目模式；只有已有录入的单步小项才允许日常直通。
+      const resolvedRunMode: "major-project" | "daily-direct" =
+        args.origin === "new" || normalizedSteps.length > 1
+          ? "major-project"
+          : args.runMode;
+      const now = new Date();
+      const id = `P-${crypto.randomUUID().slice(0, 10)}`;
+      const [inserted] = await db
+        .insert(projectsTable)
+        .values({
+          id,
+          name: args.name,
+          repo: args.repo,
+          summary: args.summary,
+          origin: args.origin,
+          runMode: resolvedRunMode,
+          status: args.status,
+          currentStep,
+          totalSteps: normalizedSteps.length,
+          stepsJson: JSON.stringify(normalizedSteps),
+          currentOwner: args.currentOwner,
+          milestoneInterval: args.milestoneInterval,
+          completedSinceMilestone: 0,
+          milestonePendingApproval: 0,
+          mapVersion: "v1",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (!inserted) throw Error("项目没存上，再试一次。");
+      const out = projectRowToOut(inserted);
+      ctx.invalidateQueries(["workbenchCards"]);
+      ctx.invalidateQueries(["workbenchProjects"]);
+      return out;
+    },
+  }),
+
+  updateWorkbenchProject: defineAction({
+    description:
+      "Update a registered workbench project's current step, status, owner, summary, repo, or step map.",
+    request: z.object({
+      id: z.string().min(1),
+      currentStep: z.number().int().min(1).optional(),
+      status: z.enum(["active", "paused", "done"]).optional(),
+      currentOwner: z.string().trim().min(1).max(40).optional(),
+      summary: z.string().trim().max(400).optional(),
+      repo: z.string().trim().max(160).optional(),
+      steps: z
+        .array(
+          z.object({
+            title: z.string().trim().min(1).max(120),
+            owner: z.string().trim().max(40).optional(),
+          }),
+        )
+        .min(1)
+        .max(30)
+        .optional(),
+      clearMilestonePending: z.boolean().optional(),
+    }),
+    response: projectShape,
+    async handler(ctx, args) {
+      assertPlainWords({
+        项目说明: args.summary,
+        ...(args.steps ? Object.fromEntries(args.steps.map((s, i) => [`第${i + 1}步`, s.title])) : {}),
+      });
+      const db = ctx.db<typeof schema>();
+      const [row] = await db
+        .select()
+        .from(projectsTable)
+        .where(eq(projectsTable.id, args.id))
+        .limit(1);
+      if (!row) throw Error("这个项目找不到了，刷新后再试。");
+
+      const nextSteps = args.steps ? normalizeProjectSteps(args.steps) : parseProjectSteps(row.stepsJson);
+      const totalSteps = Math.max(1, nextSteps.length);
+      const nextStep = args.currentStep !== undefined
+        ? Math.max(1, Math.min(totalSteps, args.currentStep))
+        : Math.max(1, Math.min(totalSteps, row.currentStep));
+      const nextRunMode: "major-project" | "daily-direct" =
+        totalSteps > 1 ? "major-project" : row.runMode;
+
+      const patch: Partial<typeof projectsTable.$inferInsert> = {
+        currentStep: nextStep,
+        totalSteps,
+        stepsJson: JSON.stringify(nextSteps),
+        runMode: nextRunMode,
+        updatedAt: new Date(),
+      };
+      if (args.status !== undefined) patch.status = args.status;
+      if (args.currentOwner !== undefined) patch.currentOwner = args.currentOwner;
+      if (args.summary !== undefined) patch.summary = args.summary;
+      if (args.repo !== undefined) patch.repo = args.repo;
+      if (args.clearMilestonePending) {
+        patch.milestonePendingApproval = 0;
+        patch.completedSinceMilestone = 0;
+      }
+
+      const [updated] = await db
+        .update(projectsTable)
+        .set(patch)
+        .where(eq(projectsTable.id, args.id))
+        .returning();
+      if (!updated) throw Error("项目更新失败，再试一次。");
+      const out = projectRowToOut(updated);
+      ctx.invalidateQueries(["workbenchCards"]);
+      ctx.invalidateQueries(["workbenchProjects"]);
+      return out;
     },
   }),
 

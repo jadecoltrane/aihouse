@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
@@ -283,6 +284,73 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
           updatedAt,
           timeoutMs: typeof raw.timeoutMs === "number" && raw.timeoutMs > 0 ? raw.timeoutMs : 15 * 60 * 1000,
         });
+      }
+    } catch {}
+    // 顺带同步主机侧项目台账（workbench-projects.json）与 step-maps/*.json，让工作台和 GPS 实时看到项目和当前步。
+    try {
+      const byName = new Map<string, Record<string, unknown>>();
+      const regPath = state + "/workbench-projects.json";
+      if (existsSync(regPath)) {
+        const list = JSON.parse(readFileSync(regPath, "utf8"));
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            if (item && typeof item === "object" && typeof (item as Record<string, unknown>).name === "string") {
+              byName.set(((item as Record<string, unknown>).name as string).trim(), item as Record<string, unknown>);
+            }
+          }
+        }
+      }
+      const mapDir = state + "/step-maps";
+      if (existsSync(mapDir)) {
+        for (const f of readdirSync(mapDir).filter((n) => n.endsWith(".json"))) {
+          try {
+            const m = JSON.parse(readFileSync(mapDir + "/" + f, "utf8")) as Record<string, unknown>;
+            const name = typeof m.project === "string" ? m.project.trim() : "";
+            if (!name || !Array.isArray(m.steps) || !m.steps.length) continue;
+            const prev = byName.get(name);
+            const mapUpdated = typeof m.updatedAt === "string" ? m.updatedAt : (typeof m.lockedAt === "string" ? m.lockedAt : new Date().toISOString());
+            if (prev) {
+              const prevTs = Date.parse(String(prev.updatedAt ?? "")) || 0;
+              const mapTs = Date.parse(mapUpdated) || 0;
+              if (mapTs >= prevTs) {
+                byName.set(name, {
+                  ...prev,
+                  currentStep: typeof m.currentStep === "number" ? m.currentStep : prev.currentStep,
+                  totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : prev.totalSteps,
+                  steps: m.steps,
+                  milestoneInterval: typeof m.milestoneInterval === "number" ? m.milestoneInterval : prev.milestoneInterval,
+                  completedSinceMilestone: typeof m.completedSinceMilestone === "number" ? m.completedSinceMilestone : prev.completedSinceMilestone,
+                  milestonePendingApproval: m.milestonePendingApproval === true,
+                  mapVersion: typeof m.mapVersion === "string" ? m.mapVersion : prev.mapVersion,
+                  updatedAt: mapUpdated,
+                });
+              }
+            } else {
+              byName.set(name, {
+                id: "P-" + createHash("sha256").update(name).digest("hex").slice(0, 10),
+                name,
+                repo: "",
+                summary: "",
+                origin: "imported",
+                runMode: "major-project",
+                status: "active",
+                currentStep: typeof m.currentStep === "number" ? m.currentStep : 1,
+                totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : m.steps.length,
+                steps: m.steps,
+                currentOwner: "chii",
+                milestoneInterval: typeof m.milestoneInterval === "number" ? m.milestoneInterval : 3,
+                completedSinceMilestone: typeof m.completedSinceMilestone === "number" ? m.completedSinceMilestone : 0,
+                milestonePendingApproval: m.milestonePendingApproval === true,
+                mapVersion: typeof m.mapVersion === "string" ? m.mapVersion : "v1",
+                createdAt: mapUpdated,
+                updatedAt: mapUpdated,
+              });
+            }
+          } catch {}
+        }
+      }
+      for (const proj of byName.values()) {
+        reports.push({ __kind: "project", ...proj });
       }
     } catch {}
     return {reports};

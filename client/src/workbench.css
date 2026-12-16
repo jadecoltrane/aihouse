@@ -18,6 +18,8 @@
 .wb-gps-row3{padding:4px 8px;margin-top:2px;border-radius:8px;background:#f2ead7;color:#7a521b;font-size:11px;font-weight:600}
 .wb-gps-warn .wb-gps-row3{background:#f9e3ad;color:#6d450c}
 .wb-hb-dot{position:absolute;right:-2px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:#5da970;border:1.5px solid #f7f5ec;animation:wb-breathe 3.6s ease-in-out infinite}
+.wb-hb-dot-idle{background:#c9a973;animation:none}
+.wb-gps-standby{background:#faf6ec;border-color:#e8ddc4}
 .wb-gps-warn .wb-hb-dot{background:#d49724;border-color:#fff6dc}
 
 /* 成员陪伴条（只读陪伴，柔和不抢眼） */
@@ -79,9 +81,60 @@
 .wb-hint{color:#9a8474;font-size:12px;margin:8px 0 0}
 .wb-error{color:#9b5b43;margin:8px 0 0}
 .wb-decided{color:#8b7462;font-size:13px;margin:10px 0 0;border-top:1px solid #f0e2d0;padding-top:8px;white-space:pre-wrap}
-.wb-projects{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 11px}
-.wb-projects button{border-radius:999px;padding:5px 13px;background:#f3e7d3;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
+.wb-projects{display:flex;gap:5px;flex-wrap:wrap;margin:0}
+.wb-projects button{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 12px;background:#f3e7d3;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
 .wb-projects button[aria-pressed=true]{background:#e7c997;color:#594333;font-weight:700}
+.wb-proj-pill-step{font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;background:#fffaf0cc;color:#7b5b3e}
+.wb-proj-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 11px}
+.wb-proj-actions{display:flex;gap:6px;flex-wrap:wrap}
+.wb-proj-add-btn{border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;border:1px solid #d9be95;background:#fffaf0;color:#6c4f31;min-height:30px}
+.wb-proj-import-btn{background:#f7efe1;border-color:#e4d0b2;color:#7a5f44}
+
+/* 新建 / 录入已有项目内联暖纸表单 */
+.wb-proj-form{background:#fffdf8;border:1px solid #e6d1b1;border-radius:14px;padding:12px 13px;margin:0 0 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 2px 10px #c9a77e14}
+.wb-proj-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wb-proj-form-head h4{margin:0;font-size:14px;font-weight:700;color:#5a412d}
+.wb-proj-form-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
+.wb-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6e5540;font-weight:600}
+.wb-field input,.wb-field textarea,.wb-field select{width:100%;background:#fffaf2;border:1px solid #e5d1b4;border-radius:10px;padding:7px 9px;font-size:13px;font-weight:400;color:#4a3a2e}
+.wb-field textarea{resize:vertical;line-height:1.5}
+.wb-field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* 项目总览与当前步骤进度卡 */
+.wb-proj-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:0 0 12px}
+.wb-proj-mini{text-align:left;background:#fffdf8;border:1px solid #efdfcd;border-radius:13px;padding:9px 11px;display:flex;flex-direction:column;gap:4px;color:#4a3a2e;box-shadow:0 1px 6px #c9a77e12}
+.wb-proj-mini-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+.wb-proj-mini-step{font-size:12px;color:#7e6652;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.wb-proj-card{background:#fffdf8;border:1px solid #ebdabf;border-radius:14px;padding:11px 13px;margin:0 0 12px;box-shadow:0 2px 10px #c9a77e12}
+.wb-proj-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+.wb-proj-card-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:#4f3a29}
+.wb-proj-badge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#f3e7d3;color:#76593f}
+.wb-proj-badge-active{background:#e3f1e6;color:#2f5e47}
+.wb-proj-badge-paused{background:#f7e8cc;color:#825722}
+.wb-proj-badge-done{background:#ede7df;color:#6d6259}
+.wb-proj-repo{font-size:12px;color:#8b6138;text-decoration:underline}
+.wb-proj-summary{margin:0 0 7px;font-size:12px;color:#856d59;line-height:1.5}
+.wb-proj-step-now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;color:#553f2c;margin-bottom:6px}
+.wb-proj-pct{font-size:12px;color:#8c735e;font-weight:600}
+.wb-proj-bar-track{height:6px;border-radius:999px;background:#f2e7d6;overflow:hidden}
+.wb-proj-bar-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#dfb671,#87b892);transition:width .3s ease}
+.wb-proj-card-foot{margin-top:6px}
+.wb-proj-map{margin-top:8px;padding-top:8px;border-top:1px dashed #ecdcc5;display:flex;flex-direction:column;gap:8px}
+.wb-proj-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.wb-proj-step-item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:10px;font-size:12px;background:#fbf6ec;color:#6c5744}
+.wb-step-done{opacity:.78}
+.wb-step-current{background:#fff5df;border:1px solid #e2be79;color:#533818;font-weight:700}
+.wb-step-mark{flex:0 0 auto;width:14px;text-align:center;color:#9b7a53}
+.wb-step-current .wb-step-mark{color:#c0822a}
+.wb-step-done .wb-step-mark{color:#4b8a60}
+.wb-step-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.wb-step-set{flex:0 0 auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid #dfcaa9;background:#fffdf8;color:#7a5b3c}
+.wb-proj-quick-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:4px}
+.wb-inline-select{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#7a624d;font-weight:600}
+.wb-inline-select select{background:#fffaf2;border:1px solid #e5d1b4;border-radius:8px;padding:3px 7px;font-size:12px;color:#4a3a2e}
+.wb-proj-steps-edit{display:flex;flex-direction:column;gap:8px}
+.wb-proj-steps-edit textarea{width:100%;background:#fffaf2;border:1px solid #e5d1b4;border-radius:10px;padding:7px 9px;font-size:12px;color:#4a3a2e;line-height:1.5}
 .wb-project{display:inline-block;vertical-align:2px;margin-right:7px;border-radius:999px;padding:1px 8px;background:#f3dfb7;color:#7b4d2b;font-size:11px;font-weight:700}
 .wb-tech{margin-top:10px}
 .wb-tech summary{color:#8b6138;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}

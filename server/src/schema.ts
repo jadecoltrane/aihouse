@@ -109,6 +109,42 @@ export const workbenchCards = sqliteTable("workbench_cards", {
   decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
 });
 
+/**
+ * 工作台项目台账：登记新建项目与录入已有项目（含步骤地图与当前步）。
+ * 供工作台顶部 GPS 坐标条、项目切换栏与主机侧步骤地图双向同步使用；
+ * 仅做进度管理与项目登记，不替代拍板卡，也不恢复派活入口。
+ */
+export const workbenchProjects = sqliteTable("workbench_projects", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  repo: text("repo").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  origin: text("origin", { enum: ["new", "imported"] })
+    .notNull()
+    .default("new"),
+  runMode: text("run_mode", { enum: ["major-project", "daily-direct"] })
+    .notNull()
+    .default("major-project"),
+  status: text("status", { enum: ["active", "paused", "done"] })
+    .notNull()
+    .default("active"),
+  currentStep: integer("current_step").notNull().default(1),
+  totalSteps: integer("total_steps").notNull().default(1),
+  /** 步骤列表 JSON：[{index, id, title, owner?, done?}] */
+  stepsJson: text("steps_json").notNull().default("[]"),
+  currentOwner: text("current_owner").notNull().default("chii"),
+  milestoneInterval: integer("milestone_interval").notNull().default(3),
+  completedSinceMilestone: integer("completed_since_milestone").notNull().default(0),
+  milestonePendingApproval: integer("milestone_pending_approval").notNull().default(0),
+  mapVersion: text("map_version").notNull().default("v1"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 // Single-person dispatch receipts are private to the space. Revision guards every transition.
 export const dispatchTasks=sqliteTable("dispatch_tasks",{
  id:text("id").primaryKey(),memberId:text("member_id",{enum:["chii","gemini","grok","gpt-chat","gpt-astra"]}).notNull(),task:text("task").notNull(),

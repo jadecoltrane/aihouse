@@ -179,6 +179,7 @@ export const STATIONMASTER_ONLY_KEYS = [
   "stationmasterState",
   "pendingPublishes",
   "deferredBranches",
+  "projects",
 ];
 
 export function stripStationmasterState(packet) {
@@ -1119,7 +1120,7 @@ export function parseStepsMarkdown(mdText) {
   if (typeof mdText !== "string") return [];
   const steps = [];
   for (const line of mdText.split("\n")) {
-    const m = /^\s*(?:[-*]\s+\[[ xX]\]\s+|\d+[.)、]\s+)(.+)$/.exec(line);
+    const m = /^\s*(?:[-*]\s+\[[ xX]\]\s+|\d+[.)、]\s+(?:\[[ xX]\]\s+)?)(.+)$/.exec(line);
     if (!m?.[1]) continue;
     const raw = m[1].trim();
     const ownerMatch = raw.match(STEP_OWNER_RX);
