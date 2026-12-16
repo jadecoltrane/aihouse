@@ -123,9 +123,6 @@ export function addRoseWalk(land:PaintBatch,night:PaintBatch,ground:(x:number,z:
     };
     if(breath)breath.mark(x*.173+z*.093,glow);else glow();
   }
-  for(const [i,k] of [[2,1],[4,0],[6,0],[8,0],[10,1],[12,0]] as const){
-    const [x,y,z]=bands[i]![k];lamp([x+(k?.117:-.117),y,z],.48);
-  }
   for(const i of [5,11])lamp(rim(i,Y+.495,R-.052),0);
 
   // A narrow rose arch at the threshold, with all water views left open.
