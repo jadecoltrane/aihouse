@@ -129,10 +129,13 @@ export function sunroomLedgeFlowers(m:Materials){
   const soil=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.060,bevelEnabled:false,curveSegments:20}),m.wood);
   soil.name="sunroom_ledge_soil";soil.rotation.x=-Math.PI/2;
   soil.position.y=.305;soil.castShadow=false;soil.receiveShadow=true;g.add(soil);
-  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.125);
+  const sites:Sprig[]=[],n=Math.ceil(center*(a1-a0)/.085);
   for(let i=0;i<n;i++){
     const a=a0+(a1-a0)*(i+.5)/n;
-    sites.push({x:cx+center*Math.cos(a),y:.365,z:cz+center*Math.sin(a),angle:a+Math.PI/2,scale:.53+.05*Math.sin(i*2.1)});
+    for(const [rr,off] of [[inner+.035,0],[outer-.035,.5]] as const){
+      const aa=a+off*(a1-a0)/n;
+      sites.push({x:cx+rr*Math.cos(aa),y:.365,z:cz+rr*Math.sin(aa),angle:aa+Math.PI/2,scale:.62+.06*Math.sin(i*2.1+off*3)});
+    }
   }
   foliage(g,m,sites);
   return g;
