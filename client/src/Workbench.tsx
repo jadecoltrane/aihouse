@@ -755,8 +755,8 @@ function ProjectRegisterForm({
       <label className="wb-field">
         <span>项目名称</span>
         <input
+          {...FIELDS.registerWorkbenchProject.name}
           type="text"
-          maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={mode === "new" ? "比如：作品集改版" : "比如：Portfolio 或 个人知识库"}
@@ -765,8 +765,8 @@ function ProjectRegisterForm({
       <label className="wb-field">
         <span>仓库地址（选填）</span>
         <input
+          {...FIELDS.registerWorkbenchProject.repo}
           type="text"
-          maxLength={160}
           value={repo}
           onChange={(e) => setRepo(e.target.value)}
           placeholder="比如：jadecoltrane/Portfolio"
@@ -775,8 +775,8 @@ function ProjectRegisterForm({
       <label className="wb-field">
         <span>一句话说明（选填）</span>
         <input
+          {...FIELDS.registerWorkbenchProject.summary}
           type="text"
-          maxLength={400}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           placeholder="这个项目主要做什么、做到哪一步算完成"
