@@ -172,6 +172,9 @@ const heartbeatShape = z.object({
   stepIndex: z.number().optional(),
   totalSteps: z.number().optional(),
   reviewTier: z.enum(["L0", "L1", "L2"]).optional(),
+  runMode: z.enum(["major-project", "daily-direct"]).optional(),
+  milestoneHint: z.string().optional(),
+  alertText: z.string().optional(),
   title: z.string(),
   startedAt: z.number(),
   updatedAt: z.number(),
@@ -358,7 +361,7 @@ export const workbenchActions = {
     request: z.object({
       id: z.string(),
       decision: z.enum(["continue", "redirect", "pause"]),
-      note: z.string().trim().max(500).optional(),
+      note: z.string().trim().max(1000).optional(),
     }),
     response: cardShape,
     privileged: [privileged.workbenchDecision],
@@ -377,13 +380,14 @@ export const workbenchActions = {
           : args.decision === "redirect"
             ? ("redirected" as const)
             : ("paused" as const);
+      const savedNote = args.note?.trim() ? args.note.trim() : null;
       const [next] = await ctx
         .db<typeof schema>()
         .update(table)
         .set({
           status,
           seen: 1,
-          directionNote: args.decision === "redirect" ? (args.note ?? null) : null,
+          directionNote: args.decision === "pause" ? null : savedNote,
           decidedAt: new Date(),
           decisionEventPending: 1,
         })

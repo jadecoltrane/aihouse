@@ -64,9 +64,218 @@ export const appearanceStandard = "docs/plan/anti-whack-a-mole.md";
 export const DEFAULT_BLAST_RADIUS_MAX_FILES = 5;
 export const DEFAULT_STEP_TIMEOUT_MS = 15 * 60 * 1000;
 export const DEFAULT_MILESTONE_INTERVAL = 3;
+export const MAX_CONSTITUTION_ARTICLES = 15;
 export const CLI_MEMBERS = ["gpt-astra", "gemini", "grok"];
 export const WEB_MEMBERS = ["gpt-chat", "gemini-web"];
 export const WEB_FALLBACK = { "gpt-chat": "gpt-astra", "gemini-web": "gemini" };
+
+/**
+ * 第一层：核心宪法（≤15 条，全员常驻，机器可校验条数）。
+ * 只留不可违背的底线；具体领域细则按需挂载第二层领域手册。
+ */
+export const CORE_CONSTITUTION = [
+  "真实分工不假装全自动：纯方案走 Gemini 网页、仓库核查走 agy；网页 GPT-6.2 做普通代码、CLI Astra 做难活（额度冷却期内不排）；Grok 做调研盲审；Claude 未连通；本地 Agent 推 main 由小叽质检发布；网页成员不可自动拉起。",
+  "两模式互斥定死：大项目模式与日常直通模式开工前由规则定死，同一任务只能一种；中途只能从日常直通升级为大项目，降级需 Jade 拍板且敏感项严禁降级。",
+  "大项目没看没签字不往下：大项目模式每步报卡即停 waiting，未看过且未拍板绝不推进或发布。",
+  "日常直通不绕硬检查：非敏感、≤3 文件、单步小改可走日常直通，机器硬检查全过才可直发；触碰敏感或超门槛自动升级大项目停下等签字。",
+  "绝不自动硬回滚：严禁 git reset --hard / checkout -- . / clean；动手前有未提交改动先停下询问；退回旧版仅由 Jade 申请、小叽安全处理。",
+  "开工前规则定审级（只升不降）：L0 机器直通 / L1 内审 / L2 跨家族复核；敏感目录、核心契约、规则文档与视觉验收强制 L2，施工成员不得自降。",
+  "举证制废打分与无罪推定：废除综合打分；P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行。",
+  "申诉由站长裁决：施工成员可对 P0/P1 提交反证申诉，申诉期间不自动返修也不放行敏感项，由小叽裁决并留痕。",
+  "纯硬指标停机保现场：仅按报错增多、有证据新回归、P0/P1 增多、同类回潮、改动行数暴增或返修满 3 轮停机保现场并推荐最佳版本。",
+  "锁死步骤地图与里程碑：开工锁死步骤地图，禁止私自加步、改道或跳步；每满 3–4 步强制发里程碑汇报卡等拍板。",
+  "异常一律强制暂停：超时、超步、偏离路线、返修超限、里程碑未汇报强跑等一律暂停保现场并发异常卡，绝不静默硬跑。",
+  "防打地鼠设爆炸半径：单点问题先扫同类并优先挂共享总控，但单轮连带修改不超过上限（默认 5 文件），跨模块隐患只记待办不越界。",
+  "内部截图与大文件隔离：内部截图只存本地 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库。",
+  "工作台卡片全人话：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、查看入口与按钮后果；不恢复派活入口。",
+  "三层隔离防越权：核心宪法≤15 条全员常驻，领域手册按需挂载，实时全局状态只给站长（小叽）统筹，成员只拿本步交接单。",
+];
+
+/** 机器校验核心宪法条数（必须 1..15 条）。 */
+export function validateConstitution(markdownText) {
+  if (typeof markdownText !== "string" || !markdownText.trim()) {
+    return { ok: false, count: 0, max: MAX_CONSTITUTION_ARTICLES, articles: [], error: "宪法文本为空" };
+  }
+  const blockMatch = markdownText.match(/<!--\s*CORE-CONSTITUTION-START\s*-->([\s\S]*?)<!--\s*CORE-CONSTITUTION-END\s*-->/);
+  const scope = blockMatch ? blockMatch[1] : markdownText;
+  const articles = scope
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /^\d+[.)、]\s+\S/.test(l));
+  const count = articles.length;
+  const ok = count >= 1 && count <= MAX_CONSTITUTION_ARTICLES;
+  const error = count === 0
+    ? "未找到编号宪法条款"
+    : count > MAX_CONSTITUTION_ARTICLES
+      ? `核心宪法共 ${count} 条，超过硬上限 ${MAX_CONSTITUTION_ARTICLES} 条`
+      : null;
+  return { ok, count, max: MAX_CONSTITUTION_ARTICLES, articles, error };
+}
+
+/** 第二层：领域手册按需挂载（干哪类活只挂哪本，不全员塞满）。 */
+export const DOMAIN_HANDBOOKS = [
+  {
+    id: "villa-appearance",
+    title: "别墅外观与空间手册",
+    docs: ["docs/plan/anti-whack-a-mole.md", "docs/plan/villa-standards.md"],
+    pathPatterns: [/^client\/src\/house\//, /^client\/src\/scene\.tsx$/, /^client\/src\/houseConfig\.ts$/, /^\.aihouse\/(?:zone-map|RUBRIC)\.json$/],
+    specPattern: /别墅外观|空间|夜景|夜色|灯光|照明|材质|色调|亮度|家具|庭院|海岸|花园|房间|视觉验收/i,
+  },
+  {
+    id: "workflow-engine",
+    title: "流程引擎与工作台手册",
+    docs: ["WORKFLOW.md"],
+    pathPatterns: [/^status-bridge\//, /^server\/src\/workbench\.ts$/, /^server\/src\/privileged\.ts$/, /^scripts\/check-pipeline-/],
+    specPattern: /工作流|流程引擎|审级|步骤地图|里程碑|申诉|护栏|直通|大项目模式|状态桥|拍板/i,
+  },
+  {
+    id: "ui-craft",
+    title: "工作台与暖色界面手册",
+    docs: ["client/src/theme.css", "client/src/workbench.css"],
+    pathPatterns: [/^client\/src\/(?:Workbench|TeamBar|VillaHud|VillaDrawer|VillaSheet|App)\.tsx$/, /^client\/src\/(?:workbench|villaUI|theme)\.css$/],
+    specPattern: /工作台界面|GPS|色条|头像|气泡|暖色|呼吸感|勾选|历史归档|抽屉|卡片样式/i,
+  },
+  {
+    id: "docs-rules",
+    title: "文档与规矩治理手册",
+    docs: ["docs/PLAN.md", "docs/RULES.md", "docs/STEPS.md"],
+    pathPatterns: [/^docs\/(?:PLAN|RULES|STEPS|DRAFT)\.md$/, /^WORKFLOW\.md$/, /^AGENTS\.md$/],
+    specPattern: /总方案|立规矩|步骤文档|宪法|文档精简|人话版/i,
+  },
+  {
+    id: "repo-assets",
+    title: "模型与大文件资产手册",
+    docs: ["docs/plan/repository-assets.md"],
+    pathPatterns: [/^public\//, /^client\/src\/assets\//, /^docs\/ASSETS\.md$/, /\.(?:glb|gltf|blend|fbx|obj|hdr|exr|psd|png|jpe?g|webp)$/i],
+    specPattern: /模型|贴图|素材|大文件|资产|\.glb|\.blend/i,
+  },
+];
+
+export function selectDomainHandbooks({ spec = "", plannedFiles = [], changedFiles = [], visual = false, domain = null } = {}) {
+  const files = [...new Set([...(Array.isArray(plannedFiles) ? plannedFiles : []), ...(Array.isArray(changedFiles) ? changedFiles : [])])]
+    .filter((f) => typeof f === "string" && f.trim());
+  const requestedDomains = Array.isArray(domain) ? domain : (typeof domain === "string" && domain.trim() ? [domain.trim()] : []);
+  const mounted = [];
+  for (const hb of DOMAIN_HANDBOOKS) {
+    const reasons = [];
+    if (requestedDomains.includes(hb.id)) reasons.push("任务显式指定领域");
+    if (hb.id === "villa-appearance" && visual === true) reasons.push("涉及视觉验收");
+    if (files.some((f) => hb.pathPatterns.some((rx) => rx.test(f)))) reasons.push("命中对应目录或文件");
+    if (typeof spec === "string" && hb.specPattern.test(spec)) reasons.push("命中任务关键词");
+    if (reasons.length) {
+      mounted.push({ id: hb.id, title: hb.title, docs: [...hb.docs], reasons });
+    }
+  }
+  return mounted;
+}
+
+/** 第三层：实时状态只给站长（小叽），严禁广播给施工/评审成员。 */
+export const STATIONMASTER_ONLY_KEYS = [
+  "stepMap",
+  "writeLock",
+  "appeals",
+  "quotaCooldown",
+  "milestoneState",
+  "stationmasterState",
+];
+
+export function stripStationmasterState(packet) {
+  if (!packet || typeof packet !== "object") return packet;
+  const clean = { ...packet };
+  for (const key of STATIONMASTER_ONLY_KEYS) delete clean[key];
+  return clean;
+}
+
+export function buildStationmasterState({ stateDir, project = "粉色别墅", env = process.env, now = Date.now() } = {}) {
+  const stepMap = stateDir ? loadStepMap(stateDir, project) : null;
+  const writeLock = stateDir ? checkWriteLock(stateDir) : { locked: false, holder: null, pidAlive: false };
+  const allAppeals = stateDir ? listAppeals(stateDir) : [];
+  const pendingAppeals = allAppeals.filter((a) => a.status === "pending");
+  let heartbeat = null;
+  if (stateDir) {
+    try {
+      const p = join(stateDir, "workbench-heartbeat.json");
+      if (existsSync(p)) heartbeat = JSON.parse(readFileSync(p, "utf8"));
+    } catch {
+      heartbeat = null;
+    }
+  }
+  const quotaUntil = env.AIHOUSE_GPT_ASTRA_QUOTA_UNTIL || "2026-12-19T04:21:00Z";
+  return {
+    audience: "stationmaster-only",
+    owner: "chii",
+    project,
+    capturedAt: new Date(now).toISOString(),
+    writeLock,
+    stepMap: stepMap
+      ? {
+        mapVersion: stepMap.mapVersion,
+        currentStep: stepMap.currentStep,
+        totalSteps: stepMap.totalSteps,
+        completedSinceMilestone: stepMap.completedSinceMilestone,
+        milestoneInterval: stepMap.milestoneInterval,
+        milestonePendingApproval: stepMap.milestonePendingApproval === true,
+      }
+      : null,
+    pendingAppeals: pendingAppeals.map((a) => ({
+      id: a.id,
+      cardId: a.cardId,
+      actor: a.actor,
+      severity: a.severity,
+      sensitive: a.sensitive === true,
+      filedAt: a.filedAt,
+    })),
+    quotaCooldown: {
+      "gpt-astra": {
+        blocked: isQuotaBlocked("gpt-astra", { ...env, AIHOUSE_GPT_ASTRA_QUOTA_UNTIL: quotaUntil }, now),
+        until: quotaUntil,
+      },
+    },
+    heartbeat,
+  };
+}
+
+/** 两种互斥运行模式：大项目模式 vs 日常直通模式。 */
+export const RUN_MODES = ["major-project", "daily-direct"];
+
+export function normalizeRunMode(mode) {
+  if (mode === "daily-direct" || mode === "fast-track") return "daily-direct";
+  if (mode === "major-project" || mode === "formal" || mode === "internal") return "major-project";
+  return null;
+}
+
+/**
+ * 解析 Jade 在工作台勾选放行/暂缓或退回旧版时附带的一句话说明，方便后台按句处理。
+ */
+export function parseDecisionNotes(note) {
+  const raw = typeof note === "string" ? note.trim() : "";
+  if (!raw) return { kind: "plain", approvedItems: [], heldItems: [], rollbackTarget: null, rollbackReason: null, raw: "" };
+  if (/^拍板申请退回：/.test(raw)) {
+    const [head, reasonPart] = raw.split(/｜原因：/);
+    const targetMatch = head.match(/安全退回到(.+?)(?:并保留现场|$)/);
+    return {
+      kind: "rollback-request",
+      approvedItems: [],
+      heldItems: [],
+      rollbackTarget: targetMatch?.[1]?.trim() || null,
+      rollbackReason: reasonPart?.trim() || null,
+      raw,
+    };
+  }
+  if (/^逐条确认：/.test(raw)) {
+    const approvedItems = [];
+    const heldItems = [];
+    for (const line of raw.split("\n")) {
+      const m = /^[-·•]?\s*(放行|暂缓)：(.+?)(?:｜说明：(.+))?$/.exec(line.trim());
+      if (!m) continue;
+      const entry = { item: m[2].trim(), note: m[3]?.trim() || "" };
+      if (m[1] === "放行") approvedItems.push(entry);
+      else heldItems.push(entry);
+    }
+    return { kind: "itemized", approvedItems, heldItems, rollbackTarget: null, rollbackReason: null, raw };
+  }
+  return { kind: "plain", approvedItems: [], heldItems: [], rollbackTarget: null, rollbackReason: null, raw };
+}
 
 export const TIER_ORDER = { L0: 0, L1: 1, L2: 2 };
 export const DEFAULT_SENSITIVE_POLICY = {
@@ -200,6 +409,107 @@ export function determineReviewTier({
     upgradedFrom,
     downgradeBlocked,
     downgradeReason,
+    reasons,
+  };
+}
+
+/**
+ * 两种互斥运行模式判定（规则定死，不凭感觉）：
+ * - major-project（大项目模式）：没看没签字不往下/不发布；
+ * - daily-direct（日常直通模式）：衔接 L0 直通，机器检查全过可直接发布，但不能绕过敏感 L2 和硬检查。
+ * 同一任务只能一种模式，开工时规则定死；中途只能从 daily-direct 升到 major-project，降级需 Jade 拍板且敏感项严禁降级。
+ */
+export function determineRunMode({
+  runMode = null,
+  mode = null,
+  lockedRunMode = null,
+  plannedFiles = [],
+  changedFiles = [],
+  spec = "",
+  visual = false,
+  isNewProject = false,
+  totalSteps = 1,
+  hasStepMap = false,
+  downgradeApprovedBy = null,
+  sensitivePolicy = DEFAULT_SENSITIVE_POLICY,
+} = {}) {
+  const files = [...new Set([...(Array.isArray(plannedFiles) ? plannedFiles : []), ...(Array.isArray(changedFiles) ? changedFiles : [])])]
+    .filter((f) => typeof f === "string" && f.trim());
+  const requested = normalizeRunMode(runMode ?? mode);
+  const locked = normalizeRunMode(lockedRunMode);
+  const tierHintMode = requested === "daily-direct" ? "fast-track" : "formal";
+  const tierInfo = determineReviewTier({
+    mode: tierHintMode,
+    plannedFiles,
+    changedFiles,
+    spec,
+    visual,
+    sensitivePolicy,
+  });
+
+  const majorTriggers = [];
+  if (isNewProject === true) majorTriggers.push("新项目起步需锁定方案与步骤");
+  if (hasStepMap === true || (Number.isInteger(totalSteps) && totalSteps > 1)) majorTriggers.push(`多步骤任务（共 ${Math.max(2, Number(totalSteps) || 2)} 步）`);
+  if (tierInfo.isSensitive) majorTriggers.push("命中敏感目录或核心规则（强制 L2）");
+  if (visual === true) majorTriggers.push("涉及视觉验收（强制 L2）");
+  if (files.length > 3) majorTriggers.push(`改动文件数（${files.length} 个）超过日常直通上限（3 个）`);
+  if (typeof spec === "string" && ARCH_SPEC_PATTERN.test(spec)) majorTriggers.push("涉及数据结构或架构调整");
+
+  const ruleComputed = majorTriggers.length > 0 ? "major-project" : (requested === "daily-direct" ? "daily-direct" : "major-project");
+  let resolved = ruleComputed;
+  let upgradedFrom = null;
+  let downgradeBlocked = false;
+  let downgradeReason = null;
+  const reasons = [...majorTriggers];
+
+  if (locked === "daily-direct" && ruleComputed === "major-project") {
+    upgradedFrom = "daily-direct";
+    resolved = "major-project";
+    reasons.push("执行中触发大项目门槛，已自动从日常直通升级为大项目模式并停下等签字");
+  } else if (locked === "major-project") {
+    if (requested === "daily-direct") {
+      const approver = typeof downgradeApprovedBy === "string" ? downgradeApprovedBy.trim().toLowerCase() : "";
+      if (tierInfo.isSensitive) {
+        resolved = "major-project";
+        downgradeBlocked = true;
+        downgradeReason = "涉及敏感范围，严禁从大项目模式降为日常直通";
+      } else if (majorTriggers.length > 0) {
+        resolved = "major-project";
+        downgradeBlocked = true;
+        downgradeReason = `仍命中大项目门槛（${majorTriggers.join("；")}），不能降为日常直通`;
+      } else if (approver === "jade") {
+        resolved = "daily-direct";
+        reasons.push("经 Jade 拍板批准，由大项目模式调整为日常直通模式");
+      } else {
+        resolved = "major-project";
+        downgradeBlocked = true;
+        downgradeReason = "模式锁定后只能升不能降，大项目模式降为日常直通必须由 Jade 拍板";
+      }
+    } else {
+      resolved = "major-project";
+    }
+  }
+
+  if (resolved === "daily-direct" && reasons.length === 0) {
+    reasons.push("非敏感、≤3 文件、单步日常小改，按规则定为日常直通模式（L0 机器检查通过即可直发）");
+  }
+
+  const directPublishAllowed =
+    resolved === "daily-direct" &&
+    tierInfo.tier === "L0" &&
+    !tierInfo.isSensitive &&
+    visual !== true &&
+    files.length <= 3;
+
+  return {
+    runMode: resolved,
+    lockedRunMode: locked ?? resolved,
+    upgradedFrom,
+    downgradeBlocked,
+    downgradeReason,
+    directPublishAllowed,
+    reviewTier: resolved === "daily-direct" ? "L0" : tierInfo.tier,
+    isSensitive: tierInfo.isSensitive,
     reasons,
   };
 }
@@ -810,7 +1120,8 @@ export function assertContext(context) {
   if(context.screenshotCmd!==undefined&&(!Array.isArray(context.screenshotCmd)||!context.screenshotCmd.length))throw Error("invalid screenshotCmd");
   if(context.maxIters!==undefined&&(!Number.isInteger(context.maxIters)||context.maxIters<1||context.maxIters>3))throw Error("maxIters must be 1–3");
   if(context.maxChangedFiles!==undefined&&(!Number.isInteger(context.maxChangedFiles)||context.maxChangedFiles<1||context.maxChangedFiles>20))throw Error("maxChangedFiles must be 1–20");
-  if(context.mode!==undefined&&!["formal","internal","fast-track"].includes(context.mode))throw Error("mode must be formal, internal or fast-track");
+  if(context.mode!==undefined&&!["formal","internal","fast-track","major-project","daily-direct"].includes(context.mode))throw Error("mode must be major-project, daily-direct, formal, internal or fast-track");
+  if(context.runMode!==undefined&&!RUN_MODES.includes(context.runMode))throw Error("runMode must be major-project or daily-direct");
   if(context.milestoneInterval!==undefined&&(!Number.isInteger(context.milestoneInterval)||context.milestoneInterval<1||context.milestoneInterval>6))throw Error("milestoneInterval must be 1–6");
 }
 export function memberCaller(member,cwd=repoRoot,{timeoutMs}={}) {
@@ -846,8 +1157,21 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
   const dir=join(cwd,".aihouse","runs",id);
   mkdirSync(dir,{recursive:true,mode:0o700});
   const rubric=readFileSync(join(cwd,".aihouse","RUBRIC.json"),"utf8");
-  const tierInfo = determineReviewTier({
+  const modeInfo = determineRunMode({
+    runMode: context.runMode ?? null,
     mode: context.mode ?? "formal",
+    lockedRunMode: context.lockedRunMode ?? null,
+    plannedFiles: context.plannedFiles,
+    spec: context.spec,
+    visual: context.visual === true,
+    isNewProject: context.isNewProject === true,
+    totalSteps: context.totalSteps ?? 1,
+    hasStepMap: Boolean(context.stepMap || context.totalSteps > 1),
+    downgradeApprovedBy: context.downgradeApprovedBy ?? null,
+    sensitivePolicy: context.sensitivePolicy,
+  });
+  const tierInfo = determineReviewTier({
+    mode: modeInfo.runMode === "daily-direct" ? "fast-track" : (context.mode ?? "formal"),
     plannedFiles: context.plannedFiles,
     spec: context.spec,
     visual: context.visual === true,
@@ -856,26 +1180,34 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
     downgradeApprovedBy: context.downgradeApprovedBy ?? null,
     sensitivePolicy: context.sensitivePolicy,
   });
+  const mountedHandbooks = selectDomainHandbooks({
+    spec: context.spec,
+    plannedFiles: context.plannedFiles,
+    visual: context.visual === true,
+    domain: context.domain ?? null,
+  });
   atomicJson(join(dir,"construction.json"),{
     cardId:card.id,baseSha,spec:context.spec,originalDirection:context.directionNote??null,
     appearancePolicy:context.visual===true?appearancePolicy(context):null,
     builder:context.builder,reviewer:context.reviewer??null,visual:context.visual===true,
+    runMode:modeInfo.runMode,lockedRunMode:modeInfo.runMode,runModeReasons:modeInfo.reasons,
+    directPublishAllowed:modeInfo.directPublishAllowed,
     reviewTier:tierInfo.tier,lockedReviewTier:tierInfo.tier,reviewTierReasons:tierInfo.reasons,
+    mountedHandbooks:mountedHandbooks.map((h)=>({id:h.id,title:h.title,docs:h.docs})),
     project:context.project??null,stepIndex:context.stepIndex??null,totalSteps:context.totalSteps??null,mapVersion:context.mapVersion??null,
   });
   atomicJson(join(dir,"rubric.json"),{repository:JSON.parse(rubric),additional:context.rubric??""});
+  const handbookLines = mountedHandbooks.length
+    ? ["", "## 第二层：本步按需挂载的领域手册", ...mountedHandbooks.map((h) => `- ${h.title}（${h.docs.join("、")}）`)]
+    : ["", "## 第二层：本步按需挂载的领域手册", "- 本步无需额外挂载领域手册。"];
   writeFileSync(join(dir,"RULES.md"),[
-    "# 开工前立规矩","只做施工单范围；保留已有成果。","先同步 main，禁止 git reset --hard、强推、改写历史或擅自回退。",
-    `本步开工审级：${tierInfo.tier}（只能升不能降，降级需小叽或 Jade 拍板）。`,
-    "涉及光色材质先按 docs/plan/anti-whack-a-mole.md 查同类、用共用设置、列例外，先看全景后看近景。","单轮连带改动不超过上限（默认 5 个文件）；跨模块同类隐患只记待办，不在本轮动刀。",
-    "废除综合打分，采用举证制与无罪推定：每条 P0/P1 必须附机器输出、具体位置、复现方式或规矩条款证据；无证据自动降为 P2 放行；P2/P3 不阻塞不返修。",
-    "干活 AI 对 P0/P1 可提反证申诉，申诉期间暂停返修且不自动放行敏感项，由小叽裁决并留痕。",
-    "开工锁死步骤地图，禁止私自加步、改道或跳步；满 3–4 步里程碑强制停下发汇报卡等 Jade 拍板。",
-    "每轮自动检查；画面任务必须有真实截图，截图仅供独立评审，不发工作台、不进 Git。",
-    "最多三轮；出现报错增多、同类问题回潮、改动行数暴增或引入新回归时立即保留现场停下，报一张待看卡。未看、未明确拍板不得启动；不串联下一步。",
-    "给 Jade 的卡全用大白话；只写文字和仓库版本，不带图片、截图路径、日志。"
+    "# 第一层：核心宪法（全员常驻，≤15 条）",
+    ...CORE_CONSTITUTION.map((rule, i) => `${i + 1}. ${rule}`),
+    "",
+    `> 本步锁定模式：${modeInfo.runMode === "daily-direct" ? "日常直通模式" : "大项目模式"}｜审级：${tierInfo.tier}（只能升不能降）。`,
+    ...handbookLines,
   ].join("\n")+"\n",{mode:0o600});
-  return {dir,rubric:rubric+"\n"+(context.rubric??""),tierInfo};
+  return {dir,rubric:rubric+"\n"+(context.rubric??""),tierInfo,modeInfo,mountedHandbooks};
 }
 export async function captureInternal({context,dir,iter,angle,phase="day",zone="",cwd=repoRoot,run=command}) {
   if(context.visual!==true)return {passed:true,screenshotPath:null};

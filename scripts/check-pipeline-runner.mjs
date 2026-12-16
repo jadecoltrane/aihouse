@@ -13,7 +13,10 @@ import {
   prepareRun, translateDirection, captureInternal, loadContext, appearancePolicy,
   validAppearanceSweep, checkBlastRadius, evaluateFastTrack, checkWriteLock,
   checkDocSync, resolveAutoMember, writeHeartbeat, clearHeartbeat,
-  determineReviewTier, evaluateEvidenceIssues, fileAppeal, listAppeals, ruleAppeal,
+  determineReviewTier, determineRunMode, selectDomainHandbooks, validateConstitution,
+  CORE_CONSTITUTION, MAX_CONSTITUTION_ARTICLES, buildStationmasterState,
+  stripStationmasterState, parseDecisionNotes,
+  evaluateEvidenceIssues, fileAppeal, listAppeals, ruleAppeal,
   parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
 } from "../status-bridge/src/pipeline-host.mjs";
 const card = { id: "W-test", seen: true, decision: "continue" };
@@ -341,4 +344,88 @@ for (const cardObj of [mCard, cCard, eCard]) {
     "里程碑/改道/异常卡必须全人话无术语",
   );
 }
-console.log("All guardrails (6 defects + tiering/evidence/appeal/no-score + locked step-map/GPS/milestone/exception) passed");
+// 第三轮新增校验：三层规则架构（宪法 ≤15 条 + 领域手册按需挂载 + 站长实时状态隔离）
+assert.ok(CORE_CONSTITUTION.length >= 1 && CORE_CONSTITUTION.length <= MAX_CONSTITUTION_ARTICLES, "内置核心宪法必须 ≤15 条");
+const workflowMd = readFileSync(new URL("../WORKFLOW.md", import.meta.url), "utf8");
+const constCheck = validateConstitution(workflowMd);
+assert.equal(constCheck.ok, true, `WORKFLOW.md 核心宪法校验应通过：${constCheck.error}`);
+assert.ok(constCheck.count <= 15, `WORKFLOW.md 核心宪法条数 (${constCheck.count}) 不得超过 15 条`);
+const overConst = validateConstitution(Array.from({ length: 16 }, (_, i) => `${i + 1}. 规则 ${i + 1}`).join("\n"));
+assert.equal(overConst.ok, false, "超过 15 条宪法必须被机器拦截");
+
+// 第二层：领域手册按需挂载（干哪类活只挂哪本，不全员塞满）
+const villaBooks = selectDomainHandbooks({ plannedFiles: ["client/src/house/salon.ts"], visual: true, spec: "调整客厅夜景亮度" });
+assert.equal(villaBooks.some((h) => h.id === "villa-appearance"), true);
+assert.equal(villaBooks.some((h) => h.id === "workflow-engine"), false, "别墅外观任务不应挂载流程引擎手册");
+const engineBooks = selectDomainHandbooks({ plannedFiles: ["status-bridge/src/pipeline-runner.mjs"], spec: "更新双模式护栏" });
+assert.equal(engineBooks.some((h) => h.id === "workflow-engine"), true);
+assert.equal(engineBooks.some((h) => h.id === "villa-appearance"), false, "流程引擎任务不应挂载别墅外观手册");
+const prepConstruction = JSON.parse(readFileSync(join(dir, "construction.json"), "utf8"));
+assert.ok(Array.isArray(prepConstruction.mountedHandbooks), "construction.json 必须记录挂载的领域手册");
+assert.ok(prepConstruction.runMode === "major-project" || prepConstruction.runMode === "daily-direct", "construction.json 必须锁定模式");
+
+// 第三层：实时状态只给站长（小叽），成员请求包剥离全局实时状态
+const smState = buildStationmasterState({ stateDir: mapState, project: "粉色别墅" });
+assert.equal(smState.audience, "stationmaster-only");
+assert.equal(smState.owner, "chii");
+assert.equal(smState.stepMap.totalSteps, 5);
+const stripped = stripStationmasterState({ kind: "pipeline-build", spec: "ok", stepMap: smState.stepMap, writeLock: smState.writeLock, appeals: [], quotaCooldown: smState.quotaCooldown });
+assert.equal("stepMap" in stripped, false, "成员包不得含全局 stepMap");
+assert.equal("writeLock" in stripped, false, "成员包不得含全局 writeLock");
+assert.equal("appeals" in stripped, false, "成员包不得含全局 appeals");
+assert.equal("quotaCooldown" in stripped, false, "成员包不得含额度状态");
+
+// 两种运行模式互斥（大项目模式 vs 日常直通模式）+ 单向升级 + 不绕过敏感 L2
+const dailyOk = determineRunMode({ runMode: "daily-direct", plannedFiles: ["client/src/VillaChat.tsx"], spec: "改一个按钮错别字" });
+assert.equal(dailyOk.runMode, "daily-direct");
+assert.equal(dailyOk.directPublishAllowed, true);
+assert.equal(dailyOk.reviewTier, "L0");
+
+const dailySensitive = determineRunMode({ runMode: "daily-direct", plannedFiles: ["server/src/workbench.ts"], spec: "改拍板校验" });
+assert.equal(dailySensitive.runMode, "major-project", "敏感目录强制升级大项目模式");
+assert.equal(dailySensitive.directPublishAllowed, false, "敏感改动严禁日常直通直发");
+assert.equal(dailySensitive.reviewTier, "L2");
+
+const dailyTooMany = determineRunMode({ runMode: "daily-direct", lockedRunMode: "daily-direct", changedFiles: ["a.ts", "b.ts", "c.ts", "d.ts"], spec: "小改" });
+assert.equal(dailyTooMany.runMode, "major-project", "执行中超 3 文件自动升级大项目模式");
+assert.equal(dailyTooMany.upgradedFrom, "daily-direct");
+assert.equal(dailyTooMany.directPublishAllowed, false);
+
+const dailyNewProj = determineRunMode({ runMode: "daily-direct", isNewProject: true, plannedFiles: ["a.ts"], spec: "新项目" });
+assert.equal(dailyNewProj.runMode, "major-project", "新项目强制大项目模式");
+
+const dailyMultiStep = determineRunMode({ runMode: "daily-direct", totalSteps: 3, plannedFiles: ["a.ts"], spec: "多步" });
+assert.equal(dailyMultiStep.runMode, "major-project", "多步任务强制大项目模式");
+
+const blockedDowngrade = determineRunMode({ runMode: "daily-direct", lockedRunMode: "major-project", plannedFiles: ["a.ts"], spec: "改文案" });
+assert.equal(blockedDowngrade.downgradeBlocked, true, "未获 Jade 拍板禁止从大项目降为日常直通");
+
+const jadeDowngradeNonSensitive = determineRunMode({ runMode: "daily-direct", lockedRunMode: "major-project", plannedFiles: ["a.ts"], spec: "改文案", downgradeApprovedBy: "jade" });
+assert.equal(jadeDowngradeNonSensitive.downgradeBlocked, false);
+assert.equal(jadeDowngradeNonSensitive.runMode, "daily-direct");
+
+const jadeDowngradeSensitive = determineRunMode({ runMode: "daily-direct", lockedRunMode: "major-project", plannedFiles: ["server/src/privileged.ts"], spec: "改权限", downgradeApprovedBy: "jade" });
+assert.equal(jadeDowngradeSensitive.downgradeBlocked, true, "敏感项即使申请也不得降为日常直通");
+
+// 逐条勾选与退回旧版附一句话说明解析
+const parsedItemized = parseDecisionNotes("逐条确认：同意放行 1 项，暂缓 1 项。\n- 放行：1. 调暖客厅灯光｜说明：这个效果挺好\n- 暂缓：2. 改动阳台围栏｜说明：先调淡一点再发");
+assert.equal(parsedItemized.kind, "itemized");
+assert.equal(parsedItemized.approvedItems.length, 1);
+assert.equal(parsedItemized.approvedItems[0].note, "这个效果挺好");
+assert.equal(parsedItemized.heldItems.length, 1);
+assert.equal(parsedItemized.heldItems[0].note, "先调淡一点再发");
+
+const parsedRollback = parseDecisionNotes("拍板申请退回：请小叽安全退回到最好的是第 1 轮（版本 aaa1112）并保留现场，不要自动强行覆盖工作区。｜原因：第二版颜色太暗了");
+assert.equal(parsedRollback.kind, "rollback-request");
+assert.equal(parsedRollback.rollbackReason, "第二版颜色太暗了");
+
+// 工作台 UI 五项结构核查（三层 GPS、三段色条带文字、头像陪伴无派活、逐条/退回带句、历史按步骤折叠）
+const wbTsx = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
+assert.match(wbTsx, /wb-gps-row1[\s\S]*wb-gps-row2[\s\S]*wb-gps-row3/, "GPS 条应具备三层布局");
+assert.match(wbTsx, /wb-stripe[\s\S]*wb-stripe-label/, "卡片色条应三段式且带色盲友好文字标签");
+assert.match(wbTsx, /CompanionStrip[\s\S]*MemberHead/, "工作台应带成员头像陪伴感");
+assert.doesNotMatch(wbTsx, /createDispatchTask|dispatchTask|派活按钮|派给ta/i, "工作台不得恢复派活入口");
+assert.match(wbTsx, /wb-item-note[\s\S]*wb-rollback-input/, "逐条勾选与退回旧版应支持一句话说明");
+assert.match(wbTsx, /groupHistoryByStep[\s\S]*wb-step-group/, "历史记录应按步骤折叠归档");
+
+console.log("All guardrails (6 defects + tiering/evidence/appeal/no-score + locked step-map/GPS/milestone/exception + 3-layer rules/dual-mode/UI) passed");

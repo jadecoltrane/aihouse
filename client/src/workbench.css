@@ -1,18 +1,62 @@
-/* 工作台卡片流：住在抽屉里，沿用手账的纸面色，不另起一套视觉。 */
-.wb-panel{font-size:14px;line-height:1.6}
-.wb-intro{color:#8b7462;margin:2px 0 10px}
-.wb-count{font-weight:700;margin:0 0 10px}
-.wb-card{background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:0 0 10px;padding:12px;overflow-wrap:anywhere}
-.wb-card.wb-unseen{border-color:#e1b965;box-shadow:0 0 0 1px #e1b96555}
-.wb-meta{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;color:#9d8068;font-size:11px;margin-bottom:4px}
-.wb-status{border-radius:999px;padding:2px 8px;font-weight:700;background:#f3e7d3;color:#795b49}
-.wb-status-waiting{background:#f6e1c3;color:#7b4d2b}
-.wb-status-continued{background:#dff2e4;color:#2f5e47}
-.wb-status-redirected{background:#ece7fb;color:#4c4370}
-.wb-status-paused{background:#eceae6;color:#77706a}
-.wb-title{font-weight:700;font-size:15px;margin:2px 0}
-.wb-unseen-tag{color:#a4762a;font-size:12px;font-weight:700;margin:0 0 4px}
-.wb-summary{white-space:pre-wrap;margin:4px 0}
+/* 工作台卡片流：沿用别墅暖纸手账色调，柔和呼吸感、留白舒展，不闪烁、无按压态。 */
+.wb-panel{font-size:14px;line-height:1.65;color:#4a3a2e}
+.wb-intro{color:#8b7462;margin:2px 0 12px}
+.wb-count{font-weight:700;margin:0 0 12px;color:#6c523e}
+
+/* 三层紧凑 GPS 坐标条 */
+.wb-gps{display:flex;flex-direction:column;gap:4px;padding:8px 11px;margin:0 0 10px;border-radius:13px;background:#f7f5ec;border:1px solid #dfd9c3;color:#4a4332;font-size:12px;line-height:1.45;transition:background-color .35s ease,border-color .35s ease}
+.wb-gps-warn{background:#fff6dc;border-color:#e6c267;color:#785214}
+.wb-gps-row1{display:flex;align-items:center;gap:8px;min-width:0}
+.wb-gps-avatar-wrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
+.wb-gps-main{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb-gps-project{display:inline-block;padding:0 7px;border-radius:999px;background:#e8e3cf;color:#4d3e24;font-weight:700;font-size:11px}
+.wb-gps-warn .wb-gps-project{background:#f7e4b2;color:#6e4910}
+.wb-gps-row2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-left:30px;font-size:11px;color:#7c6a53}
+.wb-gps-chip{display:inline-block;padding:1px 7px;border-radius:999px;background:#efe9d8;color:#65523b;font-weight:600}
+.wb-gps-warn .wb-gps-chip{background:#fae9be;color:#744d12}
+.wb-gps-time{margin-left:auto;font-weight:600}
+.wb-gps-row3{padding:4px 8px;margin-top:2px;border-radius:8px;background:#f2ead7;color:#7a521b;font-size:11px;font-weight:600}
+.wb-gps-warn .wb-gps-row3{background:#f9e3ad;color:#6d450c}
+.wb-hb-dot{position:absolute;right:-2px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:#5da970;border:1.5px solid #f7f5ec;animation:wb-breathe 3.6s ease-in-out infinite}
+.wb-gps-warn .wb-hb-dot{background:#d49724;border-color:#fff6dc}
+
+/* 成员陪伴条（只读陪伴，柔和不抢眼） */
+.wb-companions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.wb-companion{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:#fbf4e8;border:1px solid #efe2cf;font-size:11px;color:#6f5946;transition:opacity .35s ease,box-shadow .35s ease}
+.wb-companion-working{background:#fffaf0;border-color:#e4c796;color:#553d28;box-shadow:0 0 0 2px #f2dfc044}
+.wb-companion-idle{opacity:.72}
+.wb-companion-name{font-weight:700}
+.wb-companion-state{color:#9a8474;font-size:10px}
+
+/* 卡片本体：暖纸质感 + 呼吸留白 */
+.wb-card{background:#fffdf8;border:1px solid #efdfcd;border-radius:15px;margin:0 0 13px;padding:13px 14px;overflow-wrap:anywhere;box-shadow:0 2px 10px #c9a77e14;transition:border-color .35s ease,box-shadow .35s ease}
+.wb-card.wb-unseen{border-color:#e1b965;box-shadow:0 2px 14px #e1b96528}
+
+/* 卡片三段式色条（暖色系 + 色盲友好文字标签） */
+.wb-stripe{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
+.wb-stripe-seg{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wb-stripe-bar{height:4px;border-radius:999px;background:#f0e4d4;transition:background-color .35s ease}
+.wb-stripe-label{font-size:10px;color:#a7907c;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb-seg-passed .wb-stripe-bar{background:#e5cfa9}
+.wb-seg-wait.wb-seg-active .wb-stripe-bar{background:#dfa55d}
+.wb-seg-wait.wb-seg-active .wb-stripe-label{color:#8a561e;font-weight:700}
+.wb-seg-alert.wb-seg-active .wb-stripe-bar{background:#d8925a}
+.wb-seg-alert.wb-seg-active .wb-stripe-label{color:#8c4b1f;font-weight:700}
+.wb-seg-check.wb-seg-active .wb-stripe-bar{background:#d4b36a}
+.wb-seg-check.wb-seg-active .wb-stripe-label{color:#7c5d1d;font-weight:700}
+.wb-seg-done.wb-seg-active .wb-stripe-bar{background:#7cb389}
+.wb-seg-done.wb-seg-active .wb-stripe-label{color:#356245;font-weight:700}
+
+.wb-meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;color:#9d8068;font-size:11px;margin-bottom:6px}
+.wb-actor{display:inline-flex;align-items:center;gap:6px}
+.wb-status{border-radius:999px;padding:2px 9px;font-weight:700;background:#f3e7d3;color:#795b49}
+.wb-status-waiting{background:#f7e4c7;color:#7b4d2b}
+.wb-status-continued{background:#e1f1e5;color:#2f5e47}
+.wb-status-redirected{background:#efe7f6;color:#54466f}
+.wb-status-paused{background:#efeae2;color:#776c62}
+.wb-title{font-weight:700;font-size:15px;margin:2px 0 4px}
+.wb-unseen-tag{color:#a4762a;font-size:12px;font-weight:700;margin:0 0 6px}
+.wb-summary{white-space:pre-wrap;margin:4px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wb-shot{margin:8px 0}
 .wb-shot img{width:100%;border-radius:10px;border:1px solid #efdfcd;display:block}
 .wb-shot figcaption{color:#9d8068;font-size:12px;margin-top:4px}
@@ -21,37 +65,54 @@
 .wb-files{list-style:none;margin:0;padding:0;font-size:12px;color:#6d5744}
 .wb-files li{padding:2px 0;border-bottom:1px dashed #f0e2d0;overflow-wrap:anywhere}
 .wb-commit{display:inline-block;margin-top:6px;color:#8b6138;text-decoration:underline;font-size:13px}
-.wb-review{white-space:pre-wrap;background:#fffaf0;border:1px solid #f0e2d0;border-radius:10px;padding:8px 10px}
+.wb-review{white-space:pre-wrap;background:#fffaf0;border:1px solid #f0e2d0;border-radius:10px;padding:9px 11px}
 .wb-muted{color:#9a8474}
-.wb-actions{margin-top:10px;border-top:1px solid #f0e2d0;padding-top:10px}
+.wb-actions{margin-top:12px;border-top:1px solid #f2e5d4;padding-top:11px}
 .wb-row{display:flex;gap:8px;flex-wrap:wrap}
-.wb-btn{flex:1;min-width:86px;border-radius:999px;border:1px solid #e7d1b6;background:#fffdf7;padding:8px 10px;font-weight:700;color:#594333}
+.wb-btn{flex:1;min-width:86px;border-radius:999px;border:1px solid #e7d1b6;background:#fffdf8;padding:8px 11px;font-weight:700;color:#594333}
 .wb-btn-small{flex:0 0 auto;min-width:64px;color:#8b7462}
 .wb-btn-main{background:#e7c997;border-color:#c79b61}
+.wb-btn-warn{background:#f7e2be;border-color:#d49a4a;color:#6e4314}
 .wb-btn:disabled{opacity:.45}
-.wb-redirect textarea{width:100%;background:#fffdf7;border:1px solid #e7d1b6;border-radius:10px;padding:8px;margin-bottom:8px;resize:vertical}
+.wb-redirect textarea,.wb-rollback-input,.wb-item-note{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e}
+.wb-redirect textarea{margin-bottom:8px;resize:vertical}
 .wb-hint{color:#9a8474;font-size:12px;margin:8px 0 0}
 .wb-error{color:#9b5b43;margin:8px 0 0}
-.wb-decided{color:#8b7462;font-size:13px;margin:10px 0 0;border-top:1px solid #f0e2d0;padding-top:8px}
-.wb-projects{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px}
+.wb-decided{color:#8b7462;font-size:13px;margin:10px 0 0;border-top:1px solid #f0e2d0;padding-top:8px;white-space:pre-wrap}
+.wb-projects{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 11px}
 .wb-projects button{border-radius:999px;padding:5px 13px;background:#f3e7d3;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
 .wb-projects button[aria-pressed=true]{background:#e7c997;color:#594333;font-weight:700}
 .wb-project{display:inline-block;vertical-align:2px;margin-right:7px;border-radius:999px;padding:1px 8px;background:#f3dfb7;color:#7b4d2b;font-size:11px;font-weight:700}
-.wb-summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wb-tech{margin-top:10px}
 .wb-tech summary{color:#8b6138;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
-.wb-history{margin-top:14px;border-top:1px dashed #e7d1b6;padding-top:10px}
-.wb-history-toggle{width:100%;text-align:left;color:#8b7462;font-size:13px;font-weight:700;padding:6px 2px}
-.wb-heartbeat{display:flex;align-items:center;gap:7px;padding:6px 10px;margin:0 0 10px;border-radius:11px;background:#f4f8f1;border:1px solid #d5e6cf;color:#35593c;font-size:12px;line-height:1.4}
-.wb-heartbeat-warn{background:#fff6dc;border-color:#e6c267;color:#7c5616}
-.wb-hb-dot{width:8px;height:8px;border-radius:999px;background:#4ea363;flex:0 0 auto}
-.wb-heartbeat-warn .wb-hb-dot{background:#d49724}
-.wb-hb-text{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wb-gps-project{display:inline-block;padding:0 6px;border-radius:999px;background:#e4efe0;color:#274a2e;font-weight:700;font-size:11px}
-.wb-heartbeat-warn .wb-gps-project{background:#f7e4b2;color:#6e4910}
-.wb-checklist{margin-top:10px;padding:8px 10px;border-radius:10px;background:#fffaf0;border:1px solid #f0e2d0}
-.wb-checklist-title{font-size:12px;font-weight:700;color:#795b49;margin:0 0 6px}
-.wb-check-item{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:#594333;padding:3px 0;cursor:pointer}
+
+/* 逐条勾选 + 每条一句话说明 */
+.wb-checklist{margin-top:11px;padding:10px 11px;border-radius:12px;background:#fffaf0;border:1px solid #f0e2d0;display:flex;flex-direction:column;gap:8px}
+.wb-checklist-title{font-size:12px;font-weight:700;color:#795b49;margin:0}
+.wb-check-row{display:flex;flex-direction:column;gap:5px;padding:6px 8px;border-radius:9px;background:#fffdf8;border:1px solid #f3e7d7}
+.wb-check-row-held{background:#fff8ec;border-color:#e5c28d}
+.wb-check-item{display:flex;align-items:flex-start;gap:7px;font-size:13px;color:#594333;cursor:pointer}
 .wb-check-item input{margin-top:3px;flex:0 0 auto;accent-color:#c79b61}
+.wb-check-tag{display:inline-block;font-style:normal;font-size:10px;font-weight:700;padding:0 6px;margin-right:5px;border-radius:999px;background:#e4f0e4;color:#2f5e47}
+.wb-check-row-held .wb-check-tag{background:#f7e2be;color:#7a4d19}
+.wb-item-note{font-size:12px;padding:5px 8px;border-color:#efe0cc}
 .wb-rollback-box{display:flex;flex-direction:column;gap:8px}
-.wb-btn-warn{background:#f7e2be;border-color:#d49a4a;color:#6e4314}
+
+/* 历史按步骤折叠归档 */
+.wb-history{margin-top:16px;border-top:1px dashed #e7d1b6;padding-top:11px}
+.wb-history-toggle{width:100%;text-align:left;color:#8b7462;font-size:13px;font-weight:700;padding:6px 2px}
+.wb-step-groups{display:flex;flex-direction:column;gap:9px;margin-top:8px}
+.wb-step-group{border:1px solid #efe0cc;border-radius:13px;background:#fbf5ea;padding:6px 10px}
+.wb-step-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 2px;font-size:13px;color:#6c523e;font-weight:700}
+.wb-step-group-head::-webkit-details-marker{display:none}
+.wb-step-group-meta{font-size:11px;font-weight:600;color:#9a8474}
+.wb-step-group-body{margin-top:8px}
+
+@keyframes wb-breathe{
+  0%,100%{opacity:.95;transform:scale(1)}
+  50%{opacity:.62;transform:scale(.9)}
+}
+@media (prefers-reduced-motion: reduce){
+  .wb-hb-dot{animation:none}
+  .wb-gps,.wb-companion,.wb-card,.wb-stripe-bar{transition:none}
+}

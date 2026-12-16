@@ -21,8 +21,10 @@ import {
   DEFAULT_MILESTONE_INTERVAL, TIER_ORDER,
   resolveAutoMember, buildReviewHandoff, extractRelevantRules, sanitizeTradeoffs,
   sanitizeDeferredSiblings, checkBlastRadius, evaluateFastTrack, checkDocSync,
-  writeHeartbeat, clearHeartbeat, determineReviewTier, evaluateEvidenceIssues,
-  fileAppeal, loadStepMap, validateStepExecution, checkMilestoneGate, advanceStepMap,
+  writeHeartbeat, clearHeartbeat, determineReviewTier, determineRunMode,
+  selectDomainHandbooks, stripStationmasterState, parseDecisionNotes,
+  evaluateEvidenceIssues, fileAppeal, loadStepMap, validateStepExecution,
+  checkMilestoneGate, advanceStepMap,
 } from "./pipeline-host.mjs";
 import { join } from "node:path";
 
@@ -364,7 +366,7 @@ export async function runPipeline({
       built?.setupBlocked ? "先恢复生成房间清单所需的环境。"
       : checked.assetBlocked ? "发现不能进仓库的素材或内部截图，这一版没有上传。"
       : checked.blastRadiusBlocked ? `这一轮连带改动超出上限（${checked.log || "请缩小改动范围，跨模块同类问题只记待办"}）。`
-      : checked.fastTrackBlocked ? `这次改动超出顺手小改范围，需要走正式流程（${checked.log || "文件数或架构变更超限"}）。`
+      : checked.fastTrackBlocked ? `这次改动超出日常直通范围，已自动升级为大项目模式（${checked.log || "文件数或架构变更超限"}）。`
       : checked.tierUpgradedBlocked ? `实际改动触及敏感范围，审级已自动升为 L2，需换跨家族成员复核后再放行。`
       : checked.visualUnverified ? "没拿到要对照的画面，先恢复截图再评审。"
       : "自动检查挡住了这版，先修好它标出的空间问题。" }] }
@@ -451,7 +453,7 @@ export async function runPipeline({
       break;
     }
     if (checked?.fastTrackBlocked) {
-      stopReason="这次改动超出了顺手小改的范围，改动保留在本机，请改走正式流程后再继续。";
+      stopReason="这次改动触及大项目门槛，已自动从日常直通升级为大项目模式，改动保留在本机，等你看过拍板后再继续。";
       break;
     }
     if (checked?.tierUpgradedBlocked) {
@@ -541,8 +543,30 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
     try {
       assertContext(context);
       const projectName = current.project || (typeof current.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
-      const tierDecision = determineReviewTier({
+      const stepMap = current.stepMap ?? loadStepMap(stateDir, projectName);
+      const modeDecision = determineRunMode({
+        runMode: current.runMode ?? null,
         mode: current.mode ?? "formal",
+        lockedRunMode: current.lockedRunMode ?? null,
+        plannedFiles: current.plannedFiles,
+        spec: current.spec,
+        visual: current.visual === true,
+        isNewProject: current.isNewProject === true,
+        totalSteps: current.totalSteps ?? stepMap?.totalSteps ?? 1,
+        hasStepMap: Boolean(stepMap),
+        downgradeApprovedBy: current.downgradeApprovedBy ?? null,
+        sensitivePolicy: current.sensitivePolicy,
+      });
+      if (modeDecision.downgradeBlocked) {
+        throw Object.assign(Error(modeDecision.downgradeReason), {
+          stuckAlert: true,
+          reasonType: "step-map-drift",
+          plainReason: modeDecision.downgradeReason,
+        });
+      }
+      const lockedRunMode = modeDecision.runMode;
+      const tierDecision = determineReviewTier({
+        mode: lockedRunMode === "daily-direct" ? "fast-track" : (current.mode ?? "formal"),
         plannedFiles: current.plannedFiles,
         spec: current.spec,
         visual: current.visual === true,
@@ -559,7 +583,12 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         });
       }
       const lockedReviewTier = tierDecision.tier;
-      const stepMap = current.stepMap ?? loadStepMap(stateDir, projectName);
+      const mountedHandbooks = selectDomainHandbooks({
+        spec: current.spec,
+        plannedFiles: current.plannedFiles,
+        visual: current.visual === true,
+        domain: current.domain ?? null,
+      });
       if (stepMap) {
         const stepCheck = validateStepExecution({
           stepMap,
@@ -600,23 +629,27 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         project: projectName,
         builder: builderRes.resolved,
         reviewer: reviewerResolved,
+        runMode: lockedRunMode,
+        lockedRunMode,
         reviewTier: lockedReviewTier,
         lockedReviewTier,
+        mountedHandbooks: mountedHandbooks.map((h) => ({ id: h.id, title: h.title, docs: h.docs })),
         ...(Number.isInteger(stepIndex) ? { stepIndex } : {}),
         ...(Number.isInteger(totalSteps) ? { totalSteps } : {}),
       };
 
-      if (current.mode === "fast-track") {
-        const preGate = evaluateFastTrack({ spec: current.spec });
-        if (preGate.upgradeRequired) {
-          throw Object.assign(Error(preGate.reasons.join("；")), {
-            stuckAlert: true,
-            plainReason: `这次改动不适合走顺手小改直通车（${preGate.reasons.join("；")}），已拦下，请改走正式流程。`,
-          });
-        }
-      }
+      const milestoneRemaining = stepMap
+        ? Math.max(0, (stepMap.milestoneInterval ?? DEFAULT_MILESTONE_INTERVAL) - (stepMap.completedSinceMilestone ?? 0))
+        : null;
+      const milestoneHint = stepMap
+        ? (stepMap.milestonePendingApproval
+          ? "已到里程碑，等待汇报拍板"
+          : milestoneRemaining === 1
+            ? "这一步做完就到里程碑汇报"
+            : `距里程碑汇报还差 ${milestoneRemaining} 步`)
+        : undefined;
 
-      const emitHeartbeat = (member, stage, iter) => writeHeartbeat(stateDir, {
+      const emitHeartbeat = (member, stage, iter, alertText) => writeHeartbeat(stateDir, {
         project: projectName,
         member,
         stage,
@@ -625,6 +658,9 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         stepIndex,
         totalSteps,
         reviewTier: lockedReviewTier,
+        runMode: lockedRunMode,
+        ...(milestoneHint ? { milestoneHint } : {}),
+        ...(alertText ? { alertText } : {}),
         title: current.title ?? "仓库任务",
         startedAt,
         timeoutMs: stepTimeoutMs,
@@ -632,7 +668,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       emitHeartbeat(current.builder, "准备开工", 1);
       const baseSha=await syncMain(cwd,run);
       latestSha=baseSha;
-      if(card.decision==="redirect")current=await translateDirection({context:current,note:event.note,id,cwd,call});
+      const parsedDecision = parseDecisionNotes(event?.note);
+      if(card.decision==="redirect")current=await translateDirection({context:{...current,decisionNotes:parsedDecision},note:event.note,id,cwd,call});
       const {dir,rubric}=prepareRun({cwd,id,context:current,card,baseSha});
       const relevantRules=extractRelevantRules({cwd,rubric});
       const appearance=current.visual===true?appearancePolicy(current):null;
@@ -666,8 +703,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         emitHeartbeat(current.builder, "正在修改", iter);
         const spatialContext=await spatial.beforeBuilder();
         if(spatialContext?.failed)return {setupBlocked:spatialContext.log,commitSha:latestSha};
-        const built=await buildCall({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),maxChangedFiles,...(current.allowedDirs?{allowedDirs:current.allowedDirs}:{}),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
-          instruction:`干净会话，只做施工单范围，单轮连带改动不超过 ${maxChangedFiles} 个文件；跨模块同类隐患只记入 deferredSiblings 数组，不在本轮动刀。只提交到本机当前分支，由工作台在检查通过后推送；施工成员不得自行推送。禁止硬回滚、强推、改写历史和提交 .aihouse/runs、内部日志及模型源文件。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles,tradeoffs:[关键取舍理由],deferredSiblings:[跨模块同类待办]}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。`});
+        const built=await buildCall(stripStationmasterState({kind:"pipeline-build",iter,spec,rubric,fixIssues:issues,rulesPath:join(dir,"RULES.md"),constructionPath:join(dir,"construction.json"),mountedHandbooks:current.mountedHandbooks,runMode:lockedRunMode,maxChangedFiles,...(current.allowedDirs?{allowedDirs:current.allowedDirs}:{}),...(verifyLog?{previousVerifyLog:verifyLog.slice(-8000)}:{}),...(spatialContext?{spatialContext}:{}),...(appearance?{appearancePolicy:appearance}:{}),
+          instruction:`干净会话，只做施工单范围，单轮连带改动不超过 ${maxChangedFiles} 个文件；跨模块同类隐患只记入 deferredSiblings 数组，不在本轮动刀。只读核心宪法与本步挂载的领域手册（mountedHandbooks）。只提交到本机当前分支，由工作台在检查通过后推送；施工成员不得自行推送。禁止硬回滚、强推、改写历史和提交 .aihouse/runs、内部日志及模型源文件。改方向时将 RUBRIC.json 新增审美标准一并提交。按施工单返回 JSON {commitSha,summary,changedFiles,tradeoffs:[关键取舍理由],deferredSiblings:[跨模块同类待办]}；summary 用大白话。若收到 appearancePolicy，先查同类再施工，另回 appearanceSweep:{reference,sharedControl,inspected:[核对位置和结果],exceptions:[有理由的例外]}。范围外只核对，不改。`}));
         latestSweep=built.appearanceSweep;
         for (const item of sanitizeDeferredSiblings(built.deferredSiblings)) {
           if (!deferredSiblings.includes(item)) deferredSiblings.push(item);
@@ -701,8 +738,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         const diff=await run(["git","diff",baseSha,commitSha],{cwd});
         if(!diff.passed)throw Error("cannot inspect diff");
         const spatialReview=spatial.review(images);
-        const reviewed=await reviewCall({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,handoff,reviewTier:lockedReviewTier,...(spatialReview?{spatialReview}:{}),...(appearance?{appearancePolicy:appearance,appearanceSweep:latestSweep}:{}),
-          diffBase:baseSha,instruction:"独立干净会话。先读结构化交接单 handoff（含本步目标、实际改动清单、关键取舍理由、相关规矩条款），再读真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。实行举证制与无罪推定：已废除打分制，每条 P0/P1 意见必须附具体证据 evidence（机器检查结果、具体文件行号/位置、复现步骤或对照规矩条款），没证据会被系统自动降为 P2 放行；P2/P3 只记录不阻塞。尊重 handoff.tradeoffs 里合理且不违背规矩的刻意取舍，严禁硬凑毛病；无证据证明有硬伤时直接返回空 issues:[]。只回 JSON {issues:[{severity:P0|P1|P2|P3,file,rubricId,evidence,fixInstruction,regression?:boolean}],deferredSiblings?:[跨模块待办]}；fixInstruction 用大白话，若属于本轮新引入的回归请标 regression:true。没有真实画面不得声称看过。若收到 appearancePolicy，按 reviewOrder 先读全景前后图，找同类里新增的亮暗、色差或材质异常，再看局部；核实共用设置、刻意例外和范围外未变。只有看过真实全景、局部及共用设置才另回 appearanceReviewed:true。"});
+        const reviewed=await reviewCall(stripStationmasterState({kind:"pipeline-blind-review",iter,commitSha,verifyLog,screenshotPath,spec,rubric,handoff,reviewTier:lockedReviewTier,runMode:lockedRunMode,mountedHandbooks:current.mountedHandbooks,...(spatialReview?{spatialReview}:{}),...(appearance?{appearancePolicy:appearance,appearanceSweep:latestSweep}:{}),
+          diffBase:baseSha,instruction:"独立干净会话。先读结构化交接单 handoff（含本步目标、实际改动清单、关键取舍理由、相关规矩条款）与本步挂载的领域手册，再读真实版本差异（git diff diffBase commitSha）和内部截图（如有），不修改文件、不向任何卡上传截图。实行举证制与无罪推定：已废除打分制，每条 P0/P1 意见必须附具体证据 evidence（机器检查结果、具体文件行号/位置、复现步骤或对照规矩条款），没证据会被系统自动降为 P2 放行；P2/P3 只记录不阻塞。尊重 handoff.tradeoffs 里合理且不违背规矩的刻意取舍，严禁硬凑毛病；无证据证明有硬伤时直接返回空 issues:[]。只回 JSON {issues:[{severity:P0|P1|P2|P3,file,rubricId,evidence,fixInstruction,regression?:boolean}],deferredSiblings?:[跨模块待办]}；fixInstruction 用大白话，若属于本轮新引入的回归请标 regression:true。没有真实画面不得声称看过。若收到 appearancePolicy，按 reviewOrder 先读全景前后图，找同类里新增的亮暗、色差或材质异常，再看局部；核实共用设置、刻意例外和范围外未变。只有看过真实全景、局部及共用设置才另回 appearanceReviewed:true。"}));
         for (const item of sanitizeDeferredSiblings(reviewed.deferredSiblings)) {
           if (!deferredSiblings.includes(item)) deferredSiblings.push(item);
         }
@@ -718,8 +755,23 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         emitHeartbeat(current.builder, "自动检查", iter);
         const assets=inspectAssetChanges({cwd,base:baseSha,head:latestSha});
         if(assets.problems.length)return {passed:false,blocked:true,assetBlocked:true,log:assets.problems.join("\n")};
+        const actualMode = determineRunMode({
+          runMode: lockedRunMode,
+          lockedRunMode,
+          plannedFiles: current.plannedFiles,
+          changedFiles: files,
+          spec: current.spec,
+          visual: current.visual === true,
+          isNewProject: current.isNewProject === true,
+          totalSteps: current.totalSteps ?? stepMap?.totalSteps ?? 1,
+          hasStepMap: Boolean(stepMap),
+          sensitivePolicy: current.sensitivePolicy,
+        });
+        if (lockedRunMode === "daily-direct" && actualMode.runMode === "major-project") {
+          return { passed: false, blocked: true, fastTrackBlocked: true, log: actualMode.reasons.join("；") };
+        }
         const actualTier = determineReviewTier({
-          mode: current.mode ?? "formal",
+          mode: lockedRunMode === "daily-direct" ? "fast-track" : (current.mode ?? "formal"),
           plannedFiles: current.plannedFiles,
           changedFiles: files,
           spec: current.spec,
@@ -730,7 +782,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         if (TIER_ORDER[actualTier.tier] > TIER_ORDER[lockedReviewTier]) {
           return { passed: false, blocked: true, tierUpgradedBlocked: true, log: actualTier.reasons.join("；") };
         }
-        if (current.mode === "fast-track") {
+        if (lockedRunMode === "daily-direct") {
           const ft = evaluateFastTrack({ changedFiles: files, spec: current.spec });
           if (ft.upgradeRequired) return { passed: false, blocked: true, fastTrackBlocked: true, log: ft.reasons.join("；") };
         }
@@ -756,7 +808,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       const result=await runPipeline({card,actor:current.builder,title:current.title,spec:current.spec,rubric,relevantRules,
         reviewTier:lockedReviewTier,stateDir,isSensitive:tierDecision.isSensitive,
         builder,reviewer,verify,
-        maxIters:current.mode==="fast-track"?1:(current.maxIters??3)});
+        maxIters:lockedRunMode==="daily-direct"?1:(current.maxIters??3)});
       if (deferredSiblings.length) {
         atomicJson(join(dir, "deferred-siblings.json"), { cardId: card.id, items: deferredSiblings });
         result.payload.summary += `\n顺手查到 ${deferredSiblings.length} 处跨模块的同类隐患，已记进本地待办清单，这轮没有越界动它们。`;
@@ -779,6 +831,18 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         if(assets.problems.length)throw Error("Asset guard refused the verified version");
         const pushed=await run(["git","push","origin",verifiedTip+":refs/heads/main"],{cwd});
         if(!pushed.passed)throw Error("push refused; preserve local commit");
+        // 日常直通模式（L0 且非敏感且全部硬检查通过）：直接进入发布，不等拍板卡。
+        if (lockedRunMode === "daily-direct" && modeDecision.directPublishAllowed && lockedReviewTier === "L0" && !tierDecision.isSensitive) {
+          let published = false;
+          if (Array.isArray(current.publishCmd) && current.publishCmd.length) {
+            emitHeartbeat(current.builder, "日常直通发布中", 1);
+            const pub = await run(current.publishCmd, { cwd });
+            if (!pub.passed) throw Error("daily-direct publish failed; preserve local commit");
+            published = true;
+          }
+          log?.info?.("[pipeline] daily-direct completed", card.id, result.latestSha, published ? "published" : "pushed");
+          return { ...result, runMode: lockedRunMode, directPublished: published, skippedApprovalCard: true };
+        }
         if (stepMap && Number.isInteger(stepIndex)) {
           const updatedMap = advanceStepMap(stateDir, projectName, {
             completedStep: stepIndex,

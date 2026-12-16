@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   stateRoot, repoRoot, saveContext, assertContext, safeId,
   checkWriteLock, evaluateFastTrack, checkDocSync, determineReviewTier,
+  determineRunMode, selectDomainHandbooks, validateConstitution, buildStationmasterState,
   listAppeals, ruleAppeal, parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution,
 } from "../src/pipeline-host.mjs";
 import { createDecisionRouter } from "../src/workbench-decisions.mjs";
@@ -18,13 +19,23 @@ try {
     const lock=checkWriteLock(stateDir);
     const files=process.argv.slice(3).filter(x=>!x.startsWith("--"));
     const specArg=flag("spec");
-    const modeArg=flag("mode")||(op==="fast-track-check"?"fast-track":"formal");
+    const modeArg=flag("mode")||(op==="fast-track-check"?"daily-direct":"major-project");
     const visualArg=process.argv.includes("--visual");
-    const tier=determineReviewTier({mode:modeArg,plannedFiles:files,spec:specArg,visual:visualArg});
+    const runMode=determineRunMode({mode:modeArg,plannedFiles:files,spec:specArg,visual:visualArg});
+    const tier=determineReviewTier({mode:runMode.runMode==="daily-direct"?"fast-track":"formal",plannedFiles:files,spec:specArg,visual:visualArg});
+    const handbooks=selectDomainHandbooks({spec:specArg,plannedFiles:files,visual:visualArg});
     const gate=evaluateFastTrack({changedFiles:files,spec:specArg});
     const docSync=checkDocSync({cwd:repoRoot,changedFiles:files});
-    console.log(JSON.stringify({lock,tier,gate,docSync},null,2));
-    if(lock.locked||(op==="fast-track-check"&&gate.upgradeRequired))process.exitCode=1;
+    console.log(JSON.stringify({lock,runMode,tier,handbooks,gate,docSync},null,2));
+    if(lock.locked||(op==="fast-track-check"&&runMode.runMode!=="daily-direct"))process.exitCode=1;
+  }else if(op==="constitution-check"){
+    const target=id||join(repoRoot,"WORKFLOW.md");
+    const res=validateConstitution(readFileSync(target,"utf8"));
+    console.log(JSON.stringify(res,null,2));
+    if(!res.ok)process.exitCode=1;
+  }else if(op==="stationmaster-state"){
+    const project=id||"粉色别墅";
+    console.log(JSON.stringify(buildStationmasterState({stateDir,project}),null,2));
   }else if(op==="step-map-lock"){
     const project=id||"粉色别墅";
     const md=readFileSync(file,"utf8");
@@ -49,15 +60,29 @@ try {
   }else if(op==="register"){
     safeId(id);
     const context=JSON.parse(readFileSync(file,"utf8"));
+    const modeInfo=determineRunMode({
+      runMode:context.runMode??null,mode:context.mode??"formal",lockedRunMode:context.lockedRunMode??null,
+      plannedFiles:context.plannedFiles,spec:context.spec,visual:context.visual===true,
+      isNewProject:context.isNewProject===true,totalSteps:context.totalSteps??1,
+      downgradeApprovedBy:context.downgradeApprovedBy??null,
+    });
+    if(modeInfo.downgradeBlocked)throw Error(modeInfo.downgradeReason);
     const tierInfo=determineReviewTier({
-      mode:context.mode??"formal",plannedFiles:context.plannedFiles,spec:context.spec,
+      mode:modeInfo.runMode==="daily-direct"?"fast-track":(context.mode??"formal"),
+      plannedFiles:context.plannedFiles,spec:context.spec,
       visual:context.visual===true,requestedTier:context.reviewTier??null,
       lockedTier:context.lockedReviewTier??null,downgradeApprovedBy:context.downgradeApprovedBy??null,
     });
     if(tierInfo.downgradeBlocked)throw Error(tierInfo.downgradeReason);
-    const stamped={...context,reviewTier:tierInfo.tier,lockedReviewTier:tierInfo.tier,reviewTierReasons:tierInfo.reasons};
+    const handbooks=selectDomainHandbooks({spec:context.spec,plannedFiles:context.plannedFiles,visual:context.visual===true,domain:context.domain??null});
+    const stamped={
+      ...context,
+      runMode:modeInfo.runMode,lockedRunMode:modeInfo.runMode,runModeReasons:modeInfo.reasons,
+      reviewTier:tierInfo.tier,lockedReviewTier:tierInfo.tier,reviewTierReasons:tierInfo.reasons,
+      mountedHandbooks:handbooks.map((h)=>({id:h.id,title:h.title,docs:h.docs})),
+    };
     assertContext(stamped);saveContext(stateDir,id,stamped);
-    console.log(`已登记施工单（规则审级：${tierInfo.tier}），等 Jade 看卡并拍板。`);
+    console.log(`已登记施工单（模式：${modeInfo.runMode==="daily-direct"?"日常直通":"大项目"}｜审级：${tierInfo.tier}｜挂载手册：${handbooks.map((h)=>h.title).join("、")||"无"}）。`);
   }else if(op==="start"){
     safeId(id);
     const events=JSON.parse(readFileSync(join(stateDir,"workbench-decisions.json"),"utf8")).events;
@@ -66,5 +91,5 @@ try {
     const router=createDecisionRouter({stateDir,launchPipeline:createPipelineLauncher({stateDir,log:console}),log:console});
     const out=await router.routeDecision(event);console.log(JSON.stringify(out));
     if(out.action!=="pipeline-launched")process.exitCode=1;
-  }else throw Error("用法：pipeline register|start|tier-check|fast-track-check|step-map-lock|step-map-check|appeal-list|appeal-rule");
+  }else throw Error("用法：pipeline register|start|tier-check|fast-track-check|constitution-check|stationmaster-state|step-map-lock|step-map-check|appeal-list|appeal-rule");
 }catch(e){console.error(e.message);process.exitCode=1;}
