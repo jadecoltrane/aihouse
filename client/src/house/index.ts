@@ -6,11 +6,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { applyPhaseToMaterials, createMaterials, facadePaint, type Materials } from "./materials";
 
-import { buildShell, type GroupMap } from "./shell";
+import { buildShell, type GroupMap, type ShellOptions } from "./shell";
 import { buildRoof } from "./roof";
 import { buildElevator } from "./elevator";
 import { installGardenLights } from "./gardenNightLights";
-import { buildCourtyard } from "./courtyard";
+import { buildCourtyard, buildVillaPlinth } from "./courtyard";
 import { buildExterior } from "./exterior";
 import { buildFurniture } from "./furniture";
 import { buildCourtyardDecor } from "./courtyardDecor";
@@ -536,6 +536,10 @@ export function buildVilla(opts?: {
   mobile?: boolean;
   /** Review the real shell alone, without furniture, garden, sky, or character models. */
   architecturePreview?: boolean;
+  /** Disable the extracted window and lighting decor without changing the furniture layers. */
+  architectureDecor?: boolean;
+  /** Optional kit for the current shell; runs before rendering batches are built. */
+  onArchitectureMount?: ShellOptions["onMount"];
   /** 仅供离线对照；不传时默认使用已确认的全屋家具。 */
   furniturePreview?: { lowDiningChair?: boolean; diningDesign?: boolean; salonDining?: boolean; studioDesign?: boolean; fullCollection?: boolean };
   /** 视角动画完成且楼层/屋顶隐藏集变化时调用（P0-4：补一次 shadowMap.needsUpdate） */
@@ -561,35 +565,32 @@ export function buildVilla(opts?: {
       if (!g.parent) root.add(g);
     }
   };
-  merge(buildShell(mats));
+  const architectureOnly = !!opts?.architecturePreview;
+  merge(buildShell(mats,{
+    mountedDecor:!architectureOnly && opts?.architectureDecor!==false,
+    onMount:architectureOnly ? undefined : opts?.onArchitectureMount,
+  }));
   merge(buildRoof(mats));
   merge(buildElevator(mats));
-  const courtyard = buildCourtyard(mats, furniture.fullCollection);
-  if (opts?.architecturePreview) {
-    merge({ plinth_base: courtyard.plinth_base! });
-    for (const [name, g] of Object.entries(courtyard)) {
-      if (name !== "plinth_base") g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
-    }
-  } else merge(courtyard);
-  const cDecor = buildCourtyardDecor(mats, furniture.fullCollection);
-  if (!opts?.architecturePreview) {
+  if (architectureOnly) merge({ plinth_base: buildVillaPlinth(mats) });
+  else merge(buildCourtyard(mats, furniture.fullCollection));
+  const cDecor = architectureOnly ? undefined : buildCourtyardDecor(mats, furniture.fullCollection);
+  if (cDecor) {
     merge(cDecor.groups);
     merge(buildExterior(mats));
-  } else {
-    for (const g of Object.values(cDecor.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   }
-  const furn = buildFurniture(mats,furniture);
-  for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
-  // Keep cutaway-dependent lights in the floor's material batches; mark their
-  // triangles separately. This avoids another draw call per fixture/material.
-  const pendant = groups.tea_pendant;
-  if (pendant) {
-    furn.groups.furn_1f!.add(pendant);
-    pendant.position.y = 0; // Both groups originate at the same floor height.
-    delete groups.tea_pendant;
+  const furn = architectureOnly ? undefined : buildFurniture(mats,furniture);
+  if (furn) {
+    for (const tex of furn.extraTextures) tex.anisotropy = Math.min(tex.anisotropy, mats.roof.map!.anisotropy);
+    // Keep the tea light in the floor batches; its roof visibility is applied per triangle.
+    const pendant = groups.tea_pendant;
+    if (pendant) {
+      furn.groups.furn_1f!.add(pendant);
+      pendant.position.y = 0; // Both groups originate at the same floor height.
+      delete groups.tea_pendant;
+    }
+    merge(furn.groups);
   }
-  if (!opts?.architecturePreview) merge(furn.groups);
-  else for (const g of Object.values(furn.groups)) g.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   root.updateMatrixWorld(true);
   captureRoomFixtures(root);
   const indoorLampFinish=installIndoorLampFinish(root,mats);
@@ -690,7 +691,7 @@ export function buildVilla(opts?: {
   const setSeaPhase = groups.exterior_neighborhood?.userData.setSeaPhase as ((p:DayPhase)=>void) | undefined;
   const setRidgePhase = groups.exterior_neighborhood?.userData.setRidgePhase as ((p:DayPhase|PhaseWeights,awake?:number)=>void) | undefined;
   const setSeaMix=groups.exterior_neighborhood?.userData.setSeaMix as ((w:PhaseWeights,awake?:number)=>void)|undefined;
-  const atticScreenLights=furn.extraMaterials.flatMap(m=>{
+  const atticScreenLights=(furn?.extraMaterials ?? []).flatMap(m=>{
     const light=m.userData.atticScreenLight as {night:{value:number};awake:{value:number}}|undefined;
     return light?[light]:[];
   });
@@ -875,9 +876,9 @@ export function buildVilla(opts?: {
       }
     });
     for (const t of mats.textures) t.dispose();
-    for (const t of furn.extraTextures) t.dispose();
-    for (const mm of furn.extraMaterials) mm.dispose();
-    for (const mm of cDecor.extraMaterials) mm.dispose();
+    for (const t of (furn?.extraTextures ?? [])) t.dispose();
+    for (const mm of (furn?.extraMaterials ?? [])) mm.dispose();
+    for (const mm of (cDecor?.extraMaterials ?? [])) mm.dispose();
     for (const mm of Object.values(mats)) {
       if (mm instanceof THREE.Material) mm.dispose();
     }

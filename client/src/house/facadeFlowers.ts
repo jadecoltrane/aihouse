@@ -1,5 +1,6 @@
 import * as T from "three";
 import {box,type Materials} from "./materials";
+import {type WindowMount} from "./architectureMounts";
 import {LAYOUT} from "./villaConfig";
 
 type Pt=readonly [number,number];
@@ -36,10 +37,9 @@ function foliage(g:T.Group,m:Materials,sites:Sprig[],size=1){
 
 // Same cream box, gold trim, green foliage and alternating blush/ivory
 // flowers on all four facades. Positive local z faces outward.
-export function facadeWindowFlowers(m:Materials,id:string,x:number,y:number,z:number,width:number,facing:"n"|"s"|"e"|"w"){
-  const g=new T.Group();g.name="facade_box_"+id;g.position.set(x,y,z);
-  g.rotation.y=facing==="e"?Math.PI/2:facing==="w"?-Math.PI/2:facing==="n"?Math.PI:0;
-  const w=width-.12;
+export function facadeWindowFlowers(m:Materials,mount:WindowMount){
+  const g=new T.Group();g.name="facade_box_"+mount.id;
+  const w=mount.span-.12;
   for(const side of [-1,1])g.add(box(.055,.094,.178,m.stoneCap,side*w*.34,-.302,.156,false));
   g.add(box(w,.138,.188,m.windowTrim,0,-.229,.185,false));
   g.add(box(w+.024,.028,.208,m.fence,0,-.151,.185,false));

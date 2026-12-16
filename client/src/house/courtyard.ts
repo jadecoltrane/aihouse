@@ -23,40 +23,8 @@ import { box, cyl, projectPitchedRoof, splitFaceByLocalNormal, type Materials } 
 export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
   const G: GroupMap = {};
 
-  /* ---------- plinth_base：异形基座（＋3 处室外台阶底座） ---------- */
-  {
-    const g = new THREE.Group();
-    g.name = "plinth_base";
-    g.userData = { fullH: 0.45, baseY: 0 };
-    G.plinth_base = g;
-    // 异形基座：贴建筑轮廓，西南角按花房弧 R=2.62 切掉；底面 y=0，顶 y=0.33
-    // v13：北凸段镜像至东侧（x -0.15~+3.75 × z -5.30~-3.05），西主楼北沿退回 z=-3.05
-    const shape = new THREE.Shape();
-    shape.moveTo(3.75, -5.3);
-    shape.lineTo(-0.15, -5.3);
-    shape.lineTo(-0.15, -3.05);
-    shape.lineTo(-3.75, -3.05);
-    shape.lineTo(-3.75, 1.1);
-    // 西南角按花房弧 R=2.62 切掉：圆心 (-1.2,0.5)，从西缘 (-3.75,1.10) 顺时针到南缘 (-1.80,3.05)
-    shape.absarc(-1.2, 0.5, 2.62, 2.91, 1.8, true);
-    shape.lineTo(-1.8, 3.05);
-    shape.lineTo(3.75, 3.05);
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.33, bevelEnabled: false });
-    const base = new THREE.Mesh(geo, m.exteriorStoneBase);
-    base.rotation.x = Math.PI / 2; // shape y → 世界 +z，挤出朝下
-    base.position.y = 0.33;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    base.name="villa_plinth_side";
-    // Reassign the original horizontal triangles to the same finish as
-    // the adjoining porch treads. Do not add another cap or coplanar face.
-    const top=splitFaceByLocalNormal(base,0,0,-1,m.exteriorStoneTread);
-    if(top){top.name="villa_plinth_top";g.add(top);}
-    g.add(base);
-    // 原整块 cap 与基座顶面同为 y=0.33 共面打架（z-fighting），已去掉，只留底座
-    g.add(sunroomLedgeFlowers(m));
-  }
+  G.plinth_base = buildVillaPlinth(m);
+  G.plinth_base.add(sunroomLedgeFlowers(m));
 
   /* ---------- courtyard：围栏＋院门＋托盘＋铺装＋台阶＋西棚＋侧廊＋喷泉＋汀步 ---------- */
   {
@@ -398,4 +366,38 @@ export function buildCourtyard(m: Materials, fullCollection = false): GroupMap {
 
   }
   return G;
+}
+
+/** Structural platform only; no garden or ledge planting is allocated. */
+export function buildVillaPlinth(m:Materials):THREE.Group {
+  const g = new THREE.Group();
+  g.name = "plinth_base";
+  g.userData = { fullH: 0.45, baseY: 0 };
+  // 异形基座：贴建筑轮廓，西南角按花房弧 R=2.62 切掉；底面 y=0，顶 y=0.33
+  // v13：北凸段镜像至东侧（x -0.15~+3.75 × z -5.30~-3.05），西主楼北沿退回 z=-3.05
+  const shape = new THREE.Shape();
+  shape.moveTo(3.75, -5.3);
+  shape.lineTo(-0.15, -5.3);
+  shape.lineTo(-0.15, -3.05);
+  shape.lineTo(-3.75, -3.05);
+  shape.lineTo(-3.75, 1.1);
+  // 西南角按花房弧 R=2.62 切掉：圆心 (-1.2,0.5)，从西缘 (-3.75,1.10) 顺时针到南缘 (-1.80,3.05)
+  shape.absarc(-1.2, 0.5, 2.62, 2.91, 1.8, true);
+  shape.lineTo(-1.8, 3.05);
+  shape.lineTo(3.75, 3.05);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.33, bevelEnabled: false });
+  const base = new THREE.Mesh(geo, m.exteriorStoneBase);
+  base.rotation.x = Math.PI / 2; // shape y → 世界 +z，挤出朝下
+  base.position.y = 0.33;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  base.name="villa_plinth_side";
+  // Reassign the original horizontal triangles to the same finish as
+  // the adjoining porch treads. Do not add another cap or coplanar face.
+  const top=splitFaceByLocalNormal(base,0,0,-1,m.exteriorStoneTread);
+  if(top){top.name="villa_plinth_top";g.add(top);}
+  g.add(base);
+  // 原整块 cap 与基座顶面同为 y=0.33 共面打架（z-fighting），已去掉，只留底座
+  return g;
 }

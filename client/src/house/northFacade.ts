@@ -2,7 +2,7 @@ import {facadePanel} from "./facadePanel";
 import * as T from "three";
 import {box, dressWindow, type Materials} from "./materials";
 import {WINDOWS} from "./villaConfig";
-import {facadeWindowFlowers} from "./facadeFlowers";
+import {windowMount, type WindowMount} from "./architectureMounts";
 
 type RearWall="n1w"|"n2"|"gableN";
 
@@ -10,6 +10,7 @@ type RearWall="n1w"|"n2"|"gableN";
 // the garden. All relief stays under the wall's existing hideWhenCut node.
 export function dressNorthWindows(
   group:T.Group,m:Materials,wall:RearWall,base:number,z:number,
+  mountWindow:(support:T.Group,mount:WindowMount)=>void,
 ){
   const relief=new T.Group();
   relief.name="north_detail_"+wall;
@@ -46,7 +47,7 @@ export function dressNorthWindows(
           block(x+side*(a+b)/2,spring+level,-.010,b-a-.016,.016,.020);
       }
     }
-    if(wall==="n2")relief.add(facadeWindowFlowers(m,w.id,x,y,0,span,"n"));
+    mountWindow(relief,windowMount(w.id,wall,[x,y,0],span,"n"));
     if(wall==="gableN"){
       // A shallow Juliet guard entirely below the sill.
       block(x,y-.267,.187,span+.254,.074,.23);

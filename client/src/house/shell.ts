@@ -1,18 +1,20 @@
 import { addResidentDoorLeaf } from "./residentDoors";
 import { addEntryPortico } from "./entryPortico";
 import { addEntryLights } from "./entryLights";
+import { createTeaPendant } from "./ceilingFixtures";
 import { roofLace } from "./roofLace";
 import { addSunroomFrame } from "./sunroomFrame";
 import { facadePanel } from "./facadePanel";
 import { dressEast } from "./eastElevation";
 import { frontRightBelt } from "./facadeAccents";
 import { facadeWindowFlowers } from "./facadeFlowers";
+import { installAtMount, wantsWindowBox, windowMount, type ArchitectureMount, type LightMount, type WindowMount } from "./architectureMounts";
 import { westStoneBelt } from "./facadeJoints";
 import { createFloorFinishes, finishSlab } from "./floorFinishes";
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
-DOOR_H, FLOOR_Y, LAYOUT, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY,
+DOOR_H, FLOOR_Y, LAYOUT, MAIN_ENTRY, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY, type WallId,
 } from "./villaConfig";
 import {
 cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
@@ -207,16 +209,14 @@ function winHolesEW(
 
 /** 珍珠奶油白窄窗套、内凹玻璃、少量百叶和三处花箱；不改已锁定窗洞。 */
 function dressWallWindows(
-  g: THREE.Group, m: Materials, wall: string, baseY: number,
-  facing: "n" | "s" | "e" | "w", zc: number, xc?: number,
+  g: THREE.Group, m: Materials, wall: WallId, baseY: number,
+  facing: "n" | "s" | "e" | "w", zc: number, mountWindow:(support:THREE.Group,mount:WindowMount)=>void, xc?: number,
 ) {
   const dg = makeCutDecor(g);
   const alongX = facing === "n" || facing === "s";
-  const sign = facing === "s" || facing === "e" ? 1 : -1;
   const curtain: "cream" | "pink" = facing === "s" || facing === "e" ? "pink" : "cream";
   for (const w of WINDOWS.filter((x) => x.wall === wall)) {
     const cy = rel(w.sillY + w.height / 2, baseY);
-    const sill = rel(w.sillY, baseY) > 0.15;
     const cx = alongX ? w.center : xc!;
     const cz = alongX ? zc : w.center;
     if (w.picture) {
@@ -226,10 +226,7 @@ function dressWallWindows(
       dressWindow(dg, m, {cx, cy, cz, w:w.width, h:w.height, facing, type:w.type, curtain,
         mullionStyle:east?"cross":"plain", raisedCasing:east, casingSegments:east?6:undefined});
     }
-    // The south and west windows use the same below-sill planter as north/east.
-    if(sill&&(wall==="s2"||wall==="w2")&&w.id!=="w2f_s_hall") {
-      dg.add(facadeWindowFlowers(m,w.id,cx,rel(w.sillY,baseY),cz,w.width,facing));
-    }
+    mountWindow(dg,windowMount(w.id,wall,[cx,rel(w.sillY,baseY),cz],w.width,facing));
   }
 }
 
@@ -528,7 +525,19 @@ function gableLace(g: THREE.Group, m: Materials, z: number): void {
   facadeFairyLine(g,m,[1.91,2.369,out],[3.57,.710,out],yaw);
 }
 
-export function buildShell(m: Materials): GroupMap {
+export type ShellOptions = {
+  /** Skip the independently authored decor while keeping openings, joinery and glazing. */
+  mountedDecor?: boolean;
+  /** Use the unbatched support frame to attach other assets or export a mount manifest. */
+  onMount?: (support: THREE.Group, mount: ArchitectureMount) => void;
+};
+
+export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
+  const mountWindow = (support:THREE.Group, mount:WindowMount) => {
+    options.onMount?.(support,mount);
+    if(options.mountedDecor!==false && wantsWindowBox(mount))
+      installAtMount(support,mount,facadeWindowFlowers(m,mount));
+  };
   const G: GroupMap = {};
   const H = 2.55; // 外墙通高至上层完成面（勘误 B4，废止 2.4）
   const f1 = FLOOR_Y.f1, f2 = FLOOR_Y.f2, f3 = FLOOR_Y.f3;
@@ -720,7 +729,7 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "wall_1f_n_w", f1, H);
     // v19 P1-2：西端延至 -3.675 齐平外转角，消除 1F/2F 西北角凹槽
     nsWall(g, -3.675, 3.975, -2.9, H, m.wall, winHoles("n1w", f1), m.wallInner, 1);
-    dressNorthWindows(makeCutDecor(g), m, "n1w", f1, -2.9);
+    dressNorthWindows(makeCutDecor(g), m, "n1w", f1, -2.9,mountWindow);
     // Rear window piers are deliberately unlit; retain only the rear entrance sconces.
   }
   {
@@ -731,7 +740,7 @@ export function buildShell(m: Materials): GroupMap {
       ...winHoles("n1", f1),
       { c0: 1.5, c1: 2.5, y0: 0, y1: DOOR_H },
     ], m.wallInner, 1);
-    dressWallWindows(g, m, "n1", f1, "n", -2.9);
+    dressWallWindows(g, m, "n1", f1, "n", -2.9,mountWindow);
     const teaLeaves = makeCutDecor(g);
     for (const s of [-1, 1]) {
       // P1-4：茶室门玻璃改单面 Plane（原 0.04 厚盒体 4 层自叠），内玻璃 renderOrder=11
@@ -746,15 +755,21 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "wall_1f_s", f1, H);
     const holes = [
       ...winHoles("s1", f1),
-      { c0: 0.025, c1: 1.075, y0: 0, y1: DOOR_H + 0.44, roundTop: true }, // 主门：真拱顶（与亮子同弧，顶 2.29）
+      { c0: MAIN_ENTRY.x - MAIN_ENTRY.openingWidth / 2, c1: MAIN_ENTRY.x + MAIN_ENTRY.openingWidth / 2, y0: 0, y1: DOOR_H + 0.44, roundTop: true }, // 主门：真拱顶（与亮子同弧，顶 2.29）
     ];
     // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东南角竖向凹槽
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
-    dressWallWindows(g, m, "s1", f1, "s", 2.9);
+    dressWallWindows(g, m, "s1", f1, "s", 2.9,mountWindow);
     const dgS1 = makeCutDecor(g);
     // Keep the surround, columns and pediment with the opening as this wall retracts.
     addEntryPortico(dgS1, m);
-    addEntryLights(dgS1, m);
+    const entryMounts = [
+      {id:"entry.canopy", kind:"ceiling-light", position:[MAIN_ENTRY.x,2.42,MAIN_ENTRY.z+.65], yaw:0},
+      {id:"entry.jamb.west", kind:"wall-light", position:[MAIN_ENTRY.x-.585,1.29,MAIN_ENTRY.z+.14], yaw:0},
+      {id:"entry.jamb.east", kind:"wall-light", position:[MAIN_ENTRY.x+.585,1.29,MAIN_ENTRY.z+.14], yaw:0},
+    ] as const satisfies readonly [LightMount,LightMount,LightMount];
+    for(const mount of entryMounts) options.onMount?.(dgS1,mount);
+    if(options.mountedDecor!==false) addEntryLights(dgS1,m,entryMounts);
 
   }
 
@@ -763,7 +778,7 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "wall_1f_e", f1, H);
     // v19 P1-2：z 收至 ±2.825 紧顶南北外墙内皮，外转角完全齐平无凹槽、零共面重叠
     ewWall(g, 3.6, -2.975, 2.825, H, m.wall, winHolesEW("e1", f1), m.wallInner, -1);
-    dressWallWindows(g, m, "e1", f1, "e", 0, 3.6);
+    dressWallWindows(g, m, "e1", f1, "e", 0,mountWindow,3.6);
     const dgE1 = makeCutDecor(g);
     dressEast(dgE1,m,"e1",f1);
     // 餐厅东室内暖光壁灯（墙面 x=3.525，朝西向室内）
@@ -880,7 +895,7 @@ export function buildShell(m: Materials): GroupMap {
     ewWall(gNW, 0, -5.075, -2.975, H, m.wall, winHolesEW("teaW", f1), m.wallInner, 1);
     // 西墙大拱窗：童话圆拱窗（鲜奶油白框＋极透玻璃＋室内纱帘＋窗台板）
     const teaEntry = makeCutDecor(gNW);
-    dressWallWindows(gNW, m, "teaW", f1, "w", -5.15, 0);
+    dressWallWindows(gNW, m, "teaW", f1, "w", -5.15,mountWindow,0);
     for (const jx of [1.283, 2.317]) {
       teaEntry.add(box(0.064, DOOR_H - 0.025, 0.062, m.windowTrim, jx, (DOOR_H + 0.025) / 2, -5.15, false));
     }
@@ -905,35 +920,23 @@ export function buildShell(m: Materials): GroupMap {
     panel.rotation.y=Math.PI/2;
     panel.position.set(3.675,.265,-4);
     decor.add(panel);
-    // 茶室改造第 5 步：玻璃顶正中垂挂暖黄微缩吊灯（x=1.8，z=-4.025），傍晚开灯时整间茶室像发光的水晶盒；
-    // 改法一：改挂到新单坡粉瓦顶下，位置不变；随一楼家具显隐，细金杆顶嵌进瓦顶底面，灯罩用 lampWarm（傍晚自发光）
-    {
-      const pendant = makeGroup(G, "tea_pendant", f1, H);
+    // The fixture follows the tea roof footprint and height without owning any roof geometry.
+    const tr=LAYOUT.teaRoof;
+    const mount = {
+      id:"tea.roof.center",kind:"ceiling-light",
+      position:[(tr.x0+tr.x1)/2,rel((tr.yNorth+tr.ySouth)/2-.005,f1),(tr.z0+tr.z1)/2],
+      yaw:0,
+    } as const satisfies LightMount;
+    if(options.onMount || options.mountedDecor!==false){
+      const pendant = options.mountedDecor===false ? new THREE.Group() : makeGroup(G,"tea_pendant",f1,H);
+      if(options.mountedDecor===false){
+        pendant.name="tea_pendant";
+        pendant.position.y=f1;
+      }
       pendant.userData.hideWithWall = "roof_tea";
-      const chX = 1.8, chZ = -4.025;
-      const rod = cyl(0.012, 0.012, 0.5, m.gold, chX, rel(2.87, f1), chZ, 6);
-      rod.castShadow = false;
-      pendant.add(rod);
-      const shade = cyl(0.07, 0.07, 0.16, m.lampWarm, chX, rel(2.54, f1), chZ, 6);
-      shade.castShadow = false;
-      pendant.add(shade);
-      // 金珠顶饰（r=0.045 球面，底恰贴灯罩顶面无平行面近贴；杆穿珠心）
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), m.gold);
-      bead.position.set(chX, rel(2.665, f1), chZ);
-      bead.castShadow = false;
-      pendant.add(bead);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), m.gold);
-      finial.position.set(chX, rel(2.44, f1), chZ);
-      finial.castShadow = false;
-      pendant.add(finial);
-      // 暖光晕（朝北，傍晚／夜晚显形）
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), m.halo);
-      halo.position.set(chX, rel(2.54, f1), chZ);
-      halo.rotation.y = Math.PI;
-      halo.renderOrder = 9;
-      halo.castShadow = false;
-      halo.receiveShadow = false;
-      pendant.add(halo);
+      options.onMount?.(pendant,mount);
+      if(options.mountedDecor!==false) installAtMount(pendant,mount,createTeaPendant(m));
+      else if(pendant.children.length) G.tea_pendant = pendant;
     }
   }
 
@@ -961,7 +964,7 @@ export function buildShell(m: Materials): GroupMap {
     const loftBond=box(.090,.079,.127,m.wall,.054,5.512-f2,-2.901,false);
     loftBond.name="north_roof_wall_bond";
     g.add(loftBond);
-    dressNorthWindows(makeCutDecor(g), m, "n2", f2, -2.9);
+    dressNorthWindows(makeCutDecor(g), m, "n2", f2, -2.9,mountWindow);
     const northLights=makeCutDecor(g);
     upperCornice(northLights,m,"north");
   }
@@ -977,7 +980,7 @@ export function buildShell(m: Materials): GroupMap {
     ];
     // v19 P1-2：东端延至 +3.675 齐平 3F 山墙外皮，消除东南外转角竖向凹槽
     nsWall(g, -1.2, 4.875, 2.9, H, m.wall, holes, m.wallInner, -1);
-    dressWallWindows(g, m, "s2", f2, "s", 2.9);
+    dressWallWindows(g, m, "s2", f2, "s", 2.9,mountWindow);
     const dgS2 = makeCutDecor(g);
     // Solid pink central wall above the portico; keep the horizontal cornice only.
     // Lower roof edge, attached to the cutaway wall rather than floating in world space.
@@ -1075,7 +1078,7 @@ export function buildShell(m: Materials): GroupMap {
     const g = makeGroup(G, "wall_2f_e", f2, H);
     // v19 P1-2：z 收至 ±2.825 紧顶南北外墙内皮，消除东南/东北角凹槽与半截竖条错觉
     ewWall(g, 3.6, -2.825, 2.825, H, m.wall, winHolesEW("e2", f2), m.wallInner, -1);
-    dressWallWindows(g, m, "e2", f2, "e", 0, 3.6);
+    dressWallWindows(g, m, "e2", f2, "e", 0,mountWindow,3.6);
     const dgE2 = makeCutDecor(g);
     dressEast(dgE2,m,"e2",f2);
     upperCornice(dgE2,m,"east");
@@ -1092,7 +1095,7 @@ export function buildShell(m: Materials): GroupMap {
     const profile=[z0,-1.25,z1].map(z=>[z1-z,westLowRoofY(z)-f2-.018] as const).reverse();
     const west=ewWall(g,-3.6,z0,z1,H,m.wall,winHolesEW("w2",f2),m.wallInner,1,profile);
     west.name="west_raked_outer_wall";
-    dressWallWindows(g,m,"w2",f2,"w",0,-3.6);
+    dressWallWindows(g,m,"w2",f2,"w",0,mountWindow,-3.6);
     const wc=makeCutDecor(g);
     const gableBed=box(.055,.049,2.998,m.windowTrim,-3.699,2.545,-1.25,false);
     gableBed.name="west_gable_bed_moulding";
@@ -1193,7 +1196,7 @@ export function buildShell(m: Materials): GroupMap {
     g.add(n);
     const nIn = splitFaceByLocalNormal(n, 0, 0, 1, m.wallInner);
     if (nIn) g.add(nIn);
-    dressNorthWindows(makeCutDecor(g), m, "gableN", f3, -2.9);
+    dressNorthWindows(makeCutDecor(g), m, "gableN", f3, -2.9,mountWindow);
     gableLace(makeCutDecor(g), m, -3.002);
     // The full-width cornice lives on the supporting second-floor wall.
   }

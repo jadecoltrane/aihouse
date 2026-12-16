@@ -2,7 +2,9 @@ import * as T from "three";
 import { archShape, box, cyl, projectPitchedRoof, type Materials } from "./materials";
 import { DOOR_H } from "./villaConfig";
 
-const cx = 0.55, z = 2.9;
+import { MAIN_ENTRY } from "./villaConfig";
+
+const { x: cx, z } = MAIN_ENTRY;
 type Outline = readonly (readonly [number, number])[];
 
 /**

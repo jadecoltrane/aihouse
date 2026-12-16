@@ -99,6 +99,9 @@ export const ROUND_WINDOWS = [
 ] as const;
 
 /** 主楼外框 / 茶室 / 花房 / 电梯 / 屋顶关键坐标。 */
+// The main portico opening and its fixtures share this structural datum.
+export const MAIN_ENTRY = { x: .55, z: 2.9, openingWidth: 1.05 } as const;
+
 export const LAYOUT = {
   main: { x0: -3.6, x1: 3.6, z0: -2.9, z1: 2.9 },
   tea: { x0: 0, x1: 3.6, z0: -5.15, z1: -2.9 }, // v13 镜像东移：北面东侧
