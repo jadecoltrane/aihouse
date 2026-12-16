@@ -19,6 +19,23 @@ export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,r
       try{await markEvidenceConsumed({repoRoot:cwd,stateDir,runId:finished[1],receiptId:cardId});}
       catch(e){log?.warn?.("[workbench] keep evidence, could not record consumption:",e.message);}
     }
+    // 作品集收割：Jade 点了「留这个」。只敲门铃唤醒小叽把这次拍板/里程碑
+    // 收进 Memory 故事板（配图走 Google Drive），绝不重跑下一步、不派活。
+    if(decision==="harvest-keep"){
+      if(seen!==true||!Number.isInteger(seq)||seq<1)return {action:"blocked",cardId};
+      const claimed=claim(stateDir,event);
+      if(!claimed.finish)return {action:claimed.action,cardId};
+      try{
+        ringDoorbell(stateDir,{
+          kind:"portfolio-harvest",
+          cardId,
+          seq,
+          note:typeof note==="string"?note:"",
+        });
+        claimed.finish("done");
+        return {action:"harvest-woken",cardId};
+      }catch(e){claimed.finish("failed");log?.warn?.("[workbench-decisions] harvest notify failed",cardId,e.message);return {action:"failed",cardId};}
+    }
     if(decision==="pause")return {action:"recorded",cardId};
     if(!["continue","redirect"].includes(decision))return {action:"ignored",cardId};
     // The room journal is written only by the server after its DB gate.

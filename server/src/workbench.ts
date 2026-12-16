@@ -310,6 +310,9 @@ const cardShape = z.object({
   status: z.enum(["waiting", "continued", "redirected", "paused"]),
   seen: z.boolean(),
   directionNote: z.string().nullable(),
+  harvestKind: z.enum(["milestone", "decision"]).nullable(),
+  harvestState: z.enum(["pending", "kept", "skipped"]).nullable(),
+  designerNote: z.string().nullable(),
   createdAt: z.string(),
   decidedAt: z.string().nullable(),
 });
@@ -341,6 +344,9 @@ async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut>
     status: row.status,
     seen: row.seen === 1,
     directionNote: row.directionNote ?? null,
+    harvestKind: row.harvestKind ?? null,
+    harvestState: row.harvestState ?? null,
+    designerNote: row.designerNote ?? null,
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
   };
@@ -394,6 +400,61 @@ async function flushPendingDecisionEvents(ctx: Ctx) {
     )
     .limit(3);
   for (const row of pending) await sendDecisionEvent(ctx, row);
+}
+
+/**
+ * 作品集收割提醒的自动判断（拍板后触发，Jade 2026-12-16 选「接上」）：
+ * - 里程碑卡 → milestone：过关后顺口问一句设计手记（选填，可跳过）。
+ * - 带方案对比/取舍、或逐条确认的拍板 → decision：提醒「留这个」，
+ *   留了小叽顺手把矛盾、方案利弊、为什么选这个收进 Memory 故事板。
+ * - 普通小卡 → null，完全不打扰；Jade 想留可在卡上手动点「留进作品集」。
+ * 先停（pause）不触发：还没定下来的事不收割。
+ */
+function classifyHarvest(
+  row: typeof table.$inferSelect,
+  decision: "continue" | "redirect" | "pause",
+  note: string | null,
+): "milestone" | "decision" | null {
+  if (decision === "pause") return null;
+  if (/里程碑/.test(row.title)) return "milestone";
+  const text = `${row.title}\n${row.summary}\n${row.reviewText ?? ""}\n${note ?? ""}`;
+  if (/方案\s*[ABＡＢ]|二选一|取舍|对比|选了|为什么选|逐条确认/.test(text)) return "decision";
+  const numbered = row.summary
+    .split("\n")
+    .filter((l) => /^\s*(?:[1-9]\d*[.)、]|[-·•*])/.test(l)).length;
+  if (numbered >= 2 && row.reviewText) return "decision";
+  return null;
+}
+
+/**
+ * Jade 点了「留这个」：把收割事件追加到同一条拍板事件通道，桥收到后
+ * 只敲门铃唤醒小叽去收进故事板，绝不重跑下一步。写失败不回滚，
+ * 卡上 kept 状态是主记录，小叽下次看工作台也能补收。
+ */
+async function sendHarvestEvent(
+  ctx: Ctx,
+  row: typeof table.$inferSelect,
+): Promise<boolean> {
+  if (row.harvestState !== "kept" || !row.harvestAt) return false;
+  const project = row.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() || "粉色别墅";
+  const note = [
+    `🎞️ 留进作品集：[${project}] ${row.title.replace(/^\[[^\]]+\]\s*/, "")}`,
+    row.harvestKind === "milestone" ? "种类：里程碑" : "种类：拍板取舍",
+    row.designerNote ? `设计手记原话：${row.designerNote}` : "设计手记：未留",
+    "请小叽顺手收进 Memory 对应项目的故事板（01-storyboard.md），配图走 Google Drive 只贴链接。",
+  ].join("｜").slice(0, 500);
+  try {
+    const r = await ctx.executePrivileged(privileged.workbenchDecision, {
+      cardId: row.id,
+      decision: "harvest-keep",
+      note,
+      decidedAt: row.harvestAt.toISOString(),
+      seen: true,
+    });
+    return Boolean(r.ok);
+  } catch {
+    return false;
+  }
 }
 
 async function readRow(ctx: Ctx, id: string) {
@@ -819,6 +880,7 @@ export const workbenchActions = {
             ? ("redirected" as const)
             : ("paused" as const);
       const savedNote = args.note?.trim() ? args.note.trim() : null;
+      const harvestKind = classifyHarvest(row, args.decision, savedNote);
       const [next] = await ctx
         .db<typeof schema>()
         .update(table)
@@ -828,6 +890,8 @@ export const workbenchActions = {
           directionNote: args.decision === "pause" ? null : savedNote,
           decidedAt: new Date(),
           decisionEventPending: 1,
+          harvestKind,
+          harvestState: harvestKind ? "pending" : null,
         })
         .where(and(eq(table.id,args.id),eq(table.status,"waiting")))
         .returning();
@@ -843,6 +907,39 @@ export const workbenchActions = {
         .limit(1);
       ctx.invalidateQueries(["workbenchCards"]);
       return toOut(ctx, fresh ?? next);
+    },
+  }),
+
+  answerWorkbenchHarvest: defineAction({
+    description:
+      "Jade answers the portfolio-harvest reminder on an already-decided card: keep （留这个） wakes Chii via the decision-event channel to file the decision capsule / milestone chapter into the Memory storyboard (images via Google Drive links only), optionally with her one-sentence designer note kept verbatim; skip （不用留） just records the choice and never nags again. Also allows manually keeping a decided card that got no automatic reminder. Never re-runs the card's next step.",
+    request: z.object({
+      id: z.string(),
+      answer: z.enum(["keep", "skip"]),
+      designerNote: z.string().trim().max(300).optional(),
+    }),
+    response: cardShape,
+    privileged: [privileged.workbenchDecision],
+    async handler(ctx, args) {
+      const row = await readRow(ctx, args.id);
+      if (row.status === "waiting") throw Error("这张卡还没拍板，先拍板再决定留不留。");
+      if (row.harvestState === "kept" && args.answer === "keep") return toOut(ctx, row);
+      const note = args.designerNote?.trim() ? args.designerNote.trim() : null;
+      const [next] = await ctx
+        .db<typeof schema>()
+        .update(table)
+        .set({
+          harvestKind: row.harvestKind ?? "decision",
+          harvestState: args.answer === "keep" ? "kept" : "skipped",
+          designerNote: args.answer === "keep" ? (note ?? row.designerNote ?? null) : row.designerNote ?? null,
+          harvestAt: new Date(),
+        })
+        .where(eq(table.id, args.id))
+        .returning();
+      if (!next) throw Error("这张卡找不到了，刷新后再试。");
+      if (args.answer === "keep") await sendHarvestEvent(ctx, next);
+      ctx.invalidateQueries(["workbenchCards"]);
+      return toOut(ctx, next);
     },
   }),
 };

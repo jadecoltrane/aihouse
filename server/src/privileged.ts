@@ -154,7 +154,7 @@ export const privileged = definePrivilegedContracts({
     // so the caller keeps the DB row flagged pending and retries later.
     request: z.object({
       cardId: z.string(),
-      decision: z.enum(["continue", "redirect", "pause"]),
+      decision: z.enum(["continue", "redirect", "pause", "harvest-keep"]),
       note: z.string().nullable(),
       decidedAt: z.string(),
       seen: z.boolean(),

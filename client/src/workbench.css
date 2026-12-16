@@ -169,3 +169,11 @@
   .wb-hb-dot{animation:none}
   .wb-gps,.wb-companion,.wb-card,.wb-stripe-bar{transition:none}
 }
+
+/* 作品集收割提醒：暖色小盒，不闪烁不轰炸 */
+.wb-harvest{margin-top:10px;padding:10px 11px;border-radius:12px;background:#fdf6e9;border:1px solid #ecd9b8;display:flex;flex-direction:column;gap:8px}
+.wb-harvest-title{margin:0;font-size:13px;font-weight:700;color:#6c4f31}
+.wb-harvest-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
+.wb-harvest textarea{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e;resize:vertical}
+.wb-harvest-kept{margin:10px 0 0;font-size:12px;color:#7a624d}
+.wb-harvest-manual{margin-top:8px;font-size:12px;font-weight:700;color:#8b6138;padding:2px 0}

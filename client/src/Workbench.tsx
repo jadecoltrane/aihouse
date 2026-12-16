@@ -333,6 +333,95 @@ function CompanionStrip({
   );
 }
 
+/**
+ * 作品集收割提醒（拍板后出现，Jade 选「接上」）：
+ * - 里程碑卡过关：顺口问一句设计手记，写不写都行。
+ * - 带取舍的拍板：问一句留不留，留了小叽顺手收进故事板。
+ * - 普通卡不自动提醒，只留一个小小的手动「留进作品集」。
+ */
+function HarvestBox({ card }: { card: Card }) {
+  const qc = useQueryClient();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (card.status === "waiting" || card.status === "paused") return null;
+  if (card.harvestState === "kept") {
+    return (
+      <p className="wb-harvest-kept">
+        🎞️ 已留进作品集素材，小叽会顺手收进故事板。
+        {card.designerNote ? `你的手记原话：「${card.designerNote}」` : ""}
+      </p>
+    );
+  }
+  if (card.harvestState === "skipped") return null;
+
+  async function answer(kind: "keep" | "skip") {
+    setBusy(true);
+    setError("");
+    try {
+      await api.answerWorkbenchHarvest({
+        id: card.id,
+        answer: kind,
+        designerNote: kind === "keep" && note.trim() ? note.trim().slice(0, 300) : undefined,
+      });
+      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "没存上，刷新后再试。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!card.harvestKind) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="wb-harvest-manual"
+          disabled={busy}
+          onClick={() => void answer("keep")}
+        >
+          🎞️ 留进作品集
+        </button>
+        {error && <p role="alert" className="wb-error">{error}</p>}
+      </div>
+    );
+  }
+
+  const isMilestone = card.harvestKind === "milestone";
+  return (
+    <div className="wb-harvest" role="group" aria-label="作品集收割提醒">
+      <p className="wb-harvest-title">
+        {isMilestone ? "🎞️ 这一关过了，留进作品集吗？" : "🎞️ 这次拍板值得留进作品集吗？"}
+      </p>
+      <p className="wb-harvest-hint">
+        {isMilestone
+          ? "给外人讲这一关，你最得意的一个改动、或者最纠结的取舍是什么？写一句就行，原样留作你的设计手记；不想写直接点「留这个」。"
+          : "点「留这个」，小叽就顺手把这次为什么这样选收进故事板，不用你事后再写。"}
+      </p>
+      {isMilestone && (
+        <textarea
+          aria-label="设计手记，一句话就行（选填）"
+          rows={2}
+          maxLength={300}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="比如：最纠结的是……最后我选了……因为……"
+        />
+      )}
+      <div className="wb-row">
+        <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void answer("keep")}>
+          留这个
+        </button>
+        <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void answer("skip")}>
+          不用留
+        </button>
+      </div>
+      {error && <p role="alert" className="wb-error">{error}</p>}
+    </div>
+  );
+}
+
 function WorkbenchCard({ card }: { card: Card }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(false);
@@ -463,6 +552,9 @@ function WorkbenchCard({ card }: { card: Card }) {
       <h3 className="wb-title"><span className="wb-project">{projectOf(card)}</span>{titleOf(card)}</h3>
       {waiting && !card.seen && <p className="wb-unseen-tag">还没看过 · 没看过不会自动继续</p>}
       <p className="wb-summary">{card.summary}</p>
+      {waiting && /里程碑/.test(card.title) && (
+        <p className="wb-hint">🎞️ 这是里程碑卡：你拍板过关后，会顺口问你一句设计手记，不想答可以跳过。</p>
+      )}
       {card.screenshotUrl && (
         <figure className="wb-shot">
           <img src={card.screenshotUrl} alt={card.screenshotCaption ?? "这一步的画面截图"} loading="lazy" />
@@ -650,14 +742,17 @@ function WorkbenchCard({ card }: { card: Card }) {
           {error && <p role="alert" className="wb-error">{error}</p>}
         </div>
       ) : (
-        <p className="wb-decided">
-          {card.directionNote
-            ? `${card.status === "redirected" ? "你定的新方向" : "你的拍板说明"}：${card.directionNote}`
-            : card.status === "continued"
-              ? "你点了继续，下一步照卡上写的走。"
-              : "你点了先停，这条线停在这里，随时能翻回来看。"}
-          {card.decidedAt ? ` · ${relTime(card.decidedAt)}` : ""}
-        </p>
+        <>
+          <p className="wb-decided">
+            {card.directionNote
+              ? `${card.status === "redirected" ? "你定的新方向" : "你的拍板说明"}：${card.directionNote}`
+              : card.status === "continued"
+                ? "你点了继续，下一步照卡上写的走。"
+                : "你点了先停，这条线停在这里，随时能翻回来看。"}
+            {card.decidedAt ? ` · ${relTime(card.decidedAt)}` : ""}
+          </p>
+          <HarvestBox card={card} />
+        </>
       )}
     </article>
   );

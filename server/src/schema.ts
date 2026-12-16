@@ -103,6 +103,16 @@ export const workbenchCards = sqliteTable("workbench_cards", {
    *  列表读取等下次机会会重试补写 pending=1 的卡。 */
   decisionEventPending: integer("decision_event_pending").notNull().default(0),
   directionNote: text("direction_note"),
+  /** 作品集收割提醒（2026-12-16 Jade 选「接上」）：拍板后自动判断。
+   *  kind=milestone 里程碑卡，顺口问一句设计手记；kind=decision 带方案
+   *  对比/取舍的拍板，提醒留进故事板。state=pending 等 Jade 点
+   *  「留这个/不用留」，kept 已留（唤醒小叽收进 Memory 故事板），
+   *  skipped 不用留。普通小卡 kind 为空，不打扰。 */
+  harvestKind: text("harvest_kind", { enum: ["milestone", "decision"] }),
+  harvestState: text("harvest_state", { enum: ["pending", "kept", "skipped"] }),
+  /** Jade 随口留的设计手记原话（里程碑问的，选填，原样保存）。 */
+  designerNote: text("designer_note"),
+  harvestAt: integer("harvest_at", { mode: "timestamp_ms" }),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),

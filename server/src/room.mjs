@@ -244,7 +244,7 @@ export function createRoomService({ token = process.env.ROOM_GITHUB_TOKEN, fetch
   }
   async function appendWorkbenchDecision(ev) {
     const cardId = line(ev?.cardId, 80, "cardId");
-    if (!["continue", "redirect", "pause"].includes(ev?.decision)) fail("invalid workbench decision");
+    if (!["continue", "redirect", "pause", "harvest-keep"].includes(ev?.decision)) fail("invalid workbench decision");
     if(ev.decision!=="pause" && ev.seen!==true) fail("workbench card not seen");
     const note = ev.note == null ? null : line(ev.note, 500, "note");
     const decidedAt = line(ev.decidedAt, 40, "decidedAt");
