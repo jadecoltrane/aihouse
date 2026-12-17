@@ -94,3 +94,6 @@
 .daily-chat-confirm-backdrop{position:absolute;inset:0;z-index:10;background:#4f38354d;display:grid;place-items:center;padding:12px;border-radius:12px}
 .daily-chat-confirm{width:min(100%,360px);box-shadow:0 8px 24px #55392e2b}
 .daily-chat-work small{display:block;color:#8a7060;font-size:11px;margin-top:4px}
+
+/* One chat round may have several separate short bubbles; no rule between each message. */
+.daily-chat-turn.daily-chat-bubble+.daily-chat-turn.daily-chat-bubble{border-top:0;padding-top:2px;margin-top:2px}

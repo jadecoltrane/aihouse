@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { chatWindow, membersFor, conversationPrompt, validateReplies } from "../server/src/daily-chat-core.mjs";
-import { catchUpDailyChat, clearDailyChat, dailyChatUnread, listDailyChat, markDailyChatRead, sendDailyChat } from "../server/src/daily-chat-store.ts";
+import { catchUpDailyChat, clearDailyChat, dailyChatUnread, listDailyChat, markDailyChatRead, sendDailyChat, flushDailyChat } from "../server/src/daily-chat-store.ts";
 import * as schema from "../server/src/schema.ts";
 
 const dbFile = new Database(":memory:");
@@ -26,11 +26,11 @@ const response = channel => membersFor(channel).map(memberId => ({ memberId, con
 let calls = [];
 const generate = async ({channel, history, autonomous}) => {
   assert.equal(autonomous, true);
-  assert.ok(history.every(t => !t.message.includes("真实回执")));
+  assert.ok(history.every(t => t.messages.every(m => !m.includes("真实回执"))));
   calls.push(channel);
   return response(channel);
 };
-const arrive = async () => catchUpDailyChat(ctx, generate, clock);
+const arrive = async () => catchUpDailyChat(ctx, generate, clock,"catchup",()=>.99);
 
 try {
   assert.equal(chatWindow(local(day,"06:59")),null);
@@ -61,7 +61,8 @@ try {
   assert.ok(group.some(t=>t.message.includes("GPT 完成了「actual-done」")));
   assert.ok(group.some(t=>t.message.includes("提交了「真实提交」")));
   assert.equal((await turns("chii")).filter(t=>t.kind==="catchup_direct").length,1);
-  assert.equal(await count("group"),6); assert.equal(await count("chii"),1);
+  assert.equal(await count("group"),2); assert.equal(await count("chii"),0);
+  now += 400000; assert.equal(await count("group"),6); assert.equal(await count("chii"),1);
   assert.equal(calls.length,2);
   assert.ok(group.every(t=>t.kind==="work_record" || t.message===""));
   const groupGeneration=(await listDailyChat(ctx,{channel:"group"})).generation;
@@ -84,8 +85,9 @@ try {
   assert.equal((await turns("chii")).filter(t=>t.kind==="catchup_direct").length,1,"unread prevents next-day nagging");
   // Jade may still initiate and receive a reply during quiet hours.
   now=local(next,"23:30");
-  const solo=await sendDailyChat(ctx,{channel:"chii",generation:0,requestId:crypto.randomUUID(),message:"Jade 主动聊"},async()=>response("chii"));
-  assert.equal(solo.status,"complete");
+  const solo=await sendDailyChat(ctx,{channel:"chii",generation:0,requestId:crypto.randomUUID(),message:"Jade 主动聊"});
+  assert.equal(solo.status,"queued"); now+=7000;
+  await flushDailyChat(ctx,"chii",async()=>response("chii"),clock,()=>.99); now+=30000;
   const cleared=await clearDailyChat(ctx,{channel:"group",generation:0});
   assert.equal(cleared.generation,1); assert.equal((await turns("group")).length,0); assert.equal(await count("group"),0);
   assert.equal(await count("chii"),2);
@@ -95,9 +97,10 @@ try {
   // In-flight manual reply cannot reappear after a true reset.
   let release, started;
   const blocked=new Promise(r=>{release=r}), begin=new Promise(r=>{started=r});
-  const stale=sendDailyChat(ctx,{channel:"gpt",generation:0,requestId:crypto.randomUUID(),message:"清空前"},async()=>{started();await blocked;return response("gpt");});
+  await sendDailyChat(ctx,{channel:"gpt",generation:0,requestId:crypto.randomUUID(),message:"清空前"}); now+=7000;
+  const stale=flushDailyChat(ctx,"gpt",async()=>{started();await blocked;return response("gpt");},clock,()=>.99);
   await begin; await clearDailyChat(ctx,{channel:"gpt",generation:0}); release();
-  await assert.rejects(stale,/清空/);
+  await stale;
   assert.equal((await turns("gpt")).length,0); assert.equal(await count("gpt"),0);
   // Old work notes never replay after clear; a genuinely new receipt can.
   now=local("2030-01-04","09:00");
@@ -106,7 +109,7 @@ try {
   assert.deepEqual((await turns("group")).filter(t=>t.kind==="work_record").map(t=>t.message),["GPT 完成了「new-done」，已有真实回执。"]);
   // Automatic inference that crosses quiet hours is discarded, not sent late.
   now=local("2030-01-05","22:59");
-  await catchUpDailyChat(ctx, async ({channel}) => { now=local("2030-01-05","23:00"); return response(channel); },clock);
+  await catchUpDailyChat(ctx, async ({channel}) => { now=local("2030-01-05","23:00"); return response(channel); },clock,"catchup",()=>.99);
   assert.equal((await turns("group")).filter(t=>t.kind==="catchup_group").length,1);
   assert.equal(dbFile.query("SELECT count(*) AS n FROM daily_chat_turns WHERE status='generating'").get().n,0);
   // A simulated round already running when Jade clears must never be restored.
@@ -116,7 +119,7 @@ try {
   const flight=catchUpDailyChat(ctx,async ({channel})=>{
     if(channel==="group"){startedAuto();await waitAuto;}
     return response(channel);
-  },clock);
+  },clock,"catchup",()=>.99);
   await beginAuto;
   await clearDailyChat(ctx,{channel:"group",generation:1}); releaseAuto(); await flight;
   assert.equal((await turns("group")).length,0);
@@ -128,11 +131,12 @@ try {
   const joining=catchUpDailyChat(ctx,async ({channel})=>{
     if(channel==="group"){startedJoin();await waitJoin;}
     return response(channel);
-  },clock);
+  },clock,"catchup",()=>.99);
   await beginJoin;
-  const jade=await sendDailyChat(ctx,{channel:"group",generation:2,requestId:crypto.randomUUID(),message:"我也来聊"},async()=>response("group"));
-  releaseJoin(); await joining;
-  assert.equal(jade.status,"complete");
+  const jade=await sendDailyChat(ctx,{channel:"group",generation:2,requestId:crypto.randomUUID(),message:"我也来聊"});
+  releaseJoin(); await joining; now+=7000;
+  await flushDailyChat(ctx,"group",async()=>response("group"),clock,()=>.99);
+  assert.equal(jade.status,"queued");
   assert.deepEqual((await turns("group")).map(t=>t.kind),["jade"]);
   // The two-hour spacing guard also prevents a burst at a window boundary.
   now=local("2030-01-06","17:00"); await arrive();

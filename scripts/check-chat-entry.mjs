@@ -38,7 +38,7 @@ test("avatars open personal chat directly; group has a main entrance; workbench 
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
-  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, \.\.\.draft \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
-  assert.match(chat, /t\.replies\.slice\(0, count\)/);
+  assert.match(chat, /t\.replies\.forEach/);
 });

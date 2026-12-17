@@ -27,8 +27,8 @@ const count = async channel => (await dailyChatUnread(ctx)).counts.find(c => c.c
 const response = channel => membersFor(channel).map(memberId => ({ memberId, content: memberId === "chii" ? "主人~，你好。" : "今天的茶很香。" }));
 let calls = [];
 const generate = async ({ channel, autonomous }) => { assert.equal(autonomous, true); calls.push(channel); return response(channel); };
-const scheduled = async () => catchUpDailyChat(ctx, generate, clock, "scheduled");
-const arrive = async () => catchUpDailyChat(ctx, generate, clock);
+const scheduled = async () => catchUpDailyChat(ctx, generate, clock, "scheduled", () => .99);
+const arrive = async () => catchUpDailyChat(ctx, generate, clock, "catchup", () => .99);
 
 try {
   // 免打扰：07:00 前定时不发。
@@ -39,7 +39,8 @@ try {
   assert.equal(group1.length, 1);
   assert.equal(group1[0].completedAt, now);
   assert.equal((await turns("chii")).filter(t => t.kind === "scheduled_direct").length, 1);
-  assert.equal(await count("group"), 4); assert.equal(await count("chii"), 1);
+  assert.equal(await count("group"), 0); assert.equal(await count("chii"), 0);
+  now += 400000; assert.equal(await count("group"), 4); assert.equal(await count("chii"), 1);
   assert.equal(calls.length, 2);
   // 同一时段重复定时 + 回屋补聊都不再重复（共用 claim）。
   await scheduled(); await arrive();

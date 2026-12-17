@@ -10,3 +10,8 @@ export function conversationPrompt(channel: ChatChannel, autonomous?: boolean): 
 export function validateReplies(raw: unknown, channel: ChatChannel, options?: { stored?: boolean; autonomous?: boolean }): ChatReply[];
 export function parseDailyChatResponse(text: string, channel: ChatChannel): ChatReply[];
 export function chatWindow(now: number): { day: string; groupSlot: number; direct: ChatMember } | null;
+export type ChatSelection = { count: number; preference: ChatMember[] };
+export function pickChatSpeakers(channel: ChatChannel, autonomous?: boolean, random?: () => number): ChatSelection;
+export function naturalConversationPrompt(channel: ChatChannel, autonomous: boolean, selection: ChatSelection): string;
+export function validateChatReplies(raw: unknown, channel: ChatChannel, options?: { speakerCount?: number; stored?: boolean }): ChatReply[];
+export function planReplyTimes(replies: ChatReply[], channel: ChatChannel, now: number, random?: () => number): number[];
