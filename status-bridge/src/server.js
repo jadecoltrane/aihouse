@@ -147,7 +147,7 @@ server.listen(PORT, HOST, () => {
   localQueue=createLocalDispatchQueue({bridge,log,stateDir:join(ROOT,"state")});
   void localQueue.tick();
   localQueueTimer=setInterval(()=>void localQueue.tick(),5000);localQueueTimer.unref();
-  // 议事/辩论自动触发：每 60 秒 poll 公开 OPEN 档案并 spawn runner。
+  // 议事/辩论自动触发：每 60 秒 poll OPEN 档案（私密辩论也主持）并 spawn runner。
   hostAutostart=createHostAutostart({hostQueue,token:process.env.ROUND_TABLE_TOKEN_CHII});
   void hostAutostart.tick();
   autoTimer=setInterval(()=>void hostAutostart.tick(),60000);autoTimer.unref();

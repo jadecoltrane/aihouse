@@ -8,6 +8,7 @@ import { createPublicProjectStore } from "./project-git.mjs";
 import { createDebateService } from "./debates.mjs";
 import { createPublicDebateStore } from "./debate-git.mjs";
 import { authenticateProjectActor } from "./project-auth.mjs";
+import { listPrivateDebateRecords, syncPrivateDebateRecord } from "./private-debate-store.mjs";
 
 /**
  * 主机侧特权层：手账与圆桌公开档案要读环境变量密钥、走 node:crypto
@@ -216,6 +217,18 @@ export const privileged = definePrivilegedContracts({
     }),
     response: z.object({ data: z.unknown() }),
     timeoutMs: 30000,
+  },
+  // 私密辩论主机本地同步：空间 DB 与本机桥共用 state/private-debates/，
+  // 桥在本地主持，空间读时拉回新版本。永不进 GitHub。
+  privateDebateSync: {
+    request: z.object({ record: z.record(z.string(), z.unknown()) }),
+    response: z.object({ ok: z.boolean() }),
+    timeoutMs: 10000,
+  },
+  privateDebatePull: {
+    request: z.object({}),
+    response: z.object({ records: z.array(z.record(z.string(), z.unknown())) }),
+    timeoutMs: 10000,
   },
 });
 
@@ -427,5 +440,11 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async publicDebateChange({ id, actor, args }) {
     return { data: await publicDebates.change(id, actor, args) };
+  },
+  async privateDebateSync({ record }) {
+    try { syncPrivateDebateRecord(record as never); return { ok: true }; } catch { return { ok: false }; }
+  },
+  async privateDebatePull() {
+    try { return { records: listPrivateDebateRecords() }; } catch { return { records: [] }; }
   },
 });

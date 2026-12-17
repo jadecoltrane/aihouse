@@ -15,6 +15,9 @@ start() {
     exit 0
   fi
   mkdir -p "$ROOT/state"
+  # 桥与它 spawn 的 runner 靠 config/secrets.env 里的令牌/适配器干活；
+  # 不加载的话自动主持等功能静默空转（2026-12-17 辩论卡住教训）。
+  if [ -f "$ROOT/config/secrets.env" ]; then set -a; . "$ROOT/config/secrets.env"; set +a; fi
   nohup bash -c "
     echo \$\$ > '$PIDFILE'
     while true; do
