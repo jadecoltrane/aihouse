@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+
+const FIELDS = actionFields<typeof Actions>();
 import { ChatMessage, CHAT_NAMES } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
 
@@ -163,7 +167,7 @@ function Conversation({ channel }: { channel: Channel }) {
       setText("");
       void send(draft);
     }}>
-      <textarea aria-label="聊天消息" rows={2} maxLength={2000} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${label(channel)} 说…`} onChange={e => setText(e.target.value)} />
+      <textarea aria-label="聊天消息" rows={2} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${label(channel)} 说…`} onChange={e => setText(e.target.value)} />
       <button className="round-primary" type="submit" disabled={!text.trim() || locked || Boolean(pending) || query.isPending || query.isError}>{locked ? "等一等…" : "发送"}</button>
     </form>
   </>;

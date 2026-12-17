@@ -866,7 +866,7 @@ function ProjectRegisterForm({
       </div>
       <label className="wb-field">
         <span>你想做什么？</span>
-        <textarea rows={3} value={idea} maxLength={400} required disabled={drafting}
+        <textarea rows={3} value={idea} {...FIELDS.draftWorkbenchProject.idea} required disabled={drafting}
           onChange={(e) => setIdea(e.target.value)} placeholder="比如：做一个能记录日常灵感的小网页" />
       </label>
       <p className="wb-proj-form-hint">先生成一张能修改的草案，你确认后才正式立项。</p>
