@@ -25,6 +25,11 @@ export const PREVIEW_WEATHER:Record<Exclude<WeatherMode,"live">,WeatherMix>={
 };
 const KEY="aihouse-shanghai-weather-v1",INTERVAL=15*60*1000,MAX_AGE=2*60*60*1000;
 const ENDPOINT="https://api.open-meteo.com/v1/forecast?latitude=31.2304&longitude=121.4737&current=temperature_2m,weather_code,cloud_cover,rain,showers,snowfall,wind_speed_10m&timezone=Asia%2FShanghai";
+/**
+ * 默认使用上海实时天气；接口失败时只沿用两小时内的有效缓存。
+ * 实况和缓存都不可用时，天气效果保持中性，场景昼夜继续由
+ * houseConfig.dayPhaseFor 按清晨、正午、傍晚、夜晚切换；不伪造实况天气。
+ */
 function cached():WeatherReading|null{
   try{
     const v=JSON.parse(localStorage.getItem(KEY)??"null") as WeatherReading|null;

@@ -4,8 +4,10 @@ import {api} from "./api";
 import {ChatMessage,ChatThread,WaitLine,useReveal} from "./VillaChat";
 import {SheetSkeleton} from "./SheetSkeleton";
 import type {ApiResponse} from "./api";
-const MEMBERS=[["chii","小叽"],["gemini","Gemini"],["grok","Grok"],["gpt-chat","GPT Chat"],["gpt-astra","GPT Astra"]] as const;
+import {displayMemberName} from "./teamSeats";
+const MEMBERS=[["chii","小叽"],["gemini","Gemini"],["grok","Grok"],["gpt-astra","GPT"]] as const;
 const names:Record<string,string>=Object.fromEntries(MEMBERS);
+const memberName=(id:string|null|undefined)=>id?(names[id]??displayMemberName(id)):"成员";
 export const DEBATE_LABELS:Record<string,string>={OPEN:"等小叽主持",RUNNING:"辩论中",SUMMARIZING:"正在整理结论",DONE:"已结束"};
 const label=DEBATE_LABELS;
 const stance:Record<string,string>={support:"支持",oppose:"反对",mixed:"条件支持"};
@@ -30,8 +32,8 @@ export function DebateForm({onCreated}:{onCreated:(id:string)=>void}){
     <h3>自由辩论 · 新议题</h3>
     <label>一句话议题<textarea rows={2} value={question} maxLength={300} placeholder="想让谁和谁交锋？支持手机键盘语音输入" onChange={e=>setQuestion(e.target.value)}/></label>
     <fieldset><legend>点名 2–4 人</legend><div className="round-options">{MEMBERS.map(([id,n])=><button type="button" key={id} aria-pressed={named.includes(id)} disabled={!named.includes(id)&&named.length>=4} onClick={()=>setNamed(xs=>xs.includes(id)?xs.filter(x=>x!==id):[...xs,id])}>{n}</button>)}</div></fieldset>
-    {named.includes("gemini")&&<fieldset><legend>Gemini 用哪种方式参加（同一个人）</legend><div className="round-options"><button type="button" aria-pressed={channel==="cli"} onClick={()=>setChannel("cli")}>命令行 · 能查仓库</button><button type="button" aria-pressed={channel==="web"} onClick={()=>setChannel("web")}>网页版 · 只聊文字</button></div></fieldset>}
-    {hasWebMember&&<label>给网页成员看的脱敏题卡（可选，留空默认用上面议题）<input value={safeTopic} maxLength={150} placeholder="不含私人信息的简短议题" onChange={e=>setSafeTopic(e.target.value)}/></label>}
+    {named.includes("gemini")&&<fieldset><legend>Gemini 用哪种方式参加（同一个人）</legend><div className="round-options"><button type="button" aria-pressed={channel==="cli"} onClick={()=>setChannel("cli")}>能查项目资料</button><button type="button" aria-pressed={channel==="web"} onClick={()=>setChannel("web")}>只看文字题目</button></div></fieldset>}
+    {hasWebMember&&<label>给只看文字的成员补充一句说明（可选，别写隐私）<input value={safeTopic} maxLength={150} placeholder="不含私人信息的简短说明" onChange={e=>setSafeTopic(e.target.value)}/></label>}
     <fieldset><legend>类型</legend><div className="round-options"><button type="button" aria-pressed={type==="listen"} onClick={()=>setType("listen")}>只听讨论</button><button type="button" aria-pressed={type==="decision"} onClick={()=>setType("decision")}>要拍板</button></div></fieldset>
     <p className="round-muted">{named.length===4?"聊 2 轮 · 最多发言 12 次 · 总共最多花 16,000":"聊 3 轮 · 最多发言 8 次 · 总共最多花 10,000"}，其中留一点给最后的总结。要是大家意见完全一致，会请 Grok 来唱反调；没点名 Grok 时，它顶替第二轮最后一个发言的人。</p>
     <button className="round-primary" disabled={busy||!question.trim()||named.length<2||named.length>4}>{busy?"正在发起…":"好，请小叽主持"}</button>
@@ -52,24 +54,24 @@ function Summary({d}:{d:Detail}){
 function Stances({d}:{d:Detail}){
   const rows=Object.entries(d.board);
   const count=(s:string)=>d.turns.filter(t=>t.position===s&&t.round>1&&t.status==="OK").length;
-  return <section className="debate-stance"><h4>立场变化</h4><div className="round-options">{["坚持","让步","倒戈"].map(s=><span key={s}>{s} {count(s)}</span>)}</div>{rows.map(([id,v])=>{const first=d.turns.find(t=>t.member===id&&t.status==="OK");return <p key={id}><b>{names[id]??id}</b> · {stance[first?.side??""]??"—"} → {stance[v.side]??v.side} · {v.tldr}</p>;})}</section>;
+  return <section className="debate-stance"><h4>立场变化</h4><div className="round-options">{["坚持","让步","倒戈"].map(s=><span key={s}>{s} {count(s)}</span>)}</div>{rows.map(([id,v])=>{const first=d.turns.find(t=>t.member===id&&t.status==="OK");return <p key={id}><b>{memberName(id)}</b> · {stance[first?.side??""]??"—"} → {stance[v.side]??v.side} · {v.tldr}</p>;})}</section>;
 }
 export function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
   const q=useQuery({queryKey:["debate",id],queryFn:()=>api.readDebate({id}),refetchInterval:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,staleTime:15000,gcTime:30*60000});
   const d=q.data;
   const reveal=useReveal(d?.blind??false);
   return <><button className="round-back" onClick={onBack}>‹ 返回自由辩论</button>{q.isError&&<p role="alert">记录暂时打不开 <button onClick={()=>void q.refetch()}>重试</button></p>}{!d&&!q.isError&&<SheetSkeleton/>}{d&&<>
-    <h3>{d.question}</h3><p className="round-muted">{d.id} · {label[d.state]}</p>
+    <h3>{d.question}</h3><p className="round-muted">{label[d.state]}</p>
     {!d.blind&&<Stances d={d}/>}
     <p className="round-muted">第 {d.round} 轮（共 {d.maxRounds} 轮）· 发言进度 {d.turns.length}/{d.maxTurns} · 已花约 {d.spent.toLocaleString()} / 共 {d.budget.toLocaleString()}</p>
-    {d.active_speaker&&<p>正在发言：{names[d.active_speaker]??d.active_speaker}</p>}
-    {d.redTeam&&<p>Grok 临时加入，专门唱反调{d.redGuestReplaces?"，顶替 "+(names[d.redGuestReplaces]??d.redGuestReplaces)+" 第二轮的发言":""}</p>}
+    {d.active_speaker&&<p>正在发言：{memberName(d.active_speaker)}</p>}
+    {d.redTeam&&<p>Grok 临时加入，专门唱反调{d.redGuestReplaces?"，顶替 "+memberName(d.redGuestReplaces)+" 第二轮的发言":""}</p>}
     {d.blind&&<p>第一轮：大家先各自写，写完再一起公开，现在还看不到彼此写了什么。</p>}
     {d.focus.length>0&&<p>正在争的点：{d.focus.join("；")}</p>}
     <ChatThread key={id} id={id} count={d.turns.length+(d.summary?1:0)}>
       <ChatMessage member="jade">{d.question}</ChatMessage>
       {d.turns.map((t,i)=><ChatMessage key={t.id} member={t.member} sealed={d.blind&&t.status!=="TIMEOUT"} index={i} reveal={reveal&&t.round===1}>
-        {t.status==="TIMEOUT"?<span>这轮没赶上，先让下一位说。</span>:d.blind?<span>🔒 发言已密封，等第一轮结束</span>:<><small>第 {t.round} 轮</small>{t.tldr&&<strong className="villa-chat-tldr">{t.tldr}</strong>}{t.body&&<p className="debate-body">{t.body}</p>}{t.challenge&&<small>回应：{names[t.challenge]??t.challenge}</small>}{t.weight===.5&&<small>和上一轮说的差不多</small>}{t.truncated&&<small>太长了，已截短</small>}</>}
+        {t.status==="TIMEOUT"?<span>这轮没赶上，先让下一位说。</span>:d.blind?<span>🔒 发言已密封，等第一轮结束</span>:<><small>第 {t.round} 轮</small>{t.tldr&&<strong className="villa-chat-tldr">{t.tldr}</strong>}{t.body&&<p className="debate-body">{t.body}</p>}{t.challenge&&<small>回应：{memberName(t.challenge)}</small>}{t.weight===.5&&<small>和上一轮说的差不多</small>}{t.truncated&&<small>太长了，已截短</small>}</>}
       </ChatMessage>)}
       <WaitLine waiting={d.state!=="DONE"} since={d.createdAt}/>
       {d.summary&&<ChatMessage member="chii"><Summary d={d}/></ChatMessage>}

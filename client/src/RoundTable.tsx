@@ -4,9 +4,11 @@ import { api } from "./api";
 import { ChatMessage,ChatThread,WaitLine,useReveal } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
 import type { ApiResponse } from "./api";
+import { displayMemberName } from "./teamSeats";
 
-const MEMBERS=[["gemini","Gemini · 策划"],["grok","Grok · 情报"],["gpt-chat","GPT Chat · 日常"],["gpt-astra","GPT Astra · 攻坚"]] as const;
-const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",codex:"旧 GPT","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",claude:"Claude"};
+const MEMBERS=[["gemini","Gemini"],["grok","Grok"],["gpt-astra","GPT"]] as const;
+const NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok"};
+const memberName=(id:string|null|undefined)=>id?(NAMES[id]??displayMemberName(id)):"成员";
 export const ROUND_STATES:Record<string,string>={OPEN:"等小叽主持",OPINIONS:"收集意见",DECISION:"等你拍板",EXECUTING:"执行中",REVIEWING:"验收中",SIGN_OFF:"等你收尾",ARCHIVED:"已归档",PAUSED:"已暂停",CANCELLED:"已取消"};
 type Detail=ApiResponse<typeof api,"readRoundTable">;
 export function ProjectForm({onCreated}:{onCreated:(id:string)=>void}){
@@ -42,7 +44,7 @@ function OpinionCompare({data}:{data:Detail}){
    <p className="round-muted">收到 {submitted.length} / {meta.participants.length} 份意见</p>
    {blind?<>{submitted.map((e,i)=><ChatMessage key={e.member??i} member={e.member??"chii"} sealed>🔒 意见已密封，等大家到齐再公开</ChatMessage>)}</>:submitted.map((e,i)=>{const id=e.member??"",o=opinions[id];return o?.first&&<ChatMessage key={id} member={id} reveal={reveal} index={i}><p><b>立场：</b>{o.first.stance}</p><p><b>论据：</b>{o.first.evidence}</p><p><b>风险：</b>{o.first.risk}</p></ChatMessage>;})}
    {!blind&&Object.entries(opinions).map(([id,o])=>o.challenge&&<ChatMessage key={id+"-challenge"} member={id}><b>回应</b><p>{o.challenge.stance}</p><p>{o.challenge.evidence}</p><p>{o.challenge.risk}</p></ChatMessage>)}
-   <details className="room-count"><summary>谁看过、能看到谁的（记录）</summary>{meta.timeline.filter(e=>e.kind==="view").map((e,i)=><p key={i}>{NAMES[e.member??""]??e.member} · {e.blind?"还没公开":"已公开"} · 能看到：{e.visible?.map(x=>NAMES[x]??x).join("、")||"谁的都看不到"}</p>)}</details>
+   <details className="room-count"><summary>谁看过、能看到谁的（记录）</summary>{meta.timeline.filter(e=>e.kind==="view").map((e,i)=><p key={i}>{memberName(e.member)} · {e.blind?"还没公开":"已公开"} · 能看到：{e.visible?.map(memberName).join("、")||"谁的都看不到"}</p>)}</details>
  </div>;
 }
 function Decision({data,onRefresh}:{data:Detail;onRefresh:()=>Promise<unknown>}){
@@ -51,7 +53,7 @@ function Decision({data,onRefresh}:{data:Detail;onRefresh:()=>Promise<unknown>})
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   useEffect(()=>{setChoices({});setError("");},[meta.id,meta.card]);
-  if(meta.frozen_spec)return <article className="room-sticky"><strong>已经定下来了，照这个执行</strong>{meta.frozen_spec.clauses.map((c,i)=><p key={i}>{c.question}：{c.choice} — {c.spec}</p>)}<p>验收：{meta.frozen_spec.acceptance}</p><p>执行 {NAMES[meta.frozen_spec.executor]??meta.frozen_spec.executor} · 验收 Gemini</p><small>先到这里，不会自动派人开干。</small></article>;
+  if(meta.frozen_spec)return <article className="room-sticky"><strong>已经定下来了，照这个执行</strong>{meta.frozen_spec.clauses.map((c,i)=><p key={i}>{c.question}：{c.choice} — {c.spec}</p>)}<p>验收：{meta.frozen_spec.acceptance}</p><p>执行 {memberName(meta.frozen_spec.executor)} · 验收 Gemini</p><small>先到这里，不会自动派人开干。</small></article>;
   const card=meta.card;
   if(!card)return <p className="round-muted">等大家意见都到齐，小叽会整理出要你拍板的几个问题，再送过来。</p>;
   async function save(){
@@ -72,8 +74,8 @@ export function ProjectDetail({id,onBack}:{id:string;onBack:()=>void}){
     if(!window.confirm(op==="pause"?"暂停该项目？":"取消该项目？"))return;
     try{await api.stopRoundTable({id,op});await refresh();}catch{setStopError("未能更新项目状态。");}
   }
-  return <><button className="round-back" onClick={onBack}>‹ 返回圆桌</button>{detail.isError&&<p role="alert">暂时无法读取项目。<button onClick={()=>void refresh()}>重试</button></p>}{!data&&!detail.isError&&<SheetSkeleton/>}{data&&<>
-    <h3>{data.meta.question}</h3><p className="round-muted">{id} · {data.meta.frozen_spec?"已定下来":ROUND_STATES[data.meta.state]}</p>
+  return <><button className="round-back" onClick={onBack}>‹ 返回会议记录</button>{detail.isError&&<p role="alert">暂时无法读取项目。<button onClick={()=>void refresh()}>重试</button></p>}{!data&&!detail.isError&&<SheetSkeleton/>}{data&&<>
+    <h3>{data.meta.question}</h3><p className="round-muted">{data.meta.frozen_spec?"已定下来":ROUND_STATES[data.meta.state]}</p>
     <ChatThread key={id} id={id} count={data.meta.timeline.filter(e=>e.kind==="opinion_submitted"||e.kind==="decision_ready").length}>
       <ChatMessage member="jade">{data.meta.question}</ChatMessage>
       <OpinionCompare data={data}/>
