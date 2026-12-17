@@ -21,7 +21,7 @@ export function createHostQueue({project,debate,dispatch,dir,env=process.env}){
         const sources=["project","debate"].flatMap(kind=>["public","private"].map(privacy=>({kind,privacy})));
         const results=await Promise.allSettled(sources.map(async ({kind,privacy})=>{
           const rows=await bridge(kind,"list",{privacy},token);
-          return rows.filter(x=>(kind==="debate"?x.state!=="DONE":x.state==="OPEN")&&kindOf(x.id)===kind&&privacyOf(x.id)===privacy&&!claims.has(x.id+".json"))
+          return rows.filter(x=>(kind==="debate"?x.state!=="DONE":x.state==="OPEN")&&kindOf(x.id)===kind&&privacyOf(x.id)===privacy&&(kind==="debate"||!claims.has(x.id+".json")))
             .map(({id,createdAt})=>({id,createdAt,kind,privacy}));
         }));
         let dispatchTasks=[],dispatchUnavailable=false;
