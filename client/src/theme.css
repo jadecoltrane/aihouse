@@ -113,6 +113,15 @@ input, textarea {
   -webkit-touch-callout: default;
 }
 
+/* 输入框字号小于 16px 时 iOS 点进去会自动放大整页并上推，聊天框
+   看起来像被拉伸、键盘上方空一大块。手机上统一 16px 防自动缩放，
+   桌面保持原设计字号。各组件的 12–14px 规则特异性更高，故 !important。 */
+@media (max-width: 820px) {
+  input:not([type="checkbox"], [type="radio"]), textarea, select {
+    font-size: 16px !important;
+  }
+}
+
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {

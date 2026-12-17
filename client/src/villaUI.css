@@ -51,6 +51,8 @@
 .villa-sheet-header{flex:1;min-width:0}
 .villa-sheet-close{flex:none;display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:19px;line-height:1}
 .villa-sheet-content{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:5px 16px calc(18px + env(safe-area-inset-bottom))}
+/* 键盘拉起时底边已贴键盘上沿，安全区那截留白去掉，输入框不悬空。 */
+.villa-sheet-keyboard .villa-sheet-content{padding-bottom:10px}
 .villa-journal{font-size:14px;line-height:1.65}
 .villa-detail-content{padding:5px 0}
 @media(max-width:350px){.villa-dock{gap:4px;padding:4px}.villa-avatar{width:39px;height:39px}.villa-hud-circle{width:38px;height:38px;min-height:38px}.villa-camera-area{right:6px}}

@@ -7,6 +7,21 @@ import { sheetDragHeight, snapSheet, type SheetHeight } from "./villaInteraction
 export function VillaSheet({label,header,height,onHeight,onClose,children,contentClassName,swipeToClose=true}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode;contentClassName?:string;swipeToClose?:boolean}){
   const drag=useRef<{id:number;y:number;start:SheetHeight}|null>(null),touch=useRef<{y:number;x:number}|null>(null),content=useRef<HTMLDivElement>(null);
   const [live,setLive]=useState<SheetHeight|null>(null);
+  // 键盘拉起时 iOS 不缩布局视口（dvh 不变），只缩 visualViewport 并
+  // 把页面上推：抽屉若还按 dvh 锚底，输入框会被顶到半空、下面留一大
+  // 片空白，看起来像整页被拉伸。这里让抽屉外壳跟住 visualViewport，
+  // 底边贴键盘上沿，输入框正好坐在键盘上方；键盘收起恢复 dvh。
+  const [kb,setKb]=useState<{top:number;height:number}|null>(null);
+  useEffect(()=>{
+    const vv=window.visualViewport;if(!vv)return;
+    const sync=()=>{
+      const covered=window.innerHeight-vv.height-vv.offsetTop;
+      setKb(covered>80?{top:vv.offsetTop,height:vv.height}:null);
+    };
+    sync();
+    vv.addEventListener("resize",sync);vv.addEventListener("scroll",sync);
+    return()=>{vv.removeEventListener("resize",sync);vv.removeEventListener("scroll",sync);};
+  },[]);
   const latest=useRef(onClose);latest.current=onClose;
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();latest.current();}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
   function finish(e:{pointerId:number;clientY:number}){
@@ -17,9 +32,11 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
     const next=snapSheet(sheetDragHeight(d.start,dy,window.innerHeight));
     if(next===null)onClose();else onHeight(next);
   }
-  return <div className="villa-sheet-overlay" role="dialog" aria-modal="true" aria-label={label}>
+  const sheetH=kb?Math.min((live??height)/100*window.innerHeight,kb.height-10)+"px":(live??height)+"dvh";
+  return <div className={"villa-sheet-overlay"+(kb?" villa-sheet-keyboard":"")} role="dialog" aria-modal="true" aria-label={label}
+    style={kb?{top:kb.top,height:kb.height,bottom:"auto"}:undefined}>
     <button type="button" className="villa-sheet-backdrop" aria-label="收起抽屉，回到房子" onClick={onClose}/>
-    <section className={"villa-sheet"+(live!==null?" villa-sheet-dragging":"")} style={{height:(live??height)+"dvh"}}>
+    <section className={"villa-sheet"+(live!==null||kb?" villa-sheet-dragging":"")} style={{height:sheetH,maxHeight:kb?kb.height-10+"px":undefined}}>
       <div className="villa-sheet-top">
         <button type="button" className="villa-sheet-handle" aria-label="上下拖动调节面板大小，轻点切换半屏全屏"
           onPointerDown={e=>{if(!e.isPrimary)return;drag.current={id:e.pointerId,y:e.clientY,start:height};e.currentTarget.setPointerCapture(e.pointerId);}}
