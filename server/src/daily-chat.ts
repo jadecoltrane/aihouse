@@ -12,7 +12,7 @@ const turnShape = z.object({
   requestId: z.string(),
   conversationId: channelShape,
   generation: generationShape,
-  kind: z.enum(["jade", "catchup_group", "catchup_direct", "work_record"]),
+  kind: z.enum(["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"]),
   unreadCount: z.number(),
   message: z.string(),
   status: z.enum(["generating", "failed", "complete"]),
@@ -71,5 +71,11 @@ export const dailyChatActions = {
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx)); },
+  }),
+  scheduledDailyChat: defineAction({
+    description: "Hourly background trigger (space cron): run the same Shanghai quiet-hours, daytime-slot, daily-cap and unread rules as arrival catch-up, but stamp messages with their real generation time as scheduled turns, never labelled catch-up. No task dispatch or member wake.",
+    request: z.object({}),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled"); },
   }),
 };

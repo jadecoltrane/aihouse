@@ -92,6 +92,13 @@
 .villa-chat-header h2{font-weight:700;font-size:16px;color:#594333}
 .villa-chat-back{display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:25px;line-height:1}
 .villa-chat-sheet-content{display:flex;flex-direction:column;overflow:hidden}
+/* 聊天面板在手机上被 VillaSheet 抬到系统 Tab 栏上方（见 VillaSheet
+   的 chatLifted），悬空的底边补回圆角和底边线；键盘拉起时面板贴回
+   键盘上沿，恢复只有顶部圆角的贴底形态。桌面没有 Tab 栏，不抬升。 */
+@media(max-width:820px){
+  .villa-sheet-chat{border-radius:25px;border-bottom:1px solid #fff}
+  .villa-sheet-keyboard .villa-sheet-chat{border-radius:25px 25px 0 0;border-bottom:0}
+}
 
 /* 三个主入口在底部同一行；四个住户仍保留原有头像交互。 */
 .villa-camera-area{left:12px;right:12px;align-items:center;pointer-events:none}

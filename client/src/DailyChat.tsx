@@ -22,8 +22,10 @@ export function ChatUnreadBadge({ count }: { count: number }) {
   return count > 0 ? <span aria-label={count + "条未读消息"} className="chat-unread-badge">{count > 99 ? "99+" : count}</span> : null;
 }
 
-// No background timer creates chat. The browser calls this only upon arrival
-// or returning to the foreground; the server owns all time/limit checks.
+// Arrival catch-up only: the browser calls this upon arrival or returning
+// to the foreground, for windows the hourly background trigger has not
+// already filled (both share the same server-side claims and limits).
+// The server owns all time/limit checks.
 let arrivalInFlight = false;
 let lastArrival = 0;
 export function DailyChatPresence() {
@@ -255,7 +257,7 @@ function Conversation({ channel, generation }: { channel: Channel; generation: n
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋里闲聊 · 不催你"}</span>
       <button type="button" className="room-expand" onClick={() => setConfirmClear(true)} disabled={clearing || !query.data}>清空重开</button>
     </div>
-    <p className="daily-chat-source">住户闲聊由屋内 AI 模拟；回屋时才补聊，不是离线时自动发出的消息。</p>
+    <p className="daily-chat-source">住户闲聊由屋内 AI 模拟；白天会按时段自己聊，标「回屋时补聊」的才是你打开别墅时补上的。</p>
     {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
       <p id="clear-chat-desc">这段聊天和未读消息会永久删除，不能找回。其他聊天不受影响。</p>
@@ -273,12 +275,12 @@ function Conversation({ channel, generation }: { channel: Channel; generation: n
           <time dateTime={new Date(t.kind !== "jade" ? t.completedAt ?? t.createdAt : t.createdAt).toISOString()}>
             {new Date(t.kind !== "jade" ? t.completedAt ?? t.createdAt : t.createdAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
             {t.kind.startsWith("catchup") && " · 回屋时补聊"}
-            {t.kind === "work_record" && " · 回屋时同步"}
+            {t.kind === "work_record" && " · 工作记录同步"}
           </time>
           {t.kind === "jade" && <ChatMessage member="jade">{t.message}</ChatMessage>}
           {t.kind === "work_record" && <p className="daily-chat-work"><strong>真实工作记录</strong>{t.message} <small>回执时间：{new Date(t.createdAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small></p>}
           {t.replies.slice(0, count).map(reply => <ChatMessage key={reply.memberId} member={reply.memberId}>{reply.content}</ChatMessage>)}
-          {t.status === "generating" && !t.retryable && <p role="status" className="round-muted">{t.kind === "jade" ? "正在准备回复…" : "正在准备回屋闲聊…"}</p>}
+          {t.status === "generating" && !t.retryable && <p role="status" className="round-muted">{t.kind === "jade" ? "正在准备回复…" : "正在准备闲聊…"}</p>}
           {t.retryable && <div className="round-warning" role="status">{t.status === "failed" ? "这轮回复失败。" : "这轮回复可能中断了。"} <button type="button" className="room-expand" disabled={busy || Boolean(reveal) || turns.some(x => x.requestId !== t.requestId && x.kind === "jade" && x.status === "generating")} onClick={() => void send({ requestId: t.requestId, message: t.message })}>重试这轮</button></div>}
         </div>;
       })}

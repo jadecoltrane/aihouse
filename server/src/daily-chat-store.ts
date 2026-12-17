@@ -11,8 +11,15 @@ const PAGE_SIZE = 30;
 type Generator = (args: { channel: ChatChannel; message: string; history: ChatHistoryTurn[]; autonomous: boolean }) => Promise<unknown>;
 type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string };
 
+/** 自主闲聊的两种来源共用同一套校验/频控：catchup_* 是 Jade 回屋时
+ *  补的，scheduled_* 是后台定时在真实时刻生成的。kind 是唯一区别，
+ *  前端只给 catchup_* 标「回屋时补聊」。 */
+export function isAutonomousKind(kind: string): boolean {
+  return kind === "catchup_group" || kind === "catchup_direct" || kind === "scheduled_group" || kind === "scheduled_direct";
+}
+
 function toTurn(row: typeof table.$inferSelect) {
-  const autonomous = row.kind === "catchup_group" || row.kind === "catchup_direct";
+  const autonomous = isAutonomousKind(row.kind);
   const replies = row.status === "complete" && row.kind !== "work_record"
     ? validateReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true, autonomous })
     : [];
@@ -154,7 +161,9 @@ async function syncWorkRecords(ctx: Ctx, now: number, clock: () => number, group
   }
 }
 
-async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, generate: Generator, clock: () => number, generation: number) {
+type AutonomousSource = "catchup" | "scheduled";
+
+async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, generate: Generator, clock: () => number, generation: number, source: AutonomousSource) {
   const db = ctx.db<typeof schema>();
   const now = clock();
   const window = chatWindow(now);
@@ -162,17 +171,22 @@ async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, gene
   if ((await conversation(ctx, channel)).generation !== generation) return;
   await expireAutomatic(ctx, channel, now);
   // No repeat proactive messages while the previous contact is unread.
+  // 两种来源互相也算数：回屋补的未读没看，定时不再发，反之亦然。
   if (channel !== "group") {
     const [unread] = await db.select({ seq: table.seq }).from(table).where(and(
-      eq(table.conversationId, channel), eq(table.kind, "catchup_direct"), gt(table.unreadCount, 0))).limit(1);
+      eq(table.conversationId, channel), inArray(table.kind, ["catchup_direct", "scheduled_direct"]), gt(table.unreadCount, 0))).limit(1);
     if (unread) return;
   }
   const [busy] = await db.select({ seq: table.seq }).from(table).where(and(eq(table.conversationId, channel), eq(table.status, "generating"))).limit(1);
   if (busy) return;
-  // Unique slot claim shared by all tabs; failures still consume the slot.
+  // Unique slot claim shared by all tabs and by the hourly background
+  // trigger; failures still consume the slot. 定时与回屋补聊共用同一
+  // claimKey，所以同一时段两边加起来也只聊一轮、每天上限不翻倍。
   const [claim] = await db.insert(frequency).values({ claimKey, channel, claimedAt: now }).onConflictDoNothing().returning();
   if (!claim) return;
-  const kind = channel === "group" ? "catchup_group" : "catchup_direct";
+  const kind = source === "scheduled"
+    ? (channel === "group" ? "scheduled_group" : "scheduled_direct")
+    : (channel === "group" ? "catchup_group" : "catchup_direct");
   const [row] = await db.insert(table).values({
     requestId: crypto.randomUUID(), conversationId: channel, generation, kind, message: "",
     status: "generating", attemptId: crypto.randomUUID(), createdAt: now, updatedAt: now,
@@ -194,7 +208,16 @@ async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, gene
   }
 }
 
-export async function catchUpDailyChat(ctx: Ctx, generate: Generator, clock = Date.now) {
+/**
+ * 自主闲聊的唯一入口，回屋补聊与后台定时共用：
+ * - chatWindow 按上海时间判免打扰（23:00–07:00 直接返回）与时段；
+ * - 群聊每天最多三轮（三时段 claim），主动私聊每人每天最多一次
+ *   （按人 claim），且上次未读不再发 —— 全部在 catchUpOne 里，
+ *   两种来源共用 claimKey 与未读判断，总量不因双入口翻倍。
+ * source 只决定落库 kind：catchup_* 标「回屋时补聊」，scheduled_*
+ * 用真实生成时间、不标补聊。
+ */
+export async function catchUpDailyChat(ctx: Ctx, generate: Generator, clock = Date.now, source: AutonomousSource = "catchup") {
   const now = clock();
   const window = chatWindow(now);
   if (!window) return { ok: true };
@@ -202,8 +225,8 @@ export async function catchUpDailyChat(ctx: Ctx, generate: Generator, clock = Da
   const [group, direct] = await Promise.all([conversation(ctx, "group"), conversation(ctx, window.direct)]);
   await syncWorkRecords(ctx, now, clock, group);
   await Promise.all([
-    catchUpOne(ctx, "group", window.day + ":group:" + window.groupSlot, generate, clock, group.generation),
-    catchUpOne(ctx, window.direct, window.day + ":" + window.direct, generate, clock, direct.generation),
+    catchUpOne(ctx, "group", window.day + ":group:" + window.groupSlot, generate, clock, group.generation, source),
+    catchUpOne(ctx, window.direct, window.day + ":" + window.direct, generate, clock, direct.generation, source),
   ]);
   return { ok: true };
 }

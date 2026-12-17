@@ -183,7 +183,7 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
     .notNull().references(() => dailyChatConversations.id, { onDelete: "cascade" }),
   message: text("message").notNull(),
   generation: integer("generation").notNull().default(0),
-  kind: text("kind", { enum: ["jade", "catchup_group", "catchup_direct", "work_record"] }).notNull().default("jade"),
+  kind: text("kind", { enum: ["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"] }).notNull().default("jade"),
   unreadCount: integer("unread_count").notNull().default(0),
   status: text("status", { enum: ["generating", "failed", "complete"] }).notNull(),
   attemptId: text("attempt_id").notNull(),
@@ -194,8 +194,8 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
 }, (table) => [
   check("daily_chat_message_check", sql`
     (${table.kind} IN ('jade','work_record') AND length(trim(${table.message})) BETWEEN 1 AND 2000) OR
-    (${table.kind} = 'catchup_group' AND ${table.conversationId} = 'group' AND ${table.message} = '') OR
-    (${table.kind} = 'catchup_direct' AND ${table.conversationId} <> 'group' AND ${table.message} = '')
+    (${table.kind} IN ('catchup_group','scheduled_group') AND ${table.conversationId} = 'group' AND ${table.message} = '') OR
+    (${table.kind} IN ('catchup_direct','scheduled_direct') AND ${table.conversationId} <> 'group' AND ${table.message} = '')
   `),
   check("daily_chat_unread_check", sql`${table.unreadCount} BETWEEN 0 AND 4 AND ${table.unreadCount} <= CASE WHEN ${table.kind} = 'work_record' THEN 1 ELSE json_array_length(${table.repliesJson}) END`),
   check("daily_chat_status_check", sql`${table.status} IN ('generating','failed','complete')`),

@@ -55,11 +55,24 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
   // 键盘拉起时抽屉填满整个可视区（不再按期望百分比缩一截，底下
   // 露场景就是这么来的），底边用 inset 钉在键盘上沿。
   const sheetH=view?(kbUp?view.height:Math.min((live??height)/100*view.full,view.height))+"px":(live??height)+"dvh";
+  // 聊天面板（群聊/单聊）在手机上整块抬到 Muse 系统 Tab 栏上方：
+  // Tab 栏是宿主悬浮层，盖住贴底的输入框和发送按钮（主人截图）。
+  // 无键盘时底边 = Tab 栏高 + 安全区；键盘拉起时键盘盖住 Tab 栏，
+  // 底边取 max(键盘 inset, 抬升量)：键盘未升过抬升量前抽屉不动，
+  // 升过后照旧钉键盘上沿，连续单调、不跳不闪（不回退键盘跟随）。
+  // 键盘途中高度相应扣掉 bottom 超出 inset 的部分，顶边始终对齐
+  // 可视区顶部，拖动手柄不被推出画面。
+  const isChat=!!contentClassName?.includes("villa-chat");
+  const chatLifted=isChat&&typeof window!=="undefined"&&window.innerWidth<=820;
+  const LIFT="calc(72px + env(safe-area-inset-bottom, 0px))";
+  const chatBottom=kbUp&&view?`max(${view.inset}px, ${LIFT})`:LIFT;
+  const chatHeight=kbUp&&view?`calc(${view.height+view.inset}px - max(${view.inset}px, ${LIFT}))`:sheetH;
+  const chatMaxHeight=view?`calc(${view.height}px - 72px - env(safe-area-inset-bottom, 0px))`:undefined;
   return <div className={"villa-sheet-overlay"+(kbUp?" villa-sheet-keyboard":"")} role="dialog" aria-modal="true" aria-label={label}
     onFocus={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=true;}}
     onBlur={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=false;}}>
     <button type="button" className="villa-sheet-backdrop" aria-label="收起抽屉，回到房子" onClick={onClose}/>
-    <section className={"villa-sheet"+(live!==null||kbUp?" villa-sheet-dragging":"")} style={{height:sheetH,maxHeight:view?view.height+"px":undefined,bottom:kbUp&&view?view.inset+"px":undefined}}>
+    <section className={"villa-sheet"+(isChat?" villa-sheet-chat":"")+(live!==null||kbUp?" villa-sheet-dragging":"")} style={chatLifted?{height:chatHeight,maxHeight:kbUp&&view?view.height+"px":chatMaxHeight,bottom:chatBottom}:{height:sheetH,maxHeight:view?view.height+"px":undefined,bottom:kbUp&&view?view.inset+"px":undefined}}>
       <div className="villa-sheet-top">
         <button type="button" className="villa-sheet-handle" aria-label="上下拖动调节面板大小，轻点切换半屏全屏"
           onPointerDown={e=>{if(!e.isPrimary)return;drag.current={id:e.pointerId,y:e.clientY,start:height};e.currentTarget.setPointerCapture(e.pointerId);}}
