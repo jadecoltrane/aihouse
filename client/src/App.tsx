@@ -9,11 +9,10 @@ import { DailyChat, DailyChatPresence, chatLabel } from "./DailyChat";
 import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
-import { awakeLighting } from "./house/continuousEnvironment";
 import { useShanghaiWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
-import {defaultSheetHeight,nextDayMode,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
+import {defaultSheetHeight,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
 import "./villaUI.css";
 import {
   PHASE_LOOK,
@@ -64,9 +63,8 @@ export function App() {
   const [weatherMode,setWeatherMode]=useState<WeatherMode>("live");
   const {reading:shanghai,status:weatherStatus}=useShanghaiWeather();
   const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseForHour(shanghaiHour(new Date())));
-  const [asleep,setAsleep]=useState(()=>awakeLighting(shanghaiHour(new Date()))===0);
   useEffect(()=>{
-    const refresh=()=>{const hour=shanghaiHour(new Date());setAutoPhase(dayPhaseForHour(hour));setAsleep(awakeLighting(hour)===0);};
+    const refresh=()=>{const hour=shanghaiHour(new Date());setAutoPhase(dayPhaseForHour(hour));};
     const t=window.setInterval(refresh,1000);document.addEventListener("visibilitychange",refresh);
     return()=>{window.clearInterval(t);document.removeEventListener("visibilitychange",refresh);};
   },[]);
@@ -85,6 +83,7 @@ export function App() {
   const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open(memberChatSheet(memberId));},[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
+  const openStepChat=useCallback((memberId:MemberChatId,text:string)=>open(memberChatSheet(memberId,false,{id:Date.now(),text})),[open ]);
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
     if(action==="journal"||action==="projects"){open({kind:"drawer"});return;}
@@ -107,10 +106,10 @@ export function App() {
       {!sheet&&<button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?"恢复界面":"隐藏界面"} onClick={togglePure}>
         <span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>{!pure&&<path d="m4 3 16 18"/>}</svg></span>
       </button>}
-      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})} weatherText={"上海 · "+weatherLabel+(dayMode==="auto"&&asleep?" · 休息中":"")}/>}
+      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDayMode={setDayMode} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})} weatherText={weatherLabel}/>}
     </main>
     <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
-    {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close}/>}
+    {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close} onStepChat={openStepChat}/>}
     {sheet?.kind==="member"&&<div className="villa-member-bubble" role="dialog" aria-label="成员状态">
       <button type="button" className="villa-member-bubble-close" aria-label="关闭成员状态" onClick={close}>×</button>
       <MemberSheet key={sheet.memberId} memberId={sheet.memberId} onChat={()=>open(memberChatSheet(sheet.memberId))} onGroupChat={()=>open(memberChatSheet(sheet.memberId,true))}/>
@@ -121,7 +120,7 @@ export function App() {
         <h2>{chatLabel(sheet.channel)}</h2>
       </div>
     } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
-      <DailyChat channel={sheet.channel}/>
+      <DailyChat channel={sheet.channel} seedDraft={sheet.draft}/>
     </VillaSheet>}
     {sheet?.kind==="detail"&&<VillaSheet label="成员状态 · 最近动态" height={height} onHeight={setHeight} onClose={close}><DetailDrawer/></VillaSheet>}
     {sheet?.kind==="house"&&<VillaSheet label="屋规和共同记忆" height={height} onHeight={setHeight} onClose={close}><HouseSheet/></VillaSheet>}

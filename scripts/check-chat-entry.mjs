@@ -12,6 +12,7 @@ test("each of the four avatar seats opens only its own conversation; group is a 
     assert.deepEqual(memberChatSheet(id), { kind: "chat", channel: id, memberId: id });
     assert.deepEqual(membersFor(memberChatSheet(id).channel), [id]);
     assert.deepEqual(memberChatSheet(id, true), { kind: "chat", channel: "group", memberId: id });
+    assert.deepEqual(memberChatSheet(id, false, { id: 7, text: "带着这步去聊" }), { kind: "chat", channel: id, memberId: id, draft: { id: 7, text: "带着这步去聊" } });
   }
   for (const id of ["gpt-chat", "gpt-astra", "codex", "group", "unknown"]) assert.equal(isMemberChatId(id), false);
   assert.equal(defaultSheetHeight("chat"), 88);
@@ -34,11 +35,20 @@ test("avatars open personal chat directly; group has a main entrance; workbench 
   assert.match(app, /onGroupChat=\{\(\)=>open\(\{\.\.\.memberChatSheet\("chii",true\),fromMain:true\}\)\}/);
   assert.match(source("VillaHud.tsx"), /villa-primary-nav/);
   const chat = source("DailyChat.tsx");
-  assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation\} channel=\{channel\}/);
+  assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{seedDraft\}/);
+  assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
+  assert.match(chat, /daily-chat-help-btn/);
+  assert.match(chat, /showHelp && <p className="daily-chat-source">/);
+  assert.match(chat, /daily-chat-clear-row/);
+  assert.ok(chat.indexOf("daily-chat-clear-row") > chat.indexOf("daily-chat-compose"), "清空重开放在输入区之后的次级位置");
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
   assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.forEach/);
+  const bubbles = source("VillaChat.tsx");
+  assert.match(bubbles, /villa-chat-row-own/);
+  assert.match(bubbles, /villa-chat-member-"\+member/);
+  assert.match(bubbles, /own&&<span className="villa-chat-initial villa-chat-initial-jade">J<\/span>/);
 });

@@ -25,8 +25,8 @@ test("floor double tap same floor, nearby and within time window",()=>{
 test("sheet snaps and dismisses with one gesture policy",()=>{
  assert.equal(defaultSheetHeight("member"),65);assert.equal(defaultSheetHeight("drawer"),70);assert.equal(defaultSheetHeight("detail"),65);
  assert.equal(sheetDragHeight(70,-80,800),80);assert.equal(sheetDragHeight(70,160,800),50);assert.equal(sheetDragHeight(88,-400,800),92);
- assert.equal(snapSheet(80),88);assert.equal(snapSheet(55),45);assert.equal(snapSheet(62),70);assert.equal(snapSheet(30),null);
- assert.equal(dragSheet(70,-160,800),88);assert.equal(dragSheet(70,200,800),45);assert.equal(dragSheet(45,200,800),null);
+ assert.equal(snapSheet(80),88);assert.equal(snapSheet(55),52);assert.equal(snapSheet(62),52);assert.equal(snapSheet(75),88);assert.equal(snapSheet(30),null);
+ assert.equal(dragSheet(70,-160,800),88);assert.equal(dragSheet(70,200,800),52);assert.equal(dragSheet(52,200,800),null);
 });
 test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
  let d="auto";for(const expected of ["morning","day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
@@ -118,15 +118,18 @@ test("Shanghai four-phase fallback is timezone-independent and never labels stal
 test("only More has camera and preview controls, independent quiet toggle survives pure mode",async()=>{
  const {readFile}=await import("node:fs/promises");
  const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
- const [app,hud,scene]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx")]);
+ const [app,hud,scene,sheet]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx"),source("VillaSheet.tsx")]);
  assert.doesNotMatch(hud,/FLOORS|aria-label="楼层"|隐藏界面/);
  assert.match(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
+ assert.match(hud,/DAY_OPTIONS/);assert.match(hud,/\["auto","自动"\]/);assert.match(hud,/\["day","白天"\]/);assert.match(hud,/\["night","夜晚"\]/);assert.match(hud,/aria-pressed=\{selected\}/);assert.doesNotMatch(hud,/villa-menu-cycle/);
  assert.match(app,/\{!sheet&&<button type="button" className="villa-quiet-toggle"/);
  assert.match(app,/pure\?"恢复界面":"隐藏界面"/);
  assert.match(app,/\{!pure&&!sheet&&<VillaHud/);
  assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
  assert.match(scene,/addEventListener\("change",invalidateTap\)/);
  assert.match(scene,/addEventListener\("wheel",wheel/);
+ assert.match(app,/weatherText=\{weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
+ assert.match(sheet,/villa-sheet-floating/);assert.match(sheet,/sheetLifted/);assert.doesNotMatch(sheet,/chatLifted/);
 });
 test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{
  const {readFile}=await import("node:fs/promises");

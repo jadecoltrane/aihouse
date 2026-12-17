@@ -4,9 +4,11 @@ const figures:Record<string,Figure>={chii:"chick",gemini:"gemini",grok:"grok",co
 export const CHAT_NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",gpt:"GPT","gpt-chat":"GPT","gpt-astra":"GPT",jade:"Jade"};
 export function ChatMessage({member,children,sealed=false,index=0,reveal=false}:{member:string;children:ReactNode;sealed?:boolean;index?:number;reveal?:boolean}){
  const figure=figures[member];
- return <article className={"villa-chat-row"+(sealed?" sealed":"")+(reveal?" reveal":"")} style={reveal?{animationDelay:Math.min(index,5)*160+"ms"}:undefined}>
-   {figure?<MemberHead figure={figure} status="idle" size={32}/>:<span className="villa-chat-initial">{(CHAT_NAMES[member]??member).slice(0,1)}</span>}
+ const own=member==="jade";
+ return <article className={"villa-chat-row villa-chat-member-"+member+(own?" villa-chat-row-own":" villa-chat-row-ai")+(sealed?" sealed":"")+(reveal?" reveal":"")} style={reveal?{animationDelay:Math.min(index,5)*160+"ms"}:undefined}>
+   {!own&&(figure?<MemberHead figure={figure} status="idle" size={32}/>:<span className="villa-chat-initial">{(CHAT_NAMES[member]??member).slice(0,1)}</span>)}
    <div className="villa-chat-col"><small>{CHAT_NAMES[member]??member}</small><div className="villa-chat-message">{children}</div></div>
+   {own&&<span className="villa-chat-initial villa-chat-initial-jade">J</span>}
  </article>;
 }
 export function WaitLine({waiting,since}:{waiting:boolean;since:string}){

@@ -6,12 +6,12 @@ import type { ChatChannel } from "../../server/src/daily-chat-core.mjs";
 export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "daily" | "restore";
 export type SheetKind = "member" | "drawer" | "detail" | "house" | "chat";
 export type MemberChatId = Exclude<ChatChannel, "group">;
-export type ChatSheet = {kind:"chat";channel:ChatChannel;memberId:MemberChatId};
+export type ChatSheet = {kind:"chat";channel:ChatChannel;memberId:MemberChatId;draft?:{id:number;text:string}};
 export function isMemberChatId(id:string): id is MemberChatId {
   return id==="chii"||id==="gemini"||id==="grok"||id==="gpt";
 }
-export function memberChatSheet(memberId:MemberChatId, group=false):ChatSheet {
-  return {kind:"chat",channel:group?"group":memberId,memberId};
+export function memberChatSheet(memberId:MemberChatId, group=false, draft?:{id:number;text:string}):ChatSheet {
+  return {kind:"chat",channel:group?"group":memberId,memberId,...(draft?{draft}:{})};
 }
 export type SheetHeight = number;
 export const TAP_SLOP = 6;
@@ -26,10 +26,10 @@ export function sheetDragHeight(start: SheetHeight, delta: number, viewportH: nu
   const vh=viewportH>0?viewportH:800;
   return Math.min(92,Math.max(28,start-delta/vh*100));
 }
-/** 松手吸附：拖到 38 以下关闭，否则吸附最近的半屏 45 / 常用 70 / 全屏 88。 */
+/** 松手吸附：拖到 38 以下关闭，否则只吸附半屏 52 / 全屏 88 两段。 */
 export function snapSheet(live: SheetHeight): SheetHeight | null {
   if(live<38)return null;
-  return [45,70,88].reduce((best,h)=>Math.abs(h-live)<Math.abs(best-live)?h:best,70);
+  return live<70?52:88;
 }
 export function dragSheet(height: SheetHeight, delta: number, viewportH=800): SheetHeight | null {
   return snapSheet(sheetDragHeight(height,delta,viewportH));

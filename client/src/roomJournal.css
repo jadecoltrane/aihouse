@@ -21,7 +21,7 @@
 .room-note-body{white-space:pre-wrap;margin:2px 0 0}
 .room-note-body-full{white-space:pre-wrap;margin:8px 0 0}
 .room-preview{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;mask-image:linear-gradient(#000 58%,transparent)}
-.room-expand{color:#8b6138;font-weight:700;font-size:13px;padding:5px 0 0;text-decoration:underline}
+.room-expand{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fbf3e6;color:#795b49;font-weight:700;font-size:13px;padding:5px 12px;text-decoration:none}
 .room-house h3{font-weight:700;margin:14px 0 7px}
 .room-mood{color:#96785f}
 .room-sticky{background:#fff1ce;border-radius:8px;padding:13px;overflow-wrap:anywhere}
@@ -75,7 +75,11 @@
 .daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;scrollbar-width:thin}
 .daily-chat-turn+.daily-chat-turn{border-top:1px solid #f0e2d0;padding-top:8px;margin-top:8px}
 .daily-chat-turn>time{display:block;color:#96785f;font-size:11px;text-align:center}
-.daily-chat .villa-chat-row .villa-chat-message{background:#faf2e8}
+.daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}
+.daily-chat-help-btn{display:grid;place-items:center;width:32px;height:32px;min-height:32px;border-radius:50%;background:#f3e7d3;color:#795b49;font-size:15px;font-weight:800}
+.daily-chat-source{flex:none;background:#fffaf0;border:1px solid #efdfcd;border-radius:12px;padding:8px 10px}
+.daily-chat-clear-row{display:flex;justify-content:flex-end;flex:none;padding-top:7px}
+.daily-chat-clear{min-height:32px;border-radius:999px;background:#f6ede0;color:#8b7462;padding:4px 11px;font-size:12px;font-weight:700}
 .daily-chat-compose{display:flex;flex:none;align-items:flex-end;gap:8px;margin-top:8px}
 .daily-chat-compose textarea{flex:1;min-width:0;height:42px;max-height:25dvh;resize:none;padding:9px 12px}
 .daily-chat-compose button{flex:none;min-height:42px}

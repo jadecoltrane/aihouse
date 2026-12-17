@@ -510,9 +510,11 @@ export function buildMalibuNeighborhood():T.Group {
       }
     }
   }
+  // The first three palms sit on the camera side of the villa: nudged
+  // east/north and lowered so their crowns stop covering the first floor.
   const PALMS=[
-    [6.50,-6.4,3.32,1,true,15,0],[8.97,-6.62,4.21,1.9,true,15,1],
-    [10.03,-10.15,3.45,0,false,15,3],[-6.88,-8.05,3.87,4.1,false,15,4],
+    [7.35,-7.15,3.05,1,true,15,0],[10.15,-7.35,3.72,1.9,true,15,1],
+    [11.15,-11.15,3.22,0,false,15,3],[-6.88,-8.05,3.87,4.1,false,15,4],
     [-11.8,-3.47,4.06,2.4,true,0,7],[15.97,-1.2,3.79,.2,true,0,8],
     [15.65,7.8,3.45,1.80,true,19,9],[4.4,14.99,3.23,2.3,true,15,11],
     [-10.92,8.78,3.51,3.2,false,0,13],[9.6,16.1,2.70,5.2,false,0,16],
@@ -529,7 +531,7 @@ export function buildMalibuNeighborhood():T.Group {
   // wraps night.p, so moving it up is inert for the village / rose-walk
   // marks that follow.
   const breath=new BreathingLights(night.p);
-  const LIT_PALMS=new Set(["6.5,-6.4","-11.8,-3.47","15.97,-1.2","4.4,14.99"]);
+  const LIT_PALMS=new Set(["7.35,-7.15","-11.8,-3.47","15.97,-1.2","4.4,14.99"]);
   PALMS.forEach(([a,b,h,c,near])=>palm(a,b,h,c,near,LIT_PALMS.has(`${a},${b}`)));
 
   // Small, open botanical accents distributed across the four garden

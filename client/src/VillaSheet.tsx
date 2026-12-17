@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sheetDragHeight, snapSheet, type SheetHeight } from "./villaInteraction";
 /** 抽屉外壳：没有大标题、没有 ^ 展开按钮。顶部只有拖动条和右上角
  *  × 关闭；内容自己带页签/标题。拖动条上下拖跟手改变高度，松手
- *  吸附半屏 45 / 常用 70 / 全屏 88，拖到很低关闭；轻点拖动条在
- *  70 与 88 之间切换。 */
+ *  只吸附半屏 52 / 全屏 88 两段，拖到很低关闭；轻点拖动条在
+ *  这两段之间切换。 */
 export function VillaSheet({label,header,height,onHeight,onClose,children,contentClassName,swipeToClose=true}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode;contentClassName?:string;swipeToClose?:boolean}){
   const drag=useRef<{id:number;y:number;start:SheetHeight}|null>(null),touch=useRef<{y:number;x:number}|null>(null),content=useRef<HTMLDivElement>(null);
   const [live,setLive]=useState<SheetHeight|null>(null);
@@ -45,7 +45,7 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
     const d=drag.current;drag.current=null;setLive(null);
     if(d?.id!==e.pointerId)return;
     const dy=e.clientY-d.y;
-    if(Math.abs(dy)<9){onHeight(height>=80?70:88);return;}
+    if(Math.abs(dy)<9){onHeight(height>=70?52:88);return;}
     const next=snapSheet(sheetDragHeight(d.start,dy,window.innerHeight));
     if(next===null)onClose();else onHeight(next);
   }
@@ -55,30 +55,30 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
   // 键盘拉起时抽屉填满整个可视区（不再按期望百分比缩一截，底下
   // 露场景就是这么来的），底边用 inset 钉在键盘上沿。
   const sheetH=view?(kbUp?view.height:Math.min((live??height)/100*view.full,view.height))+"px":(live??height)+"dvh";
-  // 聊天面板（群聊/单聊）在手机上整块抬到 Muse 系统 Tab 栏上方：
-  // Tab 栏是宿主悬浮层，盖住贴底的输入框和发送按钮（主人截图）。
-  // 无键盘时底边 = Tab 栏高 + 安全区；键盘拉起时键盘盖住 Tab 栏，
-  // 底边取 max(键盘 inset, 抬升量)：键盘未升过抬升量前抽屉不动，
-  // 升过后照旧钉键盘上沿，连续单调、不跳不闪（不回退键盘跟随）。
-  // 键盘途中高度相应扣掉 bottom 超出 inset 的部分，顶边始终对齐
-  // 可视区顶部，拖动手柄不被推出画面。
+  // 所有面板（工作台、群聊、私聊、成员与屋规）在手机上统一整块抬到
+  // Muse 系统 Tab 栏上方：Tab 栏是宿主悬浮层，贴底会盖住最后一行、
+  // 输入框和发送按钮（主人截图）。无键盘时底边 = Tab 栏高 + 安全区；
+  // 键盘拉起时键盘盖住 Tab 栏，底边取 max(键盘 inset, 抬升量)：键盘
+  // 未升过抬升量前抽屉不动，升过后照旧钉键盘上沿，连续单调、不跳
+  // 不闪（不回退键盘跟随）。键盘途中高度相应扣掉 bottom 超出 inset
+  // 的部分，顶边始终对齐可视区顶部，拖动手柄不被推出画面。
   const isChat=!!contentClassName?.includes("villa-chat");
-  const chatLifted=isChat&&typeof window!=="undefined"&&window.innerWidth<=820;
+  const sheetLifted=typeof window!=="undefined"&&window.innerWidth<=820;
   const LIFT="calc(72px + env(safe-area-inset-bottom, 0px))";
-  const chatBottom=kbUp&&view?`max(${view.inset}px, ${LIFT})`:LIFT;
-  const chatHeight=kbUp&&view?`calc(${view.height+view.inset}px - max(${view.inset}px, ${LIFT}))`:sheetH;
-  const chatMaxHeight=view?`calc(${view.height}px - 72px - env(safe-area-inset-bottom, 0px))`:undefined;
+  const liftedBottom=kbUp&&view?`max(${view.inset}px, ${LIFT})`:LIFT;
+  const liftedHeight=kbUp&&view?`calc(${view.height+view.inset}px - max(${view.inset}px, ${LIFT}))`:sheetH;
+  const liftedMaxHeight=view?`calc(${view.height}px - 72px - env(safe-area-inset-bottom, 0px))`:undefined;
   return <div className={"villa-sheet-overlay"+(kbUp?" villa-sheet-keyboard":"")} role="dialog" aria-modal="true" aria-label={label}
     onFocus={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=true;}}
     onBlur={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=false;}}>
     <button type="button" className="villa-sheet-backdrop" aria-label="收起抽屉，回到房子" onClick={onClose}/>
-    <section className={"villa-sheet"+(isChat?" villa-sheet-chat":"")+(live!==null||kbUp?" villa-sheet-dragging":"")} style={chatLifted?{height:chatHeight,maxHeight:kbUp&&view?view.height+"px":chatMaxHeight,bottom:chatBottom}:{height:sheetH,maxHeight:view?view.height+"px":undefined,bottom:kbUp&&view?view.inset+"px":undefined}}>
+    <section className={"villa-sheet villa-sheet-floating"+(isChat?" villa-sheet-chat":"")+(live!==null||kbUp?" villa-sheet-dragging":"")} style={sheetLifted?{height:liftedHeight,maxHeight:kbUp&&view?view.height+"px":liftedMaxHeight,bottom:liftedBottom}:{height:sheetH,maxHeight:view?view.height+"px":undefined,bottom:kbUp&&view?view.inset+"px":undefined}}>
       <div className="villa-sheet-top">
         <button type="button" className="villa-sheet-handle" aria-label="上下拖动调节面板大小，轻点切换半屏全屏"
           onPointerDown={e=>{if(!e.isPrimary)return;drag.current={id:e.pointerId,y:e.clientY,start:height};e.currentTarget.setPointerCapture(e.pointerId);}}
           onPointerMove={e=>{const d=drag.current;if(d?.id!==e.pointerId)return;setLive(sheetDragHeight(d.start,e.clientY-d.y,window.innerHeight));}}
           onPointerUp={finish}
-          onPointerCancel={()=>{drag.current=null;setLive(null);}} onClick={e=>{if(e.detail===0)onHeight(height>=80?70:88);}}><span/></button>
+          onPointerCancel={()=>{drag.current=null;setLive(null);}} onClick={e=>{if(e.detail===0)onHeight(height>=70?52:88);}}><span/></button>
         <div className="villa-sheet-headrow">
           <div className="villa-sheet-header">{header}</div>
           <button type="button" className="villa-sheet-close" aria-label="关闭抽屉" onClick={onClose}>×</button>

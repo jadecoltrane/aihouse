@@ -5,6 +5,7 @@ import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { MemberHead, relTime, type Figure } from "./team";
 import { displayMemberName } from "./teamSeats";
+import type { MemberChatId } from "./villaInteraction";
 import { AgendaPanel } from "./Agenda";
 import { OWNER_OPTIONS, ownerSeat, ownerRoute } from "./workbenchOwners";
 import { SheetSkeleton } from "./SheetSkeleton";
@@ -28,6 +29,15 @@ const PROJECT_STATUS_LABEL: Record<WorkbenchProject["status"], string> = {
   paused: "暂挂",
   done: "已结项",
 };
+
+/** 标题旁的归类标签只认 archiveState，与底部归类选择器共用这一处。 */
+const PROJECT_CATEGORY_LABEL: Record<WorkbenchProject["archiveState"], string> = {
+  ongoing: "正在推进",
+  sealed: "已经封存",
+};
+function projectCategoryLabel(project: Pick<WorkbenchProject, "archiveState">): string {
+  return PROJECT_CATEGORY_LABEL[project.archiveState];
+}
 
 /** 把多行步骤文本解析成干净的步骤数组（支持带序号、勾选框或纯一行一步）。 */
 export function parseProjectStepLines(raw: string): Array<{ title: string }> {
@@ -750,7 +760,7 @@ function ProjectRegisterForm({
 }
 
 /** 当前选中项目的步骤地图与进度卡片（支持查看每一步和手动调整当前步骤）。 */
-function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; waiting: boolean }) {
+function ProjectProgressCard({ project, waiting, onStepChat }: { project: WorkbenchProject; waiting: boolean; onStepChat?: (memberId: MemberChatId, text: string) => void }) {
   const qc = useQueryClient();
   const [openMap, setOpenMap] = useState(false);
   const [editingSteps, setEditingSteps] = useState(false);
@@ -764,10 +774,14 @@ function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; 
   const doneCount = project.status === "done" ? project.totalSteps : Math.max(0, project.currentStep - 1);
   const pct = Math.round((doneCount / Math.max(1, project.totalSteps)) * 100);
   const gitUrl = repoUrl(project.repo);
+  const stepOwnerSeat = ownerSeat(currentItem?.owner || project.currentOwner);
+  const stepChatMember: MemberChatId | null = stepOwnerSeat === "chii" || stepOwnerSeat === "gemini" || stepOwnerSeat === "grok" || stepOwnerSeat === "gpt" ? stepOwnerSeat : null;
+  const stepChatDraft = currentItem ? `想聊一下「${project.name}」第 ${currentItem.index} 步：${currentItem.title}。这一步现在走到哪儿了，下一步怎么走？` : "";
 
   async function patchProject(patch: {
     currentStep?: number;
     archiveState?: "ongoing" | "sealed";
+    status?: WorkbenchProject["status"];
     currentOwner?: string;
     steps?: Array<{ title: string; owner?: string; id?: string }>;
   }) {
@@ -791,8 +805,7 @@ function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; 
       <div className="wb-proj-card-top">
         <div className="wb-proj-card-title">
           <strong>{project.name}</strong>
-          <span className={"wb-proj-badge wb-proj-badge-" + project.status}>{PROJECT_STATUS_LABEL[project.status]}</span>
-          {project.archiveState === "sealed" && <span className="wb-proj-badge">已封存</span>}
+          <span className={"wb-proj-badge wb-proj-badge-" + project.archiveState}>{projectCategoryLabel(project)}</span>
           <span className="wb-proj-badge">{MODE_LABELS[project.runMode] ?? "大项目模式"}</span>
         </div>
         {gitUrl && (
@@ -802,6 +815,7 @@ function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; 
         )}
       </div>
       {project.summary && <p className="wb-proj-summary">{project.summary}</p>}
+      {project.status !== "active" && <p className="wb-proj-summary">项目状态：{PROJECT_STATUS_LABEL[project.status]}</p>}
       <div className="wb-proj-step-now">
         <span>
           当前第 <strong>{project.currentStep}/{project.totalSteps}</strong> 步：{currentItem?.title ?? `第 ${project.currentStep} 步`}
@@ -810,6 +824,21 @@ function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; 
       </div>
       <div className="wb-proj-bar-track" aria-hidden="true">
         <span className="wb-proj-bar-fill" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="wb-proj-step-actions">
+        <button
+          type="button"
+          className="wb-btn wb-btn-main"
+          disabled={busy || waiting || project.milestonePendingApproval || project.status === "done" || !currentItem}
+          onClick={() => void patchProject(project.currentStep < project.totalSteps ? { currentStep: project.currentStep + 1 } : { status: "done" })}
+        >
+          {project.currentStep < project.totalSteps ? "标为完成，走到下一步" : "标为完成"}
+        </button>
+        {onStepChat && stepChatMember && currentItem && (
+          <button type="button" className="wb-btn" onClick={() => onStepChat(stepChatMember, stepChatDraft)}>
+            带着这步去聊
+          </button>
+        )}
       </div>
       <div className="wb-proj-card-foot">
         <button
@@ -844,7 +873,7 @@ function ProjectProgressCard({ project, waiting }: { project: WorkbenchProject; 
                   <span className="wb-step-text">
                     第 {step.index} 步：{step.title}
                   </span>
-                  {!isCurrent && project.status !== "done" && step.index < project.currentStep && (
+                  {!isCurrent && project.status !== "done" && (
                     <button
                       type="button"
                       className="wb-step-set"
@@ -952,7 +981,7 @@ function ProjectHistory({ name, repo }: { name: string; repo: string }) {
   </>;
 }
 
-export function WorkbenchPanel() {
+export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
   const query = useQuery({
     queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
     refetchInterval: 20000, refetchOnWindowFocus: false, refetchOnReconnect: false,
@@ -977,7 +1006,7 @@ export function WorkbenchPanel() {
   if (view === "new") return <div className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
   if (view === "project") return <div className="wb-panel">
     {back}{error}
-    {selected ? <ProjectProgressCard key={selected.id} project={selected} waiting={scopedWaiting.length > 0} /> : <h3>{project}</h3>}
+    {selected ? <ProjectProgressCard key={selected.id} project={selected} waiting={scopedWaiting.length > 0} onStepChat={onStepChat} /> : <h3>{project}</h3>}
     <h3 className="wb-section-heading">等你拍板（{scopedWaiting.length}）</h3>
     {scopedWaiting.length ? scopedWaiting.map(c => <WorkbenchCard key={c.id} card={c} repo={selected?.repo ?? ""}/>) : <p className="wb-count">现在没有等你拍板的事。</p>}
     <details className="wb-history" open={historyOpen} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
@@ -989,7 +1018,7 @@ export function WorkbenchPanel() {
   const projectRow = (p: WorkbenchProject) => {
     const pending = waiting.filter(c => projectOf(c) === p.name);
     return <button key={p.id} type="button" className="wb-proj-mini" onClick={() => openProject(p.name)}>
-      <span className="wb-proj-mini-head"><strong>{p.name}</strong><span className={"wb-proj-badge wb-proj-badge-" + p.status}>{p.archiveState === "sealed" ? "已封存" : PROJECT_STATUS_LABEL[p.status]}</span></span>
+      <span className="wb-proj-mini-head"><strong>{p.name}</strong><span className={"wb-proj-badge wb-proj-badge-" + p.archiveState}>{projectCategoryLabel(p)}</span></span>
       <span className="wb-proj-mini-step">第 {p.currentStep}/{p.totalSteps} 步 · {p.steps[p.currentStep - 1]?.title ?? "查看步骤"}</span>
       <span className="wb-proj-mini-step">负责人：{memberLabel(p.currentOwner)}</span>
       {pending.length > 0 ? <span className="wb-project-wait">等你拍板 {pending.length} 张{pending.some(c => !c.seen) ? " · 有新结果" : ""}</span> : p.milestonePendingApproval ? <span className="wb-project-wait">阶段成果等你确认</span> : <span className="wb-proj-mini-step">暂无待拍板事项</span>}

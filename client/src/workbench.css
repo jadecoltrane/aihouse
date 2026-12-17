@@ -35,7 +35,7 @@
 .wb-shot{margin:8px 0}
 .wb-shot img{width:100%;border-radius:10px;border:1px solid #efdfcd;display:block}
 .wb-shot figcaption{color:#9d8068;font-size:12px;margin-top:4px}
-.wb-expand{color:#8b6138;text-decoration:underline;padding:4px 0}
+.wb-expand{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fbf3e6;color:#795b49;font-weight:700;padding:5px 12px;text-decoration:none}
 .wb-detail h4{font-weight:700;margin:10px 0 4px;color:#795b49}
 .wb-files{list-style:none;margin:0;padding:0;font-size:12px;color:#6d5744}
 .wb-files li{padding:2px 0;border-bottom:1px dashed #f0e2d0;overflow-wrap:anywhere}
@@ -82,15 +82,17 @@
 .wb-proj-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
 .wb-proj-card-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:#4f3a29}
 .wb-proj-badge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#f3e7d3;color:#76593f}
-.wb-proj-badge-active{background:#e3f1e6;color:#2f5e47}
+.wb-proj-badge-active,.wb-proj-badge-ongoing{background:#e3f1e6;color:#2f5e47}
 .wb-proj-badge-paused{background:#f7e8cc;color:#825722}
-.wb-proj-badge-done{background:#ede7df;color:#6d6259}
+.wb-proj-badge-done,.wb-proj-badge-sealed{background:#ede7df;color:#6d6259}
 .wb-proj-repo{font-size:12px;color:#8b6138;text-decoration:underline}
 .wb-proj-summary{margin:0 0 7px;font-size:12px;color:#856d59;line-height:1.5}
 .wb-proj-step-now{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;color:#553f2c;margin-bottom:6px}
 .wb-proj-pct{font-size:12px;color:#8c735e;font-weight:600}
 .wb-proj-bar-track{height:6px;border-radius:999px;background:#f2e7d6;overflow:hidden}
 .wb-proj-bar-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#dfb671,#87b892);transition:width .3s ease}
+.wb-proj-step-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.wb-proj-step-actions .wb-btn{flex:1;min-width:132px}
 .wb-proj-card-foot{margin-top:6px}
 .wb-proj-map{margin-top:8px;padding-top:8px;border-top:1px dashed #ecdcc5;display:flex;flex-direction:column;gap:8px}
 .wb-proj-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
@@ -141,7 +143,7 @@
 .wb-harvest-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
 .wb-harvest textarea{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e;resize:vertical}
 .wb-harvest-kept{margin:10px 0 0;font-size:12px;color:#7a624d}
-.wb-harvest-manual{margin-top:8px;font-size:12px;font-weight:700;color:#8b6138;padding:2px 0}
+.wb-harvest-manual{margin-top:8px;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fffdf8;font-size:12px;font-weight:700;color:#795b49;padding:5px 12px}
 
 /* 工作台首页只列项目；历史内容在项目内按步骤打开。 */
 .wb-home-actions{display:flex;gap:8px;margin-bottom:8px}

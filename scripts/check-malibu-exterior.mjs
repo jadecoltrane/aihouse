@@ -38,7 +38,8 @@ assert(near(h(-5.81,13.84,[land]),.050),"bench recess keeps a clear approach");
 assert(near(h(13.97,9.63,[land]),.658,.11),"seated patio table is present");
 assert(near(h(13.97,8.9,[land]),.3505)&&near(h(13.97,10.36,[land]),.3505),"both poolside bistro seats remain outside walking path");
 assert(h(8.75,6.96,[land])>1,"shade parasol stands above striped lounge area");
-assert(h(6.51,-6.38,[land])>2,"rear planting rises above its grounded trunk");
+for(const [x,z] of [[7.35,-7.15],[10.15,-7.35],[11.15,-11.15]])
+  assert(h(x,z,[land])>2,"camera-side palms were nudged outward, lowered, and still rise above their grounded trunks");
 for(const [x,z,ymin,ymax] of [
   [67,2,3.7,4.7],[48,-15,.08,.50],[-45,-26,1.80,2.55],[34,-55,1.85,2.70],
 ]){

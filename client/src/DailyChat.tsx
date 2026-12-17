@@ -73,13 +73,13 @@ function nudgeBatch(channel: Channel, invalidate: () => void) {
   }, 6500));
 }
 
-export function DailyChat({ channel }: { channel: Channel }) {
+export function DailyChat({ channel, seedDraft }: { channel: Channel; seedDraft?: { id: number; text: string } }) {
   const query = useQuery({ queryKey: ["dailyChat", channel], queryFn: () => api.listDailyChat({ channel }),
     refetchInterval: q => q.state.data?.turns.some(t => t.status === "queued" || t.status === "generating" || t.nextReplyAt !== null) ? 1200 : 5000,
     refetchIntervalInBackground: false, staleTime: 0 });
   return <section className="daily-chat" aria-label={chatLabel(channel)}>
     {query.isPending ? <SheetSkeleton /> : query.isError && !query.data ? <p role="alert">聊天暂时打不开。<button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>
-      : query.data && <Conversation key={channel + ":" + query.data.generation} channel={channel} generation={query.data.generation} />}
+      : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={seedDraft} />}
   </section>;
 }
 
@@ -88,13 +88,14 @@ const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
 });
 type Event = { key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({ channel, generation }: { channel: Channel; generation: number }) {
+function Conversation({ channel, generation, seedDraft }: { channel: Channel; generation: number; seedDraft?: { id: number; text: string } }) {
   const qc = useQueryClient();
   const queryKey = ["dailyChat", channel];
   const query = useQuery({ queryKey, queryFn: () => api.listDailyChat({ channel }), refetchInterval: false, staleTime: 0 });
   const unread = useDailyChatUnread();
   const unreadCount = unread.data?.counts.find(c => c.channel === channel)?.count ?? 0;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(seedDraft?.text ?? "");
+  const [showHelp, setShowHelp] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -264,9 +265,11 @@ function Conversation({ channel, generation }: { channel: Channel; generation: n
 
   return <>
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋里闲聊 · 不催你"}</span>
-      <button type="button" className="room-expand" onClick={() => setConfirmClear(true)} disabled={clearing || !query.data}>清空重开</button>
+      <span className="daily-chat-tools-actions">
+        <button type="button" className="daily-chat-help-btn" aria-label="聊天说明" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>?</button>
+      </span>
     </div>
-    <p className="daily-chat-source">屋内 AI 模拟住户聊天，不是真人在线。白天按时段闲聊，标「回屋时补聊」的是打开别墅时补上的。</p>
+    {showHelp && <p className="daily-chat-source">屋内 AI 模拟住户聊天，不是真人在线。白天按时段闲聊，标「回屋时补聊」的是打开别墅时补上的。</p>}
     {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
       <p id="clear-chat-desc">这段聊天、还没到的回复和未读消息会永久删除，不能找回。其他聊天不受影响。</p>
@@ -300,5 +303,8 @@ function Conversation({ channel, generation }: { channel: Channel; generation: n
       <textarea aria-label="聊天消息" rows={2} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)} />
       <button className="round-primary" type="submit" disabled={!text.trim() || clearing || confirmClear || query.isPending || query.isError}>发送</button>
     </form>
+    <div className="daily-chat-clear-row" inert={confirmClear}>
+      <button type="button" className="daily-chat-clear" onClick={() => setConfirmClear(true)} disabled={clearing || !query.data}>清空重开</button>
+    </div>
   </>;
 }
