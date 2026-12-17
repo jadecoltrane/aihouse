@@ -12,7 +12,7 @@ import { addVillageHomes } from "./malibuVillageHomes";
 import { addRoseWalk } from "./malibuRoseWalk";
 import { addMalibuCabriolet } from "./malibuCabriolet";
 import { addLanding, addSeaBridge } from "./malibuSeaBridge";
-import { addMalibuPeninsula } from "./malibuPeninsula";
+import { addMalibuPeninsula, peninsulaLawnWeight } from "./malibuPeninsula";
 import { installPoolCaustics } from "./poolCaustics";
 import { installNightWater } from "./malibuNightWater";
 import { dominantPhase, singlePhase, weighted } from "./continuousEnvironment";
@@ -141,8 +141,10 @@ export function buildMalibuNeighborhood():T.Group {
     const a=az(i),r=malibuShore(a)*u,y=coastalGroundHeight(r*cos(a),r*sin(a),malibuShore);
     return [r*cos(a),y,r*sin(a)];
   };
-  const terrainTint=(u:number,_i:number)=>{
-    return new T.Color(ISLAND_GRASS).lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108));
+  const terrainTint=(u:number,i:number)=>{
+    const a=az(i),r=malibuShore(a)*u;
+    const inland=peninsulaLawnWeight(r*cos(a),r*sin(a));
+    return new T.Color(ISLAND_GRASS).lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108)*(1-inland));
   };
   for(let j=0;j<levels.length-1;j++)for(let i=0;i<N;i++){
     const u=levels[j]!,v=levels[j+1]!,a=points(u,i),b=points(u,i+1),c=points(v,i+1),d=points(v,i);
