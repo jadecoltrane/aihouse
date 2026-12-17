@@ -65,8 +65,9 @@ const MEMBER_LABELS: Record<string, string> = {
   gemini: "Gemini",
   "gemini-web": "Gemini 网页",
   grok: "Grok",
-  "gpt-chat": "GPT 网页",
-  "gpt-astra": "GPT 命令行",
+  "gpt-chat": "GPT",
+  "gpt-astra": "GPT",
+  gpt: "GPT",
 };
 
 const TIER_LABELS: Record<string, string> = {

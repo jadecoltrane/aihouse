@@ -9,7 +9,7 @@ const PAGE_SIZE = 30;
 
 function toTurn(row: typeof table.$inferSelect) {
   const replies = row.status === "complete"
-    ? validateReplies(JSON.parse(row.repliesJson), row.conversationId)
+    ? validateReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true })
     : [];
   return {
     seq: row.seq, requestId: row.requestId, conversationId: row.conversationId,

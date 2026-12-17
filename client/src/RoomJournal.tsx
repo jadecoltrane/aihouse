@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { MemberHead, type Figure } from "./team";
+import { displayMemberName } from "./teamSeats";
 import { SheetSkeleton } from "./SheetSkeleton";
 import "./roomJournal.css";
 
-const NAMES: Record<string, string> = { chii: "小叽", gemini: "Gemini", codex: "旧 GPT", "gpt-chat": "GPT Chat", "gpt-astra": "GPT Astra", grok: "Grok" };
+const NAMES: Record<string, string> = { chii: "小叽", gemini: "Gemini", codex: "GPT", "gpt-chat": "GPT", "gpt-astra": "GPT", gpt: "GPT", grok: "Grok" };
 const FIGURES: Record<string, Figure> = { chii: "chick", gemini: "gemini", grok: "grok" };
 type JournalData = ApiResponse<typeof api, "getRoomJournal">;
 
@@ -15,7 +16,7 @@ export function useRoomJournal(enabled = true) {
 }
 
 function names(data: JournalData | undefined): Record<string, string> {
-  return { ...NAMES, ...Object.fromEntries((data?.context.residents ?? []).map((m) => [m.id, m.name])) };
+  return { ...NAMES, ...Object.fromEntries((data?.context.residents ?? []).map((m) => [m.id, displayMemberName(m.name)])) };
 }
 
 /**

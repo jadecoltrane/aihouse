@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META } from "./team";
-import { displaySeats } from "./teamSeats";
+import { displaySeats, displayMemberName } from "./teamSeats";
 import { TEAM_POLL_MS } from "./houseConfig";
 import {dockRing,newActivity} from "./villaInteraction";
 
@@ -37,7 +37,7 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
     return id==="gpt"?waiting.has("gpt-chat")||waiting.has("gpt-astra"):waiting.has(id);
   }
   return <div className={"villa-dock-layer"+(hidden?" villa-dock-hidden":"")} aria-hidden={hidden} inert={hidden}>
-    {notice&&<button key={notice.id} type="button" className="villa-activity-toast" onClick={onOpenDrawer} aria-label="查看最近动态"><span>{Array.from(notice.member_name+" "+notice.text).slice(0,20).join("")}</span></button>}
+    {notice&&<button key={notice.id} type="button" className="villa-activity-toast" onClick={onOpenDrawer} aria-label="查看最近动态"><span>{Array.from(displayMemberName(notice.member_name)+" "+notice.text).slice(0,20).join("")}</span></button>}
     <div className="villa-dock" role="group" aria-label="成员 Dock，点头像看成员状态，上滑查看成员详情"
       onPointerDown={e=>{if(e.isPrimary){swipe.current={id:e.pointerId,x:e.clientX,y:e.clientY};suppress.current=false;}}}
       onPointerUp={e=>{const s=swipe.current;swipe.current=null;if(s&&s.id===e.pointerId&&s.y-e.clientY>36&&Math.abs(s.x-e.clientX)<44){suppress.current=true;onOpenDrawer();}}}

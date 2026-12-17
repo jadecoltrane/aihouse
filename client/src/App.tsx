@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
+import { displaySeats, displayMemberName } from "./teamSeats";
 import { TeamBar } from "./TeamBar";
 import { DrawerSheet } from "./VillaDrawer";
 import { HouseView, useRoomJournal } from "./RoomJournal";
@@ -51,8 +52,7 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   chii: ["在新家门口晒太阳~", "等主人来找她说话", "看看房子搭得怎么样"],
   gemini: ["在床上酝酿灵感", "哼着歌等新任务", "翻翻最近的想法"],
   grok: ["刷着最新消息", "靠着窗边发呆", "琢磨一篇长分析"],
-  "gpt-chat": ["待命，随时可开干", "安静地等指令", "整理工具中"],
-  "gpt-astra": ["待命攻坚", "安静地等指令", "整理工具中"],
+  gpt: ["安静地看书", "整理工具中", "随时准备帮忙"],
 };
 
 type Sheet = {kind:"member";memberId:string}|{kind:"detail"}|{kind:"house"}|{kind:"drawer";tab:DrawerTab};
@@ -170,12 +170,9 @@ function MemberSheet({ memberId }: { memberId: string }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const members = memberStatus.data?.members ?? [];
+  const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
   const idleCardLine = useIdleCardLines(members);
-  const shown =
-    memberId === "gpt"
-      ? members.filter((m) => m.id === "gpt-chat" || m.id === "gpt-astra")
-      : members.filter((m) => m.id === memberId);
+  const shown = members.filter((m) => m.id === memberId);
   return (
     <div className="villa-detail-content">
       {memberStatus.isPending ? (
@@ -260,7 +257,7 @@ function DetailDrawer() {
     refetchOnReconnect: false,
   });
 
-  const members = memberStatus.data?.members ?? [];
+  const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
   const activity = team.data?.activity ?? [];
   const milestones = team.data?.milestones ?? [];
   const completedTotal = team.data?.completed_total ?? 0;
@@ -328,7 +325,7 @@ function DetailDrawer() {
                       key={a.id}
                       className="flex items-baseline gap-2 rounded-xl px-2 py-1.5 text-[13px]"
                     >
-                      <span className="shrink-0 font-bold">{a.member_name}</span>
+                      <span className="shrink-0 font-bold">{displayMemberName(a.member_name)}</span>
                       <span className="min-w-0 flex-1 text-[var(--dim)]">{a.text}</span>
                       <span className="shrink-0 text-xs text-[var(--dim)]">
                         {relTime(a.created_at)}
@@ -354,7 +351,7 @@ function DetailDrawer() {
                       className="flex items-baseline gap-2 rounded-xl px-2 py-1.5 text-[13px]"
                     >
                       <span aria-hidden="true">✓</span>
-                      <span className="shrink-0 font-bold">{m.member_name}</span>
+                      <span className="shrink-0 font-bold">{displayMemberName(m.member_name)}</span>
                       <span className="min-w-0 flex-1 text-[var(--dim)]">{m.text}</span>
                       <span className="shrink-0 text-xs text-[var(--dim)]">
                         {relTime(m.created_at)}

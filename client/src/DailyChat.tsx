@@ -11,7 +11,7 @@ import { SheetSkeleton } from "./SheetSkeleton";
 type Turn = ApiResponse<typeof api, "sendDailyChat">;
 type Channel = Turn["conversationId"];
 type Pending = { requestId: string; message: string };
-const CHANNELS: Channel[] = ["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"];
+const CHANNELS: Channel[] = ["group", "chii", "gemini", "grok", "gpt"];
 const label = (channel: Channel) => channel === "group" ? "全屋群聊" : CHAT_NAMES[channel];
 
 export function DailyChat() {
@@ -100,7 +100,7 @@ function Conversation({ channel }: { channel: Channel }) {
         if (result.status === "complete") setReveal({ requestId: result.requestId, count: 0, total: result.replies.length });
         else {
           setReveal(null);
-          if (result.status === "failed") setError("这轮没能生成完整回复（服务未配置、暂时不可用或回复不完整）。消息已保留，可以重试。");
+          if (result.status === "failed") setError("这轮没能生成完整回复，消息已保留，可以重试。");
         }
       }
     } catch {
@@ -139,7 +139,7 @@ function Conversation({ channel }: { channel: Channel }) {
   }, [pending, busy, latest]);
 
   return <>
-    <p className="round-muted">{channel === "group" ? "五位住户一起聊聊，不派活。" : `和 ${label(channel)} 单独说说话。`}</p>
+    <p className="round-muted">{channel === "group" ? "四位住户一起聊聊，不派活。" : `和 ${label(channel)} 单独说说话。`}</p>
     {query.isPending && <SheetSkeleton />}
     {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
     {!query.isPending && !query.isError && turns.length === 0 && !pending && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}

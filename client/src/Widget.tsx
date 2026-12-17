@@ -6,8 +6,8 @@ import { widgetSize } from "./spaceTarget";
 
 export function Widget() {
   const team = useQuery({ queryKey: ["team"], queryFn: () => api.getTeam({}) });
-  // 显示层与空间成员条一致：两个 GPT 合并成一席（任一干活即工作中、亮绿灯），
-  // 人数统计按 4 席算；后端双 GPT 身份不动。
+  // 显示层与空间成员条一致：GPT 的内部状态源合并成一席（任一干活即工作中），
+  // 人数统计按 4 席算；后端工作路由不动。
   const seats = displaySeats(team.data?.members ?? []);
   const big = widgetSize === "large" || widgetSize === "medium";
   const counts = (s: Status) => seats.filter((m) => m.status === s).length;

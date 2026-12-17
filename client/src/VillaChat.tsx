@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {MemberHead,type Figure} from "./team";
-const figures:Record<string,Figure>={chii:"chick",gemini:"gemini",grok:"grok",codex:"codex","gpt-chat":"codex","gpt-astra":"codex"};
-export const CHAT_NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok","gpt-chat":"GPT Chat","gpt-astra":"GPT Astra",jade:"Jade"};
+const figures:Record<string,Figure>={chii:"chick",gemini:"gemini",grok:"grok",codex:"codex",gpt:"codex","gpt-chat":"codex","gpt-astra":"codex"};
+export const CHAT_NAMES:Record<string,string>={chii:"小叽",gemini:"Gemini",grok:"Grok",gpt:"GPT","gpt-chat":"GPT","gpt-astra":"GPT",jade:"Jade"};
 export function ChatMessage({member,children,sealed=false,index=0,reveal=false}:{member:string;children:ReactNode;sealed?:boolean;index?:number;reveal?:boolean}){
  const figure=figures[member];
  return <article className={"villa-chat-row"+(sealed?" sealed":"")+(reveal?" reveal":"")} style={reveal?{animationDelay:Math.min(index,5)*160+"ms"}:undefined}>

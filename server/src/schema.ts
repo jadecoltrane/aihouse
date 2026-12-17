@@ -166,15 +166,15 @@ export const dispatchTasks=sqliteTable("dispatch_tasks",{
 // Each conversation is isolated. Store one complete, validated reply array per
 // turn atomically rather than partially saving individual model responses.
 export const dailyChatConversations = sqliteTable("daily_chat_conversations", {
-  id: text("id", { enum: ["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"] }).primaryKey(),
+  id: text("id", { enum: ["group", "chii", "gemini", "grok", "gpt"] }).primaryKey(),
   createdAt: integer("created_at").notNull(),
 }, (table) => [
-  check("daily_chat_conversation_id_check", sql`${table.id} IN ('group','chii','gemini','grok','gpt-chat','gpt-astra')`),
+  check("daily_chat_conversation_id_check", sql`${table.id} IN ('group','chii','gemini','grok','gpt')`),
 ]);
 export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   seq: integer("seq").primaryKey({ autoIncrement: true }),
   requestId: text("request_id").notNull().unique(),
-  conversationId: text("conversation_id", { enum: ["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"] })
+  conversationId: text("conversation_id", { enum: ["group", "chii", "gemini", "grok", "gpt"] })
     .notNull().references(() => dailyChatConversations.id, { onDelete: "cascade" }),
   message: text("message").notNull(),
   status: text("status", { enum: ["generating", "failed", "complete"] }).notNull(),
@@ -191,9 +191,9 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   check("daily_chat_completed_check", sql`${table.completedAt} IS NULL OR ${table.completedAt} >= ${table.createdAt}`),
   check("daily_chat_round_check", sql`
     (${table.status} = 'complete' AND ${table.completedAt} IS NOT NULL AND (
-      (${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 5 AND
-        (${sql.join(Array.from({ length: 5 }, (_, i) =>
-          sql`(CASE json_extract(${table.repliesJson}, ${sql.raw("'$[" + i + "].memberId'")}) WHEN 'chii' THEN 1 WHEN 'gemini' THEN 2 WHEN 'grok' THEN 4 WHEN 'gpt-chat' THEN 8 WHEN 'gpt-astra' THEN 16 ELSE 0 END)`), sql` | `)}) = 31)
+      (${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 4 AND
+        (${sql.join(Array.from({ length: 4 }, (_, i) =>
+          sql`(CASE json_extract(${table.repliesJson}, ${sql.raw("'$[" + i + "].memberId'")}) WHEN 'chii' THEN 1 WHEN 'gemini' THEN 2 WHEN 'grok' THEN 4 WHEN 'gpt' THEN 8 ELSE 0 END)`), sql` | `)}) = 15)
       OR (${table.conversationId} <> 'group' AND json_array_length(${table.repliesJson}) = 1
         AND json_extract(${table.repliesJson}, '$[0].memberId') IS ${table.conversationId})
     )) OR (${table.status} <> 'complete' AND ${table.completedAt} IS NULL AND json_array_length(${table.repliesJson}) = 0)
