@@ -63,14 +63,26 @@ test("tap dead zone rejects accumulated and out-and-back motion, non-primary but
  assert.equal(cameraPoseChanged([1,2,3,45],[1,2,3,44]),true);
 });
 test("only an uninterrupted same-floor pair changes floor; objects remain immediate; pure has no object action",()=>{
- const d=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d);
+ const d=createFloorDoubleTap(),o=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d,o);
  assert.equal(route("f1",10),null);assert.equal(route("f1",160),"f1");
  assert.equal(route("f2",200),null);assert.equal(route("journal",220),"journal");
  assert.equal(route("f2",250),null);assert.equal(route("projects",260),"projects");
- assert.equal(route("f2",290),null);d(null,0,0,0);assert.equal(route("f2",310),null);
+ assert.equal(route("f2",290),null);d(null,0,0,0);o(null,0,0,0);assert.equal(route("f2",310),null);
  assert.equal(route("f2",330,false,"mouse"),null);assert.equal(route("f2",350),null);
  assert.equal(route("journal",400,true),null);
  assert.equal(route("f3",420,true),null);assert.equal(route("f3",650,true),"f3");
+});
+test("double tap outside the house returns to daily; floor and outside pairs never mix",()=>{
+ const d=createFloorDoubleTap(),o=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d,o);
+ assert.equal(route(null,10),null);assert.equal(route(null,160),"daily");
+ // A floor tap between two outside taps breaks the outside pair.
+ assert.equal(route(null,300),null);assert.equal(route("f1",340),null);assert.equal(route(null,380),null);
+ assert.equal(route(null,420),"daily");
+ // An object tap also breaks the pair; a single outside tap does nothing.
+ assert.equal(route(null,600),null);assert.equal(route("journal",640),"journal");assert.equal(route(null,680),null);
+ // Pure (hidden UI) keeps the outside double tap; a different pointer type does not pair.
+ assert.equal(route(null,1100,true),null);assert.equal(route(null,1200,true),"daily");
+ assert.equal(route(null,1400,false,"mouse"),null);assert.equal(route(null,1500),null);
 });
 test("ray picking uses frontmost visible floor without adding proxy meshes",()=>{
  const previous=globalThis.document;
@@ -115,4 +127,19 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
  assert.match(scene,/addEventListener\("change",invalidateTap\)/);
  assert.match(scene,/addEventListener\("wheel",wheel/);
+});
+test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const src=await readFile(new URL("../client/src/galgame.ts",import.meta.url),"utf8");
+ // 1 UI 模式枚举 / 2 手势分层与锚点 / 3 住户稳定 ID 与扩展位 /
+ // 4 环境只读信号 / 5 隔离的剧情扩展域——五个口子都在。
+ assert.match(src,/type VillaUiMode = "villa" \| "theater"/);
+ assert.match(src,/type VillaGestureKind = "tap" \| "double-floor" \| "double-outside" \| "hold"/);
+ assert.match(src,/type VillaSpatialAnchor/);
+ assert.match(src,/RESIDENT_IDS: readonly ResidentId\[\] = \["chii", "gemini", "grok", "gpt"\]/);
+ assert.match(src,/interface ResidentExtension/);
+ assert.match(src,/function environmentSignal\(phase: DayPhase, weather: WeatherMix\)/);
+ assert.match(src,/interface StoryDomain/);
+ // 只预留：不许出现玩法实现、服务端往返或弹窗入口。
+ assert.doesNotMatch(src,/defineAction|ctx\.db|fetch\(|alert\(|confirm\(/);
 });

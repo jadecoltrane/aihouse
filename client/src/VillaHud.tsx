@@ -15,18 +15,26 @@ const DAY_ICONS={
 const DAYS={auto:"自动",morning:"清晨",day:"正午",dusk:"傍晚",night:"夜晚"} as const;
 const MODES=[["daily","日常"],["open","全敞开"],["show","观赏"]] as const;
 const WEATHERS=[["live","实况"],["clear","晴天"],["cloudy","阴天"],["rain","雨天"],["snow","雪天"]] as const;
-/** 右下「更多」：保留镜头、昼夜和天气预览；楼层只靠双击房屋。 */
-export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDay,view,onView,weatherMode,onWeatherMode,onHouse}:{workbenchEntry:ReactNode;onGroupChat:()=>void;dayMode:DayMode;onDay:()=>void;view:FloorView;onView:(v:"daily"|"open"|"show"|"coast")=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void}){
+/** 顶部一排：左上天气胶囊，右边紧挨工作台和群聊；右上角小眼睛
+ *  下方是「更多」（镜头、昼夜、天气预览、屋规都在里面，菜单向下
+ *  展开）。楼层只靠双击房屋，底部不再堆按钮。 */
+export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDay,view,onView,weatherMode,onWeatherMode,onHouse,weatherText}:{workbenchEntry:ReactNode;onGroupChat:()=>void;dayMode:DayMode;onDay:()=>void;view:FloorView;onView:(v:"daily"|"open"|"show"|"coast")=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void;weatherText:string}){
   const [menu,setMenu]=useState(false);
   const unread=useDailyChatUnread();
-  useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest(".villa-camera-area"))setMenu(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[menu]);
-  return <div className="villa-camera-area">
-    {menu&&<div className="villa-camera-menu" aria-label="更多设置">
-      <div className="villa-menu-row"><span className="villa-menu-label">镜头</span><div role="group" aria-label="房屋显示方式">{MODES.map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>onView(id)}>{label}</button>)}<button type="button" aria-pressed={view==="coast"} onClick={()=>{onView("coast");setMenu(false);}}>海滨全景</button></div></div>
-      <div className="villa-menu-row"><span className="villa-menu-label">昼夜</span><button type="button" className="villa-menu-cycle" aria-label={"昼夜光影："+DAYS[dayMode]+"，点击切换下一个"} onClick={onDay}>{DAY_ICONS[dayMode]}{DAYS[dayMode]}</button></div>
-      <div className="villa-menu-row"><span className="villa-menu-label">天气</span><div role="group" aria-label="天气预览">{WEATHERS.map(([id,label])=><button key={id} type="button" aria-pressed={weatherMode===id} onClick={()=>onWeatherMode(id)}>{label}</button>)}</div></div>
-      <button type="button" className="villa-menu-house" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
-    </div>}
-    <nav className="villa-primary-nav" aria-label="别墅主入口">{workbenchEntry}<button type="button" className="villa-more-btn" onClick={onGroupChat}>群聊<ChatUnreadBadge count={unread.data?.counts.find(c=>c.channel==="group")?.count??0}/></button><button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button></nav>
-  </div>;
+  useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest(".villa-hud-root"))setMenu(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[menu]);
+  return <>
+    <div className="villa-hud-root villa-topbar">
+      <div className="villa-weather" aria-label="上海天气和时段"><span>{weatherText}</span></div>
+      <nav className="villa-primary-nav" aria-label="别墅主入口">{workbenchEntry}<button type="button" className="villa-more-btn" onClick={onGroupChat}>群聊<ChatUnreadBadge count={unread.data?.counts.find(c=>c.channel==="group")?.count??0}/></button></nav>
+    </div>
+    <div className="villa-hud-root villa-more-corner">
+      <button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button>
+      {menu&&<div className="villa-camera-menu" aria-label="更多设置">
+        <div className="villa-menu-row"><span className="villa-menu-label">镜头</span><div role="group" aria-label="房屋显示方式">{MODES.map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>onView(id)}>{label}</button>)}<button type="button" aria-pressed={view==="coast"} onClick={()=>{onView("coast");setMenu(false);}}>海滨全景</button></div></div>
+        <div className="villa-menu-row"><span className="villa-menu-label">昼夜</span><button type="button" className="villa-menu-cycle" aria-label={"昼夜光影："+DAYS[dayMode]+"，点击切换下一个"} onClick={onDay}>{DAY_ICONS[dayMode]}{DAYS[dayMode]}</button></div>
+        <div className="villa-menu-row"><span className="villa-menu-label">天气</span><div role="group" aria-label="天气预览">{WEATHERS.map(([id,label])=><button key={id} type="button" aria-pressed={weatherMode===id} onClick={()=>onWeatherMode(id)}>{label}</button>)}</div></div>
+        <button type="button" className="villa-menu-house" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
+      </div>}
+    </div>
+  </>;
 }

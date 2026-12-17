@@ -406,14 +406,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let pointerMoving = false;
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
-    const taps=createTapTracker(),doubleFloor=createFloorDoubleTap();
+    const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
     const cameraPose=()=>[camera.position.x,camera.position.y,camera.position.z,
       controls.target.x,controls.target.y,controls.target.z,camera.fov,camera.zoom,camera.aspect];
     let lastTapPose:number[]|null=null,downPose:number[]|null=null;
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
-    const invalidateTap=()=>{taps.block();doubleFloor(null,0,0,0);lastTapPose=null;downPose=null;};
+    const invalidateTap=()=>{taps.block();doubleFloor(null,0,0,0);doubleOutside(null,0,0,0);lastTapPose=null;downPose=null;};
     // Keep the small stationary-tap dead zone out of OrbitControls. Once a
     // gesture leaves it, do not swallow any movement, including multi-touch.
     const down=(e:PointerEvent)=>{
@@ -443,8 +443,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         return;
       }
       const action=picker.pick(s.x,s.y,propsRef.current.floorView,propsRef.current.pure);
-      const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor);
-      lastTapPose=action==="f1"||action==="f2"||action==="f3"?pose:null;
+      const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor,doubleOutside);
+      lastTapPose=action==="f1"||action==="f2"||action==="f3"||action===null?pose:null;
       if(routed)propsRef.current.onSceneAction(routed);
     };
     const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))invalidateTap();};
@@ -776,7 +776,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     <div
       ref={wrapRef}
       className="absolute inset-0 [contain:strict] [transform:translateZ(0)]"
-      aria-label="别墅场景：短按家具，双击楼层，纯净观赏时长按恢复控件"
+      aria-label="别墅场景：短按家具，双击楼层切换，双击房子外边回日常，纯净观赏时长按恢复控件"
     />
   );
 });

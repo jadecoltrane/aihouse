@@ -1,6 +1,9 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
 import type { ChatChannel } from "../../server/src/daily-chat-core.mjs";
-export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "restore";
+/** Scene tap outcomes: journal/projects = single-tap objects, f1/f2/f3 =
+ *  double-tap on that floor, daily = double-tap outside the house,
+ *  restore = long-press while the UI is hidden. */
+export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "daily" | "restore";
 export type SheetKind = "member" | "drawer" | "detail" | "house" | "chat";
 export type MemberChatId = Exclude<ChatChannel, "group">;
 export type ChatSheet = {kind:"chat";channel:ChatChannel;memberId:MemberChatId};
@@ -75,11 +78,27 @@ export function createFloorDoubleTap(){
 export function cameraPoseChanged(a:readonly number[],b:readonly number[]){
   return a.some((value,i)=>Math.abs(value-b[i]!)>1e-5);
 }
-export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:string,pure:boolean,doubleFloor:ReturnType<typeof createFloorDoubleTap>):SceneAction|null{
-  if(action==="f1"||action==="f2"||action==="f3")return doubleFloor(action,s.x,s.y,s.time,pointerType)?action:null;
+/**
+ * 手势分层（改版第 5 步预留口径，见 galgame.ts）：单击走对象/气泡，
+ * 双击分两路——落在楼层上切楼层，落在房子外边（草坪/海边/天空，
+ * pick 返回 null）回日常；两路各自记账、互不打架，任一路的落点
+ * 都会作废另一路的半对。拖动/旋转/缩放/双指在 tap tracker 与相机
+ * 位姿比对那层就已作废，进不到这里。隐藏界面（pure）下双击两路
+ * 照常可用，单击对象仍禁用。
+ */
+export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:string,pure:boolean,doubleFloor:ReturnType<typeof createFloorDoubleTap>,doubleOutside:ReturnType<typeof createFloorDoubleTap>):SceneAction|null{
+  if(action==="f1"||action==="f2"||action==="f3"){
+    doubleOutside(null,0,0,0);
+    return doubleFloor(action,s.x,s.y,s.time,pointerType)?action:null;
+  }
   doubleFloor(null,0,0,0);
-  // Existing workbench objects open immediately on a single tap; no double-tap wait.
-  return !pure&&(action==="journal"||action==="projects")?action:null;
+  if(action==="journal"||action==="projects"){
+    doubleOutside(null,0,0,0);
+    // Existing workbench objects open immediately on a single tap; no double-tap wait.
+    return !pure?action:null;
+  }
+  // Outside the house: a clean double tap returns to the daily view.
+  return doubleOutside("outside",s.x,s.y,s.time,pointerType)?"daily":null;
 }
 export type DayMode = "auto" | "morning" | "day" | "dusk" | "night";
 export function nextDayMode(mode:DayMode):DayMode {return ({auto:"morning",morning:"day",day:"dusk",dusk:"night",night:"auto"} as const)[mode];}

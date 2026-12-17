@@ -104,13 +104,10 @@ export function App() {
     <DailyChatPresence/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
-      {!pure&&!sheet&&<div className="villa-weather" aria-label="上海天气和时段">
-        <span>上海 · {weatherLabel}{dayMode==="auto"&&asleep?" · 休息中":""}</span>
-      </div>}
       {!sheet&&<button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?"恢复界面":"隐藏界面"} onClick={togglePure}>
         <span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>{!pure&&<path d="m4 3 16 18"/>}</svg></span>
       </button>}
-      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
+      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})} weatherText={"上海 · "+weatherLabel+(dayMode==="auto"&&asleep?" · 休息中":"")}/>}
     </main>
     <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
     {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close}/>}
