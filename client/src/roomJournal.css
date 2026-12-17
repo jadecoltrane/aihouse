@@ -77,5 +77,5 @@
 .daily-chat-turn>time{display:block;color:#96785f;font-size:11px;text-align:center}
 .daily-chat .villa-chat-row .villa-chat-message{background:#faf2e8}
 .daily-chat-compose{display:flex;flex:none;align-items:flex-end;gap:8px;margin-top:8px}
-.daily-chat-compose textarea{flex:1;min-width:0;max-height:25dvh;resize:none}
-.daily-chat-compose button{flex:none;min-height:38px}
+.daily-chat-compose textarea{flex:1;min-width:0;height:42px;max-height:25dvh;resize:none;padding:9px 12px}
+.daily-chat-compose button{flex:none;min-height:42px}
