@@ -5,7 +5,7 @@ import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from ".
 import { displaySeats, displayMemberName } from "./teamSeats";
 import { TeamBar } from "./TeamBar";
 import { DrawerSheet } from "./VillaDrawer";
-import { DailyChat, chatLabel } from "./DailyChat";
+import { DailyChat, DailyChatPresence, chatLabel } from "./DailyChat";
 import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
@@ -84,7 +84,7 @@ export function App() {
   },[]);
   const close=useCallback(()=>setSheet(null),[]);
   const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
-  const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open({kind:"member",memberId});},[open]);
+  const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open(memberChatSheet(memberId));},[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
   const onSceneAction=useCallback((action:SceneAction)=>{
@@ -103,6 +103,7 @@ export function App() {
   }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
+    <DailyChatPresence/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
       {!pure&&!sheet&&<div className="villa-weather" aria-label="上海当前天气">
@@ -118,7 +119,7 @@ export function App() {
     </div>}
     {sheet?.kind==="chat"&&<VillaSheet label={sheet.channel==="group"?chatLabel(sheet.channel):"和 "+chatLabel(sheet.channel)+" 聊天"} header={
       <div className="villa-chat-header">
-        {!sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回成员状态" onClick={()=>openCard(sheet.memberId)}>‹</button>}
+        {!sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回别墅" onClick={close}>‹</button>}
         <h2>{chatLabel(sheet.channel)}</h2>
       </div>
     } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>

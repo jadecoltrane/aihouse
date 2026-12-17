@@ -171,6 +171,8 @@ export const dispatchTasks=sqliteTable("dispatch_tasks",{
 export const dailyChatConversations = sqliteTable("daily_chat_conversations", {
   id: text("id", { enum: ["group", "chii", "gemini", "grok", "gpt"] }).primaryKey(),
   createdAt: integer("created_at").notNull(),
+  generation: integer("generation").notNull().default(0),
+  clearedAt: integer("cleared_at").notNull().default(0),
 }, (table) => [
   check("daily_chat_conversation_id_check", sql`${table.id} IN ('group','chii','gemini','grok','gpt')`),
 ]);
@@ -180,6 +182,9 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   conversationId: text("conversation_id", { enum: ["group", "chii", "gemini", "grok", "gpt"] })
     .notNull().references(() => dailyChatConversations.id, { onDelete: "cascade" }),
   message: text("message").notNull(),
+  generation: integer("generation").notNull().default(0),
+  kind: text("kind", { enum: ["jade", "catchup_group", "catchup_direct", "work_record"] }).notNull().default("jade"),
+  unreadCount: integer("unread_count").notNull().default(0),
   status: text("status", { enum: ["generating", "failed", "complete"] }).notNull(),
   attemptId: text("attempt_id").notNull(),
   repliesJson: text("replies_json").notNull().default("[]"),
@@ -187,22 +192,38 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   updatedAt: integer("updated_at").notNull(),
   completedAt: integer("completed_at"),
 }, (table) => [
-  check("daily_chat_message_check", sql`length(trim(${table.message})) BETWEEN 1 AND 2000`),
+  check("daily_chat_message_check", sql`
+    (${table.kind} IN ('jade','work_record') AND length(trim(${table.message})) BETWEEN 1 AND 2000) OR
+    (${table.kind} = 'catchup_group' AND ${table.conversationId} = 'group' AND ${table.message} = '') OR
+    (${table.kind} = 'catchup_direct' AND ${table.conversationId} <> 'group' AND ${table.message} = '')
+  `),
+  check("daily_chat_unread_check", sql`${table.unreadCount} BETWEEN 0 AND 4 AND ${table.unreadCount} <= CASE WHEN ${table.kind} = 'work_record' THEN 1 ELSE json_array_length(${table.repliesJson}) END`),
   check("daily_chat_status_check", sql`${table.status} IN ('generating','failed','complete')`),
   check("daily_chat_replies_json_check", sql`json_valid(${table.repliesJson}) AND json_type(${table.repliesJson}) = 'array'`),
   check("daily_chat_updated_check", sql`${table.updatedAt} >= ${table.createdAt}`),
   check("daily_chat_completed_check", sql`${table.completedAt} IS NULL OR ${table.completedAt} >= ${table.createdAt}`),
   check("daily_chat_round_check", sql`
     (${table.status} = 'complete' AND ${table.completedAt} IS NOT NULL AND (
-      (${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 4 AND
+      (${table.kind} = 'work_record' AND ${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 0) OR
+      (${table.kind} <> 'work_record' AND ${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 4 AND
         (${sql.join(Array.from({ length: 4 }, (_, i) =>
           sql`(CASE json_extract(${table.repliesJson}, ${sql.raw("'$[" + i + "].memberId'")}) WHEN 'chii' THEN 1 WHEN 'gemini' THEN 2 WHEN 'grok' THEN 4 WHEN 'gpt' THEN 8 ELSE 0 END)`), sql` | `)}) = 15)
-      OR (${table.conversationId} <> 'group' AND json_array_length(${table.repliesJson}) = 1
+      OR (${table.kind} <> 'work_record' AND ${table.conversationId} <> 'group' AND json_array_length(${table.repliesJson}) = 1
         AND json_extract(${table.repliesJson}, '$[0].memberId') IS ${table.conversationId})
-    )) OR (${table.status} <> 'complete' AND ${table.completedAt} IS NULL AND json_array_length(${table.repliesJson}) = 0)
+    )) OR (${table.kind} <> 'work_record' AND ${table.status} <> 'complete' AND ${table.completedAt} IS NULL AND json_array_length(${table.repliesJson}) = 0)
   `),
   index("daily_chat_turns_conversation_seq_idx").on(table.conversationId, table.seq),
   uniqueIndex("daily_chat_turns_generating_idx").on(table.conversationId).where(sql`${table.status} = 'generating'`),
+]);
+
+// Content-free claims deliberately survive chat reset, so clearing cannot bypass frequency limits.
+export const dailyChatFrequency = sqliteTable("daily_chat_frequency", {
+  claimKey: text("claim_key").primaryKey(),
+  channel: text("channel", { enum: ["group", "chii", "gemini", "grok", "gpt"] }).notNull(),
+  claimedAt: integer("claimed_at").notNull(),
+}, table => [
+  check("daily_chat_frequency_channel_check", sql`${table.channel} IN ('group','chii','gemini','grok','gpt')`),
+  index("daily_chat_frequency_channel_time_idx").on(table.channel, table.claimedAt),
 ]);
 
 // Private meeting topics, complete simulated opinions, Jade's explicit

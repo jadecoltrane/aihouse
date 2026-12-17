@@ -1,4 +1,5 @@
 import {useEffect,useState,type ReactNode} from "react";
+import { ChatUnreadBadge, useDailyChatUnread } from "./DailyChat";
 import type {FloorView} from "./houseConfig";
 import type {DayMode} from "./villaInteraction";
 import type {WeatherMode} from "./weather";
@@ -19,6 +20,7 @@ const WEATHERS=[["live","实况"],["clear","晴天"],["cloudy","阴天"],["rain"
  *  主界面右上不再放任何按钮。 */
 export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDay,view,mode,onView,onPure,weatherMode,onWeatherMode,onHouse}:{workbenchEntry:ReactNode;onGroupChat:()=>void;dayMode:DayMode;onDay:()=>void;view:FloorView;mode:"daily"|"open"|"show";onView:(v:FloorView)=>void;onPure:()=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void}){
   const [menu,setMenu]=useState(false);
+  const unread=useDailyChatUnread();
   useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest(".villa-camera-area"))setMenu(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[menu]);
   return <div className="villa-camera-area">
     {menu&&<div className="villa-camera-menu" aria-label="更多设置">
@@ -29,6 +31,6 @@ export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDay,view,mode,onV
       <button type="button" className="villa-menu-pure" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
       <button type="button" className="villa-menu-pure" onClick={()=>{setMenu(false);onPure();}}>隐藏界面 · 纯净观赏</button>
     </div>}
-    <nav className="villa-primary-nav" aria-label="别墅主入口">{workbenchEntry}<button type="button" className="villa-more-btn" onClick={onGroupChat}>群聊</button><button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规和隐藏界面" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button></nav>
+    <nav className="villa-primary-nav" aria-label="别墅主入口">{workbenchEntry}<button type="button" className="villa-more-btn" onClick={onGroupChat}>群聊<ChatUnreadBadge count={unread.data?.counts.find(c=>c.channel==="group")?.count??0}/></button><button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规和隐藏界面" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button></nav>
   </div>;
 }

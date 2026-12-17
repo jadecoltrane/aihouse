@@ -6,6 +6,7 @@ export const CHAT_PERSONAS: Readonly<Record<ChatMember, { name: string; voice: s
 export const CHAT_MEMBER_IDS: readonly ChatMember[];
 export const CHAT_CHANNELS: readonly ChatChannel[];
 export function membersFor(channel: ChatChannel): readonly ChatMember[];
-export function conversationPrompt(channel: ChatChannel): string;
-export function validateReplies(raw: unknown, channel: ChatChannel, options?: { stored?: boolean }): ChatReply[];
+export function conversationPrompt(channel: ChatChannel, autonomous?: boolean): string;
+export function validateReplies(raw: unknown, channel: ChatChannel, options?: { stored?: boolean; autonomous?: boolean }): ChatReply[];
 export function parseDailyChatResponse(text: string, channel: ChatChannel): ChatReply[];
+export function chatWindow(now: number): { day: string; groupSlot: number; direct: ChatMember } | null;

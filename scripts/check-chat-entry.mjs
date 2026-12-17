@@ -18,13 +18,14 @@ test("each of the four avatar seats opens only its own conversation; group is a 
   assert.equal(defaultSheetHeight("drawer"), 70);
 });
 
-test("avatar status card owns personal chat; group also has a main entrance; workbench owns neither (source wiring)", () => {
+test("avatars open personal chat directly; group has a main entrance; workbench owns neither (source wiring)", () => {
   const source = name => readFileSync(new URL("../client/src/" + name, import.meta.url), "utf8");
   const app = source("App.tsx");
   assert.match(app, /<\/main>\s*<TeamBar hidden=\{pure\|\|\(!!sheet&&sheet.kind!=="member"\)\}/);
   assert.match(app, /onChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId\)\)\}/);
   assert.match(app, /onGroupChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId,true\)\)\}/);
-  assert.match(app, /aria-label="返回成员状态" onClick=\{\(\)=>openCard\(sheet.memberId\)\}/);
+  assert.match(app, /if\(isMemberChatId\(memberId\)\)open\(memberChatSheet\(memberId\)\)/);
+  assert.match(app, /aria-label="返回别墅" onClick=\{close\}/);
   assert.match(app, /<DailyChat channel=\{sheet.channel\}/);
   const drawer = source("VillaDrawer.tsx");
   assert.doesNotMatch(drawer, /DailyChat/);
@@ -33,11 +34,11 @@ test("avatar status card owns personal chat; group also has a main entrance; wor
   assert.match(app, /onGroupChat=\{\(\)=>open\(\{\.\.\.memberChatSheet\("chii",true\),fromMain:true\}\)\}/);
   assert.match(source("VillaHud.tsx"), /villa-primary-nav/);
   const chat = source("DailyChat.tsx");
-  assert.match(chat, /<Conversation key=\{channel\} channel=\{channel\}/);
+  assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation\} channel=\{channel\}/);
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
-  assert.match(chat, /api\.sendDailyChat\(\{ channel, \.\.\.draft \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, \.\.\.draft \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.slice\(0, count\)/);
 });

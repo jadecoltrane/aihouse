@@ -127,6 +127,13 @@
       "when": 1797470002000,
       "tag": "0018_workbench_meetings",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797470003000,
+      "tag": "0019_daily_chat_presence",
+      "breakpoints": true
     }
   ]
 }

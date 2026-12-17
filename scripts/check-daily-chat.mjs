@@ -47,9 +47,10 @@ const dumpOld = () => oldTables.map(name=>[name,sql.query(`SELECT * FROM "${name
 const oldBefore = dumpOld();
 apply(migrations.at(-2)); apply(migrations.at(-2)); // repeat 0016
 apply(migrations.at(-1)); apply(migrations.at(-1)); // repeat 0017 on an empty DB
+apply("0018_workbench_meetings.sql"); apply("0019_daily_chat_presence.sql");
 const db = drizzle(sql, {schema});
 const ctx = {db:()=>db};
-const req = (channel,message) => ({channel,message,requestId:crypto.randomUUID()});
+const req = (channel,message) => ({channel,message,generation:0,requestId:crypto.randomUUID()});
 let generated = 0;
 const g = async ({channel,history}) => { generated++; assert.equal(channel,"group"); assert.deepEqual(history,[]); return records; };
 const first = req("group","今晚聊聊");
@@ -119,7 +120,7 @@ const members = sql.query("SELECT json_extract(value, '$.memberId') AS member FR
 assert.deepEqual(members,[...CHAT_MEMBER_IDS,...CHAT_MEMBER_IDS]); // stable order and attribution
 assert.throws(()=>sql.query("INSERT INTO daily_chat_turns(request_id,conversation_id,message,status,attempt_id,created_at,updated_at) VALUES ('x','missing','hey','generating','a',1,1)").run());
 assert.throws(()=>sql.query("INSERT INTO daily_chat_turns(request_id,conversation_id,message,status,attempt_id,replies_json,created_at,updated_at,completed_at) VALUES ('bad','group','hey','complete','a',?,1,1,1)").run(JSON.stringify(Array(4).fill(records[0]))));
-console.log("PASS: all migrations 0001–0017 on fresh SQLite, 0016/0017 repeat, real Drizzle CRUD, group/single separation, retry, concurrency, member query and old tables unchanged");
+console.log("PASS: all migrations 0001–0019 on fresh SQLite, 0016/0017 repeat, real Drizzle CRUD, group/single separation, retry, concurrency, member query and old tables unchanged");
 
 const upgrade = new Database(":memory:");
 upgrade.exec("PRAGMA foreign_keys=ON");
@@ -142,6 +143,12 @@ insertLegacy("old-chat-pending","gpt-chat",[],"generating");
 insertLegacy("old-astra-pending","gpt-astra",[],"generating");
 const migrate17 = () => upgrade.exec(readFileSync(new URL("../drizzle/"+migrations.at(-1),import.meta.url),"utf8"));
 migrate17();
+const beforeRepeat=upgrade.query("SELECT * FROM daily_chat_turns ORDER BY seq").all();
+migrate17();
+assert.deepEqual(upgrade.query("SELECT * FROM daily_chat_turns ORDER BY seq").all(),beforeRepeat);
+upgrade.exec(readFileSync(new URL("../drizzle/0019_daily_chat_presence.sql",import.meta.url),"utf8"));
+const upgraded=upgrade.query("SELECT seq,request_id,conversation_id,message,status,attempt_id,replies_json,created_at,updated_at,completed_at FROM daily_chat_turns ORDER BY seq").all();
+assert.deepEqual(upgraded,beforeRepeat);
 const upgradeCtx={db:()=>drizzle(upgrade,{schema})};
 const oldGroup=(await listDailyChat(upgradeCtx,{channel:"group"})).turns[0];
 assert.deepEqual(oldGroup.replies.map(r=>r.memberId),["gpt","chii","gemini","grok"]);
@@ -151,9 +158,6 @@ assert.deepEqual(oldGpt.map(t=>t.requestId),["old-chat","old-astra","old-chat-pe
 assert.equal(oldGpt[0].replies[0].memberId,"gpt"); assert.equal(oldGpt[1].replies[0].memberId,"gpt");
 assert.ok(oldGpt.slice(2).every(t=>t.retryable&&t.status==="failed"));
 assert.equal(upgrade.query("PRAGMA foreign_key_check").all().length,0);
-const beforeRepeat=upgrade.query("SELECT * FROM daily_chat_turns ORDER BY seq").all();
-migrate17();
-assert.deepEqual(upgrade.query("SELECT * FROM daily_chat_turns ORDER BY seq").all(),beforeRepeat);
 upgrade.close();
 console.log("PASS: 0017 preserves both legacy GPT histories, joins historical group replies without losing text, safely retries interrupted GPT rounds; repeat and FK check");
 
