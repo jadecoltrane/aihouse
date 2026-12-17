@@ -10,14 +10,14 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
   // 键盘动画期间连续跟随 visualViewport，不做「键盘开/关」二值翻转：
   // 旧版缩过 80px 阈值才整块跳成占满视口、失焦又立刻复位，键盘
   // 还在动画中抽屉先跳走，输入框和消息挤在一起闪（主人录屏）。
-  // 现在 overlay 始终贴 visualViewport 矩形，抽屉高度取
-  // min(期望高度% × 无键盘基线高, 当前可视高)：键盘升起时可视高
-  // 连续变矮，抽屉底边一路贴键盘上沿、顶边平滑上移；键盘落下
+  // 现在 overlay fixed 盖满布局视口，键盘时整层不透明（键盘上方
+  // 透明区不再透出别墅场景）；抽屉键盘时填满可视高、底边按 inset
+  // 钉键盘上沿：键盘升起时可视高连续变矮，顶边平滑上移；键盘落下
   // 同理连续恢复，失焦不做任何复位。基线只在未聚焦且视口回到
   // 全高时更新（键盘下落途中不许把基线改矮）；宽度变化（旋转）
   // 时重置基线。Safari 只缩 visualViewport、原生壳直接缩布局
   // 视口，两种都由同一矩形覆盖。
-  const [view,setView]=useState<{top:number;height:number;full:number}|null>(null);
+  const [view,setView]=useState<{height:number;full:number;inset:number}|null>(null);
   const baseline=useRef(0),baseWidth=useRef(0),focusedRef=useRef(false);
   useEffect(()=>{
     const vv=window.visualViewport;if(!vv)return;
@@ -27,8 +27,11 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
       raf=requestAnimationFrame(()=>{
         if(baseWidth.current!==window.innerWidth){baseWidth.current=window.innerWidth;baseline.current=vv.height;}
         if(!focusedRef.current&&vv.height>=baseline.current-2)baseline.current=vv.height;
-        const next={top:vv.offsetTop,height:vv.height,full:Math.max(baseline.current,vv.height)};
-        setView(prev=>prev&&Math.abs(prev.top-next.top)<0.5&&Math.abs(prev.height-next.height)<0.5&&prev.full===next.full?prev:next);
+        // inset = 键盘占掉的布局高度：Safari 不缩布局视口时为键盘高，
+        // 原生壳已缩布局时约 0。overlay 本身 fixed 盖满布局视口且
+        // 键盘时不透明，键盘上方那截透明区透出来的是奶油底、不是场景。
+        const next={height:vv.height,full:Math.max(baseline.current,vv.height),inset:Math.max(0,window.innerHeight-vv.height-vv.offsetTop)};
+        setView(prev=>prev&&Math.abs(prev.inset-next.inset)<0.5&&Math.abs(prev.height-next.height)<0.5&&prev.full===next.full?prev:next);
       });
     };
     sync();
@@ -49,13 +52,14 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
   // 视口一开始变矮就关掉高度过渡并全程跟手，避免动画中途才切换
   // 过渡状态造成追赶式跳动；这个类只管过渡，不改圆角/留白。
   const kbUp=!!view&&view.full-view.height>2;
-  const sheetH=view?Math.min((live??height)/100*view.full,view.height)+"px":(live??height)+"dvh";
+  // 键盘拉起时抽屉填满整个可视区（不再按期望百分比缩一截，底下
+  // 露场景就是这么来的），底边用 inset 钉在键盘上沿。
+  const sheetH=view?(kbUp?view.height:Math.min((live??height)/100*view.full,view.height))+"px":(live??height)+"dvh";
   return <div className={"villa-sheet-overlay"+(kbUp?" villa-sheet-keyboard":"")} role="dialog" aria-modal="true" aria-label={label}
-    style={view?{top:view.top,height:view.height,bottom:"auto"}:undefined}
     onFocus={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=true;}}
     onBlur={e=>{if(e.target instanceof HTMLTextAreaElement||e.target instanceof HTMLInputElement)focusedRef.current=false;}}>
     <button type="button" className="villa-sheet-backdrop" aria-label="收起抽屉，回到房子" onClick={onClose}/>
-    <section className={"villa-sheet"+(live!==null||kbUp?" villa-sheet-dragging":"")} style={{height:sheetH,maxHeight:view?view.height+"px":undefined}}>
+    <section className={"villa-sheet"+(live!==null||kbUp?" villa-sheet-dragging":"")} style={{height:sheetH,maxHeight:view?view.height+"px":undefined,bottom:kbUp&&view?view.inset+"px":undefined}}>
       <div className="villa-sheet-top">
         <button type="button" className="villa-sheet-handle" aria-label="上下拖动调节面板大小，轻点切换半屏全屏"
           onPointerDown={e=>{if(!e.isPrimary)return;drag.current={id:e.pointerId,y:e.clientY,start:height};e.currentTarget.setPointerCapture(e.pointerId);}}
