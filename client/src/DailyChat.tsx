@@ -11,15 +11,10 @@ import { SheetSkeleton } from "./SheetSkeleton";
 type Turn = ApiResponse<typeof api, "sendDailyChat">;
 type Channel = Turn["conversationId"];
 type Pending = { requestId: string; message: string };
-const CHANNELS: Channel[] = ["group", "chii", "gemini", "grok", "gpt"];
-const label = (channel: Channel) => channel === "group" ? "全屋群聊" : CHAT_NAMES[channel];
+export const chatLabel = (channel: Channel): string => channel === "group" ? "全屋群聊" : (CHAT_NAMES[channel] ?? channel);
 
-export function DailyChat() {
-  const [channel, setChannel] = useState<Channel>("group");
-  return <section className="daily-chat" aria-label="日常聊天">
-    <div className="round-options daily-chat-channels" role="group" aria-label="聊天对象">
-      {CHANNELS.map(id => <button key={id} type="button" aria-pressed={channel === id} onClick={() => setChannel(id)}>{label(id)}</button>)}
-    </div>
+export function DailyChat({ channel }: { channel: Channel }) {
+  return <section className="daily-chat" aria-label={chatLabel(channel)}>
     <Conversation key={channel} channel={channel} />
   </section>;
 }
@@ -139,12 +134,11 @@ function Conversation({ channel }: { channel: Channel }) {
   }, [pending, busy, latest]);
 
   return <>
-    <p className="round-muted">{channel === "group" ? "四位住户一起聊聊，不派活。" : `和 ${label(channel)} 单独说说话。`}</p>
-    {query.isPending && <SheetSkeleton />}
-    {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
-    {!query.isPending && !query.isError && turns.length === 0 && !pending && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
-    {(olderMore ?? query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
     <div ref={thread} className="daily-chat-thread" aria-label="聊天记录">
+      {query.isPending && <SheetSkeleton />}
+      {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
+      {!query.isPending && !query.isError && turns.length === 0 && !pending && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
+      {(olderMore ?? query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
       {turns.map(t => {
         const count = reveal && reveal.requestId === t.requestId ? reveal.count : t.replies.length;
         return <div key={t.requestId} className="daily-chat-turn">
@@ -167,7 +161,7 @@ function Conversation({ channel }: { channel: Channel }) {
       setText("");
       void send(draft);
     }}>
-      <textarea aria-label="聊天消息" rows={2} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${label(channel)} 说…`} onChange={e => setText(e.target.value)} />
+      <textarea aria-label="聊天消息" rows={2} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)} />
       <button className="round-primary" type="submit" disabled={!text.trim() || locked || Boolean(pending) || query.isPending || query.isError}>{locked ? "等一等…" : "发送"}</button>
     </form>
   </>;

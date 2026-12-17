@@ -73,5 +73,16 @@
 .agenda-history{margin-top:10px}
 .agenda-history summary{color:#8b7462;font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px}
 /* 成员小气泡：底部悬浮小卡，不遮整屏 */
-.villa-member-bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;width:min(92vw,360px);border-radius:18px;border:1px solid #fff9;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 10px 32px #59433333;padding:10px 12px;color:#594333;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;animation:villa-sheet-in .18s ease-out}
+.villa-member-bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;width:min(92vw,360px);border-radius:18px;border:1px solid #fff9;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 10px 32px #59433333;padding:10px 12px;color:#594333;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;animation:villa-member-in .18s ease-out}
+@keyframes villa-member-in{from{transform:translate(-50%,8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.villa-member-bubble{animation:none}}
 .villa-member-bubble-close{position:absolute;top:6px;right:8px;display:grid;place-items:center;width:28px;height:28px;min-height:28px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:16px;line-height:1;z-index:1}
+.villa-member-bubble .villa-detail-content>section{padding-right:26px}
+.villa-member-chat-actions{display:flex;align-items:center;gap:8px;margin:8px 0 0}
+.villa-member-chat-actions button{min-height:40px;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:700;touch-action:manipulation}
+.villa-member-chat-primary{flex:1;background:#f2d9d9;color:#754653}
+.villa-member-chat-secondary{flex:none;background:#f1e4d8;color:#795b49}
+.villa-chat-header{display:flex;align-items:center;gap:10px}
+.villa-chat-header h2{font-weight:700;font-size:16px;color:#594333}
+.villa-chat-back{display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:25px;line-height:1}
+.villa-chat-sheet-content{display:flex;flex-direction:column;overflow:hidden}

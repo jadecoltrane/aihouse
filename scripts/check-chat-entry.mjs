@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { DISPLAY_SEATS } from "../client/src/teamSeats.ts";
+import { CHAT_MEMBER_IDS, membersFor } from "../server/src/daily-chat-core.mjs";
+import { isMemberChatId, memberChatSheet, defaultSheetHeight } from "../client/src/villaInteraction.ts";
+
+test("each of the four avatar seats opens only its own conversation; group is a separate choice", () => {
+  assert.deepEqual(DISPLAY_SEATS.map(seat => seat.id), [...CHAT_MEMBER_IDS]);
+  for (const { id } of DISPLAY_SEATS) {
+    assert.ok(isMemberChatId(id));
+    assert.deepEqual(memberChatSheet(id), { kind: "chat", channel: id, memberId: id });
+    assert.deepEqual(membersFor(memberChatSheet(id).channel), [id]);
+    assert.deepEqual(memberChatSheet(id, true), { kind: "chat", channel: "group", memberId: id });
+  }
+  for (const id of ["gpt-chat", "gpt-astra", "codex", "group", "unknown"]) assert.equal(isMemberChatId(id), false);
+  assert.equal(defaultSheetHeight("chat"), 88);
+  assert.equal(defaultSheetHeight("drawer"), 70);
+});
+
+test("avatar status card owns both chat entrances, Daily drawer owns neither (source wiring)", () => {
+  const source = name => readFileSync(new URL("../client/src/" + name, import.meta.url), "utf8");
+  const app = source("App.tsx");
+  assert.match(app, /<\/main>\s*<TeamBar hidden=\{pure\|\|\(!!sheet&&sheet.kind!=="member"\)\}/);
+  assert.match(app, /onChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId\)\)\}/);
+  assert.match(app, /onGroupChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId,true\)\)\}/);
+  assert.match(app, /aria-label="返回成员状态" onClick=\{\(\)=>openCard\(sheet.memberId\)\}/);
+  assert.match(app, /<DailyChat channel=\{sheet.channel\}/);
+  const drawer = source("VillaDrawer.tsx");
+  assert.doesNotMatch(drawer, /DailyChat/);
+  assert.match(drawer, /<JournalView /);
+  assert.match(drawer, /<AgendaPanel /);
+  const chat = source("DailyChat.tsx");
+  assert.match(chat, /<Conversation key=\{channel\} channel=\{channel\}/);
+  assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
+  assert.match(chat, /queryKey = \["dailyChat", channel\]/);
+  assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, \.\.\.draft \}\)/);
+  assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
+  assert.match(chat, /t\.replies\.slice\(0, count\)/);
+});

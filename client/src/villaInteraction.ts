@@ -1,14 +1,23 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
+import type { ChatChannel } from "../../server/src/daily-chat-core.mjs";
 export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "restore";
-export type SheetKind = "member" | "drawer" | "detail" | "house";
+export type SheetKind = "member" | "drawer" | "detail" | "house" | "chat";
+export type MemberChatId = Exclude<ChatChannel, "group">;
+export type ChatSheet = {kind:"chat";channel:ChatChannel;memberId:MemberChatId};
+export function isMemberChatId(id:string): id is MemberChatId {
+  return id==="chii"||id==="gemini"||id==="grok"||id==="gpt";
+}
+export function memberChatSheet(memberId:MemberChatId, group=false):ChatSheet {
+  return {kind:"chat",channel:group?"group":memberId,memberId};
+}
 export type DrawerTab = "workbench" | "daily";
 export type SheetHeight = number;
 export const TAP_SLOP = 9;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
 /** 统一抽屉（工作台/日常）默认约 70dvh，切页签不跳高度；
- *  成员卡和全员详情保持 65，长文/详情展开时才升到 88。 */
-export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="drawer"?70:65; }
+ *  成员卡和全员详情保持 65，独立聊天默认 88，给记录和输入框留空间。 */
+export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="chat"?88:kind==="drawer"?70:65; }
 /** 拖拽中跟手高度（dvh）：上拖变高、下拖变矮，钳在 28–92。 */
 export function sheetDragHeight(start: SheetHeight, delta: number, viewportH: number): SheetHeight {
   const vh=viewportH>0?viewportH:800;

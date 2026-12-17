@@ -7,7 +7,7 @@ import { TEAM_POLL_MS } from "./houseConfig";
 import {dockRing,newActivity} from "./villaInteraction";
 
 // Own query and animation state: no member-status subscription in App.
-// 点头像只看成员状态，不派活——派活直接找成员本人或跟叽说。
+// 点头像打开成员状态和聊天入口，不派活。
 export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   hidden:boolean;onOpenCard:(id:string)=>void;onOpenDrawer:()=>void;
 }){
@@ -38,11 +38,11 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   }
   return <div className={"villa-dock-layer"+(hidden?" villa-dock-hidden":"")} aria-hidden={hidden} inert={hidden}>
     {notice&&<button key={notice.id} type="button" className="villa-activity-toast" onClick={onOpenDrawer} aria-label="查看最近动态"><span>{Array.from(displayMemberName(notice.member_name)+" "+notice.text).slice(0,20).join("")}</span></button>}
-    <div className="villa-dock" role="group" aria-label="成员 Dock，点头像看成员状态，上滑查看成员详情"
+    <div className="villa-dock" role="group" aria-label="成员 Dock，点头像看成员状态和聊天入口，上滑查看成员详情"
       onPointerDown={e=>{if(e.isPrimary){swipe.current={id:e.pointerId,x:e.clientX,y:e.clientY};suppress.current=false;}}}
       onPointerUp={e=>{const s=swipe.current;swipe.current=null;if(s&&s.id===e.pointerId&&s.y-e.clientY>36&&Math.abs(s.x-e.clientX)<44){suppress.current=true;onOpenDrawer();}}}
       onPointerCancel={()=>{swipe.current=null;}} onKeyDown={e=>{if(e.key==="ArrowUp"){e.preventDefault();onOpenDrawer();}}}>
-      {members.map(m=>{const ring=dockRing(m.status,pending(m.id));return <div className="villa-avatar-wrap" key={m.id}><button type="button" className={"villa-avatar villa-avatar-"+ring} aria-label={m.name+"，"+(ring==="review"?"待验收":STATUS_META[m.status].label)+"，点开看状态"} title={m.name} onClick={()=>{if(!suppress.current)onOpenCard(m.id);suppress.current=false;}}>
+      {members.map(m=>{const ring=dockRing(m.status,pending(m.id));return <div className="villa-avatar-wrap" key={m.id}><button type="button" className={"villa-avatar villa-avatar-"+ring} aria-label={m.name+"，"+(ring==="review"?"待验收":STATUS_META[m.status].label)+"，点开看状态和聊天入口"} title={m.name} onClick={()=>{if(!suppress.current)onOpenCard(m.id);suppress.current=false;}}>
         <MemberHead figure={m.animal} status={m.status} size={34}/>
       </button></div>;})}
       {!members.length&&memberStatus.isError&&<button type="button" onClick={()=>void memberStatus.refetch()} aria-label="重新读取成员状态">↻</button>}

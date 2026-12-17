@@ -4,7 +4,7 @@ import { sheetDragHeight, snapSheet, type SheetHeight } from "./villaInteraction
  *  × 关闭；内容自己带页签/标题。拖动条上下拖跟手改变高度，松手
  *  吸附半屏 45 / 常用 70 / 全屏 88，拖到很低关闭；轻点拖动条在
  *  70 与 88 之间切换。 */
-export function VillaSheet({label,header,height,onHeight,onClose,children}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode}){
+export function VillaSheet({label,header,height,onHeight,onClose,children,contentClassName,swipeToClose=true}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode;contentClassName?:string;swipeToClose?:boolean}){
   const drag=useRef<{id:number;y:number;start:SheetHeight}|null>(null),touch=useRef<{y:number;x:number}|null>(null),content=useRef<HTMLDivElement>(null);
   const [live,setLive]=useState<SheetHeight|null>(null);
   const latest=useRef(onClose);latest.current=onClose;
@@ -31,7 +31,7 @@ export function VillaSheet({label,header,height,onHeight,onClose,children}:{labe
           <button type="button" className="villa-sheet-close" aria-label="关闭抽屉" onClick={onClose}>×</button>
         </div>
       </div>
-      <div ref={content} className="villa-sheet-content" onTouchStart={e=>{const t=e.touches[0];touch.current=e.touches.length===1&&t&&(content.current?.scrollTop??0)<=0?{x:t.clientX,y:t.clientY}:null;}} onTouchMove={e=>{if(e.touches.length!==1)touch.current=null;}} onTouchEnd={e=>{const a=touch.current;touch.current=null;const t=e.changedTouches[0];if(a&&t&&Math.abs(t.clientX-a.x)<40&&t.clientY-a.y>72&&(content.current?.scrollTop??0)<=0)onClose();}} onTouchCancel={()=>{touch.current=null;}}>
+      <div ref={content} className={"villa-sheet-content"+(contentClassName?" "+contentClassName:"")} onTouchStart={e=>{const t=e.touches[0];touch.current=swipeToClose&&e.touches.length===1&&t&&(content.current?.scrollTop??0)<=0?{x:t.clientX,y:t.clientY}:null;}} onTouchMove={e=>{if(e.touches.length!==1)touch.current=null;}} onTouchEnd={e=>{const a=touch.current;touch.current=null;const t=e.changedTouches[0];if(a&&t&&Math.abs(t.clientX-a.x)<40&&t.clientY-a.y>72&&(content.current?.scrollTop??0)<=0)onClose();}} onTouchCancel={()=>{touch.current=null;}}>
         {children}
       </div>
     </section>

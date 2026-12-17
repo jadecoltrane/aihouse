@@ -70,13 +70,12 @@
 .agenda-choice span{color:#96785f;font-size:12px}
 
 /* Private everyday chat, deliberately independent of agenda and journal notes. */
-.daily-chat{background:#fffdf8;border:1px solid #efdfcd;border-radius:16px;padding:12px;margin:0 0 12px;min-width:0}
-.daily-chat-channels{margin:0 0 8px}
+.daily-chat{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;font-size:14px;line-height:1.65}
 .daily-chat-empty{margin:24px 0}
-.daily-chat-thread{max-height:44dvh;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;scrollbar-width:thin}
+.daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;scrollbar-width:thin}
 .daily-chat-turn+.daily-chat-turn{border-top:1px solid #f0e2d0;padding-top:8px;margin-top:8px}
 .daily-chat-turn>time{display:block;color:#96785f;font-size:11px;text-align:center}
 .daily-chat .villa-chat-row .villa-chat-message{background:#faf2e8}
-.daily-chat-compose{display:flex;align-items:flex-end;gap:8px;margin-top:8px}
-.daily-chat-compose textarea{flex:1;min-width:0}
+.daily-chat-compose{display:flex;flex:none;align-items:flex-end;gap:8px;margin-top:8px}
+.daily-chat-compose textarea{flex:1;min-width:0;max-height:25dvh;resize:none}
 .daily-chat-compose button{flex:none;min-height:38px}
