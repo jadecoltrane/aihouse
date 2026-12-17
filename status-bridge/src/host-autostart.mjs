@@ -31,7 +31,7 @@ export function createHostAutostart({ hostQueue, token, env = process.env, coold
           : [join(SRC_DIR, script), item.id, "auto"];
         lastSpawn.set(item.id, Date.now());
         // 子进程带桥进程完整环境（含 config/secrets.env 已加载的密钥）。
-        const child = spawnChild(process.execPath, args, { env, detached: true, stdio: "ignore" });
+        const child = spawnChild(process.execPath, args, { env: { ...env, ROUND_TABLE_MEMBER_TOKEN: env.ROUND_TABLE_MEMBER_TOKEN || token }, detached: true, stdio: "ignore" });
         running.set(item.id, child);
         const done = () => running.delete(item.id);
         child.once("close", done);
