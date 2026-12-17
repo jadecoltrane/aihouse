@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import type {FloorView} from "./houseConfig";
 import type {DayMode} from "./villaInteraction";
 import type {WeatherMode} from "./weather";
@@ -17,7 +17,7 @@ const FLOORS=[["panorama","全景"],["f1","1F"],["f2","2F"],["f3","3F"]] as cons
 const WEATHERS=[["live","实况"],["clear","晴天"],["cloudy","阴天"],["rain","雨天"],["snow","雪天"]] as const;
 /** 右下「更多」：镜头/楼层、昼夜、天气预览、隐藏界面都收在这里，
  *  主界面右上不再放任何按钮。 */
-export function VillaHud({dayMode,onDay,view,mode,onView,onPure,weatherMode,onWeatherMode,onHouse}:{dayMode:DayMode;onDay:()=>void;view:FloorView;mode:"daily"|"open"|"show";onView:(v:FloorView)=>void;onPure:()=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void}){
+export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDay,view,mode,onView,onPure,weatherMode,onWeatherMode,onHouse}:{workbenchEntry:ReactNode;onGroupChat:()=>void;dayMode:DayMode;onDay:()=>void;view:FloorView;mode:"daily"|"open"|"show";onView:(v:FloorView)=>void;onPure:()=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void}){
   const [menu,setMenu]=useState(false);
   useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest(".villa-camera-area"))setMenu(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[menu]);
   return <div className="villa-camera-area">
@@ -29,6 +29,6 @@ export function VillaHud({dayMode,onDay,view,mode,onView,onPure,weatherMode,onWe
       <button type="button" className="villa-menu-pure" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
       <button type="button" className="villa-menu-pure" onClick={()=>{setMenu(false);onPure();}}>隐藏界面 · 纯净观赏</button>
     </div>}
-    <button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规和隐藏界面" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button>
+    <nav className="villa-primary-nav" aria-label="别墅主入口">{workbenchEntry}<button type="button" className="villa-more-btn" onClick={onGroupChat}>群聊</button><button type="button" className="villa-more-btn" aria-label="更多：镜头、昼夜、天气、屋规和隐藏界面" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>更多</button></nav>
   </div>;
 }

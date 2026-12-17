@@ -120,6 +120,13 @@
       "when": 1797470001000,
       "tag": "0017_unify_daily_chat_gpt",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797470002000,
+      "tag": "0018_workbench_meetings",
+      "breakpoints": true
     }
   ]
 }

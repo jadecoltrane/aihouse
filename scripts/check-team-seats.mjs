@@ -38,12 +38,14 @@ test("four visible residents: GPT is working if either execution channel is work
  ].map(read));
  assert.doesNotMatch(roundTable,/Claude|GPT Chat|GPT Astra/);
  assert.doesNotMatch(debate,/Claude|GPT Chat|GPT Astra|命令行|脱敏/);
- assert.match(roundTable,/\["gpt-astra","GPT"\]/);
- assert.match(debate,/\["gpt-astra","GPT"\]/);
- assert.match(agenda,/圆桌和辩论记录统一收在这里/);
+ assert.doesNotMatch(roundTable,/api\.(?:createRoundTable|chooseRoundTable|stopRoundTable)\(/);
+ assert.doesNotMatch(debate,/api\.createDebate\(/);
+ assert.match(agenda,/旧圆桌和辩论记录/);
+ assert.match(agenda,/api\.generateWorkbenchOpinions/);
  assert.equal((agenda.match(/api\.listRoundTable\(/g)??[]).length,1);
  assert.equal((agenda.match(/api\.listDebates\(/g)??[]).length,1);
- assert.equal((drawer.match(/<AgendaPanel\s*\/>/g)??[]).length,1);
+ assert.doesNotMatch(drawer,/<AgendaPanel/);
+ assert.equal((workbench.match(/<AgendaPanel /g)??[]).length,1);
  assert.match(widget,/displaySeats/);
  assert.doesNotMatch(team,/Claude/);
  assert.doesNotMatch([teamBar,workbench,agenda,roundTable,debate,widget].join("\n"),/api\.(?:createDispatchTask|controlDispatchTask)\(/);

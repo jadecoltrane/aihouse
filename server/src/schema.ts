@@ -139,6 +139,9 @@ export const workbenchProjects = sqliteTable("workbench_projects", {
   status: text("status", { enum: ["active", "paused", "done"] })
     .notNull()
     .default("active"),
+  // Separate shelf placement from step progress. Null keeps the old status
+  // classification until Jade or Chii explicitly assigns a shelf.
+  archiveState: text("archive_state", { enum: ["ongoing", "sealed"] }),
   currentStep: integer("current_step").notNull().default(1),
   totalSteps: integer("total_steps").notNull().default(1),
   /** 步骤列表 JSON：[{index, id, title, owner?, done?}] */
@@ -200,4 +203,20 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   `),
   index("daily_chat_turns_conversation_seq_idx").on(table.conversationId, table.seq),
   uniqueIndex("daily_chat_turns_generating_idx").on(table.conversationId).where(sql`${table.status} = 'generating'`),
+]);
+
+// Private meeting topics, complete simulated opinions, Jade's explicit
+// conclusion and optional draft conversions. No host wake or public writes.
+export const workbenchMeetings = sqliteTable("workbench_meetings", {
+  id: text("id").primaryKey(),
+  question: text("question").notNull(),
+  createdAt: integer("created_at").notNull(),
+  opinionsJson: text("opinions_json"),
+  conclusion: text("conclusion"),
+  decidedAt: integer("decided_at"),
+  projectDraftJson: text("project_draft_json"),
+  todoDraftJson: text("todo_draft_json"),
+}, (table) => [
+  check("meeting_conclusion_requires_opinions", sql`${table.conclusion} IS NULL OR ${table.opinionsJson} IS NOT NULL`),
+  check("meeting_drafts_require_conclusion", sql`(${table.projectDraftJson} IS NULL AND ${table.todoDraftJson} IS NULL) OR ${table.conclusion} IS NOT NULL`),
 ]);

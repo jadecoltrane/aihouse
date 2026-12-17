@@ -3,33 +3,6 @@
 .wb-intro{color:#8b7462;margin:2px 0 12px}
 .wb-count{font-weight:700;margin:0 0 12px;color:#6c523e}
 
-/* 三层紧凑 GPS 坐标条 */
-.wb-gps{display:flex;flex-direction:column;gap:4px;padding:8px 11px;margin:0 0 10px;border-radius:13px;background:#f7f5ec;border:1px solid #dfd9c3;color:#4a4332;font-size:12px;line-height:1.45;transition:background-color .35s ease,border-color .35s ease}
-.wb-gps-warn{background:#fff6dc;border-color:#e6c267;color:#785214}
-.wb-gps-row1{display:flex;align-items:center;gap:8px;min-width:0}
-.wb-gps-avatar-wrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
-.wb-gps-main{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wb-gps-project{display:inline-block;padding:0 7px;border-radius:999px;background:#e8e3cf;color:#4d3e24;font-weight:700;font-size:11px}
-.wb-gps-warn .wb-gps-project{background:#f7e4b2;color:#6e4910}
-.wb-gps-row2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-left:30px;font-size:11px;color:#7c6a53}
-.wb-gps-chip{display:inline-block;padding:1px 7px;border-radius:999px;background:#efe9d8;color:#65523b;font-weight:600}
-.wb-gps-warn .wb-gps-chip{background:#fae9be;color:#744d12}
-.wb-gps-time{margin-left:auto;font-weight:600}
-.wb-gps-row3{padding:4px 8px;margin-top:2px;border-radius:8px;background:#f2ead7;color:#7a521b;font-size:11px;font-weight:600}
-.wb-gps-warn .wb-gps-row3{background:#f9e3ad;color:#6d450c}
-.wb-hb-dot{position:absolute;right:-2px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:#5da970;border:1.5px solid #f7f5ec;animation:wb-breathe 3.6s ease-in-out infinite}
-.wb-hb-dot-idle{background:#c9a973;animation:none}
-.wb-gps-standby{background:#faf6ec;border-color:#e8ddc4}
-.wb-gps-warn .wb-hb-dot{background:#d49724;border-color:#fff6dc}
-
-/* 成员陪伴条（只读陪伴，柔和不抢眼） */
-.wb-companions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.wb-companion{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:#fbf4e8;border:1px solid #efe2cf;font-size:11px;color:#6f5946;transition:opacity .35s ease,box-shadow .35s ease}
-.wb-companion-working{background:#fffaf0;border-color:#e4c796;color:#553d28;box-shadow:0 0 0 2px #f2dfc044}
-.wb-companion-idle{opacity:.72}
-.wb-companion-name{font-weight:700}
-.wb-companion-state{color:#9a8474;font-size:10px}
-
 /* 卡片本体：暖纸质感 + 呼吸留白 */
 .wb-card{background:#fffdf8;border:1px solid #efdfcd;border-radius:15px;margin:0 0 13px;padding:13px 14px;overflow-wrap:anywhere;box-shadow:0 2px 10px #c9a77e14;transition:border-color .35s ease,box-shadow .35s ease}
 .wb-card.wb-unseen{border-color:#e1b965;box-shadow:0 2px 14px #e1b96528}
@@ -88,9 +61,8 @@
 .wb-proj-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 11px}
 .wb-proj-actions{display:flex;gap:6px;flex-wrap:wrap}
 .wb-proj-add-btn{border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;border:1px solid #d9be95;background:#fffaf0;color:#6c4f31;min-height:30px}
-.wb-proj-import-btn{background:#f7efe1;border-color:#e4d0b2;color:#7a5f44}
 
-/* 新建 / 录入已有项目内联暖纸表单 */
+/* 新建项目暖纸表单 */
 .wb-proj-form{background:#fffdf8;border:1px solid #e6d1b1;border-radius:14px;padding:12px 13px;margin:0 0 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 2px 10px #c9a77e14}
 .wb-proj-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wb-proj-form-head h4{margin:0;font-size:14px;font-weight:700;color:#5a412d}
@@ -161,14 +133,7 @@
 .wb-step-group-meta{font-size:11px;font-weight:600;color:#9a8474}
 .wb-step-group-body{margin-top:8px}
 
-@keyframes wb-breathe{
-  0%,100%{opacity:.95;transform:scale(1)}
-  50%{opacity:.62;transform:scale(.9)}
-}
-@media (prefers-reduced-motion: reduce){
-  .wb-hb-dot{animation:none}
-  .wb-gps,.wb-companion,.wb-card,.wb-stripe-bar{transition:none}
-}
+@media (prefers-reduced-motion: reduce){.wb-card,.wb-stripe-bar{transition:none}}
 
 /* 作品集收割提醒：暖色小盒，不闪烁不轰炸 */
 .wb-harvest{margin-top:10px;padding:10px 11px;border-radius:12px;background:#fdf6e9;border:1px solid #ecd9b8;display:flex;flex-direction:column;gap:8px}
@@ -177,3 +142,16 @@
 .wb-harvest textarea{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e;resize:vertical}
 .wb-harvest-kept{margin:10px 0 0;font-size:12px;color:#7a624d}
 .wb-harvest-manual{margin-top:8px;font-size:12px;font-weight:700;color:#8b6138;padding:2px 0}
+
+/* 工作台首页只列项目；历史内容在项目内按步骤打开。 */
+.wb-home-actions{display:flex;gap:8px;margin-bottom:8px}
+.wb-home-actions .wb-proj-add-btn{flex:1;min-height:44px}
+.wb-section-heading{margin:16px 0 7px;font-size:15px;font-weight:700;color:#594333}
+.wb-project-wait{font-size:13px;font-weight:700;color:#99602e}
+.wb-history>summary{cursor:pointer;list-style-position:inside}
+.wb-history>summary + .wb-proj-overview{margin-top:8px}
+.wb-meeting-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.wb-meeting-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.wb-proj-mini-step{white-space:normal;overflow-wrap:anywhere}
+.wb-proj-overview{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.wb-step-group + .wb-step-group{margin-top:8px}

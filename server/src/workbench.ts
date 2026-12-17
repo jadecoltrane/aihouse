@@ -37,6 +37,10 @@ function assertPlainWords(fields: Record<string, string | undefined>) {
 }
 
 const table = schema.workbenchCards;
+// Match the established card-title convention, including old unprefixed villa cards.
+function cardProject(title: string): string {
+  return title.match(/^\[([^\]]+)\]\s*/)?.[1]?.trim() || "粉色别墅";
+}
 const projectsTable = schema.workbenchProjects;
 
 const projectStepShape = z.object({
@@ -55,6 +59,7 @@ const projectShape = z.object({
   origin: z.enum(["new", "imported"]),
   runMode: z.enum(["major-project", "daily-direct"]),
   status: z.enum(["active", "paused", "done"]),
+  archiveState: z.enum(["ongoing", "sealed"]),
   currentStep: z.number().int().min(1),
   totalSteps: z.number().int().min(1),
   steps: z.array(projectStepShape),
@@ -160,6 +165,7 @@ function projectRowToOut(row: typeof projectsTable.$inferSelect): ProjectOut {
     origin: row.origin,
     runMode: row.runMode,
     status: row.status,
+    archiveState: row.archiveState ?? (row.status === "done" ? "sealed" : "ongoing"),
     currentStep,
     totalSteps,
     steps,
@@ -181,6 +187,7 @@ const hostProjectShape = z.object({
   origin: z.enum(["new", "imported"]).optional().default("imported"),
   runMode: z.enum(["major-project", "daily-direct"]).optional().default("major-project"),
   status: z.enum(["active", "paused", "done"]).optional().default("active"),
+  archiveState: z.enum(["ongoing", "sealed"]).optional(),
   currentStep: z.number().int().min(1).optional().default(1),
   totalSteps: z.number().int().min(1).optional().default(1),
   steps: z.array(projectStepShape).min(1).max(30),
@@ -255,6 +262,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           origin: hp.origin,
           runMode: hp.runMode,
           status: hp.status,
+          archiveState: hp.archiveState,
           currentStep: clampedStep,
           totalSteps: steps.length,
           stepsJson: JSON.stringify(steps),
@@ -278,6 +286,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           milestonePendingApproval: hp.milestonePendingApproval ? 1 : 0,
           mapVersion: hp.mapVersion,
           status: hp.status,
+          ...(hp.archiveState !== undefined ? { archiveState: hp.archiveState } : {}),
           currentOwner: hp.currentOwner,
           updatedAt: new Date(hostUpdatedMs),
         })
@@ -542,6 +551,7 @@ export const workbenchActions = {
       cards: z.array(cardShape),
       heartbeat: heartbeatShape.nullable().optional(),
       projects: z.array(projectShape).optional(),
+      cardProjects: z.array(z.string()).optional(),
     }),
     privileged: [
       privileged.workbenchDecision,
@@ -553,15 +563,31 @@ export const workbenchActions = {
       // 下次机会补写：之前私有通道写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const projects = await ensureAndSyncProjects(ctx, drained.hostProjects).catch(() => [] as ProjectOut[]);
-      const rows = await ctx
-        .db<typeof schema>()
-        .select()
-        .from(table)
-        .orderBy(desc(table.createdAt))
-        .limit(100);
+      const db = ctx.db<typeof schema>();
+      // Preserve existing recent-card consumers, and never hide a waiting
+      // checkpoint merely because over 100 newer records exist.
+      const recent = await db.select().from(table).orderBy(desc(table.createdAt)).limit(100);
+      const pending = await db.select().from(table).where(eq(table.status, "waiting")).orderBy(desc(table.createdAt));
+      const rows = [...new Map([...recent, ...pending].map(row => [row.id, row])).values()]
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      const names = await db.select({ title: table.title }).from(table);
+      const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, heartbeat: drained.heartbeat, projects };
+      return { cards, heartbeat: drained.heartbeat, projects, cardProjects };
+    },
+  }),
+
+  listWorkbenchHistory: defineAction({
+    description: "Read all decided cards for one project, including older records beyond the recent-card window. No state change.",
+    request: z.object({ project: z.string().trim().min(1).max(120) }),
+    response: z.object({ cards: z.array(cardShape) }),
+    async handler(ctx, { project }) {
+      const rows = await ctx.db<typeof schema>().select().from(table)
+        .where(ne(table.status, "waiting")).orderBy(desc(table.createdAt));
+      const cards: CardOut[] = [];
+      for (const row of rows) if (cardProject(row.title) === project) cards.push(await toOut(ctx, row));
+      return { cards };
     },
   }),
 
@@ -617,6 +643,7 @@ export const workbenchActions = {
         )
         .min(1)
         .max(30),
+      archiveState: z.enum(["ongoing", "sealed"]).optional(),
       currentStep: z.number().int().min(1).default(1),
       currentOwner: z.string().trim().min(1).max(40).default("chii"),
       milestoneInterval: z.number().int().min(1).max(6).default(3),
@@ -659,6 +686,7 @@ export const workbenchActions = {
           origin: args.origin,
           runMode: resolvedRunMode,
           status: args.status,
+          archiveState: args.archiveState,
           currentStep,
           totalSteps: normalizedSteps.length,
           stepsJson: JSON.stringify(normalizedSteps),
@@ -684,6 +712,7 @@ export const workbenchActions = {
       "Update a registered workbench project's current step, status, owner, summary, repo, or step map.",
     request: z.object({
       id: z.string().min(1),
+      archiveState: z.enum(["ongoing", "sealed"]).optional(),
       currentStep: z.number().int().min(1).optional(),
       status: z.enum(["active", "paused", "done"]).optional(),
       currentOwner: z.string().trim().min(1).max(40).optional(),
@@ -694,6 +723,7 @@ export const workbenchActions = {
           z.object({
             title: z.string().trim().min(1).max(120),
             owner: z.string().trim().max(40).optional(),
+            id: z.string().trim().max(16).optional(),
           }),
         )
         .min(1)
@@ -723,13 +753,15 @@ export const workbenchActions = {
       const nextRunMode: "major-project" | "daily-direct" =
         totalSteps > 1 ? "major-project" : row.runMode;
 
-      const patch: Partial<typeof projectsTable.$inferInsert> = {
-        currentStep: nextStep,
-        totalSteps,
-        stepsJson: JSON.stringify(nextSteps),
-        runMode: nextRunMode,
-        updatedAt: new Date(),
-      };
+      // Shelf-only changes must not rewrite the locked step map, owner routes,
+      // progress, or host progress timestamp. Other explicit edits retain the
+      // existing update behavior.
+      const patch: Partial<typeof projectsTable.$inferInsert> = {};
+      if (args.steps !== undefined) Object.assign(patch, {
+        currentStep: nextStep, totalSteps, stepsJson: JSON.stringify(nextSteps), runMode: nextRunMode,
+      });
+      else if (args.currentStep !== undefined) patch.currentStep = nextStep;
+      if (args.archiveState !== undefined) patch.archiveState = args.archiveState;
       if (args.status !== undefined) patch.status = args.status;
       if (args.currentOwner !== undefined) patch.currentOwner = args.currentOwner;
       if (args.summary !== undefined) patch.summary = args.summary;
@@ -739,6 +771,7 @@ export const workbenchActions = {
         patch.completedSinceMilestone = 0;
       }
 
+      if (Object.keys(patch).some(key => key !== "archiveState") || args.archiveState === undefined) patch.updatedAt = new Date();
       const [updated] = await db
         .update(projectsTable)
         .set(patch)

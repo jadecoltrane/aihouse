@@ -13,7 +13,7 @@ import { awakeLighting,localHour } from "./house/continuousEnvironment";
 import { useShanghaiWeather, CLEAR_WEATHER, PREVIEW_WEATHER, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
-import {defaultSheetHeight,nextDayMode,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type DrawerTab,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
+import {defaultSheetHeight,nextDayMode,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
 import "./villaUI.css";
 import {
   PHASE_LOOK,
@@ -56,7 +56,7 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   gpt: ["安静地看书", "整理工具中", "随时准备帮忙"],
 };
 
-type Sheet = ChatSheet|{kind:"member";memberId:MemberChatId}|{kind:"detail"}|{kind:"house"}|{kind:"drawer";tab:DrawerTab};
+type Sheet = (ChatSheet & {fromMain?:boolean})|{kind:"member";memberId:MemberChatId}|{kind:"detail"}|{kind:"house"}|{kind:"drawer"};
 export function App() {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [height,setHeight]=useState<SheetHeight>(65);
@@ -86,46 +86,39 @@ export function App() {
   const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
   const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open({kind:"member",memberId});},[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
-  const openTab=useCallback((tab:DrawerTab)=>open({kind:"drawer",tab}),[open]);
+  const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
-    if(action==="journal"||action==="projects"){open({kind:"drawer",tab:"daily"});return;}
+    if(action==="journal"||action==="projects"){open({kind:"drawer"});return;}
     goFloorView(action);
   },[open,goFloorView]);
   const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
-  // 抽屉数据预热：进屋 1.2 秒后在后台把手账/议事/辩论三份列表先拉进
-  // 查询缓存（prefetch 不订阅、不触发 App 重渲染）。抽屉打开时先渲染
-  // 缓存、再按各组件的轮询在后台刷新，不再点开干等 GitHub 读取。
+  // 工作台数据预热；旧会议和屋规按需打开，不在进屋时读取旧手账。
   const queryClient = useQueryClient();
   useEffect(() => {
     const t = window.setTimeout(() => {
-      void queryClient.prefetchQuery({ queryKey: ["roomJournal"], queryFn: () => api.getRoomJournal({}), staleTime: 60000 });
-      void queryClient.prefetchQuery({ queryKey: ["roundTable"], queryFn: () => api.listRoundTable({}), staleTime: 30000 });
-      void queryClient.prefetchQuery({ queryKey: ["debates"], queryFn: () => api.listDebates({}), staleTime: 30000 });
       void queryClient.prefetchQuery({ queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}), staleTime: 15000 });
     }, 1200);
     return () => window.clearTimeout(t);
   }, [queryClient]);
   useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
-  const longRead=useCallback(()=>setHeight(88),[]);
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
       {!pure&&!sheet&&<div className="villa-weather" aria-label="上海当前天气">
         <span>上海 · {weatherMode==="live"?(shanghai?shanghai.label+(Number.isFinite(shanghai.temperature)?" "+Math.round(shanghai.temperature)+"°":"")+(weatherStatus==="offline"?"（缓存）":""):weatherStatus==="offline"?"暂不可用":"同步中"):{clear:"晴天预览",cloudy:"阴天预览",rain:"雨天预览",snow:"雪天预览"}[weatherMode]}{dayMode==="auto"&&asleep?" · 休息中":""}</span>
       </div>}
-      {!pure&&!sheet&&<JournalButton onOpen={(waiting)=>openTab(waiting>0?"workbench":"daily")}/>}
-      {!pure&&!sheet&&<VillaHud dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
+      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
     </main>
     <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
-    {sheet?.kind==="drawer"&&<DrawerSheet key={sheet.tab} initialTab={sheet.tab} height={height} onHeight={setHeight} onClose={close} onLongRead={longRead}/>}
+    {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close}/>}
     {sheet?.kind==="member"&&<div className="villa-member-bubble" role="dialog" aria-label="成员状态">
       <button type="button" className="villa-member-bubble-close" aria-label="关闭成员状态" onClick={close}>×</button>
       <MemberSheet key={sheet.memberId} memberId={sheet.memberId} onChat={()=>open(memberChatSheet(sheet.memberId))} onGroupChat={()=>open(memberChatSheet(sheet.memberId,true))}/>
     </div>}
     {sheet?.kind==="chat"&&<VillaSheet label={sheet.channel==="group"?chatLabel(sheet.channel):"和 "+chatLabel(sheet.channel)+" 聊天"} header={
       <div className="villa-chat-header">
-        <button type="button" className="villa-chat-back" aria-label="返回成员状态" onClick={()=>openCard(sheet.memberId)}>‹</button>
+        {!sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回成员状态" onClick={()=>openCard(sheet.memberId)}>‹</button>}
         <h2>{chatLabel(sheet.channel)}</h2>
       </div>
     } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
@@ -137,9 +130,9 @@ export function App() {
 }
 
 /**
- * 左下圆形按钮：有卡等拍板直达工作台，没有就进日常。角标是待拍板数。
+ * 工作台主入口：保留已有待拍板数，不改变角标逻辑。
  */
-function JournalButton({ onOpen }: { onOpen: (waiting: number) => void }) {
+function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
   const query = useQuery({
     queryKey: ["workbenchCards"],
     queryFn: () => api.listWorkbenchCards({}),
@@ -153,11 +146,11 @@ function JournalButton({ onOpen }: { onOpen: (waiting: number) => void }) {
   return (
     <button
       type="button"
-      className="villa-journal-btn"
-      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 张卡等你拍板` : "打开日常"}
-      onClick={() => onOpen(waiting)}
+      className="villa-more-btn villa-workbench-entry"
+      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 张卡等你拍板` : "打开工作台"}
+      onClick={onOpen}
     >
-      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h13a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5z"/><path d="M5 4v16"/><path d="M9 9h6M9 13h6"/></svg>
+      工作台
       {waiting > 0 && <span className="villa-journal-badge" aria-hidden="true">{waiting}</span>}
     </button>
   );

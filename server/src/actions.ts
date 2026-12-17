@@ -1,6 +1,7 @@
 import { dailyChatActions } from "./daily-chat";
 import { dispatchActions } from "./dispatch-tasks";
 import { workbenchActions } from "./workbench";
+import { meetingActions } from "./meetings";
 import { debateIndexShape, debateCreateShape, debateViewShape, debateAgentShape, listDebates, createDebateForJade, readDebateForJade, debateAgent } from "./debates-space";
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, count, desc, eq, lt } from "drizzle-orm";
@@ -129,10 +130,11 @@ const memberShape = z.object({
 export const Actions = {
   ...dispatchActions,
   ...workbenchActions,
+  ...meetingActions,
   ...dailyChatActions,
-  listDebates:defineAction({description:"List Jade's debate archives; no wakeups.",request:z.object({}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicDebateList,privileged.privateDebateSync,privileged.privateDebatePull],handler:listDebates}),
+  listDebates:defineAction({description:"List Jade's debate archives; archiveOnly pulls old host progress without sending records to the host.",request:z.object({archiveOnly:z.boolean().optional()}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicDebateList,privileged.privateDebateSync,privileged.privateDebatePull],handler:listDebates}),
   createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,privileged:[privileged.publicDebateCreate,privileged.privateDebateSync,privileged.privateDebatePull],handler:createDebateForJade}),
-  readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string()}),response:debateViewShape,privileged:[privileged.publicDebateRead,privileged.privateDebateSync,privileged.privateDebatePull],async handler(ctx,args){return readDebateForJade(ctx,args.id);}}),
+  readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string(),archiveOnly:z.boolean().optional()}),response:debateViewShape,privileged:[privileged.publicDebateRead,privileged.privateDebateSync,privileged.privateDebatePull],async handler(ctx,args){return readDebateForJade(ctx,args.id,args.archiveOnly);}}),
   debateAgent:defineAction({description:"Host credential only, single microphone operations.",request:debateAgentShape,response:z.object({data:z.unknown()}),privileged:[privileged.verifyMemberToken,privileged.publicDebateList,privileged.publicDebateRead,privileged.publicDebateChange],handler:debateAgent}),
   listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicProjectList],handler:listForJade}),
   createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,privileged:[privileged.publicProjectCreate],handler:createForJade}),

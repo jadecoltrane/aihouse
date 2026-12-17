@@ -9,8 +9,8 @@ import {SALON_DINING} from "./house/salonDining";
 const dining=FIRST_FLOOR_PLAN.dining;
 type Entry = {action:"journal"|"projects";label:string;point:THREE.Vector3;group:string;radius:number};
 const entries:Entry[]=[
-  {action:"journal",label:"别墅手账",point:new THREE.Vector3(journal.x,journal.y,journal.z),group:"furn_1f",radius:24},
-  {action:"projects",label:"餐桌议事",point:new THREE.Vector3(dining.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,dining.z),group:"furn_1f",radius:25},
+  {action:"journal",label:"打开工作台",point:new THREE.Vector3(journal.x,journal.y,journal.z),group:"furn_1f",radius:24},
+  {action:"projects",label:"打开工作台（餐桌）",point:new THREE.Vector3(dining.x,FLOOR_Y.f1+SALON_DINING.table.top+.02,dining.z),group:"furn_1f",radius:25},
 ];
 const visible=(o:THREE.Object3D)=>{for(let p:THREE.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
 const floorName=(o:THREE.Object3D):"f1"|"f2"|"f3"|null=>{

@@ -18,7 +18,7 @@ test("each of the four avatar seats opens only its own conversation; group is a 
   assert.equal(defaultSheetHeight("drawer"), 70);
 });
 
-test("avatar status card owns both chat entrances, Daily drawer owns neither (source wiring)", () => {
+test("avatar status card owns personal chat; group also has a main entrance; workbench owns neither (source wiring)", () => {
   const source = name => readFileSync(new URL("../client/src/" + name, import.meta.url), "utf8");
   const app = source("App.tsx");
   assert.match(app, /<\/main>\s*<TeamBar hidden=\{pure\|\|\(!!sheet&&sheet.kind!=="member"\)\}/);
@@ -28,8 +28,10 @@ test("avatar status card owns both chat entrances, Daily drawer owns neither (so
   assert.match(app, /<DailyChat channel=\{sheet.channel\}/);
   const drawer = source("VillaDrawer.tsx");
   assert.doesNotMatch(drawer, /DailyChat/);
-  assert.match(drawer, /<JournalView /);
-  assert.match(drawer, /<AgendaPanel /);
+  assert.doesNotMatch(drawer, /<JournalView|<AgendaPanel/);
+  assert.match(drawer, /<WorkbenchPanel /);
+  assert.match(app, /onGroupChat=\{\(\)=>open\(\{\.\.\.memberChatSheet\("chii",true\),fromMain:true\}\)\}/);
+  assert.match(source("VillaHud.tsx"), /villa-primary-nav/);
   const chat = source("DailyChat.tsx");
   assert.match(chat, /<Conversation key=\{channel\} channel=\{channel\}/);
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);

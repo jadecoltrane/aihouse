@@ -12,7 +12,7 @@ import { createDebateService, debateIndex, type DebateRecord, type DebateStore, 
  * 私密辩论另与主机本地文件双向同步（privateDebateSync/Pull）：本机桥
  * 直接在本地主持，空间读时拉回进度；永不进 GitHub。
  */
-async function syncPrivate(ctx:Ctx){
+async function syncPrivate(ctx:Ctx, pullOnly=false){
   try{
     const db=ctx.db<typeof schema>(),table=schema.privateDebates;
     const {records}=await ctx.executePrivileged(privileged.privateDebatePull,{});
@@ -21,7 +21,7 @@ async function syncPrivate(ctx:Ctx){
     for(const row of rows){
       const local=JSON.parse(row.payload) as DebateRecord,remote=host.get(row.id);
       if(remote&&remote.revision>local.revision)await db.update(table).set({revision:remote.revision,payload:JSON.stringify(remote)}).where(eq(table.id,row.id));
-      else if(!remote||local.revision>remote.revision)await ctx.executePrivileged(privileged.privateDebateSync,{record:local as unknown as Record<string,unknown>});
+      else if(!pullOnly&&(!remote||local.revision>remote.revision))await ctx.executePrivileged(privileged.privateDebateSync,{record:local as unknown as Record<string,unknown>});
       host.delete(row.id);
     }
     for(const remote of host.values())await db.insert(table).values({id:remote.id,revision:remote.revision,payload:JSON.stringify(remote)});
@@ -61,9 +61,9 @@ export const debateCreateShape=z.object({question:z.string(),privacy:z.enum(["pu
 const turn=z.object({id:z.string(),member:z.string(),round:z.number(),channel:z.string(),status:z.string(),body:z.string().optional(),tldr:z.string().optional(),side:z.string().optional(),position:z.string().optional(),challenge:z.string().nullable().optional(),weight:z.number().optional(),truncated:z.boolean().optional()});
 export const debateViewShape=debateIndexShape.extend({geminiChannel:z.enum(["web","cli"]),round:z.number(),maxRounds:z.number(),maxTurns:z.number(),budget:z.number(),spent:z.number(),reserve:z.number(),active_speaker:z.string().nullable(),blind:z.boolean(),focus:z.array(z.string()),redTeam:z.boolean(),redGuestReplaces:z.string().nullable(),turns:z.array(turn),board:z.record(z.string(),z.object({side:z.string(),tldr:z.string(),position:z.string(),round:z.number()})),summary:z.object({consensus:z.string(),differences:z.array(z.string()),hardest:z.string(),questions:z.array(z.string()),kind:z.string(),at:z.string()}).nullable(),reason:z.string().nullable()});
 function assertValidId(id:string){if(!validDebateId(id))throw Error("invalid debate id");}
-export async function listDebates(ctx:Ctx){await syncPrivate(ctx);const [p,g]=await Promise.allSettled([privateService(ctx).list(),publicList(ctx)]);if(p.status==="rejected")throw Error("private debate unavailable");return {debates:[...p.value,...(g.status==="fulfilled"?g.value:[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),publicUnavailable:g.status==="rejected"};}
+export async function listDebates(ctx:Ctx,args?:{archiveOnly?:boolean}){await syncPrivate(ctx,args?.archiveOnly===true);const [p,g]=await Promise.allSettled([privateService(ctx).list(),publicList(ctx)]);if(p.status==="rejected")throw Error("private debate unavailable");return {debates:[...p.value,...(g.status==="fulfilled"?g.value:[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),publicUnavailable:g.status==="rejected"};}
 export async function createDebateForJade(ctx:Ctx,args:z.infer<typeof debateCreateShape>){if(args.privacy!=="private")return publicCreate(ctx,args);const created=await privateService(ctx).create(args);await syncPrivate(ctx);return created;}
-export async function readDebateForJade(ctx:Ctx,id:string){assertValidId(id);if(!id.startsWith("V-"))return publicRead(ctx,id);await syncPrivate(ctx);return privateService(ctx).read(id);}
+export async function readDebateForJade(ctx:Ctx,id:string,archiveOnly=false){assertValidId(id);if(!id.startsWith("V-"))return publicRead(ctx,id);await syncPrivate(ctx,archiveOnly);return privateService(ctx).read(id);}
 export const debateAgentShape=z.object({author:z.literal("chii"),token:z.string(),operation:z.enum(["list","read","submit"]),id:z.string().optional(),privacy:z.enum(["public","private"]).optional(),payload:z.record(z.string(),z.unknown()).optional()});
 export async function debateAgent(ctx:Ctx,args:z.infer<typeof debateAgentShape>){
   const {ok}=await ctx.executePrivileged(privileged.verifyMemberToken,{actor:args.author,token:args.token});

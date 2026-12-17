@@ -92,3 +92,12 @@
 .villa-chat-header h2{font-weight:700;font-size:16px;color:#594333}
 .villa-chat-back{display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:25px;line-height:1}
 .villa-chat-sheet-content{display:flex;flex-direction:column;overflow:hidden}
+
+/* 三个主入口在底部同一行；四个住户仍保留原有头像交互。 */
+.villa-camera-area{left:12px;right:12px;align-items:center;pointer-events:none}
+.villa-camera-menu,.villa-primary-nav{pointer-events:auto}
+.villa-camera-menu{align-self:flex-end}
+.villa-primary-nav{display:flex;align-items:center;gap:8px;justify-content:center}
+.villa-primary-nav .villa-more-btn{position:relative;min-width:76px}
+.villa-dock-layer{bottom:calc(66px + env(safe-area-inset-bottom))}
+.villa-member-bubble{bottom:calc(128px + env(safe-area-inset-bottom))}

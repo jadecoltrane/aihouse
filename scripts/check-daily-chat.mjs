@@ -37,7 +37,7 @@ console.log("PASS: 4 distinct personas, isolated single prompts, built-in infere
 
 const sql = new Database(":memory:");
 sql.exec("PRAGMA foreign_keys=ON");
-const migrations = readdirSync(new URL("../drizzle/", import.meta.url)).filter(f=>/^\d{4}.*\.sql$/.test(f)).sort();
+const migrations = readdirSync(new URL("../drizzle/", import.meta.url)).filter(f=>/^\d{4}.*\.sql$/.test(f) && f.slice(0,4) <= "0017").sort();
 assert.equal(migrations.at(-2), "0016_daily_chat.sql");
 assert.equal(migrations.at(-1), "0017_unify_daily_chat_gpt.sql");
 const apply = file => sql.exec(readFileSync(new URL("../drizzle/"+file, import.meta.url),"utf8"));
