@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
+
+const FIELDS = actionFields<typeof Actions>();
 import { ProjectDetail, ROUND_STATES } from "./RoundTable";
 import { DebateDetail, DEBATE_LABELS } from "./DebatePanel";
 import { ChatMessage } from "./VillaChat";
@@ -42,7 +46,7 @@ function CreateMeeting({ onCreated }: { onCreated: (meeting: Meeting) => void })
   }
   return <form className="round-form" onSubmit={e => { e.preventDefault(); void create(); }}>
     <h3>新会议</h3>
-    <label>今天想讨论什么？<textarea rows={4} maxLength={600} value={question} disabled={busy} onChange={e => { setQuestion(e.target.value); setId(crypto.randomUUID()); }} /></label>
+    <label>今天想讨论什么？<textarea rows={4} {...FIELDS.createWorkbenchMeeting.question} value={question} disabled={busy} onChange={e => { setQuestion(e.target.value); setId(crypto.randomUUID()); }} /></label>
     <p className="round-muted">大家的文字意见由别墅里的 AI 生成，不会叫醒真实成员或安排工作。</p>
     <button className="round-primary" disabled={busy || !question.trim()}>{busy ? "正在保存…" : "保存议题"}</button>
     {error && <p role="alert">{error}</p>}
@@ -66,7 +70,7 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
     {!meeting.opinions.length && <button type="button" className="round-primary" disabled={busy} onClick={() => void perform(() => api.generateWorkbenchOpinions({ id: meeting.id }))}>{busy ? "正在准备完整意见…" : "听听大家的意见"}</button>}
     {meeting.opinions.map(reply => <ChatMessage key={reply.memberId} member={reply.memberId}>{reply.content}</ChatMessage>)}
     {meeting.opinions.length > 0 && !meeting.conclusion && <form className="round-form" onSubmit={e => { e.preventDefault(); if (conclusion.trim()) void perform(() => api.decideWorkbenchMeeting({ id: meeting.id, conclusion: conclusion.trim() })); }}>
-      <label>Jade 拍板<textarea rows={4} maxLength={400} value={conclusion} onChange={e => setConclusion(e.target.value)} disabled={busy} placeholder="听完大家的看法，你最后怎么决定？" /></label>
+      <label>Jade 拍板<textarea rows={4} {...FIELDS.decideWorkbenchMeeting.conclusion} value={conclusion} onChange={e => setConclusion(e.target.value)} disabled={busy} placeholder="听完大家的看法，你最后怎么决定？" /></label>
       <button className="round-primary" disabled={busy || !conclusion.trim()}>确认并留下结论</button>
     </form>}
     {meeting.conclusion && <article className="room-sticky">
