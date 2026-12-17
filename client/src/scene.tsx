@@ -12,14 +12,14 @@ import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindIndoorLife } from "./house/indoorLife";
 import { phaseLook } from "./house/sunlitSky";
-import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, localHour, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky } from "./house/continuousEnvironment";
+import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
 import { bindIslandWeather } from "./house/islandWeather";
 import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
-import { CLEAR_WEATHER, type WeatherMix } from "./weather";
+import { shanghaiHour, CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
-import { createTapTracker, createFloorDoubleTap, type SceneAction } from "./villaInteraction";
+import { createTapTracker, createFloorDoubleTap, cameraPoseChanged, routeVillaTap, type SceneAction } from "./villaInteraction";
 import { createVillaPicking } from "./villaPicking";
 import {
 CAMERA_CONFIG,
@@ -35,7 +35,7 @@ type RoomName,
 /**
  * 粉色别墅娃娃屋 3D 场景（阶段三）：houseLayout v2 房子壳 + 相机。
  * 默认日常背面剖面态（北偏东 az=10.5°）、房子占满竖屏，单指 360° 旋转
- * 转到南面看完整外立面，9 视角按钮平滑推近＋墙体升降联动。
+ * 转到南面看完整外立面，既有视角平滑推近＋墙体升降联动。
  * 相机防抖按 v60 原则：clampPan 在 controls.update 之后
  * 且 tween 期间跳过（先立 tween 再夹平移，不单帧瞬移）、
  * tween 前清 OrbitControls 的 _sphericalDelta/_panOffset
@@ -48,7 +48,7 @@ type Props = {
   autoTime?: boolean;
   weather?: WeatherMix;
   floorView: FloorView;
-  /** 楼层按钮点按信号：递增一次平滑飞到 floorView。 */
+  /** 双击楼层或选镜头的信号：递增一次平滑飞到 floorView。 */
   floorViewSignal: number;
   /** 房间聚焦目标（P1-R3）：中文房间名；null 时 focus 回退全敞开。 */
   focusRoom?: RoomName | null;
@@ -178,8 +178,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const modeKey=()=>propsRef.current.autoTime?"auto":propsRef.current.dayPhase;
     const desired=()=>{
       const {autoTime,dayPhase}=propsRef.current,now=new Date();
-      const hour=autoTime?localHour(now):PREVIEW_HOURS[dayPhase];
-      return {weights:autoTime?clockWeights(now):singlePhase(dayPhase),hour,awake:autoTime?awakeLighting(hour):1};
+      const hour=autoTime?shanghaiHour(now):PREVIEW_HOURS[dayPhase];
+      return {weights:autoTime?clockWeights(hour):singlePhase(dayPhase),hour,awake:autoTime?awakeLighting(hour):1};
     };
     let {weights:currentWeights,hour:currentHour,awake:currentAwake}=desired(),previousMode=modeKey();
     let transition:{from:PhaseWeights,hour:number,awake:number,start:number}|null=null;
@@ -408,21 +408,57 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
-    // 手指落下立刻接管相机：飞行 tween 不再每帧覆盖手势（不然像卡住）。
-    const down=(e:PointerEvent)=>{if(e.button!==0&&e.pointerType!=="touch")return;tween=null;taps.down(sample(e));picker.hide();};
-    const move=(e:PointerEvent)=>taps.move(sample(e));
-    const up=(e:PointerEvent)=>{
-      const s=sample(e),kind=taps.up(s);
-      if(propsRef.current.pure){if(kind==="hold")propsRef.current.onSceneAction("restore");return;}
-      if(kind!=="tap"){doubleFloor(null,s.x,s.y,s.time);return;}
-      const action=picker.pick(s.x,s.y,propsRef.current.floorView);
-      if(action==="journal"||action==="projects"){doubleFloor(null,s.x,s.y,s.time);propsRef.current.onSceneAction(action);return;}
-      if(action==="f1"||action==="f2"||action==="f3"){if(doubleFloor(action,s.x,s.y,s.time))propsRef.current.onSceneAction(action);}
-      else doubleFloor(null,s.x,s.y,s.time);
+    const cameraPose=()=>[camera.position.x,camera.position.y,camera.position.z,
+      controls.target.x,controls.target.y,controls.target.z,camera.fov,camera.zoom,camera.aspect];
+    let lastTapPose:number[]|null=null,downPose:number[]|null=null;
+    const outsideTouches=new Set<number>();
+    let lastPure=propsRef.current.pure;
+    const invalidateTap=()=>{taps.block();doubleFloor(null,0,0,0);lastTapPose=null;downPose=null;};
+    // Keep the small stationary-tap dead zone out of OrbitControls. Once a
+    // gesture leaves it, do not swallow any movement, including multi-touch.
+    const down=(e:PointerEvent)=>{
+      const pose=cameraPose(),wasFlying=tween!==null;
+      if(lastTapPose&&cameraPoseChanged(lastTapPose,pose))invalidateTap();
+      if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      tween=null;
+      if(taps.down(sample(e),!wasFlying&&!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))downPose=pose;
+      else invalidateTap();
+      picker.hide();
     };
-    const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))doubleFloor(null,0,0,0);};
+    const move=(e:PointerEvent)=>{
+      // Coalesced samples detect an out-and-back drag even between frames.
+      if(!e.buttons&&e.pointerType!=="touch")return;
+      for(const point of e.getCoalescedEvents?.()??[])if(!taps.move(sample(point)))invalidateTap();
+      if(taps.move(sample(e)))e.stopImmediatePropagation();
+      else invalidateTap();
+    };
+    const up=(e:PointerEvent)=>{
+      const s=sample(e),pose=cameraPose();
+      if(!downPose||cameraPoseChanged(downPose,pose))invalidateTap();
+      if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      const kind=taps.up(s);downPose=null;
+      if(kind!=="tap"){
+        invalidateTap();
+        if(kind==="hold"&&propsRef.current.pure)propsRef.current.onSceneAction("restore");
+        return;
+      }
+      const action=picker.pick(s.x,s.y,propsRef.current.floorView,propsRef.current.pure);
+      const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor);
+      lastTapPose=action==="f1"||action==="f2"||action==="f3"?pose:null;
+      if(routed)propsRef.current.onSceneAction(routed);
+    };
+    const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))invalidateTap();};
+    const outsideDown=(e:PointerEvent)=>{if(e.target!==canvas){if(e.pointerType==="touch")outsideTouches.add(e.pointerId);invalidateTap();}};
+    const outsideUp=(e:PointerEvent)=>{outsideTouches.delete(e.pointerId);if(e.target!==canvas)cancel(e);};
+    const wheel=()=>{invalidateTap();tween=null;};
     const noMenu=(e:MouseEvent)=>e.preventDefault();
     canvas.addEventListener("pointerdown",down,true);canvas.addEventListener("pointermove",move,true);canvas.addEventListener("pointerup",up,true);canvas.addEventListener("pointercancel",cancel,true);canvas.addEventListener("lostpointercapture",cancel,true);canvas.addEventListener("contextmenu",noMenu);
+    canvas.addEventListener("wheel",wheel,{capture:true,passive:true});
+    document.addEventListener("pointerdown",outsideDown,true);
+    document.addEventListener("pointerup",outsideUp,true);
+    // Actual camera changes, not merely pressing/releasing the pointer, break
+    // a pair; pose comparisons also cover motion below OrbitControls' epsilon.
+    controls.addEventListener("change",invalidateTap);
     // 手势卡住的根源：OrbitControls 只给第一根手指设指针捕获，
     // pointercancel 也只听画布自己。第二根手指在 HUD 上被系统取消
     // （边缘手势/来电/iOS 页面手势）时它收不到，旧手指永远留在
@@ -433,6 +469,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       _onPointerUp: (e: PointerEvent) => void;
     };
     const rescuePointer = (e: PointerEvent) => {
+      outsideTouches.delete(e.pointerId);cancel(e);
       if (controlsInternals._pointers.includes(e.pointerId)) controlsInternals._onPointerUp(e);
     };
     const resetPointers = () => {
@@ -441,20 +478,21 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         catch { controlsInternals._pointers.length = 0; }
       }
       pointerMoving = false;
-      taps.reset();
+      outsideTouches.clear();taps.reset();invalidateTap();
     };
     document.addEventListener("pointercancel", rescuePointer);
     window.addEventListener("blur", resetPointers);
     // iOS 双指页面缩放手势会抢走指针，拦在画布上。
-    const noGesture = (e: Event) => e.preventDefault();
+    const noGesture = (e: Event) => {invalidateTap();e.preventDefault();};
     canvas.addEventListener("gesturestart", noGesture, { passive: false });
     canvas.addEventListener("gesturechange", noGesture, { passive: false });
     let hintsHidden=true;
     let lastAz = -1;
 
-    /** 唯一一条相机飞行管线：楼层按钮、复位都走这里。
+    /** 唯一一条相机飞行管线：双击楼层、镜头切换都走这里。
      *  球坐标绕目标走弧线，不穿房子。 */
     const flyToView = (view: FloorView, room?: RoomName | null) => {
+      invalidateTap();
       // 先清拖动残留的阻尼惯量：飞行途中每帧仍调
       // controls.update()，残留惯量会叠到 tween 上、
       // 飞完还接着滑，看起来像镜头自己跳。
@@ -518,6 +556,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (w === lastW && h === lastH) return;
       lastW = w;
       lastH = h;
+      invalidateTap();
       picker.hide();hintsHidden=true;
       mobileBudget = coarsePointer.matches || w <= 600;
       canvas.style.width = w + "px";
@@ -578,6 +617,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tick = (now:number) => {
       raf = 0;
       if (!canRun()) return;
+      if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      if(downPose||lastTapPose){
+        const pose=cameraPose();
+        if((downPose&&cameraPoseChanged(downPose,pose))||(lastTapPose&&cameraPoseChanged(lastTapPose,pose)))invalidateTap();
+      }
       const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       const cameraAnimating = tween !== null;
@@ -679,7 +723,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!canRun()) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
-        resetPointers();doubleFloor(null,0,0,0);picker.hide();hintsHidden=true;
+        resetPointers();picker.hide();hintsHidden=true;
       } else if (!raf) {
         // No accumulated animation or control jump after the page was hidden.
         lastT = lastPaint = performance.now();
@@ -703,10 +747,14 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       controls.removeEventListener("start", onOrbitStart);
       controls.removeEventListener("end", onOrbitEnd);
       controls.removeEventListener("end", saveView);
+      controls.removeEventListener("change",invalidateTap);
       document.removeEventListener("visibilitychange", saveOnHide);
       window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
+      canvas.removeEventListener("wheel",wheel,true);
+      document.removeEventListener("pointerdown",outsideDown,true);
+      document.removeEventListener("pointerup",outsideUp,true);
       document.removeEventListener("pointercancel", rescuePointer);
       window.removeEventListener("blur", resetPointers);
       canvas.removeEventListener("gesturestart", noGesture);

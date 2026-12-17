@@ -1,7 +1,11 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
+import {createTapTracker,createFloorDoubleTap,cameraPoseChanged,routeVillaTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
+import {dayPhaseForHour} from "../client/src/houseConfig.ts";
+import {clockWeights} from "../client/src/house/continuousEnvironment.ts";
+import {shanghaiHour,decodeWeather,resolveShanghaiWeather,CLEAR_WEATHER,PREVIEW_WEATHER} from "../client/src/weather.ts";
+import * as THREE from "three";
 const s=(id,x,y,time)=>({id,x,y,time});
 test("short single tap and long press, no drag or double pointer furniture activation",()=>{
  const t=createTapTracker();
@@ -25,7 +29,7 @@ test("sheet snaps and dismisses with one gesture policy",()=>{
  assert.equal(dragSheet(70,-160,800),88);assert.equal(dragSheet(70,200,800),45);assert.equal(dragSheet(45,200,800),null);
 });
 test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
- let d="auto";for(const expected of ["day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
+ let d="auto";for(const expected of ["morning","day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
  assert.equal(newActivity(null,1),false);assert.equal(newActivity(1,1),false);assert.equal(newActivity(2,1),false);assert.equal(newActivity(1,2),true);
  assert.equal(dockRing("idle"),"idle");assert.equal(dockRing("idle",true),"review");assert.equal(dockRing("working",true),"working");
 });
@@ -43,4 +47,72 @@ test("courtyard remains scenery; only journal and dining entries are interactive
 
 test("scene picking initializes with a resolved journal anchor",()=>{
  assert.equal(typeof createVillaPicking,"function");
+});
+
+test("tap dead zone rejects accumulated and out-and-back motion, non-primary buttons and interruptions",()=>{
+ const t=createTapTracker();
+ assert.equal(t.down(s(1,0,0,0)),true);
+ assert.equal(t.move(s(1,3,0,10)),true);assert.equal(t.move(s(1,-3,0,20)),true);
+ assert.equal(t.move(s(1,0,0,30)),false);assert.equal(t.up(s(1,0,0,60)),null);
+ assert.equal(t.down(s(1,0,0,70),false),false);assert.equal(t.up(s(1,0,0,80)),null);
+ t.down(s(1,0,0,90));t.block();assert.equal(t.up(s(1,0,0,100)),null);
+ t.down(s(1,0,0,110));t.down(s(2,0,0,120));t.cancel(2);assert.equal(t.up(s(1,0,0,130)),null);
+ t.down(s(1,0,0,140));assert.equal(t.move(s(1,2,2,150)),true);assert.equal(t.up(s(1,2,2,160)),"tap");
+ assert.equal(cameraPoseChanged([1,2,3,45],[1,2,3,45]),false);
+ assert.equal(cameraPoseChanged([1,2,3,45],[1,2.0002,3,45]),true);
+ assert.equal(cameraPoseChanged([1,2,3,45],[1,2,3,44]),true);
+});
+test("only an uninterrupted same-floor pair changes floor; objects remain immediate; pure has no object action",()=>{
+ const d=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d);
+ assert.equal(route("f1",10),null);assert.equal(route("f1",160),"f1");
+ assert.equal(route("f2",200),null);assert.equal(route("journal",220),"journal");
+ assert.equal(route("f2",250),null);assert.equal(route("projects",260),"projects");
+ assert.equal(route("f2",290),null);d(null,0,0,0);assert.equal(route("f2",310),null);
+ assert.equal(route("f2",330,false,"mouse"),null);assert.equal(route("f2",350),null);
+ assert.equal(route("journal",400,true),null);
+ assert.equal(route("f3",420,true),null);assert.equal(route("f3",650,true),"f3");
+});
+test("ray picking uses frontmost visible floor without adding proxy meshes",()=>{
+ const previous=globalThis.document;
+ globalThis.document={createElement:()=>({setAttribute(){},addEventListener(){},style:{},remove(){}})};
+ try{
+   const root=new THREE.Group(),lower=new THREE.Group(),upper=new THREE.Group();
+   lower.name="wall_1f_n";upper.name="wall_2f_n";root.add(lower,upper);
+   const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();
+   const a=new THREE.Mesh(geometry,material),b=new THREE.Mesh(geometry,material);
+   lower.add(a);upper.add(b);b.position.z=2;
+   const camera=new THREE.PerspectiveCamera(45,1,.1,100);camera.position.z=10;camera.lookAt(0,0,0);
+   const picker=createVillaPicking({wrap:{appendChild(){}},canvas:{getBoundingClientRect:()=>({left:0,top:0,width:200,height:200})},root,groups:{},camera,onAction(){}});
+   assert.equal(picker.pick(100,100,"daily"),"f2");
+   upper.visible=false;assert.equal(picker.pick(100,100,"daily"),"f1");
+   assert.equal(picker.pick(100,100,"daily",true),"f1");
+   lower.visible=false;assert.equal(picker.pick(100,100,"daily"),null);
+   assert.equal(root.children.length,2);
+   picker.dispose();geometry.dispose();material.dispose();
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+test("Shanghai four-phase fallback is timezone-independent and never labels stale weather as live",()=>{
+ const rainy=decodeWeather({weather_code:63,temperature_2m:15,rain:1});
+ assert.equal(resolveShanghaiWeather("live",rainy,"live","day",rainy.at).label,"大雨 15°");
+ for(const [utc,phase,label] of [["2026-12-17T22:00:00Z","morning","清晨"],["2026-12-17T04:00:00Z","day","正午"],["2026-12-17T10:00:00Z","dusk","傍晚"],["2026-12-17T15:00:00Z","night","夜晚"]]){
+   const hour=shanghaiHour(new Date(utc));
+   assert.equal(dayPhaseForHour(hour),phase);assert.ok(Math.abs(clockWeights(hour).reduce((a,b)=>a+b,0)-1)<1e-9);
+   for(const status of ["loading","offline"])assert.deepEqual(resolveShanghaiWeather("live",rainy,status,phase),{mix:CLEAR_WEATHER,label});
+   assert.deepEqual(resolveShanghaiWeather("live",rainy,"live",phase,rainy.at+31*60*1000),{mix:CLEAR_WEATHER,label});
+ }
+ assert.deepEqual(resolveShanghaiWeather("snow",null,"offline","night"),{mix:PREVIEW_WEATHER.snow,label:"雪天预览"});
+ assert.throws(()=>decodeWeather({}));assert.throws(()=>decodeWeather({weather_code:222}));
+});
+test("only More has camera and preview controls, independent quiet toggle survives pure mode",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
+ const [app,hud,scene]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx")]);
+ assert.doesNotMatch(hud,/FLOORS|aria-label="楼层"|隐藏界面/);
+ assert.match(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
+ assert.match(app,/\{!sheet&&<button type="button" className="villa-quiet-toggle"/);
+ assert.match(app,/pure\?"恢复界面":"隐藏界面"/);
+ assert.match(app,/\{!pure&&!sheet&&<VillaHud/);
+ assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
+ assert.match(scene,/addEventListener\("change",invalidateTap\)/);
+ assert.match(scene,/addEventListener\("wheel",wheel/);
 });

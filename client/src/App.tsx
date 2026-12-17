@@ -9,8 +9,8 @@ import { DailyChat, DailyChatPresence, chatLabel } from "./DailyChat";
 import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
-import { awakeLighting,localHour } from "./house/continuousEnvironment";
-import { useShanghaiWeather, CLEAR_WEATHER, PREVIEW_WEATHER, type WeatherMode } from "./weather";
+import { awakeLighting } from "./house/continuousEnvironment";
+import { useShanghaiWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
 import {VillaSheet} from "./VillaSheet";
 import {defaultSheetHeight,nextDayMode,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
@@ -18,7 +18,7 @@ import "./villaUI.css";
 import {
   PHASE_LOOK,
   TEAM_POLL_MS,
-  dayPhaseFor,
+  dayPhaseForHour,
   type DayPhase,
   type FloorView,
   type RoomName,
@@ -63,23 +63,21 @@ export function App() {
   const [pure,setPure]=useState(false);
   const [weatherMode,setWeatherMode]=useState<WeatherMode>("live");
   const {reading:shanghai,status:weatherStatus}=useShanghaiWeather();
-  const weather=weatherMode==="live"?(shanghai?.mix??CLEAR_WEATHER):PREVIEW_WEATHER[weatherMode];
-  const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseFor(new Date()));
-  const [asleep,setAsleep]=useState(()=>awakeLighting(localHour(new Date()))===0);
+  const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseForHour(shanghaiHour(new Date())));
+  const [asleep,setAsleep]=useState(()=>awakeLighting(shanghaiHour(new Date()))===0);
   useEffect(()=>{
-    const refresh=()=>{const now=new Date();setAutoPhase(dayPhaseFor(now));setAsleep(awakeLighting(localHour(now))===0);};
+    const refresh=()=>{const hour=shanghaiHour(new Date());setAutoPhase(dayPhaseForHour(hour));setAsleep(awakeLighting(hour)===0);};
     const t=window.setInterval(refresh,1000);document.addEventListener("visibilitychange",refresh);
     return()=>{window.clearInterval(t);document.removeEventListener("visibilitychange",refresh);};
   },[]);
   const [dayMode,setDayMode]=useState<DayMode>("auto");
   const dayPhase=dayMode==="auto"?autoPhase:dayMode;
+  const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,shanghai,weatherStatus,dayPhase);
   const [floorView,setFloorView]=useState<FloorView>(()=>loadSavedCameraView()?.floorView??"daily");
-  const [mode,setMode]=useState<"daily"|"open"|"show">(()=>{const v=loadSavedCameraView()?.floorView;return v==="open"||v==="show"?v:"daily";});
   const [floorViewSignal,setFloorViewSignal]=useState(0);
   const [focusRoom,setFocusRoom]=useState<RoomName|null>(()=>loadSavedCameraView()?.focusRoom??null);
   const goFloorView=useCallback((view:FloorView)=>{
     setFocusRoom(null);setFloorView(view);
-    if(view==="daily"||view==="open"||view==="show")setMode(view);
     setFloorViewSignal(n=>n+1);
   },[]);
   const close=useCallback(()=>setSheet(null),[]);
@@ -92,7 +90,7 @@ export function App() {
     if(action==="journal"||action==="projects"){open({kind:"drawer"});return;}
     goFloorView(action);
   },[open,goFloorView]);
-  const enterPure=useCallback(()=>{setSheet(null);setPure(true);},[]);
+  const togglePure=useCallback(()=>{setSheet(null);setPure(v=>!v);},[]);
   // 工作台数据预热；旧会议和屋规按需打开，不在进屋时读取旧手账。
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -106,10 +104,13 @@ export function App() {
     <DailyChatPresence/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
-      {!pure&&!sheet&&<div className="villa-weather" aria-label="上海当前天气">
-        <span>上海 · {weatherMode==="live"?(shanghai?shanghai.label+(Number.isFinite(shanghai.temperature)?" "+Math.round(shanghai.temperature)+"°":"")+(weatherStatus==="offline"?"（缓存）":""):weatherStatus==="offline"?"暂不可用":"同步中"):{clear:"晴天预览",cloudy:"阴天预览",rain:"雨天预览",snow:"雪天预览"}[weatherMode]}{dayMode==="auto"&&asleep?" · 休息中":""}</span>
+      {!pure&&!sheet&&<div className="villa-weather" aria-label="上海天气和时段">
+        <span>上海 · {weatherLabel}{dayMode==="auto"&&asleep?" · 休息中":""}</span>
       </div>}
-      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} mode={mode} onView={goFloorView} onPure={enterPure} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
+      {!sheet&&<button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?"恢复界面":"隐藏界面"} onClick={togglePure}>
+        <span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>{!pure&&<path d="m4 3 16 18"/>}</svg></span>
+      </button>}
+      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDay={()=>setDayMode(nextDayMode)} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})}/>}
     </main>
     <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
     {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close}/>}

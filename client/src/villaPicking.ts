@@ -67,10 +67,10 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
       if(shown)node.style.transform="translate("+m.x+"px,"+m.y+"px) translate(-50%,-50%)";
     }
   }
-  function pick(clientX:number,clientY:number,view:FloorView):SceneAction|null{
+  function pick(clientX:number,clientY:number,view:FloorView,pure=false):SceneAction|null{
     const rect=canvas.getBoundingClientRect(),x=clientX-rect.left,y=clientY-rect.top;
     if(x<0||y<0||x>rect.width||y>rect.height)return null;
-    update(view,false);
+    update(view,pure);
     const hit=hitAt(x,y);
     // Priority is small book > dining table > floor, not nearest
     // arbitrary mesh. A nearer wall/floor still blocks an expanded target.
@@ -79,7 +79,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     }
     if(!hit)return null;
     const p=hit.point;
-    if(groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"){
+    if(!pure&&groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"){
       if(Math.abs(p.x-journal.x)<.22&&Math.abs(p.z-journal.z)<.18&&Math.abs(p.y-journal.y)<.16)return "journal";
       if(Math.hypot(p.x-dining.x,p.z-dining.z)<.51&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
     }

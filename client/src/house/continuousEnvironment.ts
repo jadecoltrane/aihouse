@@ -26,8 +26,8 @@ export function awakeLighting(hour:number){
   const h=((hour%24)+24)%24;
   return smoothStep((h-6)*60)*smoothStep((23-h)*300);
 }
-export function clockWeights(date:Date):PhaseWeights {
-  const hour=localHour(date);
+export function clockWeights(date:Date|number):PhaseWeights {
+  const hour=typeof date==="number"?date:localHour(date);
   for(let i=1;i<clockStops.length;i++){
     const [end,b]=clockStops[i]!,[start,a]=clockStops[i-1]!;
     if(hour<=end){

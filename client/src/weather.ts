@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import type {DayPhase} from "./houseConfig";
 
 export type WeatherMode="live"|"clear"|"cloudy"|"rain"|"snow";
 export type WeatherMix={cloud:number;rain:number;snow:number;wind:number;mist:number};
@@ -8,7 +9,7 @@ const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const numeric=(v:unknown,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
 export function decodeWeather(c:Record<string,unknown>):WeatherReading{
   const code=numeric(c.weather_code,-1);
-  if(code<0)throw Error("Weather code missing");
+  if(![0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code))throw Error("Weather code missing or unknown");
   const snow=[71,73,75,77,85,86].includes(code);
   const rain=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code);
   const mist=code===45||code===48;
@@ -23,28 +24,33 @@ export const PREVIEW_WEATHER:Record<Exclude<WeatherMode,"live">,WeatherMix>={
   rain:{cloud:1,rain:.78,snow:0,wind:.42,mist:.23},
   snow:{cloud:.82,rain:0,snow:.75,wind:.18,mist:.14},
 };
-const KEY="aihouse-shanghai-weather-v1",INTERVAL=15*60*1000,MAX_AGE=2*60*60*1000;
+const INTERVAL=15*60*1000,MAX_AGE=30*60*1000;
 const ENDPOINT="https://api.open-meteo.com/v1/forecast?latitude=31.2304&longitude=121.4737&current=temperature_2m,weather_code,cloud_cover,rain,showers,snowfall,wind_speed_10m&timezone=Asia%2FShanghai";
-/**
- * 默认使用上海实时天气；接口失败时只沿用两小时内的有效缓存。
- * 实况和缓存都不可用时，天气效果保持中性，场景昼夜继续由
- * houseConfig.dayPhaseFor 按清晨、正午、傍晚、夜晚切换；不伪造实况天气。
- */
-function cached():WeatherReading|null{
-  try{
-    const v=JSON.parse(localStorage.getItem(KEY)??"null") as WeatherReading|null;
-    if(v&&Number.isFinite(v.at)&&Date.now()-v.at<MAX_AGE&&typeof v.label==="string"&&v.mix&&
-      Object.keys(CLEAR_WEATHER).every(k=>Number.isFinite(v.mix[k as keyof WeatherMix])))return v;
-  }catch{/* restricted storage */}
-  return null;
+export type WeatherStatus="loading"|"live"|"offline";
+// Shanghai uses UTC+8 year-round, independently of the viewing phone's zone.
+export function shanghaiHour(date:Date){
+  return ((date.getTime()/3600000+8)%24+24)%24;
+}
+const PHASE_LABEL:Record<DayPhase,string>={morning:"清晨",day:"正午",dusk:"傍晚",night:"夜晚"};
+const PREVIEW_LABEL={clear:"晴天预览",cloudy:"阴天预览",rain:"雨天预览",snow:"雪天预览"} as const;
+export function resolveShanghaiWeather(mode:WeatherMode,reading:WeatherReading|null,status:WeatherStatus,phase:DayPhase,now=Date.now()){
+  if(mode!=="live")return {mix:PREVIEW_WEATHER[mode],label:PREVIEW_LABEL[mode]};
+  if(status==="live"&&reading&&now-reading.at>=0&&now-reading.at<MAX_AGE){
+    return {mix:reading.mix,label:reading.label+(Number.isFinite(reading.temperature)?" "+Math.round(reading.temperature)+"°":"")};
+  }
+  // No fake “sunny” label and no stale rain/snow on failure. The existing
+  // continuous four-phase sky handles the current Shanghai time.
+  return {mix:CLEAR_WEATHER,label:PHASE_LABEL[phase]};
 }
 export function useShanghaiWeather(){
-  const [reading,setReading]=useState<WeatherReading|null>(cached);
-  const [status,setStatus]=useState<"loading"|"live"|"offline">("loading");
+  const [reading,setReading]=useState<WeatherReading|null>(null);
+  const [status,setStatus]=useState<WeatherStatus>("loading");
   useEffect(()=>{
-    let stopped=false,lastAttempt=0,active:AbortController|null=null;
+    let stopped=false,lastAttempt=0,lastReadingAt=0,active:AbortController|null=null;
     async function refresh(){
-      if(stopped||document.hidden||active||Date.now()-lastAttempt<INTERVAL)return;
+      if(stopped||document.hidden)return;
+      if(lastReadingAt&&Date.now()-lastReadingAt>=MAX_AGE){lastReadingAt=0;setReading(null);setStatus("offline");}
+      if(active||Date.now()-lastAttempt<INTERVAL)return;
       lastAttempt=Date.now();
       const request=new AbortController();active=request;
       const timeout=window.setTimeout(()=>request.abort(),10000);
@@ -55,10 +61,9 @@ export function useShanghaiWeather(){
         if(!data.current)throw Error("Weather data unavailable");
         const next=decodeWeather(data.current);
         if(stopped)return;
-        setReading(next);setStatus("live");
-        try{localStorage.setItem(KEY,JSON.stringify(next));}catch{/* optional cache */}
+        lastReadingAt=next.at;setReading(next);setStatus("live");
       }catch{
-        if(!stopped){setStatus("offline");setReading(old=>old&&Date.now()-old.at<MAX_AGE?old:null);}
+        if(!stopped){lastReadingAt=0;setStatus("offline");setReading(null);}
       }finally{window.clearTimeout(timeout);if(active===request)active=null;}
     }
     void refresh();

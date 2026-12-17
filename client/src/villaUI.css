@@ -12,7 +12,7 @@
 .villa-camera-menu button{min-width:40px;min-height:36px;padding:3px 8px;border-radius:11px;font-size:12px;font-weight:600}
 .villa-camera-menu button[aria-pressed=true]{background:#ead0c5;color:#694435}
 .villa-menu-cycle{display:inline-flex;align-items:center;gap:5px}
-.villa-menu-pure{width:100%;background:#f3e7d3;color:#694435}
+.villa-menu-house{width:100%;background:#f3e7d3;color:#694435}
 .villa-dock-layer{position:absolute;z-index:30;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translate3d(-50%,0,0);display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
 .villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
 .villa-dock{pointer-events:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:5px 7px;border-radius:32px;background:#fff9efce;box-shadow:0 2px 10px #63412b1a;touch-action:none}
@@ -67,7 +67,7 @@
 .villa-avatar-wrap{position:relative;flex:none}
 
 /* Weather is a single display-only line, top-left; previews live in 更多. */
-.villa-weather{position:absolute;left:12px;top:calc(9px + env(safe-area-inset-top));z-index:30;border-radius:999px;padding:7px 13px;background:#fff9efed;color:#795b49;box-shadow:0 2px 12px #63412b24;max-width:62%;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.villa-weather{pointer-events:none;position:absolute;left:12px;top:calc(9px + env(safe-area-inset-top));z-index:30;border-radius:999px;padding:7px 13px;background:#fff9efed;color:#795b49;box-shadow:0 2px 12px #63412b24;max-width:62%;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Journal entry: bottom-left circle; badge counts cards waiting on the workbench. */
 .villa-journal-btn{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:grid;place-items:center;width:46px;height:46px;min-height:46px;border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;touch-action:manipulation}
@@ -110,3 +110,10 @@
 .villa-member-bubble{bottom:calc(128px + env(safe-area-inset-bottom))}
 /* Passive counts only: never a toast or a repeated prompt. */
 .chat-unread-badge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;border-radius:999px;background:#d44e75;color:white;font-size:10px;font-weight:700;line-height:1;border:1px solid #fff;box-shadow:0 1px 5px #9e476a30;pointer-events:none}
+
+/* Quiet viewing has its own small, persistent control; the hit area stays
+   finger-sized even when the rest of the interface is hidden. */
+.villa-quiet-toggle{position:absolute;top:calc(5px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));z-index:32;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;touch-action:manipulation;color:#795b49;cursor:pointer}
+.villa-quiet-toggle>span{width:29px;height:29px;display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;background:#fff9efc9;box-shadow:0 1px 5px #63412b20}
+.villa-pure .villa-quiet-toggle>span{background:#fff9efb3}
+.villa-quiet-toggle:focus-visible{outline:2px solid #795b49;outline-offset:1px;border-radius:50%}

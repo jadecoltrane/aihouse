@@ -11,7 +11,8 @@ export function memberChatSheet(memberId:MemberChatId, group=false):ChatSheet {
   return {kind:"chat",channel:group?"group":memberId,memberId};
 }
 export type SheetHeight = number;
-export const TAP_SLOP = 9;
+export const TAP_SLOP = 6;
+export const TAP_PATH_SLOP = 10;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
 /** 工作台抽屉默认约 70dvh；
@@ -33,28 +34,52 @@ export function dragSheet(height: SheetHeight, delta: number, viewportH=800): Sh
 type Sample = {id:number;x:number;y:number;time:number};
 export function createTapTracker(){
   const pointers=new Set<number>();
-  let start:Sample|null=null,blocked=false;
+  let start:Sample|null=null,previous:Sample|null=null,path=0,blocked=false;
+  const move=(s:Sample)=>{
+    if(!start||!previous||!pointers.has(s.id)||s.id!==start.id||blocked)return false;
+    path+=Math.hypot(s.x-previous.x,s.y-previous.y);previous=s;
+    if(Math.hypot(s.x-start.x,s.y-start.y)>TAP_SLOP||path>TAP_PATH_SLOP)blocked=true;
+    return !blocked;
+  };
   return {
-    down(s:Sample){pointers.add(s.id);if(pointers.size===1){start=s;blocked=false;}else blocked=true;},
-    move(s:Sample){if(start&&s.id===start.id&&Math.hypot(s.x-start.x,s.y-start.y)>TAP_SLOP)blocked=true;},
+    down(s:Sample,eligible=true){
+      if(pointers.size===0){start=previous=s;path=0;blocked=!eligible;}
+      else blocked=true;
+      pointers.add(s.id);
+      return !blocked;
+    },
+    move,
+    block(){blocked=true;},
     up(s:Sample):"tap"|"hold"|null{
-      const first=start;const valid=!!first&&first.id===s.id&&!blocked&&pointers.size===1&&Math.hypot(s.x-first.x,s.y-first.y)<=TAP_SLOP;
-      pointers.delete(s.id);if(!pointers.size){start=null;blocked=false;}
+      const first=start;
+      const valid=pointers.size===1&&move(s);
+      pointers.delete(s.id);if(!pointers.size){start=previous=null;blocked=false;}
       if(!valid||!first)return null;
       const elapsed=s.time-first.time;
       return elapsed>=HOLD_MS?"hold":elapsed>=0&&elapsed<=TAP_MS?"tap":null;
     },
-    cancel(id:number){if(!pointers.delete(id))return false;blocked=true;if(!pointers.size)start=null;return true;},
-    reset(){pointers.clear();start=null;blocked=false;}
+    cancel(id:number){if(!pointers.delete(id))return false;blocked=true;if(!pointers.size)start=previous=null;return true;},
+    reset(){pointers.clear();start=previous=null;blocked=false;}
   };
 }
 export function createFloorDoubleTap(){
-  let last:{floor:string;x:number;y:number;time:number}|null=null;
-  return (floor:string|null,x:number,y:number,time:number)=>{
+  let last:{floor:string;x:number;y:number;time:number;pointerType:string}|null=null;
+  return (floor:string|null,x:number,y:number,time:number,pointerType="")=>{
     if(!floor){last=null;return false;}
-    const hit=!!last&&last.floor===floor&&time-last.time>=0&&time-last.time<=340&&Math.hypot(x-last.x,y-last.y)<=28;
-    last=hit?null:{floor,x,y,time};return hit;
+    const hit=!!last&&last.floor===floor&&last.pointerType===pointerType&&time-last.time>=0&&time-last.time<=340&&Math.hypot(x-last.x,y-last.y)<=28;
+    last=hit?null:{floor,x,y,time,pointerType};return hit;
   };
+}
+// Camera motion includes damping, pan, fly and zoom, not OrbitControls' start/end
+// events (which also fire for stationary taps).
+export function cameraPoseChanged(a:readonly number[],b:readonly number[]){
+  return a.some((value,i)=>Math.abs(value-b[i]!)>1e-5);
+}
+export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:string,pure:boolean,doubleFloor:ReturnType<typeof createFloorDoubleTap>):SceneAction|null{
+  if(action==="f1"||action==="f2"||action==="f3")return doubleFloor(action,s.x,s.y,s.time,pointerType)?action:null;
+  doubleFloor(null,0,0,0);
+  // Existing workbench objects open immediately on a single tap; no double-tap wait.
+  return !pure&&(action==="journal"||action==="projects")?action:null;
 }
 export type DayMode = "auto" | "morning" | "day" | "dusk" | "night";
 export function nextDayMode(mode:DayMode):DayMode {return ({auto:"morning",morning:"day",day:"dusk",dusk:"night",night:"auto"} as const)[mode];}

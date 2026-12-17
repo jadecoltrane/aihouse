@@ -73,7 +73,11 @@ export const ROOM_ORDER: RoomName[] = [
 export type DayPhase = "morning" | "day" | "dusk" | "night";
 
 export function dayPhaseFor(date: Date): DayPhase {
-  const mins = date.getHours() * 60 + date.getMinutes();
+  return dayPhaseForHour(date.getHours()+date.getMinutes()/60);
+}
+
+export function dayPhaseForHour(hour: number): DayPhase {
+  const mins = hour * 60;
   if (mins >= 5 * 60 + 30 && mins < 10 * 60 + 30) return "morning";
   if (mins >= 10 * 60 + 30 && mins < 17 * 60) return "day";
   if (mins >= 17 * 60 && mins < 19 * 60 + 30) return "dusk";
