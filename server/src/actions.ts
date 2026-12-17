@@ -28,8 +28,8 @@ const TEAM = [
   { id: "chii", name: "叽", role: "总执行官 · 中间站长", animal: "chick" as const, sort: 0 },
   { id: "gemini", name: "Gemini", role: "复杂分析 · 对外输出", animal: "gemini" as const, sort: 1 },
   { id: "grok", name: "Grok", role: "长分析 · 网上调研 · 最新时讯", animal: "grok" as const, sort: 2 },
-  { id: "gpt-chat", name: "GPT Chat", role: "网页日常 · 普通代码", animal: "codex" as const, sort: 3 },
-  { id: "gpt-astra", name: "GPT Astra", role: "CLI 攻坚 · 难代码", animal: "codex" as const, sort: 4 },
+  { id: "gpt-chat", name: "GPT Chat", role: "普通任务 · 命令行 6.2 Sol", animal: "codex" as const, sort: 3 },
+  { id: "gpt-astra", name: "GPT Astra", role: "难任务 · 命令行 6.3 Astra", animal: "codex" as const, sort: 4 },
 ];
 
 const STATUS_LABEL: Record<string, string> = {

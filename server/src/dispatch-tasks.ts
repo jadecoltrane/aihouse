@@ -19,16 +19,22 @@ async function list(ctx:Ctx){
  const [live,recent]=await Promise.all([db.select().from(table).where(inArray(table.state,[...pending,...active])),db.select().from(table).orderBy(desc(table.createdAt)).limit(100)]);
  return [...new Map([...recent,...live].map(t=>[t.id,t])).values()].sort((a,b)=>b.createdAt-a.createdAt);
 }
-/** 本地队列直跑成员（主人 2026-12-14 定，取消排队等小叽预检）：
- *  CLI 成员建单即 ready、brief=原任务、risk=""，门铃带任务 JSON 落桥的
- *  本地队列由执行器直接跑；gpt-chat 仍走 web_wait 人工转交（不带任务）；
- *  chii 是主持人本人，保持 queued 旧流程。 */
-const CLI_DIRECT:Task["memberId"][]=["gemini","grok","gpt-astra"];
+/** 本地队列直跑成员（主人 2026-12-14 定，取消排队等小叽预检；
+ *  2026-12-17 起 gpt-chat 也并入）：CLI 成员建单即 ready、brief=原任务、
+ *  risk=""，门铃带任务 JSON 落桥的本地队列由执行器直接跑；chii 是
+ *  主持人本人，保持 queued 旧流程。gpt-chat 不再走 web_wait 人工
+ *  转交（网页端额度与 CLI 共用，Jade 2026-12-17 定）：它在执行器
+ *  侧是普通任务档（命令行 6.2 Sol 高档），gpt-astra 是难任务档
+ *  （命令行 6.3 Astra 中档），具体模型参数在桥的成员 CLI 配置里
+ *  （ROUND_TABLE_CLI_GPT_CHAT / ROUND_TABLE_CLI_GPT_ASTRA），不在
+ *  这里写死。web_wait/web_sent 状态与 handoff/request_stop 主机
+ *  操作只为历史行保留兼容，新任务不再进入。 */
+const CLI_DIRECT:Task["memberId"][]=["gemini","grok","gpt-chat","gpt-astra"];
 async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string){
  const now=Date.now();
  const direct=CLI_DIRECT.includes(memberId);
  const row:Task={id:"T-"+crypto.randomUUID(),memberId,task,
-  state:direct?"ready":memberId==="gpt-chat"?"web_wait":"queued",
+  state:direct?"ready":"queued",
   risk:"",brief:direct?task:"",result:"",createdAt:now,updatedAt:now,revision:0};
  await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);
  await ctx.executePrivileged(privileged.ringDispatchDoorbell,direct?{task:{id:row.id,memberId,task}}:{}).catch(()=>{});
@@ -64,14 +70,13 @@ async function update(ctx:Ctx,row:Task,patch:Partial<Pick<Task,"state"|"risk"|"b
  if(!next)throw Error("任务已更新，请刷新后再试");
  ctx.invalidateQueries(["dispatchTasks"]);return next;
 }
-const nextReady=(row:Task):State=>row.memberId==="gpt-chat"?"web_wait":"ready";
 function requireState(row:Task,allowed:State[]){if(!allowed.includes(row.state))throw Error("任务状态已经变了，请刷新");}
 export const dispatchActions={
  listDispatchTasks:defineAction({description:"Read private dispatch receipts, merging local executor results first; never wakes members.",request:z.object({}),response:z.object({tasks:z.array(taskShape)}),privileged:[privileged.readDispatchResults],async handler(ctx){await mergeDispatchResults(ctx);return {tasks:await list(ctx)};}}),
- createDispatchTask:defineAction({description:"Jade submits one named task: CLI members go straight to the local queue and run without Chii preflight; GPT Chat waits for web handoff; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task);}}),
+ createDispatchTask:defineAction({description:"Jade submits one named task: CLI members (including GPT Chat, now a local CLI member) go straight to the local queue and run without Chii preflight; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task);}}),
  controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
-  if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:nextReady(row)});
+  if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:"ready"});
    if(CLI_DIRECT.includes(row.memberId))await ctx.executePrivileged(privileged.ringDispatchDoorbell,{task:{id:row.id,memberId:row.memberId,task:row.brief||row.task}}).catch(()=>{});
    else await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
    return next;}
@@ -90,7 +95,7 @@ export const dispatchActions={
   switch(args.op){
    case "preflight":
     requireState(row,["queued"]);if(!args.brief||args.risk===undefined)throw Error("preflight requires brief and explicit risk review");
-    patch={brief:args.brief,risk:args.risk,state:args.risk?"approval":nextReady(row)};break;
+    patch={brief:args.brief,risk:args.risk,state:args.risk?"approval":"ready"};break;
    case "claim":requireState(row,["ready"]);patch={state:"starting"};break;
    case "started":requireState(row,["starting"]);patch={state:"running"};break;
    case "handoff":requireState(row,["web_wait"]);patch={state:"web_sent"};break;

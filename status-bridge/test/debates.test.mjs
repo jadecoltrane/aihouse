@@ -54,9 +54,11 @@ test("timeouts, duplicate, stale, PASS, truncation, bad output and 3-gram",()=>{
   const w=next(x);op(x,{op:"land",member:w.member,turn_id:w.turn_id,body:"x",usage:{input:9999,output:1}});assert.equal(x.reason,"adapter_budget_violation");assert.equal(x.active_speaker,null);
 });
 test("private web requires sanitized topic; no raw topic in model prompt",()=>{
-  assert.throws(()=>createDebate({question:"PRIVATE",privacy:"private",type:"listen",participants:["gpt-chat","gemini"]}),/sanitized/);
+  // 网页通道只剩 Gemini 显式选 web：gpt-chat 走 CLI 后，私密辩论不再因它要求脱敏话题。
+  assert.throws(()=>createDebate({question:"PRIVATE",privacy:"private",type:"listen",participants:["gpt-chat","gemini"],geminiChannel:"web"}),/sanitized/);
+  assert.doesNotThrow(()=>createDebate({question:"PRIVATE",privacy:"private",type:"listen",participants:["gpt-chat","gemini"]}));
   const d=createDebate({question:"PRIVATE",safeTopic:"safe",privacy:"private",type:"listen",participants:["gpt-chat","gemini"],geminiChannel:"web"});
-  const g=next(d);assert.equal(g.channel,"web");assert.ok(!JSON.stringify(g.packet).includes("PRIVATE"));
+  const g=next(d);assert.equal(g.channel,g.member==="gemini"?"web":"cli");assert.ok(!JSON.stringify(g.packet).includes("PRIVATE"));
 });
 test("public Git debate archive is read-only for history and blocks all new writes to room-journal",async()=>{
   const historical=createDebate({question:"legacy public topic",privacy:"public",type:"listen",participants:["gemini","grok"]},1000);
@@ -102,7 +104,7 @@ test("bridge refuses parallel mic and unauthorized lease; alternating lamps",()=
 test("four-person two-round cap and Gemini one seat channel",()=>{
   const d=createDebate({question:"Decision",privacy:"public",type:"listen",participants:["chii","gemini","grok","gpt-chat"],geminiChannel:"web"});
   assert.equal(d.maxRounds,2);assert.equal(d.maxTurns,12);assert.equal(d.budget,16000);
-  for(let i=0;i<4;i++){const g=next(d);if(g.member==="gemini")assert.equal(g.channel,"web");land(d,g,i%2?"oppose":"support");}
+  for(let i=0;i<4;i++){const g=next(d);if(g.member==="gemini")assert.equal(g.channel,"web");if(g.member==="gpt-chat")assert.equal(g.channel,"cli");land(d,g,i%2?"oppose":"support");}
   while(d.state!=="SUMMARIZING"){const g=next(d);if(!g.turn_id)break;land(d,g,"oppose");}
   assert.equal(d.round,2);assert.ok(d.turns.length<=8);assert.ok(d.spent<=13600);
 });

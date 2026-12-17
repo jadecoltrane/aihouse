@@ -1,6 +1,5 @@
 // Host-only explicit runner, no autonomous wake, no agent-to-agent call.
 import {configuredArgv,createCliAdapter} from "./member-adapter.mjs";
-import {hostWebSlot} from "./web-slot.mjs";
 import {authenticateProjectActor} from "../../server/src/project-auth.mjs";
 const BASE=process.env.BRIDGE_URL||"http://127.0.0.1:18790";
 const token=process.env.ROUND_TABLE_MEMBER_TOKEN;
@@ -32,11 +31,13 @@ async function main(){
   authenticateProjectActor("chii",token);
   if(!/^[DV]-[0-9a-f]{12}$/.test(id??""))throw Error("usage: debate-run.mjs <debate id>");
   const d=await read();if(d.state==="DONE")return;
-  const slot=d.privacy==="public"&&d.participants.includes("gpt-chat")&&process.env.ROOM_DISPATCH_WEB_SLOT==="1"?hostWebSlot():null;
+  // gpt-chat 自 2026-12-17 起走 CLI 适配器（DEBATE_ADAPTER_GPT_CHAT），
+  // 不再占网页槽；网页槽代码（web-slot.mjs）只留给圆桌网页派活显式使用。
+  const slot=null;
   if(d.state!=="SUMMARIZING"){
     if(slot)await slot.preflight();
     // Fail before consuming any budget if a required adapter is absent.
-    for(const member of new Set([...d.participants,"grok"]))if(!(slot&&member==="gpt-chat"))adapter(member,member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli");
+    for(const member of new Set([...d.participants,"grok"]))if(!(slot&&member==="gpt-chat"))adapter(member,member==="gemini"?d.geminiChannel:"cli");
   }
   const host=await startLease("debate-host","chii");
   process.on("SIGINT",stop);process.on("SIGTERM",stop);

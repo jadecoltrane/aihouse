@@ -314,6 +314,8 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 
 网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署与圆桌接入详见 ../room/README.md。
 
+**2026-12-17 起 GPT 派活不再走网页端（Jade 定，网页与 CLI 额度共用）**：空间派活里 gpt-chat 与其他 CLI 成员一样建单即 ready、由本地队列执行器（`src/dispatch-local-queue.mjs`）直跑，不再 web_wait 人工转交；辩论里 gpt-chat 的 channel 也是 cli（`DEBATE_ADAPTER_GPT_CHAT`）。分工档位：gpt-chat = 普通任务档，gpt-astra = 难任务档。执行器模型选择只认主机配置的成员 CLI argv——`ROUND_TABLE_CLI_GPT_CHAT` 应配置为命令行 6.2 Sol 高档的 codex 调用、`ROUND_TABLE_CLI_GPT_ASTRA` 为命令行 6.3 Astra 中档，参数形式以主机现有 codex 配置为准，代码里不写死模型名与参数。注意：本机配置目前只有 `ROUND_TABLE_CLI_GPT_ASTRA`，`ROUND_TABLE_CLI_GPT_CHAT` 与 `DEBATE_ADAPTER_GPT_CHAT` 尚未配置；在补上之前，gpt-chat 的派活/辩论会在执行器侧如实失败（结果写明成员未配置），不会假装跑过。网页派活租约（web-dispatch）只剩 Gemini 网页任务与历史行兼容用途，新 GPT 任务不要再用它起租约。
+
 ## 协作流程、手账与工作台拍板（单一事实源指针）
 
 协作规矩、7 条核心宪法、双模式审级与卡片全人话要求统一收在 [../WORKFLOW.md](../WORKFLOW.md)，手账细节见 [../room/README.md](../room/README.md)；这里只保留桥端运行与命令行接线：

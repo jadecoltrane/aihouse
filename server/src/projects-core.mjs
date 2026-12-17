@@ -2,7 +2,7 @@
 // or lease dependency, and no host-only APIs: the public-archive sealing
 // lives in projects.mjs, which re-exports everything here for the bridge.
 export const STATES = ["OPEN","OPINIONS","DECISION","EXECUTING","REVIEWING","SIGN_OFF","ARCHIVED","PAUSED","CANCELLED"];
-export const ROLES = {chii:"主持人",gemini:"策划官 / 默认验收官",grok:"外部情报官","gpt-chat":"日常代码执行官 · 网页 GPT","gpt-astra":"攻坚执行官 · CLI Astra",claude:"预留"};
+export const ROLES = {chii:"主持人",gemini:"策划官 / 默认验收官",grok:"外部情报官","gpt-chat":"日常代码执行官 · CLI 6.2 Sol","gpt-astra":"攻坚执行官 · CLI 6.3 Astra",claude:"预留"};
 const MEMBERS = ["gemini","grok","gpt-chat","gpt-astra"];
 const HOST = "chii";
 const isGPT = a => a==="gpt-chat"||a==="gpt-astra";

@@ -23,7 +23,9 @@ export function createDebate(a,now=Date.now()){
   if(!["public","private"].includes(a.privacy)||!valid(a.question,300)||!["listen","decision"].includes(a.type))fail("invalid debate");
   if(!Array.isArray(a.participants)||a.participants.length<2||a.participants.length>4||new Set(a.participants).size!==a.participants.length||a.participants.some(x=>!MEMBERS.includes(x)))fail("select 2–4 unique members");
   const channel=a.geminiChannel??"cli";if(!["web","cli"].includes(channel))fail("invalid Gemini channel");
-  const web=a.participants.includes("gpt-chat")||(a.participants.includes("gemini")&&channel==="web");
+  // gpt-chat 自 2026-12-17 起走 CLI（命令行 6.2 Sol），不再算网页通道；
+  // web 只剩 Gemini 显式选 web 时成立（私密辩论的脱敏话题要求只管它）。
+  const web=a.participants.includes("gemini")&&channel==="web";
   if(a.privacy==="private"&&web&&!valid(a.safeTopic,150))fail("private web debate requires Jade-approved sanitized topic");
   const ceiling=a.participants.length===4?16000:10000;
   const budget=a.budget??ceiling;
@@ -146,7 +148,7 @@ export function applyDebate(d,actor,a,now=Date.now()){
     // Fixed output cap reserves model output and reasoning. Adapter must enforce it.
     const output=Math.min(720,remaining-input);
     if(output<240){close(d,"budget");return {state:d.state};}
-    const turn_id=randomUUID(),channel=member==="gemini"?d.geminiChannel:member==="gpt-chat"?"web":"cli";
+    const turn_id=randomUUID(),channel=member==="gemini"?d.geminiChannel:"cli";
     d.active_speaker=member;d.turn_id=turn_id;d.spent+=input+output;
     d.active={id:turn_id,member,round:d.round,channel,deadline:now+300000,charge:input+output,input,output,visible:{board:Object.keys(packet.board),delta:packet.delta.map(t=>t.member)}};
     return {state:d.state,turn_id,member,channel,deadline:d.active.deadline,packet,inputCap:input,maxOutputTokens:output};

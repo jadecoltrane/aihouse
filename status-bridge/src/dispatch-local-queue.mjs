@@ -3,6 +3,12 @@
 // claim 后用成员 CLI（ROUND_TABLE_CLI_<MEMBER>）直接跑，stdin 传任务原文，
 // 结果写 state/dispatch-results/<id>.json（running→done/failed），空间
 // listDispatchTasks 时合并回 DB。不经 relay、不经小叽预检。
+// 成员与模型档（Jade 2026-12-17 定）：gpt-chat 是普通任务档，gpt-astra
+// 是难任务档，两者都走 codex 命令行、不再走网页端。模型选择不在代码里
+// 写死：ROUND_TABLE_CLI_GPT_CHAT 的 argv 由主机配置为 6.2 Sol 高档的
+// codex 调用，ROUND_TABLE_CLI_GPT_ASTRA 为 6.3 Astra 中档，参数形式以
+// 主机现有 codex 配置为准；未配置的成员会在 execute 里如实失败
+// （结果写明成员未配置），不会假装跑过。
 import { mkdir, readdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { configuredArgv, memberEnv } from "./member-adapter.mjs";
