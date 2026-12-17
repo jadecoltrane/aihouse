@@ -61,6 +61,19 @@ function Conversation({ channel }: { channel: Channel }) {
       if (query.data) didOpen.current = true;
     }
   }, [query.data, pending, reveal]);
+  // 键盘升降时抽屉连续变高变矮，消息区跟着缩放：原本贴底看最新
+  // 消息时保持贴底，避免最新一条被输入框挤出可视区又闪回来；
+  // 正在翻旧记录时不抢滚动位置。
+  const pinned = useRef(true);
+  useEffect(() => {
+    const el = thread.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const turns = [...new Map([...older, ...(query.data?.turns ?? [])].map(t => [t.seq, t])).values()].sort((a, b) => a.seq - b.seq);
   const pendingStored = pending && turns.some(t => t.requestId === pending.requestId);
@@ -134,7 +147,7 @@ function Conversation({ channel }: { channel: Channel }) {
   }, [pending, busy, latest]);
 
   return <>
-    <div ref={thread} className="daily-chat-thread" aria-label="聊天记录">
+    <div ref={thread} className="daily-chat-thread" aria-label="聊天记录" onScroll={e => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
       {query.isPending && <SheetSkeleton />}
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
       {!query.isPending && !query.isError && turns.length === 0 && !pending && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
