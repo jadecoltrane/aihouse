@@ -9,4 +9,3 @@ export function membersFor(channel: ChatChannel): readonly ChatMember[];
 export function conversationPrompt(channel: ChatChannel): string;
 export function validateReplies(raw: unknown, channel: ChatChannel): ChatReply[];
 export function parseDailyChatResponse(text: string, channel: ChatChannel): ChatReply[];
-export function generateDailyChat(args: {channel: ChatChannel; history: ChatHistoryTurn[]; message: string}): Promise<ChatReply[]>;

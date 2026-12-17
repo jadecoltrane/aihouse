@@ -3,30 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { CHAT_MEMBER_IDS, CHAT_PERSONAS, conversationPrompt, generateDailyChat, parseDailyChatResponse } from "../server/src/daily-chat-core.mjs";
+import { CHAT_MEMBER_IDS, CHAT_PERSONAS, conversationPrompt, parseDailyChatResponse } from "../server/src/daily-chat-core.mjs";
 import { listDailyChat, sendDailyChat } from "../server/src/daily-chat-store.ts";
 import { buildProjectDraft } from "../server/src/project-draft.ts";
 import * as schema from "../server/src/schema.ts";
 
 const records = CHAT_MEMBER_IDS.map(memberId => ({ memberId, content: memberId === "chii" ? "主人~，今天还好吗？" : `${CHAT_PERSONAS[memberId].name} 的话。` }));
-const modelReply = replies => ({ok:true, json:async () => ({choices:[{finish_reason:"stop",message:{content:JSON.stringify({replies})}}]})});
-const env = { AIHOUSE_CHAT_API_URL: "https://chat.example.invalid/v1/chat/completions", AIHOUSE_CHAT_API_KEY: "test", AIHOUSE_CHAT_MODEL: "test" };
-let calls = 0;
-const group = await generateDailyChat({channel:"group",history:[],message:"今天好开心"}, {env,fetcher:async (_url, req) => {
-  calls++;
-  const body = JSON.parse(req.body);
-  for(const id of CHAT_MEMBER_IDS) assert.ok(body.messages[0].content.includes(id));
-  assert.equal(body.messages.length, 2);
-  assert.equal(body.response_format.type, "json_object");
-  return modelReply(records);
-}});
-assert.equal(calls, 1);
-assert.deepEqual(group, records);
 assert.equal(new Set(Object.values(CHAT_PERSONAS).map(p=>p.voice)).size, 5);
 for (const id of CHAT_MEMBER_IDS) {
   const prompt = conversationPrompt(id);
   for (const other of CHAT_MEMBER_IDS.filter(x => x !== id)) assert.ok(!prompt.includes(`${other}（`));
-  assert.deepEqual(await generateDailyChat({channel:id,history:[],message:"聊聊"}, {env,fetcher:async () => modelReply(records.filter(r=>r.memberId===id))}), records.filter(r=>r.memberId===id));
 }
 for (const invalid of [
   records.slice(0,4),
@@ -37,9 +23,14 @@ for (const invalid of [
 ]) assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:invalid}),"group"));
 assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:[records[1]]}),"chii"));
 assert.throws(()=>parseDailyChatResponse("not json","group"));
-await assert.rejects(generateDailyChat({channel:"group",history:[],message:"hi"},{env:{},fetcher:async()=>{throw Error("must not call");}}), /尚未配置/);
-await assert.rejects(generateDailyChat({channel:"group",history:[],message:"hi"},{env,fetcher:async()=>({ok:true,json:async()=>({choices:[{finish_reason:"length",message:{content:JSON.stringify({replies:records})}}]})})}), /未完整/);
-console.log("PASS: 5 distinct personas, isolated single prompts, one fetch for group, strict validation");
+// Built-in model wiring: action must call ctx.inference, never an external
+// provider key/URL, and privileged layer must not own chat generation.
+const actionSrc = readFileSync(new URL("../server/src/daily-chat.ts", import.meta.url), "utf8");
+assert.ok(actionSrc.includes("ctx.inference.complete"));
+assert.ok(!/AIHOUSE_CHAT|executePrivileged|fetch\(/.test(actionSrc));
+const coreSrc = readFileSync(new URL("../server/src/daily-chat-core.mjs", import.meta.url), "utf8");
+assert.ok(!/AIHOUSE_CHAT|fetch\(|api[_-]?key/i.test(coreSrc));
+console.log("PASS: 5 distinct personas, isolated single prompts, built-in inference wiring, strict validation");
 
 const sql = new Database(":memory:");
 sql.exec("PRAGMA foreign_keys=ON");

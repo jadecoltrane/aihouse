@@ -1,4 +1,4 @@
-// Private everyday conversation: a single provider request per turn, with no
+// Private everyday conversation: a single built-in model request per turn, with no
 // tools, host tasks, journal writes or member-status side effects.
 export const CHAT_PERSONAS = Object.freeze({
   chii: {
@@ -66,38 +66,4 @@ export function parseDailyChatResponse(text, channel) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).length !== 1) throw Error("回复结构无效");
   return validateReplies(value.replies, channel);
-}
-
-// API URL is a trusted server configuration, never a user-provided URL.
-// One fetch only; no fallback that silently calls the model again.
-export async function generateDailyChat({channel, history, message}, {env = process.env, fetcher = fetch} = {}) {
-  const url = env.AIHOUSE_CHAT_API_URL;
-  const key = env.AIHOUSE_CHAT_API_KEY;
-  const model = env.AIHOUSE_CHAT_MODEL;
-  if (!url || !key || !model) throw Error("日常聊天服务尚未配置");
-  const endpoint = new URL(url);
-  if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname))) {
-    throw Error("日常聊天服务地址不安全");
-  }
-  const response = await fetcher(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: conversationPrompt(channel) },
-        { role: "user", content: JSON.stringify({ history, message }) },
-      ],
-      response_format: { type: "json_object" },
-    }),
-    redirect: "error",
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!response.ok) throw Error("日常聊天服务暂时不可用");
-  const data = await response.json();
-  const choice = data?.choices?.[0];
-  if (choice?.finish_reason !== "stop" || typeof choice?.message?.content !== "string") {
-    throw Error("日常聊天回复未完整生成");
-  }
-  return parseDailyChatResponse(choice.message.content, channel);
 }
