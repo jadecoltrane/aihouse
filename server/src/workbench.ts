@@ -2,6 +2,7 @@ import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { and, desc, eq, ne } from "drizzle-orm";
 import * as schema from "./schema";
+import { buildProjectDraft } from "./project-draft";
 
 /**
  * 别墅工作台（最小版）：仓库仍是干活的地方，这里只看和拍板。
@@ -581,6 +582,19 @@ export const workbenchActions = {
       );
       const projects = await ensureAndSyncProjects(ctx, hostProjects);
       return { projects };
+    },
+  }),
+
+  draftWorkbenchProject: defineAction({
+    description: "Turn a one-line idea into an editable project draft without creating a project or dispatching work.",
+    request: z.object({ idea: z.string().trim().min(1).max(400) }),
+    response: z.object({
+      name: z.string().min(1).max(60),
+      summary: z.string().min(1).max(400),
+      steps: z.array(z.object({ title: z.string().min(1).max(120) })).min(1).max(30),
+    }),
+    async handler(_ctx, { idea }) {
+      return buildProjectDraft(idea);
     },
   }),
 

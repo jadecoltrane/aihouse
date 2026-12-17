@@ -322,3 +322,29 @@ bridge-exec 或成员自发互唤。失联 180s 回收，单麦最多 5min，桥
 底部展示层最新规则：TeamBar/DispatchCard 内 useMemo 聚合四席，GPT Chat/Astra 任一 working 绿、否则灰；详细派活卡两行独立，默认空闲者（皆空闲优先 Chat），显式选择后固定真实目标。展示槽位配置数组 DISPLAY_SEATS，未来 Claude 可加一项；后端双身份不迁移，抽屉历史保留真实署名。
 
 红队持麦时服务端拒绝 PASS 或照抄开局一致立场（仍直接过麦，不重跑）；低预算总结优先裁剪立场板/焦点、保留至少 100 输出额度，让主持适配器产出短总结，无法满足才机械兜底。
+
+## 私密日常手账聊天（0016）
+
+「日常」页新增群聊和五个独立单聊。不是原公开手账留言、圆桌、辩论或
+派活；不会亮灯或唤醒成员。日常回复来自**一个配置好的模型**对五个不同
+人设的模拟，不是把消息实际发给五个外部 AI。群聊每轮一次调用，五条
+成员回复全部校验成功才整轮保存；前端错峰显示。失败的用户消息保留，
+同一请求号可重试，不重复保存已完成的回复。
+
+部署（仅可信服务器/特权层环境变量，可沿用本机桥的 secrets.env；勿提交）：
+
+- `AIHOUSE_CHAT_API_URL`：可信 OpenAI-compatible Chat Completions 完整 URL，支持 JSON object response format（HTTPS，或可信本机 loopback HTTP）。
+- `AIHOUSE_CHAT_API_KEY`：该服务凭据。
+- `AIHOUSE_CHAT_MODEL`：提供商真实支持的模型 ID。
+
+没有配置或调用/结构校验失败时，界面显示失败并允许重试，不伪造回复。
+仅把当前会话最近 8 个成功轮次和本轮消息传给已配置模型；单聊不传其他
+会话。需确认模型提供商的数据处理/留存政策，以及空间仅 Jade 可访问，
+再上线聊天。聊天记录只进 app.db 的 `daily_chat_conversations` 与
+`daily_chat_turns`；旧手账分支和任务表不参与。每轮序号与 JSON 数组位置
+确定消息顺序，`created_at` 和 `completed_at` 记录发送/完成时间；
+可用 SQLite `json_each(replies_json)` 按 memberId 查询。0016 独立新增，
+可在 0015 基础上重复执行，无旧表数据改动。
+
+本地验收：`bun scripts/check-daily-chat.mjs`（临时内存数据库、模拟模型，不接触线上 app.db）；
+上线仍须用实际 SDK 构建环境和模型配置验证真实回复及移动端体验。

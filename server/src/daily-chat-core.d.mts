@@ -1,0 +1,12 @@
+export type ChatMember = "chii" | "gemini" | "grok" | "gpt-chat" | "gpt-astra";
+export type ChatChannel = "group" | ChatMember;
+export type ChatReply = { memberId: ChatMember; content: string };
+export type ChatHistoryTurn = { message: string; replies: ChatReply[] };
+export const CHAT_PERSONAS: Readonly<Record<ChatMember, { name: string; voice: string }>>;
+export const CHAT_MEMBER_IDS: readonly ChatMember[];
+export const CHAT_CHANNELS: readonly ChatChannel[];
+export function membersFor(channel: ChatChannel): readonly ChatMember[];
+export function conversationPrompt(channel: ChatChannel): string;
+export function validateReplies(raw: unknown, channel: ChatChannel): ChatReply[];
+export function parseDailyChatResponse(text: string, channel: ChatChannel): ChatReply[];
+export function generateDailyChat(args: {channel: ChatChannel; history: ChatHistoryTurn[]; message: string}): Promise<ChatReply[]>;

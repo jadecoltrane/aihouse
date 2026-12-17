@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
+import { generateDailyChat } from "./daily-chat-core.mjs";
 import { createRoomService } from "./room.mjs";
 import { appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
@@ -52,7 +53,18 @@ const journal = createRoomService();
 const publicProjects = createProjectService(createPublicProjectStore());
 const publicDebates = createDebateService(createPublicDebateStore());
 
+const dailyChatMember = z.enum(["chii", "gemini", "grok", "gpt-chat", "gpt-astra"]);
+const dailyChatReply = z.object({ memberId: dailyChatMember, content: z.string().min(1).max(600) });
 export const privileged = definePrivilegedContracts({
+  dailyChatGenerate: {
+    request: z.object({
+      channel: z.enum(["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"]),
+      message: z.string().min(1).max(2000),
+      history: z.array(z.object({ message: z.string().max(2000), replies: z.array(dailyChatReply).max(5) })).max(8),
+    }),
+    response: z.object({ replies: z.array(dailyChatReply).min(1).max(5) }),
+    timeoutMs: 30000,
+  },
   roomView: {
     request: z.object({}),
     response: z.object({
@@ -233,6 +245,9 @@ export const privileged = definePrivilegedContracts({
 });
 
 export const privilegedHandlers = definePrivilegedHandlers(privileged, {
+  async dailyChatGenerate(args) {
+    return { replies: await generateDailyChat(args) };
+  },
   async roomView() {
     return journal.view();
   },

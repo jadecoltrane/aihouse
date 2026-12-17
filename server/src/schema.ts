@@ -1,4 +1,5 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const members = sqliteTable("members", {
   id: text("id").primaryKey(),
@@ -161,3 +162,42 @@ export const dispatchTasks=sqliteTable("dispatch_tasks",{
  state:text("state",{enum:["queued","approval","ready","web_wait","starting","running","web_sent","stopping","done","failed","timeout","cancelled"]}).notNull(),
  risk:text("risk").notNull(),brief:text("brief").notNull(),result:text("result").notNull(),createdAt:integer("created_at").notNull(),updatedAt:integer("updated_at").notNull(),revision:integer("revision").notNull(),
 });
+
+// Each conversation is isolated. Store one complete, validated reply array per
+// turn atomically rather than partially saving individual model responses.
+export const dailyChatConversations = sqliteTable("daily_chat_conversations", {
+  id: text("id", { enum: ["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"] }).primaryKey(),
+  createdAt: integer("created_at").notNull(),
+}, (table) => [
+  check("daily_chat_conversation_id_check", sql`${table.id} IN ('group','chii','gemini','grok','gpt-chat','gpt-astra')`),
+]);
+export const dailyChatTurns = sqliteTable("daily_chat_turns", {
+  seq: integer("seq").primaryKey({ autoIncrement: true }),
+  requestId: text("request_id").notNull().unique(),
+  conversationId: text("conversation_id", { enum: ["group", "chii", "gemini", "grok", "gpt-chat", "gpt-astra"] })
+    .notNull().references(() => dailyChatConversations.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  status: text("status", { enum: ["generating", "failed", "complete"] }).notNull(),
+  attemptId: text("attempt_id").notNull(),
+  repliesJson: text("replies_json").notNull().default("[]"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+  completedAt: integer("completed_at"),
+}, (table) => [
+  check("daily_chat_message_check", sql`length(trim(${table.message})) BETWEEN 1 AND 2000`),
+  check("daily_chat_status_check", sql`${table.status} IN ('generating','failed','complete')`),
+  check("daily_chat_replies_json_check", sql`json_valid(${table.repliesJson}) AND json_type(${table.repliesJson}) = 'array'`),
+  check("daily_chat_updated_check", sql`${table.updatedAt} >= ${table.createdAt}`),
+  check("daily_chat_completed_check", sql`${table.completedAt} IS NULL OR ${table.completedAt} >= ${table.createdAt}`),
+  check("daily_chat_round_check", sql`
+    (${table.status} = 'complete' AND ${table.completedAt} IS NOT NULL AND (
+      (${table.conversationId} = 'group' AND json_array_length(${table.repliesJson}) = 5 AND
+        (${sql.join(Array.from({ length: 5 }, (_, i) =>
+          sql`(CASE json_extract(${table.repliesJson}, ${sql.raw("'$[" + i + "].memberId'")}) WHEN 'chii' THEN 1 WHEN 'gemini' THEN 2 WHEN 'grok' THEN 4 WHEN 'gpt-chat' THEN 8 WHEN 'gpt-astra' THEN 16 ELSE 0 END)`), sql` | `)}) = 31)
+      OR (${table.conversationId} <> 'group' AND json_array_length(${table.repliesJson}) = 1
+        AND json_extract(${table.repliesJson}, '$[0].memberId') IS ${table.conversationId})
+    )) OR (${table.status} <> 'complete' AND ${table.completedAt} IS NULL AND json_array_length(${table.repliesJson}) = 0)
+  `),
+  index("daily_chat_turns_conversation_seq_idx").on(table.conversationId, table.seq),
+  uniqueIndex("daily_chat_turns_generating_idx").on(table.conversationId).where(sql`${table.status} = 'generating'`),
+]);

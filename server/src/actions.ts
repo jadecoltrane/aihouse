@@ -1,3 +1,4 @@
+import { dailyChatActions } from "./daily-chat";
 import { dispatchActions } from "./dispatch-tasks";
 import { workbenchActions } from "./workbench";
 import { debateIndexShape, debateCreateShape, debateViewShape, debateAgentShape, listDebates, createDebateForJade, readDebateForJade, debateAgent } from "./debates-space";
@@ -128,6 +129,7 @@ const memberShape = z.object({
 export const Actions = {
   ...dispatchActions,
   ...workbenchActions,
+  ...dailyChatActions,
   listDebates:defineAction({description:"List Jade's debate archives; no wakeups.",request:z.object({}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicDebateList,privileged.privateDebateSync,privileged.privateDebatePull],handler:listDebates}),
   createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,privileged:[privileged.publicDebateCreate,privileged.privateDebateSync,privileged.privateDebatePull],handler:createDebateForJade}),
   readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string()}),response:debateViewShape,privileged:[privileged.publicDebateRead,privileged.privateDebateSync,privileged.privateDebatePull],async handler(ctx,args){return readDebateForJade(ctx,args.id);}}),

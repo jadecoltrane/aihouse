@@ -781,6 +781,9 @@ function ProjectRegisterForm({
   onSaved: (name: string) => void;
 }) {
   const qc = useQueryClient();
+  const [idea, setIdea] = useState("");
+  const [draftReady, setDraftReady] = useState(mode === "imported");
+  const [drafting, setDrafting] = useState(false);
   const [name, setName] = useState("");
   const [repo, setRepo] = useState("");
   const [summary, setSummary] = useState("");
@@ -800,8 +803,27 @@ function ProjectRegisterForm({
   const clampedStep = Math.max(1, Math.min(Math.max(1, parsedSteps.length), currentStep));
   const mustBeMajor = mode === "new" || parsedSteps.length > 1;
 
+  async function generateDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!idea.trim() || drafting) return;
+    setDrafting(true);
+    setError("");
+    try {
+      const draft = await api.draftWorkbenchProject({ idea: idea.trim() });
+      setName(draft.name);
+      setSummary(draft.summary);
+      setStepsText(draft.steps.map((step, i) => `${i + 1}. ${step.title}`).join("\n"));
+      setDraftReady(true);
+    } catch {
+      setError("草案暂时没生成，保留了你的想法，可以再试一次。");
+    } finally {
+      setDrafting(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!draftReady || busy) return;
     const cleanName = name.trim();
     if (!cleanName) {
       setError("先给项目起个名字。");
@@ -836,15 +858,35 @@ function ProjectRegisterForm({
     }
   }
 
+  if (!draftReady) return (
+    <form className="wb-proj-form" onSubmit={(e) => void generateDraft(e)}>
+      <div className="wb-proj-form-head">
+        <h4>一句话立项</h4>
+        <button type="button" className="wb-expand" onClick={onCancel}>收起</button>
+      </div>
+      <label className="wb-field">
+        <span>你想做什么？</span>
+        <textarea rows={3} value={idea} maxLength={400} required disabled={drafting}
+          onChange={(e) => setIdea(e.target.value)} placeholder="比如：做一个能记录日常灵感的小网页" />
+      </label>
+      <p className="wb-proj-form-hint">先生成一张能修改的草案，你确认后才正式立项。</p>
+      {error && <p role="alert" className="wb-error">{error}</p>}
+      <div className="wb-row">
+        <button className="wb-btn wb-btn-main" type="submit" disabled={drafting || !idea.trim()}>{drafting ? "正在生成…" : "生成立项草案"}</button>
+        <button className="wb-btn wb-btn-small" type="button" disabled={drafting} onClick={() => { setError(""); setDraftReady(true); }}>手动填写草案</button>
+      </div>
+    </form>
+  );
+
   return (
     <form className="wb-proj-form" onSubmit={(e) => void submit(e)}>
       <div className="wb-proj-form-head">
-        <h4>{mode === "new" ? "新建项目" : "录入已有项目和当前步骤"}</h4>
+        <h4>{mode === "new" ? "立项草案卡" : "录入已有项目和当前步骤"}</h4>
         <button type="button" className="wb-expand" onClick={onCancel}>收起</button>
       </div>
       <p className="wb-proj-form-hint">
         {mode === "new"
-          ? "新建项目默认走「大项目模式」并从第 1 步开始，每步做完等你看过拍板再往下走。"
+          ? "这张草案还未立项。可修改名称、说明和步骤，确认后从第 1 步登记为大项目，不会派活。"
           : "把已经在做的老项目补录进来，选好现在走到第几步，前面的步骤会自动标成已完成。"}
       </p>
       <label className="wb-field">
@@ -930,8 +972,9 @@ function ProjectRegisterForm({
       )}
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-row">
+        {mode === "new" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => { setError(""); setDraftReady(false); }}>修改一句话</button>}
         <button type="submit" className="wb-btn wb-btn-main" disabled={busy}>
-          {busy ? "正在保存…" : mode === "new" ? "保存新建项目" : "保存并录入进度"}
+          {busy ? "正在保存…" : mode === "new" ? "确认立项" : "保存并录入进度"}
         </button>
         <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={onCancel}>
           先不填
