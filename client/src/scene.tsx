@@ -1,3 +1,8 @@
+import { attachVillaResidents } from "./villaResidents";
+import chiiGlb from "./assets/models/chii.glb";
+import geminiGlb from "./assets/models/gemini.glb";
+import gptGlb from "./assets/models/gpt.glb";
+import grokGlb from "./assets/models/grok.glb";
 import { memo, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -31,6 +36,15 @@ type DayPhase,
 type FloorView,
 type RoomName,
 } from "./houseConfig";
+
+// 居民模型地址：四个轻量 GLB 随客户端打包为同源静态资源（assets/models），
+// villaResidents 只接受同源 URL。原档留 Drive，不进 Git（见 docs/plan/repository-assets.md）。
+(globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ??= {
+  chii: chiiGlb,
+  gemini: geminiGlb,
+  gpt: gptGlb,
+  grok: grokGlb,
+};
 
 /**
  * 粉色别墅娃娃屋 3D 场景（阶段三）：houseLayout v2 房子壳 + 相机。
@@ -153,6 +167,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
+    // Enable only in a builder release with the reviewed same-origin GLBs staged.
+    const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ?? {};
+    const residents = attachVillaResidents(scene, house, residentAssets);
     // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
@@ -719,6 +736,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
+        residents.update(dt, propsRef.current.floorView, reduceMotion, currentAwake, currentWeights[3], mobileBudget && moving);
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;
@@ -773,6 +791,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       canvas.removeEventListener("gesturechange", noGesture);
       picker.dispose();
       controls.dispose();
+      residents.dispose();
       house.dispose();
       sun.shadow.dispose();
       sky.dispose();

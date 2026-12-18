@@ -41,3 +41,16 @@
 - [ ] 检查头发/尾巴无物理的限制以及椅子、桌边匹配。
 - [ ] 重新评估整屋与四角色同时渲染的 draw calls、三角面、帧率和移动端表现。
 - [ ] 复审共面检测未通过项，不为消除统计数字盲目修改建筑。
+
+## 手机接入包（2026-12-18 发布）
+
+四位角色的轻量 GLB 已接入运行时：`client/src/villaResidents.ts` 按别墅物理导航巡游（小叽与 Grok 一楼、GPT 二楼、Gemini 三楼，不假装电梯已接通），`client/src/scene.tsx` 配置 `__villaResidentAssets` 指向打包后的同源 `assets/*.glb`。GLB 本体按仓库规则不进 Git（`.gitignore` 的 `*.glb` 与素材规范），原档在 Drive 受限文件夹，本机副本在 `~/workspace/models/phone-pack/`；文件经 SHA-256 与接入包 manifest 核对一致，打包产物中的四份 GLB 校验值与 manifest 相同。
+
+| 角色 | 来源版本 | 字节 | 三角面 | SHA-256 |
+| --- | --- | --- | --- | --- |
+| 小叽 chii | 候选 v5 | 2,802,048 | 8,271 | dbb7e8a9b3819d565745630466d4e10deca923de9d5a37c6e83fd5aec2855a6c |
+| Gemini | 合身 v15 | 4,009,300 | 10,720 | 2897319066711873b060630e6d1f3a64f5268ae00192c8eae34dbd2ff2a0fc03 |
+| GPT | 试装 v12 | 3,015,128 | 8,525 | 869e61594b750f7259ca8c766634bb3be362f3436be1348fd8c4fc8712123e07 |
+| Grok | 袖口 v14 | 1,691,040 | 11,439 | 8f1ce578b98e43b94f723f74a5bba5f0df1aa61d37af7f77743e42773f69e4ee |
+
+四人各内嵌同一 Mixamo 步态 `Walk_Feminine_InPlace`（0.967 秒）与 57 个面部形态目标。已知限制：材质数未达每人 2–3 个的长期目标，手机性能须实机验收；部分步态下裙摆仍有局部碎折，未宣称不穿模；鞋底离地约 0–7 mm（接入包本地采样）。
