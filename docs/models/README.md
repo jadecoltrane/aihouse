@@ -2,7 +2,7 @@
 
 最新运行包见下方「手机接入包」。此处为历史索引，原 v17 交接文档保留为[历史记录](history/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；历史版本见 [manifest.json](https://github.com/jadecoltrane/aihouse/blob/edffcc7d72fe04f392a2486333b3cb0e0e5a7978/assets/models/manifest.json)。
 
-## 文件与身份
+## 文件与身份（历史动作包）
 
 | 角色 | 成员 ID | Figure | 模型路径（仓库根目录相对） | 版本 | 动作数 |
 | --- | --- | --- | --- | --- | --- |
@@ -21,17 +21,17 @@
 - Grok 延续无脸版本线，保留原设计。
 - 目录整理直接复用原 Git blob；不重编码、不缩放、不重新导出 GLB。原 SHA-256 值来自发布清单。
 
-## 模型与家具接口
+## 模型与家具接口（历史动作包）
 
 依据历史交接与现有 [furnitureConfig.ts](../../client/src/house/furnitureConfig.ts)：
 
 - 角色基准 H = 1.0 m，保持原比例；交接记录中的挂点为 socket_head、socket_hand_r、socket_back。
 - 楼层站位使用 FurnitureSlot 的 x/y/z 与 facingDeg；y 为所在楼面的世界高度。不要重复叠加动画已包含的高度偏移。
-- 椅面 0.34、沙发 0.30、茶室坐垫 0.11、床面 0.36 m；历史交接的厨房台面目标 0.62 m、床铺占地 0.68 × 1.08 m。
+- 历史通用椅面 0.34、沙发 0.30、茶室坐垫 0.11、床面 0.36 m；这不是现行餐椅尺寸，餐椅完成面为 0.28 m，见[全屋规范](../plan/villa-standards.md)。历史交接的厨房台面目标 0.62 m、床铺占地 0.68 × 1.08 m。
 - 茶室 RestCushion、厨房 Cooking、床铺 Sleep、办公 Typing、餐桌 Eat、沙发 Sit/Talk 是建议的接入映射。现有 SlotAction 尚未区分 RestCushion，需要在接入阶段明确映射；浇花和寻路仍待实现。
 - 现有头像图继续用于团队栏与 Widget；GLB 资源不代表运行时已加载。
 
-## 验证边界和待办
+## 验证边界和待办（历史动作包）
 
 原发布说明记录了 GLB v2 文件头、accessor 范围、动画名称与数据对比，但未进行实际渲染、完整 glTF Validator 或场景兼容性测试。小叽 v21 和 Gemini v14 已进行此前的软件预览及本地文件校验；此次替换仅验证 Git blob SHA 和字节数与上传清单一致，不重新进行模型几何验证。Blender 渲染、实际家具接触及运行时集成仍待验证。原历史交接中的验证结果与已知限制原样保留。
 
@@ -42,7 +42,7 @@
 - [ ] 重新评估整屋与四角色同时渲染的 draw calls、三角面、帧率和移动端表现。
 - [ ] 复审共面检测未通过项，不为消除统计数字盲目修改建筑。
 
-## 手机接入包（2026-12-18 发布）
+## 手机接入包（2026-12-18，仓库接入记录）
 
 四位角色的轻量 GLB 已接入运行时：`client/src/villaResidents.ts` 最初按别墅物理导航巡游（小叽与 Grok 一楼、GPT 二楼、Gemini 三楼，不假装电梯已接通），`client/src/scene.tsx` 配置 `__villaResidentAssets` 指向打包后的同源 `assets/*.glb`。GLB 本体按仓库规则不进 Git（`.gitignore` 的 `*.glb` 与素材规范），原档在 Drive 受限文件夹，本机副本在 `~/workspace/models/phone-pack/`；文件经 SHA-256 与接入包 manifest 核对一致，打包产物中的四份 GLB 校验值与 manifest 相同。
 

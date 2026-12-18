@@ -14,6 +14,8 @@
 | [status-bridge/](status-bridge/) | 主机端状态同步和工作台流程 |
 | [scripts/](scripts/) | 离线检查，入口见[别墅总规范](docs/plan/villa-standards.md) |
 
+现行规范统一从 [docs/specs](docs/specs/README.md#现行专项规范) 进入：全屋、手机 UI、渲染预算、角色动作、素材入库。历史施工记录不覆盖现行规范。
+
 ## 运行资源和验证
 
 四个角色使用静态站姿。打包环境需提供同源 GLB，路径和版本见[模型交接](docs/models/README.md)。克隆仓库不会下载运行模型或平台 SDK。参考图和原始模型按[素材规范](docs/plan/repository-assets.md)在仓库外维护。
