@@ -736,7 +736,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(dt, propsRef.current.floorView, reduceMotion, currentAwake, currentWeights[3], mobileBudget && moving);
+        residents.update(propsRef.current.floorView);
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;

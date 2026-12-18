@@ -25,8 +25,33 @@ export function planResidentRoutes(geometry:ReturnType<typeof captureVillaWalkGe
   });
 }
 
-type Resident={id:VillaActor;root:THREE.Group;mixer:THREE.AnimationMixer;action:THREE.AnimationAction;floor:WalkFloor;
- points:readonly WalkPoint[];at:number;direction:number;segmentT:number;speed:number;radius:number;groundBias:number};
+type Resident={root:THREE.Group;floor:WalkFloor};
+
+/** Temporary hands-down preview until role-specific Mixamo Idle_Standing clips are available.
+ * Use current bind pose for legs, face and secondary chains; never freeze a walk mid-step.
+ */
+export function poseResidentStanding(root:THREE.Object3D){
+  const aim=(joint:THREE.Bone,child:THREE.Bone,direction:THREE.Vector3)=>{
+    const from=child.getWorldPosition(new THREE.Vector3()).sub(joint.getWorldPosition(new THREE.Vector3()));
+    if(from.lengthSq()<1e-10)return;
+    const world=new THREE.Quaternion().setFromUnitVectors(from.normalize(),direction.normalize())
+      .multiply(joint.getWorldQuaternion(new THREE.Quaternion()));
+    const parent=joint.parent?.getWorldQuaternion(new THREE.Quaternion())??new THREE.Quaternion();
+    joint.quaternion.copy(parent.invert().multiply(world));
+    joint.updateWorldMatrix(false,true);
+  };
+  root.updateWorldMatrix(true,true);
+  for(const side of ["L","R"]){
+    const prefix=`J_Bip_${side}_`;
+    const upper=root.getObjectByName(prefix+"UpperArm"), lower=root.getObjectByName(prefix+"LowerArm"),
+      hand=root.getObjectByName(prefix+"Hand");
+    if(!(upper instanceof THREE.Bone)||!(lower instanceof THREE.Bone)||!(hand instanceof THREE.Bone))continue;
+    const outward=Math.sign(lower.getWorldPosition(new THREE.Vector3()).x-upper.getWorldPosition(new THREE.Vector3()).x);
+    if(!outward)continue;
+    aim(upper,lower,new THREE.Vector3(outward*.33,-1,-.035));
+    aim(lower,hand,new THREE.Vector3(outward*.23,-1,-.19));
+  }
+}
 
 function release(root:THREE.Object3D){
  const textures=new Set<THREE.Texture>(), mats=new Set<THREE.Material>(), geo=new Set<THREE.BufferGeometry>();
@@ -61,8 +86,7 @@ export function attachVillaResidents(scene:THREE.Scene, house:{group:THREE.Group
    if(parsed.origin!==location.origin)throw new Error("Resident GLB must use the approved same-origin asset path");
    loader.loadAsync(parsed.href).then(g=>{
      if(stopped){release(g.scene);return;}
-     const clip=THREE.AnimationClip.findByName(g.animations,"Walk_Feminine_InPlace");
-     if(!clip){release(g.scene);return;}
+     poseResidentStanding(g.scene);
      const bounds=new THREE.Box3().setFromObject(g.scene,true);
      if(!Number.isFinite(bounds.min.y)||bounds.max.y-bounds.min.y>1.6){release(g.scene);return;}
      // 裙子变白修复（不改模型文件）：原档部分材质带自发光——Grok 裙
@@ -83,33 +107,16 @@ export function attachVillaResidents(scene:THREE.Scene, house:{group:THREE.Group
      base.rotation.x=-Math.PI/2;root.add(base,g.scene);g.scene.position.y-=bounds.min.y;
      g.scene.rotation.y=Math.PI; // authored VRoid front is -Z
      scene.add(root);root.position.set(p.x,heights[p.floor]+.003,p.z);root.visible=false;
-     const mixer=new THREE.AnimationMixer(g.scene), action=mixer.clipAction(clip).play();
-     mixer.setTime(.12);
-     actors.push({id:route.id,root,mixer,action,floor:p.floor,points:route.points,at:0,direction:1,segmentT:0,speed:route.speed,radius:route.radius,groundBias:-bounds.min.y});
+     actors.push({root,floor:p.floor});
    }).catch(e=>{if(!stopped)console.warn("Villa resident load failed",route.id,e);});
  }
  return {
-  update(dt:number,view:FloorView,reduceMotion:boolean,awake:number,nightWeight:number,dragging:boolean){
-    for (let i=0;i<actors.length;i++){
-      const o=actors[i]!;o.root.visible=visible(o.floor,view);
-      if(!o.root.visible||reduceMotion||awake<.015||dragging||(nightWeight>.66&&(o.id==="gemini"||o.id==="gpt")))continue;
-      const p=o.points[o.at]!,q=o.points[o.at+o.direction]!;
-      if(!q)continue;
-      const span=distance(p,q);
-      o.segmentT=Math.min(span,o.segmentT+o.speed*dt);
-      const a=span?o.segmentT/span:1;
-      o.root.position.x=p.x+(q.x-p.x)*a;
-      o.root.position.z=p.z+(q.z-p.z)*a;
-      const facing=Math.atan2(q.x-p.x,q.z-p.z);
-      const delta=Math.atan2(Math.sin(facing-o.root.rotation.y),Math.cos(facing-o.root.rotation.y));
-      o.root.rotation.y+=delta*Math.min(1,dt*12);
-      o.mixer.update(dt);
-      if(a>=1){o.at+=o.direction;o.segmentT=0;if(o.at===0||o.at===o.points.length-1)o.direction*=-1;}
-    }
+  update(view:FloorView){
+    for(const actor of actors)actor.root.visible=visible(actor.floor,view);
   },
   dispose(){
     stopped=true;
-    for(const a of actors){a.mixer.stopAllAction();a.root.removeFromParent();release(a.root);}
+    for(const a of actors){a.root.removeFromParent();release(a.root);}
     shadow?.dispose();actors.length=0;
   }
  };
