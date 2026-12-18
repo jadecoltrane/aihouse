@@ -164,6 +164,7 @@
 .villa-menu-house {padding:12px 0;font-weight:700;cursor:pointer;min-height:var(--tap)}
 .villa-camera-menu .villa-journal {padding-bottom:12px}
 .villa-schedule {color:var(--dim);font-size:12px;text-align:center}
+.villa-dock-probe-float {position:absolute;top:calc(56px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:40;pointer-events:none;font-size:10px;line-height:1.5;font-variant-numeric:tabular-nums;color:#fff;background:#3a2a30b8;border-radius:8px;padding:4px 7px;max-width:62vw;overflow-wrap:anywhere}
 .villa-dock-probe {display:grid;gap:6px;padding-bottom:12px;font-size:12px;line-height:1.6;color:var(--dim)}
 .villa-dock-probe p,.villa-dock-probe ul {margin:0}
 .villa-dock-probe ul {padding-left:16px}

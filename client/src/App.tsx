@@ -13,6 +13,7 @@ import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import { useMinuteClock, loadWeatherCity, saveWeatherCity, useCityWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
 import { VillaHud } from "./VillaHud";
+import { measureDock, saveDockReading, type DockReading } from "./dockProbe";
 import { isMemberChatId, type MemberChatId, type SceneAction, type DayMode } from "./villaInteraction";
 import "./villaUI.css";
 import {
@@ -45,6 +46,27 @@ function idleCardLine(id: string) {
   let hash = 0;
   for (const char of id + ":idle") hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return pool[hash % pool.length];
+}
+
+/** 临时 Dock 探针浮窗：进别墅即可见，pointer-events none 不挡操作。
+ *  显示 safeBottom / innerH / screenH / search 四数，供主人分别从
+ *  侧边栏与底部 Dock 两个入口各看一次报数；读数同时存本机
+ *  （dockProbe.ts），定案并移除探针后删除本组件。 */
+function DockProbeFloat() {
+  const [reading, setReading] = useState<DockReading | null>(null);
+  useEffect(() => {
+    const run = () => { const next = measureDock(); setReading(next); saveDockReading(next); };
+    run();
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", run);
+    window.addEventListener("resize", run);
+    return () => { vv?.removeEventListener("resize", run); window.removeEventListener("resize", run); };
+  }, []);
+  if (!reading) return null;
+  return <div aria-hidden="true" className="villa-dock-probe-float">
+    safe {reading.safeBottom} · innerH {reading.innerHeight} · screenH {reading.screenHeight}
+    <br />search {window.location.search || "(空)"}
+  </div>;
 }
 
 type Page = { kind: "phone"; tab: PhoneTab } | { kind: "focus"; member: MemberChatId };
@@ -92,6 +114,7 @@ export function App() {
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")}
     style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <DailyChatPresence/>
+    <DockProbeFloat/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!page}
       onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D panelHeight={phone ? 100 : member ? 52 : 0} weather={weather} autoTime={dayMode==="auto"}
