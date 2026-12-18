@@ -1,31 +1,10 @@
-/* 统一抽屉页签：胶囊三页签 + 右上小图标（屋规/共同记忆）。 */
-.drawer-tabs{display:flex;align-items:center;gap:8px}
-.drawer-capsules{display:flex;gap:4px;background:#f3e7d3;border-radius:999px;padding:3px}
-.drawer-capsules button{position:relative;border-radius:999px;padding:5px 14px;color:#96785f;font-size:13px;font-weight:600;min-height:32px}
-.drawer-capsules button[aria-pressed=true]{background:#fffdf8;color:#594333;font-weight:700;box-shadow:0 1px 4px #795b4926}
-.drawer-tab-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:5px;border-radius:999px;background:#c98a3d;color:#fff;font-size:10px;font-weight:700;padding:0 4px;vertical-align:2px}
-.drawer-house-btn{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49}
-.drawer-back{color:#8b6138;font-weight:700;padding:4px 2px}
-.room-scroll{padding:12px 2px;font-size:14px;line-height:1.65}
-.room-scroll h3{font-weight:700;margin:14px 0 7px}
 .room-empty{text-align:center;color:#9a806a;margin:45px 0}
-.room-banner{display:block;width:100%;text-align:left;background:#f6e1c3;border:1px solid #e1b965;border-radius:13px;padding:10px 12px;margin:0 0 10px;color:#7b4d2b;font-weight:700;font-size:13px}
-.room-note{background:#fffdf8;border:1px solid #f0e2d0;border-radius:16px;margin:0 0 10px;padding:12px;overflow-wrap:anywhere;box-shadow:0 1px 3px #795b4910}
-.room-note-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.room-note-name{font-size:13px}
-.room-pill{background:#f7e8d5;color:#96785f;border-radius:999px;padding:1px 8px;font-size:11px}
-.room-note-time{margin-left:auto;color:#b39d86;font-size:11px}
-.room-reply{display:block;color:#b39d86;font-size:11px;margin-top:4px}
-.room-note-summary{font-weight:700;margin:8px 0 2px}
-.room-note-body{white-space:pre-wrap;margin:2px 0 0}
-.room-note-body-full{white-space:pre-wrap;margin:8px 0 0}
-.room-preview{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;mask-image:linear-gradient(#000 58%,transparent)}
-.room-expand{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fbf3e6;color:#795b49;font-weight:700;font-size:13px;padding:5px 12px;text-decoration:none}
+.resident-visit .room-expand{min-height:36px;padding:6px 8px;font-weight:600;color:#795b49}
 .room-house h3{font-weight:700;margin:14px 0 7px}
 .room-mood{color:#96785f}
 .room-sticky{background:#fff1ce;border-radius:8px;padding:13px;overflow-wrap:anywhere}
 .room-sticky textarea{width:100%;border:1px solid #d6bda1;border-radius:6px;padding:8px;background:#fffdf7}
-.room-sticky button,.room-scroll button:not(.room-note-body){text-decoration:underline;color:#8b6138}
+.room-sticky button:not(.round-primary){text-decoration:underline;color:#8b6138}
 .room-count{border-top:1px solid #e9d9c7;margin-top:16px;padding-top:8px;color:#907560;font-size:12px}
 .room-skeleton{display:grid;gap:10px;padding:4px 0}
 .room-skeleton span{display:block;border-radius:13px;background:linear-gradient(100deg,#f3e7d3 40%,#faf1de 50%,#f3e7d3 60%);background-size:200% 100%;animation:room-shimmer 1.2s linear infinite}
@@ -33,10 +12,9 @@
 @media(prefers-reduced-motion:reduce){.room-skeleton span{animation:none}}
 
 /* Round table lives inside the same sheet; no 3D or member bar changes. */
-.round-tab{position:relative}
 .round-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .round-heading h3{margin:0}
-.round-muted,.round-project small,.round-choice small{color:#96785f;font-size:12px}
+.round-muted,.round-project small,.round-choice small{color:var(--dim);font-size:12px}
 .round-form{display:grid;gap:12px}
 .round-form textarea{display:block;width:100%;background:#fffdf7;border:1px solid #e7d1b6;border-radius:10px;padding:10px;resize:vertical}
 .round-form fieldset,.round-question{border:0;margin:0;padding:0;min-width:0}
@@ -46,7 +24,7 @@
 .round-primary{background:#e7c997;border:1px solid #c79b61;border-radius:10px;padding:7px 12px;text-decoration:none!important;font-weight:700}
 .round-primary:disabled{opacity:.5}
 .round-warning{color:#9b5b43;font-size:12px}
-.round-project{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;text-align:left;background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;margin:10px 0;padding:12px;text-decoration:none!important;overflow-wrap:anywhere}
+.round-project{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;text-align:left;margin:8px 0}
 .round-project>span:nth-child(2){flex:1;min-width:0}
 .round-project small,.round-choice small{display:block}
 .round-question{margin:10px 0}
@@ -63,17 +41,12 @@
 .agenda-tag-round{background:#f3dfb7;color:#7b4d2b}
 .agenda-tag-debate{background:#ece7fb;color:#4c4370}
 .agenda .round-project{align-items:center}
-.agenda-choose{display:grid;gap:10px}
-.agenda-choose h3{margin:4px 0 0}
-.agenda-choice{display:grid;gap:3px;text-align:left;background:#fffdf7;border:1px solid #efdfcd;border-radius:13px;padding:13px}
-.agenda-choice span{color:#96785f;font-size:12px}
-
 /* Private everyday chat, deliberately independent of agenda and journal notes. */
 .daily-chat{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;font-size:14px;line-height:1.65}
 .daily-chat-empty{margin:24px 0}
 .daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;scrollbar-width:thin}
 .daily-chat-turn+.daily-chat-turn{border-top:1px solid #f0e2d0;padding-top:8px;margin-top:8px}
-.daily-chat-turn>time{display:block;color:#96785f;font-size:11px;text-align:center}
+.daily-chat-turn>time{display:block;color:var(--dim);font-size:12px;text-align:center}
 .daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}
 .daily-chat-help-btn{display:grid;place-items:center;width:32px;height:32px;min-height:32px;border-radius:50%;background:#f3e7d3;color:#795b49;font-size:15px;font-weight:800}
 .daily-chat-source{flex:none;background:#fffaf0;border:1px solid #efdfcd;border-radius:12px;padding:8px 10px}

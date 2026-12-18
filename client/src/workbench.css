@@ -4,7 +4,7 @@
 .wb-count{font-weight:700;margin:0 0 12px;color:#6c523e}
 
 /* 卡片本体：暖纸质感 + 呼吸留白 */
-.wb-card{background:#fffdf8;border:1px solid #efdfcd;border-radius:15px;margin:0 0 13px;padding:13px 14px;overflow-wrap:anywhere;box-shadow:0 2px 10px #c9a77e14;transition:border-color .35s ease,box-shadow .35s ease}
+.wb-card{margin:0 0 12px;overflow-wrap:anywhere;transition:border-color .35s ease,box-shadow .35s ease}
 .wb-card.wb-unseen{border-color:#e1b965;box-shadow:0 2px 14px #e1b96528}
 
 /* 卡片三段式色条（暖色系 + 色盲友好文字标签） */
@@ -35,7 +35,7 @@
 .wb-shot{margin:8px 0}
 .wb-shot img{width:100%;border-radius:10px;border:1px solid #efdfcd;display:block}
 .wb-shot figcaption{color:#9d8068;font-size:12px;margin-top:4px}
-.wb-expand{display:inline-flex;align-items:center;justify-content:center;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fbf3e6;color:#795b49;font-weight:700;padding:5px 12px;text-decoration:none}
+
 .wb-detail h4{font-weight:700;margin:10px 0 4px;color:#795b49}
 .wb-files{list-style:none;margin:0;padding:0;font-size:12px;color:#6d5744}
 .wb-files li{padding:2px 0;border-bottom:1px dashed #f0e2d0;overflow-wrap:anywhere}
@@ -44,9 +44,8 @@
 .wb-muted{color:#9a8474}
 .wb-actions{margin-top:12px;border-top:1px solid #f2e5d4;padding-top:11px}
 .wb-row{display:flex;gap:8px;flex-wrap:wrap}
-.wb-btn{flex:1;min-width:86px;border-radius:999px;border:1px solid #e7d1b6;background:#fffdf8;padding:8px 11px;font-weight:700;color:#594333}
+.wb-btn{flex:1;min-width:86px;min-height:var(--tap);border-radius:var(--control-radius);border:1px solid #e7d1b6;background:#fffdf8;padding:8px 11px;font-weight:700;color:#594333}
 .wb-btn-small{flex:0 0 auto;min-width:64px;color:#8b7462}
-.wb-btn-main{background:#e7c997;border-color:#c79b61}
 .wb-btn-warn{background:#f7e2be;border-color:#d49a4a;color:#6e4314}
 .wb-btn:disabled{opacity:.45}
 .wb-redirect textarea,.wb-rollback-input,.wb-item-note{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e}
@@ -60,25 +59,25 @@
 .wb-proj-pill-step{font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;background:#fffaf0cc;color:#7b5b3e}
 .wb-proj-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 11px}
 .wb-proj-actions{display:flex;gap:6px;flex-wrap:wrap}
-.wb-proj-add-btn{border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;border:1px solid #d9be95;background:#fffaf0;color:#6c4f31;min-height:30px}
 
 /* 新建项目暖纸表单 */
-.wb-proj-form{background:#fffdf8;border:1px solid #e6d1b1;border-radius:14px;padding:12px 13px;margin:0 0 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 2px 10px #c9a77e14}
+.wb-proj-form{margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
 .wb-proj-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wb-proj-form-head h4{margin:0;font-size:14px;font-weight:700;color:#5a412d}
 .wb-proj-form-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
 .wb-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6e5540;font-weight:600}
 .wb-field input,.wb-field textarea,.wb-field select{width:100%;background:#fffaf2;border:1px solid #e5d1b4;border-radius:10px;padding:7px 9px;font-size:13px;font-weight:400;color:#4a3a2e}
 .wb-field textarea{resize:vertical;line-height:1.5}
-.wb-field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wb-field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 
 /* 项目总览与当前步骤进度卡 */
-.wb-proj-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:0 0 12px}
-.wb-proj-mini{text-align:left;background:#fffdf8;border:1px solid #efdfcd;border-radius:13px;padding:9px 11px;display:flex;flex-direction:column;gap:4px;color:#4a3a2e;box-shadow:0 1px 6px #c9a77e12}
-.wb-proj-mini-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
-.wb-proj-mini-step{font-size:12px;color:#7e6652;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.wb-proj-card{background:#fffdf8;border:1px solid #ebdabf;border-radius:14px;padding:11px 13px;margin:0 0 12px;box-shadow:0 2px 10px #c9a77e12}
+.wb-proj-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr));gap:var(--panel-gap);margin-bottom:12px}
+.wb-proj-mini{text-align:left;display:flex;flex-direction:column;gap:8px;min-width:0;line-height:1.55}
+.wb-proj-mini-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+.wb-proj-mini-step{font-size:12px;color:var(--dim);overflow-wrap:anywhere}
+
+.wb-proj-card{margin:0 0 12px}
 .wb-proj-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
 .wb-proj-card-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:#4f3a29}
 .wb-proj-badge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:#f3e7d3;color:#76593f}
@@ -147,41 +146,38 @@
 
 /* 工作台首页只列项目；历史内容在项目内按步骤打开。 */
 .wb-home-actions{display:flex;gap:8px;margin-bottom:8px}
-.wb-home-actions .wb-proj-add-btn{flex:1;min-height:44px}
-.wb-section-heading{margin:16px 0 7px;font-size:15px;font-weight:700;color:#594333}
+.wb-home-actions .wb-proj-add-btn{flex:1}
+.wb-section-heading{margin:16px 0 8px}
 .wb-project-wait{font-size:13px;font-weight:700;color:#99602e}
 .wb-history>summary{cursor:pointer;list-style-position:inside}
 .wb-history>summary + .wb-proj-overview{margin-top:8px}
 .wb-meeting-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .wb-meeting-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.wb-proj-mini-step{white-space:normal;overflow-wrap:anywhere}
-.wb-proj-overview{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+
 .wb-step-group + .wb-step-group{margin-top:8px}
 
 /* 项目概览和桌面上的决定。小屏按阅读顺序单列。 */
 .wb-panel{overflow-wrap:anywhere}
 .wb-sticky-back{position:sticky;top:0;z-index:3;min-height:38px;background:#fffaf2;border-radius:12px;padding:5px 10px;box-shadow:0 1px 6px #9753260c}
-.wb-inbox,.wb-since{padding:9px 13px;margin:0 0 12px;border-radius:16px;background:#fff3df;border:1px solid #f0d6ad;color:#6f4b31}
-.wb-since{background:#f7f0ea;border-color:#ecded1;font-size:13px}
-.wb-since summary,.wb-inbox h3{font-size:14px;font-weight:700;padding:4px 0}
+.wb-inbox,.wb-since{margin:0 0 var(--panel-gap)}
+.wb-since{font-size:14px}
+.wb-since summary,.wb-inbox h3{font-weight:700}
 .wb-panel summary{cursor:pointer}
 .wb-inbox-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;text-align:left;font-size:13px;background:transparent;color:inherit;border:0;min-height:44px}
 .wb-inbox-row+.wb-inbox-row{border-top:1px solid #bb865833}
-.wb-inbox-row>span:last-child{flex:none;color:#835735;font-size:12px}
-.wb-inbox-row small,.wb-criteria small{display:block;font-size:11px;color:#865f48}
+.wb-inbox-row>span:last-child{flex:none;color:var(--accent);font-weight:600}
+.wb-inbox-row small,.wb-criteria small{display:block;font-size:12px;color:var(--dim)}
 .wb-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.wb-tools>*{background:#fffdf8;min-height:38px;border:1px solid #ecddcb;border-radius:13px;font-size:12px;padding:5px 9px;color:#6b4937}
+.wb-tools>*{background:var(--surface);min-height:var(--tap);border:1px solid var(--border);border-radius:var(--control-radius);font-size:14px;padding:6px 8px;color:var(--text)}
 .wb-tools input{flex:1 1 108px;min-width:100px;width:100%;font-size:16px}
-.wb-tools input::placeholder{font-size:12px}
-.wb-tools button[aria-pressed=true]{background:#825446;color:white;border-color:#825446}
-.wb-proj-overview{grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr));gap:12px}
-.wb-overview-card{min-width:0;gap:7px;padding:13px 14px;border-radius:17px;align-items:stretch;line-height:1.55}
+.wb-tools input::placeholder{font-size:14px}
+
 .wb-overview-card strong{font-size:14px}
 .wb-overview-card .wb-proj-mini-head strong{font-size:16px}
-.wb-state{padding:3px 9px;color:#755c4b;background:#f3ece5;border-radius:18px;font-size:11px;max-width:48%}
+.wb-state{padding:3px 9px;color:#755c4b;background:#f3ece5;border-radius:18px;font-size:12px;max-width:48%}
 .wb-state.waiting{background:#ffe6be;color:#804d12}
 .wb-state.live,.wb-live{background:#e8f2ea;color:#365b46}
-.wb-meter,.wb-mini-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:#795e4d}
+.wb-meter,.wb-mini-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--dim)}
 .wb-meter>.wb-proj-bar-track{flex:1}
 .wb-current-note{font-size:13px;color:#715444}
 .wb-mini-foot{margin-top:3px;padding-top:7px;border-top:1px solid #f2e6d7}
@@ -212,5 +208,5 @@
   .wb-proj-card{padding:10px}
 }
 .wb-log-item{margin-top:8px;font-size:13px;padding:5px 0}
-.wb-log-item small{display:block;font-size:11px;color:#795e4d}
+.wb-log-item small{display:block;font-size:12px;color:var(--dim)}
 .wb-log-item summary{padding:5px 0}

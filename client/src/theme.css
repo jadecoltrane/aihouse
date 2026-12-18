@@ -129,21 +129,6 @@ input, textarea {
   }
 }
 
-/* detail drawer slide-up + backdrop fade */
-@keyframes drawer-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-@keyframes drawer-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.drawer-up { animation: drawer-up 0.34s cubic-bezier(0.32, 0.9, 0.35, 1) both; }
-.drawer-fade { animation: drawer-fade 0.25s ease-out both; }
-@media (prefers-reduced-motion: reduce) {
-  .drawer-up, .drawer-fade { animation: none; }
-}
-
 html body :is(.daily-chat-bubble,.wb-card,.wb-proj-card,.wb-meeting-text,.room-sticky),
 html body :is(.daily-chat-bubble,.wb-card,.wb-proj-card,.wb-meeting-text,.room-sticky) *:not(button):not(img) {
   user-select:text;

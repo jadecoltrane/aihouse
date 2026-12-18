@@ -159,25 +159,26 @@ function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
   return (
       <div className="villa-detail-content">
             {(memberStatus.isError || team.isError) && <p role="alert">最近动态暂时没同步上。<button type="button" className="room-expand" onClick={()=>{void memberStatus.refetch();void team.refetch();}}>重新读取</button></p>}
-            <section aria-label="团队成员" className="space-y-1.5">
+            <section aria-label="团队成员">
+              <h2>团队成员</h2>
               {members.map((m) => {
                 const meta = STATUS_META[m.status];
                 const dotColor = statusDotColor(m.status, m.activity);
                 return (
                   <button type="button" key={m.id} title={"和 "+m.name+" 聊天"}
                     onClick={()=>{if(isMemberChatId(m.id))onChat(m.id);}}
-                    className="phone-member flex items-center gap-2.5 rounded-2xl bg-[var(--bg)] px-3 py-2"
+                    className="phone-member"
                   >
                     <span className="relative shrink-0">
                       <MemberHead figure={m.animal} status={m.status} size={42} />
                       <span
-                        className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--bg)]"
+                        className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--surface)]"
                         style={{ background: dotColor }}
                       />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="font-bold">{m.name}</span>
+                        <span className="shrink-0 font-bold">{m.name}</span>
                         <span className="truncate text-xs text-[var(--dim)]">{m.role}</span>
                       </span>
                       <span className="mt-0.5 block truncate text-sm text-[var(--dim)]">
@@ -196,10 +197,10 @@ function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
                       >
                         {meta.label}
                       </span>
-                      <span className="mt-1 block text-[11px] text-[var(--dim)]">
+                      <span className="mt-1 block text-xs text-[var(--dim)]">
                         {m.status === "working"
                           ? elapsedText(m.updated_at)
-                          : `休息中 · ${relTime(m.updated_at)}`}
+                          : relTime(m.updated_at)}
                       </span>
                     </span>
                     <span aria-hidden="true">›</span>
@@ -221,13 +222,13 @@ function HistoryList({title,rows,expanded,setExpanded,pending,loading,total}:{
 }) {
   const completed = total !== undefined;
   const label = completed ? "记录" : "动态";
-  return <section aria-label={title} className="mt-3" aria-busy={pending || loading}>
-    <h2 className="px-1 text-sm font-bold">{title}{completed && !pending && ` · 累计完成 ${total} 项`}</h2>
+  return <section aria-label={title} aria-busy={pending || loading}>
+    <h2>{title}{completed && !pending && ` · 累计完成 ${total} 项`}</h2>
     {pending || !rows.length ? <p className="mt-2 px-1 text-sm text-[var(--dim)]">
       {pending ? `${label}加载中…` : `还没有${title}。`}
-    </p> : <ul className="mt-1.5 space-y-0.5">
+    </p> : <ul>
       {rows.slice(0,expanded && !loading ? undefined : 3).map(row =>
-        <li key={row.id} className="flex items-baseline gap-2 rounded-xl px-2 py-1.5 text-[13px]">
+        <li key={row.id}>
           {completed && <span aria-hidden="true">✓</span>}
           <span className="shrink-0 font-bold">{displayMemberName(row.member_name)}</span>
           <span className="min-w-0 flex-1 text-[var(--dim)]">{row.text}</span>
