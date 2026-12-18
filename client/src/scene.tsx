@@ -24,7 +24,7 @@ import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
 import { shanghaiHour, CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
-import { createTapTracker, createFloorDoubleTap, cameraPoseChanged, routeVillaTap, type SceneAction } from "./villaInteraction";
+import { createTapTracker, createFloorDoubleTap, routeVillaTap, type SceneAction } from "./villaInteraction";
 import { createVillaPicking } from "./villaPicking";
 import {
 CAMERA_CONFIG,
@@ -426,21 +426,20 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
-    const cameraPose=()=>[camera.position.x,camera.position.y,camera.position.z,
-      controls.target.x,controls.target.y,controls.target.z,camera.fov,camera.zoom,camera.aspect];
-    let lastTapPose:number[]|null=null,downPose:number[]|null=null;
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
-    const invalidateTap=()=>{taps.block();doubleFloor(null,0,0,0);doubleOutside(null,0,0,0);lastTapPose=null;downPose=null;};
+    // 点击作废只来自手势本身：指针位移超阈值（tap tracker）、第二指/
+    // 画布外按下、滚轮、双指页面手势、纯模式切换、尺寸变化。镜头位姿
+    // 变化不再作废点击——飞行与阻尼余滑是镜头自己的运动，不是用户在
+    // 拖，任意状态下双击楼层都要能跳（2026-12-18 主人要求）。
+    const invalidateTap=()=>{taps.block();doubleFloor(null,0,0,0);doubleOutside(null,0,0,0);};
     // Keep the small stationary-tap dead zone out of OrbitControls. Once a
     // gesture leaves it, do not swallow any movement, including multi-touch.
     const down=(e:PointerEvent)=>{
-      const pose=cameraPose(),wasFlying=tween!==null;
-      if(lastTapPose&&cameraPoseChanged(lastTapPose,pose))invalidateTap();
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      // 飞行中按下先停住镜头，这次点击照常算数，不再因「正在飞」被判无效。
       tween=null;
-      if(taps.down(sample(e),!wasFlying&&!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))downPose=pose;
-      else invalidateTap();
+      if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))invalidateTap();
       picker.hide();
     };
     const move=(e:PointerEvent)=>{
@@ -451,10 +450,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       else invalidateTap();
     };
     const up=(e:PointerEvent)=>{
-      const s=sample(e),pose=cameraPose();
-      if(!downPose||cameraPoseChanged(downPose,pose))invalidateTap();
+      const s=sample(e);
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
-      const kind=taps.up(s);downPose=null;
+      const kind=taps.up(s);
       if(kind!=="tap"){
         invalidateTap();
         if(kind==="hold"&&propsRef.current.pure)propsRef.current.onSceneAction("restore");
@@ -462,7 +460,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       }
       const action=picker.pick(s.x,s.y,propsRef.current.floorView,propsRef.current.pure);
       const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor,doubleOutside);
-      lastTapPose=action==="f1"||action==="f2"||action==="f3"||action===null?pose:null;
       if(routed)propsRef.current.onSceneAction(routed);
     };
     const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))invalidateTap();};
@@ -474,9 +471,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     canvas.addEventListener("wheel",wheel,{capture:true,passive:true});
     document.addEventListener("pointerdown",outsideDown,true);
     document.addEventListener("pointerup",outsideUp,true);
-    // Actual camera changes, not merely pressing/releasing the pointer, break
-    // a pair; pose comparisons also cover motion below OrbitControls' epsilon.
-    controls.addEventListener("change",invalidateTap);
+    // 不再监听 controls 的 change 作废点击：change 在飞行与阻尼余滑时
+    // 也连发，那正是「任意状态」里最常见的双击场景（见 invalidateTap 注）。
     // 手势卡住的根源：OrbitControls 只给第一根手指设指针捕获，
     // pointercancel 也只听画布自己。第二根手指在 HUD 上被系统取消
     // （边缘手势/来电/iOS 页面手势）时它收不到，旧手指永远留在
@@ -641,10 +637,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         return;
       }
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
-      if(downPose||lastTapPose){
-        const pose=cameraPose();
-        if((downPose&&cameraPoseChanged(downPose,pose))||(lastTapPose&&cameraPoseChanged(lastTapPose,pose)))invalidateTap();
-      }
       const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       const cameraAnimating = tween !== null;
@@ -777,7 +769,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       controls.removeEventListener("start", onOrbitStart);
       controls.removeEventListener("end", onOrbitEnd);
       controls.removeEventListener("end", saveView);
-      controls.removeEventListener("change",invalidateTap);
       document.removeEventListener("visibilitychange", saveOnHide);
       window.removeEventListener("beforeunload", saveView);
       flyRef.current = null;

@@ -82,8 +82,9 @@ export function cameraPoseChanged(a:readonly number[],b:readonly number[]){
  * 手势分层（改版第 5 步预留口径，见 galgame.ts）：单击走对象/气泡，
  * 双击分两路——落在楼层上切楼层，落在房子外边（草坪/海边/天空，
  * pick 返回 null）回日常；两路各自记账、互不打架，任一路的落点
- * 都会作废另一路的半对。拖动/旋转/缩放/双指在 tap tracker 与相机
- * 位姿比对那层就已作废，进不到这里。隐藏界面（pure）下双击两路
+ * 都会作废另一路的半对。拖动/缩放/双指在 tap tracker 的位移阈值
+ * 与多指拦截那层就已作废，进不到这里；镜头飞行/阻尼余滑不作废，
+ * 任意状态下双击楼层都要能跳。隐藏界面（pure）下双击两路
  * 照常可用，单击对象仍禁用。
  */
 export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:string,pure:boolean,doubleFloor:ReturnType<typeof createFloorDoubleTap>,doubleOutside:ReturnType<typeof createFloorDoubleTap>):SceneAction|null{
