@@ -1,6 +1,6 @@
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
+import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
 import { naturalConversationPrompt } from "./daily-chat-core.mjs";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
 const generationShape = z.number().int().nonnegative();
@@ -10,7 +10,7 @@ const turnShape = z.object({
   seq: z.number(), requestId: z.string(), conversationId: channelShape, generation: generationShape,
   kind: z.enum(["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"]),
   unreadCount: z.number(), message: z.string(),
-  inputs: z.array(z.object({ requestId: z.string(), message: z.string(), createdAt: z.number() })),
+  inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number() })),
   status: z.enum(["queued", "generating", "failed", "complete"]),
   replies: z.array(replyShape), replyCount: z.number(), nextReplyAt: z.number().nullable(), readyAt: z.number().nullable(),
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
@@ -37,9 +37,19 @@ export const dailyChatActions = {
   }),
   sendDailyChat: defineAction({
     description: "Persist Jade's message immediately, joining the current short debounce batch. Does not generate or dispatch work.",
-    request: z.object({ channel: channelShape, generation: generationShape, requestId: z.string().uuid(), message: z.string().trim().min(1).max(2000) }),
+    request: z.object({ channel: channelShape, generation: generationShape, requestId: z.string().uuid(), message: z.string().trim().min(1).max(2000),
+      attachment:z.object({
+        name:z.string().min(1).max(120).regex(/^[^/\\\x00-\x1f\u202a-\u202e\u2066-\u2069]+\.(?:txt|md|csv|pdf|png|jpe?g|webp)$/i),
+        data:z.string().min(4).max(699052).base64(),
+      }).optional() }),
     response: turnShape,
     handler: sendDailyChat,
+  }),
+  readDailyAttachment: defineAction({
+    description:"Download a private attachment from a specific conversation and generation.",
+    request:z.object({channel:channelShape,generation:generationShape,requestId:z.string().uuid()}),
+    response:z.object({name:z.string(),data:z.string()}),
+    handler:readDailyAttachment,
   }),
   flushDailyChat: defineAction({
     description: "Claim an eligible stored chat batch and generate at most one simulated reply round. Durable per-bubble delivery timestamps; no work or member wake.",

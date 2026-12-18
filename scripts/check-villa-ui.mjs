@@ -122,13 +122,18 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.doesNotMatch(hud,/FLOORS|aria-label="楼层"|隐藏界面/);
  assert.match(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
  assert.match(hud,/DAY_OPTIONS/);assert.match(hud,/\["auto","自动"\]/);assert.match(hud,/\["day","白天"\]/);assert.match(hud,/\["night","夜晚"\]/);assert.match(hud,/aria-pressed=\{selected\}/);assert.doesNotMatch(hud,/villa-menu-cycle/);
- assert.match(app,/\{!sheet&&<button type="button" className="villa-quiet-toggle"/);
+ assert.match(app,/<button type="button" className="villa-quiet-toggle"/);
  assert.match(app,/pure\?"恢复界面":"隐藏界面"/);
- assert.match(app,/\{!pure&&!sheet&&<VillaHud/);
+ assert.match(app,/\{!pure && <PhoneButton/);
+ assert.match(app,/settings=\{<VillaHud/);
+ assert.match(app,/focusRoom=\{member \? rooms\[member\] : focusRoom\}/);
+ const phone=await source("VillaPhone.tsx");
+ assert.match(phone,/\["主页","工作台","聊天室","更多"\]/);
+ assert.match(phone,/tab==="更多".*\{settings\}/);
  assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
  assert.match(scene,/addEventListener\("change",invalidateTap\)/);
  assert.match(scene,/addEventListener\("wheel",wheel/);
- assert.match(app,/weatherText=\{weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
+ assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
  assert.match(sheet,/villa-sheet-floating/);assert.match(sheet,/sheetLifted/);assert.doesNotMatch(sheet,/chatLifted/);
 });
 test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{

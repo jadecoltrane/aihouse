@@ -27,7 +27,7 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.equal(displayMemberName("Claude"),"已退出成员");
  const {readFile}=await import("node:fs/promises");
  const app=await readFile(new URL("../client/src/App.tsx",import.meta.url),"utf8");
- assert.equal((app.match(/displaySeats\(memberStatus\.data\?\.members/g)??[]).length,2);
+ assert.equal((app.match(/displaySeats\(memberStatus\.data\?\.members/g)??[]).length,1);
  assert.doesNotMatch(app,/members\.filter\(\(m\) => m\.id === "gpt-chat"/);
  const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
  const [roundTable, debate, agenda, drawer, widget, team, teamBar, workbench, dispatchTasks, localQueue, webLeases, worker, projectAuth, schema] = await Promise.all([
@@ -45,7 +45,10 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.equal((agenda.match(/api\.listRoundTable\(/g)??[]).length,1);
  assert.equal((agenda.match(/api\.listDebates\(/g)??[]).length,1);
  assert.doesNotMatch(drawer,/<AgendaPanel/);
- assert.equal((workbench.match(/<AgendaPanel /g)??[]).length,1);
+ assert.doesNotMatch(workbench,/<AgendaPanel/);
+ const phone=await read("client/src/VillaPhone.tsx");
+ assert.equal((phone.match(/<AgendaPanel /g)??[]).length,1);
+ assert.match(phone,/RESIDENT_IDS.map/);
  assert.match(widget,/displaySeats/);
  assert.doesNotMatch(team,/Claude/);
  assert.doesNotMatch([teamBar,workbench,agenda,roundTable,debate,widget].join("\n"),/api\.(?:createDispatchTask|controlDispatchTask)\(/);

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { CHAT_MEMBER_IDS, CHAT_PERSONAS, conversationPrompt, parseDailyChatResponse } from "../server/src/daily-chat-core.mjs";
-import { listDailyChat, sendDailyChat, flushDailyChat } from "../server/src/daily-chat-store.ts";
+import { clearDailyChat, readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat } from "../server/src/daily-chat-store.ts";
 import { buildProjectDraft } from "../server/src/project-draft.ts";
 import * as schema from "../server/src/schema.ts";
 
@@ -48,6 +48,9 @@ const oldBefore = dumpOld();
 apply(migrations.at(-2)); apply(migrations.at(-2)); // repeat 0016
 apply(migrations.at(-1)); apply(migrations.at(-1)); // repeat 0017 on an empty DB
 apply("0018_workbench_meetings.sql"); apply("0019_daily_chat_presence.sql"); apply("0020_scheduled_daily_chat_kinds.sql"); apply("0021_natural_daily_chat.sql");
+const laterMigrations = readdirSync(new URL("../drizzle/",import.meta.url))
+  .filter(f=>/^\d{4}.*\.sql$/.test(f) && f.slice(0,4) > "0021").sort();
+for (const file of laterMigrations) apply(file);
 const db = drizzle(sql, {schema});
 const ctx = {db:()=>db};
 const req = (channel,message) => ({channel,message,generation:0,requestId:crypto.randomUUID()});
@@ -73,9 +76,16 @@ advance(400000);
 const done = await lookup("group",queued.seq);
 assert.deepEqual(done.replies.map(({at,...r})=>r),records);
 assert.deepEqual(await sendDailyChat(ctx,first),done);
-const solo = req("gpt","悄悄说");
+const solo = {...req("gpt","悄悄说"),attachment:{name:"private.txt",data:btoa("private bytes")}};
 const soloQueued=await sendDailyChat(ctx,solo); advance(7000);
-await flushDailyChat(ctx,"gpt",async ({channel,history})=>{assert.equal(channel,"gpt");assert.deepEqual(history,[]);return records.filter(x=>x.memberId===channel);},clock,random);
+assert.deepEqual(await readDailyAttachment(ctx,solo),solo.attachment);
+assert.equal(soloQueued.inputs[0].attachmentName,solo.attachment.name);
+assert.equal((await sendDailyChat(ctx,solo)).seq,soloQueued.seq);
+assert(!JSON.stringify(await list("gpt")).includes(solo.attachment.data));
+await assert.rejects(readDailyAttachment(ctx,{...solo,channel:"group"}));
+await assert.rejects(readDailyAttachment(ctx,{...solo,generation:1}));
+await assert.rejects(sendDailyChat(ctx,{...solo,attachment:{...solo.attachment,data:"AAAA"}}));
+await flushDailyChat(ctx,"gpt",async ({channel,history,messages})=>{assert.deepEqual(messages,[solo.message]);assert.equal(channel,"gpt");assert.deepEqual(history,[]);return records.filter(x=>x.memberId===channel);},clock,random);
 advance(30000);
 const soloDone=await lookup("gpt",soloQueued.seq);
 assert.equal(soloDone.replies[0].memberId,"gpt");
@@ -108,13 +118,16 @@ const page=await listDailyChat(ctx,{channel:"gpt"});
 assert.equal(page.turns.length,30); assert.equal(page.hasMore,true);
 const past=await listDailyChat(ctx,{channel:"gpt",before:page.turns[0].seq});
 assert.equal(past.turns.length,2); assert.equal(past.hasMore,false);
+await clearDailyChat(ctx,{channel:"gpt",generation:0});
+await assert.rejects(readDailyAttachment(ctx,solo));
+assert.equal(sql.query("SELECT count(*) AS n FROM daily_chat_inputs WHERE attachment_data IS NOT NULL").get().n,0);
 Date.now=realNow;
 assert.deepEqual(dumpOld(),oldBefore);
 const members = sql.query("SELECT json_extract(value, '$.memberId') AS member FROM daily_chat_turns, json_each(replies_json) WHERE conversation_id='group' ORDER BY seq, key").all().map(r=>r.member);
 assert.deepEqual(members,[...CHAT_MEMBER_IDS,...CHAT_MEMBER_IDS]); // stable order and attribution
 assert.throws(()=>sql.query("INSERT INTO daily_chat_turns(request_id,conversation_id,message,status,attempt_id,created_at,updated_at) VALUES ('x','missing','hey','generating','a',1,1)").run());
 assert.throws(()=>sql.query("INSERT INTO daily_chat_turns(request_id,conversation_id,message,status,attempt_id,replies_json,created_at,updated_at,completed_at) VALUES ('bad','group','hey','complete','a',?,1,1,1)").run(JSON.stringify(Array(4).fill(records[0]))));
-console.log("PASS: all migrations 0001–0021 on fresh SQLite, 0016/0017 repeat, real Drizzle CRUD, group/single separation, retry, concurrency, member query and old tables unchanged");
+console.log("PASS: all migrations 0001–0025 on fresh SQLite, 0016/0017 repeat, real Drizzle CRUD, group/single separation, retry, concurrency, member query and old tables unchanged");
 
 const upgrade = new Database(":memory:");
 upgrade.exec("PRAGMA foreign_keys=ON");
@@ -146,6 +159,7 @@ assert.deepEqual(upgraded,beforeRepeat);
 upgrade.exec(readFileSync(new URL("../drizzle/0020_scheduled_daily_chat_kinds.sql",import.meta.url),"utf8"));
 upgrade.query("INSERT INTO daily_chat_turns(request_id,conversation_id,message,status,kind,attempt_id,replies_json,created_at,updated_at,completed_at,unread_count) VALUES ('scheduled-old','group','','complete','scheduled_group','old',?,3,3,3,4)").run(JSON.stringify(records));
 upgrade.exec(readFileSync(new URL("../drizzle/0021_natural_daily_chat.sql",import.meta.url),"utf8"));
+for(const file of laterMigrations) upgrade.exec(readFileSync(new URL("../drizzle/"+file,import.meta.url),"utf8"));
 const upgradeCtx={db:()=>drizzle(upgrade,{schema})};
 assert.equal((await listDailyChat(upgradeCtx,{channel:"group"})).turns[1].kind,"scheduled_group");
 assert.equal((await listDailyChat(upgradeCtx,{channel:"group"})).turns[1].replies.length,4);

@@ -1,13 +1,7 @@
 import { sheetLayout } from "./sheetLayout";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sheetDragHeight, snapSheet, type SheetHeight } from "./villaInteraction";
-/** 抽屉外壳：没有大标题、没有 ^ 展开按钮。顶部只有拖动条和右上角
- *  × 关闭；内容自己带页签/标题。拖动条上下拖跟手改变高度，松手
- *  只吸附半屏 52 / 全屏 100 两段，拖到很低关闭；轻点拖动条在
- *  这两段之间切换。 */
-export function VillaSheet({label,header,height,onHeight,onClose,children,contentClassName,swipeToClose=true}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode;contentClassName?:string;swipeToClose?:boolean}){
-  const drag=useRef<{id:number;y:number;start:SheetHeight}|null>(null),touch=useRef<{y:number;x:number}|null>(null),content=useRef<HTMLDivElement>(null);
-  const [live,setLive]=useState<SheetHeight|null>(null);
+function useViewport(fraction:number,onClose:()=>void) {
   const overlay = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<Parameters<typeof sheetLayout>[0] | null>(null);
   useLayoutEffect(() => {
@@ -59,7 +53,6 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
       node.removeEventListener("focusout", sync);
     };
   }, []);
-  const fraction = (live ?? height) / 100;
   const layout = view && sheetLayout({ ...view, fraction });
   const kbUp = layout?.keyboard ?? false;
   const dragSpace = layout?.available || 800;
@@ -69,10 +62,35 @@ export function VillaSheet({label,header,height,onHeight,onClose,children,conten
     notify(true);
     return () => { notify(false); };
   }, [kbUp]);
-  const sheetLifted = !!view?.mobile;
-  const isChat = !!contentClassName?.includes("villa-chat");
   const latest=useRef(onClose);latest.current=onClose;
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopPropagation();latest.current();}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
+  return {overlay,layout,kbUp,dragSpace,view};
+}
+
+/** Reuse the host/keyboard calculations without the resizable drawer chrome. */
+export function VillaSurface({label,onClose,children,transparent=false}:{
+  label:string; onClose:()=>void; children:ReactNode; transparent?:boolean;
+}) {
+  const {overlay,layout,kbUp}=useViewport(1,onClose);
+  return <div ref={overlay} role="dialog" aria-modal="true" aria-label={label}
+    className={"villa-sheet-overlay villa-surface"+(kbUp?" villa-sheet-keyboard":"")}>
+    <section className={transparent?"resident-visit":"villa-phone"}
+      style={layout ? {bottom:layout.bottom,height:layout.available} : {bottom:0,height:"100dvh"}}>
+      {children}
+    </section>
+  </div>;
+}
+
+/** 抽屉外壳：没有大标题、没有 ^ 展开按钮。顶部只有拖动条和右上角
+ *  × 关闭；内容自己带页签/标题。拖动条上下拖跟手改变高度，松手
+ *  只吸附半屏 52 / 全屏 100 两段，拖到很低关闭；轻点拖动条在
+ *  这两段之间切换。 */
+export function VillaSheet({label,header,height,onHeight,onClose,children,contentClassName,swipeToClose=true}:{label:string;header?:ReactNode;height:SheetHeight;onHeight:(h:SheetHeight)=>void;onClose:()=>void;children:ReactNode;contentClassName?:string;swipeToClose?:boolean}){
+  const drag=useRef<{id:number;y:number;start:SheetHeight}|null>(null),touch=useRef<{y:number;x:number}|null>(null),content=useRef<HTMLDivElement>(null);
+  const [live,setLive]=useState<SheetHeight|null>(null);
+  const {overlay,layout,kbUp,dragSpace,view}=useViewport((live ?? height)/100,onClose);
+  const sheetLifted = !!view?.mobile;
+  const isChat = !!contentClassName?.includes("villa-chat");
   function finish(e:{pointerId:number;clientY:number}){
     const d=drag.current;drag.current=null;setLive(null);
     if(d?.id!==e.pointerId)return;

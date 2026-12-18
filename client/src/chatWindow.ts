@@ -7,8 +7,9 @@ export function mergePage<T extends Round>(previous: T[], page: T[], before: boo
     turns: before ? merged.slice(0, WINDOW_LIMIT) : merged.slice(-WINDOW_LIMIT) };
 }
 
-export type Pending = { requestId: string; message: string; createdAt: number; state: "sending" | "failed" };
-type Buffer = { generation: number; draft: string; pending: Pending[] };
+type ChatFile = {name:string;data:string};
+export type Pending = { attachment?:ChatFile; requestId: string; message: string; createdAt: number; state: "sending" | "failed" };
+type Buffer = { attachment?:ChatFile; generation: number; draft: string; pending: Pending[] };
 const buffers = new Map<string, Buffer>();
 const listeners = new Set<() => void>();
 const key = (channel: string) => "ai-xiao-tuan-dui:chat:" + channel;
@@ -41,7 +42,11 @@ export function updateBuffer(channel: string, generation: number, update: (b: Bu
   buffers.set(channel, next);
   try {
     if (!next.draft && !next.pending.length) sessionStorage.removeItem(key(channel));
-    else sessionStorage.setItem(key(channel), JSON.stringify(next));
+    else {
+      // Do not copy file bytes to web storage or retry an attachment as bare text.
+      const pending=next.pending.filter(p=>!p.attachment);
+      sessionStorage.setItem(key(channel),JSON.stringify({generation,draft:next.draft,pending}));
+    }
   } catch { /* Keep the in-memory copy. */ }
   listeners.forEach(fn => fn());
 }
