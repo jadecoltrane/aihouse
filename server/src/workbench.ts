@@ -54,7 +54,16 @@ const projectStepShape = z.object({
 type ProjectStepOut = z.infer<typeof projectStepShape>;
 
 const revision = z.number().int().positive();
+const criteriaShape = z.object({
+  stepId: z.string().min(1).max(120), version: z.string().min(1).max(24),
+  goal: z.string().trim().max(300), proof: z.string().trim().max(300), check: z.string().trim().max(300),
+});
+const completionShape = z.object({
+  index:z.number().int().positive(), at:z.string().nullable(), imported:z.boolean(),
+});
 const projectShape = z.object({
+  criteria: z.array(criteriaShape), completed: z.array(completionShape),
+  pinned:z.boolean(), pauseReason:z.string(),
   revision,
   hostManaged: z.boolean(),
   id: z.string(),
@@ -135,7 +144,7 @@ const SEED_WORKBENCH_PROJECTS: Array<{
 function normalizeProjectSteps(steps: Array<{ title: string; owner?: string; id?: string }>): ProjectStepOut[] {
   return steps.map((s, i) => ({
     index: i + 1,
-    id: typeof s.id === "string" && s.id.trim() ? s.id.trim().slice(0, 16) : `S${i + 1}`,
+    id: typeof s.id === "string" && s.id.trim() ? s.id.trim() : `S${i + 1}`,
     title: s.title.trim().slice(0, 120),
     ...(s.owner?.trim() ? { owner: s.owner.trim().slice(0, 40) } : {}),
   }));
@@ -162,7 +171,14 @@ function projectRowToOut(row: typeof projectsTable.$inferSelect): ProjectOut {
   const steps = parseProjectSteps(row.stepsJson);
   const totalSteps = Math.max(1, steps.length || row.totalSteps);
   const currentStep = Math.max(1, Math.min(totalSteps, row.currentStep));
+  const legacy = steps.filter(step => row.status === "done" || step.index < currentStep)
+    .map(step => ({index:step.index,at:null,imported:true}));
+  const completed = row.completionJson == null ? legacy :
+    z.array(completionShape).parse(JSON.parse(row.completionJson)).filter(c=>c.index<=totalSteps);
   return {
+    pinned: !!row.pinned, pauseReason:row.pauseReason,
+    criteria:z.array(criteriaShape).parse(JSON.parse(row.criteriaJson)),
+    completed,
     id: row.id,
     revision: row.revision,
     hostManaged: row.hostUpdatedMs !== null,
@@ -198,6 +214,7 @@ const hostProjectShape = z.object({
   currentStep: z.number().int().min(1).optional().default(1),
   totalSteps: z.number().int().min(1).optional().default(1),
   steps: z.array(projectStepShape).min(1).max(30),
+  completed: z.array(completionShape).optional(),
   currentOwner: z.string().max(40).optional().default("chii"),
   milestoneInterval: z.number().int().min(1).max(6).optional().default(3),
   completedSinceMilestone: z.number().int().min(0).optional().default(0),
@@ -258,6 +275,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
     const hostUpdatedMs = hp.updatedAt ? Date.parse(hp.updatedAt) : 0;
     const hostCreatedMs = hp.createdAt ? Date.parse(hp.createdAt) : (hostUpdatedMs || Date.now());
     const dbRow = byName.get(hp.name);
+    const priorSteps = dbRow && parseProjectSteps(dbRow.stepsJson);
     const steps = normalizeProjectSteps(hp.steps);
     const clampedStep = Math.max(1, Math.min(steps.length, hp.currentStep));
     if (!dbRow) {
@@ -276,6 +294,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           currentStep: clampedStep,
           totalSteps: steps.length,
           stepsJson: JSON.stringify(steps),
+          completionJson: hp.completed ? JSON.stringify(hp.completed) : null,
           currentOwner: hp.currentOwner,
           milestoneInterval: hp.milestoneInterval,
           completedSinceMilestone: hp.completedSinceMilestone,
@@ -292,6 +311,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           currentStep: clampedStep,
           totalSteps: steps.length,
           stepsJson: JSON.stringify(steps),
+          completionJson: hp.completed ? JSON.stringify(hp.completed) : null,
           completedSinceMilestone: hp.completedSinceMilestone,
           milestonePendingApproval: hp.milestonePendingApproval ? 1 : 0,
           mapVersion: hp.mapVersion,
@@ -303,6 +323,12 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           updatedAt: new Date(hostUpdatedMs),
         })
         .where(and(eq(projectsTable.id, dbRow.id), eq(projectsTable.revision, dbRow.revision)));
+    } else if (hp.completed && dbRow.completionJson===null && hostUpdatedMs===dbRow.hostUpdatedMs &&
+        hp.mapVersion===dbRow.mapVersion && dbRow.currentStep===clampedStep &&
+        steps.length===priorSteps?.length && steps.every((step,i)=>priorSteps?.[i]?.id===step.id)) {
+      // First read after migration may have the very same host timestamp.
+      await db.update(projectsTable).set({completionJson:JSON.stringify(hp.completed),revision:dbRow.revision+1})
+        .where(and(eq(projectsTable.id,dbRow.id),eq(projectsTable.revision,dbRow.revision)));
     } else if (dbRow.hostUpdatedMs === null && Number.isFinite(hostUpdatedMs) && hostUpdatedMs > 0) {
       // Adopt the clock without replaying a stale host snapshot over local progress.
       await db.update(projectsTable).set({ hostUpdatedMs, revision: dbRow.revision + 1 })
@@ -321,6 +347,8 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
 }
 
 const cardShape = z.object({
+  projectId:z.string().nullable(), stepId:z.string().nullable(), stepNumber:z.number().nullable(),
+  stepVersion:z.string().nullable(), effect:z.string().nullable(),
   revision,
   id: z.string(),
   actor: z.string(),
@@ -358,6 +386,8 @@ async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut>
   return {
     id: row.id,
     revision: row.revision,
+    projectId:row.projectId, stepId:row.stepId, stepVersion:row.stepVersion,
+    stepNumber:row.stepNumber, effect:row.effect,
     actor: row.actor,
     title: row.title,
     summary: row.summary,
@@ -499,6 +529,8 @@ async function readRow(ctx: Ctx, id: string) {
 
 // Import the text-only host outbox into the actual waiting-card table.
 const queuedReportShape=z.object({
+  stepId:z.string().optional(), stepNumber:z.number().int().positive().optional(),
+  stepVersion:z.string().optional(), effect:z.enum(["handoff","milestone","advance","record"]).optional(),
   id:z.string().regex(/^W-[0-9a-f]{32}$/),
   actor:z.string().trim().min(1).max(40),
   title:z.string().trim().min(1).max(120),
@@ -510,6 +542,8 @@ const queuedReportShape=z.object({
   commitSha:z.string().trim().max(64).optional(),
 }).strict();
 const heartbeatShape = z.object({
+  stepId:z.string().optional(),version:z.string().optional(),
+  trail:z.array(z.object({at:z.number(),member:z.string(),stage:z.string()})).optional(),
   active: z.boolean(),
   project: z.string().optional(),
   member: z.string(),
@@ -534,7 +568,7 @@ const receiptShape = z.object({cardId:z.string(), delivery:deliveryShape});
 async function drainWorkbenchReports(ctx:Ctx) {
   const receipts = new Map<string, z.infer<typeof deliveryShape>>();
   const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
-  let heartbeat: HeartbeatOut | null = null;
+  const pulses: HeartbeatOut[] = [];
   const hostProjects: unknown[] = [];
   let syncDelayed = false;
   for(const raw of reports){
@@ -550,7 +584,7 @@ async function drainWorkbenchReports(ctx:Ctx) {
     }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "heartbeat"){
       const parsedHb = heartbeatShape.safeParse(raw);
-      if(parsedHb.success) heartbeat = parsedHb.data;
+      if(parsedHb.success) pulses.push(parsedHb.data);
       continue;
     }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "project"){
@@ -565,6 +599,7 @@ async function drainWorkbenchReports(ctx:Ctx) {
       assertPlainWords({标题:r.title,说明:r.summary,评审:r.reviewText,下一步:r.nextStep});
       if([r.title,r.summary,r.reviewText,r.nextStep,...r.changedFiles].some(s=>s&&/(?:\.aihouse[\\/]+runs|data:image\/|screenshot(?:Path)?)/i.test(s)))continue;
       await ctx.db<typeof schema>().insert(table).values({
+        stepId:r.stepId,stepNumber:r.stepNumber,stepVersion:r.stepVersion,effect:r.effect,
         id:r.id,actor:r.actor,title:r.title,summary:r.summary,changedFiles:JSON.stringify(r.changedFiles),
         reviewBy:r.reviewBy??null,reviewText:r.reviewText??null,nextStep:r.nextStep,commitSha:r.commitSha??null,
         screenshotKey:null,screenshotCaption:null,status:"waiting",seen:0,
@@ -572,9 +607,14 @@ async function drainWorkbenchReports(ctx:Ctx) {
       await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
     }catch{syncDelayed = true; /* Keep the file for retry. */}
   }
-  return { heartbeat, hostProjects, syncDelayed, receipts };
+  pulses.sort((a,b)=>b.updatedAt-a.updatedAt);
+  return { heartbeat:pulses[0] ?? null, pulses, hostProjects, syncDelayed, receipts };
 }
 
+const changeShape = z.object({
+  seq:z.number(), at:z.number(), project:z.string(), label:z.string(), cardId:z.string().nullable(),
+});
+const changes = schema.workbenchChanges;
 export const workbenchActions = {
   listWorkbenchCards: defineAction({
     description:
@@ -582,7 +622,9 @@ export const workbenchActions = {
     request: z.object({}),
     response: z.object({
       cards: z.array(cardShape),
+      pulses:z.array(heartbeatShape), changes:z.array(changeShape), serverTime:z.number(),
       meetingCount: z.number(),
+      pendingMeetings:z.array(z.object({id:z.string(),question:z.string()})),
       deliveries: z.array(receiptShape.extend({title:z.string(),project:z.string()})),
       heartbeat: heartbeatShape.nullable().optional(),
       projects: z.array(projectShape).optional(),
@@ -600,6 +642,7 @@ export const workbenchActions = {
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const projects = await ensureAndSyncProjects(ctx, drained?.hostProjects);
       const db = ctx.db<typeof schema>();
+      const recentChanges = await db.select().from(changes).orderBy(desc(changes.seq)).limit(50);
       // Preserve existing recent-card consumers, and never hide a waiting
       // checkpoint merely because over 100 newer records exist.
       const recent = await db.select().from(table).orderBy(desc(table.createdAt)).limit(100);
@@ -612,25 +655,29 @@ export const workbenchActions = {
         return delivery ? [{cardId:row.id, title:row.title, project:cardProject(row.title), delivery}] : [];
       });
       const m = schema.workbenchMeetings;
-      const [meeting] = await db.select({count:sql<number>`count(*)`}).from(m)
-        .where(and(isNotNull(m.opinionsJson),isNull(m.conclusion)));
+      const pendingMeetings = await db.select({id:m.id,question:m.question}).from(m)
+        .where(and(isNotNull(m.opinionsJson),isNull(m.conclusion))).orderBy(desc(m.createdAt));
       const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, deliveries, meetingCount: Number(meeting?.count ?? 0), heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
+      return { cards, deliveries, changes:recentChanges, pulses:drained?.pulses ?? [], serverTime:Date.now(), pendingMeetings, meetingCount: pendingMeetings.length, heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
     },
   }),
 
   listWorkbenchHistory: defineAction({
     description: "Read all decided cards for one project, including older records beyond the recent-card window. No state change.",
     request: z.object({ project: z.string().trim().min(1).max(120) }),
-    response: z.object({ cards: z.array(cardShape) }),
+    response: z.object({ cards: z.array(cardShape), changes:z.array(changeShape) }),
     async handler(ctx, { project }) {
       const rows = await ctx.db<typeof schema>().select().from(table)
-        .where(ne(table.status, "waiting")).orderBy(desc(table.createdAt));
+        .where(and(ne(table.status,"waiting"),sql`COALESCE(NULLIF(CASE
+          WHEN substr(title,1,1)='[' AND instr(title,']')>2 THEN trim(substr(title,2,instr(title,']')-2))
+          END,''),'粉色别墅') = ${project}`)).orderBy(desc(table.createdAt));
       const cards: CardOut[] = [];
       for (const row of rows) if (cardProject(row.title) === project) cards.push(await toOut(ctx, row));
-      return { cards };
+      const log = await ctx.db<typeof schema>().select().from(changes)
+        .where(eq(changes.project,project)).orderBy(desc(changes.seq));
+      return { cards, changes:log };
     },
   }),
 
@@ -755,6 +802,8 @@ export const workbenchActions = {
       "Update a registered workbench project's current step, status, owner, summary, repo, or step map.",
     request: z.object({
       id: z.string().min(1),
+      pinned:z.boolean().optional(), pauseReason:z.string().trim().max(240).optional(),
+      criteria:criteriaShape.optional(),
       archiveState: z.enum(["ongoing", "sealed"]).optional(),
       currentStep: z.number().int().min(1).optional(),
       status: z.enum(["active", "paused", "done"]).optional(),
@@ -766,7 +815,7 @@ export const workbenchActions = {
           z.object({
             title: z.string().trim().min(1).max(120),
             owner: z.string().trim().max(40).optional(),
-            id: z.string().trim().max(16).optional(),
+            id: z.string().trim().max(120).optional(),
           }),
         )
         .min(1)
@@ -802,6 +851,25 @@ export const workbenchActions = {
       // progress, or host progress timestamp. Other explicit edits retain the
       // existing update behavior.
       const patch: Partial<typeof projectsTable.$inferInsert> = { revision: row.revision + 1 };
+      if (args.pinned !== undefined) patch.pinned = args.pinned ? 1 : 0;
+      if (args.pauseReason !== undefined && args.status !== "paused") throw Error("请在暂挂项目时填写原因。");
+      if (args.status === "paused") patch.pauseReason = args.pauseReason ?? "";
+      if (args.status === "active") patch.pauseReason = "";
+      if (args.criteria) {
+        const c = args.criteria;
+        if (c.version !== project.mapVersion || project.steps.filter(s=>s.id===c.stepId).length !== 1)
+          throw Error("这一步已变化，请重新核对。");
+        patch.criteriaJson = JSON.stringify([...project.criteria.filter(item =>
+          item.version === c.version && item.stepId !== c.stepId), c]);
+      }
+      if (args.steps && nextSteps.some((step,i)=>step.id!==project.steps[i]?.id))
+        throw Error("请保留原步骤编号。");
+      if (args.currentStep !== undefined || args.status === "done") {
+        const completed = project.completed.filter(c => c.index < Math.min(row.currentStep,nextStep));
+        if (nextStep > row.currentStep || args.status === "done")
+          completed.push({index:row.currentStep,at:new Date().toISOString(),imported:false});
+        patch.completionJson = JSON.stringify(completed);
+      }
       if (args.steps !== undefined) Object.assign(patch, {
         currentStep: nextStep, totalSteps, stepsJson: JSON.stringify(nextSteps), runMode: nextRunMode,
       });
@@ -835,6 +903,7 @@ export const workbenchActions = {
     description:
       "Host/agent reporting only: file one finished repo step as a workbench card that stops at a checkpoint until Jade decides. A change summary is required; Screenshots are internal review evidence only; never attach them to a card. ALL card copy (title/summary/reviewText/nextStep/nextIfNot) must be plain human language Jade can read at a glance: who did what, what she taps, what happens when she taps it. No jargon (pipeline/typecheck/import/commit/verify/P0/penalty/盲审/流水线/返修) — the server rejects cards containing it.",
     request: z.object({
+      step: z.object({projectId:z.string(),id:z.string(),version:z.string(),index:z.number().int().positive()}).optional(),
       actor: z.string().trim().min(1).max(40),
       title: z.string().trim().min(1).max(120),
       summary: z.string().trim().min(1).max(2000),
@@ -862,6 +931,13 @@ export const workbenchActions = {
         不做会怎样: args.nextIfNot,
       });
       if(args.screenshot)throw Error("截图只给内部评审，不能发到工作台。");
+      if (args.step) {
+        const [project] = await ctx.db<typeof schema>().select().from(projectsTable)
+          .where(eq(projectsTable.id,args.step.projectId)).limit(1);
+        if (!project || project.name !== cardProject(args.title) || args.step.version !== project.mapVersion ||
+            parseProjectSteps(project.stepsJson)[args.step.index-1]?.id !== args.step.id)
+          throw Error("项目或步骤已变化，请刷新后再提交成果。");
+      }
       const id = `W-${crypto.randomUUID()}`;
       const [row] = await ctx
         .db<typeof schema>()
@@ -869,6 +945,7 @@ export const workbenchActions = {
         .values({
           id,
           actor: args.actor,
+          projectId:args.step?.projectId,stepId:args.step?.id,stepNumber:args.step?.index,stepVersion:args.step?.version,
           title: args.title,
           summary: args.summary,
           changedFiles: JSON.stringify(args.changedFiles),
@@ -916,7 +993,7 @@ export const workbenchActions = {
       if (args.title !== undefined) patch.title = args.title;
       if (args.summary !== undefined) patch.summary = args.summary;
       if (args.reviewText !== undefined) patch.reviewText = args.reviewText;
-      if (args.nextStep !== undefined) patch.nextStep = args.nextStep;
+      if (args.nextStep !== undefined && args.nextStep !== original.nextStep) { patch.nextStep = args.nextStep; patch.effect = null; }
       if (args.nextIfNot !== undefined) patch.nextIfNot = args.nextIfNot;
       if (Object.entries(patch).every(([k, v]) => original[k as keyof typeof original] === v)) return toOut(ctx, original);
       patch.revision = original.revision + 1;
@@ -971,6 +1048,15 @@ export const workbenchActions = {
     async handler(ctx, args) {
       const row = await readRow(ctx, args.id);
       checkDecision(row, args);
+      let checkedProjectRevision: number | undefined;
+      if (args.decision !== "pause" && row.projectId && row.stepId && row.stepNumber) {
+        const [project] = await ctx.db<typeof schema>().select().from(projectsTable)
+          .where(eq(projectsTable.id,row.projectId)).limit(1);
+        if (!project || project.mapVersion !== row.stepVersion ||
+            parseProjectSteps(project.stepsJson)[row.stepNumber-1]?.id !== row.stepId)
+          throw Error("步骤计划已变，请先停下并核对新版成果。");
+        checkedProjectRevision = project.revision;
+      }
       if (args.choices && (args.note || args.decision === "pause" ||
           (args.decision === "redirect") !== args.choices.some(c => !c.approved))) {
         throw Error("勾选结果和拍板操作不一致，请重新核对。");
@@ -993,16 +1079,18 @@ export const workbenchActions = {
         .set({
           status,
           seen: row.seen,
-          directionNote: args.decision === "pause" ? null : savedNote,
+          directionNote: savedNote,
           decidedAt: new Date(),
           decisionEventPending: 1,
           harvestKind,
           harvestState: harvestKind ? "pending" : null,
         })
         .where(and(eq(table.id,args.id),eq(table.status,"waiting"),eq(table.revision,args.expectedRevision),
+          checkedProjectRevision === undefined ? undefined : sql`EXISTS (
+            SELECT 1 FROM workbench_projects WHERE id=${row.projectId} AND revision=${checkedProjectRevision})`,
           args.decision === "pause" ? undefined : eq(table.seen, 1)))
         .returning();
-      if (!next) throw Error("这张卡已经拍过板了，刷新看看。");
+      if (!next) throw Error("项目或拍板状态已经变化，请刷新后再核对。");
       // 拍板已落库（主记录）；事件写出失败不回滚，pending 标记会
       // 在下次列表读取时补写。桥轮询到事件后敲门铃唤醒小叽。
       await sendDecisionEvent(ctx, next);

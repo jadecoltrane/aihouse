@@ -290,15 +290,28 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
         try {const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));if(report.id+".json"===name)reports.push(report);}catch{}
       }
     }catch{}
+    const pulses = state + "/workbench-pulses";
+    const paths = [state + "/workbench-heartbeat.json"];
     try {
-      const raw = JSON.parse(readFileSync(state + "/workbench-heartbeat.json", "utf8")) as Record<string, unknown>;
+      if (existsSync(pulses)) for (const file of readdirSync(pulses)) {
+        if (/^[0-9a-f]{64}\.json$/.test(file)) paths.push(pulses + "/" + file);
+      }
+    } catch { reports.push({__kind:"syncDelayed"}); }
+    for (const path of paths) try {
+      const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+      if (path === paths[0] && raw.run) continue; // compatibility mirror
       const updatedAt = typeof raw.updatedAt === "number" ? raw.updatedAt : 0;
       const startedAt = typeof raw.startedAt === "number" ? raw.startedAt : updatedAt;
       if (raw.active === true && updatedAt && Date.now() - updatedAt <= 6 * 3600 * 1000) {
         reports.push({
           __kind: "heartbeat",
           active: true,
-          ...(typeof raw.project === "string" && raw.project.trim() ? { project: raw.project.trim().slice(0, 40) } : {}),
+          stepId: typeof raw.stepId === "string" ? raw.stepId : undefined,
+          version: typeof raw.version === "string" ? raw.version : undefined,
+          trail: Array.isArray(raw.trail) ? raw.trail.slice(-6).map(e=>({
+            at: Number(e.at), member: String(e.member).slice(0,40), stage: String(e.stage).slice(0,40),
+          })) : [],
+          ...(typeof raw.project === "string" && raw.project.trim() ? { project: raw.project.trim().slice(0, 60) } : {}),
           member: typeof raw.member === "string" ? raw.member.slice(0, 40) : "成员",
           stage: typeof raw.stage === "string" ? raw.stage.slice(0, 40) : "处理中",
           iter: typeof raw.iter === "number" ? raw.iter : 1,
@@ -337,6 +350,10 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
             const m = JSON.parse(readFileSync(mapDir + "/" + f, "utf8")) as Record<string, unknown>;
             const name = typeof m.project === "string" ? m.project.trim() : "";
             if (!name || !Array.isArray(m.steps) || !m.steps.length) continue;
+            const completed = Array.isArray(m.completedSteps) ? m.completedSteps.map(item=>({
+              index:item.stepIndex, at: typeof item.completedAt === "string" && !item.imported ? item.completedAt : null,
+              imported: !!item.imported,
+            })) : undefined;
             const prev = byName.get(name);
             const mapUpdated = typeof m.updatedAt === "string" ? m.updatedAt : (typeof m.lockedAt === "string" ? m.lockedAt : new Date().toISOString());
             if (prev) {
@@ -348,7 +365,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
                   ...(m.finished === true ? { status: "done" } : {}),
                   currentStep: typeof m.currentStep === "number" ? m.currentStep : prev.currentStep,
                   totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : prev.totalSteps,
-                  steps: m.steps,
+                  steps: m.steps, completed,
                   milestoneInterval: typeof m.milestoneInterval === "number" ? m.milestoneInterval : prev.milestoneInterval,
                   completedSinceMilestone: typeof m.completedSinceMilestone === "number" ? m.completedSinceMilestone : prev.completedSinceMilestone,
                   milestonePendingApproval: m.milestonePendingApproval === true,
@@ -367,7 +384,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
                 status: m.finished === true ? "done" : "active",
                 currentStep: typeof m.currentStep === "number" ? m.currentStep : 1,
                 totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : m.steps.length,
-                steps: m.steps,
+                steps: m.steps, completed,
                 currentOwner: "chii",
                 milestoneInterval: typeof m.milestoneInterval === "number" ? m.milestoneInterval : 3,
                 completedSinceMilestone: typeof m.completedSinceMilestone === "number" ? m.completedSinceMilestone : 0,
