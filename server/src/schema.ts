@@ -218,6 +218,7 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
     ) AND (json_array_length(${table.replyTimesJson}) = 0 OR json_array_length(${table.replyTimesJson}) = json_array_length(${table.repliesJson})))
     OR (${table.kind} <> 'work_record' AND ${table.status} <> 'complete' AND ${table.completedAt} IS NULL AND json_array_length(${table.repliesJson}) = 0 AND json_array_length(${table.replyTimesJson}) = 0)
   `),
+  index("daily_chat_arrived_idx").on(table.conversationId, table.seq).where(sql`${table.unreadCount} > 0`),
   index("daily_chat_turns_conversation_seq_idx").on(table.conversationId, table.seq),
   uniqueIndex("daily_chat_turns_generating_idx").on(table.conversationId).where(sql`${table.status} = 'generating'`),
   uniqueIndex("daily_chat_turns_queued_idx").on(table.conversationId).where(sql`${table.status} = 'queued'`),
@@ -234,7 +235,15 @@ export const dailyChatInputs = sqliteTable("daily_chat_inputs", {
   message: text("message").notNull(),
   createdAt: integer("created_at").notNull(),
   turnSeq: integer("turn_seq").references(() => dailyChatTurns.seq, { onDelete: "cascade" }),
-}, table => [index("daily_chat_inputs_turn_idx").on(table.turnSeq, table.createdAt)]);
+}, table => [
+  index("daily_chat_inputs_turn_idx").on(table.turnSeq, table.createdAt),
+  index("daily_chat_inputs_recent_idx").on(table.conversationId, table.generation, table.createdAt),
+]);
+
+export const dailyChatScheduleStatus = sqliteTable("daily_chat_schedule_status", {
+  id: integer("id").primaryKey(),
+  lastSuccessMs: integer("last_success_ms").notNull(),
+});
 
 // Content-free claims deliberately survive chat reset, so clearing cannot bypass frequency limits.
 export const dailyChatFrequency = sqliteTable("daily_chat_frequency", {

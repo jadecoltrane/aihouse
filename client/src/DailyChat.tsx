@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { bufferFor, updateBuffer, subscribeBuffers, mergePage, type Pending } from "./chatWindow";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -10,13 +11,13 @@ import { SheetSkeleton } from "./SheetSkeleton";
 
 type Turn = ApiResponse<typeof api, "sendDailyChat">;
 type Channel = Turn["conversationId"];
-type Pending = { requestId: string; message: string; createdAt: number; state: "sending" | "failed" };
+
 export const chatLabel = (channel: Channel): string => channel === "group" ? "全屋群聊" : (CHAT_NAMES[channel] ?? channel);
 
 export const unreadKey = ["dailyChatUnread"];
-export function useDailyChatUnread() {
+export function useDailyChatUnread(poll = false) {
   return useQuery({ queryKey: unreadKey, queryFn: () => api.dailyChatUnread({}),
-    staleTime: 5000, refetchInterval: 15000, refetchIntervalInBackground: false });
+    enabled: poll, staleTime: 5000, refetchInterval: poll ? 15000 : false, refetchIntervalInBackground: false });
 }
 export function ChatUnreadBadge({ count }: { count: number }) {
   return count > 0 ? <span aria-label={count + "条未读消息"} className="chat-unread-badge">{count > 99 ? "99+" : count}</span> : null;
@@ -29,6 +30,7 @@ export function ChatUnreadBadge({ count }: { count: number }) {
 let arrivalInFlight = false;
 let lastArrival = 0;
 export function DailyChatPresence() {
+  useDailyChatUnread(true);
   const qc = useQueryClient();
   useEffect(() => {
     async function arrive() {
@@ -73,30 +75,52 @@ function nudgeBatch(channel: Channel, invalidate: () => void) {
   }, 6500));
 }
 
-export function DailyChat({ channel, seedDraft }: { channel: Channel; seedDraft?: { id: number; text: string } }) {
-  const query = useQuery({ queryKey: ["dailyChat", channel], queryFn: () => api.listDailyChat({ channel }),
+function useConversationQuery(channel: Channel) {
+  return useQuery({ queryKey: ["dailyChat", channel], queryFn: () => api.listDailyChat({ channel }),
     refetchInterval: q => q.state.data?.turns.some(t => t.status === "queued" || t.status === "generating" || t.nextReplyAt !== null) ? 1200 : 5000,
     refetchIntervalInBackground: false, staleTime: 0 });
+}
+export function DailyChat({ channel, seedDraft }: { channel: Channel; seedDraft?: { id: number; text: string } }) {
+  const query = useConversationQuery(channel);
+  const seedGeneration = useRef<number | undefined>(undefined);
+  if (query.data && seedGeneration.current === undefined) seedGeneration.current = query.data.generation;
   return <section className="daily-chat" aria-label={chatLabel(channel)}>
     {query.isPending ? <SheetSkeleton /> : query.isError && !query.data ? <p role="alert">聊天暂时打不开。<button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>
-      : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={seedDraft} />}
+      : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={query.data.generation === seedGeneration.current ? seedDraft : undefined} query={query} />}
   </section>;
 }
 
 const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
-type Event = { key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
+type Event = { sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({ channel, generation, seedDraft }: { channel: Channel; generation: number; seedDraft?: { id: number; text: string } }) {
+function Conversation({ channel, generation, seedDraft, query }: { query: ReturnType<typeof useConversationQuery>; channel: Channel; generation: number; seedDraft?: { id: number; text: string } }) {
   const qc = useQueryClient();
   const queryKey = ["dailyChat", channel];
-  const query = useQuery({ queryKey, queryFn: () => api.listDailyChat({ channel }), refetchInterval: false, staleTime: 0 });
   const unread = useDailyChatUnread();
   const unreadCount = unread.data?.counts.find(c => c.channel === channel)?.count ?? 0;
-  const [text, setText] = useState(seedDraft?.text ?? "");
+  const buffer = useSyncExternalStore(subscribeBuffers, () => bufferFor(channel, generation));
+  const pending = buffer.generation === generation ? buffer.pending : [];
+  const setPending = (fn: (items: Pending[]) => Pending[]) => updateBuffer(channel, generation, b => {
+    const next = fn(b.pending);
+    return next === b.pending ? b : { ...b, pending: next };
+  });
+  const [seed, setSeed] = useState(seedDraft?.text ?? "");
+  const text = buffer.generation === generation ? buffer.draft : "";
+  const setText = (draft: string) => updateBuffer(channel, generation, b => ({ ...b, draft }));
+  useLayoutEffect(() => {
+    if (seed && !text) { setText(seed); setSeed(""); }
+  }, [seed]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = composer.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = Math.max(42, Math.min(116, el.scrollHeight + 2)) + "px";
+    }
+  }, [text]);
   const [showHelp, setShowHelp] = useState(false);
-  const [pending, setPending] = useState<Pending[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const clearingRef = useRef(false);
@@ -105,7 +129,10 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
   const visibleReplies = useRef(new Map<number, Set<number>>());
   const [error, setError] = useState("");
   const [older, setOlder] = useState<Turn[]>([]);
-  const [olderMore, setOlderMore] = useState<boolean | null>(null);
+  const [olderMore, setOlderMore] = useState(false);
+  const [newerMore, setNewerMore] = useState(false);
+  const pagingId = useRef(0);
+  const anchor = useRef<{ key: string; top: number } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [retrying, setRetrying] = useState<number | null>(null);
   const active = useRef(true);
@@ -129,17 +156,46 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
     return () => ro.disconnect();
   }, []);
 
-  const turns = [...new Map([...older, ...(query.data?.turns ?? [])].map(t => [t.seq, t])).values()].sort((a, b) => a.seq - b.seq);
+  const latest = query.data?.turns ?? [];
+  const historical = older.length > 0;
+  const lastRange = useRef(latest);
+  useLayoutEffect(() => {
+    const previous = lastRange.current;
+    lastRange.current = latest;
+    if (!pinned.current && !historical && previous[0] && previous[0].seq !== latest[0]?.seq) {
+      // A poll must not evict the row under the reader's finger.
+      setOlder(previous);
+      setOlderMore(!!query.data?.hasMore);
+    }
+  }, [latest, historical, query.data?.hasMore]);
+  const currentById = new Map(latest.map(t => [t.seq, t]));
+  // Freeze the range while reading history. Polls can update visible rows but
+  // cannot replace the boundary between pages or silently skip older turns.
+  const turns = historical ? older.map(t => currentById.get(t.seq) ?? t) : latest;
+  const hasNewer = historical && (newerMore || (latest.at(-1)?.seq ?? 0) > (turns.at(-1)?.seq ?? 0));
+  useLayoutEffect(() => {
+    const point = anchor.current;
+    const root = thread.current;
+    if (!root || !point) return;
+    const target = Array.from(root.querySelectorAll<HTMLElement>("[data-event]")).find(el => el.dataset.event === point.key);
+    if (target) root.scrollTop += target.getBoundingClientRect().top - point.top;
+    anchor.current = null;
+  }, [older]);
+  function goLatest() {
+    pagingId.current++; setLoadingOlder(false); anchor.current = null;
+    pinned.current = true;
+    didOpen.current = false;
+    setOlder([]); setNewerMore(false); setOlderMore(false);
+  }
   const serverNow = query.data?.serverNow ?? 0;
   const stored = new Set(turns.flatMap(t => t.inputs.map(i => i.requestId)));
-  const queued = turns.some(t => t.status === "queued");
-  const generating = turns.some(t => t.status === "generating" && !t.retryable);
+  const queued = latest.some(t => t.status === "queued");
+  const generating = latest.some(t => t.status === "generating" && !t.retryable);
   const next = turns.flatMap(t => t.nextReplyAt === null ? [] : [t.nextReplyAt]).sort((a, b) => a - b)[0];
-  const due = turns.some(t => t.kind === "jade" && ((t.status === "queued" && (t.readyAt ?? Infinity) <= serverNow)
+  const due = latest.some(t => t.kind === "jade" && ((t.status === "queued" && (t.readyAt ?? Infinity) <= serverNow)
     || (t.status === "generating" && t.retryable)));
-  const latest = query.data?.turns;
   useEffect(() => {
-    if (!latest) return;
+    if (!latest.length) return;
     const ids = new Set(latest.flatMap(t => t.inputs.map(i => i.requestId)));
     setPending(items => items.some(i => ids.has(i.requestId)) ? items.filter(i => !ids.has(i.requestId)) : items);
   }, [latest]);
@@ -164,6 +220,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
     setError("");
     try {
       await api.sendDailyChat({ channel, generation, requestId: draft.requestId, message: draft.message });
+      if (!active.current) setPending(items => items.filter(i => i.requestId !== draft.requestId));
       // The server has assigned this message to a durable batch. Even if this
       // component unmounts, a later page/cron services it.
       if (qc.getQueryData<ApiResponse<typeof api, "listDailyChat">>(queryKey)?.generation === generation) {
@@ -171,8 +228,8 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       }
       invalidate();
     } catch {
+      setPending(items => items.map(i => i.requestId === draft.requestId ? { ...i, state: "failed" } : i));
       if (active.current && !clearingRef.current) {
-        setPending(items => items.map(i => i.requestId === draft.requestId ? { ...i, state: "failed" } : i));
         setError("这条消息可能还没送到，可以重试；已送到的不会重复。");
         invalidate();
       }
@@ -187,18 +244,29 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
     finally { if (active.current) setRetrying(null); invalidate(); }
   }
 
-  async function loadOlder() {
-    const before = turns[0]?.seq;
-    if (!before || loadingOlder || clearingRef.current) return;
+  async function loadPage(before: boolean) {
+    const edge = before ? turns[0]?.seq : turns.at(-1)?.seq;
+    if (!edge || loadingOlder || clearingRef.current) return;
+    const pageId = ++pagingId.current;
     setLoadingOlder(true); setError("");
     try {
-      const result = await api.listDailyChat({ channel, before });
-      if (active.current && !clearingRef.current && result.generation === generation) {
-        setOlder(items => [...result.turns, ...items]);
-        setOlderMore(result.hasMore);
+      const result = await api.listDailyChat({ channel, ...(before ? { before: edge } : { after: edge }) });
+      if (!active.current || clearingRef.current || pageId !== pagingId.current) return;
+      if (result.generation !== generation) { invalidate(); return; }
+      const root = thread.current;
+      if (root) {
+        const rect = root.getBoundingClientRect();
+        const first = Array.from(root.querySelectorAll<HTMLElement>("[data-event]")).find(el =>
+          el.getBoundingClientRect().bottom > rect.top && el.getBoundingClientRect().top < rect.bottom);
+        if (first?.dataset.event) anchor.current = {key: first.dataset.event, top: first.getBoundingClientRect().top};
       }
-    } catch { if (active.current) setError("更早的聊天记录暂时打不开，可以再试一次。"); }
-    finally { if (active.current) setLoadingOlder(false); }
+      pinned.current = false;
+      const merged = mergePage(turns, result.turns, before);
+      setOlder(merged.turns);
+      setOlderMore(before ? result.hasMore : olderMore || merged.clipped);
+      setNewerMore(before ? newerMore || merged.clipped : result.hasMore);
+    } catch { if (active.current && pageId === pagingId.current) setError("这页聊天记录暂时打不开，请重试。"); }
+    finally { if (active.current && pageId === pagingId.current) setLoadingOlder(false); }
   }
 
   const events: Event[] = turns.flatMap(t => {
@@ -211,9 +279,9 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       content: t.status === "failed" ? "这轮没回成，消息还在。" : "这轮可能中断了，消息还在。", retry: () => void retry(t) });
     return items;
   });
-  for (const draft of pending.filter(i => !stored.has(i.requestId))) events.push({
+  if (!historical) for (const draft of pending.filter(i => !stored.has(i.requestId))) events.push({
     key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade", content: draft.message,
-    failed: draft.state === "failed", retry: draft.state === "failed" ? () => void send(draft) : undefined,
+    sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" ? () => void send(draft) : undefined,
   });
   events.sort((a, b) => a.at - b.at);
   const eventCount = events.length;
@@ -223,13 +291,18 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       thread.current.scrollTop = thread.current.scrollHeight;
       didOpen.current = true;
     }
-  }, [eventCount, query.data]);
+  }, [eventCount, query.data, historical]);
   // The server stores a read prefix per turn. A later bubble can enter the
   // viewport first, so keep it locally until the earlier ones have been seen.
   useEffect(() => {
     const root = thread.current;
     if (!root || !foreground || clearing || confirmClear) return;
+    const visibleSeqs = new Set(turns.map(t => t.seq));
+    for (const seq of visibleReplies.current.keys()) if (!visibleSeqs.has(seq)) visibleReplies.current.delete(seq);
+    for (const seq of marked.current.keys()) if (!visibleSeqs.has(seq)) marked.current.delete(seq);
+    let observing = true;
     function acknowledge(elements: Element[]) {
+      if (!observing) return;
       if (document.visibilityState !== "visible" || clearingRef.current) return;
       for (const el of elements) {
         const [, seq, index] = (el.getAttribute("data-reply") ?? "").split(":");
@@ -251,7 +324,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       void api.markDailyChatRead({ channel, generation, reads }).then(() => {
         void qc.invalidateQueries({ queryKey: unreadKey });
         if (active.current && !clearingRef.current) {
-          setOlder(items => items.map(t => {
+          if (historical) setOlder(items => items.map(t => {
             const read = reads.find(r => r.seq === t.seq);
             if (!read) return t;
             const total = t.kind === "work_record" ? 1 : t.replies.length;
@@ -280,7 +353,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       acknowledge(entries.filter(e => e.isIntersecting && e.intersectionRatio > 0).map(e => e.target));
     }, { root, threshold: [0, 0.01] });
     nodes.forEach(node => observer.observe(node));
-    return () => observer.disconnect();
+    return () => { observing = false; observer.disconnect(); };
   }, [query.data, older, foreground, clearing, confirmClear, channel, generation, qc]);
 
   async function clear() {
@@ -288,6 +361,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
     clearingRef.current = true; setClearing(true); setError("");
     try {
       const result = await api.clearDailyChat({ channel, generation });
+      bufferFor(channel, result.generation);
       await qc.cancelQueries({ queryKey });
       qc.setQueryData<ApiResponse<typeof api, "listDailyChat">>(queryKey, prev => prev && prev.generation > result.generation ? prev : {
         generation: result.generation, turns: [], hasMore: false, serverNow: Date.now(),
@@ -306,45 +380,51 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
   return <>
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋内模拟 · 不催你"}</span>
       <span className="daily-chat-tools-actions">
-        <button type="button" className="daily-chat-help-btn" aria-label="聊天说明" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>?</button>
+        <button type="button" className="daily-chat-help-btn" aria-label="更多聊天操作" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>···</button>
       </span>
     </div>
-    {showHelp && <p className="daily-chat-source">屋内 AI 模拟住户聊天，不是真人在线。白天按时段闲聊，标「回屋时补聊」的是打开别墅时补上的。</p>}
+    {showHelp && <div className="daily-chat-options">
+      <p className="daily-chat-source">屋内 AI 模拟住户聊天，不是真人在线。标「回屋时补聊」的是打开别墅时补上的。记录会保留，默认显示最近 30 轮，可往前翻。</p>
+      <button type="button" className="daily-chat-clear" onClick={() => { setShowHelp(false); setConfirmClear(true); }} disabled={clearing || !query.data}>清空重开</button>
+    </div>}
+    {seed && text && <button type="button" disabled={confirmClear} className="room-expand" onClick={() => {
+      if (text.length + 1 + seed.length > 2000) { setError("草稿太长，请先缩短内容。"); return; }
+      setText(text + "\n" + seed); setSeed("");
+    }}>把这步加到现有草稿</button>}
     {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
-      <p id="clear-chat-desc">这段聊天、还没到的回复和未读消息会永久删除，不能找回。其他聊天不受影响。</p>
+      <p id="clear-chat-desc">这段聊天、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响。</p>
       <div><button type="button" className="room-expand" autoFocus disabled={clearing} onClick={() => setConfirmClear(false)}>取消</button>
       <button type="button" className="round-primary" disabled={clearing} onClick={() => void clear()}>{clearing ? "正在清空…" : "确认清空"}</button></div>
     </div></div>}
     <div ref={thread} inert={confirmClear} className="daily-chat-thread" aria-label="聊天记录" onScroll={e => {
-      const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      const el = e.currentTarget;
+      pinned.current = !historical && el.scrollHeight - el.scrollTop - el.clientHeight < 48;
     }}>
-      {query.isPending && <SheetSkeleton />}
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
-      {!query.isPending && !query.isError && eventCount === 0 && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
-      {(olderMore ?? query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
-      {events.map((event, i) => <div key={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
+      {!query.isError && eventCount === 0 && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
+      {(historical ? olderMore : query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(true)}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
+      {events.map((event, i) => <div key={event.key} data-event={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>
           : event.member === "notice" ? <div className="round-warning">{event.content} <button type="button" className="room-expand" disabled={retrying !== null || generating} onClick={event.retry}>重试这轮</button></div>
-          : <ChatMessage member={event.member}>{event.content}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
+          : <ChatMessage member={event.member}>{event.content}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
       </div>)}
-      {queued ? <p className="round-muted" role="status">正在一起看你刚才发的话…</p>
+      {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
+      {!historical && (queued ? <p className="round-muted" role="status">正在一起看你刚才发的话…</p>
         : generating ? <p className="round-muted" role="status">正在准备回复…</p>
-        : next !== undefined && <p className="round-muted" role="status">{next - serverNow <= 8000 ? "正在输入（屋内模拟）…" : "还有消息稍后到…"}</p>}
+        : next !== undefined && <p className="round-muted" role="status">{next - serverNow <= 8000 ? "正在输入（屋内模拟）…" : "还有消息稍后到…"}</p>)}
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
+    {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}
     <form inert={confirmClear} className="daily-chat-compose round-form" onSubmit={e => {
       e.preventDefault();
       if (!text.trim() || clearing || confirmClear || query.isPending || query.isError) return;
       const draft: Pending = { requestId: crypto.randomUUID(), message: text.trim(), createdAt: Date.now(), state: "sending" };
-      setText(""); void send(draft);
+      goLatest(); setSeed(""); setText(""); void send(draft);
     }}>
-      <textarea aria-label="聊天消息" rows={2} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)} />
+      <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onFocus={() => setShowHelp(false)} onChange={e => setText(e.target.value)} />
       <button className="round-primary" type="submit" disabled={!text.trim() || clearing || confirmClear || query.isPending || query.isError}>发送</button>
     </form>
-    <div className="daily-chat-clear-row" inert={confirmClear}>
-      <button type="button" className="daily-chat-clear" onClick={() => setConfirmClear(true)} disabled={clearing || !query.data}>清空重开</button>
-    </div>
   </>;
 }

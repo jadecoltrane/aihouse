@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { coastalHorizon } from "./houseConfig";
 import { buildVilla } from "./house/index";
-import { stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
+import { panelFrameInterval, stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayWheel } from "./house/bayWheel";
 import { bindCoastalLife } from "./house/coastalLife";
@@ -44,6 +44,7 @@ type RoomName,
  */
 
 type Props = {
+  panelHeight?: number;
   dayPhase: DayPhase;
   autoTime?: boolean;
   weather?: WeatherMix;
@@ -608,7 +609,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let effectsTime = 0;
     let inViewport = true;
     let coastUntil = 0;
-    const canRun = () => inViewport && !document.hidden;
+    let keyboardOpen = false;
+    const canRun = () => inViewport && !document.hidden && !keyboardOpen;
     const onOrbitStart = () => { pointerMoving = true; };
     const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 340; };
     controls.addEventListener("start", onOrbitStart);
@@ -617,6 +619,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tick = (now:number) => {
       raf = 0;
       if (!canRun()) return;
+      if (!resumePaint && now - lastPaint < panelFrameInterval(propsRef.current.panelHeight)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
       if(downPose||lastTapPose){
         const pose=cameraPose();
@@ -735,6 +741,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       inViewport = entries.some(e => e.isIntersecting);
       syncFrameLoop();
     }, { threshold: 0 });
+    const onKeyboard = (event: Event) => {
+      keyboardOpen = (event as CustomEvent<boolean>).detail;
+      syncFrameLoop();
+    };
+    window.addEventListener("villa-keyboard", onKeyboard);
     visibilityObserver.observe(wrap);
     document.addEventListener("visibilitychange", syncFrameLoop);
     syncFrameLoop();
@@ -743,6 +754,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       cancelAnimationFrame(raf);
       observer.disconnect();
       visibilityObserver.disconnect();
+      window.removeEventListener("villa-keyboard", onKeyboard);
       document.removeEventListener("visibilitychange", syncFrameLoop);
       controls.removeEventListener("start", onOrbitStart);
       controls.removeEventListener("end", onOrbitEnd);

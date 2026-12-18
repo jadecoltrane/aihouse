@@ -31,3 +31,8 @@ export function shouldPaintScene(nowMs:number,lastPaintMs:number,mobile:boolean,
 export function shouldRefreshVillaShadow(queued:boolean,mobile:boolean,moving:boolean){
   return queued&&(!mobile||!moving);
 }
+
+// The panel intercepts gestures. Leave the uncovered strip of sea animated.
+export function panelFrameInterval(height = 0) {
+  return height <= 0 ? 0 : 1000 / (height >= 70 ? 8 : 14) - 1;
+}

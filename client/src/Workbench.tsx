@@ -1,3 +1,4 @@
+import { decisionLabel, validateSteps } from "./workbenchPolicy";
 import { parseSummaryItems } from "../../server/src/workbench-items";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,13 +19,6 @@ type ListResp = ApiResponse<typeof api, "listWorkbenchCards">;
 type Card = ListResp["cards"][number];
 type WorkbenchProject = NonNullable<ListResp["projects"]>[number];
 
-const STATUS_LABEL: Record<Card["status"], string> = {
-  waiting: "停在卡点，等你拍板",
-  continued: "已放行继续",
-  redirected: "已按新方向",
-  paused: "先停着",
-};
-
 const PROJECT_STATUS_LABEL: Record<WorkbenchProject["status"], string> = {
   active: "推进中",
   paused: "暂挂",
@@ -38,21 +32,6 @@ const PROJECT_CATEGORY_LABEL: Record<WorkbenchProject["archiveState"], string> =
 };
 function projectCategoryLabel(project: Pick<WorkbenchProject, "archiveState">): string {
   return PROJECT_CATEGORY_LABEL[project.archiveState];
-}
-
-/** 把多行步骤文本解析成干净的步骤数组（支持带序号、勾选框或纯一行一步）。 */
-export function parseProjectStepLines(raw: string): Array<{ title: string }> {
-  return raw
-    .split("\n")
-    .map((line) =>
-      line
-        .trim()
-        .replace(/^(?:[-*·•]\s+(?:\[[ xX]\]\s+)?|\d+[.)、]\s+)/, "")
-        .trim(),
-    )
-    .filter(Boolean)
-    .slice(0, 30)
-    .map((title) => ({ title: title.slice(0, 120) }));
 }
 
 function repoUrl(repo: string): string | null {
@@ -132,7 +111,8 @@ function cardStripeState(card: Card): {
   const labels: [string, string, string] = isAlert
     ? ["需处理", "核对中", "已放行"]
     : ["待拍板", "核对中", "已放行"];
-  if (card.status === "continued" || card.status === "redirected") {
+  if (card.status !== "waiting") {
+    labels[2] = decisionLabel(card.status, card.directionNote);
     return { isAlert, activeIdx: 2, labels };
   }
   if (card.status === "waiting" && card.seen) {
@@ -345,7 +325,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
           <MemberHead figure={figureOfMember(card.actor)} status="idle" size={20} />
           <span>{memberLabel(card.actor)} · {relTime(card.createdAt)}</span>
         </span>
-        <span className={"wb-status wb-status-" + card.status}>{STATUS_LABEL[card.status]}</span>
+        <span className={"wb-status wb-status-" + card.status}>{decisionLabel(card.status, card.directionNote)}</span>
       </div>
 
       <h3 className="wb-title"><span className="wb-project">{projectOf(card)}</span>{titleOf(card)}</h3>
@@ -544,9 +524,9 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
         <>
           <p className="wb-decided">
             {card.directionNote
-              ? `${card.status === "redirected" ? "你定的新方向" : "你的拍板说明"}：${card.directionNote}`
+              ? `你的拍板说明：${card.directionNote}`
               : card.status === "continued"
-                ? "你点了继续，下一步照卡上写的走。"
+                ? "已记录你的同意，下一步进展请看后续回执。"
                 : "你点了先停，这条线停在这里，随时能翻回来看。"}
             {card.decidedAt ? ` · ${relTime(card.decidedAt)}` : ""}
           </p>
@@ -589,7 +569,7 @@ function ProjectRegisterForm({
   const [repo, setRepo] = useState("");
   const [summary, setSummary] = useState(initialDraft?.summary ?? "");
   const [stepsText, setStepsText] = useState(initialDraft?.steps.map((step, i) => `${i + 1}. ${step.title}`).join("\n") ?? "");
-  const parsedSteps = parseProjectStepLines(stepsText);
+  const { steps: parsedSteps, error: stepsError } = validateSteps(stepsText);
   const [owner, setOwner] = useState("chii");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -620,6 +600,7 @@ function ProjectRegisterForm({
       setError("先给项目起个名字。");
       return;
     }
+    if (stepsError) { setError(stepsError); return; }
     if (parsedSteps.length === 0) {
       setError("至少写 1 个步骤，一行写一步就行。");
       return;
@@ -710,7 +691,8 @@ function ProjectRegisterForm({
         />
       </label>
       <label className="wb-field">
-        <span>步骤地图（一行写一步，按顺序填，共识别 {parsedSteps.length} 步）</span>
+        <span>步骤地图（一行写一步，按顺序填，最多 30 步）</span>
+        {stepsError && <span role="alert" className="wb-error">{stepsError}</span>}
         <textarea
           rows={4}
           value={stepsText}
@@ -727,7 +709,7 @@ function ProjectRegisterForm({
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-row">
         {!initialDraft && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => { setError(""); setDraftReady(false); }}>修改一句话</button>}
-        <button type="submit" className="wb-btn wb-btn-main" disabled={busy}>
+        <button type="submit" className="wb-btn wb-btn-main" disabled={busy || !!stepsError}>
           {busy ? "正在保存…" : "确认立项"}
         </button>
         <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={onCancel}>
@@ -757,6 +739,7 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
     project.archiveState === "sealed" || project.status === "done";
   const [confirmStep, setConfirmStep] = useState<number | "done" | null>(null);
   const stepOwner = currentItem?.owner || project.currentOwner;
+  const stepEdit = validateSteps(stepsDraft);
   const stepOwnerSeat = ownerSeat(stepOwner);
   const stepChatMember: MemberChatId | null = stepOwnerSeat === "chii" || stepOwnerSeat === "gemini" || stepOwnerSeat === "grok" || stepOwnerSeat === "gpt" ? stepOwnerSeat : null;
   const stepChatDraft = currentItem ? `想聊一下「${project.name}」第 ${currentItem.index} 步：${currentItem.title}。想听听你的看法，有什么容易漏掉的地方？` : "";
@@ -924,6 +907,7 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
           </div>
           {editingSteps && (
             <div className="wb-proj-steps-edit">
+              {stepEdit.error && <p className="wb-error" role="alert">{stepEdit.error}</p>}
               <textarea
                 rows={4}
                 value={stepsDraft}
@@ -934,9 +918,10 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
                 <button
                   type="button"
                   className="wb-btn wb-btn-main"
-                  disabled={busy || waiting || project.milestonePendingApproval}
+                  disabled={busy || waiting || project.milestonePendingApproval || !!stepEdit.error}
                   onClick={() => {
-                    const next = parseProjectStepLines(stepsDraft);
+                    if (stepEdit.error) return;
+                    const next = stepEdit.steps;
                     if (!next.length) {
                       setError("至少留 1 个步骤。");
                       return;
@@ -990,6 +975,12 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   const cards = query.data?.cards ?? [];
   const projects = query.data?.projects ?? [];
   const waiting = cards.filter(c => c.status === "waiting");
+  const deliveryNotices = (query.data?.deliveries ?? []).filter(d => view === "home" || d.project === project).map(d =>
+    <p className={d.delivery === "queued" ? "wb-hint" : "wb-error"} key={d.cardId}>
+      {d.title} · 已记录拍板。{d.delivery === "queued" ? "等待后台接收。" :
+        (d.delivery === "blocked" ? "已拦下" : d.delivery === "failed" ? "后台处理失败" : "处理结果未确认") + "，请在仓库核对，不会自动重跑。"}
+      {view === "home" && <button type="button" className="room-expand" onClick={() => { openProject(d.project); setHistoryOpen(true); }}>查看项目</button>}
+    </p>);
   const scopedWaiting = waiting.filter(c => projectOf(c) === project);
   const selected = projects.find(p => p.name === project);
   const unregistered = (query.data?.cardProjects ?? [...new Set(cards.map(projectOf))]).filter(name => !projects.some(p => p.name === name));
@@ -1001,7 +992,7 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   if (view === "meeting") return <div className="wb-panel">{back}<AgendaPanel onProjectDraft={value => { setDraft(value); setView("new"); }} /></div>;
   if (view === "new") return <div className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
   if (view === "project") return <div className="wb-panel">
-    {back}{error}
+    {back}{error}{deliveryNotices}
     {selected ? <ProjectProgressCard key={selected.id + ":" + selected.revision} project={selected} waiting={scopedWaiting.length > 0 || !!query.data?.syncDelayed || query.isError} onStepChat={onStepChat} /> : <h3>{project}</h3>}
     <h3 className="wb-section-heading">等你拍板（{scopedWaiting.length}）</h3>
     {scopedWaiting.length ? scopedWaiting.map(c => <WorkbenchCard key={c.id + ":" + c.revision} card={c} repo={selected?.repo ?? ""}/>) : <p className="wb-count">现在没有等你拍板的事。</p>}
@@ -1027,9 +1018,9 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   return <div className="wb-panel">
     <div className="wb-home-actions">
       <button type="button" className="wb-proj-add-btn" onClick={() => { setDraft(undefined); setView("new"); }}>＋ 新建项目</button>
-      <button type="button" className="wb-proj-add-btn" onClick={() => setView("meeting")}>会议</button>
+      <button type="button" className="wb-proj-add-btn" onClick={() => setView("meeting")}>会议{query.data?.meetingCount ? ` · ${query.data.meetingCount} 待拍板` : ""}</button>
     </div>
-    {error}{query.isPending && <SheetSkeleton />}
+    {error}{deliveryNotices}{query.isPending && <SheetSkeleton />}
     <h3 className="wb-section-heading">正在推进</h3>
     {query.data && !error && !active.length && <p className="wb-count">还没有正在推进的项目。</p>}
     <div className="wb-proj-overview">{active.map(projectRow)}</div>

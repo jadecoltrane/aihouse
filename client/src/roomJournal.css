@@ -78,10 +78,13 @@
 .daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}
 .daily-chat-help-btn{display:grid;place-items:center;width:32px;height:32px;min-height:32px;border-radius:50%;background:#f3e7d3;color:#795b49;font-size:15px;font-weight:800}
 .daily-chat-source{flex:none;background:#fffaf0;border:1px solid #efdfcd;border-radius:12px;padding:8px 10px}
-.daily-chat-clear-row{display:flex;justify-content:flex-end;flex:none;padding-top:7px}
+.daily-chat-options{flex:none;max-height:38%;overflow:auto;background:#fff6ec;padding:8px 10px;border-radius:14px}
+.daily-chat-options .daily-chat-clear{display:block;margin:4px 0 0 auto;min-height:36px}
+.daily-chat-latest{flex:none;align-self:center;font-size:12px;padding:7px 14px;color:#86583d;background:#ffefdc;border-radius:20px;border:0}
+.daily-chat-confirm-backdrop{overflow:auto}
 .daily-chat-clear{min-height:32px;border-radius:999px;background:#f6ede0;color:#8b7462;padding:4px 11px;font-size:12px;font-weight:700}
 .daily-chat-compose{display:flex;flex:none;align-items:flex-end;gap:8px;margin-top:8px}
-.daily-chat-compose textarea{flex:1;min-width:0;height:42px;max-height:25dvh;resize:none;padding:9px 12px}
+.daily-chat-compose textarea{flex:1;min-width:0;height:42px;min-height:42px;max-height:min(116px,25dvh);overflow:auto;resize:none;padding:9px 12px}
 .daily-chat-compose button{flex:none;min-height:42px}
 .daily-chat-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#85674e;font-size:12px;flex:none}
 .daily-chat-tools button{flex:none;min-height:36px}

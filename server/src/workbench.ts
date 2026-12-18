@@ -2,7 +2,7 @@ import { checkProjectEdit, checkDecision } from "./workbench-guards";
 import { itemizedNote } from "./workbench-items";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { buildProjectDraft } from "./project-draft";
 
@@ -529,12 +529,21 @@ const heartbeatShape = z.object({
 });
 type HeartbeatOut = z.infer<typeof heartbeatShape>;
 
-async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut | null; hostProjects: unknown[]; syncDelayed: boolean }> {
+const deliveryShape = z.enum(["queued","blocked","failed","unconfirmed"]);
+const receiptShape = z.object({cardId:z.string(), delivery:deliveryShape});
+async function drainWorkbenchReports(ctx:Ctx) {
+  const receipts = new Map<string, z.infer<typeof deliveryShape>>();
   const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
   let heartbeat: HeartbeatOut | null = null;
   const hostProjects: unknown[] = [];
   let syncDelayed = false;
   for(const raw of reports){
+    if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "decisionReceipt"){
+      const r = receiptShape.safeParse(raw);
+      if(r.success) receipts.set(r.data.cardId,r.data.delivery);
+      else syncDelayed = true;
+      continue;
+    }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "syncDelayed"){
       syncDelayed = true;
       continue;
@@ -563,7 +572,7 @@ async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut
       await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
     }catch{syncDelayed = true; /* Keep the file for retry. */}
   }
-  return { heartbeat, hostProjects, syncDelayed };
+  return { heartbeat, hostProjects, syncDelayed, receipts };
 }
 
 export const workbenchActions = {
@@ -573,6 +582,8 @@ export const workbenchActions = {
     request: z.object({}),
     response: z.object({
       cards: z.array(cardShape),
+      meetingCount: z.number(),
+      deliveries: z.array(receiptShape.extend({title:z.string(),project:z.string()})),
       heartbeat: heartbeatShape.nullable().optional(),
       projects: z.array(projectShape).optional(),
       cardProjects: z.array(z.string()).optional(),
@@ -595,11 +606,18 @@ export const workbenchActions = {
       const pending = await db.select().from(table).where(eq(table.status, "waiting")).orderBy(desc(table.createdAt));
       const rows = [...new Map([...recent, ...pending].map(row => [row.id, row])).values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      const names = await db.select({ title: table.title }).from(table);
+      const names = await db.select({ id:table.id, title: table.title, pending:table.decisionEventPending }).from(table);
+      const deliveries = names.flatMap(row => {
+        const delivery = row.pending ? "queued" as const : drained?.receipts.get(row.id);
+        return delivery ? [{cardId:row.id, title:row.title, project:cardProject(row.title), delivery}] : [];
+      });
+      const m = schema.workbenchMeetings;
+      const [meeting] = await db.select({count:sql<number>`count(*)`}).from(m)
+        .where(and(isNotNull(m.opinionsJson),isNull(m.conclusion)));
       const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
+      return { cards, deliveries, meetingCount: Number(meeting?.count ?? 0), heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
     },
   }),
 

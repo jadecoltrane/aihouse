@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./api";
 import {useEffect,useState,type ReactNode} from "react";
 import { ChatUnreadBadge, useDailyChatUnread } from "./DailyChat";
 import type {FloorView} from "./houseConfig";
@@ -20,6 +22,7 @@ const WEATHERS=[["live","实况"],["clear","晴天"],["cloudy","阴天"],["rain"
  *  展开）。楼层只靠双击房屋，底部不再堆按钮。 */
 export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDayMode,view,onView,weatherMode,onWeatherMode,onHouse,weatherText}:{workbenchEntry:ReactNode;onGroupChat:()=>void;dayMode:DayMode;onDayMode:(m:DayMode)=>void;view:FloorView;onView:(v:"daily"|"open"|"show"|"coast")=>void;weatherMode:WeatherMode;onWeatherMode:(m:WeatherMode)=>void;onHouse:()=>void;weatherText:string}){
   const [menu,setMenu]=useState(false);
+  const schedule = useQuery({queryKey:["dailyChatScheduleStatus"], queryFn:()=>api.dailyChatScheduleStatus({}),enabled:menu,staleTime:60000});
   const unread=useDailyChatUnread();
   useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest(".villa-hud-root"))setMenu(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[menu]);
   return <>
@@ -34,6 +37,8 @@ export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDayMode,view,onVi
         <div className="villa-menu-row"><span className="villa-menu-label">昼夜</span><div role="group" aria-label="昼夜光影">{DAY_OPTIONS.map(([id,label])=>{const selected=id==="auto"?dayMode==="auto":id==="night"?dayMode==="night":dayMode!=="auto"&&dayMode!=="night";return <button key={id} type="button" aria-pressed={selected} onClick={()=>onDayMode(id)}>{DAY_ICONS[id]}{label}</button>;})}</div></div>
         <div className="villa-menu-row"><span className="villa-menu-label">天气</span><div role="group" aria-label="天气预览">{WEATHERS.map(([id,label])=><button key={id} type="button" aria-pressed={weatherMode===id} onClick={()=>onWeatherMode(id)}>{label}</button>)}</div></div>
         <button type="button" className="villa-menu-house" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
+        <small className="villa-schedule">版本 12.18-r2 · {schedule.isError ? "定时记录暂时不可用" : !schedule.data ? "读取定时记录…" :
+          schedule.data.lastSuccessMs ? "最近定时检查 " + new Date(schedule.data.lastSuccessMs).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "尚无定时检查记录"}</small>
       </div>}
     </div>
   </>;

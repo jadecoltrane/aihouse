@@ -170,3 +170,36 @@ test("privileged.ts routes workbenchDecision to private local store, never room.
   assert.match(privSource, /appendPrivateWorkbenchDecision/);
   assert.doesNotMatch(privSource, /appendWorkbenchDecision/);
 });
+
+test("failed, blocked and uncertain outcomes remain visible without a second launch", async t => {
+  const stateDir=mkdtempSync(join(tmpdir(),"wb-receipts-"));
+  t.after(()=>rmSync(stateDir,{recursive:true,force:true}));
+  const events=["failed","blocked","throw","already-claimed","recorded"].map((cardId,i)=>({
+    cardId,seq:i+1,decision:"continue",seen:true,decidedAt:"2026-12-18T00:00:00.000Z"
+  }));
+  const calls=[];
+  const poller=createWorkbenchDecisionPoller({stateDir,readDecisions:()=>({events}),onDecision:async e=>{
+    calls.push(e.cardId);
+    if(e.cardId==="throw")throw Error("private error");
+    return {action:e.cardId};
+  }});
+  await poller.tick();
+  await poller.tick();
+  const stored=JSON.parse(readFileSync(join(stateDir,"workbench-decisions.json"),"utf8"));
+  assert.deepEqual(stored.events.map(e=>e.delivery),["failed","blocked","unconfirmed","unconfirmed","received"]);
+  assert.deepEqual(calls,events.map(e=>e.cardId));
+  assert.deepEqual(stored.pending,[]);
+  assert.ok(!JSON.stringify(stored).includes("private error"));
+});
+
+test("outbox trimming waits until the consumer has persisted its own copy", t => {
+  const dir=mkdtempSync(join(tmpdir(),"wb-backlog-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const events=Array.from({length:500},(_,i)=>({seq:i+1,cardId:"W-"+i,decision:"continue",seen:true,decidedAt:"1"}));
+  writeFileSync(join(dir,"workbench-decision-outbox.json"),JSON.stringify({events}));
+  appendPrivateWorkbenchDecision(dir,{...events[0],cardId:"new"});
+  assert.equal(readPrivateWorkbenchDecisions(dir).events.length,501);
+  writeFileSync(join(dir,"workbench-decisions.json"),JSON.stringify({processedSeq:2,events:events.slice(0,2)}));
+  appendPrivateWorkbenchDecision(dir,{...events[0],cardId:"next"});
+  assert.equal(readPrivateWorkbenchDecisions(dir).events[0].seq,3);
+});

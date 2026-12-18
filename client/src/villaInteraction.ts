@@ -18,18 +18,18 @@ export const TAP_SLOP = 6;
 export const TAP_PATH_SLOP = 10;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
-/** 工作台抽屉默认约 70dvh；
- *  成员卡和全员详情保持 65，独立聊天默认 88，给记录和输入框留空间。 */
-export function defaultSheetHeight(kind: SheetKind): SheetHeight { return kind==="chat"?88:kind==="drawer"?70:65; }
-/** 拖拽中跟手高度（dvh）：上拖变高、下拖变矮，钳在 28–92。 */
+/** Percent of unobstructed space between host controls. */
+export function defaultSheetHeight(kind: SheetKind, group=false): SheetHeight {
+  return kind==="chat" ? (group ? 78 : 70) : kind==="drawer" ? 70 : 65;
+}
 export function sheetDragHeight(start: SheetHeight, delta: number, viewportH: number): SheetHeight {
   const vh=viewportH>0?viewportH:800;
-  return Math.min(92,Math.max(28,start-delta/vh*100));
+  return Math.min(100,Math.max(28,start-delta/vh*100));
 }
-/** 松手吸附：拖到 38 以下关闭，否则只吸附半屏 52 / 全屏 88 两段。 */
+/** 松手吸附：拖到 38 以下关闭，否则只吸附半屏 52 / 全屏 100 两段。 */
 export function snapSheet(live: SheetHeight): SheetHeight | null {
   if(live<38)return null;
-  return live<70?52:88;
+  return live<70?52:100;
 }
 export function dragSheet(height: SheetHeight, delta: number, viewportH=800): SheetHeight | null {
   return snapSheet(sheetDragHeight(height,delta,viewportH));

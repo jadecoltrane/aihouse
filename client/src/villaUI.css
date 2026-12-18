@@ -118,3 +118,21 @@
 .villa-quiet-toggle>span{width:var(--hud-h);height:var(--hud-h);display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;background:#fff9efc9;box-shadow:0 1px 5px #63412b20}
 .villa-pure .villa-quiet-toggle>span{background:#fff9efb3}
 .villa-quiet-toggle:focus-visible{outline:2px solid #795b49;outline-offset:1px;border-radius:50%}
+
+/* Probe the safe area once, outside the absolute panel. */
+.villa-sheet-overlay{padding-bottom:env(safe-area-inset-bottom,0px)}
+.villa-sheet-content{padding-bottom:14px}
+.villa-sheet-floating{border-radius:24px;border-bottom:1px solid #fff}
+.villa-sheet-keyboard .villa-sheet-content{padding-bottom:6px}
+.villa-sheet-keyboard .villa-sheet-handle{display:none}
+.villa-sheet-keyboard .villa-sheet-top{padding-top:6px}
+.villa-chat-sheet-content{padding-top:0}
+.villa-sheet-chat .villa-sheet-handle{min-height:28px}
+.villa-sheet-chat .villa-sheet-top{padding-bottom:2px}
+@media(max-height:420px){
+  .villa-sheet-top{padding-bottom:2px}
+  .villa-sheet-handle{min-height:24px}
+  .villa-sheet-content{padding-bottom:6px}
+}
+.villa-swipe-hint{position:absolute;top:100%;left:0;white-space:nowrap;pointer-events:none;background:#fff8eeed;color:#705544;border-radius:12px;padding:5px 9px;font-size:12px}
+.villa-schedule{display:block;font-size:11px;color:#765f50;margin-top:6px}

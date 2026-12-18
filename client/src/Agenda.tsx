@@ -100,6 +100,7 @@ export function AgendaPanel({ onProjectDraft }: { onProjectDraft: (draft: Projec
   const query = useQuery({ queryKey: ["workbenchMeetings"], queryFn: () => api.listWorkbenchMeetings({}), refetchOnWindowFocus: false });
   const goList = () => setView({ kind: "list" });
   function saveInCache(meeting: Meeting) {
+    void qc.invalidateQueries({ queryKey: ["workbenchCards"] });
     qc.setQueryData<ApiResponse<typeof api, "listWorkbenchMeetings">>(["workbenchMeetings"], old => ({
       meetings: [meeting, ...(old?.meetings ?? []).filter(m => m.id !== meeting.id)].sort((a, b) => b.createdAt - a.createdAt),
     }));
@@ -118,6 +119,10 @@ export function AgendaPanel({ onProjectDraft }: { onProjectDraft: (draft: Projec
     {query.isPending && <SheetSkeleton />}
     {query.isError && <p role="alert">会议暂时打不开。<button onClick={() => void query.refetch()}>重试</button></p>}
     {query.data && !query.data.meetings.length && <p className="round-muted">有想听大家意见的事，就开一场会议。</p>}
+    {query.data?.meetings.some(m => m.todoDraft) && <details className="wb-history">
+      <summary className="wb-history-toggle">待办草稿（{query.data.meetings.filter(m => m.todoDraft).length}）</summary>
+      {query.data.meetings.map(m => m.todoDraft && <button className="round-project" key={m.id} onClick={() => setView({kind:"meeting",id:m.id})}>{m.todoDraft.title} ›</button>)}
+    </details>}
     {query.data?.meetings.map(m => <button className="round-project" key={m.id} onClick={() => setView({ kind: "meeting", id: m.id })}>
       <span><strong>{m.question}</strong><small>{m.conclusion ? "已拍板" : m.opinions.length ? "等你拍板" : "等大家表态"}{m.projectDraft || m.todoDraft ? " · 有草稿" : ""}</small></span><span>›</span>
     </button>)}

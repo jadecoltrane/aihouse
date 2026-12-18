@@ -15,7 +15,8 @@ test("each of the four avatar seats opens only its own conversation; group is a 
     assert.deepEqual(memberChatSheet(id, false, { id: 7, text: "带着这步去聊" }), { kind: "chat", channel: id, memberId: id, draft: { id: 7, text: "带着这步去聊" } });
   }
   for (const id of ["gpt-chat", "gpt-astra", "codex", "group", "unknown"]) assert.equal(isMemberChatId(id), false);
-  assert.equal(defaultSheetHeight("chat"), 88);
+  assert.equal(defaultSheetHeight("chat"), 70);
+  assert.equal(defaultSheetHeight("chat", true), 78);
   assert.equal(defaultSheetHeight("drawer"), 70);
 });
 
@@ -26,7 +27,7 @@ test("avatars open personal chat directly; group has a main entrance; workbench 
   assert.match(app, /onChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId\)\)\}/);
   assert.match(app, /onGroupChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId,true\)\)\}/);
   assert.match(app, /if\(isMemberChatId\(memberId\)\)open\(memberChatSheet\(memberId\)\)/);
-  assert.match(app, /aria-label="返回别墅" onClick=\{close\}/);
+  assert.match(app, /aria-label="返回原项目" onClick=\{returnToProject\}/);
   assert.match(app, /<DailyChat channel=\{sheet.channel\}/);
   const drawer = source("VillaDrawer.tsx");
   assert.doesNotMatch(drawer, /DailyChat/);
@@ -35,12 +36,14 @@ test("avatars open personal chat directly; group has a main entrance; workbench 
   assert.match(app, /onGroupChat=\{\(\)=>open\(\{\.\.\.memberChatSheet\("chii",true\),fromMain:true\}\)\}/);
   assert.match(source("VillaHud.tsx"), /villa-primary-nav/);
   const chat = source("DailyChat.tsx");
-  assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{seedDraft\}/);
+  assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{query.data.generation === seedGeneration.current \? seedDraft : undefined\}/);
   assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
   assert.match(chat, /daily-chat-help-btn/);
-  assert.match(chat, /showHelp && <p className="daily-chat-source">/);
-  assert.match(chat, /daily-chat-clear-row/);
-  assert.ok(chat.indexOf("daily-chat-clear-row") > chat.indexOf("daily-chat-compose"), "清空重开放在输入区之后的次级位置");
+  assert.match(chat, /showHelp && <div className="daily-chat-options">\s*<p className="daily-chat-source">/);
+  assert.match(chat, /daily-chat-clear"[^>]*onClick=.*setConfirmClear\(true\)/);
+  assert.match(chat, /confirmClear && <div className="daily-chat-confirm-backdrop".*role="alertdialog"/);
+  assert.match(chat, /void clear\(\).*确认清空/);
+  assert.doesNotMatch(chat.slice(chat.indexOf("daily-chat-compose")), /清空重开/);
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);

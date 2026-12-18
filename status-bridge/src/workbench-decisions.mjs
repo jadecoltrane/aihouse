@@ -258,16 +258,24 @@ export function createWorkbenchDecisionPoller({ stateDir, log, onDecision, readD
     // Known jobs have exactly one dispatcher; only legacy/manual decisions ring the host hook.
     if (typeof onDecision === "function") {
       for (const e of [...pending]) {
+        let delivery = "received";
         try {
           const result = await onDecision(e);
           if (result?.action === "busy") break;
+          if (result?.action === "failed" || result?.action === "blocked") delivery = result.action;
+          else if (!result?.action || ["already-claimed", "ignored"].includes(result.action)) delivery = "unconfirmed";
           if (result?.action === "doorbell-only") {
             writeFileSync(doorbellFile, JSON.stringify({ at: Date.now(), cardId: e.cardId, seq: e.seq }));
           }
         } catch (err) {
           log?.warn?.("[workbench-decisions] route failed:", err.message);
-          break;
+          // A callback may already have taken effect. Require manual review.
+          delivery = "unconfirmed";
         }
+        const index = merged.findIndex(x => decisionEventKey(x) === decisionEventKey(e));
+        const receipt = { ...e, delivery };
+        if (index === -1) merged.push(receipt);
+        else merged[index] = receipt;
         pending.shift();
         atomicJson(stateFile, { processedSeq: nextProcessedSeq, events: merged, pending });
       }

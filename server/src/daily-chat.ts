@@ -1,3 +1,4 @@
+import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
 import { naturalConversationPrompt } from "./daily-chat-core.mjs";
@@ -30,7 +31,7 @@ function generator(ctx: Ctx): Generator {
 export const dailyChatActions = {
   listDailyChat: defineAction({
     description: "Read private everyday chat; expose only bubbles whose stored delivery time has arrived.",
-    request: z.object({ channel: channelShape, before: z.number().int().positive().optional() }),
+    request: z.object({ channel: channelShape, before: z.number().int().positive().optional(), after: z.number().int().positive().optional() }),
     response: z.object({ generation: generationShape, turns: z.array(turnShape), hasMore: z.boolean(), serverNow: z.number() }),
     handler: listDailyChat,
   }),
@@ -77,10 +78,24 @@ export const dailyChatActions = {
     response: z.object({ ok: z.boolean() }),
     async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx)); },
   }),
+  dailyChatScheduleStatus: defineAction({
+    description: "Time of last successful scheduled invocation. Opening the house never counts.",
+    request: z.object({}), response: z.object({ lastSuccessMs: z.number().nullable(), now: z.number() }),
+    async handler(ctx) {
+      const [row] = await ctx.db<typeof schema>().select().from(schema.dailyChatScheduleStatus).limit(1);
+      return { lastSuccessMs: row?.lastSuccessMs ?? null, now: Date.now() };
+    },
+  }),
   scheduledDailyChat: defineAction({
     description: "Hourly background trigger: service stored Jade messages; autonomous chat follows the shared Shanghai quiet hours, daytime slots, daily cap and unread guard. Scheduled turns keep their source and real delivery times.",
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
-    async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled"); },
+    async handler(ctx) {
+      const result = await catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled");
+      const lastSuccessMs = Date.now();
+      await ctx.db<typeof schema>().insert(schema.dailyChatScheduleStatus).values({ id: 1, lastSuccessMs })
+        .onConflictDoUpdate({ target: schema.dailyChatScheduleStatus.id, set: { lastSuccessMs } });
+      return result;
+    },
   }),
 };

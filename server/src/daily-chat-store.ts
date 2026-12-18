@@ -64,15 +64,18 @@ async function inputsFor(ctx: Ctx, rows: Row[]) {
   };
 }
 
-export async function listDailyChat(ctx: Ctx, { channel, before }: { channel: ChatChannel; before?: number }) {
+export async function listDailyChat(ctx: Ctx, { channel, before, after }: { channel: ChatChannel; before?: number; after?: number }) {
+  if (before !== undefined && after !== undefined) throw Error("请一次只向一个方向翻页。");
   const current = await conversation(ctx, channel);
   const now = Date.now();
   const rows = await ctx.db<typeof schema>().select().from(table)
     .where(and(eq(table.conversationId, channel), eq(table.generation, current.generation),
       before === undefined ? undefined : lt(table.seq, before),
+      after === undefined ? undefined : gt(table.seq, after),
       sql`(${table.kind} = 'jade' OR ${table.status} = 'complete' OR ${table.updatedAt} > ${now - STALE_MS})`))
-    .orderBy(desc(table.seq)).limit(PAGE_SIZE + 1);
-  const page = rows.slice(0, PAGE_SIZE).reverse();
+    .orderBy(after === undefined ? desc(table.seq) : asc(table.seq)).limit(PAGE_SIZE + 1);
+  const page = rows.slice(0, PAGE_SIZE);
+  if (after === undefined) page.reverse();
   const inputs = await inputsFor(ctx, page);
   const latest = await conversation(ctx, channel);
   if (latest.generation !== current.generation) return { generation: latest.generation, turns: [], hasMore: false, serverNow: now };
@@ -88,7 +91,7 @@ export async function dailyChatUnread(ctx: Ctx) {
       THEN ${table.unreadCount}
       ELSE max(0, (SELECT count(*) FROM json_each(${table.replyTimesJson}) WHERE value <= ${now}) -
         (json_array_length(${table.repliesJson}) - ${table.unreadCount})) END)`
-  }).from(table).where(gt(table.unreadCount, 0)).groupBy(table.conversationId);
+  }).from(table).where(sql`${table.unreadCount} > 0`).groupBy(table.conversationId);
   return { counts: CHAT_CHANNELS.map(channel => ({ channel, count: Number(rows.find(row => row.channel === channel)?.count ?? 0) })) };
 }
 
@@ -247,12 +250,23 @@ export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: G
 // No milestone/status inference, no model input, no claim that Jade approved.
 async function syncWorkRecords(ctx: Ctx, now: number, clock: () => number, group: typeof conversations.$inferSelect) {
   const db = ctx.db<typeof schema>();
-  const tasks = await db.select().from(schema.dispatchTasks).where(and(eq(schema.dispatchTasks.state, "done"), gt(schema.dispatchTasks.updatedAt, group.clearedAt)));
-  const cards = await db.select().from(schema.workbenchCards).where(gt(schema.workbenchCards.createdAt, new Date(group.clearedAt)));
+  const t = schema.dispatchTasks, c = schema.workbenchCards;
+  // Idempotent receipt import: fetch only new rows; never materialize the
+  // entire project/dispatch history or retry inserts for every old receipt.
+  const tasks = await db.select({ id:t.id, memberId:t.memberId, task:t.task, updatedAt:t.updatedAt })
+    .from(t).where(and(eq(t.state, "done"), gt(t.updatedAt, group.clearedAt), lte(t.updatedAt, now),
+      sql`length(trim(${t.result})) > 0 AND NOT EXISTS (
+        SELECT 1 FROM daily_chat_turns WHERE request_id = 'work:dispatch:' || ${t.id})`))
+    .orderBy(asc(t.updatedAt)).limit(100);
+  const cards = await db.select({ id:c.id, actor:c.actor, title:c.title, createdAt:c.createdAt })
+    .from(c).where(and(inArray(c.actor, Object.keys(memberMap)), gt(c.createdAt, new Date(group.clearedAt)), lte(c.createdAt, new Date(now)),
+      sql`length(trim(${c.commitSha})) > 0 AND NOT EXISTS (
+        SELECT 1 FROM daily_chat_turns WHERE request_id = 'work:card:' || ${c.id})`))
+    .orderBy(asc(c.createdAt)).limit(100);
   const names: Record<string, string> = { chii: "小叽", "小叽": "小叽", "叽": "小叽", gemini: "Gemini", Gemini: "Gemini", grok: "Grok", Grok: "Grok", "gpt-chat": "GPT", "gpt-astra": "GPT", gpt: "GPT", GPT: "GPT" };
   const records = [
-    ...tasks.filter(t => t.result.trim() && names[t.memberId]).map(t => ({ id: "dispatch:" + t.id, at: t.updatedAt, body: names[t.memberId] + " 完成了「" + t.task + "」，已有真实回执。" })),
-    ...cards.filter(c => c.commitSha?.trim() && names[c.actor]).map(c => ({ id: "card:" + c.id, at: c.createdAt.getTime(), body: names[c.actor] + " 提交了「" + c.title + "」的工作结果，可去工作台查看。" })),
+    ...tasks.filter(t => names[t.memberId]).map(t => ({ id: "dispatch:" + t.id, at: t.updatedAt, body: names[t.memberId] + " 完成了「" + t.task + "」，已有真实回执。" })),
+    ...cards.filter(c => names[c.actor]).map(c => ({ id: "card:" + c.id, at: c.createdAt.getTime(), body: names[c.actor] + " 提交了「" + c.title + "」的工作结果，可去工作台查看。" })),
   ].sort((a, b) => a.at - b.at);
   for (const record of records) {
     if (!chatWindow(clock())) break;

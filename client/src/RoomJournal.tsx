@@ -64,7 +64,7 @@ export function HouseView({ data }: { data: JournalData | undefined }) {
         {!legacy && !sameRules(data.context.rules, HOUSE_RULES) && <><strong>你另存的屋规</strong>{data.context.rules.map((rule, i) => <p key={i}>{rule}</p>)}</>}
         {saving && <p role="status">正在保存新版屋规…</p>}
         {error && <p role="alert">{error}</p>}
-        <button disabled={saving} onClick={() => { setDraft((legacy ? HOUSE_RULES : data.context.rules).join("\n")); setRevision(data.revision); setError(""); }}>编辑屋规</button>
+        <button disabled={saving} onClick={() => { setDraft((legacy ? HOUSE_RULES : data.context.rules).join("\n")); setRevision(data.revision); setError(""); }}>编辑便签</button><p className="round-muted">作息由系统定时安排，修改便签不会改变定时。</p>
       </div>
       : <div className="room-sticky"><textarea aria-label="屋规，每行一条" value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} /><button disabled={saving} onClick={() => void save()}>保存</button> <button disabled={saving} onClick={() => { setDraft(null); setError(""); }}>取消</button>{error && <p role="alert">{error}</p>}</div>}
     <h3>共同记忆</h3>

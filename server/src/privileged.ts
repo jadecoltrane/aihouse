@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, exists
 import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
-import { appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
+import { readPrivateWorkbenchDecisions, appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
 import { createPublicProjectStore } from "./project-git.mjs";
 import { createDebateService } from "./debates.mjs";
@@ -271,6 +271,20 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     const state = resolveWorkbenchStateDir();
     const dir=state+"/workbench-report-queue";
     const reports: unknown[]=[];
+    // Only return id + delivery state, never private decision text or host errors.
+    try {
+      const file = state + "/workbench-decisions.json";
+      const local = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { processedSeq: 0, events: [], pending: [] };
+      for (const e of local.events) {
+        if (e.decision !== "harvest-keep" && ["failed","blocked","unconfirmed"].includes(e.delivery)) {
+          reports.push({__kind:"decisionReceipt", cardId:e.cardId, delivery:e.delivery});
+        }
+      }
+      const fresh = readPrivateWorkbenchDecisions(state).events.filter(e => e.seq > local.processedSeq);
+      for (const e of [...(local.pending ?? []), ...fresh]) {
+        if (e.decision !== "harvest-keep") reports.push({__kind:"decisionReceipt", cardId:e.cardId, delivery:"queued"});
+      }
+    } catch { reports.push({__kind:"syncDelayed"}); }
     try {
       for(const name of readdirSync(dir).filter(n=>/^W-[0-9a-f]{32}\.json$/.test(n)).sort().slice(0,20)){
         try {const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));if(report.id+".json"===name)reports.push(report);}catch{}

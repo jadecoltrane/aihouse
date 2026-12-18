@@ -79,7 +79,7 @@ export function App() {
     setFloorViewSignal(n=>n+1);
   },[]);
   const close=useCallback(()=>setSheet(null),[]);
-  const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind));setSheet(next);},[]);
+  const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind, next.kind === "chat" && next.channel === "group"));setSheet(next);},[]);
   const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open(memberChatSheet(memberId));},[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
@@ -111,7 +111,7 @@ export function App() {
   return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <DailyChatPresence/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
-      <Scene3D weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
+      <Scene3D panelHeight={sheet ? height : 0} weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
       {!sheet&&<button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?"恢复界面":"隐藏界面"} onClick={togglePure}>
         <span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>{!pure&&<path d="m4 3 16 18"/>}</svg></span>
       </button>}
@@ -130,10 +130,10 @@ export function App() {
     {sheet?.kind==="chat"&&<VillaSheet label={sheet.channel==="group"?chatLabel(sheet.channel):"和 "+chatLabel(sheet.channel)+" 聊天"} header={
       <div className="villa-chat-header">
         {fromProject ? <button type="button" className="villa-chat-back" aria-label="返回原项目" onClick={returnToProject}>‹</button>
-          : !sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回别墅" onClick={close}>‹</button>}
+          : null}
         <h2>{chatLabel(sheet.channel)}</h2>
       </div>
-    } height={height} onHeight={setHeight} onClose={fromProject ? returnToProject : close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
+    } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
       <DailyChat channel={sheet.channel} seedDraft={sheet.draft}/>
     </VillaSheet>}
     {sheet?.kind==="detail"&&<VillaSheet label="成员状态 · 最近动态" height={height} onHeight={setHeight} onClose={close}><DetailDrawer/></VillaSheet>}
@@ -149,17 +149,18 @@ function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
     queryKey: ["workbenchCards"],
     queryFn: () => api.listWorkbenchCards({}),
     refetchInterval: 20000,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     staleTime: 15000,
   });
-  const waiting = (query.data?.cards ?? []).filter((c) => c.status === "waiting").length;
+  const meetingCount = query.data?.meetingCount ?? 0;
+  const waiting = meetingCount + (query.data?.cards ?? []).filter((c) => c.status === "waiting").length;
   return (
     <button
       type="button"
       className="villa-more-btn villa-workbench-entry"
-      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 张卡等你拍板` : "打开工作台"}
+      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 件事等你拍板` : "打开工作台"}
       onClick={onOpen}
     >
       工作台
@@ -171,7 +172,8 @@ function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
 /** 屋规 · 共同记忆：从右下「更多」进来，不再占抽屉右上角。 */
 function HouseSheet() {
   const journal = useRoomJournal();
-  return <div className="villa-journal"><HouseView data={journal.data} /></div>;
+  return <div className="villa-journal">{journal.isError && <p role="alert">屋规和共同记忆暂时没同步上。<button type="button" className="room-expand" onClick={() => void journal.refetch()}>再试一次</button></p>}
+    {(!journal.isError || journal.data) && <HouseView data={journal.data} />}</div>;
 }
 
 /** 成员小气泡：状态和聊天入口，不占大半屏。 */
@@ -180,7 +182,7 @@ function MemberSheet({ memberId, onChat, onGroupChat }: { memberId: MemberChatId
     queryKey: ["memberStatus"],
     queryFn: () => api.getMemberStatus({}),
     refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -189,9 +191,10 @@ function MemberSheet({ memberId, onChat, onGroupChat }: { memberId: MemberChatId
   const shown = members.filter((m) => m.id === memberId);
   return (
     <div className="villa-detail-content">
+      {memberStatus.isError && <p role="alert">成员状态暂时没同步上。<button className="room-expand" onClick={()=>void memberStatus.refetch()}>重试</button></p>}
       {memberStatus.isPending ? (
         <p className="px-1 text-sm text-[var(--dim)]">正在找室友…</p>
-      ) : shown.length === 0 ? (
+      ) : memberStatus.isError && !shown.length ? null : shown.length === 0 ? (
         <p className="px-1 text-sm text-[var(--dim)]">这位成员暂时不在。</p>
       ) : (
         <section aria-label="成员状态" className="space-y-1.5">
@@ -261,7 +264,7 @@ function DetailDrawer() {
     queryKey: ["memberStatus"],
     queryFn: () => api.getMemberStatus({}),
     refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -269,7 +272,7 @@ function DetailDrawer() {
     queryKey: ["team"],
     queryFn: () => api.getTeam({}),
     refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -282,6 +285,7 @@ function DetailDrawer() {
 
   return (
       <div className="villa-detail-content">
+            {(memberStatus.isError || team.isError) && <p role="alert">最近动态暂时没同步上。<button type="button" className="room-expand" onClick={()=>{void memberStatus.refetch();void team.refetch();}}>重新读取</button></p>}
             <section aria-label="团队成员" className="space-y-1.5">
               {members.map((m) => {
                 const meta = STATUS_META[m.status];

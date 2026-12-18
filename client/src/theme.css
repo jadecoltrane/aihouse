@@ -143,3 +143,10 @@ input, textarea {
 @media (prefers-reduced-motion: reduce) {
   .drawer-up, .drawer-fade { animation: none; }
 }
+
+html body :is(.daily-chat-bubble,.wb-card,.wb-proj-card,.wb-meeting-text,.room-sticky),
+html body :is(.daily-chat-bubble,.wb-card,.wb-proj-card,.wb-meeting-text,.room-sticky) *:not(button):not(img) {
+  user-select:text;
+  -webkit-user-select:text;
+  -webkit-touch-callout:default;
+}

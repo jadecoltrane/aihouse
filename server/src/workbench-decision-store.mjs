@@ -91,8 +91,9 @@ export function appendPrivateWorkbenchDecision(stateDir, ev) {
   const seq = maxSeq + 1;
   const record = { seq, cardId, decision: ev.decision, note, decidedAt, seen: ev.seen === true };
   events.push(record);
-  // Keep bounded recent history (last 500 events) while preserving monotonic seq.
-  const trimmed = events.length > 500 ? events.slice(-500) : events;
+  // Never evict an unsynced decision, even after a long offline period.
+  const through = Number.isSafeInteger(consumer?.processedSeq) ? consumer.processedSeq : 0;
+  const trimmed = events.filter((e, i) => i >= events.length - 500 || e.seq > through);
   atomicWriteJson(file, { version: 1, storage: "private-local", events: trimmed });
   return { seq };
 }

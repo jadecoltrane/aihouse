@@ -24,9 +24,9 @@ test("floor double tap same floor, nearby and within time window",()=>{
 });
 test("sheet snaps and dismisses with one gesture policy",()=>{
  assert.equal(defaultSheetHeight("member"),65);assert.equal(defaultSheetHeight("drawer"),70);assert.equal(defaultSheetHeight("detail"),65);
- assert.equal(sheetDragHeight(70,-80,800),80);assert.equal(sheetDragHeight(70,160,800),50);assert.equal(sheetDragHeight(88,-400,800),92);
- assert.equal(snapSheet(80),88);assert.equal(snapSheet(55),52);assert.equal(snapSheet(62),52);assert.equal(snapSheet(75),88);assert.equal(snapSheet(30),null);
- assert.equal(dragSheet(70,-160,800),88);assert.equal(dragSheet(70,200,800),52);assert.equal(dragSheet(52,200,800),null);
+ assert.equal(sheetDragHeight(70,-80,800),80);assert.equal(sheetDragHeight(70,160,800),50);assert.equal(sheetDragHeight(88,-400,800),100);
+ assert.equal(snapSheet(80),100);assert.equal(snapSheet(55),52);assert.equal(snapSheet(62),52);assert.equal(snapSheet(75),100);assert.equal(snapSheet(30),null);
+ assert.equal(dragSheet(70,-160,800),100);assert.equal(dragSheet(70,200,800),52);assert.equal(dragSheet(52,200,800),null);
 });
 test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
  let d="auto";for(const expected of ["morning","day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}

@@ -16,8 +16,8 @@ cleanSpaceStorage();
 // selectstart 本身，堵个别浏览器/元素不吃 CSS 的漏网；输入框里
 // 照常选字改字。
 document.addEventListener("selectstart", (e) => {
-  const t = e.target as HTMLElement | null;
-  if (t?.closest("input, textarea")) return;
+  const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+  if (t?.closest("input, textarea, .daily-chat-bubble, .wb-card, .wb-proj-card, .wb-meeting-text, .room-sticky")) return;
   e.preventDefault();
 });
 
