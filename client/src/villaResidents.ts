@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { FloorView, RoomName } from "./houseConfig";
 import { FLOOR_Y } from "./house/villaConfig";
 import type { VillaActor, WalkFloor } from "./house/villaWalkRoute";
+import { CHII_WALK_CLIP, createChiiKitchenPilot, type ChiiKitchenPilot } from "./chiiKitchenPilot";
 
 // Static preview only. The spatial gate validates each position against the assembled villa.
 export const residentSpots = [
@@ -13,7 +14,7 @@ export const residentSpots = [
 ] as const satisfies readonly { id: VillaActor; room: RoomName; azimuth: number; floor: WalkFloor; x: number; z: number; radius: number }[];
 
 export type ResidentAssets = Readonly<Partial<Record<VillaActor, string>>>;
-type Resident = {root: THREE.Group; model: THREE.Group; spot: typeof residentSpots[number]};
+type Resident = {root: THREE.Group; model: THREE.Group; spot: typeof residentSpots[number]; pilot?:ReturnType<typeof createChiiKitchenPilot>;standingCached:boolean};
 
 /** Temporary hands-down preview until role-specific Mixamo Idle_Standing clips are available.
  * Use current bind pose for legs, face and secondary chains; never freeze a walk mid-step.
@@ -258,15 +259,28 @@ function shadowTexture(){
 }
 // Only the standing pose is displayed. Skip clip decoding and the emissive
 // textures that wash out the dresses, without modifying the source GLBs.
-export function createResidentLoader(mode: "standing" | "animated" = "standing") {
+export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "standing") {
   return new GLTFLoader().register(({ json }) => ({
     name: "VillaStandingPreview",
     beforeRoot() {
       if (mode === "standing") {
         delete json.animations;
+      } else if (mode === "pilot") {
+        json.animations = json.animations?.filter((anim:{name?:string}) => anim.name === CHII_WALK_CLIP);
+      }
+      if (mode !== "animated") {
         // The phone pack has 57 facial targets. Keep any authored expression,
         // but avoid allocating morph textures for meshes in their neutral pose.
         const posed = new Set<number>();
+        if (mode === "pilot") {
+          for (const animation of json.animations ?? []) {
+            for (const channel of animation.channels ?? []) {
+              if (channel.target?.path !== "weights") continue;
+              const mesh=json.nodes?.[channel.target.node]?.mesh;
+              if (typeof mesh === "number") posed.add(mesh);
+            }
+          }
+        }
         for (const node of json.nodes ?? []) {
           if (node.weights?.some(Boolean)) posed.add(node.mesh);
         }
@@ -284,8 +298,8 @@ export function createResidentLoader(mode: "standing" | "animated" = "standing")
   }));
 }
 
-export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
-  const pending = residentSpots.filter(spot => urls[spot.id]);
+export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, kitchenPilot?: ChiiKitchenPilot) {
+  const pending = residentSpots.filter(spot => urls[spot.id] || (spot.id==="chii" && kitchenPilot));
   const actors: Resident[] = [];
   const loader = createResidentLoader();
   const baseMapPool = new ResidentBaseMapPool();
@@ -295,7 +309,8 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
   let waitForPaint = true;
 
   async function load(spot: typeof residentSpots[number], controller: AbortController) {
-    const url = new URL(urls[spot.id]!, location.href);
+    const pilot = spot.id==="chii" ? kitchenPilot : undefined;
+    const url = new URL(pilot?.assetUrl ?? urls[spot.id]!, location.href);
     if (url.origin !== location.origin) throw new Error("Resident GLB must be same-origin");
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
@@ -303,7 +318,7 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const bytes = await response.arrayBuffer();
       if (stopped) return;
-      const { scene: model, parser } = await loader.parseAsync(bytes, new URL(".", url).href);
+      const { scene: model, parser, animations } = await (pilot ? createResidentLoader("pilot") : loader).parseAsync(bytes, new URL(".", url).href);
       if (stopped) return release(model);
       poseResidentStanding(model);
       const { min, max } = new THREE.Box3().setFromObject(model, true);
@@ -322,8 +337,16 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
       root.position.set(spot.x, FLOOR_Y[`f${spot.floor}`] + .003, spot.z);
       root.visible = false;
       scene.add(root);
-      cacheResidentStandingSkin(model);
-      actors.push({ root, model, spot });
+      const clip=pilot && animations.find(a=>a.name===CHII_WALK_CLIP);
+      // This one-shot scene opens already facing the aisle; don't rotate
+      // planted shoes in place just because there is no authored turn clip.
+      if (pilot && clip) root.rotation.y=Math.atan2(pilot.to.x-pilot.from.x,pilot.to.z-pilot.from.z);
+      const motion=pilot && clip ? createChiiKitchenPilot(root,model,clip,pilot) : undefined;
+      if (!motion) root.rotation.y=0;
+      root.name="villa-resident-"+spot.id;
+      root.userData.chiiKitchenPilot=motion?.phase() ?? (pilot?"missing-clip":undefined);
+      if (!motion) cacheResidentStandingSkin(model);
+      actors.push({ root, model, spot, pilot:motion, standingCached:!motion });
     } finally {
       clearTimeout(timer);
     }
@@ -342,9 +365,19 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
       }
       return id;
     },
-    update(view: FloorView, moving = false, focus?: VillaActor | null) {
+    update(view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (stopped) return;
-      for (const actor of actors) actor.root.visible = visible(actor.spot, view, focus);
+      for (const actor of actors) {
+        actor.root.visible = visible(actor.spot, view, focus);
+        if (!actor.pilot) continue;
+        actor.pilot.tick(dt, actor.root.visible && view!=="focus" && !moving && !reduceMotion);
+        const phase=actor.pilot.phase();
+        actor.root.userData.chiiKitchenPilot=phase;
+        if (phase==="stopped" && !actor.standingCached) {
+          cacheResidentStandingSkin(actor.model);
+          actor.standingCached=true;
+        }
+      }
       // Let the villa paint first, then leave one paint for each GPU upload.
       if (waitForPaint) { waitForPaint = false; return; }
       if (moving || request || !pending.length) return;
@@ -359,12 +392,18 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
         waitForPaint = true;
       });
     },
+    pilotPhase():string|undefined {
+      return actors.find(actor=>actor.spot.id==="chii")?.root.userData.chiiKitchenPilot;
+    },
+    isPilotActive(view:FloorView, focus?:VillaActor|null) {
+      return view!=="focus" && actors.some(actor=>actor.pilot && actor.pilot.phase()!=="stopped" && visible(actor.spot,view,focus));
+    },
     dispose() {
       stopped = true;
       request?.abort();
       // Dispose shared textures once.
       const detached = new THREE.Group();
-      for (const actor of actors) detached.add(actor.root);
+      for (const actor of actors) {actor.pilot?.dispose();detached.add(actor.root);}
       release(detached);
       baseMapPool.clear();
       shadow = undefined;

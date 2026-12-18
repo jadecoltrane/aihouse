@@ -1,6 +1,9 @@
 import { settledFaces } from "./house/settledFaces";
 import { FLOOR_Y } from "./house/villaConfig";
 import { attachVillaResidents, residentSpots, type ResidentAssets } from "./villaResidents";
+import { CHII_KITCHEN_END, CHII_PILOT_PROFILE, readChiiKitchenPilot, type ChiiKitchenPilot } from "./chiiKitchenPilot";
+import { captureVillaWalkGeometry } from "./house/villaWalkGeometry";
+import { createVillaNavigator } from "./house/villaWalkRoute";
 import chiiGlb from "./assets/models/chii.glb";
 import geminiGlb from "./assets/models/gemini.glb";
 import gptGlb from "./assets/models/gpt.glb";
@@ -176,7 +179,17 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     scene.add(house.group);
     // Enable only in a builder release with the reviewed same-origin GLBs staged.
     const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ?? {};
-    const residents = attachVillaResidents(scene, residentAssets);
+    // In the opt-in review only, check the swept route against the actual
+    // assembled room before the camera applies cutaways. No nav scan at normal startup.
+    const pilotInput=readChiiKitchenPilot();
+    let pilot:ChiiKitchenPilot|undefined;
+    if (pilotInput) {
+      const {floor,x,z}=residentSpots[0];
+      const from={floor,x,z},to=CHII_KITCHEN_END;
+      const nav=createVillaNavigator(captureVillaWalkGeometry(house.group,house.groups),CHII_PILOT_PROFILE);
+      if (nav.clearSegment(from,to)) pilot={...pilotInput,from,to};
+    }
+    const residents = attachVillaResidents(scene, residentAssets, pilot);
     // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
@@ -669,7 +682,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const reduceMotion=motionPreference.matches;
       const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
       const dayModeChanged=modeKey()!==previousMode;
-      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion);
+      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion)||
+        (!reduceMotion&&residents.isPilotActive(propsRef.current.floorView,propsRef.current.focusMember));
       const due = shouldPaintScene(now, lastPaint, mobileBudget, false, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic);
       // Once settled, skip controls, wall traversal and picking between paints.
       // Gestures, fly-to, resize and lighting changes bypass the idle gate.
@@ -765,7 +779,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion, mobileBudget?camera:undefined);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(propsRef.current.floorView, moving, propsRef.current.focusMember);
+        residents.update(propsRef.current.floorView, moving, propsRef.current.focusMember, dt, reduceMotion);
+        if (pilot) {
+          const phase=residents.pilotPhase() ?? "loading";
+          if (wrap.dataset.chiiKitchenPilot!==phase) wrap.dataset.chiiKitchenPilot=phase;
+        }
         if(mobileBudget&&!coastFrustumBound&&coastLand instanceof THREE.Mesh){
           coastFrustumBound=true;
           trimCoast=bindMobileCoastFrustum(coastLand);
