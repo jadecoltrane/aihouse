@@ -9,6 +9,7 @@
     "check:scene:diagnostics": "bun scripts/check-villa-standards.mjs --profile diagnostics",
     "check:villa-standards": "bun scripts/check-villa-standards.mjs --manifest .aihouse/as-built-manifest.json",
     "check:repo-assets": "node scripts/check-repo-assets.mjs --staged",
+    "check:window-assembly": "bun scripts/check-window-balcony-layers.mjs --with-picture-windows",
     "check:spatial": "bun scripts/check-spatial-reality.mjs --manifest .aihouse/as-built-manifest.json",
     "check:coplanar": "bun scripts/check-coplanar.mjs",
     "build": "bun run build:server && bun run build:client",
@@ -22,7 +23,6 @@
     "drizzle-orm": "0.45.2",
     "react": "19.2.5",
     "react-dom": "19.2.5",
-    "recharts": "2.15.3",
     "three": "^0.187.0",
     "zod": "4.4.3"
   },

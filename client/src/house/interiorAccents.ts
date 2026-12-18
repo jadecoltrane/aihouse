@@ -36,21 +36,6 @@ function placement(name:string,x:number,y:number,z:number){
   const g=new T.Group();g.name=name;g.position.set(x,y,z);return g;
 }
 
-/** A porcelain key dish stays on the already occupied console, not in the entry lane. */
-export function addEntryKeyDish(parent:T.Group,m:Palette,x=1.691,y=.594,z=2.648){
-  const g=placement("interior_entry_key_dish",x,y,z);
-  const body=new T.Mesh(new T.LatheGeometry([
-    new T.Vector2(.018,0),new T.Vector2(.041,.005),new T.Vector2(.055,.020),
-    new T.Vector2(.051,.022),new T.Vector2(.037,.011),new T.Vector2(0,.010),
-  ],12),m.sage);
-  body.scale.z=.78;body.receiveShadow=true;g.add(body);
-  const keyring=new T.Mesh(new T.TorusGeometry(.012,.0027,5,12),m.brass);
-  keyring.rotation.x=Math.PI/2;keyring.position.set(-.009,.015,0);g.add(keyring);
-  g.add(block(m.brass,.032,.003,.006,.012,.014,0));
-  g.add(block(m.brass,.006,.003,.010,.025,.014,.002));
-  parent.add(g);
-}
-
 export function addLandingLetters(parent:T.Group,m:Palette){
   const g=placement("interior_landing_letters",.357,.596,2.644);g.rotation.y=-.15;
   g.add(easedSlab(.167,.096,.011,.010,.002,m.ash,0,.011,0));

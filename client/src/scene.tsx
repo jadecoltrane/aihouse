@@ -1,4 +1,4 @@
-import { attachVillaResidents } from "./villaResidents";
+import { attachVillaResidents, type ResidentAssets } from "./villaResidents";
 import chiiGlb from "./assets/models/chii.glb";
 import geminiGlb from "./assets/models/gemini.glb";
 import gptGlb from "./assets/models/gpt.glb";
@@ -8,10 +8,12 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { coastalHorizon } from "./houseConfig";
 import { buildVilla } from "./house/index";
-import { panelFrameInterval, stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
+import { bindMobileCoastFrustum } from "./house/coastFrustum";
+import { hasActiveWeatherFrame, panelFrameInterval, stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayWheel } from "./house/bayWheel";
 import { bindCoastalLife } from "./house/coastalLife";
+import type { bindCoastalVisitorInstances } from "./house/coastalVisitorInstances";
 import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
@@ -39,7 +41,7 @@ type RoomName,
 
 // 居民模型地址：四个轻量 GLB 随客户端打包为同源静态资源（assets/models），
 // villaResidents 只接受同源 URL。原档留 Drive，不进 Git（见 docs/plan/repository-assets.md）。
-(globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ??= {
+(globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ??= {
   chii: chiiGlb,
   gemini: geminiGlb,
   gpt: gptGlb,
@@ -168,8 +170,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     });
     scene.add(house.group);
     // Enable only in a builder release with the reviewed same-origin GLBs staged.
-    const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ?? {};
-    const residents = attachVillaResidents(scene, house, residentAssets);
+    const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ?? {};
+    const residents = attachVillaResidents(scene, residentAssets);
     // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
@@ -178,7 +180,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const tickBayFire = bindBayFire(house.group);
     const tickBayWheel=bindBayWheel(house.group);
     const tickCoastalLife=bindCoastalLife(house.group);
-    const setCoastalWeather=house.group.getObjectByName("malibu_coastal_life_actors")?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
+    const coastalActors=house.group.getObjectByName("malibu_coastal_life_actors");
+    const bindVisitors=coastalActors?.userData.bindVisitorInstances as
+      (()=>ReturnType<typeof bindCoastalVisitorInstances>)|undefined;
+    let visitors:ReturnType<typeof bindCoastalVisitorInstances>|undefined;
+    scene.onBeforeRender=(_renderer,_scene,renderCamera)=>{
+      if(mobileBudget&&!visitors)visitors=bindVisitors?.();
+      visitors?.prepare(renderCamera,mobileBudget);
+    };
+    const setCoastalWeather=coastalActors?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
     const setBounce = house.bindRoomLighting();
     const setTerraceGlow=bindTerraceGlow(house.group);
@@ -201,6 +211,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     let {weights:currentWeights,hour:currentHour,awake:currentAwake}=desired(),previousMode=modeKey();
     let transition:{from:PhaseWeights,hour:number,awake:number,start:number}|null=null;
+    const coastLand=house.group.getObjectByName("malibu_coastal_static_batch");
+    let trimCoast:ReturnType<typeof bindMobileCoastFrustum>;
+    let coastFrustumBound=false;
     const sea=house.group.getObjectByName("malibu_sea_and_pool_batch");
     const setSeaBodies=sea?.userData.setSkyBodies as ((sun:THREE.Vector3,moon:THREE.Vector3)=>void)|undefined;
     const tickSeaBodies=sea?.userData.tickSkyBodies as ((t:number)=>void)|undefined;
@@ -703,11 +716,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         else if(distance>14)house.setNearDetail(false);
       }
       const qualityChanged=syncDrawingBuffer();
-      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
+      const reduceMotion=motionPreference.matches;
+      const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
+      const dayModeChanged=modeKey()!==previousMode;
+      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion);
+      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
-        const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
-        const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
         const weatherChanged=blendWeather(weather,targetWeather,dt,reduceMotion);
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
         // Stop swimming as soon as precipitation is requested; resume only
@@ -725,10 +740,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const coastResting=currentAwake<=.005;
         if(!coastResting)tickBayFire(effectsTime, reduceMotion);
         tickBayWheel(dt, reduceMotion||coastResting, camera);
-        if(!coastResting)tickCoastalLife(dt, reduceMotion);
+        if(!coastResting)tickCoastalLife(dt, reduceMotion, mobileBudget?camera:undefined);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(propsRef.current.floorView);
+        residents.update(propsRef.current.floorView, moving);
+        if(mobileBudget&&!coastFrustumBound&&coastLand instanceof THREE.Mesh){
+          coastFrustumBound=true;
+          trimCoast=bindMobileCoastFrustum(coastLand);
+        }
+        trimCoast?.(camera,mobileBudget,!moving);
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;
@@ -783,6 +803,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       picker.dispose();
       controls.dispose();
       residents.dispose();
+      visitors?.dispose();
       house.dispose();
       sun.shadow.dispose();
       sky.dispose();

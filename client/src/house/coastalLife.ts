@@ -1,6 +1,7 @@
 import * as T from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import type { PaintBatch } from "./malibu";
+import { bindCoastalVisitorInstances } from "./coastalVisitorInstances";
 import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
@@ -1085,6 +1086,10 @@ export function createCoastalLifeActors(
     lanternCoreMat.opacity = isNight ? 0.76 : phase === "dusk" ? 0.50 : 0;
   };
 
+  root.userData.bindVisitorInstances = (combineTints=true) => bindCoastalVisitorInstances(root, new Set<T.BufferGeometry>([
+    legGeo, armGeo, bodyGeo, headGeo, hairGeo, brimGeo, crownGeo, ribbonGeo,
+    ...(combineTints?[ringGeo]:[]),
+  ]), combineTints ? new Set([bodyGeo,hairGeo,ringGeo]) : undefined);
   root.userData.coastalLifeState = {
     gulls,
     boats,
@@ -1101,10 +1106,31 @@ export function createCoastalLifeActors(
 }
 
 /** 绑定并逐帧推进海鸥、6 艘分区帆船、停车场交替车队、环岛漫步与登船游客、海边游泳戏水与灯塔动画。 */
+// Bounds enclose the complete route rather than the last pose. Otherwise a
+// skipped boat or bird could never animate back into the visible view.
+// Part translations are fixed for these rigs; rotation cannot lengthen a
+// vector, and the only animated scale is the swimmer ripple (max 1.51).
+function coastalRigRadius(node:T.Object3D, ripple?:T.Mesh):number {
+  let radius=0;
+  if(node instanceof T.Mesh){
+    if(!node.geometry.boundingSphere)node.geometry.computeBoundingSphere();
+    const sphere=node.geometry.boundingSphere;
+    if(sphere)radius=sphere.center.length()+sphere.radius;
+  }
+  for(const child of node.children)radius=Math.max(radius,child.position.length()+coastalRigRadius(child,ripple));
+  const scale=Math.max(Math.abs(node.scale.x),Math.abs(node.scale.y),Math.abs(node.scale.z),node===ripple?1.51:0);
+  return scale*radius;
+}
+
+function coastalRouteBounds(root:T.Object3D,cx:number,cz:number,rx:number,rz:number,y:number,dy:number,ripple?:T.Mesh){
+  const pad=coastalRigRadius(root,ripple)+.04;
+  return new T.Box3(new T.Vector3(cx-rx-pad,y-dy-pad,cz-rz-pad),new T.Vector3(cx+rx+pad,y+dy+pad,cz+rz+pad));
+}
+
 export function bindCoastalLife(root: T.Object3D) {
   const host = root.getObjectByName("malibu_coastal_life_actors");
   const state = host?.userData.coastalLifeState as CoastalLifeState | undefined;
-  if (!host || !state) return (_dt: number, _reduced: boolean) => {};
+  if (!host || !state) return (_dt: number, _reduced: boolean, _camera?:T.Camera) => {};
 
   let elapsed = 5.5;
   const sPos = new T.Vector3();
@@ -1183,40 +1209,52 @@ export function bindCoastalLife(root: T.Object3D) {
   const CAR_CYCLE = 48.0;
   const FERRY_CYCLE = 56.0;
 
-  const apply = (t: number) => {
-    const isNight = state.phaseRef.current === "night";
-
-    // 1. 海鸥
-    for (const gull of state.gulls) {
-      if (!gull.root.visible) continue;
-      const a = t * gull.speed + gull.phase;
-      const x = gull.cx + cos(a) * gull.rx;
-      const z = gull.cz + sin(a) * gull.rz;
-      const dx = -sin(a) * gull.rx;
-      const dz = cos(a) * gull.rz;
-      const y = gull.baseY + sin(a * 2 + gull.phase) * 0.45;
-      gull.root.position.set(x, y, z);
-      gull.root.rotation.y = Math.atan2(dx, dz);
-      const glide = Math.max(0.25, sin(t * 0.7 + gull.phase) * 0.5 + 0.65);
-      const flap = sin(t * gull.flapSpeed + gull.phase * 3) * 0.52 * glide;
-      gull.wingL.rotation.z = flap;
-      gull.wingR.rotation.z = -flap;
+  const frustum=new T.Frustum(),clip=new T.Matrix4(),parentClip=new T.Matrix4();
+  const bounds=new Map<T.Object3D,T.Box3>();
+  const keep=(o:T.Object3D)=>{
+    if(!cull)return true;
+    const box=bounds.get(o);
+    if(!box||!o.parent||!Number.isFinite(box.max.x))return true;
+    if(!checkedParents.has(o.parent)){
+      o.parent.updateWorldMatrix(true,false);
+      frustum.setFromProjectionMatrix(parentClip.multiplyMatrices(clip,o.parent.matrixWorld),cull.coordinateSystem,cull.reversedDepth);
+      // All members are under the coastal host or its beach-swimmer group;
+      // cache the six planes for each parent once for this painted frame.
+      const previous=parentFrusta.get(o.parent);
+      if(previous)previous.copy(frustum);
+      else parentFrusta.set(o.parent,frustum.clone());
+      checkedParents.add(o.parent);
     }
+    return parentFrusta.get(o.parent)!.intersectsBox(box);
+  };
+  const parentFrusta=new Map<T.Object3D,T.Frustum>();
+  const checkedParents=new Set<T.Object3D>();
+  let cull:T.Camera|undefined;
+  // Lazy: desktop and offline consumers never pay to build mobile bounds.
+  const prepareBounds=()=>{
+    for(const a of state.gulls)bounds.set(a.root,coastalRouteBounds(a.root,a.cx,a.cz,a.rx,a.rz,a.baseY,.45));
+    for(const a of state.boats)bounds.set(a.root,coastalRouteBounds(a.root,a.cx,a.cz,a.rx,a.rz,WATER_Y+.02,.032));
+    for(const a of state.kayaks)bounds.set(a.root,coastalRouteBounds(a.root,a.cx,a.cz,a.rx,a.rz,WATER_Y+.01,.022));
+    for(const a of state.floatSwimmers)bounds.set(a.root,coastalRouteBounds(a.root,a.cx,a.cz,a.driftR,a.driftR*.72,WATER_Y+.01,.025,a.ripple));
+    for(const a of state.lapSwimmers)bounds.set(a.root,coastalRouteBounds(a.root,a.cx,a.cz,a.rx,a.rz,WATER_Y+.005,.018,a.ripple));
+  };
 
-    // 2. 6 艘分散在各大海域的动态帆船
-    for (const boat of state.boats) {
-      if (!boat.root.visible) continue;
-      const a = t * boat.speed * boat.dir + boat.phase;
-      const x = boat.cx + cos(a) * boat.rx;
-      const z = boat.cz + sin(a) * boat.rz;
-      const dx = -sin(a) * boat.rx * boat.dir;
-      const dz = cos(a) * boat.rz * boat.dir;
-      const bob = sin(t * 1.45 + boat.phase) * 0.032;
-      boat.root.position.set(x, WATER_Y + 0.02 + bob, z);
-      boat.root.rotation.y = Math.atan2(dx, dz);
-      boat.root.rotation.z = sin(t * 1.15 + boat.phase) * 0.055;
+  const stalePoses=new Map<T.Object3D,number>();
+  const poseTime=(time:number,root:T.Object3D,visible:boolean,frozen:boolean)=>{
+    if(!visible)return undefined;
+    if(!keep(root)){
+      if(!frozen)stalePoses.set(root,time);
+      return undefined;
     }
+    // If Reduced Motion was turned on while a route was off-screen, show
+    // the last pose that would have been sampled, even if weather has since
+    // hidden and shown it again while the clock was paused.
+    const pending=stalePoses.get(root);
+    stalePoses.delete(root);
+    return frozen?pending:time;
+  };
 
+  const applyCarAndPedestrianRoutes=(t:number,isNight:boolean)=>{
     // 3. 停车场双车位交替接力车队
     const localCarT = ((t % CAR_CYCLE) + CAR_CYCLE) % CAR_CYCLE;
     for (const car of state.cars) {
@@ -1380,10 +1418,50 @@ export function bindCoastalLife(root: T.Object3D) {
         }
       }
     }
+  };
+
+  const apply = (time:number,frozen=false) => {
+    const isNight = state.phaseRef.current === "night";
+
+    // 1. 海鸥
+    for (const gull of state.gulls) {
+      const t=poseTime(time,gull.root,gull.root.visible,frozen);
+      if(t===undefined)continue;
+      const a = t * gull.speed + gull.phase;
+      const x = gull.cx + cos(a) * gull.rx;
+      const z = gull.cz + sin(a) * gull.rz;
+      const dx = -sin(a) * gull.rx;
+      const dz = cos(a) * gull.rz;
+      const y = gull.baseY + sin(a * 2 + gull.phase) * 0.45;
+      gull.root.position.set(x, y, z);
+      gull.root.rotation.y = Math.atan2(dx, dz);
+      const glide = Math.max(0.25, sin(t * 0.7 + gull.phase) * 0.5 + 0.65);
+      const flap = sin(t * gull.flapSpeed + gull.phase * 3) * 0.52 * glide;
+      gull.wingL.rotation.z = flap;
+      gull.wingR.rotation.z = -flap;
+    }
+
+    // 2. 6 艘分散在各大海域的动态帆船
+    for (const boat of state.boats) {
+      const t=poseTime(time,boat.root,boat.root.visible,frozen);
+      if(t===undefined)continue;
+      const a = t * boat.speed * boat.dir + boat.phase;
+      const x = boat.cx + cos(a) * boat.rx;
+      const z = boat.cz + sin(a) * boat.rz;
+      const dx = -sin(a) * boat.rx * boat.dir;
+      const dz = cos(a) * boat.rz * boat.dir;
+      const bob = sin(t * 1.45 + boat.phase) * 0.032;
+      boat.root.position.set(x, WATER_Y + 0.02 + bob, z);
+      boat.root.rotation.y = Math.atan2(dx, dz);
+      boat.root.rotation.z = sin(t * 1.15 + boat.phase) * 0.055;
+    }
+
+    if(!frozen) applyCarAndPedestrianRoutes(time,isNight);
 
     // 6. 白天皮划艇
     for (const k of state.kayaks) {
-      if (!k.root.visible) continue;
+      const t=poseTime(time,k.root,k.root.visible,frozen);
+      if(t===undefined)continue;
       const a = t * k.speed + k.phase;
       const x = k.cx + cos(a) * k.rx;
       const z = k.cz + sin(a) * k.rz;
@@ -1397,7 +1475,8 @@ export function bindCoastalLife(root: T.Object3D) {
     // 7. 白天浅滩游泳圈戏水 & 海滨游泳游客
     if (state.phaseRef.current === "day") {
       for (const fs of state.floatSwimmers) {
-        if(!fs.root.parent?.visible)continue;
+        const t=poseTime(time,fs.root,!!fs.root.parent?.visible,frozen);
+        if(t===undefined)continue;
         const a = t * 0.35 + fs.phase;
         fs.root.position.set(
           fs.cx + cos(a) * fs.driftR,
@@ -1410,7 +1489,8 @@ export function bindCoastalLife(root: T.Object3D) {
         fs.ripple.scale.setScalar(rPulse);
       }
       for (const ls of state.lapSwimmers) {
-        if(!ls.root.parent?.visible)continue;
+        const t=poseTime(time,ls.root,!!ls.root.parent?.visible,frozen);
+        if(t===undefined)continue;
         const a = t * ls.speed + ls.phase;
         const x = ls.cx + cos(a) * ls.rx;
         const z = ls.cz + sin(a) * ls.rz;
@@ -1425,17 +1505,26 @@ export function bindCoastalLife(root: T.Object3D) {
       }
     }
 
-    if (state.beaconPivot && state.beaconPivot.visible) {
-      state.beaconPivot.rotation.y = t * 0.30;
+    if (!frozen && state.beaconPivot?.visible) {
+      state.beaconPivot.rotation.y = time * 0.30;
     }
   };
 
   apply(elapsed);
 
-  return (dt: number, reduced: boolean) => {
-    if (reduced || !(dt > 0) || !Number.isFinite(dt)) return;
+  return (dt: number, reduced: boolean, camera?:T.Camera) => {
+    if ((!reduced && (!(dt > 0) || !Number.isFinite(dt))) || (reduced && !stalePoses.size)) return;
     for (let p: T.Object3D | null = host; p; p = p.parent) if (!p.visible) return;
-    elapsed += Math.min(dt, 0.1);
-    apply(elapsed);
+    cull=camera;
+    if(camera){
+      if(!bounds.size)prepareBounds();
+      camera.updateWorldMatrix(true,false);
+      clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      checkedParents.clear();
+    }
+    // The shared coast clock advances even while individual routes cannot
+    // be seen. Sampling the current time on re-entry cannot jump the phase.
+    if(!reduced)elapsed += Math.min(dt, 0.1);
+    apply(elapsed,reduced);
   };
 }

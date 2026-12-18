@@ -30,7 +30,3 @@ export function displaySeats(members:Member[]): Member[]{
     }];
   });
 }
-export function defaultGptTarget(members:Member[]){
-  const chat=members.find(m=>m.id==="gpt-chat"),astra=members.find(m=>m.id==="gpt-astra");
-  return chat?.status==="idle"?chat:astra?.status==="idle"?astra:chat??astra??null;
-}

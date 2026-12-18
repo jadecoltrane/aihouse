@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {stableScenePixelRatio,MOBILE_STABLE_PIXEL_BUDGET,scenePixelRatio,shouldPaintScene,shouldRefreshVillaShadow,MOBILE_SCENE_PIXEL_BUDGET,MOBILE_INTERACTIVE_PIXEL_BUDGET,MOBILE_INTERACTIVE_DPR} from "../client/src/sceneBudget.ts";
+import {hasActiveWeatherFrame,stableScenePixelRatio,MOBILE_STABLE_PIXEL_BUDGET,scenePixelRatio,shouldPaintScene,shouldRefreshVillaShadow,MOBILE_SCENE_PIXEL_BUDGET,MOBILE_INTERACTIVE_PIXEL_BUDGET,MOBILE_INTERACTIVE_DPR} from "../client/src/sceneBudget.ts";
 for(const [w,h,d] of [[390,844,3],[430,932,3],[932,430,3],[810,1080,2.0],[1310,1400,2.0]]){
  const ratio=scenePixelRatio(w,h,d,true);
  const moving=scenePixelRatio(w,h,d,true,true);
@@ -16,9 +16,27 @@ const idlePixels=(390*844)*scenePixelRatio(390,844,3,true)**2;
 const movePixels=(390*844)*scenePixelRatio(390,844,3,true,true)**2;
 assert(movePixels===390*844);
 assert(movePixels < idlePixels*.60);
-let idle=0,last=-Infinity;
-for(let i=0;i<120;i++){const now=i*1000/60;if(shouldPaintScene(now,last,true,false,false)){idle++;last=now;}}
-assert(idle>=59&&idle<=61);
+function samplePaints(refreshHz,dynamic){
+  let paints=0,last=-Infinity;
+  for(let i=0;i<refreshHz*2;i++){
+    const now=i*1000/refreshHz;
+    if(shouldPaintScene(now,last,true,false,false,dynamic)){paints++;last=now;}
+  }
+  return paints;
+}
+for(const hz of [60,120]){
+  assert.equal(samplePaints(hz,false),30,"clear settled mobile scene paints at 15 fps");
+  assert.equal(samplePaints(hz,true),60,"mobile weather/time blends retain 30 fps");
+}
+const clear={cloud:0,rain:0,snow:0,wind:.12,mist:0};
+const rain={...clear,rain:.5}, snow={...clear,snow:.5};
+assert(!hasActiveWeatherFrame(clear,clear,false));
+assert(hasActiveWeatherFrame(clear,rain,false)&&hasActiveWeatherFrame(rain,clear,false));
+assert(hasActiveWeatherFrame(clear,{...clear,cloud:.4},false));
+assert(hasActiveWeatherFrame(clear,{...clear,mist:.2},false));
+assert(hasActiveWeatherFrame(clear,{...clear,wind:.4},false));
+assert(hasActiveWeatherFrame(rain,rain,false)&&hasActiveWeatherFrame(snow,snow,false));
+assert(hasActiveWeatherFrame(clear,rain,true)&&!hasActiveWeatherFrame(rain,rain,true));
 assert(shouldPaintScene(16,0,true,true,false));
 assert(shouldPaintScene(16,0,true,false,true));
 assert(!shouldPaintScene(16,0,true,false,false));
@@ -28,4 +46,4 @@ assert(shouldRefreshVillaShadow(true,true,false));
 assert(shouldRefreshVillaShadow(true,false,true));
 assert(!shouldRefreshVillaShadow(false,true,false));
 assert.equal(MOBILE_STABLE_PIXEL_BUDGET,720000,"paid-down buffer budget is a shared visual/performance constraint");
-console.log("Scene budget OK: current fixed buffer ≤720k; adaptive helper: mobile orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, ~30 idle and desktop behavior preserved.");
+console.log("Scene budget OK: current fixed buffer ≤720k; adaptive helper: mobile orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, 15 clear idle, 30 dynamic idle and desktop behavior preserved.");

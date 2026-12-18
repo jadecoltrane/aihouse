@@ -73,11 +73,6 @@ export function createFloorDoubleTap(){
     last=hit?null:{floor,x,y,time,pointerType};return hit;
   };
 }
-// Camera motion includes damping, pan, fly and zoom, not OrbitControls' start/end
-// events (which also fire for stationary taps).
-export function cameraPoseChanged(a:readonly number[],b:readonly number[]){
-  return a.some((value,i)=>Math.abs(value-b[i]!)>1e-5);
-}
 /**
  * 手势分层（改版第 5 步预留口径，见 galgame.ts）：单击走对象/气泡，
  * 双击分两路——落在楼层上切楼层，落在房子外边（草坪/海边/天空，

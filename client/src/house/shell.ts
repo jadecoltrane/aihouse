@@ -16,7 +16,7 @@ import { createFloorFinishes, finishSlab, type FloorCovering } from "./floorFini
 import { atticBathFinish } from "./atticBathFinish";
 import * as THREE from "three";
 import {
-DOOR_H, ELEVATOR_SLAB_OPENING, FLOOR_Y, LAYOUT, MAIN_ENTRY, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, Z_EPS, westLowRoofY, type WallId,
+DOOR_H, ELEVATOR_SLAB_OPENING, FLOOR_Y, LAYOUT, MAIN_ENTRY, RIDGE_Y, ROUND_WINDOWS, WALL_T, WINDOWS, westLowRoofY, type WallId,
 } from "./villaConfig";
 import {
 cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLantern, dressPictureWindow, dressRoundWindow, dressWindow, placeOnWall, projectPitchedRoof, splitFaceByLocalNormal, wallWithHoles,
@@ -366,93 +366,6 @@ export function roseVine(
   });
   leaves.castShadow = false;
   g.add(leaves);
-}
-
-/** 饱满奶油白色木质花箱：厚实鲜奶油白箱体＋顶沿加厚框边＋蓬松薄荷绿枝叶＋少量粉白小花（底部平整无托架，紧贴窗台板）。
- *  courtyard.ts 的茶室外花箱复用（落草坪，cy 以草坪顶 0.025 为底）。 */
-export function flowerBox(
-  g: THREE.Group, m: Materials,
-  cx: number, cy: number, cz: number,
-  len: number, h: number, depth: number, alongX: boolean, sign: 1 | -1,
-): void {
-  const rimH = 0.036;
-  const bodyH = h - rimH;
-  // 1. 厚实鲜奶油白木质箱体（y: cy-h/2 ~ cy+h/2-rimH）
-  g.add(box(
-    alongX ? len : depth, bodyH, alongX ? depth : len,
-    m.windowTrim, cx, cy - rimH / 2, cz, false,
-  ));
-  // 2. 顶部外扩木质框沿（与箱体顶面严格衔接不重叠，增厚木质层次）
-  g.add(box(
-    alongX ? len + 0.045 : depth + 0.036, rimH, alongX ? depth + 0.036 : len + 0.045,
-    m.windowTrim, cx, cy + h / 2 - rimH / 2, cz, false,
-  ));
-  const out=sign*(depth/2+.004);
-  const relief=(w:number,height:number,offset:number,y:number,finish:THREE.Material)=>{
-    g.add(box(alongX?w:.012,height,alongX?.012:w,finish,
-      cx+(alongX?offset:out),cy+y,cz+(alongX?out:offset),false));
-  };
-  relief(len+.012,.014,0,h/2-rimH-.008,m.brassMatte);
-  const flutes=Math.floor(len/.068);
-  for(let i=0;i<flutes;i++){
-    relief(.030,bodyH-.055,(i-(flutes-1)/2)*.068,-.021,m.windowTrim);
-  }
-  // 3. 顶沿深色培养土（抬高 0.01 防共面）
-  g.add(box(
-    alongX ? len - 0.05 : depth - 0.05, 0.02, alongX ? depth - 0.05 : len - 0.05,
-    m.walnut, cx, cy + h / 2 + 0.01, cz, false,
-  ));
-  // 4. 蓬松薄荷绿枝叶丛（双排高低错落舒展，营造丰盈娃娃屋质感）
-  const leafCols = Math.max(5, Math.round(len / 0.18));
-  const leafPts: [number, number, number, number, number][] = [];
-  for (let i = 0; i < leafCols; i++) {
-    const k = leafCols === 1 ? 0 : (i / (leafCols - 1) - 0.5) * (len - 0.14);
-    const lift = i % 2 === 0 ? 0.068 : 0.048;
-    leafPts.push([k, lift, 0.025 * sign, 1.18, 0.82]);
-    if (i < leafCols - 1) {
-      const k2 = k + ((len - 0.14) / (leafCols - 1)) * 0.5;
-      leafPts.push([k2, 0.052, -0.028 * sign, 1.05, 0.76]);
-    }
-  }
-  const leaves = new THREE.InstancedMesh(new THREE.SphereGeometry(0.086, 7, 5), m.mintLeaf, leafPts.length);
-  const m4 = new THREE.Matrix4();
-  leafPts.forEach(([k, dy, dOut, sAlong, sY], i) => {
-    m4.makeScale(alongX ? sAlong : 0.92, sY, alongX ? 0.92 : sAlong);
-    if (alongX) m4.setPosition(cx + k, cy + h / 2 + dy, cz + dOut);
-    else m4.setPosition(cx + dOut, cy + h / 2 + dy, cz + k);
-    leaves.setMatrixAt(i, m4);
-  });
-  leaves.castShadow = false;
-  g.add(leaves);
-  // 5. 少量粉白小花自然嵌于薄荷绿枝叶中（柔粉＋鲜奶油白交替，彻底告别窗台碎红点）
-  const bloomN = Math.max(9, Math.min(16, Math.round(len / 0.085)));
-  const pinkPts: [number, number, number][] = [];
-  const whitePts: [number, number, number][] = [];
-  for (let i = 0; i < bloomN; i++) {
-    const k = bloomN === 1 ? 0 : (i / (bloomN - 1) - 0.5) * (len - 0.22);
-    const outOff = (i % 2 === 0 ? 0.038 : -0.012) * sign;
-    const yOff = i % 2 === 0 ? 0.118 : 0.094;
-    const pt: [number, number, number] = [
-      alongX ? cx + k : cx + outOff,
-      cy + h / 2 + yOff,
-      alongX ? cz + outOff : cz + k,
-    ];
-    if (i % 2 === 0) pinkPts.push(pt);
-    else whitePts.push(pt);
-  }
-  const addBlooms = (pts: [number, number, number][], mat: THREE.Material) => {
-    if (!pts.length) return;
-    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.065, 8, 6), mat, pts.length);
-    pts.forEach((p, i) => {
-      m4.makeTranslation(p[0], p[1], p[2]);
-      inst.setMatrixAt(i, m4);
-    });
-    inst.castShadow = false;
-    g.add(inst);
-  };
-  addBlooms(pinkPts, m.shutterPink);
-  addBlooms(whitePts, m.windowTrim);
-  // Keep all foliage and blooms above the planter lip; no trailing strands.
 }
 
 export type ShellOptions = {
@@ -1069,6 +982,5 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     if (wKneeIn) g.add(wKneeIn);
   }
 
-  void Z_EPS;
   return G;
 }

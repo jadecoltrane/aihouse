@@ -36,10 +36,10 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /chat\("agenda",m.id\)/);
   assert.match(phone, /disabled title="暂未开放">朋友圈/);
   assert.doesNotMatch(source("Workbench.tsx"),/AgendaPanel|pendingMeetings|meetingCount/);
-  const drawer = source("VillaDrawer.tsx");
-  assert.doesNotMatch(drawer, /DailyChat/);
-  assert.doesNotMatch(drawer, /<JournalView|<AgendaPanel/);
-  assert.match(drawer, /<WorkbenchPanel /);
+  const workbenchTab = phone.slice(phone.indexOf('visited.has("工作台")'), phone.indexOf('visited.has("聊天室")'));
+  assert.doesNotMatch(workbenchTab, /DailyChat/);
+  assert.doesNotMatch(workbenchTab, /<JournalView|<AgendaPanel/);
+  assert.match(workbenchTab, /<WorkbenchPanel /);
   const chat = source("DailyChat.tsx");
   assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{query.data.generation === seedGeneration.current \? seedDraft : undefined\}/);
   assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
