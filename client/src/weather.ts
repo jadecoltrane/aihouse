@@ -109,3 +109,23 @@ export function useCityWeather(city:WeatherCity){
   },[endpoint]);
   return {reading,status};
 }
+
+export function useMinuteClock() {
+  const [now,setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      setNow(new Date());
+      timer = window.setTimeout(refresh, 60000 - Date.now() % 60000);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  return now;
+}

@@ -3,112 +3,43 @@
 /* 禁止文字选中的全局规则在 theme.css（主视图和小组件都加载它，
    这里不重复写，免得两处实现走偏）。 */
 .villa-hud-circle{display:grid;place-items:center;width:var(--hud-h);height:var(--hud-h);min-height:var(--hud-h);border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;font-size:21px;touch-action:manipulation}
-.villa-topbar{position:absolute;left:12px;top:calc(9px + env(safe-area-inset-top));z-index:31;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;max-width:calc(100vw - 138px)}
-.villa-more-corner{position:absolute;right:calc(54px + env(safe-area-inset-right));top:calc(9px + env(safe-area-inset-top));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.villa-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:var(--hud-h);min-height:var(--hud-h);padding:0 var(--hud-pad);border-radius:999px;color:#795b49;background:#fff9efd9;border:1px solid #fff8;box-shadow:0 2px 10px #63412b1f;font-size:var(--hud-fs);font-weight:var(--hud-fw);line-height:1;white-space:nowrap;touch-action:manipulation}
 .villa-camera-menu{position:absolute;top:calc(100% + 8px);right:0;padding:9px;border-radius:17px;background:#fffaf1f5;color:#795b49;box-shadow:0 4px 20px #63412b29;display:grid;gap:7px;width:max-content;max-width:min(78vw,300px)}
 .villa-menu-row{display:flex;align-items:center;gap:7px}
 .villa-menu-label{flex:none;width:30px;font-size:12px;font-weight:700;color:#96785f}
 .villa-menu-row>div{display:flex;gap:3px;flex-wrap:wrap}
 .villa-camera-menu button{min-width:40px;min-height:36px;padding:3px 8px;border-radius:11px;font-size:12px;font-weight:600}
 .villa-camera-menu button[aria-pressed=true]{background:#ead0c5;color:#694435}
-.villa-menu-cycle{display:inline-flex;align-items:center;gap:5px}
 .villa-menu-house{width:100%;background:#f3e7d3;color:#694435}
 .villa-dock-layer{position:absolute;z-index:30;left:calc(12px + env(safe-area-inset-left));top:calc(19px + env(safe-area-inset-top) + var(--hud-h));display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
 .villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
 .villa-dock{pointer-events:auto;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:8px;padding:7px 5px;border-radius:32px;background:#fff9efce;box-shadow:0 2px 10px #63412b1a;touch-action:none}
 .villa-dock:empty{display:none}
-.villa-dock-hidden .villa-dock,.villa-dock-hidden .villa-activity-toast{pointer-events:none}
+.villa-dock-hidden .villa-dock{pointer-events:none}
 .villa-avatar{position:relative;display:grid;place-items:center;flex:none;width:43px;height:43px;min-height:43px;padding:3px;border-radius:50%;border:1px solid #aab0b8;touch-action:none}
 .villa-avatar-working{border-color:#36b879}
 .villa-avatar-working::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid #36b879;animation:villa-ring 2.3s ease-in-out infinite;pointer-events:none}
 .villa-avatar-review{border-color:#c49a45;box-shadow:0 0 0 1px #e1b96577}
 @keyframes villa-ring{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
-.villa-activity-toast{pointer-events:auto;max-width:min(70vw,300px);background:#fff9eff0;border-radius:14px;padding:5px 12px;color:#775f50;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:villa-toast 7s linear both}
-.villa-activity-toast span{display:block;overflow:hidden;text-overflow:ellipsis}
-@keyframes villa-toast{0%{opacity:0;transform:translateY(4px)}6%,86%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(3px)}}
 .villa-hotspot{position:absolute;left:0;top:0;z-index:1;width:10px;height:10px;min-height:0;border-radius:50%;border:2px solid transparent;background:transparent;box-shadow:none;pointer-events:none}
 .villa-hotspot[hidden],.villa-pure .villa-hotspot,main[inert] .villa-hotspot{display:none}
 .villa-hotspot:focus-visible{outline:2px solid #b27c37;opacity:1}
 @keyframes villa-hotspot-breath{0%,100%{opacity:.3}50%{opacity:.88}}
-.villa-bubbles{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}
-.villa-bubble{position:absolute;left:0;top:0;max-width:min(48vw,178px);padding:4px 9px;border-radius:13px;background:#fffaf4eb;border:1px solid #f4d8df;box-shadow:0 3px 10px #704b5322;color:#62463c;font-size:11px;line-height:1.35;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity;pointer-events:none}
-.villa-bubble[data-tone="social"]{background:#fff6f9ee;border-color:#f2bfd0;color:#734254}
-.villa-bubble[data-tone="work"]{background:#f5fbf7ee;border-color:#b7e3c9;color:#2f5e47}
-.villa-bubble[data-badge="1"]{background:linear-gradient(135deg,#fffbf0f5,#fff0f6f5);border-color:#e9be69;box-shadow:0 0 12px #f6cc707a,0 3px 10px #704b5324;color:#7b4d2b}
-.villa-bubble[hidden],.villa-pure .villa-bubbles,main[inert] .villa-bubbles{display:none}
 .villa-sheet-overlay{position:fixed;inset:0;z-index:100;isolation:isolate;touch-action:none;overscroll-behavior:none;color:#594333;contain:layout paint}
 /* 键盘拉起时整层不透明盖满：iOS 键盘上方有一截透明区，半透明底衬
    会把别墅场景透出来、还跟着键盘动画闪（主人截图）。 */
 .villa-sheet-keyboard{background:#fdf6ec}
-.villa-sheet-keyboard .villa-sheet-backdrop{background:transparent}
-.villa-sheet-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#4c30241c;touch-action:none}
-.villa-sheet{position:absolute;inset:auto 0 0;margin:auto;width:100%;max-width:640px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - env(safe-area-inset-top));border-radius:25px 25px 0 0;border:1px solid #fff;border-bottom:0;background:linear-gradient(145deg,#fffcf6,#fff8ee);box-shadow:0 -8px 32px #59433326;transition:height .22s ease;animation:villa-sheet-in .22s ease-out;transform:translateZ(0);backface-visibility:hidden;--surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;--border:#f0e2d0;--accent:#e8798a;color-scheme:light}
-@keyframes villa-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
-.villa-sheet-top{flex:none;padding:0 16px 7px}
-.villa-sheet-handle{display:flex;justify-content:center;align-items:center;width:100%;min-height:36px;touch-action:none;cursor:grab;appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;padding:0;-webkit-tap-highlight-color:transparent}
-/* The drag target stays invisible, including during pointer capture. */
-.villa-sheet-handle:hover,.villa-sheet-handle:active,.villa-sheet-handle:focus,.villa-sheet-dragging .villa-sheet-handle{background:transparent;box-shadow:none;filter:none;opacity:1;transform:none;outline:none}
-.villa-sheet-handle:focus-visible span{outline:2px solid #b99a81;outline-offset:3px}
-.villa-sheet-dragging{transition:none}
-.villa-sheet-handle span{width:44px;height:5px;background:#d5bda7;border-radius:4px}
-.villa-sheet-headrow{display:flex;align-items:center;gap:8px;min-height:36px}
-.villa-sheet-header{flex:1;min-width:0}
-.villa-sheet-close{flex:none;display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:19px;line-height:1}
 .villa-sheet-content{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:5px 16px calc(28px + env(safe-area-inset-bottom))}
-/* 键盘升降时不切换圆角/底边留白：旧版状态翻转瞬间输入框跳一截。
-   留白封顶 10px 安全区，键盘贴合与无键盘时是同一个值，不跳。 */
 .villa-journal{font-size:14px;line-height:1.65}
 .villa-detail-content{padding:5px 0}
-@media(max-width:350px){.villa-app{--hud-h:33px;--hud-pad:10px}.villa-dock{gap:4px;padding:4px}.villa-avatar{width:39px;height:39px}.villa-more-corner{right:calc(50px + env(safe-area-inset-right))}.villa-topbar{left:6px}.villa-dock-layer{left:6px}}
-@media(prefers-reduced-motion:reduce){.villa-avatar-working::after,.villa-hotspot,.villa-activity-toast,.villa-sheet{animation:none;transition:none}.villa-dock-layer{transition:none}}
+@media(max-width:350px){.villa-app{--hud-h:33px;--hud-pad:10px}.villa-dock{gap:4px;padding:4px}.villa-avatar{width:39px;height:39px}}
+@media(prefers-reduced-motion:reduce){.villa-avatar-working::after,.villa-hotspot{animation:none;transition:none}.villa-dock-layer{transition:none}}
 
 .villa-chat-thread{display:grid;gap:12px;margin:10px 0}.villa-chat-row{--chat-accent:#b99058;--chat-tint:#fffaf0;display:flex;align-items:flex-start;gap:8px;margin:9px 0;min-width:0}.villa-chat-row-ai{justify-content:flex-start}.villa-chat-row-own{--chat-accent:#d45d7c;--chat-tint:#fde8ee;justify-content:flex-end}.villa-chat-member-chii{--chat-accent:#d99a35;--chat-tint:#fff6dc}.villa-chat-member-gemini{--chat-accent:#7c6cc9;--chat-tint:#efecff}.villa-chat-member-grok{--chat-accent:#4f8f7b;--chat-tint:#e7f4ee}.villa-chat-member-gpt,.villa-chat-member-gpt-chat,.villa-chat-member-gpt-astra,.villa-chat-member-codex{--chat-accent:#5b83b4;--chat-tint:#eaf2fb}.villa-chat-col{flex:0 1 auto;max-width:calc(100% - 40px);min-width:0}.villa-chat-row-ai .villa-chat-col{margin-right:auto}.villa-chat-row-own .villa-chat-col{margin-left:auto}.villa-chat-col>small{display:block;color:var(--chat-accent);font-size:11px;font-weight:700;margin-bottom:3px}.villa-chat-row-own .villa-chat-col>small{text-align:right}.villa-chat-message{width:fit-content;max-width:100%;border-radius:3px 13px 13px 13px;padding:9px 12px;background:var(--chat-tint);border:1.5px solid var(--chat-accent);overflow-wrap:anywhere;white-space:pre-wrap}.villa-chat-row-own .villa-chat-message{margin-left:auto;border-radius:13px 3px 13px 13px;background:#fbd3de;border-color:#d45d7c}.villa-chat-message p{margin:3px 0}.villa-chat-row.sealed .villa-chat-message{background:#e9e6e3;border-color:#d7d2cd;color:#77706a}.villa-chat-initial{width:32px;height:32px;flex:none;display:grid;place-items:center;background:#f5ced8;color:#765365;border-radius:50%;font-weight:700}.villa-chat-initial-jade{background:#d45d7c;color:#fff}.villa-chat-tldr{display:block}.villa-chat-unread{position:sticky;top:0;z-index:1;justify-self:center;border-radius:20px;padding:5px 12px;background:#f6e1c3;color:#795b49;font-size:12px}.villa-chat-row.reveal .villa-chat-message{animation:villa-unseal .32s ease both;transform-origin:left center}.villa-chat-row-own.reveal .villa-chat-message{transform-origin:right center}@keyframes villa-unseal{from{opacity:0;transform:rotateY(75deg)}to{opacity:1;transform:rotateY(0)}}@media(prefers-reduced-motion:reduce){.villa-chat-row.reveal .villa-chat-message{animation:none}}
 
 .villa-avatar-wrap{position:relative;flex:none}
 
-/* Weather pill sits in the top bar next to 工作台/群聊; previews live in 更多. */
-.villa-weather{pointer-events:none;flex:0 1 auto;min-width:0;max-width:104px;display:inline-flex;align-items:center;height:var(--hud-h);border-radius:999px;padding:0 10px;background:#fff9efed;color:#795b49;box-shadow:0 2px 12px #63412b24;font-size:var(--hud-fs);font-weight:var(--hud-fw);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.villa-weather>span{overflow:hidden;text-overflow:ellipsis}
-
-/* Journal entry: bottom-left circle; badge counts cards waiting on the workbench. */
-.villa-journal-btn{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;display:grid;place-items:center;width:46px;height:46px;min-height:46px;border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;touch-action:manipulation}
-.villa-journal-badge{position:absolute;top:-4px;right:-4px;display:grid;place-items:center;min-width:19px;height:19px;border-radius:999px;background:#c98a3d;color:#fff;font-size:11px;font-weight:700;padding:0 5px;border:2px solid #fff9ef}
-
-/* 日常页签两节标题 */
-.daily-heading{font-weight:700;font-size:15px;color:#594333;margin:14px 0 8px}
-.daily-heading:first-child{margin-top:2px}
 .agenda-history{margin-top:10px}
 .agenda-history summary{color:#8b7462;font-size:13px;font-weight:700;cursor:pointer;padding:6px 2px}
-/* 成员小气泡：底部悬浮小卡，不遮整屏 */
-.villa-member-bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;width:min(92vw,360px);border-radius:18px;border:1px solid #fff9;background:linear-gradient(145deg,#fffcf6f7,#fff8eef5);box-shadow:0 10px 32px #59433333;padding:10px 12px;color:#594333;--bg:#fdf6ec;--text:#4a3a2e;--dim:#8b7462;animation:villa-member-in .18s ease-out}
-@keyframes villa-member-in{from{transform:translate(-50%,8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
-@media(prefers-reduced-motion:reduce){.villa-member-bubble{animation:none}}
-.villa-member-bubble-close{position:absolute;top:6px;right:8px;display:grid;place-items:center;width:28px;height:28px;min-height:28px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:16px;line-height:1;z-index:1}
-.villa-member-bubble .villa-detail-content>section{padding-right:26px}
-.villa-member-chat-actions{display:flex;align-items:center;gap:8px;margin:8px 0 0}
-.villa-member-chat-actions button{min-height:40px;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:700;touch-action:manipulation}
-.villa-member-chat-primary{flex:1;background:#f2d9d9;color:#754653}
-.villa-member-chat-secondary{flex:none;background:#f1e4d8;color:#795b49}
-.villa-chat-header{display:flex;align-items:center;gap:10px}
-.villa-chat-header h2{font-weight:700;font-size:16px;color:#594333}
-.villa-chat-back{display:grid;place-items:center;width:34px;height:34px;min-height:34px;border-radius:50%;background:#f1e4d8;color:#795b49;font-size:25px;line-height:1}
-.villa-chat-sheet-content{display:flex;flex-direction:column;overflow:hidden}
-/* 聊天面板在手机上被 VillaSheet 抬到系统 Tab 栏上方（见 VillaSheet
-   的 chatLifted），悬空的底边补回圆角和底边线；键盘拉起时面板贴回
-   键盘上沿，恢复只有顶部圆角的贴底形态。桌面没有 Tab 栏，不抬升。 */
-@media(max-width:820px){
-  .villa-sheet-floating{border-radius:25px;border-bottom:1px solid #fff}
-  .villa-sheet-keyboard .villa-sheet-floating{border-radius:25px 25px 0 0;border-bottom:0}
-}
-
-/* 顶部只一行：左上天气＋工作台＋群聊（同高同字号，做小做轻），
-   右上更多紧挨小眼睛，中间留空；四个头像在左上角天气行下方
-   竖排靠上，不再悬在屏幕左侧中间，底部不堆控件。 */
-.villa-primary-nav{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
-.villa-primary-nav .villa-more-btn{position:relative}
-.villa-topbar .villa-more-btn{position:relative}
-.villa-member-bubble{bottom:calc(84px + env(safe-area-inset-bottom))}
 /* Passive counts only: never a toast or a repeated prompt. */
 .chat-unread-badge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;border-radius:999px;background:#d44e75;color:white;font-size:10px;font-weight:700;line-height:1;border:1px solid #fff;box-shadow:0 1px 5px #9e476a30;pointer-events:none}
 
@@ -122,16 +53,8 @@
 /* Probe the safe area once, outside the absolute panel. */
 .villa-sheet-overlay{padding-bottom:env(safe-area-inset-bottom,0px)}
 .villa-sheet-content{padding-bottom:14px}
-.villa-sheet-floating{border-radius:24px;border-bottom:1px solid #fff}
 .villa-sheet-keyboard .villa-sheet-content{padding-bottom:6px}
-.villa-sheet-keyboard .villa-sheet-handle{display:none}
-.villa-sheet-keyboard .villa-sheet-top{padding-top:6px}
-.villa-chat-sheet-content{padding-top:0}
-.villa-sheet-chat .villa-sheet-handle{min-height:28px}
-.villa-sheet-chat .villa-sheet-top{padding-bottom:2px}
 @media(max-height:420px){
-  .villa-sheet-top{padding-bottom:2px}
-  .villa-sheet-handle{min-height:24px}
   .villa-sheet-content{padding-bottom:6px}
 }
 .villa-swipe-hint{position:absolute;top:100%;left:0;white-space:nowrap;pointer-events:none;background:#fff8eeed;color:#705544;border-radius:12px;padding:5px 9px;font-size:12px}
@@ -146,7 +69,7 @@
 .villa-app .villa-dock-layer {left:auto;right:calc(10px + env(safe-area-inset-right));top:var(--visit-top)}
 .villa-app .villa-dock {padding:4px;gap:12px;background:transparent;box-shadow:none}
 .villa-app .villa-avatar {background:#fffaf1;box-shadow:0 2px 10px #684d3930}
-.villa-app .villa-swipe-hint {left:auto;right:0}
+.villa-app .villa-swipe-hint {left:auto;right:0;line-height:1.6;text-align:right}
 .villa-app .villa-dock .chat-unread-badge {
   font-size:0;width:13px;min-width:0;height:13px;right:0;top:0;
   border:2px solid white;background:#e8657b;
@@ -206,9 +129,11 @@
   width:68px;display:flex;flex:none;flex-direction:column;align-items:center;gap:9px;
   overflow-y:auto;overscroll-behavior:contain;padding:7px 4px;border-right:1px solid #eeddd0;scrollbar-width:none;
 }
-.phone-chat>nav button {width:58px;font-size:12px;flex:none;display:grid;place-items:center}
+.phone-chat>nav button {min-height:44px;position:relative;border-radius:14px;width:58px;font-size:12px;flex:none;display:grid;place-items:center}
 .phone-chat>nav button:disabled {color:#a99889}
-.phone-chat>nav button[aria-pressed=true] img {outline:2px solid #d88797;outline-offset:1px}
+.phone-chat>nav button[aria-pressed=true] {background:#f9dedb;color:#89374c;box-shadow:inset 0 0 0 1px #d88797}
+.villa-detail-content .phone-member {width:100%;text-align:left}
+.phone-member:active,.phone-member:hover {background:#fae6dc}
 .phone-thread {flex:1;min-width:0;display:flex;flex-direction:column;padding-right:4px}
 .phone-thread h2 {font-weight:700;font-size:15px;padding:3px 0}
 .phone-thread .daily-chat-thread {border-radius:16px;background:#f8efe4;padding:8px}
@@ -236,37 +161,32 @@
 .visit-handle {font-size:12px;color:#876e5d;min-height:34px;flex:none}
 .visit-panel .daily-chat {position:static}
 .visit-panel .daily-chat-compose {margin-top:0}
-.visit-person {
-  position:absolute;bottom:calc(100% + 5cqh);left:50%;transform:translateX(-50%);
-  width:min(calc(100cqw - 148px),360px);display:grid;justify-items:center;gap:12px;
+.visit-portrait {
+  position:absolute;top:var(--visit-top);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;max-width:calc(100% - 146px);
+  background:#fffaf2;color:#674739;border-radius:20px;padding:4px 12px 4px 4px;
+  box-shadow:0 2px 10px #684d3926;font-size:13px;
 }
-.visit-panel:not(.is-open) .visit-person {bottom:calc(100% + 18cqh)}
-.visit-portrait {display:grid;justify-items:center;filter:drop-shadow(0 5px 12px #45292336)}
-.visit-portrait>span:first-child {
-  border:4px solid #fffaf2;max-width:min(36cqw,22cqh);max-height:min(36cqw,22cqh);
-}
-.visit-portrait>span:last-child {background:#fffaf2;color:#674739;border-radius:18px;padding:5px 14px;margin-top:-5px;z-index:1;font-size:13px}
 .visit-bubble {
+  position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);
+  width:min(88%,360px);
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
   padding:10px 14px;border-radius:18px 18px 18px 4px;background:#fffdf8;box-shadow:0 3px 15px #55362d29;
   font-size:14px;line-height:1.5;text-align:left;
 }
 .villa-sheet-keyboard .phone-body {padding-top:0}
 .villa-sheet-keyboard .phone-body>nav {margin:2px 4px 5px}
-.villa-sheet-keyboard .visit-person {display:none}
+.villa-sheet-keyboard :is(.visit-portrait,.visit-bubble) {display:none}
 .villa-sheet-keyboard .visit-panel.is-open {height:calc(100% - 66px);max-height:none}
 .villa-sheet-keyboard .resident-visit .villa-dock {flex-direction:row;padding:0;gap:6px}
 .villa-sheet-keyboard .resident-visit .villa-dock-layer,.villa-sheet-keyboard .visit-back {top:6px}
 @container (max-height:560px) {
   .resident-visit .villa-dock {flex-direction:row;gap:5px;padding:0}
-  .visit-person {bottom:calc(100% + 8px);gap:4px}
-  .visit-panel:not(.is-open) .visit-person {bottom:calc(100% + 6cqh)}
-  .visit-portrait>span:first-child {max-height:15cqh;max-width:15cqh}
+  .visit-portrait {display:none}
   .visit-bubble {-webkit-line-clamp:1;font-size:12px;padding:5px 9px}
   .phone-body>nav {margin:3px 4px 6px}
 }
 @container (max-height:400px) {
-  .visit-panel.is-open .visit-portrait {display:none}
   .phone-thread h2,.phone-thread .daily-chat-tools>span:first-child {display:none}
   .phone-thread .daily-chat-tools {position:absolute;right:2px;top:2px;z-index:1}
 }

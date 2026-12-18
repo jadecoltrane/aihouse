@@ -159,7 +159,7 @@ export const Actions = {
   getTeam: defineAction({
     description:
       "Returns the AI team members (叽/Gemini/Grok/Codex) with status and current task, recent P3 task events, recent activity, and completed-task milestones for the yard souvenirs.",
-    request: z.object({}),
+    request: z.object({ preview: z.object({ activity: z.boolean(), milestones: z.boolean() }).optional() }),
     response: z.object({
       members: z.array(memberShape),
       events: z.array(taskEventShape),
@@ -183,7 +183,7 @@ export const Actions = {
       ),
       completed_total: z.number(),
     }),
-    async handler(ctx) {
+    async handler(ctx, {preview}) {
       await ensureTeam(ctx);
       await ensureMilestones(ctx);
       await pruneActivity(ctx);
@@ -193,7 +193,7 @@ export const Actions = {
         .from(schema.members)
         .orderBy(asc(schema.members.sort));
       await ensureTaskEventSnapshot(ctx, rows);
-      const events = await listRecentTaskEvents(
+      const events = preview ? [] : await listRecentTaskEvents(
         ctx,
         rows.map((row) => row.id),
       );
@@ -201,18 +201,18 @@ export const Actions = {
         .select()
         .from(schema.activity)
         .orderBy(desc(schema.activity.id))
-        .limit(300);
+        .limit(preview?.activity ? 4 : 300);
       const nameById = new Map(rows.map((r) => [r.id, r.name]));
       const miles = await db
         .select()
         .from(schema.milestones)
         .orderBy(desc(schema.milestones.id))
-        .limit(200);
+        .limit(preview?.milestones ? 4 : 200);
       const totalRows = await db
         .select({ value: count() })
         .from(schema.milestones);
       return {
-        members: rows.map((r) => ({
+        members: preview ? [] : rows.map((r) => ({
           id: r.id,
           name: r.name,
           role: r.role,

@@ -1,8 +1,9 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,routeVillaTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
-import {dayPhaseForHour} from "../client/src/houseConfig.ts";
+import {createTapTracker,createFloorDoubleTap,routeVillaTap,dockRing} from "../client/src/villaInteraction.ts";
+import {residentSpots} from "../client/src/villaResidents.ts";
+import {ROOM_FOCUS,dayPhaseForHour} from "../client/src/houseConfig.ts";
 import {clockWeights} from "../client/src/house/continuousEnvironment.ts";
 import {shanghaiHour,decodeWeather,resolveShanghaiWeather,CLEAR_WEATHER,PREVIEW_WEATHER} from "../client/src/weather.ts";
 import * as THREE from "three";
@@ -22,15 +23,16 @@ test("floor double tap same floor, nearby and within time window",()=>{
  assert.equal(d("f2",100,10,600),false);assert.equal(d("f2",100,10,1000),false);
  d(null,100,10,1050);assert.equal(d("f2",100,10,1100),false);
 });
-test("sheet snaps and dismisses with one gesture policy",()=>{
- assert.equal(defaultSheetHeight("member"),65);assert.equal(defaultSheetHeight("drawer"),70);assert.equal(defaultSheetHeight("detail"),65);
- assert.equal(sheetDragHeight(70,-80,800),80);assert.equal(sheetDragHeight(70,160,800),50);assert.equal(sheetDragHeight(88,-400,800),100);
- assert.equal(snapSheet(80),100);assert.equal(snapSheet(55),52);assert.equal(snapSheet(62),52);assert.equal(snapSheet(75),100);assert.equal(snapSheet(30),null);
- assert.equal(dragSheet(70,-160,800),100);assert.equal(dragSheet(70,200,800),52);assert.equal(dragSheet(52,200,800),null);
+test("resident taps use their own floor and never open a conversation in quiet mode",()=>{
+ const floor=createFloorDoubleTap(), outside=createFloorDoubleTap();
+ for (const spot of residentSpots) {
+   assert.equal(ROOM_FOCUS[spot.room].floor,spot.floor);
+   const tap = pure => routeVillaTap(spot.id,s(1,2,3,100),"touch",pure,floor,outside);
+   assert.equal(tap(false),spot.id);
+   assert.equal(tap(true),null);
+ }
 });
-test("day cycle, activity only for new ID, explicit pending-review ring",()=>{
- let d="auto";for(const expected of ["morning","day","dusk","night","auto"]){d=nextDayMode(d);assert.equal(d,expected);}
- assert.equal(newActivity(null,1),false);assert.equal(newActivity(1,1),false);assert.equal(newActivity(2,1),false);assert.equal(newActivity(1,2),true);
+test("explicit pending-review ring",()=>{
  assert.equal(dockRing("idle"),"idle");assert.equal(dockRing("idle",true),"review");assert.equal(dockRing("working",true),"working");
 });
 
@@ -123,7 +125,9 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(app,/pure\?"恢复界面":"隐藏界面"/);
  assert.match(app,/\{!pure && <PhoneButton/);
  assert.match(app,/settings=\{<VillaHud/);
- assert.match(app,/focusRoom=\{member \? rooms\[member\] : focusRoom\}/);
+ assert.match(app,/focusMember=\{member\} focusRoom=\{room \?\? focusRoom\}/);
+ assert.match(scene,/panelHeight \?\? 0\) < 100/);
+ assert.match(scene,/syncLoop.current\?\.\(\);.*props.panelHeight/);
  const phone=await source("VillaPhone.tsx");
  assert.match(phone,/\["主页","工作台","聊天室","更多"\]/);
  assert.match(phone,/tab==="更多".*\{settings\}/);
@@ -131,7 +135,10 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.doesNotMatch(scene,/addEventListener\("change",invalidateTap\)/);
  assert.match(scene,/addEventListener\("wheel",wheel/);
  assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
- assert.match(sheet,/villa-sheet-floating/);assert.match(sheet,/sheetLifted/);assert.doesNotMatch(sheet,/chatLifted/);
+ assert.match(sheet,/role="dialog" aria-modal="true"/);
+ assert.match(sheet,/kbUp\?" villa-sheet-keyboard"/);
+ assert.match(sheet,/bottom:layout.bottom,height:layout.available/);
+ assert.doesNotMatch(sheet,/sheetLifted|snapSheet|villa-sheet-floating/);
 });
 test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{
  const {readFile}=await import("node:fs/promises");

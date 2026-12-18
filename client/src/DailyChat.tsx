@@ -1,5 +1,5 @@
 import { bufferFor, updateBuffer, subscribeBuffers, mergePage, type Pending } from "./chatWindow";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -41,7 +41,7 @@ export function DailyChatPresence() {
       // 到达对账前先记下未读数：对账后只有未读数真的变了，
       // 才失效聊天记录让对应频道增量跟读；没新消息时不整表
       // 刷新所有频道（此前每次回前台都无条件全量失效）。
-      const beforeCounts = JSON.stringify(qc.getQueryData<ApiResponse<typeof api, "dailyChatUnread">>(unreadKey)?.counts ?? null);
+      const before = qc.getQueryData<ApiResponse<typeof api, "dailyChatUnread">>(unreadKey)?.counts;
       try {
         // Existing read-only receipt reconciliation (never creates or wakes tasks).
         await api.listDispatchTasks({}).catch(() => {});
@@ -50,8 +50,9 @@ export function DailyChatPresence() {
       finally {
         arrivalInFlight = false;
         const after = await qc.fetchQuery({ queryKey: unreadKey, queryFn: () => api.dailyChatUnread({}) }).catch(() => undefined);
-        if (JSON.stringify(after?.counts ?? null) !== beforeCounts) {
-          void qc.invalidateQueries({ queryKey: ["dailyChat"] });
+        for (const {channel,count} of after?.counts ?? []) {
+          if (before?.find(c => c.channel === channel)?.count !== count)
+            void qc.invalidateQueries({ queryKey: ["dailyChat",channel] });
         }
       }
     }
@@ -82,14 +83,35 @@ function nudgeBatch(channel: Channel, invalidate: () => void) {
   }, 6500));
 }
 
+type ChatPage = ApiResponse<typeof api, "listDailyChat">;
 function useConversationQuery(channel: Channel) {
-  return useQuery({ queryKey: ["dailyChat", channel], queryFn: () => api.listDailyChat({ channel }),
-    refetchInterval: q => q.state.data?.turns.some(t => t.status === "queued" || t.status === "generating" || t.nextReplyAt !== null) ? 1200 : 5000,
-    refetchIntervalInBackground: false, staleTime: 0 });
+  return useQuery<ChatPage>({
+    queryKey: ["dailyChat", channel],
+    queryFn: async ({client,queryKey}) => {
+      const previous = client.getQueryData<ChatPage>(queryKey);
+      if (!previous) return api.listDailyChat({ channel });
+      const seqs = previous.turns.filter(t => t.status === "complete" && !t.unreadCount && t.nextReplyAt === null)
+        .map(t => t.seq);
+      const {order,...page} = await api.listDailyChat({channel,known:{generation:previous.generation,seqs}});
+      if (!order || previous.generation !== page.generation) return page;
+      const byId = new Map([...previous.turns,...page.turns].map(t => [t.seq,t]));
+      if (order.some(seq => !byId.has(seq))) return api.listDailyChat({ channel });
+      return {...page,turns:order.map(seq => byId.get(seq)!)};
+    },
+    refetchInterval: q => {
+      const page = q.state.data;
+      if (!page) return 5000;
+      return page.turns.reduce((ms,t) => {
+        if (t.status === "generating" || t.status === "queued") return Math.min(ms,1200);
+        return t.nextReplyAt === null ? ms : Math.min(ms,Math.max(250,t.nextReplyAt - page.serverNow));
+      },5000);
+    },
+    refetchIntervalInBackground:false, staleTime:0,
+  });
 }
 type ChatProps = {
   channel:Channel; seedDraft?:{id:number;text:string}; compact?:boolean;
-  portrait?:ReactNode; onExpand?:()=>void;
+  onExpand?:()=>void;
 };
 export function DailyChat({channel,seedDraft,...display}:ChatProps) {
   const query = useConversationQuery(channel);
@@ -106,7 +128,7 @@ const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
 });
 type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({channel,generation,seedDraft,query,compact,portrait,onExpand}:ChatProps & {
+function Conversation({channel,generation,seedDraft,query,compact,onExpand}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
 }) {
   const qc = useQueryClient();
@@ -333,7 +355,7 @@ function Conversation({channel,generation,seedDraft,query,compact,portrait,onExp
       thread.current.scrollTop = thread.current.scrollHeight;
       didOpen.current = true;
     }
-  }, [eventCount, query.data, historical, compact]);
+  }, [eventCount, latest, historical, compact]);
   // The server stores a read prefix per turn. A later bubble can enter the
   // viewport first, so keep it locally until the earlier ones have been seen.
   useEffect(() => {
@@ -396,7 +418,7 @@ function Conversation({channel,generation,seedDraft,query,compact,portrait,onExp
     }, { root, threshold: [0, 0.01] });
     nodes.forEach(node => observer.observe(node));
     return () => { observing = false; observer.disconnect(); };
-  }, [query.data, older, foreground, clearing, confirmClear, channel, generation, qc, compact]);
+  }, [latest, older, foreground, clearing, confirmClear, channel, generation, qc, compact]);
 
   async function clear() {
     if (clearingRef.current) return;
@@ -422,14 +444,11 @@ function Conversation({channel,generation,seedDraft,query,compact,portrait,onExp
   useEffect(()=>{
     if(compact && confirmClear)onExpand?.();
   },[compact,confirmClear,onExpand]);
-  const lastReply=portrait ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
-  const failed=!!portrait && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
+  const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
+  const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
   const preview=failed?"有消息未送达，点开重试":queued||generating?"正在回复…":lastReply?.content;
   return <>
-    {portrait && <div className="visit-person">
-      {preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
-      {portrait}
-    </div>}
+    {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
     {!compact && <>
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋内模拟 · 不催你"}</span>
       <span className="daily-chat-tools-actions">

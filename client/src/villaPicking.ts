@@ -35,7 +35,7 @@ const floorName=(o:THREE.Object3D):"f1"|"f2"|"f3"|null=>{
   }
   return null;
 };
-export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wrap:HTMLElement;canvas:HTMLCanvasElement;root:THREE.Group;groups:Record<string,THREE.Group>;camera:THREE.PerspectiveCamera;onAction:(action:SceneAction)=>void}){
+export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pickResident}:{wrap:HTMLElement;canvas:HTMLCanvasElement;root:THREE.Group;groups:Record<string,THREE.Group>;camera:THREE.PerspectiveCamera;onAction:(action:SceneAction)=>void;pickResident?:(ray:THREE.Raycaster,distance:number)=>SceneAction|undefined}){
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),projected=new THREE.Vector3();
   const meshes:THREE.Mesh[]=[];
   // Only actual rendered geometry participates. No proxy meshes or extra draw calls.
@@ -86,6 +86,8 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction}:{wr
     if(x<0||y<0||x>rect.width||y>rect.height)return null;
     update(view,pure);
     const hit=hitAt(x,y);
+    const resident = !pure && pickResident?.(ray, hit?.distance ?? Infinity);
+    if (resident) return resident;
     // Priority is small book > dining table > floor, not nearest
     // arbitrary mesh. A nearer wall/floor still blocks an expanded target.
     for(const m of markers){

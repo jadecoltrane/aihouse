@@ -31,8 +31,9 @@ function generator(ctx: Ctx): Generator {
 export const dailyChatActions = {
   listDailyChat: defineAction({
     description: "Read private everyday chat; expose only bubbles whose stored delivery time has arrived.",
-    request: z.object({ channel: channelShape, before: z.number().int().positive().optional(), after: z.number().int().positive().optional() }),
-    response: z.object({ generation: generationShape, turns: z.array(turnShape), hasMore: z.boolean(), serverNow: z.number() }),
+    request: z.object({ channel: channelShape, before: z.number().int().positive().optional(), after: z.number().int().positive().optional(),
+      known: z.object({ generation: generationShape, seqs: z.array(z.number().int().positive()).max(30) }).optional() }),
+    response: z.object({ generation: generationShape, turns: z.array(turnShape), hasMore: z.boolean(), serverNow: z.number(), order: z.array(z.number()).optional() }),
     handler: listDailyChat,
   }),
   sendDailyChat: defineAction({

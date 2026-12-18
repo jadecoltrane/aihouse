@@ -1078,7 +1078,14 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         (d.delivery === "blocked" ? "已拦下" : d.delivery === "failed" ? "后台处理失败" : "处理结果未确认") + "，请在仓库核对，不会自动重跑。"}
       {view === "home" && <button type="button" className="room-expand" onClick={() => { openProject(d.project); setHistoryOpen(true); }}>查看项目</button>}
     </p>);
-  const scopedWaiting = waiting.filter(c => projectOf(c) === project);
+  const byProject = new Map<string,Card[]>();
+  for (const card of waiting) {
+    const name = projectOf(card);
+    const group = byProject.get(name);
+    if (group) group.push(card);
+    else byProject.set(name,[card]);
+  }
+  const scopedWaiting = byProject.get(project) ?? [];
   const selected = projects.find(p => p.name === project);
   const unregistered = (query.data?.cardProjects ?? [...new Set(cards.map(projectOf))]).filter(name => !projects.some(p => p.name === name));
   const delayed = query.isError || !!query.data?.syncDelayed;
@@ -1137,9 +1144,8 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
 
   const updated = (p:WorkbenchProject)=>Math.max(Date.parse(p.updatedAt),pulseFor(p)?.updatedAt ?? 0,
     query.data?.changes.find(c=>c.project===p.name)?.at ?? 0);
-  const pendingFor = (p:WorkbenchProject)=>waiting.filter(c=>projectOf(c)===p.name);
   const projectRow = (p: WorkbenchProject) => {
-    const pending = pendingFor(p);
+    const pending = byProject.get(p.name) ?? [];
     const pulse = pending.length ? undefined : pulseFor(p);
     const current = p.steps[p.currentStep-1];
     const state = projectState(p,pending.length,delayed,pulse);
@@ -1162,7 +1168,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     </button>;
   };
   const word=search.trim().toLowerCase();
-  const visible=projects.filter(p=>(!onlyWaiting || p.milestonePendingApproval || pendingFor(p).length) &&
+  const visible=projects.filter(p=>(!onlyWaiting || p.milestonePendingApproval || byProject.has(p.name)) &&
     [p.name,p.summary,...p.steps.map(s=>s.title)].some(t=>t.toLowerCase().includes(word)))
     .sort((a,b)=>Number(b.pinned)-Number(a.pinned) || (sort==="name"?a.name.localeCompare(b.name,"zh-CN"):updated(b)-updated(a)));
   const pinned = visible.filter(p=>p.pinned);
@@ -1171,8 +1177,8 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
   const paused = rest.filter(p => p.archiveState==="ongoing" && p.status==="paused");
   const finished = rest.filter(p=>p.archiveState==="ongoing" && p.status==="done");
   const sealed = rest.filter(p => p.archiveState === "sealed");
-  const other = unregistered.filter(name=>name.toLowerCase().includes(word) && (!onlyWaiting || waiting.some(c=>projectOf(c)===name)));
-  const milestones=projects.filter(p=>p.milestonePendingApproval && !pendingFor(p).length);
+  const other = unregistered.filter(name=>name.toLowerCase().includes(word) && (!onlyWaiting || byProject.has(name)));
+  const milestones=projects.filter(p=>p.milestonePendingApproval && !byProject.has(p.name));
   const count=waiting.length+milestones.length;
   const inbox = [
       ...waiting.map(c=><button className="wb-inbox-row" key={c.id} onClick={()=>review(c.id)}>

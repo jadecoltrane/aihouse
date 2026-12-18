@@ -1,5 +1,6 @@
 import { settledFaces } from "./house/settledFaces";
-import { attachVillaResidents, type ResidentAssets } from "./villaResidents";
+import { FLOOR_Y } from "./house/villaConfig";
+import { attachVillaResidents, residentSpots, type ResidentAssets } from "./villaResidents";
 import chiiGlb from "./assets/models/chii.glb";
 import geminiGlb from "./assets/models/gemini.glb";
 import gptGlb from "./assets/models/gpt.glb";
@@ -69,6 +70,7 @@ type Props = {
   /** 双击楼层或选镜头的信号：递增一次平滑飞到 floorView。 */
   floorViewSignal: number;
   /** 房间聚焦目标（P1-R3）：中文房间名；null 时 focus 回退全敞开。 */
+  focusMember?: typeof residentSpots[number]["id"] | null;
   focusRoom?: RoomName | null;
   pure: boolean;
   onSceneAction: (action: SceneAction) => void;
@@ -90,6 +92,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
   const propsRef = useRef(props);
   propsRef.current = props;
   const flyRef = useRef<((view: FloorView, room?: RoomName | null) => void) | null>(null);
+  const syncLoop = useRef<(() => void) | null>(null);
+  useEffect(() => { syncLoop.current?.(); }, [props.panelHeight]);
   const firstSignal = useRef(true);
 
   useEffect(() => {
@@ -335,13 +339,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const roomPose = view === "focus" && room ? ROOM_FOCUS[room] : null;
       const wide = view === "coast" ? coastCamera(aspect) : null;
       const pose = wide ?? roomPose ?? VIEW_CAMERA[view];
-      const azimuth = THREE.MathUtils.degToRad(pose.azimuthDeg);
-      const elevation = THREE.MathUtils.degToRad(pose.elevationDeg);
-      const target = new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
+      // Approach each resident from the open side of the furniture. Keep
+      // their face above the transcript, including on portrait screens.
+      const spot = roomPose && residentSpots.find(s => s.id === propsRef.current.focusMember);
+      const azimuth = THREE.MathUtils.degToRad(spot ? spot.azimuth : pose.azimuthDeg);
+      const elevation = THREE.MathUtils.degToRad(spot ? 21 : pose.elevationDeg);
+      const target = spot
+        ? new THREE.Vector3(spot.x, FLOOR_Y[`f${spot.floor}`] + .15, spot.z)
+        : new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
       if(aspect<.75&&!wide&&!roomPose&&(view==="show"||view==="daily"))target.y+=.25;
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
-      const dist = wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
+      const dist = spot ? Math.max(3.2, 1.05 / aspect) : wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
         : view === "daily" ? fit
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
@@ -380,6 +389,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     /** 视角持久化：用户拖完／飞完／切后台时存一下，
      *  万一整页重载，重开后回到刚才的角度，不丢视角。 */
     const saveView = () => {
+      if (propsRef.current.focusMember) return;
       saveCameraView({
         floorView: propsRef.current.floorView,
         focusRoom: propsRef.current.focusRoom ?? null,
@@ -411,6 +421,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
      *  超界时目标与相机同量回移，保持相对位置。 */
     const panDelta = new THREE.Vector3();
     const clampPan = () => {
+      if (propsRef.current.focusMember) return;
       const pan = CAMERA_CONFIG.pan;
       const t = controls.target;
       let nx = t.x;
@@ -440,7 +451,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     } | null = null;
     let pointerMoving = false;
     const canvas=renderer.domElement;
-    const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,onAction:action=>propsRef.current.onSceneAction(action)});
+    const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,pickResident:residents.pick,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
     const outsideTouches=new Set<number>();
@@ -640,7 +651,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let inViewport = true;
     let coastUntil = 0;
     let keyboardOpen = false;
-    const canRun = () => inViewport && !document.hidden && !keyboardOpen;
+    const canRun = () => inViewport && !document.hidden && !keyboardOpen && (propsRef.current.panelHeight ?? 0) < 100;
     const onOrbitStart = () => { pointerMoving = true; };
     const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 340; };
     controls.addEventListener("start", onOrbitStart);
@@ -754,7 +765,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion, mobileBudget?camera:undefined);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(propsRef.current.floorView, moving);
+        residents.update(propsRef.current.floorView, moving, propsRef.current.focusMember);
         if(mobileBudget&&!coastFrustumBound&&coastLand instanceof THREE.Mesh){
           coastFrustumBound=true;
           trimCoast=bindMobileCoastFrustum(coastLand);
@@ -789,6 +800,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     window.addEventListener("villa-keyboard", onKeyboard);
     visibilityObserver.observe(wrap);
+    syncLoop.current = syncFrameLoop;
     document.addEventListener("visibilitychange", syncFrameLoop);
     syncFrameLoop();
 
@@ -803,6 +815,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       controls.removeEventListener("end", saveView);
       document.removeEventListener("visibilitychange", saveOnHide);
       window.removeEventListener("beforeunload", saveView);
+      syncLoop.current = null;
       flyRef.current = null;
       canvas.removeEventListener("pointerdown",down,true);canvas.removeEventListener("pointermove",move,true);canvas.removeEventListener("pointerup",up,true);canvas.removeEventListener("pointercancel",cancel,true);canvas.removeEventListener("lostpointercapture",cancel,true);canvas.removeEventListener("contextmenu",noMenu);
       canvas.removeEventListener("wheel",wheel,true);

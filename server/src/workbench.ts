@@ -619,8 +619,9 @@ export const workbenchActions = {
   listWorkbenchCards: defineAction({
     description:
       "List workbench checkpoint cards (newest first), live heartbeat, and registered projects with their current steps. Waiting cards never expire or auto-continue.",
-    request: z.object({}),
+    request: z.object({ summary: z.boolean().optional() }),
     response: z.object({
+      pendingCount: z.number(), waitingActors: z.array(z.string()),
       cards: z.array(cardShape),
       pulses:z.array(heartbeatShape), changes:z.array(changeShape), serverTime:z.number(),
       meetingCount: z.number(),
@@ -636,12 +637,32 @@ export const workbenchActions = {
       privileged.readWorkbenchReports,
       privileged.ackWorkbenchReport,
     ],
-    async handler(ctx) {
+    async handler(ctx, {summary}) {
       const drained = await drainWorkbenchReports(ctx).catch(() => null);
       // 下次机会补写：之前私有通道写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
       const projects = await ensureAndSyncProjects(ctx, drained?.hostProjects);
       const db = ctx.db<typeof schema>();
+      const m = schema.workbenchMeetings;
+      const pendingMeetings = await db.select({id:m.id,question:m.question}).from(m)
+        .where(and(isNotNull(m.opinionsJson),isNull(m.conclusion))).orderBy(desc(m.createdAt));
+      const reminders = (waiting: {title:string;actor:string}[]) => {
+        const covered = new Set(waiting.map(row => cardProject(row.title)));
+        const milestones = projects.filter(p => p.milestonePendingApproval && !covered.has(p.name));
+        return {
+          waitingActors: [...new Set(waiting.map(row => row.actor))],
+          pendingCount: waiting.length + milestones.length,
+          pendingMeetings, meetingCount: pendingMeetings.length,
+          serverTime: Date.now(), syncDelayed: drained?.syncDelayed ?? true,
+        };
+      };
+      // The dock still services incoming reports and decision receipts, but
+      // never loads history, evidence, or full card descriptions.
+      if (summary) {
+        const waiting = await db.select({actor:table.actor,title:table.title}).from(table)
+          .where(eq(table.status, "waiting"));
+        return { ...reminders(waiting), cards: [], deliveries: [], changes: [], pulses: [] };
+      }
       const recentChanges = await db.select().from(changes).orderBy(desc(changes.seq)).limit(50);
       // Preserve existing recent-card consumers, and never hide a waiting
       // checkpoint merely because over 100 newer records exist.
@@ -654,13 +675,11 @@ export const workbenchActions = {
         const delivery = row.pending ? "queued" as const : drained?.receipts.get(row.id);
         return delivery ? [{cardId:row.id, title:row.title, project:cardProject(row.title), delivery}] : [];
       });
-      const m = schema.workbenchMeetings;
-      const pendingMeetings = await db.select({id:m.id,question:m.question}).from(m)
-        .where(and(isNotNull(m.opinionsJson),isNull(m.conclusion))).orderBy(desc(m.createdAt));
       const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, deliveries, changes:recentChanges, pulses:drained?.pulses ?? [], serverTime:Date.now(), pendingMeetings, meetingCount: pendingMeetings.length, heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
+      return { ...reminders(pending), cards, deliveries, changes:recentChanges, pulses:drained?.pulses ?? [],
+        heartbeat: drained?.heartbeat ?? null, projects, cardProjects };
     },
   }),
 

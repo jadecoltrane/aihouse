@@ -3,37 +3,15 @@ import type { ChatChannel } from "../../server/src/daily-chat-core.mjs";
 /** Scene tap outcomes: journal/projects = single-tap objects, f1/f2/f3 =
  *  double-tap on that floor, daily = double-tap outside the house,
  *  restore = long-press while the UI is hidden. */
-export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "daily" | "restore";
-export type SheetKind = "member" | "drawer" | "detail" | "house" | "chat";
+export type SceneAction = "journal" | "projects" | "f1" | "f2" | "f3" | "daily" | "restore" | MemberChatId;
 export type MemberChatId = Exclude<ChatChannel, "group">;
-export type ChatSheet = {kind:"chat";channel:ChatChannel;memberId:MemberChatId;draft?:{id:number;text:string}};
 export function isMemberChatId(id:string): id is MemberChatId {
   return id==="chii"||id==="gemini"||id==="grok"||id==="gpt";
 }
-export function memberChatSheet(memberId:MemberChatId, group=false, draft?:{id:number;text:string}):ChatSheet {
-  return {kind:"chat",channel:group?"group":memberId,memberId,...(draft?{draft}:{})};
-}
-export type SheetHeight = number;
 export const TAP_SLOP = 6;
 export const TAP_PATH_SLOP = 10;
 export const TAP_MS = 300;
 export const HOLD_MS = 600;
-/** Percent of unobstructed space between host controls. */
-export function defaultSheetHeight(kind: SheetKind, group=false): SheetHeight {
-  return kind==="chat" ? (group ? 78 : 70) : kind==="drawer" ? 70 : 65;
-}
-export function sheetDragHeight(start: SheetHeight, delta: number, viewportH: number): SheetHeight {
-  const vh=viewportH>0?viewportH:800;
-  return Math.min(100,Math.max(28,start-delta/vh*100));
-}
-/** 松手吸附：拖到 38 以下关闭，否则只吸附半屏 52 / 全屏 100 两段。 */
-export function snapSheet(live: SheetHeight): SheetHeight | null {
-  if(live<38)return null;
-  return live<70?52:100;
-}
-export function dragSheet(height: SheetHeight, delta: number, viewportH=800): SheetHeight | null {
-  return snapSheet(sheetDragHeight(height,delta,viewportH));
-}
 type Sample = {id:number;x:number;y:number;time:number};
 export function createTapTracker(){
   const pointers=new Set<number>();
@@ -88,7 +66,7 @@ export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:strin
     return doubleFloor(action,s.x,s.y,s.time,pointerType)?action:null;
   }
   doubleFloor(null,0,0,0);
-  if(action==="journal"||action==="projects"){
+  if(action==="journal"||action==="projects"||(action && isMemberChatId(action))){
     doubleOutside(null,0,0,0);
     // Existing workbench objects open immediately on a single tap; no double-tap wait.
     return !pure?action:null;
@@ -97,6 +75,4 @@ export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:strin
   return doubleOutside("outside",s.x,s.y,s.time,pointerType)?"daily":null;
 }
 export type DayMode = "auto" | "morning" | "day" | "dusk" | "night";
-export function nextDayMode(mode:DayMode):DayMode {return ({auto:"morning",morning:"day",day:"dusk",dusk:"night",night:"auto"} as const)[mode];}
 export function dockRing(status:"working"|"idle",reviewPending=false){return status==="working"?"working":reviewPending?"review":"idle";}
-export function newActivity(previous:number|null, next:number|null){return previous!==null&&next!==null&&next>previous;}

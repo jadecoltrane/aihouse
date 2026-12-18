@@ -5,7 +5,7 @@ import { displaySeats } from "./teamSeats";
 import { widgetSize } from "./spaceTarget";
 
 export function Widget() {
-  const team = useQuery({ queryKey: ["team"], queryFn: () => api.getTeam({}) });
+  const team = useQuery({ queryKey: ["memberStatus"], queryFn: () => api.getMemberStatus({}) });
   // 显示层与空间成员条一致：GPT 的内部状态源合并成一席（任一干活即工作中），
   // 人数统计按 4 席算；后端工作路由不动。
   const seats = displaySeats(team.data?.members ?? []);

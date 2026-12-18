@@ -1,19 +1,19 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
-import type { FloorView } from "./houseConfig";
+import type { FloorView, RoomName } from "./houseConfig";
 import { FLOOR_Y } from "./house/villaConfig";
 import type { VillaActor, WalkFloor } from "./house/villaWalkRoute";
 
 // Static preview only. The spatial gate validates each position against the assembled villa.
 export const residentSpots = [
-  { id: "chii", floor: 1, x: -2.9, z: -.4, radius: .44 },
-  { id: "gemini", floor: 3, x: 1.9, z: 0, radius: .40 },
-  { id: "grok", floor: 1, x: .55, z: 1.8, radius: .44 },
-  { id: "gpt", floor: 2, x: -.3, z: -1.8, radius: .54 },
-] as const satisfies readonly { id: VillaActor; floor: WalkFloor; x: number; z: number; radius: number }[];
+  { id: "chii", room: "厨房", azimuth: 30, floor: 1, x: -2.9, z: -.4, radius: .44 },
+  { id: "gemini", room: "阁楼睡房", azimuth: 0, floor: 3, x: 1.9, z: 0, radius: .40 },
+  { id: "grok", room: "客厅", azimuth: 0, floor: 1, x: .55, z: 1.8, radius: .44 },
+  { id: "gpt", room: "书房", azimuth: 18, floor: 2, x: -.3, z: -1.8, radius: .54 },
+] as const satisfies readonly { id: VillaActor; room: RoomName; azimuth: number; floor: WalkFloor; x: number; z: number; radius: number }[];
 
 export type ResidentAssets = Readonly<Partial<Record<VillaActor, string>>>;
-type Resident={root:THREE.Group;floor:WalkFloor};
+type Resident = {root: THREE.Group; model: THREE.Group; spot: typeof residentSpots[number]};
 
 /** Temporary hands-down preview until role-specific Mixamo Idle_Standing clips are available.
  * Use current bind pose for legs, face and secondary chains; never freeze a walk mid-step.
@@ -244,7 +244,8 @@ function release(root:THREE.Object3D){
  closeBitmaps([...textures].map(texture => texture.image));
  for (const g of geo) g.dispose();
 }
-function visible(floor:WalkFloor,v:FloorView){
+function visible({id,floor}: Resident["spot"], v: FloorView, focus?: VillaActor | null) {
+ if (v === "focus") return id === focus;
  return v==="daily"||v==="open"||v==="show"||v===`f${floor}`||(floor===1&&v==="living");
 }
 function shadowTexture(){
@@ -322,20 +323,32 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets) {
       root.visible = false;
       scene.add(root);
       cacheResidentStandingSkin(model);
-      actors.push({ root, floor: spot.floor });
+      actors.push({ root, model, spot });
     } finally {
       clearTimeout(timer);
     }
   }
 
   return {
-    update(view: FloorView, moving = false) {
+    pick(ray: THREE.Raycaster, distance: number) {
+      let id: VillaActor | undefined;
+      for (const {root, model, spot} of actors) {
+        if (!root.visible) continue;
+        const hit = ray.intersectObject(model, true)[0];
+        if (hit && hit.distance < distance) {
+          distance = hit.distance;
+          id = spot.id;
+        }
+      }
+      return id;
+    },
+    update(view: FloorView, moving = false, focus?: VillaActor | null) {
       if (stopped) return;
-      for (const actor of actors) actor.root.visible = visible(actor.floor, view);
+      for (const actor of actors) actor.root.visible = visible(actor.spot, view, focus);
       // Let the villa paint first, then leave one paint for each GPU upload.
       if (waitForPaint) { waitForPaint = false; return; }
       if (moving || request || !pending.length) return;
-      const next = pending.findIndex(spot => visible(spot.floor, view));
+      const next = pending.findIndex(spot => visible(spot, view, focus));
       if (next < 0) return;
       const spot = pending.splice(next, 1)[0]!;
       request = new AbortController();

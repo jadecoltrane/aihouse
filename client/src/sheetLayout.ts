@@ -2,7 +2,7 @@
 export function sheetLayout(m: {
   height: number; full: number; layout: number; offset: number; focused: boolean;
   wasKeyboard: boolean; mobile: boolean; safe: number; hostBottom: number;
-  screenHeight: number; screenWidth: number; width: number; fraction: number;
+  screenHeight: number; screenWidth: number; width: number;
 }) {
   const loss = m.full - m.height;
   const keyboard = (m.focused || m.wasKeyboard) && loss >= (m.wasKeyboard ? 48 : 96);
@@ -15,6 +15,5 @@ export function sheetLayout(m: {
   const gap = m.mobile ? 10 : 0;
   const bottom = keyboard ? hidden : Math.max(hidden, m.mobile ? tab : 0) + gap;
   const available = Math.max(0, m.height - (bottom - hidden) - (keyboard ? 0 : gap));
-  const height = keyboard ? available : Math.min(available, Math.max(Math.min(310, available), available * m.fraction));
-  return { bottom, height, keyboard, available };
+  return { bottom, keyboard, available };
 }

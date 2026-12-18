@@ -3,21 +3,15 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { DISPLAY_SEATS } from "../client/src/teamSeats.ts";
 import { CHAT_MEMBER_IDS, membersFor } from "../server/src/daily-chat-core.mjs";
-import { isMemberChatId, memberChatSheet, defaultSheetHeight } from "../client/src/villaInteraction.ts";
+import { isMemberChatId } from "../client/src/villaInteraction.ts";
 
 test("each of the four avatar seats opens only its own conversation; group is a separate choice", () => {
   assert.deepEqual(DISPLAY_SEATS.map(seat => seat.id), [...CHAT_MEMBER_IDS]);
   for (const { id } of DISPLAY_SEATS) {
     assert.ok(isMemberChatId(id));
-    assert.deepEqual(memberChatSheet(id), { kind: "chat", channel: id, memberId: id });
-    assert.deepEqual(membersFor(memberChatSheet(id).channel), [id]);
-    assert.deepEqual(memberChatSheet(id, true), { kind: "chat", channel: "group", memberId: id });
-    assert.deepEqual(memberChatSheet(id, false, { id: 7, text: "带着这步去聊" }), { kind: "chat", channel: id, memberId: id, draft: { id: 7, text: "带着这步去聊" } });
+    assert.deepEqual(membersFor(id), [id]);
   }
   for (const id of ["gpt-chat", "gpt-astra", "codex", "group", "unknown"]) assert.equal(isMemberChatId(id), false);
-  assert.equal(defaultSheetHeight("chat"), 70);
-  assert.equal(defaultSheetHeight("chat", true), 78);
-  assert.equal(defaultSheetHeight("drawer"), 70);
 });
 
 test("avatars open personal chat directly; group has a phone entrance; workbench owns neither (source wiring)", () => {
@@ -30,7 +24,8 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /<TeamBar hidden=\{false\} onOpenCard=\{onMember\}/);
   assert.match(phone, /<DailyChat channel=\{member\} compact=\{!expanded\}/);
   assert.match(phone, /aria-label="返回原项目"/);
-  assert.match(phone, /<DailyChat key=\{channel\} channel=\{channel\}/);
+  assert.match(phone, /<Activity key=\{id\} mode=\{channel===id\?"visible":"hidden"\}/);
+  assert.match(phone, /<DailyChat channel=\{id\} seedDraft=\{step\?\.member===id\?step:undefined\}/);
   assert.match(phone, /channelButton\("group","普通群聊"\)/);
   assert.match(phone, /channelButton\("agenda","会议群"\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);

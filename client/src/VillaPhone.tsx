@@ -6,7 +6,7 @@ import { ChatUnreadBadge, DailyChat, chatLabel, useDailyChatUnread } from "./Dai
 import { RESIDENT_IDS } from "./galgame";
 import type { RoomName } from "./houseConfig";
 import { MemberHead, type Figure } from "./team";
-import { TeamBar } from "./TeamBar";
+import { TeamBar, useBoard } from "./TeamBar";
 import { VillaSurface } from "./VillaSheet";
 import type { MemberChatId } from "./villaInteraction";
 import { searchWeatherCities, type WeatherCity } from "./weather";
@@ -17,17 +17,6 @@ export type PhoneTab = typeof tabs[number];
 type Channel = MemberChatId | "group" | "agenda";
 type ProjectDraft = ApiResponse<typeof api,"draftWorkbenchProject">;
 const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:"grok",gpt:"codex"};
-
-function useBoard() {
-  const query = useQuery({
-    queryKey:["workbenchCards"],queryFn:()=>api.listWorkbenchCards({}),
-    staleTime:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,
-  });
-  const pending=(query.data?.cards ?? []).filter(c=>c.status==="waiting");
-  const milestones=(query.data?.projects ?? []).filter(p=>p.milestonePendingApproval &&
-    !pending.some(c=>(c.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() || "粉色别墅")===p.name));
-  return {query,projects:pending.length+milestones.length,meetings:query.data?.meetingCount ?? 0};
-}
 
 export function PhoneButton({onOpen}:{onOpen:()=>void}) {
   const {projects,meetings}=useBoard();
@@ -56,31 +45,28 @@ export function ResidentVisit({member,room,onClose,onMember,onDetails}:{
   const label=chatLabel(member);
   return <VillaSurface label={"和 "+label+" 聊天"} onClose={onClose} transparent>
     <button type="button" className="visit-back villa-hud-circle" aria-label="返回别墅" onClick={onClose}>‹</button>
-    <TeamBar hidden={false} onOpenCard={onMember} onOpenDrawer={onDetails}/>
+    <TeamBar hidden={false} onOpenCard={onMember} visit onOpenDrawer={onDetails}/>
+    <div className="visit-portrait">
+      <MemberHead figure={figures[member]} size={30} status="idle"/>
+      <span>{label} · {room}</span>
+    </div>
     <div className={"visit-panel"+(expanded?" is-open":"")}>
       <button type="button" className="visit-handle" aria-expanded={expanded} onClick={()=>choose(!expanded)}>
         {expanded?"⌄ 收起记录":"⌃ 聊天记录"}{!expanded && !!count && " · "+count+" 条未读"}
       </button>
-      <DailyChat channel={member} compact={!expanded} onExpand={()=>choose(true)}
-        portrait={<div className="visit-portrait"><MemberHead figure={figures[member]} size={112} status="idle"/>
-          <span>{label} · {room}</span></div>}/>
+      <DailyChat channel={member} compact={!expanded} onExpand={()=>choose(true)}/>
     </div>
   </VillaSurface>;
 }
 
-function WeatherHeader({city,weatherText,onCity}:{
-  city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void;
+function WeatherHeader({now,city,weatherText,onCity}:{
+  now:Date; city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void;
 }) {
-  const [now,setNow]=useState(()=>new Date());
   const [open,setOpen]=useState(false);
   const [name,setName]=useState("");
   const [term,setTerm]=useState("");
   const search=useQuery({queryKey:["weatherCities",term],queryFn:({signal})=>searchWeatherCities(term,signal),
     enabled:open && !!term,retry:false,staleTime:600000});
-  useEffect(()=>{
-    const id=window.setInterval(()=>setNow(new Date()),15000);
-    return ()=>window.clearInterval(id);
-  },[]);
   return <div className="phone-weather">
     <time>{now.toLocaleTimeString("zh-CN",{timeZone:"Asia/Shanghai",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}</time>
     <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{city.name} · {weatherText} ﹀</button>
@@ -101,27 +87,28 @@ function WeatherHeader({city,weatherText,onCity}:{
 }
 
 type PhoneProps = Parameters<typeof WeatherHeader>[0] & {
-  initialTab:PhoneTab; onClose:()=>void; details:ReactNode; settings:ReactNode;
+  initialTab:PhoneTab; onClose:()=>void; details:(chat:(member:MemberChatId)=>void)=>ReactNode; settings:ReactNode;
 };
 export function VillaPhone({initialTab,onClose,details,settings,...weather}:PhoneProps) {
   const [tab,setTab]=useState(initialTab);
   const [channel,setChannel]=useState<Channel>("group");
+  const [threads,setThreads]=useState<Exclude<Channel,"agenda">[]>(initialTab==="聊天室"?["group"]:[]);
   const [agenda,setAgenda]=useState<{id?:string;visit:number}>({visit:0});
   const [registration,setRegistration]=useState<{draft?:ProjectDraft;visit:number}>({visit:0});
   const [step,setStep]=useState<{id:number;text:string;member:MemberChatId}>();
-  const {query,projects,meetings}=useBoard();
+  const {query,projects,meetings}=useBoard(true,tab==="工作台");
   const unread=useDailyChatUnread();
   const count=(id:Channel)=>id==="agenda"?meetings:unread.data?.counts.find(c=>c.channel===id)?.count ?? 0;
   const messages=unread.data?.counts.reduce((n,c)=>n+c.count,0) ?? 0;
   const [visited,setVisited]=useState(()=>new Set<PhoneTab>([initialTab]));
   function visit(next:PhoneTab) {
-    setVisited(old=>new Set(old).add(next));
+    if(!visited.has(next)) setVisited(old=>new Set(old).add(next));
     if(next==="工作台")setStep(undefined);
     setTab(next);
   }
   function chat(next:Channel,meetingId?:string) {
     if(next==="agenda" && meetingId) setAgenda(old=>({id:meetingId,visit:old.visit+1}));
-    if(step && next!==step.member) setStep(undefined);
+    if(next!=="agenda" && !threads.includes(next)) setThreads(old=>[...old,next]);
     setChannel(next);
     visit("聊天室");
   }
@@ -139,18 +126,18 @@ export function VillaPhone({initialTab,onClose,details,settings,...weather}:Phon
         <WeatherHeader {...weather}/>
       </header>
       <nav aria-label="手机导航">{tabs.map(t=><button type="button" key={t} aria-pressed={t===tab}
-        onClick={()=>visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>
-      {tab==="主页" && <div className="phone-scroll villa-sheet-content">
+        onClick={()=>t==="聊天室"?chat(channel):visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>
+      {visited.has("主页") && <Activity mode={tab==="主页"?"visible":"hidden"}><div className="phone-scroll villa-sheet-content">
         <div className="phone-summary">
           <button type="button" onClick={()=>visit("工作台")}>项目待拍板 <strong>{query.data?projects:"—"}</strong> ›</button>
           <button type="button" onClick={()=>chat("agenda")}>会议待决定 <strong>{query.data?meetings:"—"}</strong> ›</button>
-          {query.isError && <button type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>}
+          {(query.isError || query.data?.syncDelayed) && <button type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>}
           {query.data?.pendingMeetings?.map(m=><button key={m.id} type="button" onClick={()=>chat("agenda",m.id)}>会议群 · {m.question} ›</button>)}
           {unread.data?.counts.filter(c=>c.count>0).map(c=><button type="button" key={c.channel}
             onClick={()=>chat(c.channel)}>{chatLabel(c.channel)} · {c.count} 条未读 ›</button>)}
         </div>
-        {details}
-      </div>}
+        {details(chat)}
+      </div></Activity>}
       {visited.has("工作台") && <Activity mode={tab==="工作台"?"visible":"hidden"}>
         <div className="phone-scroll villa-sheet-content"><div className="villa-journal">
           <WorkbenchPanel key={registration.visit} initialDraft={registration.draft}
@@ -166,12 +153,12 @@ export function VillaPhone({initialTab,onClose,details,settings,...weather}:Phon
             <button type="button" disabled title="暂未开放">朋友圈</button>
           </nav>
           <div className="phone-thread">
-            {step && <button type="button" aria-label="返回原项目" className="round-back"
+            {step && step.member===channel && <button type="button" aria-label="返回原项目" className="round-back"
               onClick={()=>visit("工作台")}>‹ 返回原项目</button>}
-            {channel!=="agenda" && <>
-              <h2>{chatLabel(channel)}</h2>
-              <DailyChat key={channel} channel={channel} seedDraft={step?.member===channel?step:undefined}/>
-            </>}
+            {threads.map(id => <Activity key={id} mode={channel===id?"visible":"hidden"}>
+              <h2>{chatLabel(id)}</h2>
+              <DailyChat channel={id} seedDraft={step?.member===id?step:undefined}/>
+            </Activity>)}
             <Activity mode={channel==="agenda"?"visible":"hidden"}>
               <div className="phone-scroll villa-sheet-content" key={agenda.visit}>
                 <AgendaPanel initialId={agenda.id} onProjectDraft={draft=>{

@@ -76,7 +76,10 @@ async function inputsFor(ctx: Ctx, rows: Row[]) {
   };
 }
 
-export async function listDailyChat(ctx: Ctx, { channel, before, after }: { channel: ChatChannel; before?: number; after?: number }) {
+export async function listDailyChat(ctx: Ctx, { channel, before, after, known }: {
+  channel: ChatChannel; before?: number; after?: number;
+  known?: { generation: number; seqs: number[] };
+}) {
   if (before !== undefined && after !== undefined) throw Error("请一次只向一个方向翻页。");
   const current = await conversation(ctx, channel);
   const now = Date.now();
@@ -88,10 +91,17 @@ export async function listDailyChat(ctx: Ctx, { channel, before, after }: { chan
     .orderBy(after === undefined ? desc(table.seq) : asc(table.seq)).limit(PAGE_SIZE + 1);
   const page = rows.slice(0, PAGE_SIZE);
   if (after === undefined) page.reverse();
-  const inputs = await inputsFor(ctx, page);
+  // Only fully delivered, acknowledged turns are immutable. Pending batches
+  // may gain inputs without changing seq, and replies are released over time.
+  const reuse = before === undefined && after === undefined && known?.generation === current.generation
+    ? new Set(known?.seqs) : null;
+  const changed = reuse ? page.filter(row =>
+    row.status !== "complete" || row.unreadCount !== 0 || !reuse.has(row.seq)) : page;
+  const inputs = await inputsFor(ctx, changed);
   const latest = await conversation(ctx, channel);
   if (latest.generation !== current.generation) return { generation: latest.generation, turns: [], hasMore: false, serverNow: now };
-  return { generation: current.generation, turns: page.map(row => toTurn(row, inputs(row), now)), hasMore: rows.length > PAGE_SIZE, serverNow: now };
+  return { generation: current.generation, turns: changed.map(row => toTurn(row, inputs(row), now)),
+    ...(reuse ? {order:page.map(row => row.seq)} : {}), hasMore: rows.length > PAGE_SIZE, serverNow: now };
 }
 
 export async function dailyChatUnread(ctx: Ctx) {
