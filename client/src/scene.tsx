@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { coastalHorizon } from "./houseConfig";
 import { buildVilla } from "./house/index";
-import { panelFrameInterval, stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
+import { hasActiveWeatherFrame, panelFrameInterval, stableScenePixelRatio, shouldPaintScene, shouldRefreshVillaShadow } from "./sceneBudget";
 import { bindPoolCaustics } from "./house/poolCaustics";
 import { bindBayWheel } from "./house/bayWheel";
 import { bindCoastalLife } from "./house/coastalLife";
@@ -703,11 +703,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         else if(distance>14)house.setNearDetail(false);
       }
       const qualityChanged=syncDrawingBuffer();
-      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate)) {
+      const reduceMotion=motionPreference.matches;
+      const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
+      const dayModeChanged=modeKey()!==previousMode;
+      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion);
+      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic)) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
-        const reduceMotion = motionPreference.matches;
         if (!reduceMotion) effectsTime += dt;
-        const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
         const weatherChanged=blendWeather(weather,targetWeather,dt,reduceMotion);
         updateEnvironment(now,reduceMotion,weatherChanged,moving);
         // Stop swimming as soon as precipitation is requested; resume only
