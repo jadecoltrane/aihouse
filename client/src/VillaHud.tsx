@@ -4,12 +4,11 @@ import {type ReactNode} from "react";
 import type {FloorView} from "./houseConfig";
 import type {DayMode} from "./villaInteraction";
 import type {WeatherMode} from "./weather";
-// 昼夜图标用手绘 SVG 而不是 ◷/☀/◐/☾ 文字符号：符号字形在各家字体里
-// 基线和重心不一致，看着就是歪的；SVG 按 viewBox 居中，永远正。
+// Rounded, filled icons sit in the same color family as the settings chips.
 const DAY_ICONS={
-  auto:<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg>,
-  day:<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>,
-  night:<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>,
+  auto:<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".24"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+  day:<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 2.5v2m0 15v2m-9.5-9.5h2m15 0h2M5.4 5.4l1.4 1.4m10.4 10.4 1.4 1.4m0-13.2-1.4 1.4M6.8 17.2l-1.4 1.4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".72"/></svg>,
+  night:<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.8 14.2c-1 4.4-4.2 7-8.1 7A8.6 8.6 0 0 1 11 4.1a6.8 6.8 0 0 0 9.8 10.1z" fill="currentColor"/></svg>,
 } as const;
 const DAY_OPTIONS=[["auto","自动"],["day","白天"],["night","夜晚"]] as const satisfies ReadonlyArray<readonly [DayMode,string]>;
 const MODES=[["daily","日常"],["open","全敞开"],["show","观赏"],["coast","海滨全景"]] as const;
