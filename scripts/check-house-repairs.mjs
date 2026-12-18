@@ -7,33 +7,33 @@ import { sheetLayout } from "../client/src/sheetLayout.ts";
 import { panelFrameInterval } from "../client/src/sceneBudget.ts";
 import { validateSteps, decisionLabel } from "../client/src/workbenchPolicy.ts";
 
-const phone = {full:758, layout:758, height:758, offset:0, safe:22, hostBottom:0,
+const phone = {full:758, layout:758, height:758, offset:0, safe:22,
   focused:false, wasKeyboard:false};
-test("no Dock, already cropped host, and measured Dock only reserve the maximum", () => {
+test("case 1: safe-area already carries the Dock, bottom follows safe only", () => {
   assert.equal(sheetLayout(phone).bottom,22);
   assert.equal(sheetLayout(phone).available,736);
   const cropped = sheetLayout({...phone,full:675,layout:675,height:675,safe:0});
   assert.equal(cropped.bottom,0);
   assert.equal(cropped.available,675);
-  const host = sheetLayout({...phone,hostBottom:86});
-  assert.equal(host.dockSpace,86);
-  assert.equal(host.bottom,86);
-  assert.equal(host.available,672);
-  assert.equal(sheetLayout({...phone,hostBottom:16}).bottom,22);
-  const offset = sheetLayout({...phone,height:690,offset:20,hostBottom:86});
+  // 主人实测两入口：无 Dock safe 34、有 Dock safe 83，底距只跟 safe，
+  // 不再有第二个宿主占位信号参与计算。
+  assert.equal(sheetLayout({...phone,safe:34}).bottom,34);
+  assert.equal(sheetLayout({...phone,safe:34}).available,724);
+  assert.equal(sheetLayout({...phone,safe:83}).bottom,83);
+  assert.equal(sheetLayout({...phone,safe:83}).available,675);
+  const offset = sheetLayout({...phone,height:690,offset:20});
   assert.equal(offset.hidden,48);
-  assert.equal(offset.bottom,86);
-  assert.equal(offset.available,652);
+  assert.equal(offset.bottom,48);
+  assert.equal(offset.available,690);
   assert.equal(sheetLayout({...phone,height:685}).bottom,73);
-  assert.equal(sheetLayout({...phone,hostBottom:0}).bottom,22);
 });
 test("keyboard excludes only covered space and expands vertically until dismissed", () => {
-  const focus = {...phone,focused:true,height:396,hostBottom:86};
+  const focus = {...phone,focused:true,height:396};
   const up = sheetLayout({...focus,offset:42});
-  assert.deepEqual(up,{bottom:320,available:396,keyboard:true,hidden:320,dockSpace:0,safeBottom:0});
-  assert.equal(sheetLayout({...focus,layout:396}).bottom,0);
+  assert.deepEqual(up,{bottom:320,available:396,keyboard:true,hidden:320,safeBottom:22});
+  assert.equal(sheetLayout({...focus,layout:396}).bottom,22);
   assert.equal(sheetLayout({...focus,height:710}).keyboard,false);
-  assert.equal(sheetLayout({...phone,wasKeyboard:true,hostBottom:86}).bottom,86);
+  assert.equal(sheetLayout({...phone,wasKeyboard:true}).bottom,22);
   assert.equal(panelFrameInterval(0),0);
   assert.ok(panelFrameInterval(78)>panelFrameInterval(52));
 });

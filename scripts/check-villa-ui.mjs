@@ -137,9 +137,11 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
  assert.match(sheet,/role="dialog" aria-modal="true"/);
  assert.match(sheet,/kbUp\?" villa-sheet-keyboard"/);
- assert.match(sheet,/"--dock-space": layout.dockSpace/);
+ assert.match(sheet,/"--safe-bottom": layout.safeBottom/);
  assert.match(sheet,/height: layout.available/);
- assert.match(sheet,/villa-dock-inset-probe/);
+ assert.doesNotMatch(sheet,/villa-dock-inset-probe|hostBottom|dockSpace/);
+ assert.doesNotMatch(app,/DockProbe|dockProbe/);
+ assert.doesNotMatch(hud,/DockProbe|dockProbe/);
  assert.doesNotMatch(sheet,/sheetLifted|snapSheet|villa-sheet-floating/);
 });
 test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{
@@ -171,5 +173,7 @@ test("phone uses one header, full-width chat and workbench-only task reminders",
  assert.doesNotMatch(home,/待拍板|待决定/);
  assert.match(phone,/aria-label="待处理事项"/);
  assert.match(css,/\.phone-chat \{[^}]*flex-direction:column/);
- assert.match(css,/bottom:max\(var\(--viewport-hidden\),var\(--dock-space\),var\(--safe-bottom\)\)/);
+ assert.match(css,/--composer-bottom:calc\(max\(var\(--viewport-hidden\),var\(--safe-bottom\)\) \+ var\(--composer-gap,10px\)\)/);
+ assert.match(css,/bottom:calc\(var\(--composer-bottom\) - var\(--composer-gap,10px\)\)/);
+ assert.doesNotMatch(css,/--dock-space|villa-tab-inset|villa-dock-probe/);
 });
