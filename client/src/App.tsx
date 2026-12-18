@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
@@ -11,16 +11,16 @@ import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import { loadWeatherCity, saveWeatherCity, useCityWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
-import {VillaHud} from "./VillaHud";
-import {isMemberChatId,type MemberChatId,type SceneAction,type DayMode} from "./villaInteraction";
+import { VillaHud } from "./VillaHud";
+import { isMemberChatId, type MemberChatId, type SceneAction, type DayMode } from "./villaInteraction";
 import "./villaUI.css";
 import {
-  PHASE_LOOK,
-  TEAM_POLL_MS,
-  dayPhaseForHour,
-  type DayPhase,
-  type FloorView,
-  type RoomName,
+PHASE_LOOK,
+TEAM_POLL_MS,
+dayPhaseForHour,
+type DayPhase,
+type FloorView,
+type RoomName,
 } from "./houseConfig";
 
 // App owns only camera, HUD and navigation. Member status queries
@@ -35,13 +35,18 @@ function elapsedText(iso: string): string {
 }
 
 /** 每人一条休息台词，状态不变就不换。只在成员卡／抽屉
- *  挂载时算，不进 App 本体。 */
+ *  挂载时算，不进 App 本体。选句按成员自己的 id+status
+ *  确定性取（不再全员随机重抽）：任何一位成员状态变化，
+ *  其他人的台词保持原样，不跟着一起刷新。 */
 function useIdleCardLines(members: Member[]): Record<string, string> {
   return useMemo(() => {
     const picks: Record<string, string> = {};
     for (const m of members) {
       const pool = IDLE_CARD_LINES[m.id] ?? IDLE_CARD_LINES.chii!;
-      picks[m.id] = pool[Math.floor(Math.random() * pool.length)]!;
+      const key = `${m.id}:${m.status}`;
+      let h = 0;
+      for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      picks[m.id] = pool[h % pool.length]!;
     }
     return picks;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,14 +160,25 @@ function DetailDrawer() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  // team 是重量全量（300 动态＋200 完成记录）：不再每 30 秒盲刷
+  // 整表替换。只在打开时读一次，之后仅当轻量成员状态真的变了
+  // （成员状态签名或最新动态 id 变化）才增量跟读一次。
   const team = useQuery({
     queryKey: ["team"],
     queryFn: () => api.getTeam({}),
-    refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const teamSignature = memberStatus.data
+    ? memberStatus.data.members.map((m) => `${m.id}:${m.status}:${m.task}`).join("|") + "#" + (memberStatus.data.latestActivity?.id ?? 0)
+    : "";
+  const lastTeamSignature = useRef("");
+  useEffect(() => {
+    if (!teamSignature) return;
+    if (lastTeamSignature.current && lastTeamSignature.current !== teamSignature) void team.refetch();
+    lastTeamSignature.current = teamSignature;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamSignature]);
 
   const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
   const [allActivity,showActivity]=useState(false);

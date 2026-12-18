@@ -21,7 +21,7 @@ const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:
 function useBoard() {
   const query = useQuery({
     queryKey:["workbenchCards"],queryFn:()=>api.listWorkbenchCards({}),
-    refetchInterval:20000,staleTime:15000,refetchOnWindowFocus:false,
+    staleTime:15000,refetchOnWindowFocus:false,refetchOnReconnect:false,
   });
   const pending=(query.data?.cards ?? []).filter(c=>c.status==="waiting");
   const milestones=(query.data?.projects ?? []).filter(p=>p.milestonePendingApproval &&

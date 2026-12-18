@@ -1031,7 +1031,7 @@ function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; r
 export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: ProjectDraft; onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
   const query = useQuery({
     queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
-    refetchInterval: 20000, refetchOnWindowFocus: true, refetchOnReconnect: true,
+    refetchOnWindowFocus: false, refetchOnReconnect: false,
     staleTime: 15000, gcTime: 30 * 60000,
   });
   const [view, setView] = useState<"home" | "project" | "new" | "review">(initialDraft ? "new" : "home");

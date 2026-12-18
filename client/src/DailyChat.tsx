@@ -5,10 +5,10 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { bytesToBase64 } from "@hatch/space-sdk/client";
-
-const FIELDS = actionFields<typeof Actions>();
 import { ChatMessage, CHAT_NAMES } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
+
+const FIELDS = actionFields<typeof Actions>();
 
 type Turn = ApiResponse<typeof api, "sendDailyChat">;
 type Channel = Turn["conversationId"];
@@ -38,6 +38,10 @@ export function DailyChatPresence() {
       if (document.visibilityState !== "visible" || arrivalInFlight || Date.now() - lastArrival < 15000) return;
       lastArrival = Date.now();
       arrivalInFlight = true;
+      // 到达对账前先记下未读数：对账后只有未读数真的变了，
+      // 才失效聊天记录让对应频道增量跟读；没新消息时不整表
+      // 刷新所有频道（此前每次回前台都无条件全量失效）。
+      const beforeCounts = JSON.stringify(qc.getQueryData<ApiResponse<typeof api, "dailyChatUnread">>(unreadKey)?.counts ?? null);
       try {
         // Existing read-only receipt reconciliation (never creates or wakes tasks).
         await api.listDispatchTasks({}).catch(() => {});
@@ -45,8 +49,10 @@ export function DailyChatPresence() {
       } catch { /* no fake messages; the next arrival may try an eligible window */ }
       finally {
         arrivalInFlight = false;
-        void qc.invalidateQueries({ queryKey: ["dailyChat"] });
-        void qc.invalidateQueries({ queryKey: unreadKey });
+        const after = await qc.fetchQuery({ queryKey: unreadKey, queryFn: () => api.dailyChatUnread({}) }).catch(() => undefined);
+        if (JSON.stringify(after?.counts ?? null) !== beforeCounts) {
+          void qc.invalidateQueries({ queryKey: ["dailyChat"] });
+        }
       }
     }
     void arrive();
