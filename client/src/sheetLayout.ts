@@ -15,5 +15,10 @@ export function sheetLayout(m: {
   const gap = m.mobile ? 10 : 0;
   const bottom = keyboard ? hidden : Math.max(hidden, m.mobile ? tab : 0) + gap;
   const available = Math.max(0, m.height - (bottom - hidden) - (keyboard ? 0 : gap));
-  return { bottom, keyboard, available };
+  // Dock 适配：tab 是本次按信号级联选中的底部总占位（宿主经
+  // --villa-tab-inset/根 padding 报占位＝情况1，cropped＝情况2 归零，
+  // 都没有才走 72+safe 兜底＝情况3 覆盖估计）。VillaSheet 把它发布为
+  // CSS 变量 --dock-space，让 --composer-bottom 公式与这里同源；
+  // bottom 仍是 section 的实际底距（键盘时走 hidden，不与公式叠加）。
+  return { bottom, keyboard, available, tab, safe: m.safe };
 }

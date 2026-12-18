@@ -44,7 +44,10 @@
 /* Private everyday chat, deliberately independent of agenda and journal notes. */
 .daily-chat{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;font-size:14px;line-height:1.65}
 .daily-chat-empty{margin:24px 0}
-.daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px;scrollbar-width:thin}
+/* 底部留白与渐隐遮罩跟 --composer-gap 联动（变量定义在 villaUI.css 的
+   .villa-sheet-overlay 上）：留白保证滚到底时最后一条消息停在渐隐区
+   上方，滚动过程中消息从底部 14px 渐隐区溶进输入框。 */
+.daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px calc(10px + var(--composer-gap,10px));scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 14px),transparent)}
 .daily-chat-turn+.daily-chat-turn{border-top:1px solid #f0e2d0;padding-top:8px;margin-top:8px}
 .daily-chat-turn>time{display:block;color:var(--dim);font-size:12px;text-align:center}
 .daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}

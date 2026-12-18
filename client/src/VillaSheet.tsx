@@ -9,7 +9,7 @@ function useViewport(onClose:()=>void) {
     if (!node) return;
     node.focus({preventScroll:true});
     const root = node.closest<HTMLElement>("[data-hatch-space-root]");
-    let frame = 0, full = 0, width = 0, keyboard = false, hadFocus = false;
+    let frame = 0, full = 0, width = 0, keyboard = false, hadFocus = false, dockSpace = -1;
     const measure = () => {
       const height = vv?.height ?? window.innerHeight;
       const focused = node.contains(document.activeElement) &&
@@ -36,6 +36,15 @@ function useViewport(onClose:()=>void) {
       const layout = sheetLayout(next);
       keyboard = layout.keyboard;
       hadFocus = focused;
+      // 把实测选中的底部占位发布为 --dock-space（键盘弹起归零，输入框
+      // 改贴键盘，不让 Dock 公式和键盘 lift 叠加）。CSS 侧
+      // --composer-bottom = max(--dock-space, --safe-bottom) + gap
+      // 与 sheetLayout 的 tab 级联同源，不另写死 Dock 高度。
+      const dock = keyboard ? 0 : Math.round(layout.tab);
+      if (dock !== dockSpace) {
+        dockSpace = dock;
+        node.style.setProperty("--dock-space", `${dock}px`);
+      }
       setLayout(prev => prev && prev.keyboard === keyboard && prev.bottom === layout.bottom &&
         prev.available === layout.available ? prev : layout);
     };
