@@ -10,11 +10,11 @@ const frequency = schema.dailyChatFrequency;
 const STALE_MS = 120_000;
 const PAGE_SIZE = 30;
 type Row = typeof table.$inferSelect;
-type Input = Pick<typeof inputTable.$inferSelect, "requestId" | "message" | "createdAt">;
+type Input = Pick<typeof inputTable.$inferSelect, "requestId" | "message" | "createdAt"> & {attachmentName?:string};
 type History = { messages: string[]; replies: { memberId: ChatMember; content: string }[] };
 type Facts = { today: string; work: { member: ChatMember; time: number; day: string; topic: string; fact: string }[]; jadeInGroup: string[] };
 export type Generator = (args: { channel: ChatChannel; message: string; messages: string[]; history: History[]; autonomous: boolean; selection: ChatSelection; facts: Facts }) => Promise<unknown>;
-type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string };
+type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string; attachment?: {name:string;data:string} };
 type ReadRequest = { channel: ChatChannel; generation: number; seqs?: number[]; reads?: { seq: number; count: number }[] };
 
 export function isAutonomousKind(kind: string): boolean {
@@ -54,12 +54,24 @@ async function conversation(ctx: Ctx, channel: ChatChannel) {
   if (!row) throw Error("聊天还没准备好，请刷新。");
   return row;
 }
+// File bytes are fetched only by explicit request. They never enter chat history or inference.
+export async function readDailyAttachment(ctx:Ctx, {channel,generation,requestId}:Pick<ChatRequest,"channel"|"generation"|"requestId">) {
+  const [row]=await ctx.db<typeof schema>().select({name:inputTable.attachmentName,data:inputTable.attachmentData})
+    .from(inputTable).where(and(eq(inputTable.conversationId,channel),eq(inputTable.generation,generation),
+      eq(inputTable.requestId,requestId))).limit(1);
+  if(!row?.name || !row.data)throw Error("附件不存在或已清空。");
+  return {name:row.name,data:row.data};
+}
+
 async function inputsFor(ctx: Ctx, rows: Row[]) {
   const ids = rows.filter(r => r.kind === "jade").map(r => r.seq);
-  const inputs = ids.length ? await ctx.db<typeof schema>().select().from(inputTable)
+  const inputs = ids.length ? await ctx.db<typeof schema>().select({
+    turnSeq:inputTable.turnSeq,requestId:inputTable.requestId,createdAt:inputTable.createdAt,
+    message:inputTable.message,attachmentName:inputTable.attachmentName,
+  }).from(inputTable)
     .where(inArray(inputTable.turnSeq, ids)).orderBy(asc(inputTable.createdAt), asc(sql`rowid`)) : [];
   return (row: Row): Input[] => {
-    const found = inputs.filter(i => i.turnSeq === row.seq).map(i => ({ requestId: i.requestId, message: i.message, createdAt: i.createdAt }));
+    const found = inputs.filter(i => i.turnSeq === row.seq).map(i => ({ requestId: i.requestId, message: i.message, createdAt: i.createdAt, ...(i.attachmentName ? {attachmentName:i.attachmentName} : {}) }));
     return found.length || row.kind !== "jade" ? found : [{ requestId: row.requestId, message: row.message, createdAt: row.createdAt }];
   };
 }
@@ -196,12 +208,13 @@ async function modelInput(ctx: Ctx, row: Row, autonomous: boolean, now: number, 
 
 // A successful enqueue is durable immediately. The SQL trigger joins each
 // unique request to one pending batch; duplicate HTTP requests cannot append twice.
-export async function sendDailyChat(ctx: Ctx, { channel, generation, requestId, message }: ChatRequest) {
+export async function sendDailyChat(ctx: Ctx, { channel, generation, requestId, message, attachment }: ChatRequest) {
   const db = ctx.db<typeof schema>();
   if ((await conversation(ctx, channel)).generation !== generation) throw Error("聊天已清空，请重新发送。");
-  await db.insert(inputTable).values({ requestId, conversationId: channel, generation, message, createdAt: Date.now() }).onConflictDoNothing();
+  await db.insert(inputTable).values({ requestId, conversationId: channel, generation, message, createdAt: Date.now(),
+    attachmentName:attachment?.name,attachmentData:attachment?.data }).onConflictDoNothing();
   const [input] = await db.select().from(inputTable).where(eq(inputTable.requestId, requestId)).limit(1);
-  if (!input || input.conversationId !== channel || input.generation !== generation || input.message !== message || input.turnSeq === null) throw Error("聊天已更新或请求不一致，请刷新。");
+  if (!input || input.conversationId !== channel || input.generation !== generation || input.message !== message || input.attachmentName !== (attachment?.name ?? null) || input.attachmentData !== (attachment?.data ?? null) || input.turnSeq === null) throw Error("聊天已更新或请求不一致，请刷新。");
   const [row] = await db.select().from(table).where(and(eq(table.seq, input.turnSeq), eq(table.generation, generation))).limit(1);
   if (!row) throw Error("聊天已清空，请刷新。");
   return toTurn(row, (await inputsFor(ctx, [row]))(row));

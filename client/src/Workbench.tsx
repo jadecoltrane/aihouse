@@ -9,7 +9,6 @@ import { api, type ApiResponse } from "./api";
 import { MemberHead, relTime, type Figure } from "./team";
 import { displayMemberName } from "./teamSeats";
 import type { MemberChatId } from "./villaInteraction";
-import { AgendaPanel } from "./Agenda";
 import { OWNER_OPTIONS, ownerSeat, ownerRoute } from "./workbenchOwners";
 import { SheetSkeleton } from "./SheetSkeleton";
 import "./workbench.css";
@@ -1029,17 +1028,16 @@ function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; r
   </>;
 }
 
-export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
+export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: ProjectDraft; onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
   const query = useQuery({
     queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
     refetchInterval: 20000, refetchOnWindowFocus: true, refetchOnReconnect: true,
     staleTime: 15000, gcTime: 30 * 60000,
   });
-  const [view, setView] = useState<"home" | "project" | "meeting" | "new" | "review">("home");
+  const [view, setView] = useState<"home" | "project" | "new" | "review">(initialDraft ? "new" : "home");
   const [project, setProject] = useState("");
-  const [draft, setDraft] = useState<ProjectDraft>();
+  const [draft, setDraft] = useState<ProjectDraft | undefined>(initialDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [meetingId,setMeetingId] = useState<string>();
   const [focused,setFocused] = useState("");
   const [returnView,setReturnView] = useState<"home"|"project">("home");
   const [search,setSearch] = useState("");
@@ -1111,7 +1109,6 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   }
   const back = <button className="round-back wb-sticky-back" onClick={() => navigate("home",true)}>‹ 返回工作台</button>;
   const error = (query.isError || query.data?.syncDelayed) && <p role="alert">{query.data ? "进度暂时没同步上，显示上次记录。" : "工作台暂时没打开。"}<button onClick={() => void query.refetch()}>再试一次</button></p>;
-  if (view === "meeting") return <div ref={root} className="wb-panel">{back}<AgendaPanel initialId={meetingId} onProjectDraft={value => { setDraft(value); setView("new"); }} /></div>;
   if (view === "new") return <div ref={root} className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
   if (view==="review") {
     const card=cards.find(c=>c.id===focused) ?? history.data?.cards.find(c=>c.id===focused);
@@ -1175,15 +1172,12 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   const finished = rest.filter(p=>p.archiveState==="ongoing" && p.status==="done");
   const sealed = rest.filter(p => p.archiveState === "sealed");
   const other = unregistered.filter(name=>name.toLowerCase().includes(word) && (!onlyWaiting || waiting.some(c=>projectOf(c)===name)));
-  const meetingCount=query.data?.meetingCount ?? 0;
   const milestones=projects.filter(p=>p.milestonePendingApproval && !pendingFor(p).length);
-  const count=waiting.length+meetingCount+milestones.length;
+  const count=waiting.length+milestones.length;
   const inbox = [
       ...waiting.map(c=><button className="wb-inbox-row" key={c.id} onClick={()=>review(c.id)}>
         <span><small>{projectOf(c)}{!c.seen?" · 未核对":""}</small>{titleOf(c)}</span><span>去核对 ›</span></button>),
       ...milestones.map(p=><button className="wb-inbox-row" key={p.id} onClick={()=>openProject(p.name)}>{p.name} · 阶段成果待确认 ›</button>),
-      ...(query.data?.pendingMeetings ?? []).map(m=><button className="wb-inbox-row" key={m.id} onClick={()=>{setMeetingId(m.id);navigate("meeting");}}>
-        <span><small>会议 · 等你决定</small>{m.question}</span><span>去拍板 ›</span></button>),
   ];
   const shelf=(label:string,list:WorkbenchProject[])=>list.length>0 && <details className="wb-history" key={label+Boolean(word||onlyWaiting)} open={word||onlyWaiting?true:undefined}>
     <summary className="wb-history-toggle">{label} · {list.length}</summary>
@@ -1210,7 +1204,6 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
     </details>}
     <div className="wb-home-actions">
       <button type="button" className="wb-proj-add-btn" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
-      <button type="button" className="wb-proj-add-btn" onClick={() => {setMeetingId(undefined);navigate("meeting");}}>会议{meetingCount ? " · "+meetingCount+" 待拍板" : ""}</button>
     </div>
     <div className="wb-tools">
       <input type="search" aria-label="搜索全部项目和步骤" value={search} placeholder="搜索项目或步骤" onChange={e=>setSearch(e.target.value)}/>

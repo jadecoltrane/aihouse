@@ -136,3 +136,137 @@
 }
 .villa-swipe-hint{position:absolute;top:100%;left:0;white-space:nowrap;pointer-events:none;background:#fff8eeed;color:#705544;border-radius:12px;padding:5px 9px;font-size:12px}
 .villa-schedule{display:block;font-size:11px;color:#765f50;margin-top:6px}
+
+/* The left edge is for the phone and visibility. The right edge always
+   belongs to residents, including while switching between private chats. */
+.villa-app {
+  --visit-top:calc(14px + env(safe-area-inset-top));
+  --visit-left:calc(14px + env(safe-area-inset-left));
+}
+.villa-app .villa-dock-layer {left:auto;right:calc(10px + env(safe-area-inset-right));top:var(--visit-top)}
+.villa-app .villa-dock {padding:4px;gap:12px;background:transparent;box-shadow:none}
+.villa-app .villa-avatar {background:#fffaf1;box-shadow:0 2px 10px #684d3930}
+.villa-app .villa-swipe-hint {left:auto;right:0}
+.villa-app .villa-dock .chat-unread-badge {
+  font-size:0;width:13px;min-width:0;height:13px;right:0;top:0;
+  border:2px solid white;background:#e8657b;
+}
+.villa-phone-button,.visit-back {position:absolute;left:var(--visit-left);top:var(--visit-top);z-index:31}
+.villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
+.villa-app .villa-quiet-toggle {top:calc(var(--visit-top) + 53px);left:var(--visit-left);right:auto}
+.villa-app.villa-pure .villa-quiet-toggle {opacity:0}
+.villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
+.villa-surface {
+  --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;
+  color-scheme:light;touch-action:pan-y;
+}
+.villa-surface :is(button,summary,input,textarea):focus-visible {outline:2px solid #b0586e;outline-offset:1px}
+.villa-phone,.resident-visit {position:absolute;left:0;right:0;min-height:0;container-type:size}
+.villa-surface:has(.villa-phone) {background:#fffaf2}
+.villa-phone {background:linear-gradient(#f9e5df,#fffaf2 190px)}
+.phone-body {
+  display:flex;flex-direction:column;height:100%;max-width:850px;margin:auto;
+  padding:calc(7px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+}
+.phone-body>header,.phone-weather,.phone-body>nav,.phone-city form,.chat-file {
+  display:flex;align-items:center;gap:8px;flex:none;
+}
+.phone-body>header {padding:0 7px;position:relative;z-index:5}
+.phone-close {width:38px;height:38px;border-radius:50%;font-size:27px;background:#fffaf4;line-height:1;flex:none}
+.phone-weather {flex:1;justify-content:space-between;min-width:0}
+.phone-weather time {font:600 19px Georgia,serif;font-variant-numeric:tabular-nums}
+.phone-weather button {min-height:42px;padding:4px 8px;font-size:13px;overflow-wrap:anywhere}
+.phone-city {
+  position:absolute;top:100%;right:6px;width:min(380px,96%);padding:12px;
+  background:#fffdf9;border:1px solid #efd9cc;border-radius:20px;box-shadow:0 12px 36px #53262024;
+  overflow:auto;max-height:65cqh;overscroll-behavior:contain;
+}
+.phone-city input {flex:1;min-width:0;border-radius:14px;padding:7px 10px;background:#f8f0e8}
+.phone-city>button {display:block;text-align:left;width:100%;border-top:1px solid #f0e2d0}
+.phone-city small {display:block;margin:7px 0;color:#876e5d}
+.phone-body>nav {gap:4px;margin:9px 6px 14px}
+.phone-body>nav button,.phone-chat>nav button {position:relative;min-height:42px;border-radius:20px}
+.phone-body>nav button {flex:1;font-size:15px}
+.phone-body>nav button[aria-pressed=true],.phone-chat>nav button[aria-pressed=true] {
+  background:#fff;color:#ac435d;font-weight:700;box-shadow:0 2px 10px #795b4917;
+}
+.phone-body .chat-unread-badge {right:0;top:-4px}
+.phone-scroll.villa-sheet-content {min-height:0;overflow-y:auto;padding:4px 8px 14px;overflow-wrap:anywhere}
+.phone-summary {
+  display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(120deg,#f9dedb,#ffedd6);
+  border:1px solid #fff2e4;border-radius:20px;padding:8px 12px;margin-bottom:14px;gap:4px;
+}
+.phone-summary button {font-size:13px;min-height:44px;padding:5px;text-align:left}
+.phone-summary strong {font:600 20px Georgia;color:#9d3b53}
+.phone-summary button:nth-child(n+3) {grid-column:1/-1;border-top:1px solid #eed3c5}
+.villa-phone .villa-camera-menu {position:static;width:100%;max-width:none;padding:16px;gap:16px}
+.villa-phone .villa-menu-house {padding:10px;border-radius:14px;cursor:pointer}
+.phone-chat {flex:1;min-height:0;display:flex;gap:8px;padding-bottom:8px}
+.phone-chat>nav {
+  width:68px;display:flex;flex:none;flex-direction:column;align-items:center;gap:9px;
+  overflow-y:auto;overscroll-behavior:contain;padding:7px 4px;border-right:1px solid #eeddd0;scrollbar-width:none;
+}
+.phone-chat>nav button {width:58px;font-size:12px;flex:none;display:grid;place-items:center}
+.phone-chat>nav button:disabled {color:#a99889}
+.phone-chat>nav button[aria-pressed=true] img {outline:2px solid #d88797;outline-offset:1px}
+.phone-thread {flex:1;min-width:0;display:flex;flex-direction:column;padding-right:4px}
+.phone-thread h2 {font-weight:700;font-size:15px;padding:3px 0}
+.phone-thread .daily-chat-thread {border-radius:16px;background:#f8efe4;padding:8px}
+.phone-thread .round-project {min-width:0;flex-wrap:wrap}
+.phone-thread .round-project>span,.phone-thread .round-heading {min-width:0;overflow-wrap:anywhere}
+.phone-thread .wb-meeting-actions,.phone-thread .round-heading {flex-wrap:wrap}
+.phone-thread .daily-chat-tools {font-size:11px}
+.phone-thread .villa-sheet-content {padding:4px}
+.villa-surface .daily-chat-compose {display:flex;align-items:flex-end;gap:5px}
+.villa-surface .daily-chat-compose textarea {width:0;min-width:0;flex:1;border-radius:20px;padding:9px 11px}
+.villa-surface .daily-chat-compose .round-primary {width:auto;min-width:48px;padding:6px 10px;border-radius:22px}
+.chat-clip {position:relative;display:grid;place-items:center;flex:0 0 36px;height:42px;cursor:pointer}
+.chat-clip input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.chat-clip:focus-within {outline:2px solid #b0586e;border-radius:14px}
+.chat-file {font-size:12px;justify-content:space-between;overflow-wrap:anywhere}
+.chat-file button {flex:none;font-size:20px;min-width:36px}
+.chat-download {display:block;text-align:left;color:#954059;text-decoration:underline;overflow-wrap:anywhere}
+.visit-back {font-size:28px}
+.visit-panel {
+  position:absolute;bottom:0;left:0;right:0;width:min(94%,620px);margin:auto;border-radius:24px;
+  display:flex;flex-direction:column;max-height:53%;padding:0 12px 12px;
+  background:#fffaf3f5;box-shadow:0 4px 24px #55362d24;
+}
+.visit-panel.is-open {height:50%}
+.visit-handle {font-size:12px;color:#876e5d;min-height:34px;flex:none}
+.visit-panel .daily-chat {position:static}
+.visit-panel .daily-chat-compose {margin-top:0}
+.visit-person {
+  position:absolute;bottom:calc(100% + 5cqh);left:50%;transform:translateX(-50%);
+  width:min(calc(100cqw - 148px),360px);display:grid;justify-items:center;gap:12px;
+}
+.visit-panel:not(.is-open) .visit-person {bottom:calc(100% + 18cqh)}
+.visit-portrait {display:grid;justify-items:center;filter:drop-shadow(0 5px 12px #45292336)}
+.visit-portrait>span:first-child {
+  border:4px solid #fffaf2;max-width:min(36cqw,22cqh);max-height:min(36cqw,22cqh);
+}
+.visit-portrait>span:last-child {background:#fffaf2;color:#674739;border-radius:18px;padding:5px 14px;margin-top:-5px;z-index:1;font-size:13px}
+.visit-bubble {
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+  padding:10px 14px;border-radius:18px 18px 18px 4px;background:#fffdf8;box-shadow:0 3px 15px #55362d29;
+  font-size:14px;line-height:1.5;text-align:left;
+}
+.villa-sheet-keyboard .phone-body {padding-top:0}
+.villa-sheet-keyboard .phone-body>nav {margin:2px 4px 5px}
+.villa-sheet-keyboard .visit-person {display:none}
+.villa-sheet-keyboard .visit-panel.is-open {height:calc(100% - 66px);max-height:none}
+.villa-sheet-keyboard .resident-visit .villa-dock {flex-direction:row;padding:0;gap:6px}
+.villa-sheet-keyboard .resident-visit .villa-dock-layer,.villa-sheet-keyboard .visit-back {top:6px}
+@container (max-height:560px) {
+  .resident-visit .villa-dock {flex-direction:row;gap:5px;padding:0}
+  .visit-person {bottom:calc(100% + 8px);gap:4px}
+  .visit-panel:not(.is-open) .visit-person {bottom:calc(100% + 6cqh)}
+  .visit-portrait>span:first-child {max-height:15cqh;max-width:15cqh}
+  .visit-bubble {-webkit-line-clamp:1;font-size:12px;padding:5px 9px}
+  .phone-body>nav {margin:3px 4px 6px}
+}
+@container (max-height:400px) {
+  .visit-panel.is-open .visit-portrait {display:none}
+  .phone-thread h2,.phone-thread .daily-chat-tools>span:first-child {display:none}
+  .phone-thread .daily-chat-tools {position:absolute;right:2px;top:2px;z-index:1}
+}

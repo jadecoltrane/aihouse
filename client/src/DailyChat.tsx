@@ -1,5 +1,5 @@
 import { bufferFor, updateBuffer, subscribeBuffers, mergePage, type Pending } from "./chatWindow";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -80,22 +80,28 @@ function useConversationQuery(channel: Channel) {
     refetchInterval: q => q.state.data?.turns.some(t => t.status === "queued" || t.status === "generating" || t.nextReplyAt !== null) ? 1200 : 5000,
     refetchIntervalInBackground: false, staleTime: 0 });
 }
-export function DailyChat({ channel, seedDraft }: { channel: Channel; seedDraft?: { id: number; text: string } }) {
+type ChatProps = {
+  channel:Channel; seedDraft?:{id:number;text:string}; compact?:boolean;
+  portrait?:ReactNode; onExpand?:()=>void;
+};
+export function DailyChat({channel,seedDraft,...display}:ChatProps) {
   const query = useConversationQuery(channel);
   const seedGeneration = useRef<number | undefined>(undefined);
   if (query.data && seedGeneration.current === undefined) seedGeneration.current = query.data.generation;
   return <section className="daily-chat" aria-label={chatLabel(channel)}>
     {query.isPending ? <SheetSkeleton /> : query.isError && !query.data ? <p role="alert">聊天暂时打不开。<button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>
-      : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={query.data.generation === seedGeneration.current ? seedDraft : undefined} query={query} />}
+      : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={query.data.generation === seedGeneration.current ? seedDraft : undefined} query={query} {...display} />}
   </section>;
 }
 
 const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
-type Event = { sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
+type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({ channel, generation, seedDraft, query }: { query: ReturnType<typeof useConversationQuery>; channel: Channel; generation: number; seedDraft?: { id: number; text: string } }) {
+function Conversation({channel,generation,seedDraft,query,compact,portrait,onExpand}:ChatProps & {
+  query:ReturnType<typeof useConversationQuery>; generation:number;
+}) {
   const qc = useQueryClient();
   const queryKey = ["dailyChat", channel];
   const unread = useDailyChatUnread();
@@ -128,6 +134,36 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
   const [foreground, setForeground] = useState(document.visibilityState === "visible");
   const visibleReplies = useRef(new Map<number, Set<number>>());
   const [error, setError] = useState("");
+  const [readingFile,setReadingFile]=useState(false);
+  const attachment=buffer.generation===generation?buffer.attachment:undefined;
+  const setAttachment=(value?:Pending["attachment"])=>updateBuffer(channel,generation,b=>({...b,attachment:value}));
+  async function attach(file:File) {
+    if(!file.size || file.size>512*1024 || file.name.length>120 ||
+       !/^[^/\\\x00-\x1f\u202a-\u202e\u2066-\u2069]+\.(?:txt|md|csv|pdf|png|jpe?g|webp)$/i.test(file.name)) {
+      setError("请选择不超过 512 KB 的图片（PNG、JPG、WebP）、PDF、TXT、MD 或 CSV，文件名最长 120 字。");
+      return;
+    }
+    setError("");setReadingFile(true);
+    try {
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      let binary="";
+      for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      if(active.current && !clearingRef.current)setAttachment({name:file.name,data:btoa(binary)});
+    } catch { setError("文件读取失败，请重新选择。"); }
+    finally { setReadingFile(false); }
+  }
+  async function download(requestId:string) {
+    try {
+      const {name,data}=await api.readDailyAttachment({channel,generation,requestId});
+      if(!active.current || clearingRef.current)return;
+      const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}));
+      link.download=name;
+      link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    } catch { setError("附件暂时无法下载，请重试。"); }
+  }
   const [older, setOlder] = useState<Turn[]>([]);
   const [olderMore, setOlderMore] = useState(false);
   const [newerMore, setNewerMore] = useState(false);
@@ -154,7 +190,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [compact]);
 
   const latest = query.data?.turns ?? [];
   const historical = older.length > 0;
@@ -219,7 +255,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     setPending(items => [...items.filter(i => i.requestId !== draft.requestId), { ...draft, state: "sending" }]);
     setError("");
     try {
-      await api.sendDailyChat({ channel, generation, requestId: draft.requestId, message: draft.message });
+      await api.sendDailyChat({ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment });
       if (!active.current) setPending(items => items.filter(i => i.requestId !== draft.requestId));
       // The server has assigned this message to a durable batch. Even if this
       // component unmounts, a later page/cron services it.
@@ -270,7 +306,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
   }
 
   const events: Event[] = turns.flatMap(t => {
-    const items: Event[] = t.inputs.map(i => ({ key: "jade:" + i.requestId, at: i.createdAt, member: "jade", content: i.message }));
+    const items: Event[] = t.inputs.map(i => ({ key: "jade:" + i.requestId, at: i.createdAt, member: "jade", content: i.message, attachmentName:i.attachmentName, requestId:i.requestId }));
     if (t.kind === "work_record") items.push({ key: "work:" + t.seq, at: t.completedAt ?? t.createdAt,
       member: "work", content: t.message, workAt: t.createdAt, source: "真实工作记录" });
     t.replies.forEach((reply, i) => items.push({ key: "reply:" + t.seq + ":" + i, at: reply.at, member: reply.memberId,
@@ -280,7 +316,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     return items;
   });
   if (!historical) for (const draft of pending.filter(i => !stored.has(i.requestId))) events.push({
-    key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade", content: draft.message,
+    key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade", content: draft.message, attachmentName:draft.attachment?.name,
     sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" ? () => void send(draft) : undefined,
   });
   events.sort((a, b) => a.at - b.at);
@@ -291,7 +327,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
       thread.current.scrollTop = thread.current.scrollHeight;
       didOpen.current = true;
     }
-  }, [eventCount, query.data, historical]);
+  }, [eventCount, query.data, historical, compact]);
   // The server stores a read prefix per turn. A later bubble can enter the
   // viewport first, so keep it locally until the earlier ones have been seen.
   useEffect(() => {
@@ -354,7 +390,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     }, { root, threshold: [0, 0.01] });
     nodes.forEach(node => observer.observe(node));
     return () => { observing = false; observer.disconnect(); };
-  }, [query.data, older, foreground, clearing, confirmClear, channel, generation, qc]);
+  }, [query.data, older, foreground, clearing, confirmClear, channel, generation, qc, compact]);
 
   async function clear() {
     if (clearingRef.current) return;
@@ -377,7 +413,18 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     }
   }
 
+  useEffect(()=>{
+    if(compact && confirmClear)onExpand?.();
+  },[compact,confirmClear,onExpand]);
+  const lastReply=portrait ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
+  const failed=!!portrait && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
+  const preview=failed?"有消息未送达，点开重试":queued||generating?"正在回复…":lastReply?.content;
   return <>
+    {portrait && <div className="visit-person">
+      {preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
+      {portrait}
+    </div>}
+    {!compact && <>
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋内模拟 · 不催你"}</span>
       <span className="daily-chat-tools-actions">
         <button type="button" className="daily-chat-help-btn" aria-label="更多聊天操作" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>···</button>
@@ -393,7 +440,7 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
     }}>把这步加到现有草稿</button>}
     {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
-      <p id="clear-chat-desc">这段聊天、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响。</p>
+      <p id="clear-chat-desc">这段聊天、附件、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响。</p>
       <div><button type="button" className="room-expand" autoFocus disabled={clearing} onClick={() => setConfirmClear(false)}>取消</button>
       <button type="button" className="round-primary" disabled={clearing} onClick={() => void clear()}>{clearing ? "正在清空…" : "确认清空"}</button></div>
     </div></div>}
@@ -408,7 +455,8 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>
           : event.member === "notice" ? <div className="round-warning">{event.content} <button type="button" className="room-expand" disabled={retrying !== null || generating} onClick={event.retry}>重试这轮</button></div>
-          : <ChatMessage member={event.member}>{event.content}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
+          : <ChatMessage member={event.member}>{event.content}{event.attachmentName && <button type="button" className="chat-download" disabled={!event.requestId}
+            onClick={()=>event.requestId && void download(event.requestId)}>{event.requestId?"下载 · ":"附件 · "}{event.attachmentName}</button>}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
       {!historical && (queued ? <p className="round-muted" role="status">正在一起看你刚才发的话…</p>
@@ -417,14 +465,25 @@ function Conversation({ channel, generation, seedDraft, query }: { query: Return
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
     {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}
+    </>}
+    {compact && (error || query.isError) && <button type="button" role="alert" className="round-warning" onClick={onExpand}>{error || "聊天暂时无法同步，展开重试。"}</button>}
+    {attachment && <div className="chat-file"><span>{attachment.name} · 仅保存到聊天，AI 不读取文件</span>
+      <button type="button" onClick={()=>setAttachment()} aria-label="移除附件">×</button></div>}
     <form inert={confirmClear} className="daily-chat-compose round-form" onSubmit={e => {
       e.preventDefault();
-      if (!text.trim() || clearing || confirmClear || query.isPending || query.isError) return;
-      const draft: Pending = { requestId: crypto.randomUUID(), message: text.trim(), createdAt: Date.now(), state: "sending" };
-      goLatest(); setSeed(""); setText(""); void send(draft);
+      if ((!text.trim() && !attachment) || readingFile || clearing || confirmClear || query.isPending || query.isError) return;
+      const draft: Pending = { requestId: crypto.randomUUID(), message: text.trim() || "发送了一个附件", attachment, createdAt: Date.now(), state: "sending" };
+      goLatest(); setSeed(""); setText(""); setAttachment(); void send(draft);
     }}>
+      <label className="chat-clip" title="添加附件（最大 512 KB）">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m21 11-9 9a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.9l8-8"/></svg>
+        <input type="file" accept=".txt,.md,.csv,.pdf,.png,.jpg,.jpeg,.webp" aria-label="选择附件，最大 512 KB"
+          disabled={readingFile || clearing || confirmClear} onChange={event=>{
+            const file=event.target.files?.[0];event.target.value="";if(file)void attach(file);
+          }}/>
+      </label>
       <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onFocus={() => setShowHelp(false)} onChange={e => setText(e.target.value)} />
-      <button className="round-primary" type="submit" disabled={!text.trim() || clearing || confirmClear || query.isPending || query.isError}>发送</button>
+      <button className="round-primary" type="submit" disabled={(!text.trim() && !attachment) || readingFile || clearing || confirmClear || query.isPending || query.isError}>发送</button>
     </form>
   </>;
 }

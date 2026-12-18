@@ -42,10 +42,45 @@ export function resolveShanghaiWeather(mode:WeatherMode,reading:WeatherReading|n
   // continuous four-phase sky handles the current Shanghai time.
   return {mix:CLEAR_WEATHER,label:PHASE_LABEL[phase]};
 }
-export function useShanghaiWeather(){
+export type WeatherCity = {name:string; region:string; latitude:number; longitude:number};
+const cityKey = "ai-xiao-tuan-dui:weather-city";
+const shanghai:WeatherCity = {name:"上海",region:"中国",latitude:31.2304,longitude:121.4737};
+function validCity(city:Partial<WeatherCity> | null):city is WeatherCity {
+  return !!city && typeof city.name==="string" && !!city.name.trim() && typeof city.region==="string" &&
+    typeof city.latitude==="number" && Math.abs(city.latitude)<=90 &&
+    typeof city.longitude==="number" && Math.abs(city.longitude)<=180;
+}
+export function loadWeatherCity():WeatherCity {
+  try {
+    const saved=JSON.parse(localStorage.getItem(cityKey) ?? "null");
+    if(validCity(saved))return saved;
+  } catch { /* No storage in private webviews. */ }
+  return shanghai;
+}
+export function saveWeatherCity(city:WeatherCity) {
+  try { localStorage.setItem(cityKey,JSON.stringify(city)); } catch { /* Use session state. */ }
+}
+export async function searchWeatherCities(name:string,signal:AbortSignal):Promise<WeatherCity[]> {
+  const params=new URLSearchParams({name,count:"6",language:"zh",format:"json"});
+  const response=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+params,{signal});
+  if(!response.ok)throw Error("City search unavailable");
+  const data=await response.json() as {results?:Array<Partial<WeatherCity> & {admin1?:string;country?:string}>};
+  return (data.results ?? []).map(({name,latitude,longitude,admin1,country})=>({
+    name,latitude,longitude,region:[admin1,country].filter(Boolean).join(" · ")
+  })).filter(validCity);
+}
+function weatherEndpoint(city:WeatherCity) {
+  const url=new URL(ENDPOINT);
+  url.searchParams.set("latitude",String(city.latitude));
+  url.searchParams.set("longitude",String(city.longitude));
+  return url.href;
+}
+export function useCityWeather(city:WeatherCity){
+  const endpoint=weatherEndpoint(city);
   const [reading,setReading]=useState<WeatherReading|null>(null);
   const [status,setStatus]=useState<WeatherStatus>("loading");
   useEffect(()=>{
+    setReading(null);setStatus("loading");
     let stopped=false,lastAttempt=0,lastReadingAt=0,active:AbortController|null=null;
     async function refresh(){
       if(stopped||document.hidden)return;
@@ -55,7 +90,7 @@ export function useShanghaiWeather(){
       const request=new AbortController();active=request;
       const timeout=window.setTimeout(()=>request.abort(),10000);
       try{
-        const response=await fetch(ENDPOINT,{signal:request.signal});
+        const response=await fetch(endpoint,{signal:request.signal});
         if(!response.ok)throw Error("Weather service unavailable");
         const data=await response.json() as {current?:Record<string,unknown>};
         if(!data.current)throw Error("Weather data unavailable");
@@ -71,6 +106,6 @@ export function useShanghaiWeather(){
     const resume=()=>{if(!document.hidden)void refresh();};
     document.addEventListener("visibilitychange",resume);
     return()=>{stopped=true;active?.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",resume);};
-  },[]);
+  },[endpoint]);
   return {reading,status};
 }

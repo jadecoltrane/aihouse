@@ -1,18 +1,18 @@
-import { Activity, useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
 import { displaySeats, displayMemberName } from "./teamSeats";
 import { TeamBar } from "./TeamBar";
-import { DrawerSheet } from "./VillaDrawer";
-import { DailyChat, DailyChatPresence, chatLabel } from "./DailyChat";
+import { DailyChatPresence } from "./DailyChat";
+import { RESIDENT_IDS } from "./galgame";
+import { PhoneButton, ResidentVisit, VillaPhone, type PhoneTab } from "./VillaPhone";
 import { HouseView, useRoomJournal } from "./RoomJournal";
 import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
-import { useShanghaiWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
+import { loadWeatherCity, saveWeatherCity, useCityWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
 import {VillaHud} from "./VillaHud";
-import {VillaSheet} from "./VillaSheet";
-import {defaultSheetHeight,isMemberChatId,memberChatSheet,type ChatSheet,type MemberChatId,type SceneAction,type SheetHeight,type DayMode} from "./villaInteraction";
+import {isMemberChatId,type MemberChatId,type SceneAction,type DayMode} from "./villaInteraction";
 import "./villaUI.css";
 import {
   PHASE_LOOK,
@@ -23,8 +23,8 @@ import {
   type RoomName,
 } from "./houseConfig";
 
-// App owns only camera, HUD and one drawer selection. Member status queries
-// remain in TeamBar and mounted drawer content, never in the whole villa.
+// App owns only camera, HUD and navigation. Member status queries
+// remain in TeamBar and mounted panels, never in the whole villa.
 function elapsedText(iso: string): string {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "刚开始";
@@ -55,13 +55,17 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
   gpt: ["安静地看书", "整理工具中", "随时准备帮忙"],
 };
 
-type Sheet = (ChatSheet & {fromMain?:boolean})|{kind:"member";memberId:MemberChatId}|{kind:"detail"}|{kind:"house"}|{kind:"drawer"};
+type Page = { kind: "phone"; tab: PhoneTab } | { kind: "focus"; member: MemberChatId };
+const rooms: Record<MemberChatId, RoomName> = {
+  chii: "花房", gemini: "工作室", grok: "茶室", gpt: "书房",
+};
+
 export function App() {
-  const [sheet,setSheet]=useState<Sheet|null>(null);
-  const [height,setHeight]=useState<SheetHeight>(65);
+  const [page, setPage] = useState<Page | null>(null);
   const [pure,setPure]=useState(false);
   const [weatherMode,setWeatherMode]=useState<WeatherMode>("live");
-  const {reading:shanghai,status:weatherStatus}=useShanghaiWeather();
+  const [city,setCity]=useState(loadWeatherCity);
+  const {reading,status}=useCityWeather(city);
   const [autoPhase,setAutoPhase]=useState<DayPhase>(()=>dayPhaseForHour(shanghaiHour(new Date())));
   useEffect(()=>{
     const refresh=()=>{const hour=shanghaiHour(new Date());setAutoPhase(dayPhaseForHour(hour));};
@@ -70,7 +74,7 @@ export function App() {
   },[]);
   const [dayMode,setDayMode]=useState<DayMode>("auto");
   const dayPhase=dayMode==="auto"?autoPhase:dayMode;
-  const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,shanghai,weatherStatus,dayPhase);
+  const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,reading,status,dayPhase);
   const [floorView,setFloorView]=useState<FloorView>(()=>loadSavedCameraView()?.floorView??"daily");
   const [floorViewSignal,setFloorViewSignal]=useState(0);
   const [focusRoom,setFocusRoom]=useState<RoomName|null>(()=>loadSavedCameraView()?.focusRoom??null);
@@ -78,182 +82,62 @@ export function App() {
     setFocusRoom(null);setFloorView(view);
     setFloorViewSignal(n=>n+1);
   },[]);
-  const close=useCallback(()=>setSheet(null),[]);
-  const open=useCallback((next:Sheet)=>{setHeight(defaultSheetHeight(next.kind, next.kind === "chat" && next.channel === "group"));setSheet(next);},[]);
-  const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open(memberChatSheet(memberId));},[open]);
-  const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
-  const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
-  const [drawerHeight, setDrawerHeight] = useState<SheetHeight>(defaultSheetHeight("drawer"));
-  const fromProject = sheet?.kind === "chat" && !!sheet.draft;
-  const openStepChat = useCallback((memberId: MemberChatId, text: string) => {
-    setDrawerHeight(height);
-    open(memberChatSheet(memberId, false, { id: Date.now(), text }));
-  }, [height, open]);
-  const returnToProject = () => {
-    setHeight(drawerHeight);
-    setSheet({ kind: "drawer" });
-  };
-  const onSceneAction=useCallback((action:SceneAction)=>{
-    if(action==="restore"){setPure(false);return;}
-    if(action==="journal"||action==="projects"){open({kind:"drawer"});return;}
+  // A member visit is temporary. Keep the user's floor separate from the room.
+  const member = page?.kind === "focus" ? page.member : null;
+  const phone = page?.kind === "phone";
+  const close = useCallback(() => setPage(null), []);
+  const openCard = useCallback((id:string) => {
+    if (isMemberChatId(id)) setPage({kind:"focus", member:id});
+  }, []);
+  const openDrawer = useCallback(() => setPage({kind:"phone",tab:"主页"}), []);
+  const onSceneAction = useCallback((action: SceneAction) => {
+    if (action === "restore") { setPure(false); return; }
+    if (action === "journal" || action === "projects") {
+      setPage({kind:"phone",tab:"工作台"}); return;
+    }
     goFloorView(action);
-  },[open,goFloorView]);
-  const togglePure=useCallback(()=>{setSheet(null);setPure(v=>!v);},[]);
-  // 工作台数据预热；旧会议和屋规按需打开，不在进屋时读取旧手账。
-  const queryClient = useQueryClient();
+  }, [goFloorView]);
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      void queryClient.prefetchQuery({ queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}), staleTime: 15000 });
-    }, 1200);
-    return () => window.clearTimeout(t);
-  }, [queryClient]);
-  useEffect(()=>{if(!pure)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setPure(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[pure]);
-  return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")} style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
+    if (!pure) return;
+    const restore = (event: KeyboardEvent) => { if (event.key === "Escape") setPure(false); };
+    window.addEventListener("keydown",restore);
+    return () => window.removeEventListener("keydown",restore);
+  }, [pure]);
+  return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")}
+    style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <DailyChatPresence/>
-    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!sheet} onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
-      <Scene3D panelHeight={sheet ? height : 0} weather={weather} autoTime={dayMode==="auto"} dayPhase={dayPhase} floorView={floorView} floorViewSignal={floorViewSignal} focusRoom={focusRoom} pure={pure} onSceneAction={onSceneAction}/>
-      {!sheet&&<button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?"恢复界面":"隐藏界面"} onClick={togglePure}>
-        <span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>{!pure&&<path d="m4 3 16 18"/>}</svg></span>
-      </button>}
-      {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDayMode={setDayMode} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})} weatherText={weatherLabel}/>}
+    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!page}
+      onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
+      <Scene3D panelHeight={phone ? 100 : member ? 52 : 0} weather={weather} autoTime={dayMode==="auto"}
+        dayPhase={dayPhase} floorView={member ? "focus" : floorView}
+        floorViewSignal={member ? -1 - RESIDENT_IDS.indexOf(member) : floorViewSignal}
+        focusRoom={member ? rooms[member] : focusRoom} pure={pure} onSceneAction={onSceneAction}/>
+      {!page && <>
+        {!pure && <PhoneButton onOpen={openDrawer}/>}
+        <button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?'恢复界面':'隐藏界面，长按场景恢复'} onClick={()=>setPure(!pure)}>
+          <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>
+            {!pure&&<path d="m4 3 16 18"/>}
+          </svg></span>
+        </button>
+      </>}
     </main>
-    <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
-    {(sheet?.kind === "drawer" || fromProject) && (
-      <Activity mode={fromProject ? "hidden" : "visible"}>
-        <DrawerSheet height={fromProject ? drawerHeight : height} onHeight={setHeight} onClose={close} onStepChat={openStepChat}/>
-      </Activity>
-    )}
-    {sheet?.kind==="member"&&<div className="villa-member-bubble" role="dialog" aria-label="成员状态">
-      <button type="button" className="villa-member-bubble-close" aria-label="关闭成员状态" onClick={close}>×</button>
-      <MemberSheet key={sheet.memberId} memberId={sheet.memberId} onChat={()=>open(memberChatSheet(sheet.memberId))} onGroupChat={()=>open(memberChatSheet(sheet.memberId,true))}/>
-    </div>}
-    {sheet?.kind==="chat"&&<VillaSheet label={sheet.channel==="group"?chatLabel(sheet.channel):"和 "+chatLabel(sheet.channel)+" 聊天"} header={
-      <div className="villa-chat-header">
-        {fromProject ? <button type="button" className="villa-chat-back" aria-label="返回原项目" onClick={returnToProject}>‹</button>
-          : null}
-        <h2>{chatLabel(sheet.channel)}</h2>
-      </div>
-    } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
-      <DailyChat channel={sheet.channel} seedDraft={sheet.draft}/>
-    </VillaSheet>}
-    {sheet?.kind==="detail"&&<VillaSheet label="成员状态 · 最近动态" height={height} onHeight={setHeight} onClose={close}><DetailDrawer/></VillaSheet>}
-    {sheet?.kind==="house"&&<VillaSheet label="屋规和共同记忆" height={height} onHeight={setHeight} onClose={close}><HouseSheet/></VillaSheet>}
+    <TeamBar hidden={pure || !!page} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
+    {member && <ResidentVisit key={member} member={member} room={rooms[member]} onClose={close}
+      onMember={openCard} onDetails={openDrawer}/>}
+    {page?.kind === "phone" && <VillaPhone initialTab={page.tab} onClose={close} city={city}
+      onCity={next=>{saveWeatherCity(next);setCity(next);setWeatherMode("live");}}
+      weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
+      details={<DetailDrawer/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
+        view={floorView} onView={next=>{goFloorView(next);close();}}
+        weatherMode={weatherMode} onWeatherMode={setWeatherMode} house={<HouseSheet/>}/>}/>}
   </div>;
 }
 
-/**
- * 工作台主入口：保留已有待拍板数，不改变角标逻辑。
- */
-function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
-  const query = useQuery({
-    queryKey: ["workbenchCards"],
-    queryFn: () => api.listWorkbenchCards({}),
-    refetchInterval: 20000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    staleTime: 15000,
-  });
-  const meetingCount = query.data?.meetingCount ?? 0;
-  const pending = (query.data?.cards ?? []).filter(c=>c.status==="waiting");
-  const milestones = (query.data?.projects ?? []).filter(p=>p.milestonePendingApproval &&
-    !pending.some(c=>(c.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() || "粉色别墅")===p.name));
-  const waiting = meetingCount + pending.length + milestones.length;
-  return (
-    <button
-      type="button"
-      className="villa-more-btn villa-workbench-entry"
-      aria-label={waiting > 0 ? `打开工作台，有 ${waiting} 件事等你拍板` : "打开工作台"}
-      onClick={onOpen}
-    >
-      工作台
-      {waiting > 0 && <span className="villa-journal-badge" aria-hidden="true">{waiting}</span>}
-    </button>
-  );
-}
-
-/** 屋规 · 共同记忆：从右下「更多」进来，不再占抽屉右上角。 */
 function HouseSheet() {
   const journal = useRoomJournal();
   return <div className="villa-journal">{journal.isError && <p role="alert">屋规和共同记忆暂时没同步上。<button type="button" className="room-expand" onClick={() => void journal.refetch()}>再试一次</button></p>}
     {(!journal.isError || journal.data) && <HouseView data={journal.data} />}</div>;
-}
-
-/** 成员小气泡：状态和聊天入口，不占大半屏。 */
-function MemberSheet({ memberId, onChat, onGroupChat }: { memberId: MemberChatId; onChat: () => void; onGroupChat: () => void }) {
-  const memberStatus = useQuery({
-    queryKey: ["memberStatus"],
-    queryFn: () => api.getMemberStatus({}),
-    refetchInterval: TEAM_POLL_MS,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
-  const idleCardLine = useIdleCardLines(members);
-  const shown = members.filter((m) => m.id === memberId);
-  return (
-    <div className="villa-detail-content">
-      {memberStatus.isError && <p role="alert">成员状态暂时没同步上。<button className="room-expand" onClick={()=>void memberStatus.refetch()}>重试</button></p>}
-      {memberStatus.isPending ? (
-        <p className="px-1 text-sm text-[var(--dim)]">正在找室友…</p>
-      ) : memberStatus.isError && !shown.length ? null : shown.length === 0 ? (
-        <p className="px-1 text-sm text-[var(--dim)]">这位成员暂时不在。</p>
-      ) : (
-        <section aria-label="成员状态" className="space-y-1.5">
-          {shown.map((m) => {
-            const meta = STATUS_META[m.status];
-            const dotColor = statusDotColor(m.status, m.activity);
-            return (
-              <div
-                key={m.id}
-                className="flex items-center gap-2.5 rounded-2xl bg-[var(--bg)] px-3 py-2"
-              >
-                <span className="relative shrink-0">
-                  <MemberHead figure={m.animal} status={m.status} size={42} />
-                  <span
-                    className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--bg)]"
-                    style={{ background: dotColor }}
-                  />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
-                    <span className="font-bold">{m.name}</span>
-                    <span className="truncate text-xs text-[var(--dim)]">{m.role}</span>
-                  </span>
-                  <span className="mt-0.5 block truncate text-sm text-[var(--dim)]">
-                    {m.status === "working"
-                      ? m.task || meta.hint
-                      : (idleCardLine[m.id] ?? "休息中")}
-                  </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span
-                    className="inline-block rounded-full px-2.5 py-1 text-xs font-bold"
-                    style={{
-                      background: `color-mix(in srgb, ${dotColor} 16%, transparent)`,
-                      color: "var(--text)",
-                    }}
-                  >
-                    {meta.label}
-                  </span>
-                  <span className="mt-1 block text-[11px] text-[var(--dim)]">
-                    {m.status === "working"
-                      ? elapsedText(m.updated_at)
-                      : `休息中 · ${relTime(m.updated_at)}`}
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      )}
-      <div className="villa-member-chat-actions">
-        <button type="button" className="villa-member-chat-primary" onClick={onChat}>和 {chatLabel(memberId)} 聊天</button>
-        <button type="button" className="villa-member-chat-secondary" onClick={onGroupChat}>全屋群聊</button>
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -281,6 +165,8 @@ function DetailDrawer() {
   });
 
   const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
+  const [allActivity,showActivity]=useState(false);
+  const [allMilestones,showMilestones]=useState(false);
   const activity = team.data?.activity ?? [];
   const milestones = team.data?.milestones ?? [];
   const completedTotal = team.data?.completed_total ?? 0;
@@ -344,7 +230,7 @@ function DetailDrawer() {
                 <p className="mt-2 px-1 text-sm text-[var(--dim)]">还没有动态。</p>
               ) : (
                 <ul className="mt-1.5 space-y-0.5">
-                  {activity.map((a) => (
+                  {activity.slice(0,allActivity ? undefined : 3).map((a) => (
                     <li
                       key={a.id}
                       className="flex items-baseline gap-2 rounded-xl px-2 py-1.5 text-[13px]"
@@ -358,6 +244,8 @@ function DetailDrawer() {
                   ))}
                 </ul>
               )}
+              {activity.length>3 && <button type="button" className="room-expand" aria-expanded={allActivity}
+                onClick={()=>showActivity(!allActivity)}>{allActivity?"收起":"查看全部动态"}</button>}
             </section>
             <section aria-label="完成记录" className="mt-3">
               <h2 className="px-1 text-sm font-bold">
@@ -369,7 +257,7 @@ function DetailDrawer() {
                 <p className="mt-2 px-1 text-sm text-[var(--dim)]">还没有完成记录。</p>
               ) : (
                 <ul className="mt-1.5 space-y-0.5">
-                  {milestones.map((m) => (
+                  {milestones.slice(0,allMilestones ? undefined : 3).map((m) => (
                     <li
                       key={m.id}
                       className="flex items-baseline gap-2 rounded-xl px-2 py-1.5 text-[13px]"
@@ -384,6 +272,8 @@ function DetailDrawer() {
                   ))}
                 </ul>
               )}
+              {milestones.length>3 && <button type="button" className="room-expand" aria-expanded={allMilestones}
+                onClick={()=>showMilestones(!allMilestones)}>{allMilestones?"收起":"查看全部记录"}</button>}
             </section>
       </div>
   );

@@ -20,21 +20,26 @@ test("each of the four avatar seats opens only its own conversation; group is a 
   assert.equal(defaultSheetHeight("drawer"), 70);
 });
 
-test("avatars open personal chat directly; group has a main entrance; workbench owns neither (source wiring)", () => {
+test("avatars open personal chat directly; group has a phone entrance; workbench owns neither (source wiring)", () => {
   const source = name => readFileSync(new URL("../client/src/" + name, import.meta.url), "utf8");
   const app = source("App.tsx");
-  assert.match(app, /<\/main>\s*<TeamBar hidden=\{pure\|\|\(!!sheet&&sheet.kind!=="member"\)\}/);
-  assert.match(app, /onChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId\)\)\}/);
-  assert.match(app, /onGroupChat=\{\(\)=>open\(memberChatSheet\(sheet.memberId,true\)\)\}/);
-  assert.match(app, /if\(isMemberChatId\(memberId\)\)open\(memberChatSheet\(memberId\)\)/);
-  assert.match(app, /aria-label="返回原项目" onClick=\{returnToProject\}/);
-  assert.match(app, /<DailyChat channel=\{sheet.channel\}/);
+  const phone = source("VillaPhone.tsx");
+  assert.match(app, /<TeamBar hidden=\{pure \|\| !!page\}/);
+  assert.match(app, /if \(isMemberChatId\(id\)\) setPage\(\{kind:"focus", member:id\}\)/);
+  assert.match(app, /<ResidentVisit key=\{member\}/);
+  assert.match(phone, /<TeamBar hidden=\{false\} onOpenCard=\{onMember\}/);
+  assert.match(phone, /<DailyChat channel=\{member\} compact=\{!expanded\}/);
+  assert.match(phone, /aria-label="返回原项目"/);
+  assert.match(phone, /<DailyChat key=\{channel\} channel=\{channel\}/);
+  assert.match(phone, /channelButton\("group","普通群聊"\)/);
+  assert.match(phone, /channelButton\("agenda","会议群"\)/);
+  assert.match(phone, /chat\("agenda",m.id\)/);
+  assert.match(phone, /disabled title="暂未开放">朋友圈/);
+  assert.doesNotMatch(source("Workbench.tsx"),/AgendaPanel|pendingMeetings|meetingCount/);
   const drawer = source("VillaDrawer.tsx");
   assert.doesNotMatch(drawer, /DailyChat/);
   assert.doesNotMatch(drawer, /<JournalView|<AgendaPanel/);
   assert.match(drawer, /<WorkbenchPanel /);
-  assert.match(app, /onGroupChat=\{\(\)=>open\(\{\.\.\.memberChatSheet\("chii",true\),fromMain:true\}\)\}/);
-  assert.match(source("VillaHud.tsx"), /villa-primary-nav/);
   const chat = source("DailyChat.tsx");
   assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{query.data.generation === seedGeneration.current \? seedDraft : undefined\}/);
   assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
@@ -47,7 +52,7 @@ test("avatars open personal chat directly; group has a main entrance; workbench 
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
-  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.forEach/);
   const bubbles = source("VillaChat.tsx");

@@ -252,6 +252,8 @@ export const dailyChatInputs = sqliteTable("daily_chat_inputs", {
   generation: integer("generation").notNull(),
   message: text("message").notNull(),
   createdAt: integer("created_at").notNull(),
+  attachmentName: text("attachment_name"),
+  attachmentData: text("attachment_data"),
   turnSeq: integer("turn_seq").references(() => dailyChatTurns.seq, { onDelete: "cascade" }),
 }, table => [
   index("daily_chat_inputs_turn_idx").on(table.turnSeq, table.createdAt),
