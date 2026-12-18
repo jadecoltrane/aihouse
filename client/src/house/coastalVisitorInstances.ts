@@ -1,6 +1,6 @@
 import * as T from "three";
 
-type Source = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>;
+type Source = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial | T.MeshBasicMaterial>;
 type Batch = { mesh: T.InstancedMesh; sources: Source[]; tinted: boolean };
 
 function drawSignature(material:T.MeshLambertMaterial) {
@@ -34,12 +34,12 @@ export function bindCoastalVisitorInstances(
   const buckets = new Map<string, {sources:Source[];tint:boolean}>();
   host.traverse(object => {
     if (!(object instanceof T.Mesh) || object instanceof T.InstancedMesh || object instanceof T.SkinnedMesh ||
-      !geometryFamily.has(object.geometry) || !(object.material instanceof T.MeshLambertMaterial) ||
+      !geometryFamily.has(object.geometry) || !(object.material instanceof T.MeshLambertMaterial || object.material instanceof T.MeshBasicMaterial) ||
       object.material.transparent || !object.material.depthWrite || object.material.depthTest === false ||
-      object.material.vertexColors || object.material.side !== T.FrontSide ||
+      object.material.vertexColors || object.material.side === T.BackSide ||
       object.material.alphaTest !== 0 || object.material.polygonOffset ||
       object.layers.mask !== 1 || object.castShadow || object.receiveShadow || object.renderOrder !== 0) return;
-    const signature = tintFamily?.has(object.geometry) ? drawSignature(object.material) : null;
+    const signature = object.material instanceof T.MeshLambertMaterial && tintFamily?.has(object.geometry) ? drawSignature(object.material) : null;
     const key = object.geometry.uuid + ":" + (signature ?? object.material.uuid);
     let bucket = buckets.get(key);
     if (!bucket) buckets.set(key, bucket = {sources:[],tint:signature!==null});

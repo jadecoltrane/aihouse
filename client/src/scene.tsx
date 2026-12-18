@@ -1,3 +1,4 @@
+import { settledFaces } from "./house/settledFaces";
 import { attachVillaResidents, type ResidentAssets } from "./villaResidents";
 import chiiGlb from "./assets/models/chii.glb";
 import geminiGlb from "./assets/models/gemini.glb";
@@ -184,9 +185,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const bindVisitors=coastalActors?.userData.bindVisitorInstances as
       (()=>ReturnType<typeof bindCoastalVisitorInstances>)|undefined;
     let visitors:ReturnType<typeof bindCoastalVisitorInstances>|undefined;
+    const faces=settledFaces(scene);
+    let settled=false;
     scene.onBeforeRender=(_renderer,_scene,renderCamera)=>{
       if(mobileBudget&&!visitors)visitors=bindVisitors?.();
       visitors?.prepare(renderCamera,mobileBudget);
+      if(settled)faces.prepare(renderCamera);
     };
     const setCoastalWeather=coastalActors?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
@@ -650,6 +654,18 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         return;
       }
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      const qualityChanged=syncDrawingBuffer();
+      const reduceMotion=motionPreference.matches;
+      const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
+      const dayModeChanged=modeKey()!==previousMode;
+      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion);
+      const due = shouldPaintScene(now, lastPaint, mobileBudget, false, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic);
+      // Once settled, skip controls, wall traversal and picking between paints.
+      // Gestures, fly-to, resize and lighting changes bypass the idle gate.
+      if (settled && !due && !pointerMoving && !tween && now >= coastUntil && !shadowRefreshQueued) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       const cameraAnimating = tween !== null;
@@ -715,12 +731,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(distance<12)house.setNearDetail(true);
         else if(distance>14)house.setNearDetail(false);
       }
-      const qualityChanged=syncDrawingBuffer();
-      const reduceMotion=motionPreference.matches;
-      const targetWeather=propsRef.current.weather??CLEAR_WEATHER;
-      const dayModeChanged=modeKey()!==previousMode;
-      const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion);
-      if (shouldPaintScene(now, lastPaint, mobileBudget, moving, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic)) {
+      if (moving || due || renderer.shadowMap.needsUpdate) {
         const dt = Math.min(0.1, Math.max(0, (now - lastPaint) / 1000));
         if (!reduceMotion) effectsTime += dt;
         const weatherChanged=blendWeather(weather,targetWeather,dt,reduceMotion);
@@ -749,7 +760,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
           trimCoast=bindMobileCoastFrustum(coastLand);
         }
         trimCoast?.(camera,mobileBudget,!moving);
-        renderer.render(scene, camera);
+        settled=mobileBudget&&!moving;
+        try { renderer.render(scene, camera); } finally { if(settled)faces.restore(); }
         lastPaint = now;
         resumePaint = false;
       }
@@ -803,6 +815,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       picker.dispose();
       controls.dispose();
       residents.dispose();
+      faces.dispose();
       visitors?.dispose();
       house.dispose();
       sun.shadow.dispose();

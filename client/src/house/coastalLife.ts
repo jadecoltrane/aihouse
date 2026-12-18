@@ -493,6 +493,54 @@ export function createCoastalLifeActors(
     parent.add(g);
   };
 
+  // One immutable geometry per repeated part. Instances still follow each
+  // actor's own transform, weather visibility and changing outfit.
+  const mainShape = new T.Shape();
+  mainShape.moveTo(0, 0.28);
+  mainShape.lineTo(0, 1.84);
+  mainShape.lineTo(-0.78, 0.30);
+  mainShape.closePath();
+  const jibShape = new T.Shape();
+  jibShape.moveTo(0, 0.34);
+  jibShape.lineTo(0, 1.64);
+  jibShape.lineTo(0.68, 0.32);
+  jibShape.closePath();
+  const parts = {
+    tailLight: new T.SphereGeometry(0.028, 6, 5),
+    headlight: new T.SphereGeometry(0.034, 6, 5),
+    mastLamp: new T.SphereGeometry(0.042, 6, 5),
+    kayakVest: new T.CylinderGeometry(0.08, 0.10, 0.28, 7),
+    stripe: new T.BoxGeometry(0.58, 0.07, 1.50),
+    jibSail: new T.ShapeGeometry(jibShape),
+    mainSail: new T.ShapeGeometry(mainShape),
+    tileGeo: new T.BoxGeometry(0.31, 0.016, 0.27),
+    swimArm: new T.CylinderGeometry(0.025, 0.028, 0.24, 5).translate(0, 0, 0.11),
+    beachBall: new T.SphereGeometry(0.155, 8, 6),
+    topGeo: new T.CylinderGeometry(0.28, 0.28, 0.04, 10),
+    legGeo: new T.CylinderGeometry(0.024, 0.032, 0.43, 6),
+    patchGeo: new T.SphereGeometry(0.095, 7, 6),
+    floatTorso: new T.CylinderGeometry(0.08, 0.11, 0.20, 8),
+    swimTorso: new T.CapsuleGeometry(0.082, 0.26, 4, 8),
+    sailboatHull: new T.BoxGeometry(0.56, 0.24, 1.52),
+    bowGeo: new T.ConeGeometry(0.32, 0.62, 4),
+    mastGeo: new T.CylinderGeometry(0.018, 0.026, 1.85, 6),
+    carBody: new T.BoxGeometry(0.44, 0.22, 0.94),
+    hoodGeo: new T.BoxGeometry(0.40, 0.09, 0.30),
+    windshieldGeo: new T.BoxGeometry(0.38, 0.16, 0.04),
+    roofMeshGeo: new T.BoxGeometry(0.38, 0.18, 0.44),
+    driverTorsoGeo: new T.CylinderGeometry(0.06, 0.08, 0.18, 7),
+    driverHeadGeo: new T.SphereGeometry(0.072, 7, 6),
+    driverHatGeo: new T.CylinderGeometry(0.115, 0.125, 0.025, 8),
+    wheelGeo: new T.CylinderGeometry(0.095, 0.095, 0.06, 10),
+    poleGeo: new T.CylinderGeometry(0.014, 0.014, 0.48, 5),
+    passengerBody: new T.CylinderGeometry(0.065, 0.09, 0.22, 7),
+    passengerHead: new T.SphereGeometry(0.075, 7, 6),
+    passengerHair: new T.SphereGeometry(0.080, 7, 5),
+    kayakHull: new T.CapsuleGeometry(0.15, 0.95, 5, 10),
+    kayakerHead: new T.SphereGeometry(0.09, 7, 6),
+    paddleGeo: new T.CylinderGeometry(0.012, 0.012, 1.15, 5),
+  };
+
   // --- 0A. 白天专属野餐毯与露天咖啡座（静坐场景，夜晚收起） ---
   const dayPeakGroup = new T.Group();
   dayPeakGroup.name = "coastal_day_peak_life";
@@ -526,10 +574,9 @@ export function createCoastalLifeActors(
     const gx = -10.6, gz = 4.4;
     const ging = new T.Group();
     ging.position.set(gx, shoreFn ? coastalGroundHeight(gx,gz,shoreFn) : .016, gz);
-    const tileGeo = new T.BoxGeometry(0.31, 0.016, 0.27);
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
-        const sq = new T.Mesh(tileGeo, (r + c) % 2 === 0 ? creamMat : lambert(0xecc8d2));
+        const sq = new T.Mesh(parts.tileGeo, (r + c) % 2 === 0 ? creamMat : lambert(0xecc8d2));
         sq.position.set(-0.48 + c * 0.32, 0.008, -0.42 + r * 0.28);
         ging.add(sq);
       }
@@ -546,7 +593,7 @@ export function createCoastalLifeActors(
 
     // 沙滩球点缀
     for (const [bx, bz, col] of [[2.8, 17.4, BERRY], [-10.8, 13.0, SKY], [11.8, 15.2, BUTTER]] as const) {
-      const sb = new T.Mesh(new T.SphereGeometry(0.155, 8, 6), lambert(col));
+      const sb = new T.Mesh(parts.beachBall, lambert(col));
       sb.position.set(bx, (shoreFn ? coastalGroundHeight(bx,bz,shoreFn) : .016)+.150, bz);
       dayPeakGroup.add(sb);
     }
@@ -565,9 +612,9 @@ export function createCoastalLifeActors(
   outdoorFurnitureGroup.name = "coastal_outdoor_tables";
   for (const [tx, tz] of MARKET_TABLES) {
     const ty = shoreFn ? coastalGroundHeight(tx, tz, shoreFn) : .016;
-    const top = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.04, 10), creamMat);
+    const top = new T.Mesh(parts.topGeo, creamMat);
     top.position.set(tx, ty + 0.44, tz);
-    const leg = new T.Mesh(new T.CylinderGeometry(0.024, 0.032, 0.43, 6), creamMat);
+    const leg = new T.Mesh(parts.legGeo, creamMat);
     leg.position.set(tx, ty + 0.215, tz);
     const bulb = new T.Mesh(new T.SphereGeometry(0.042, 8, 6),
       new T.MeshBasicMaterial({ color: WARM_BULB }));
@@ -608,12 +655,12 @@ export function createCoastalLifeActors(
     // Cute pastel stripe patches around the swim ring
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI * 0.5;
-      const patch = new T.Mesh(new T.SphereGeometry(0.095, 7, 6), creamMat);
+      const patch = new T.Mesh(parts.patchGeo, creamMat);
       patch.scale.set(0.65, 0.92, 0.65);
       patch.position.set(cos(a) * 0.28, 0.05, sin(a) * 0.28);
       g.add(patch);
     }
-    const torso = new T.Mesh(new T.CylinderGeometry(0.08, 0.11, 0.20, 8), lambert(fs.suitHex));
+    const torso = new T.Mesh(parts.floatTorso, lambert(fs.suitHex));
     torso.position.y = 0.12;
     const head = new T.Mesh(headGeo, skinMat);
     head.position.y = 0.29;
@@ -644,7 +691,7 @@ export function createCoastalLifeActors(
   for (const ls of lapSpecs) {
     const g = new T.Group();
     // Reclined swimming torso along +Z
-    const torso = new T.Mesh(new T.CapsuleGeometry(0.082, 0.26, 4, 8), lambert(ls.suitHex));
+    const torso = new T.Mesh(parts.swimTorso, lambert(ls.suitHex));
     torso.rotation.x = Math.PI / 2;
     torso.position.set(0, 0.03, -0.05);
     const head = new T.Mesh(headGeo, skinMat);
@@ -652,11 +699,9 @@ export function createCoastalLifeActors(
     const cap = new T.Mesh(hairGeo, lambert(ls.capHex));
     cap.scale.set(1.02, 0.72, 1.02);
     cap.position.set(0, 0.145, 0.17);
-    const sArmGeo = new T.CylinderGeometry(0.025, 0.028, 0.24, 5);
-    sArmGeo.translate(0, 0, 0.11);
-    const armL = new T.Mesh(sArmGeo, skinMat);
+    const armL = new T.Mesh(parts.swimArm, skinMat);
     armL.position.set(-0.11, 0.07, 0.06);
-    const armR = new T.Mesh(sArmGeo, skinMat);
+    const armR = new T.Mesh(parts.swimArm, skinMat);
     armR.position.set(0.11, 0.07, 0.06);
     const ripple = new T.Mesh(rippleGeo, rippleMat);
     ripple.scale.set(0.95, 1, 1.35);
@@ -734,36 +779,26 @@ export function createCoastalLifeActors(
     const sailMatA = new T.MeshLambertMaterial({ color: cfg.sailA, side: T.DoubleSide });
     const sailMatB = new T.MeshLambertMaterial({ color: cfg.sailB, side: T.DoubleSide });
 
-    const hull = new T.Mesh(new T.BoxGeometry(0.56, 0.24, 1.52), hullMat);
+    const hull = new T.Mesh(parts.sailboatHull, hullMat);
     hull.position.set(0, 0.05, 0);
-    const bow = new T.Mesh(new T.ConeGeometry(0.32, 0.62, 4), hullMat);
+    const bow = new T.Mesh(parts.bowGeo, hullMat);
     bow.rotation.x = Math.PI / 2;
     bow.rotation.z = Math.PI / 4;
     bow.scale.set(1.2, 1, 0.56);
     bow.position.set(0, 0.06, 0.98);
-    const stripe = new T.Mesh(new T.BoxGeometry(0.58, 0.07, 1.50), sailMatA);
+    const stripe = new T.Mesh(parts.stripe, sailMatA);
     stripe.position.set(0, 0.12, 0);
-    const mast = new T.Mesh(new T.CylinderGeometry(0.018, 0.026, 1.85, 6), mastMat);
+    const mast = new T.Mesh(parts.mastGeo, mastMat);
     mast.position.set(0, 1.0, 0.08);
-    const mastLamp = new T.Mesh(new T.SphereGeometry(0.042, 6, 5), mastLampMat);
+    const mastLamp = new T.Mesh(parts.mastLamp, mastLampMat);
     mastLamp.position.set(0, 1.94, 0.08);
     mastLamp.visible = false;
 
-    const mainShape = new T.Shape();
-    mainShape.moveTo(0, 0.28);
-    mainShape.lineTo(0, 1.84);
-    mainShape.lineTo(-0.78, 0.30);
-    mainShape.closePath();
-    const mainSail = new T.Mesh(new T.ShapeGeometry(mainShape), sailMatA);
+    const mainSail = new T.Mesh(parts.mainSail, sailMatA);
     mainSail.rotation.y = Math.PI / 2;
     mainSail.position.set(0.02, 0, 0.06);
 
-    const jibShape = new T.Shape();
-    jibShape.moveTo(0, 0.34);
-    jibShape.lineTo(0, 1.64);
-    jibShape.lineTo(0.68, 0.32);
-    jibShape.closePath();
-    const jibSail = new T.Mesh(new T.ShapeGeometry(jibShape), sailMatB);
+    const jibSail = new T.Mesh(parts.jibSail, sailMatB);
     jibSail.rotation.y = Math.PI / 2;
     jibSail.position.set(-0.02, 0, 0.14);
 
@@ -799,26 +834,26 @@ export function createCoastalLifeActors(
     const trimMat = new T.MeshLambertMaterial({ color: initial.trim });
     const driverTorsoMat = new T.MeshLambertMaterial({ color: initial.outfit });
 
-    const body = new T.Mesh(new T.BoxGeometry(0.44, 0.22, 0.94), bodyMat);
+    const body = new T.Mesh(parts.carBody, bodyMat);
     body.position.set(0, 0.19, 0);
-    const hood = new T.Mesh(new T.BoxGeometry(0.40, 0.09, 0.30), trimMat);
+    const hood = new T.Mesh(parts.hoodGeo, trimMat);
     hood.position.set(0, 0.30, 0.26);
-    const windshield = new T.Mesh(new T.BoxGeometry(0.38, 0.16, 0.04), glassMat);
+    const windshield = new T.Mesh(parts.windshieldGeo, glassMat);
     windshield.position.set(0, 0.36, 0.12);
     windshield.rotation.x = -0.32;
     car.add(body, hood, windshield);
 
-    const roofMesh = new T.Mesh(new T.BoxGeometry(0.38, 0.18, 0.44), trimMat);
+    const roofMesh = new T.Mesh(parts.roofMeshGeo, trimMat);
     roofMesh.position.set(0, 0.37, -0.10);
     roofMesh.visible = !initial.convertible;
     car.add(roofMesh);
 
     const driverGroup = new T.Group();
-    const driverTorso = new T.Mesh(new T.CylinderGeometry(0.06, 0.08, 0.18, 7), driverTorsoMat);
+    const driverTorso = new T.Mesh(parts.driverTorsoGeo, driverTorsoMat);
     driverTorso.position.set(-0.08, 0.34, -0.04);
-    const driverHead = new T.Mesh(new T.SphereGeometry(0.072, 7, 6), skinMat);
+    const driverHead = new T.Mesh(parts.driverHeadGeo, skinMat);
     driverHead.position.set(-0.08, 0.48, -0.04);
-    const driverHat = new T.Mesh(new T.CylinderGeometry(0.115, 0.125, 0.025, 8), hatMat);
+    const driverHat = new T.Mesh(parts.driverHatGeo, hatMat);
     driverHat.position.set(-0.08, 0.54, -0.04);
     driverGroup.add(driverTorso, driverHead, driverHat);
     driverGroup.visible = initial.convertible;
@@ -826,7 +861,7 @@ export function createCoastalLifeActors(
 
     for (const wx of [-0.23, 0.23]) {
       for (const wz of [-0.28, 0.28]) {
-        const wheel = new T.Mesh(new T.CylinderGeometry(0.095, 0.095, 0.06, 10), wheelMat);
+        const wheel = new T.Mesh(parts.wheelGeo, wheelMat);
         wheel.rotation.z = Math.PI / 2;
         wheel.position.set(wx, 0.095, wz);
         car.add(wheel);
@@ -834,9 +869,9 @@ export function createCoastalLifeActors(
     }
     const headLights: T.Mesh[] = [];
     for (const lx of [-0.14, 0.14]) {
-      const hl = new T.Mesh(new T.SphereGeometry(0.034, 6, 5), headLightMat);
+      const hl = new T.Mesh(parts.headlight, headLightMat);
       hl.position.set(lx, 0.21, 0.47);
-      const tl = new T.Mesh(new T.SphereGeometry(0.028, 6, 5), tailLightMat);
+      const tl = new T.Mesh(parts.tailLight, tailLightMat);
       tl.position.set(lx, 0.21, -0.47);
       car.add(hl, tl);
       headLights.push(hl);
@@ -892,18 +927,18 @@ export function createCoastalLifeActors(
   shuttleGroup.add(sHull, sBow, sStripe, sCanopy, sCabinLamp);
   for (const px of [-0.28, 0.28]) {
     for (const pz of [-0.58, 0.36]) {
-      const pole = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 0.48, 5), mastMat);
+      const pole = new T.Mesh(parts.poleGeo, mastMat);
       pole.position.set(px, 0.42, pz);
       shuttleGroup.add(pole);
     }
   }
   const onboardGroup = new T.Group();
   for (const [px, pz, dressHex, hairHex] of [[-0.14, -0.16, SKY, 0x4b3532], [0.14, 0.10, BERRY, 0x3b2f38]] as const) {
-    const pBody = new T.Mesh(new T.CylinderGeometry(0.065, 0.09, 0.22, 7), lambert(dressHex));
+    const pBody = new T.Mesh(parts.passengerBody, lambert(dressHex));
     pBody.position.set(px, 0.30, pz);
-    const pHead = new T.Mesh(new T.SphereGeometry(0.075, 7, 6), skinMat);
+    const pHead = new T.Mesh(parts.passengerHead, skinMat);
     pHead.position.set(px, 0.46, pz);
-    const pHair = new T.Mesh(new T.SphereGeometry(0.080, 7, 5), lambert(hairHex));
+    const pHair = new T.Mesh(parts.passengerHair, lambert(hairHex));
     pHair.scale.set(1, 0.85, 1);
     pHair.position.set(px, 0.48, pz - 0.015);
     onboardGroup.add(pBody, pHead, pHair);
@@ -978,15 +1013,15 @@ export function createCoastalLifeActors(
   ] as const;
   for (const k of kayakSpecs) {
     const kg = new T.Group();
-    const hull = new T.Mesh(new T.CapsuleGeometry(0.15, 0.95, 5, 10), lambert(k.hull));
+    const hull = new T.Mesh(parts.kayakHull, lambert(k.hull));
     hull.rotation.x = Math.PI / 2;
     hull.scale.set(1.0, 1.0, 0.52);
     hull.position.y = 0.04;
-    const torso = new T.Mesh(new T.CylinderGeometry(0.08, 0.10, 0.28, 7), lambert(k.vest));
+    const torso = new T.Mesh(parts.kayakVest, lambert(k.vest));
     torso.position.y = 0.22;
-    const kHead = new T.Mesh(new T.SphereGeometry(0.09, 7, 6), skinMat);
+    const kHead = new T.Mesh(parts.kayakerHead, skinMat);
     kHead.position.y = 0.42;
-    const paddle = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 1.15, 5), mastMat);
+    const paddle = new T.Mesh(parts.paddleGeo, mastMat);
     paddle.rotation.z = Math.PI / 2 - 0.18;
     paddle.position.set(0, 0.26, 0.12);
     kg.add(hull, torso, kHead, paddle);
@@ -1088,8 +1123,8 @@ export function createCoastalLifeActors(
 
   root.userData.bindVisitorInstances = (combineTints=true) => bindCoastalVisitorInstances(root, new Set<T.BufferGeometry>([
     legGeo, armGeo, bodyGeo, headGeo, hairGeo, brimGeo, crownGeo, ribbonGeo,
-    ...(combineTints?[ringGeo]:[]),
-  ]), combineTints ? new Set([bodyGeo,hairGeo,ringGeo]) : undefined);
+    ...(combineTints?[ringGeo,gullBodyGeo,...Object.values(parts)]:[]),
+  ]), combineTints ? new Set<T.BufferGeometry>([bodyGeo,hairGeo,ringGeo,...Object.values(parts)]) : undefined);
   root.userData.coastalLifeState = {
     gulls,
     boats,
