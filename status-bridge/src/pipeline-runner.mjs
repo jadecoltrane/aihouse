@@ -24,7 +24,7 @@ import {
   writeHeartbeat, clearHeartbeat, determineReviewTier, determineRunMode,
   selectDomainHandbooks, stripStationmasterState, parseDecisionNotes,
   evaluateEvidenceIssues, fileAppeal, getAppeal, updateAppeal, loadStepMap, validateStepExecution,
-  checkMilestoneGate, advanceStepMap, isHumanOwner, ringDoorbell,
+  checkMilestoneGate, previewStep, isHumanOwner, ringDoorbell,
   buildDefaultPublishCmd, getPublishStatus, splitItemizedDecision,
 } from "./pipeline-host.mjs";
 import { memberEnv } from "./member-adapter.mjs";
@@ -564,10 +564,11 @@ export function createQueuedReporter({stateDir,card,event,context}) {
     saveContext(stateDir,id,{
       ...context,
       checkpoint:true,
+      pendingStep:meta.pendingStep ?? null,
+      humanHandoff:meta.humanHandoff ?? null,
       next:meta.next !== undefined ? meta.next : (context.next??null),
       ...(meta.bestSha?{bestSha:meta.bestSha}:{}),
       ...(Array.isArray(meta.iterHistory)?{iterHistory:meta.iterHistory}:{}),
-      ...(meta.humanHandoff?{humanHandoff:meta.humanHandoff}:{}),
       ...(meta.appealId?{appealId:meta.appealId,pausedForAppeal:true}:{}),
       ...(meta.appealCommitSha?{appealCommitSha:meta.appealCommitSha}:{}),
       ...(meta.appealBaseSha?{appealBaseSha:meta.appealBaseSha}:{}),
@@ -611,7 +612,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
     const reporter=(payload,meta)=>createQueuedReporter({stateDir,card,event,context:current})(payload,meta);
     try {
       const projectName = current?.project || (typeof current?.title === "string" && current.title.match(/^\[([^\]]+)\]/)?.[1]?.trim()) || "粉色别墅";
-      const stepMap = current?.stepMap ?? loadStepMap(stateDir, projectName);
+      const stepMap = loadStepMap(stateDir, projectName) ?? current?.stepMap;
       const stepIndex = current?.stepIndex ?? stepMap?.currentStep ?? undefined;
       const totalSteps = current?.totalSteps ?? stepMap?.totalSteps ?? undefined;
 
@@ -636,6 +637,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
           const nextStep = stepMap.steps[stepIndex] ?? null;
           const handoffMeta = {
             project: projectName,
+            version: stepMap.mapVersion, hash: stepMap.stepMapHash, updatedAt: stepMap.updatedAt,
             stepIndex: activeStep.index,
             stepId: activeStep.id,
             title: activeStep.title,
@@ -1150,10 +1152,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
           };
         }
         if (stepMap && Number.isInteger(stepIndex)) {
-          const updatedMap = advanceStepMap(stateDir, projectName, {
-            completedStep: stepIndex,
-            summary: last.summary,
-          });
+          const { pendingStep, preview: updatedMap } = previewStep(stepMap, stepIndex, last.summary);
+          extraMeta.pendingStep = pendingStep;
           const nextStepObj = updatedMap?.steps?.[stepIndex] ?? null;
           const mGate = checkMilestoneGate({
             completedSinceMilestone: updatedMap?.completedSinceMilestone ?? 0,
@@ -1161,7 +1161,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
             milestoneReported: false,
             milestoneApproved: false,
           });
-          if (nextStepObj && isHumanOwner(nextStepObj.owner) && updatedMap) {
+          if (!mGate.mustReport && nextStepObj && isHumanOwner(nextStepObj.owner) && updatedMap) {
             const afterNext = updatedMap.steps[stepIndex + 1] ?? null;
             finalPayload = buildHumanHandoffPayload({
               actor: current.builder,
@@ -1191,7 +1191,8 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
               },
             };
           } else if (mGate.mustReport && updatedMap) {
-            current = { ...current, next: null };
+            pendingStep.milestoneApproved = true;
+            extraMeta = { ...extraMeta, next: null, keepNextStep: true };
             const recentDone = updatedMap.completedSteps.slice(-updatedMap.milestoneInterval).map((s) => `${s.title}：${s.summary}`);
             const upcoming = updatedMap.steps.slice(stepIndex, stepIndex + updatedMap.milestoneInterval).map((s) => s.title);
             finalPayload = buildMilestoneReportPayload({
@@ -1287,7 +1288,7 @@ export async function resumeAfterAppeal({
     const pushed = await run(["git", "push", "origin", `${tip}:refs/heads/main`], { cwd });
     if (!pushed.passed) throw Error("push refused after appeal overturn; preserve local commit");
 
-    const stepMap = pausedContext.stepMap ?? loadStepMap(stateDir, projectName);
+    const stepMap = loadStepMap(stateDir, projectName) ?? pausedContext.stepMap;
     const stepIndex = appeal.stepIndex ?? pausedContext.stepIndex ?? null;
     let payload = {
       actor: appeal.actor || pausedContext.builder || "chii",
@@ -1309,12 +1310,20 @@ export async function resumeAfterAppeal({
       keepNextStep: true,
     };
     if (stepMap && Number.isInteger(stepIndex)) {
-      const updatedMap = advanceStepMap(stateDir, projectName, {
-        completedStep: stepIndex,
-        summary: `申诉采纳放行：${plain(appeal.ruling.reason, "核对通过", 120)}`,
-      });
+      const { pendingStep, preview: updatedMap } = previewStep(stepMap, stepIndex,
+        `申诉采纳放行：${plain(appeal.ruling.reason, "核对通过", 120)}`);
+      meta.pendingStep = pendingStep;
       const nextStepObj = updatedMap?.steps?.[stepIndex] ?? null;
-      if (nextStepObj && isHumanOwner(nextStepObj.owner)) {
+      if (updatedMap.milestonePendingApproval) {
+        pendingStep.milestoneApproved = true;
+        meta.next = null;
+        payload = buildMilestoneReportPayload({
+          actor: payload.actor, project: projectName, stepIndex, totalSteps: updatedMap.totalSteps,
+          completedSummaries: updatedMap.completedSteps.slice(-updatedMap.milestoneInterval).map(s => s.summary),
+          upcomingSteps: updatedMap.steps.slice(stepIndex, stepIndex + updatedMap.milestoneInterval).map(s => s.title),
+          latestSha: tip, changedFiles: payload.changedFiles,
+        });
+      } else if (nextStepObj && isHumanOwner(nextStepObj.owner)) {
         const afterNext = updatedMap.steps[stepIndex + 1] ?? null;
         payload = buildHumanHandoffPayload({
           actor: appeal.actor || pausedContext.builder || "chii",

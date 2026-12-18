@@ -221,8 +221,8 @@ assert.equal(hbSaved.reviewTier, "L2");
 clearHeartbeat(stateDir);
 assert.equal(existsSync(join(stateDir, "workbench-heartbeat.json")), false);
 const wbSource = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
-assert.match(wbSource, /WorkbenchGpsBar/);
-assert.doesNotMatch(wbSource, /WorkbenchHeartbeatBar/, "心跳条与 GPS 坐标条必须合并为唯一一行");
+assert.match(wbSource, /ProjectProgressCard/);
+assert.doesNotMatch(wbSource, /WorkbenchGpsBar|WorkbenchHeartbeatBar/, "进度只在项目详情展示");
 assert.match(wbSource, /parseSummaryItems/);
 assert.match(wbSource, /退回旧版/);
 
@@ -552,14 +552,14 @@ const projSm = buildStationmasterState({ stateDir: projState, project: "粉色�
 assert.equal(projSm.projects.length, 2, "站长实时状态应能看到全部已登记项目");
 assert.equal("projects" in stripStationmasterState({ kind: "pipeline-build", projects: projSm.projects }), false, "成员请求包不得泄漏全局项目台账");
 
-// 工作台 UI 五项结构 + 项目新建/录入与 GPS 当前步核查
-const wbTsx = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
-assert.match(wbTsx, /wb-gps-row1[\s\S]*wb-gps-row2[\s\S]*wb-gps-row3/, "GPS 条应具备三层布局");
-assert.match(wbTsx, /wb-gps-standby[\s\S]*focusedProject\.currentStep/, "GPS 条在待命时也应显示当前项目和当前步");
-assert.match(wbTsx, /ProjectRegisterForm[\s\S]*新建项目[\s\S]*录入已有项目/, "工作台应提供新建项目与录入已有项目入口");
+// Match the current two-shelf workbench contract in check-workbench-step2.
+const wbTsx = wbSource;
+assert.match(wbTsx, /wb-proj-step-now[\s\S]*project.currentStep/);
+assert.match(wbTsx, /ProjectRegisterForm[\s\S]*新建项目/);
+assert.doesNotMatch(wbTsx, /录入已有项目|CompanionStrip/);
 assert.match(wbTsx, /ProjectProgressCard[\s\S]*设为当前步/, "工作台应支持查看步骤地图与调整当前步");
 assert.match(wbTsx, /wb-stripe[\s\S]*wb-stripe-label/, "卡片色条应三段式且带色盲友好文字标签");
-assert.match(wbTsx, /CompanionStrip[\s\S]*MemberHead/, "工作台应带成员头像陪伴感");
+assert.match(wbTsx, /<MemberHead/);
 assert.doesNotMatch(wbTsx, /createDispatchTask|dispatchTask|派活按钮|派给ta/i, "工作台不得恢复派活入口");
 assert.match(wbTsx, /wb-item-note[\s\S]*wb-rollback-input/, "逐条勾选与退回旧版应支持一句话说明");
 assert.match(wbTsx, /groupHistoryByStep[\s\S]*wb-step-group/, "历史记录应按步骤折叠归档");

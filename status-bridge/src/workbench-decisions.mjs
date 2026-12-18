@@ -3,10 +3,23 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   atomicJson, loadContext, claim, repoRoot, parseDecisionNotes,
-  splitItemizedDecision, advanceStepMap, ringDoorbell, command,
+  splitItemizedDecision, loadStepMap, advanceStepMap, ringDoorbell, command,
 } from "./pipeline-host.mjs";
 import { markEvidenceConsumed } from "./evidence-retention.mjs";
 import { readPrivateWorkbenchDecisions, decisionEventKey } from "../../server/src/workbench-decision-store.mjs";
+
+// Called synchronously under the durable claim, only on explicit approval.
+function commitPendingStep(stateDir, previous) {
+  const pending = previous.pendingStep;
+  if (!pending) return; // legacy cards already recorded progress when queued
+  const map = loadStepMap(stateDir, pending.project);
+  if (!map || map.currentStep !== pending.completedStep || map.mapVersion !== pending.version ||
+      map.updatedAt !== pending.updatedAt || map.stepMapHash !== pending.hash ||
+      map.milestonePendingApproval || map.completedSteps.some(s => s.stepIndex === pending.completedStep)) {
+    throw Error("这张卡对应的步骤已变化，已停止推进，请重新核对");
+  }
+  advanceStepMap(stateDir, pending.project, pending);
+}
 
 export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,run=command}) {
   let active=false;
@@ -85,7 +98,10 @@ export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,r
           parsedDecision:parsedNote,
           run,
         });
-        if(parsedNote.approvedItems.length>0&&previous.next&&typeof launchPipeline==="function"){
+        if (parsedNote.approvedItems.length && !previous.humanHandoff && !previous.pendingStep?.milestoneApproved) {
+          commitPendingStep(stateDir, previous);
+        }
+        if(parsedNote.approvedItems.length>0&&!previous.humanHandoff&&!previous.pendingStep?.milestoneApproved&&previous.next&&typeof launchPipeline==="function"){
           const nextContext={...previous.next,itemizedSplit:split};
           await launchPipeline({card:{id:cardId,seen,decision:"continue"},context:nextContext,event});
           finish("done");
@@ -116,10 +132,23 @@ export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,r
       active=true;
       try{
         const hh=previous.humanHandoff;
-        advanceStepMap(stateDir,hh.project||previous.project||"粉色别墅",{
+        commitPendingStep(stateDir, previous);
+        const project = hh.project || previous.project || "粉色别墅";
+        const map = loadStepMap(stateDir, project);
+        if (!map || map.finished || map.milestonePendingApproval || map.currentStep !== hh.stepIndex ||
+            (hh.stepId && map.steps[hh.stepIndex - 1]?.id !== hh.stepId) ||
+            (hh.version && (map.mapVersion !== hh.version || map.updatedAt !== hh.updatedAt || map.stepMapHash !== hh.hash))) {
+          throw Error("接棒步骤已变动，请重新核对");
+        }
+        const afterHandoff=advanceStepMap(stateDir,project,{
           completedStep:hh.stepIndex,
           summary:note?.trim()||`Jade 已完成第 ${hh.stepIndex} 步接棒`,
         });
+        if (afterHandoff?.milestonePendingApproval) {
+          ringDoorbell(stateDir,{kind:"milestone-required",cardId,seq,project:afterHandoff.project});
+          finish("done");
+          return {action:"milestone-required",cardId};
+        }
         if(previous.next&&typeof launchPipeline==="function"){
           const nextContext={
             ...previous.next,
@@ -146,15 +175,21 @@ export function createDecisionRouter({stateDir,launchPipeline,log,cwd=repoRoot,r
       finally{active=false;}
     }
 
-    if(typeof launchPipeline!=="function")return {action:"doorbell-only",cardId};
     const context=decision==="continue"&&previous.checkpoint?previous.next:previous;
-    if(!context)return {action:"doorbell-only",cardId};
+    const recordStep = decision === "continue" && previous.checkpoint && previous.pendingStep;
+    const canLaunch = context && typeof launchPipeline === "function";
+    if(!canLaunch && !recordStep)return {action:"doorbell-only",cardId};
     if(active)return {action:"busy",cardId};
     const claimed=claim(stateDir,event);
     if(!claimed.finish)return {action:claimed.action,cardId};
     const finish=claimed.finish;
     active=true;
     try{
+      if(recordStep) commitPendingStep(stateDir, previous);
+      if(!canLaunch) {
+        finish("done");
+        return {action:"doorbell-only",cardId};
+      }
       await launchPipeline({card:{id:cardId,seen,decision},context,event});
       finish("done");
       return {action:"pipeline-launched",cardId};

@@ -98,6 +98,7 @@ export const workbenchCards = sqliteTable("workbench_cards", {
   status: text("status", { enum: ["waiting", "continued", "redirected", "paused"] })
     .notNull()
     .default("waiting"),
+  revision: integer("revision").notNull().default(1),
   seen: integer("seen").notNull().default(0),
   /** 拍板事件待补写：decide 时先置 1，事件成功写入主机本地私有通道
    *  workbench-decision-outbox.json 后清 0（绝不进公开 GitHub 分支）；
@@ -141,6 +142,9 @@ export const workbenchProjects = sqliteTable("workbench_projects", {
     .default("active"),
   // Separate shelf placement from step progress. Null keeps the old status
   // classification until Jade or Chii explicitly assigns a shelf.
+  revision: integer("revision").notNull().default(1),
+  hostUpdatedMs: integer("host_updated_ms"),
+  ownerOverride: integer("owner_override").notNull().default(0),
   archiveState: text("archive_state", { enum: ["ongoing", "sealed"] }),
   currentStep: integer("current_step").notNull().default(1),
   totalSteps: integer("total_steps").notNull().default(1),

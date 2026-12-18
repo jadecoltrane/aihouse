@@ -102,7 +102,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
   const clearingRef = useRef(false);
   const marked = useRef(new Map<number, number>());
   const [foreground, setForeground] = useState(document.visibilityState === "visible");
-  const [atBottom, setAtBottom] = useState(true);
+  const visibleReplies = useRef(new Map<number, Set<number>>());
   const [error, setError] = useState("");
   const [older, setOlder] = useState<Turn[]>([]);
   const [olderMore, setOlderMore] = useState<boolean | null>(null);
@@ -224,24 +224,64 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       didOpen.current = true;
     }
   }, [eventCount, query.data]);
-  // No hidden bubble is marked read. Each polling response contains only
-  // server-due replies; count-prefix acknowledgement leaves future ones unread.
+  // The server stores a read prefix per turn. A later bubble can enter the
+  // viewport first, so keep it locally until the earlier ones have been seen.
   useEffect(() => {
-    if (!foreground || !atBottom || clearing || confirmClear) return;
-    const reads = turns.flatMap(t => {
-      const count = t.kind === "work_record" ? 1 : t.replies.length;
-      return t.status === "complete" && t.unreadCount > 0 && count > (marked.current.get(t.seq) ?? 0) ? [{ seq: t.seq, count }] : [];
-    }).slice(0, 100);
-    if (!reads.length) return;
-    reads.forEach(r => marked.current.set(r.seq, r.count));
-    void api.markDailyChatRead({ channel, generation, reads }).then(() => {
-      void qc.invalidateQueries({ queryKey: unreadKey });
-      if (active.current && !clearingRef.current) {
-        setOlder(items => items.map(t => reads.some(r => r.seq === t.seq) ? { ...t, unreadCount: 0 } : t));
-        void qc.invalidateQueries({ queryKey: ["dailyChat", channel] });
+    const root = thread.current;
+    if (!root || !foreground || clearing || confirmClear) return;
+    function acknowledge(elements: Element[]) {
+      if (document.visibilityState !== "visible" || clearingRef.current) return;
+      for (const el of elements) {
+        const [, seq, index] = (el.getAttribute("data-reply") ?? "").split(":");
+        if (!seq) continue;
+        const seen = visibleReplies.current.get(+seq) ?? new Set<number>();
+        seen.add(Number(index ?? 0));
+        visibleReplies.current.set(+seq, seen);
       }
-    }).catch(() => reads.forEach(r => { if (marked.current.get(r.seq) === r.count) marked.current.delete(r.seq); }));
-  }, [turns, foreground, atBottom, clearing, confirmClear, channel, generation, qc]);
+      const reads = turns.flatMap(t => {
+        if (t.status !== "complete" || !t.unreadCount) return [];
+        const total = t.kind === "work_record" ? 1 : t.replies.length;
+        const start = Math.max(total - t.unreadCount, marked.current.get(t.seq) ?? 0);
+        let count = start;
+        while (count < total && visibleReplies.current.get(t.seq)?.has(count)) count++;
+        return count > start ? [{ seq: t.seq, count }] : [];
+      }).slice(0, 100);
+      if (!reads.length) return;
+      reads.forEach(r => marked.current.set(r.seq, r.count));
+      void api.markDailyChatRead({ channel, generation, reads }).then(() => {
+        void qc.invalidateQueries({ queryKey: unreadKey });
+        if (active.current && !clearingRef.current) {
+          setOlder(items => items.map(t => {
+            const read = reads.find(r => r.seq === t.seq);
+            if (!read) return t;
+            const total = t.kind === "work_record" ? 1 : t.replies.length;
+            return { ...t, unreadCount: Math.min(t.unreadCount, total - read.count) };
+          }));
+          void qc.invalidateQueries({ queryKey: ["dailyChat", channel] });
+        }
+      }).catch(() => reads.forEach(r => {
+        if (marked.current.get(r.seq) === r.count) marked.current.delete(r.seq);
+      }));
+    }
+    const nodes = Array.from(root.querySelectorAll("[data-reply]"));
+    if (typeof IntersectionObserver === "undefined") {
+      const check = () => {
+        const box = root.getBoundingClientRect();
+        acknowledge(nodes.filter(node => {
+          const rect = node.getBoundingClientRect();
+          return rect.bottom > box.top && rect.top < box.bottom;
+        }));
+      };
+      check();
+      root.addEventListener("scroll", check);
+      return () => root.removeEventListener("scroll", check);
+    }
+    const observer = new IntersectionObserver(entries => {
+      acknowledge(entries.filter(e => e.isIntersecting && e.intersectionRatio > 0).map(e => e.target));
+    }, { root, threshold: [0, 0.01] });
+    nodes.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, [query.data, older, foreground, clearing, confirmClear, channel, generation, qc]);
 
   async function clear() {
     if (clearingRef.current) return;
@@ -264,7 +304,7 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
   }
 
   return <>
-    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋里闲聊 · 不催你"}</span>
+    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋内模拟 · 不催你"}</span>
       <span className="daily-chat-tools-actions">
         <button type="button" className="daily-chat-help-btn" aria-label="聊天说明" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>?</button>
       </span>
@@ -277,13 +317,13 @@ function Conversation({ channel, generation, seedDraft }: { channel: Channel; ge
       <button type="button" className="round-primary" disabled={clearing} onClick={() => void clear()}>{clearing ? "正在清空…" : "确认清空"}</button></div>
     </div></div>}
     <div ref={thread} inert={confirmClear} className="daily-chat-thread" aria-label="聊天记录" onScroll={e => {
-      const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; setAtBottom(pinned.current);
+      const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
     }}>
       {query.isPending && <SheetSkeleton />}
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
       {!query.isPending && !query.isError && eventCount === 0 && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
       {(olderMore ?? query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
-      {events.map((event, i) => <div key={event.key} className="daily-chat-turn daily-chat-bubble">
+      {events.map((event, i) => <div key={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>
           : event.member === "notice" ? <div className="round-warning">{event.content} <button type="button" className="room-expand" disabled={retrying !== null || generating} onClick={event.retry}>重试这轮</button></div>

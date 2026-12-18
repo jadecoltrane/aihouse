@@ -1227,6 +1227,9 @@ export function validateStepExecution({
       };
     }
   }
+  if (stepMap.finished) {
+    return { ok: false, reasonType: "step-overflow", reason: "项目已完成，不能重复执行最后一步。" };
+  }
   if (stepMap.milestonePendingApproval === true) {
     return {
       ok: false,
@@ -1282,13 +1285,21 @@ export function checkMilestoneGate({
   };
 }
 
-export function advanceStepMap(stateDir, project, { completedStep, summary = "", milestoneApproved = false } = {}) {
-  const map = loadStepMap(stateDir, project);
-  if (!map) return null;
-  if (milestoneApproved) {
-    map.milestonePendingApproval = false;
-    map.completedSinceMilestone = 0;
+// Preview the checkpoint without modifying the durable map. Its exact starting
+// version travels in the private card context, never in the public report.
+export function previewStep(map, completedStep, summary) {
+  if (!map || map.currentStep !== completedStep || !map.steps[completedStep - 1] ||
+      map.milestonePendingApproval || map.completedSteps.some(s => s.stepIndex === completedStep)) {
+    throw Error("步骤已经变化或正在等确认，请重新核对");
   }
+  const pendingStep = {
+    project: map.project, completedStep, summary: String(summary ?? "").slice(0, 200),
+    version: map.mapVersion, hash: map.stepMapHash, updatedAt: map.updatedAt,
+  };
+  return { pendingStep, preview: applyProgress(structuredClone(map), pendingStep) };
+}
+
+function applyProgress(map, { completedStep, summary = "", milestoneApproved = false }) {
   if (Number.isInteger(completedStep) && completedStep === map.currentStep) {
     map.completedSteps.push({
       stepIndex: completedStep,
@@ -1304,13 +1315,28 @@ export function advanceStepMap(stateDir, project, { completedStep, summary = "",
       map.milestonePendingApproval = true;
     }
   }
-  map.updatedAt = new Date().toISOString();
+  if (milestoneApproved) {
+    map.milestonePendingApproval = false;
+    map.completedSinceMilestone = 0;
+  }
+  if (!map.milestonePendingApproval && map.completedSteps.some(s => s.stepIndex === map.totalSteps)) {
+    map.finished = true;
+  }
+  return map;
+}
+
+export function advanceStepMap(stateDir, project, change = {}) {
+  const map = loadStepMap(stateDir, project);
+  if (!map) return null;
+  applyProgress(map, change);
+  map.updatedAt = new Date(Math.max(Date.now(), (Date.parse(map.updatedAt) || 0) + 1)).toISOString();
   atomicJson(stepMapPath(stateDir, project), map);
   // 同步项目台账里的当前步与里程碑门禁，确保工作台 GPS 实时看到最新一步。
   try {
     const projects = listProjects(stateDir);
     const hit = projects.find((p) => p.name === project);
     if (hit) {
+      if (map.finished) hit.status = "done";
       hit.currentStep = map.currentStep;
       hit.totalSteps = map.totalSteps;
       hit.completedSinceMilestone = map.completedSinceMilestone;

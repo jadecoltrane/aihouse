@@ -148,6 +148,13 @@
       "when": 1797512146000,
       "tag": "0021_natural_daily_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797512147000,
+      "tag": "0022_workbench_revisions",
+      "breakpoints": true
     }
   ]
 }

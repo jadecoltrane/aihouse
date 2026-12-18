@@ -63,7 +63,7 @@ export function appendPrivateWorkbenchDecision(stateDir, ev) {
   if (ev.decision !== "pause" && ev.seen !== true) fail("workbench card not seen");
   const note = ev.note == null || (typeof ev.note === "string" && !ev.note.trim())
     ? null
-    : boundedText(ev.note, 1000, "note");
+    : boundedText(ev.note, typeof ev.note === "string" && ev.note.startsWith("逐条确认：") ? 32000 : 1000, "note");
   const decidedAt = boundedText(ev?.decidedAt, 40, "decidedAt");
 
   mkdirSync(dir, { recursive: true, mode: 0o700 });

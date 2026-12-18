@@ -331,6 +331,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
               if (mapTs >= prevTs) {
                 byName.set(name, {
                   ...prev,
+                  ...(m.finished === true ? { status: "done" } : {}),
                   currentStep: typeof m.currentStep === "number" ? m.currentStep : prev.currentStep,
                   totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : prev.totalSteps,
                   steps: m.steps,
@@ -349,7 +350,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
                 summary: "",
                 origin: "imported",
                 runMode: "major-project",
-                status: "active",
+                status: m.finished === true ? "done" : "active",
                 currentStep: typeof m.currentStep === "number" ? m.currentStep : 1,
                 totalSteps: typeof m.totalSteps === "number" ? m.totalSteps : m.steps.length,
                 steps: m.steps,
@@ -362,13 +363,13 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
                 updatedAt: mapUpdated,
               });
             }
-          } catch {}
+          } catch { reports.push({ __kind: "syncDelayed" }); }
         }
       }
       for (const proj of byName.values()) {
         reports.push({ __kind: "project", ...proj });
       }
-    } catch {}
+    } catch { reports.push({ __kind: "syncDelayed" }); }
     return {reports};
   },
   async ackWorkbenchReport({id}) {

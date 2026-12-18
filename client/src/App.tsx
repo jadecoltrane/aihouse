@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { Activity, useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { MemberHead, STATUS_META, relTime, statusDotColor, type Member } from "./team";
@@ -83,7 +83,16 @@ export function App() {
   const openCard=useCallback((memberId:string)=>{if(isMemberChatId(memberId))open(memberChatSheet(memberId));},[open]);
   const openDrawer=useCallback(()=>open({kind:"detail"}),[open]);
   const openWorkbench=useCallback(()=>open({kind:"drawer"}),[open]);
-  const openStepChat=useCallback((memberId:MemberChatId,text:string)=>open(memberChatSheet(memberId,false,{id:Date.now(),text})),[open ]);
+  const [drawerHeight, setDrawerHeight] = useState<SheetHeight>(defaultSheetHeight("drawer"));
+  const fromProject = sheet?.kind === "chat" && !!sheet.draft;
+  const openStepChat = useCallback((memberId: MemberChatId, text: string) => {
+    setDrawerHeight(height);
+    open(memberChatSheet(memberId, false, { id: Date.now(), text }));
+  }, [height, open]);
+  const returnToProject = () => {
+    setHeight(drawerHeight);
+    setSheet({ kind: "drawer" });
+  };
   const onSceneAction=useCallback((action:SceneAction)=>{
     if(action==="restore"){setPure(false);return;}
     if(action==="journal"||action==="projects"){open({kind:"drawer"});return;}
@@ -109,17 +118,22 @@ export function App() {
       {!pure&&!sheet&&<VillaHud workbenchEntry={<WorkbenchButton onOpen={openWorkbench}/>} onGroupChat={()=>open({...memberChatSheet("chii",true),fromMain:true})} dayMode={dayMode} onDayMode={setDayMode} view={floorView} onView={goFloorView} weatherMode={weatherMode} onWeatherMode={setWeatherMode} onHouse={()=>open({kind:"house"})} weatherText={weatherLabel}/>}
     </main>
     <TeamBar hidden={pure||(!!sheet&&sheet.kind!=="member")} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
-    {sheet?.kind==="drawer"&&<DrawerSheet height={height} onHeight={setHeight} onClose={close} onStepChat={openStepChat}/>}
+    {(sheet?.kind === "drawer" || fromProject) && (
+      <Activity mode={fromProject ? "hidden" : "visible"}>
+        <DrawerSheet height={fromProject ? drawerHeight : height} onHeight={setHeight} onClose={close} onStepChat={openStepChat}/>
+      </Activity>
+    )}
     {sheet?.kind==="member"&&<div className="villa-member-bubble" role="dialog" aria-label="成员状态">
       <button type="button" className="villa-member-bubble-close" aria-label="关闭成员状态" onClick={close}>×</button>
       <MemberSheet key={sheet.memberId} memberId={sheet.memberId} onChat={()=>open(memberChatSheet(sheet.memberId))} onGroupChat={()=>open(memberChatSheet(sheet.memberId,true))}/>
     </div>}
     {sheet?.kind==="chat"&&<VillaSheet label={sheet.channel==="group"?chatLabel(sheet.channel):"和 "+chatLabel(sheet.channel)+" 聊天"} header={
       <div className="villa-chat-header">
-        {!sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回别墅" onClick={close}>‹</button>}
+        {fromProject ? <button type="button" className="villa-chat-back" aria-label="返回原项目" onClick={returnToProject}>‹</button>
+          : !sheet.fromMain&&<button type="button" className="villa-chat-back" aria-label="返回别墅" onClick={close}>‹</button>}
         <h2>{chatLabel(sheet.channel)}</h2>
       </div>
-    } height={height} onHeight={setHeight} onClose={close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
+    } height={height} onHeight={setHeight} onClose={fromProject ? returnToProject : close} contentClassName="villa-chat-sheet-content" swipeToClose={false}>
       <DailyChat channel={sheet.channel} seedDraft={sheet.draft}/>
     </VillaSheet>}
     {sheet?.kind==="detail"&&<VillaSheet label="成员状态 · 最近动态" height={height} onHeight={setHeight} onClose={close}><DetailDrawer/></VillaSheet>}

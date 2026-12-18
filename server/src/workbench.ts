@@ -1,6 +1,8 @@
+import { checkProjectEdit, checkDecision } from "./workbench-guards";
+import { itemizedNote } from "./workbench-items";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { buildProjectDraft } from "./project-draft";
 
@@ -51,7 +53,10 @@ const projectStepShape = z.object({
 });
 type ProjectStepOut = z.infer<typeof projectStepShape>;
 
+const revision = z.number().int().positive();
 const projectShape = z.object({
+  revision,
+  hostManaged: z.boolean(),
   id: z.string(),
   name: z.string(),
   repo: z.string(),
@@ -159,6 +164,8 @@ function projectRowToOut(row: typeof projectsTable.$inferSelect): ProjectOut {
   const currentStep = Math.max(1, Math.min(totalSteps, row.currentStep));
   return {
     id: row.id,
+    revision: row.revision,
+    hostManaged: row.hostUpdatedMs !== null,
     name: row.name,
     repo: row.repo,
     summary: row.summary,
@@ -232,7 +239,9 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           milestonePendingApproval: 0,
           mapVersion: "v1",
           createdAt: now,
-          updatedAt: now,
+          // Fresh seed data must yield to an existing host record on the first read.
+          updatedAt: hostProjects.some(h => hostProjectShape.safeParse(h).data?.name === seed.name)
+            ? new Date(0) : now,
         })
         .onConflictDoNothing({ target: projectsTable.name });
     }
@@ -256,6 +265,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
         .insert(projectsTable)
         .values({
           id: hp.id,
+          hostUpdatedMs: hostUpdatedMs || 0,
           name: hp.name,
           repo: hp.repo,
           summary: hp.summary,
@@ -275,7 +285,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           updatedAt: new Date(Number.isFinite(hostUpdatedMs) && hostUpdatedMs > 0 ? hostUpdatedMs : Date.now()),
         })
         .onConflictDoNothing({ target: projectsTable.name });
-    } else if (Number.isFinite(hostUpdatedMs) && hostUpdatedMs > dbRow.updatedAt.getTime()) {
+    } else if (Number.isFinite(hostUpdatedMs) && hostUpdatedMs > (dbRow.hostUpdatedMs ?? dbRow.updatedAt.getTime())) {
       await db
         .update(projectsTable)
         .set({
@@ -286,11 +296,17 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
           milestonePendingApproval: hp.milestonePendingApproval ? 1 : 0,
           mapVersion: hp.mapVersion,
           status: hp.status,
-          ...(hp.archiveState !== undefined ? { archiveState: hp.archiveState } : {}),
-          currentOwner: hp.currentOwner,
+          revision: dbRow.revision + 1,
+          hostUpdatedMs,
+          ...(dbRow.archiveState == null && hp.archiveState ? { archiveState: hp.archiveState } : {}),
+          ...(dbRow.ownerOverride ? {} : { currentOwner: hp.currentOwner }),
           updatedAt: new Date(hostUpdatedMs),
         })
-        .where(eq(projectsTable.id, dbRow.id));
+        .where(and(eq(projectsTable.id, dbRow.id), eq(projectsTable.revision, dbRow.revision)));
+    } else if (dbRow.hostUpdatedMs === null && Number.isFinite(hostUpdatedMs) && hostUpdatedMs > 0) {
+      // Adopt the clock without replaying a stale host snapshot over local progress.
+      await db.update(projectsTable).set({ hostUpdatedMs, revision: dbRow.revision + 1 })
+        .where(and(eq(projectsTable.id, dbRow.id), eq(projectsTable.revision, dbRow.revision)));
     }
   }
 
@@ -305,6 +321,7 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
 }
 
 const cardShape = z.object({
+  revision,
   id: z.string(),
   actor: z.string(),
   title: z.string(),
@@ -340,6 +357,7 @@ function parseFiles(raw: string): string[] {
 async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut> {
   return {
     id: row.id,
+    revision: row.revision,
     actor: row.actor,
     title: row.title,
     summary: row.summary,
@@ -511,22 +529,28 @@ const heartbeatShape = z.object({
 });
 type HeartbeatOut = z.infer<typeof heartbeatShape>;
 
-async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut | null; hostProjects: unknown[] }> {
+async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut | null; hostProjects: unknown[]; syncDelayed: boolean }> {
   const {reports}=await ctx.executePrivileged(privileged.readWorkbenchReports,{});
   let heartbeat: HeartbeatOut | null = null;
   const hostProjects: unknown[] = [];
+  let syncDelayed = false;
   for(const raw of reports){
+    if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "syncDelayed"){
+      syncDelayed = true;
+      continue;
+    }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "heartbeat"){
       const parsedHb = heartbeatShape.safeParse(raw);
       if(parsedHb.success) heartbeat = parsedHb.data;
       continue;
     }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "project"){
-      hostProjects.push(raw);
+      if (!hostProjectShape.safeParse(raw).success) syncDelayed = true;
+      else hostProjects.push(raw);
       continue;
     }
     const parsed=queuedReportShape.safeParse(raw);
-    if(!parsed.success)continue;
+    if(!parsed.success){syncDelayed = true; continue;}
     const r=parsed.data;
     try{
       assertPlainWords({标题:r.title,说明:r.summary,评审:r.reviewText,下一步:r.nextStep});
@@ -537,9 +561,9 @@ async function drainWorkbenchReports(ctx:Ctx): Promise<{ heartbeat: HeartbeatOut
         screenshotKey:null,screenshotCaption:null,status:"waiting",seen:0,
       }).onConflictDoNothing({target:table.id});
       await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
-    }catch{/* Keep the file for retry; never reset a decided card. */}
+    }catch{syncDelayed = true; /* Keep the file for retry. */}
   }
-  return { heartbeat, hostProjects };
+  return { heartbeat, hostProjects, syncDelayed };
 }
 
 export const workbenchActions = {
@@ -552,6 +576,7 @@ export const workbenchActions = {
       heartbeat: heartbeatShape.nullable().optional(),
       projects: z.array(projectShape).optional(),
       cardProjects: z.array(z.string()).optional(),
+      syncDelayed: z.boolean(),
     }),
     privileged: [
       privileged.workbenchDecision,
@@ -559,10 +584,10 @@ export const workbenchActions = {
       privileged.ackWorkbenchReport,
     ],
     async handler(ctx) {
-      const drained = await drainWorkbenchReports(ctx).catch(() => ({ heartbeat: null, hostProjects: [] as unknown[] }));
+      const drained = await drainWorkbenchReports(ctx).catch(() => null);
       // 下次机会补写：之前私有通道写失败的拍板事件在这里重试。
       await flushPendingDecisionEvents(ctx).catch(() => {});
-      const projects = await ensureAndSyncProjects(ctx, drained.hostProjects).catch(() => [] as ProjectOut[]);
+      const projects = await ensureAndSyncProjects(ctx, drained?.hostProjects);
       const db = ctx.db<typeof schema>();
       // Preserve existing recent-card consumers, and never hide a waiting
       // checkpoint merely because over 100 newer records exist.
@@ -574,7 +599,7 @@ export const workbenchActions = {
       const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { cards, heartbeat: drained.heartbeat, projects, cardProjects };
+      return { cards, heartbeat: drained?.heartbeat ?? null, syncDelayed: drained?.syncDelayed ?? true, projects, cardProjects };
     },
   }),
 
@@ -655,7 +680,7 @@ export const workbenchActions = {
         项目说明: args.summary,
         ...Object.fromEntries(args.steps.map((s, i) => [`第${i + 1}步`, s.title])),
       });
-      await ensureAndSyncProjects(ctx).catch(() => []);
+      await ensureAndSyncProjects(ctx);
       const db = ctx.db<typeof schema>();
       const [dup] = await db
         .select({ id: projectsTable.id })
@@ -729,7 +754,8 @@ export const workbenchActions = {
         .min(1)
         .max(30)
         .optional(),
-      clearMilestonePending: z.boolean().optional(),
+      expectedRevision: revision,
+      confirmProgress: z.boolean().optional(),
     }),
     response: projectShape,
     async handler(ctx, args) {
@@ -745,39 +771,41 @@ export const workbenchActions = {
         .limit(1);
       if (!row) throw Error("这个项目找不到了，刷新后再试。");
 
-      const nextSteps = args.steps ? normalizeProjectSteps(args.steps) : parseProjectSteps(row.stepsJson);
+      const project = projectRowToOut(row);
+      const guarded = checkProjectEdit(project, args);
+      const nextSteps = args.steps ? normalizeProjectSteps(args.steps) : project.steps;
+      if (args.steps && nextSteps.length !== project.steps.length) throw Error("请保留原有步骤数量。");
       const totalSteps = Math.max(1, nextSteps.length);
-      const nextStep = args.currentStep !== undefined
-        ? Math.max(1, Math.min(totalSteps, args.currentStep))
-        : Math.max(1, Math.min(totalSteps, row.currentStep));
+      const nextStep = args.currentStep ?? row.currentStep;
       const nextRunMode: "major-project" | "daily-direct" =
         totalSteps > 1 ? "major-project" : row.runMode;
 
       // Shelf-only changes must not rewrite the locked step map, owner routes,
       // progress, or host progress timestamp. Other explicit edits retain the
       // existing update behavior.
-      const patch: Partial<typeof projectsTable.$inferInsert> = {};
+      const patch: Partial<typeof projectsTable.$inferInsert> = { revision: row.revision + 1 };
       if (args.steps !== undefined) Object.assign(patch, {
         currentStep: nextStep, totalSteps, stepsJson: JSON.stringify(nextSteps), runMode: nextRunMode,
       });
       else if (args.currentStep !== undefined) patch.currentStep = nextStep;
       if (args.archiveState !== undefined) patch.archiveState = args.archiveState;
       if (args.status !== undefined) patch.status = args.status;
-      if (args.currentOwner !== undefined) patch.currentOwner = args.currentOwner;
+      if (args.currentOwner !== undefined) Object.assign(patch, { currentOwner: args.currentOwner, ownerOverride: 1 });
       if (args.summary !== undefined) patch.summary = args.summary;
       if (args.repo !== undefined) patch.repo = args.repo;
-      if (args.clearMilestonePending) {
-        patch.milestonePendingApproval = 0;
-        patch.completedSinceMilestone = 0;
-      }
-
-      if (Object.keys(patch).some(key => key !== "archiveState") || args.archiveState === undefined) patch.updatedAt = new Date();
-      const [updated] = await db
-        .update(projectsTable)
-        .set(patch)
-        .where(eq(projectsTable.id, args.id))
+      if (guarded || args.repo !== undefined || args.summary !== undefined) patch.updatedAt = new Date();
+      // Match the same [project] prefix as cardProject, including legacy villa cards.
+      // Test at UPDATE time so a newly arrived card blocks a stale open panel.
+      const noWaiting = sql`NOT EXISTS (
+        SELECT 1 FROM workbench_cards WHERE status = 'waiting'
+        AND COALESCE(NULLIF(CASE WHEN substr(title,1,1) = '[' AND instr(title, ']') > 2
+          THEN trim(substr(title, 2, instr(title, ']') - 2)) END, ''), '粉色别墅') = ${row.name}
+      )`;
+      const [updated] = await db.update(projectsTable).set(patch)
+        .where(and(eq(projectsTable.id, args.id), eq(projectsTable.revision, args.expectedRevision),
+          guarded || args.archiveState !== undefined ? noWaiting : undefined))
         .returning();
-      if (!updated) throw Error("项目更新失败，再试一次。");
+      if (!updated) throw Error("项目已变化或有成果等你拍板，请刷新核对。");
       const out = projectRowToOut(updated);
       ctx.invalidateQueries(["workbenchCards"]);
       ctx.invalidateQueries(["workbenchProjects"]);
@@ -845,7 +873,7 @@ export const workbenchActions = {
 
   rewriteWorkbenchCardCopy: defineAction({
     description:
-      "Host/agent only: rewrite an existing card's copy (title/summary/reviewText/nextStep/nextIfNot) into plain human language without changing its status, seen flag or decision. Same no-jargon rule as reporting a card.",
+      "Host/agent only: rewrite an existing card's copy (title/summary/reviewText/nextStep/nextIfNot) into plain human language on waiting cards only. Changes require a new review. Same no-jargon rule as reporting a card.",
     request: z.object({
       id: z.string(),
       title: z.string().trim().min(1).max(120).optional(),
@@ -863,18 +891,23 @@ export const workbenchActions = {
         下一步: args.nextStep,
         不做会怎样: args.nextIfNot,
       });
-      await readRow(ctx, args.id);
+      const original = await readRow(ctx, args.id);
+      if (original.status !== "waiting") throw Error("已拍板的记录不能改写。");
+      if (args.title && cardProject(args.title) !== cardProject(original.title)) throw Error("不能更换成果卡所属项目。");
       const patch: Partial<typeof table.$inferInsert> = {};
       if (args.title !== undefined) patch.title = args.title;
       if (args.summary !== undefined) patch.summary = args.summary;
       if (args.reviewText !== undefined) patch.reviewText = args.reviewText;
       if (args.nextStep !== undefined) patch.nextStep = args.nextStep;
       if (args.nextIfNot !== undefined) patch.nextIfNot = args.nextIfNot;
+      if (Object.entries(patch).every(([k, v]) => original[k as keyof typeof original] === v)) return toOut(ctx, original);
+      patch.revision = original.revision + 1;
+      patch.seen = 0;
       const [next] = await ctx
         .db<typeof schema>()
         .update(table)
         .set(patch)
-        .where(eq(table.id, args.id))
+        .where(and(eq(table.id, args.id), eq(table.revision, original.revision), eq(table.status, "waiting")))
         .returning();
       if (!next) throw Error("这张卡找不到了，刷新后再试。");
       ctx.invalidateQueries(["workbenchCards"]);
@@ -885,16 +918,17 @@ export const workbenchActions = {
   markWorkbenchSeen: defineAction({
     description:
       "Mark one workbench card as seen by Jade. A card cannot be decided (continue/redirect) until it has been seen; pausing is always allowed.",
-    request: z.object({ id: z.string() }),
+    request: z.object({ id: z.string(), expectedRevision: revision }),
     response: cardShape,
     async handler(ctx, args) {
       const row = await readRow(ctx, args.id);
+      if (row.status !== "waiting" || row.revision !== args.expectedRevision) throw Error("内容已变化，请重新展开核对。");
       if (row.seen === 1) return toOut(ctx, row);
       const [next] = await ctx
         .db<typeof schema>()
         .update(table)
         .set({ seen: 1 })
-        .where(eq(table.id, args.id))
+        .where(and(eq(table.id, args.id), eq(table.revision, args.expectedRevision), eq(table.status, "waiting")))
         .returning();
       if (!next) throw Error("这张卡找不到了，刷新后再试。");
       ctx.invalidateQueries(["workbenchCards"]);
@@ -907,18 +941,24 @@ export const workbenchActions = {
       "Jade decides one waiting workbench card: continue (run the proposed next step), redirect (requires her new-direction note), or pause (stop here for now). Continue/redirect are rejected while the card is unseen; there is no timeout, so an undecided card simply stays waiting. A successful decision (including note) is written ONLY to the host-local private decision outbox (never to public GitHub / room-journal) so the status bridge can ring the doorbell and wake Chii; if that write fails the card stays flagged pending and is retried on the next list read.",
     request: z.object({
       id: z.string(),
+      expectedRevision: revision,
       decision: z.enum(["continue", "redirect", "pause"]),
+      choices: z.array(z.object({
+        index: z.number().int().nonnegative(), approved: z.boolean(), note: z.string().max(80),
+      })).min(2).max(1000).optional(),
       note: z.string().trim().max(1000).optional(),
     }),
     response: cardShape,
     privileged: [privileged.workbenchDecision],
     async handler(ctx, args) {
       const row = await readRow(ctx, args.id);
-      if (row.status !== "waiting") throw Error("这张卡已经拍过板了，刷新看看。");
-      if (args.decision !== "pause" && row.seen !== 1) {
-        throw Error("这张卡还没看过，先打开看看再拍板。");
+      checkDecision(row, args);
+      if (args.choices && (args.note || args.decision === "pause" ||
+          (args.decision === "redirect") !== args.choices.some(c => !c.approved))) {
+        throw Error("勾选结果和拍板操作不一致，请重新核对。");
       }
-      if (args.decision === "redirect" && !args.note) {
+      if (args.note?.startsWith("逐条确认：")) throw Error("请直接勾选要放行的条目。");
+      if (args.decision === "redirect" && !args.note && !args.choices) {
         throw Error("改方向要先写一句新方向是什么。");
       }
       const status =
@@ -927,21 +967,22 @@ export const workbenchActions = {
           : args.decision === "redirect"
             ? ("redirected" as const)
             : ("paused" as const);
-      const savedNote = args.note?.trim() ? args.note.trim() : null;
+      const savedNote = args.choices ? itemizedNote(row.summary, args.choices) : args.note?.trim() || null;
       const harvestKind = classifyHarvest(row, args.decision, savedNote);
       const [next] = await ctx
         .db<typeof schema>()
         .update(table)
         .set({
           status,
-          seen: 1,
+          seen: row.seen,
           directionNote: args.decision === "pause" ? null : savedNote,
           decidedAt: new Date(),
           decisionEventPending: 1,
           harvestKind,
           harvestState: harvestKind ? "pending" : null,
         })
-        .where(and(eq(table.id,args.id),eq(table.status,"waiting")))
+        .where(and(eq(table.id,args.id),eq(table.status,"waiting"),eq(table.revision,args.expectedRevision),
+          args.decision === "pause" ? undefined : eq(table.seen, 1)))
         .returning();
       if (!next) throw Error("这张卡已经拍过板了，刷新看看。");
       // 拍板已落库（主记录）；事件写出失败不回滚，pending 标记会
