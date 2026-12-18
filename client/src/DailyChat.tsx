@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import { bytesToBase64 } from "@hatch/space-sdk/client";
 
 const FIELDS = actionFields<typeof Actions>();
 import { ChatMessage, CHAT_NAMES } from "./VillaChat";
@@ -146,9 +147,8 @@ function Conversation({channel,generation,seedDraft,query,compact,portrait,onExp
     setError("");setReadingFile(true);
     try {
       const bytes=new Uint8Array(await file.arrayBuffer());
-      let binary="";
-      for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-      if(active.current && !clearingRef.current)setAttachment({name:file.name,data:btoa(binary)});
+      const data=bytesToBase64(bytes);
+      if(active.current && !clearingRef.current)setAttachment({name:file.name,data});
     } catch { setError("文件读取失败，请重新选择。"); }
     finally { setReadingFile(false); }
   }
