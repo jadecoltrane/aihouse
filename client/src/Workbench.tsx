@@ -422,7 +422,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
       )}
       {waiting && pausing ? (
         <div className="wb-criteria">
-          <label>先停的原因（选填）<textarea maxLength={240} rows={2} value={pauseNote} onChange={e=>setPauseNote(e.target.value)} placeholder="还缺什么，什么时候再看？" /></label>
+          <label>先停的原因（选填）<textarea {...FIELDS.decideWorkbenchCard.note} rows={2} value={pauseNote} onChange={e=>setPauseNote(e.target.value)} placeholder="还缺什么，什么时候再看？" /></label>
           <div className="wb-row"><button className="wb-btn" disabled={busy} onClick={()=>setPausing(false)}>取消</button>
           <button className="wb-btn wb-btn-main" disabled={busy} onClick={()=>void decide("pause")}>确认先停</button></div>
           {error && <p role="alert">{error}</p>}
@@ -847,7 +847,7 @@ function ProjectProgressCard({ project, waiting, onStepChat, pending, history, p
         {project.summary && <p className="wb-proj-summary">{project.summary}</p>}
         {!locked && project.status==="active" && <details className="wb-criteria">
           <summary>暂挂项目</summary>
-          <label>原因和恢复条件（选填）<textarea rows={2} value={pause} maxLength={240}
+          <label>原因和恢复条件（选填）<textarea rows={2} value={pause} {...FIELDS.updateWorkbenchProject.pauseReason}
             onChange={e=>setPause(e.target.value)} placeholder="例如，等素材整理好后再继续"/></label>
           <button className="wb-btn" disabled={busy} onClick={()=>void patchProject({status:"paused",pauseReason:pause})}>确认暂挂</button>
         </details>}

@@ -27,7 +27,7 @@
 .villa-activity-toast{pointer-events:auto;max-width:min(70vw,300px);background:#fff9eff0;border-radius:14px;padding:5px 12px;color:#775f50;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:villa-toast 7s linear both}
 .villa-activity-toast span{display:block;overflow:hidden;text-overflow:ellipsis}
 @keyframes villa-toast{0%{opacity:0;transform:translateY(4px)}6%,86%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(3px)}}
-.villa-hotspot{position:absolute;left:0;top:0;z-index:1;width:10px;height:10px;min-height:0;border-radius:50%;border:2px solid #fffdf8;background:#e8798a;box-shadow:0 1px 5px #63412b2b;pointer-events:none}
+.villa-hotspot{position:absolute;left:0;top:0;z-index:1;width:10px;height:10px;min-height:0;border-radius:50%;border:2px solid transparent;background:transparent;box-shadow:none;pointer-events:none}
 .villa-hotspot[hidden],.villa-pure .villa-hotspot,main[inert] .villa-hotspot{display:none}
 .villa-hotspot:focus-visible{outline:2px solid #b27c37;opacity:1}
 @keyframes villa-hotspot-breath{0%,100%{opacity:.3}50%{opacity:.88}}
