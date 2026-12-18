@@ -676,49 +676,6 @@ export function wallWithHoles(
   return m;
 }
 
-/** 三角形山墙（带可选圆窗/矩形窗洞），Shape 在 XY 平面，挤出厚度 t。 */
-export function gableWall(
-  x0: number, x1: number, baseY: number, peakX: number, peakY: number,
-  t: number, mat: THREE.Material,
-  roundHole?: { cx: number; cy: number; r: number },
-  rectHole?: { c0: number; c1: number; y0: number; y1: number; roundTop?: boolean },
-): THREE.Mesh {
-  const shape = new THREE.Shape();
-  shape.moveTo(x0, baseY);
-  shape.lineTo(x1, baseY);
-  shape.lineTo(peakX, peakY);
-  shape.closePath();
-  if (roundHole) {
-    const p = new THREE.Path();
-    p.absarc(roundHole.cx, roundHole.cy, roundHole.r, 0, Math.PI * 2, true);
-    shape.holes.push(p);
-  }
-  if (rectHole) {
-    const p = new THREE.Path();
-    if (rectHole.roundTop) {
-      const r = (rectHole.c1 - rectHole.c0) / 2;
-      const cy = rectHole.y1 - r;
-      p.moveTo(rectHole.c0, rectHole.y0);
-      p.lineTo(rectHole.c0, cy);
-      p.absarc((rectHole.c0 + rectHole.c1) / 2, cy, r, Math.PI, 0, true);
-      p.lineTo(rectHole.c1, rectHole.y0);
-      p.closePath();
-    } else {
-      p.moveTo(rectHole.c0, rectHole.y0);
-      p.lineTo(rectHole.c1, rectHole.y0);
-      p.lineTo(rectHole.c1, rectHole.y1);
-      p.lineTo(rectHole.c0, rectHole.y1);
-      p.closePath();
-    }
-    shape.holes.push(p);
-  }
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
-  const m = new THREE.Mesh(geo, mat);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-}
-
 /** 拱形轮廓（中心为原点，宽 w、高 h，顶部圆弧半径 r = w/2，圆心 y = h/2 - r）。
  *  当 h < r（扁拱亮子，如主门 1.05×0.42、茶室北门 1.0×0.42）时按底边 y = -h/2 截断为弓形，
  *  避免半圆越过底边导致轮廓自交、Earcut 错连出斜块。 */

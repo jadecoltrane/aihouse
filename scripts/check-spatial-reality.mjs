@@ -11,6 +11,7 @@ import {buildVilla} from "../client/src/house/index.ts";
 import {measureSlotLocal, spatialOrigin} from "../client/src/house/spatialSlots.ts";
 import {COURTYARD_BOUNDS, LAYOUT, VILLA_PROTECTED_INTERIOR} from "../client/src/house/villaConfig.ts";
 import {captureVillaWalkGeometry} from "../client/src/house/villaWalkGeometry.ts";
+import {residentSpots} from "../client/src/villaResidents.ts";
 import {createVillaNavigator} from "../client/src/house/villaWalkRoute.ts";
 
 const CONTACT_TOL=.005; // 5 mm
@@ -169,6 +170,10 @@ const WALK_TESTS=[
 export function checkSpatialRoutes(root,groups) {
   const data=captureVillaWalkGeometry(root,groups), navs=new Map();
   const issues=[];
+  for (const spot of residentSpots) {
+    const nav = createVillaNavigator(data, {radius: spot.radius, height: 1.31});
+    if (!nav.clear(spot)) issues.push(`RESIDENT ${spot.id}: blocked or unsupported on ${spot.floor}F`);
+  }
   for(const [floor,x,z,tx,tz,radius] of WALK_TESTS){
     if(!navs.has(radius))navs.set(radius,createVillaNavigator(data,{radius,height:1.08}));
     const plan=navs.get(radius).plan("chii",{floor,x,z},{floor,x:tx,z:tz});

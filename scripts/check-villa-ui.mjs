@@ -1,7 +1,7 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,cameraPoseChanged,routeVillaTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
+import {createTapTracker,createFloorDoubleTap,routeVillaTap,defaultSheetHeight,dragSheet,sheetDragHeight,snapSheet,dockRing,newActivity,nextDayMode} from "../client/src/villaInteraction.ts";
 import {dayPhaseForHour} from "../client/src/houseConfig.ts";
 import {clockWeights} from "../client/src/house/continuousEnvironment.ts";
 import {shanghaiHour,decodeWeather,resolveShanghaiWeather,CLEAR_WEATHER,PREVIEW_WEATHER} from "../client/src/weather.ts";
@@ -58,9 +58,6 @@ test("tap dead zone rejects accumulated and out-and-back motion, non-primary but
  t.down(s(1,0,0,90));t.block();assert.equal(t.up(s(1,0,0,100)),null);
  t.down(s(1,0,0,110));t.down(s(2,0,0,120));t.cancel(2);assert.equal(t.up(s(1,0,0,130)),null);
  t.down(s(1,0,0,140));assert.equal(t.move(s(1,2,2,150)),true);assert.equal(t.up(s(1,2,2,160)),"tap");
- assert.equal(cameraPoseChanged([1,2,3,45],[1,2,3,45]),false);
- assert.equal(cameraPoseChanged([1,2,3,45],[1,2.0002,3,45]),true);
- assert.equal(cameraPoseChanged([1,2,3,45],[1,2,3,44]),true);
 });
 test("only an uninterrupted same-floor pair changes floor; objects remain immediate; pure has no object action",()=>{
  const d=createFloorDoubleTap(),o=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d,o);
@@ -131,7 +128,7 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(phone,/\["主页","工作台","聊天室","更多"\]/);
  assert.match(phone,/tab==="更多".*\{settings\}/);
  assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
- assert.match(scene,/addEventListener\("change",invalidateTap\)/);
+ assert.doesNotMatch(scene,/addEventListener\("change",invalidateTap\)/);
  assert.match(scene,/addEventListener\("wheel",wheel/);
  assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
  assert.match(sheet,/villa-sheet-floating/);assert.match(sheet,/sheetLifted/);assert.doesNotMatch(sheet,/chatLifted/);

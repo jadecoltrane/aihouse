@@ -1,6 +1,6 @@
 # 四角色模型 · 当前交接（2026-12-12）
 
-本页为当前发布索引，原 v17 交接文档保留为[历史记录](history/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；当前版本以 [manifest.json](../../assets/models/manifest.json) 为准。
+最新运行包见下方「手机接入包」。此处为历史索引，原 v17 交接文档保留为[历史记录](history/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；历史版本见 [manifest.json](https://github.com/jadecoltrane/aihouse/blob/edffcc7d72fe04f392a2486333b3cb0e0e5a7978/assets/models/manifest.json)。
 
 ## 文件与身份
 
@@ -44,7 +44,7 @@
 
 ## 手机接入包（2026-12-18 发布）
 
-四位角色的轻量 GLB 已接入运行时：`client/src/villaResidents.ts` 按别墅物理导航巡游（小叽与 Grok 一楼、GPT 二楼、Gemini 三楼，不假装电梯已接通），`client/src/scene.tsx` 配置 `__villaResidentAssets` 指向打包后的同源 `assets/*.glb`。GLB 本体按仓库规则不进 Git（`.gitignore` 的 `*.glb` 与素材规范），原档在 Drive 受限文件夹，本机副本在 `~/workspace/models/phone-pack/`；文件经 SHA-256 与接入包 manifest 核对一致，打包产物中的四份 GLB 校验值与 manifest 相同。
+四位角色的轻量 GLB 已接入运行时：`client/src/villaResidents.ts` 最初按别墅物理导航巡游（小叽与 Grok 一楼、GPT 二楼、Gemini 三楼，不假装电梯已接通），`client/src/scene.tsx` 配置 `__villaResidentAssets` 指向打包后的同源 `assets/*.glb`。GLB 本体按仓库规则不进 Git（`.gitignore` 的 `*.glb` 与素材规范），原档在 Drive 受限文件夹，本机副本在 `~/workspace/models/phone-pack/`；文件经 SHA-256 与接入包 manifest 核对一致，打包产物中的四份 GLB 校验值与 manifest 相同。
 
 | 角色 | 来源版本 | 字节 | 三角面 | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -58,3 +58,7 @@
 ### 2026-12-18 裙子变白修复（运行时清自发光，模型文件不改）
 
 首发后实机截图：四人头发有颜色、裙子整块纯白。复核 GLB 确认贴图都在且有颜色（小叽裙贴图均值粉、Grok 裙贴图均值深色），问题在材质自发光把颜色冲白：Grok 裙材质（非 unlit）`emissiveFactor` 0.86 且 `emissiveTexture` 与底色同图，袖口两材质底色纯黑、全靠 0.5~0.77 的自发光发亮；其余三人的裙材质（unlit）也都挂着 `emissiveTexture`。自发光叠上小屋室内光后，底色被冲成整块白。修法在加载侧：`client/src/villaResidents.ts` 在每个角色 GLB 加载完成后遍历全部材质，凡带 emissive 的一律归零并摘掉 emissiveMap，只保留 baseColorTexture，并确认底色贴图色彩空间为 sRGB；四个角色同一处理。模型文件保持接入包原档字节不变（上表 SHA-256 与 manifest 一致）。此前一版曾尝试把贴图转 PNG 重打包，因定案修法不在模型侧，已回滚至原档。
+
+### 当前静态站姿
+
+打包前在 `client/src/assets/models/` 放置审核过的四个同名 GLB。首帧后按可见楼层逐个加载，转动镜头时暂停发起新请求。站位由 `residentSpots` 定义，`check:spatial` 检查脚下支撑及人物净空。站立预览在解析时跳过动画、未使用的表情和自发光贴图，保留已有非零表情。以后启用走路或表情时需使用完整的动画加载器，并在移动前调用导航检查。

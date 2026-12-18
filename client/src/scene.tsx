@@ -1,4 +1,4 @@
-import { attachVillaResidents } from "./villaResidents";
+import { attachVillaResidents, type ResidentAssets } from "./villaResidents";
 import chiiGlb from "./assets/models/chii.glb";
 import geminiGlb from "./assets/models/gemini.glb";
 import gptGlb from "./assets/models/gpt.glb";
@@ -39,7 +39,7 @@ type RoomName,
 
 // 居民模型地址：四个轻量 GLB 随客户端打包为同源静态资源（assets/models），
 // villaResidents 只接受同源 URL。原档留 Drive，不进 Git（见 docs/plan/repository-assets.md）。
-(globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ??= {
+(globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ??= {
   chii: chiiGlb,
   gemini: geminiGlb,
   gpt: gptGlb,
@@ -168,8 +168,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     });
     scene.add(house.group);
     // Enable only in a builder release with the reviewed same-origin GLBs staged.
-    const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: Parameters<typeof attachVillaResidents>[2] }).__villaResidentAssets ?? {};
-    const residents = attachVillaResidents(scene, house, residentAssets);
+    const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ?? {};
+    const residents = attachVillaResidents(scene, residentAssets);
     // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
@@ -728,7 +728,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(propsRef.current.floorView);
+        residents.update(propsRef.current.floorView, moving);
         renderer.render(scene, camera);
         lastPaint = now;
         resumePaint = false;

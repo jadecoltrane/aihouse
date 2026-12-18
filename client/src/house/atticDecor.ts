@@ -5,9 +5,6 @@ import { ATTIC_BEDROOM } from "./atticBedroomLayout";
 import { ROUND_WINDOWS, FLOOR_Y } from "./villaConfig";
 
 type Palette=ReturnType<typeof createCollection>;
-export const ATTIC_ACCENTS={
-} as const;
-
 function textile(p:Palette,kind:"pile"|"check"){
   const canvas=typeof document==="undefined"?undefined:document.createElement("canvas");
   if(canvas){

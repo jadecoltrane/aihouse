@@ -177,26 +177,6 @@ function heelPair(shoeMat: T.Material, soleMat: T.Material, brassMat: T.Material
   return g;
 }
 
-/** 一双高筒白色小皮靴（复刻参考图行李箱长凳上的高筒白靴） */
-function kneeHighBoots(bootMat: T.Material, soleMat: T.Material, scale = 1): T.Group {
-  const g = new T.Group();
-  for (const side of [-1, 1] as const) {
-    const b = new T.Group();
-    b.position.set(side * 0.048 * scale, 0, side === 1 ? 0.008 * scale : 0);
-    b.rotation.y = side * 0.06;
-    // 鞋底与鞋头
-    b.add(boxPart(0.050 * scale, 0.016 * scale, 0.125 * scale, soleMat, 0, 0.008 * scale, 0.018 * scale));
-    b.add(boxPart(0.048 * scale, 0.036 * scale, 0.072 * scale, bootMat, 0, 0.030 * scale, 0.042 * scale));
-    // 修长靴筒
-    b.add(cylPart(0.031 * scale, 0.025 * scale, 0.215 * scale, bootMat, 0, 0.125 * scale, -0.014 * scale, 12));
-    b.add(cylPart(0.033 * scale, 0.032 * scale, 0.014 * scale, bootMat, 0, 0.232 * scale, -0.014 * scale, 12));
-    // 粗高跟
-    b.add(boxPart(0.028 * scale, 0.038 * scale, 0.030 * scale, soleMat, 0, 0.019 * scale, -0.032 * scale));
-    g.add(b);
-  }
-  return g;
-}
-
 function perfumeBottle(
   glassMat: T.Material, liquidMat: T.Material, capMat: T.Material, scale = 1,
 ): T.Group {

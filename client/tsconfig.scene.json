@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "incremental": false, "tsBuildInfoFile": null },
-  "include": ["src/scene.tsx", "src/house/**/*.ts"]
+  "include": ["src/globals.d.ts", "src/scene.tsx", "src/house/**/*.ts"]
 }

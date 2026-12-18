@@ -147,6 +147,6 @@ assert.match(read("client/src/DebatePanel.tsx"),/api\.readDebate\(\{id,archiveOn
 assert.match(read("server/src/debates-space.ts"),/else if\(!pullOnly&&/);
 assert.doesNotMatch(read("client/src/villaPicking.ts"),/label:"别墅手账"/);
 assert.match(agenda,/onProjectDraft\(meeting.projectDraft\)/);
-assert.equal((read("client/src/VillaDrawer.tsx").match(/<WorkbenchPanel/g)??[]).length,1);
+assert.equal((read("client/src/VillaPhone.tsx").match(/<WorkbenchPanel/g)??[]).length,1);
 console.log("PASS: workbench navigation, archive scope and private meeting source guards");
 sql.close();

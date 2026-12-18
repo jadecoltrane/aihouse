@@ -1,5 +1,5 @@
 import * as T from "three";
-import { box, type Materials } from "./materials";
+import type { Materials } from "./materials";
 
 /** A stepped limestone profile with the hidden return inside the old wall.
  * Uses one white-finish batch and replaces the old narrow west trim block. */
@@ -33,16 +33,4 @@ export function westStoneBelt(m:Materials){
   const flat=geo.toNonIndexed();geo.dispose();flat.computeVertexNormals();
   const mld=new T.Mesh(flat,m.windowTrim);mld.name="west_limestone_belt";
   mld.castShadow=false;mld.receiveShadow=true;return mld;
-}
-
-/** Style-matched, shallow pilaster. Owner passes the supporting wall's
- * cutaway decoration node so the added trim never stands in the opening. */
-export function cornerPilaster(parent:T.Group,m:Materials,x:number,z:number,xNormal:boolean){
-  const w=.225,d=.09;
-  for(const [width,y,h] of [[w,.566,1.098]] as const)void width,void y,void h;
-  for(const [width,y,h,extra] of [[w,1.253,2.284,0],[w+.049,.067,.078,.008],[w+.033,2.442,.063,.007]] as const){
-    const part=box(xNormal?d+extra:width,h,xNormal?width:d+extra,m.windowTrim,x,y,z,false);
-    part.name="limestone_corner_return";
-    part.castShadow=false;part.receiveShadow=true;parent.add(part);
-  }
 }
