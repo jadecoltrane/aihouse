@@ -81,6 +81,11 @@ export const privateDebates = sqliteTable("private_debates",{
  * 字节存 ctx.blobs，这里只存 key。
  */
 export const workbenchCards = sqliteTable("workbench_cards", {
+  projectId: text("project_id"),
+  stepId: text("step_id"),
+  stepNumber: integer("step_number"),
+  stepVersion: text("step_version"),
+  effect: text("effect"),
   id: text("id").primaryKey(),
   actor: text("actor").notNull(),
   title: text("title").notNull(),
@@ -119,7 +124,16 @@ export const workbenchCards = sqliteTable("workbench_cards", {
     .notNull()
     .$defaultFn(() => new Date()),
   decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
-});
+}, t => [index("workbench_card_step").on(t.projectId,t.stepVersion,t.stepId)]);
+
+// Local navigation journal, never the authority for executing a decision.
+export const workbenchChanges = sqliteTable("workbench_changes", {
+  seq: integer("seq").primaryKey({autoIncrement:true}),
+  project: text("project").notNull(),
+  label: text("label").notNull(),
+  cardId: text("card_id"),
+  at: integer("at").notNull(),
+}, t => [index("workbench_change_project").on(t.project,t.seq)]);
 
 /**
  * 工作台项目台账：登记新建项目与录入已有项目（含步骤地图与当前步）。
@@ -127,6 +141,10 @@ export const workbenchCards = sqliteTable("workbench_cards", {
  * 仅做进度管理与项目登记，不替代拍板卡，也不恢复派活入口。
  */
 export const workbenchProjects = sqliteTable("workbench_projects", {
+  pinned: integer("pinned").notNull().default(0),
+  pauseReason: text("pause_reason").notNull().default(""),
+  criteriaJson: text("criteria_json").notNull().default("[]"),
+  completionJson: text("completion_json"),
   id: text("id").primaryKey(),
   name: text("name").notNull().unique(),
   repo: text("repo").notNull().default(""),

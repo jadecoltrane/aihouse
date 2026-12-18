@@ -428,6 +428,7 @@ try {
 
     let step3Executed = false;
     let step3ReceivedHandoffNote = "";
+    let finalReportId;
     const call = (member) => async (packet) => {
       if (packet.kind === "pipeline-build") {
         const isStep3 = packet.spec.includes("最终验收");
@@ -463,7 +464,9 @@ try {
     const baseLaunch = createPipelineLauncher({ stateDir, cwd, call, run: command });
     const launchWithCapture = async (args) => {
       if (args.context?.handoffNote) step3ReceivedHandoffNote = args.context.handoffNote;
-      return baseLaunch(args);
+      const result = await baseLaunch(args);
+      if (args.context?.stepIndex === 3) finalReportId = result.reportCardId;
+      return result;
     };
     const router = createDecisionRouter({ stateDir, cwd, launchPipeline: launchWithCapture, run: command });
 
@@ -488,7 +491,8 @@ try {
     assert.equal(step1Res.handoffBraked, true, "第 1 步完成后下一棒是 @我，必须自动刹停");
     assert.equal(step3Executed, false, "Jade 点继续前绝不能抢跑第 3 步");
     const mapAtBrake = loadStepMap(stateDir, "粉色别墅");
-    assert.equal(mapAtBrake.currentStep, 2, "步骤地图停在第 2 步 @我");
+    assert.equal(mapAtBrake.currentStep, 1, "接棒前仅预览，不能提前登记第 1 步");
+    assert.equal(mapAtBrake.completedSteps.length,0);
 
     // 核查 @我 接棒卡全人话且保存了 humanHandoff 上下文
     const handoffCardId = step1Res.reportCardId;
@@ -496,7 +500,8 @@ try {
     assertPlainCard(handoffCard, "@我 接棒卡");
     assert.match(handoffCard.title, /轮到你接棒/);
     assert.match(handoffCard.summary, /自动刹停/);
-    assert.match(handoffCard.nextStep, /点「继续」/);
+    assert.equal(handoffCard.effect,"handoff");
+    assert.match(handoffCard.nextStep, /点「我已完成接棒，确认」/);
     assert.equal(loadContext(stateDir, handoffCardId).humanHandoff.stepIndex, 2);
 
     // 刹停防绕过：未点继续前试图跳去第 3 步 -> 硬拦截；未看（seen=false）点继续 -> 硬拦截
@@ -518,7 +523,13 @@ try {
     assert.equal(resumedStep3.nextStepIndex, 3);
     assert.equal(step3Executed, true, "点继续后必须真正唤醒并执行下一棒第 3 步");
     assert.equal(step3ReceivedHandoffNote, "我已经在后台核对并确认上线配置");
+    const beforeFinal = loadStepMap(stateDir,"粉色别墅");
+    assert.equal(beforeFinal.completedSteps.length,2,"最终成果也要经过单独核对");
+    assert.ok(finalReportId);
+    const last = await router.routeDecision({cardId:finalReportId,decision:"continue",seen:true,seq:34});
+    assert.equal(last.action,"doorbell-only");
     const mapFinal = loadStepMap(stateDir, "粉色别墅");
+    assert.equal(mapFinal.finished,true);
     assert.equal(mapFinal.completedSteps.length, 3, "全部 3 步均已完成留档");
 
     // 补充验证：直接命中 @我 步骤且下一棒为网页成员（无自动 next）时，刹停→点继续→敲门铃唤醒小叽交接下一棒

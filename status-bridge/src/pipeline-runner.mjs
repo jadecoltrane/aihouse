@@ -242,7 +242,7 @@ export function buildHumanHandoffPayload({
   parts.push("团队已经自动刹停在原位，不会替你往下跑。");
   if (nextStepTitle) {
     const ownerLabel = nextOwner ? `${plain(nextOwner, "下一位成员", 30)} 负责：` : "";
-    parts.push(`你处理完点「继续」后，会自动唤醒下一棒（${ownerLabel}${plain(nextStepTitle, "继续下一步", 80)}）。`);
+    parts.push(`你处理完点「继续」后，将核对接棒进度和后续安排（${ownerLabel}${plain(nextStepTitle, "继续下一步", 80)}）。`);
   }
   const payload = {
     actor,
@@ -251,7 +251,7 @@ export function buildHumanHandoffPayload({
     changedFiles,
     reviewBy: "chii",
     reviewText: "这一步标了需要你本人处理或拍板，大家已经刹停在原位，等你发话再继续。",
-    nextStep: "你处理完后点「继续」，我就立刻唤醒下一棒接着干；如果想改方案点「改方向」；想先歇会点「先停」。你不点，什么都不会自己动。",
+    nextStep: "你处理完后点「继续」，后台会核对进度和后续安排；如果想改方案点「改方向」；想先歇会点「先停」。你不点，什么都不会自己动。",
     commitSha: commitSha ?? undefined,
   };
   delete payload.screenshot;
@@ -561,6 +561,38 @@ export function createQueuedReporter({stateDir,card,event,context}) {
     // Redirect always revises this job; continue only runs a separately specified
     // next construction order. No implicit rerun or automatic next job.
     if(!context.next && !meta.humanHandoff && !meta.keepNextStep)report.nextStep="看完再点：继续只把决定交给成员安排下一步；改方向会按你写的新要求重新做；先停就不再动。你不点就一直停在这里。";
+    const next = meta.next !== undefined ? meta.next : (context.next ?? null);
+    const pending = meta.pendingStep;
+    const handoff = meta.humanHandoff;
+    const name = pending?.project ?? handoff?.project ?? context.project;
+    const map = name ? loadStepMap(stateDir,name) : null;
+    const index = pending?.completedStep ?? handoff?.stepIndex ?? context.stepIndex;
+    const step = map?.steps?.[index-1];
+    const version = pending?.version ?? handoff?.version ?? context.mapVersion;
+    // Never attach a result to a subsequently replaced step map.
+    if (name && plain(name,"",60) === name && !name.includes("]") && !report.title.startsWith("["+name+"]"))
+      report.title = ("["+name+"] "+report.title.replace(/^\[[^\]]+\]\s*/,"")).slice(0,120);
+    if (step && report.title.startsWith("["+name+"]") && map.mapVersion === version &&
+        (!pending || pending.hash === map.stepMapHash) && (!context.stepId || context.stepId === step.id)) {
+      Object.assign(report,{stepId:step.id,stepNumber:index,stepVersion:version});
+      const planned = map.steps[index];
+      const nextLabel = planned && plain(planned.title,"",120);
+      if (handoff) {
+        report.effect = "handoff";
+        report.nextStep = "请先亲自完成第 "+handoff.stepIndex+" 步。点「我已完成接棒，确认」后，后台会核对进度。";
+      } else if (pending?.milestoneApproved) {
+        report.effect = "milestone";
+        report.nextStep = "确认本阶段成果后记录进度，后续安排以仓库回执为准。";
+      } else if (pending && next && planned && nextLabel && next.stepIndex === planned.index &&
+                 (!next.stepId || next.stepId === planned.id) && (!next.mapVersion || next.mapVersion === version) &&
+                 (!next.project || next.project === name)) {
+        report.effect = "advance";
+        report.nextStep = "同意后，后台核对本步并尝试开始第 "+planned.index+" 步「"+nextLabel+"」。";
+      } else if (pending && !next) {
+        report.effect = "record";
+        report.nextStep = "同意后登记本步完成。"+(nextLabel ? "计划下一步是「"+nextLabel+"」，等待另行安排。" : "后续安排以仓库回执为准。");
+      }
+    }
     saveContext(stateDir,id,{
       ...context,
       checkpoint:true,
@@ -739,6 +771,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       current = {
         ...current,
         project: projectName,
+        ...(stepMap ? {mapVersion:stepMap.mapVersion,stepId:stepMap.steps?.[stepIndex-1]?.id} : {}),
         builder: builderRes.resolved,
         reviewer: reviewerResolved,
         runMode: lockedRunMode,
@@ -762,6 +795,9 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
         : undefined;
 
       const emitHeartbeat = (member, stage, iter, alertText) => writeHeartbeat(stateDir, {
+        run: id,
+        stepId: stepMap?.steps?.[stepIndex - 1]?.id,
+        version: stepMap?.mapVersion,
         project: projectName,
         member,
         stage,
@@ -1241,7 +1277,7 @@ export function createPipelineLauncher({stateDir,log,cwd=repoRoot,call=memberCal
       log?.warn?.("[pipeline] stopped without rollback",card.id,e.message);
       return {latestSha,stopReason:isTimeout?"step timeout":(e?.reasonType??(e?.stuckAlert?"stuck alert":"execution failed"))};
     } finally {
-      clearHeartbeat(stateDir);
+      clearHeartbeat(stateDir,id);
     }
   };
 }

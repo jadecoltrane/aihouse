@@ -155,7 +155,10 @@ function WorkbenchButton({ onOpen }: { onOpen: () => void }) {
     staleTime: 15000,
   });
   const meetingCount = query.data?.meetingCount ?? 0;
-  const waiting = meetingCount + (query.data?.cards ?? []).filter((c) => c.status === "waiting").length;
+  const pending = (query.data?.cards ?? []).filter(c=>c.status==="waiting");
+  const milestones = (query.data?.projects ?? []).filter(p=>p.milestonePendingApproval &&
+    !pending.some(c=>(c.title.match(/^\[([^\]]+)\]/)?.[1]?.trim() || "粉色别墅")===p.name));
+  const waiting = meetingCount + pending.length + milestones.length;
   return (
     <button
       type="button"

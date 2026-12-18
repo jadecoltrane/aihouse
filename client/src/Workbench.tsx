@@ -1,6 +1,7 @@
 import { decisionLabel, validateSteps } from "./workbenchPolicy";
 import { parseSummaryItems } from "../../server/src/workbench-items";
-import { useState } from "react";
+import { belongsToStep, consentLabel, currentPulse, nextPlan, projectState, recentChanges } from "./progress";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -27,7 +28,7 @@ const PROJECT_STATUS_LABEL: Record<WorkbenchProject["status"], string> = {
 
 /** 标题旁的归类标签只认 archiveState，与底部归类选择器共用这一处。 */
 const PROJECT_CATEGORY_LABEL: Record<WorkbenchProject["archiveState"], string> = {
-  ongoing: "正在推进",
+  ongoing: "未封存",
   sealed: "已经封存",
 };
 function projectCategoryLabel(project: Pick<WorkbenchProject, "archiveState">): string {
@@ -214,6 +215,8 @@ function HarvestBox({ card }: { card: Card }) {
 function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [pauseNote, setPauseNote] = useState("");
   const [redirecting, setRedirecting] = useState(false);
   const [rollbackConfirm, setRollbackConfirm] = useState(false);
   const [rollbackReason, setRollbackReason] = useState("");
@@ -225,7 +228,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
   const [itemNotes, setItemNotes] = useState<string[]>(() => items.map(() => ""));
   const waiting = card.status === "waiting";
   const url = card.commitSha ? commitUrl(card.commitSha, repo) : null;
-  const hasChecklist = waiting && card.seen && items.length >= 2;
+  const hasChecklist = waiting && expanded && card.seen && items.length >= 2;
   const selectedCount = checkedItems.filter(Boolean).length;
   const isPartialSelection = hasChecklist && selectedCount > 0 && selectedCount < items.length;
   const hasAnyItemNote = hasChecklist && itemNotes.some((s) => s.trim().length > 0);
@@ -263,7 +266,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
         choices: withItems ? items.map((_, index) => ({
           index, approved: checkedItems[index] === true, note: itemNotes[index] ?? "",
         })) : undefined,
-        note: decision === "pause" || withItems ? undefined : finalNote || undefined,
+        note: withItems ? undefined : decision === "pause" ? pauseNote.trim() || undefined : finalNote || undefined,
       });
       setRedirecting(false);
       setRollbackConfirm(false);
@@ -341,7 +344,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
         </figure>
       )}
       {!expanded ? (
-        (card.seen || !waiting) && (
+        !waiting && (
           <button type="button" className="wb-expand" onClick={() => void markSeen()}>
             展开看改动和评审
           </button>
@@ -372,7 +375,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
             </div>
           )}
           <div>
-            <h4>下一步想做什么</h4>
+            <h4>同意后会怎样</h4>
             <p>{card.nextStep}</p>
             {card.nextIfNot && <p className="wb-muted">不做会怎样：{card.nextIfNot}</p>}
           </div>
@@ -417,13 +420,20 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
           })}
         </div>
       )}
-      {waiting && !card.seen ? (
+      {waiting && pausing ? (
+        <div className="wb-criteria">
+          <label>先停的原因（选填）<textarea maxLength={240} rows={2} value={pauseNote} onChange={e=>setPauseNote(e.target.value)} placeholder="还缺什么，什么时候再看？" /></label>
+          <div className="wb-row"><button className="wb-btn" disabled={busy} onClick={()=>setPausing(false)}>取消</button>
+          <button className="wb-btn wb-btn-main" disabled={busy} onClick={()=>void decide("pause")}>确认先停</button></div>
+          {error && <p role="alert">{error}</p>}
+        </div>
+      ) : waiting && (!card.seen || !expanded) ? (
         <div className="wb-actions">
           <div className="wb-row">
             <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void markSeen()}>
               展开核对
             </button>
-            <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void decide("pause")}>
+            <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setPausing(true)}>
               先停
             </button>
           </div>
@@ -489,7 +499,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
                   disabled={busy || (hasChecklist && selectedCount === 0)}
                   onClick={submitContinue}
                 >
-                  继续
+                  {consentLabel(card.effect,card.stepNumber)}
                 </button>
               )}
               <button
@@ -510,7 +520,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
                   退回旧版
                 </button>
               )}
-              <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void decide("pause")}>
+              <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setPausing(true)}>
                 先停
               </button>
             </div>
@@ -541,7 +551,8 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
 function groupHistoryByStep(cards: Card[]): Array<{ stepLabel: string; cards: Card[] }> {
   const map = new Map<string, Card[]>();
   for (const card of cards) {
-    const label = stepGroupOf(card);
+    const label = card.stepNumber && card.stepVersion
+      ? "第 " + card.stepNumber + " 步 · " + card.stepVersion : "旧记录 · " + stepGroupOf(card);
     const list = map.get(label);
     if (list) list.push(card);
     else map.set(label, [card]);
@@ -720,10 +731,45 @@ function ProjectRegisterForm({
   );
 }
 
-/** 当前选中项目的步骤地图与进度卡片（支持查看每一步和手动调整当前步骤）。 */
-function ProjectProgressCard({ project, waiting, onStepChat }: { project: WorkbenchProject; waiting: boolean; onStepChat?: (memberId: MemberChatId, text: string) => void }) {
+type Step = WorkbenchProject["steps"][number];
+type Criteria = WorkbenchProject["criteria"][number];
+type Pulse = ListResp["pulses"][number];
+const stamp = (at:number) => new Date(at).toLocaleString("zh-CN",{
+  timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",
+});
+function StepCriteria({project,step,busy,onSave}:{project:WorkbenchProject;step:Step;busy:boolean;onSave:(item:Criteria)=>void}) {
+  const saved = project.criteria.find(c=>c.stepId===step.id && c.version===project.mapVersion);
+  const [editing,edit] = useState(false);
+  const [value,change] = useState<Criteria>(saved ?? {stepId:step.id,version:project.mapVersion,goal:"",proof:"",check:""});
+  const fields = [["goal","本步目标"],["proof","怎样证明已完成"],["check","你需要检查什么"]] as const;
+  return <div className="wb-criteria">
+    {fields.map(([key,label])=>editing ?
+      <label key={key}>{label}<textarea rows={2} maxLength={300} value={value[key]} disabled={busy}
+        onChange={e=>change({...value,[key]:e.target.value})}/></label>
+      : <p key={key}><small>{label}</small>{saved?.[key] || (key==="goal" ? step.title : "待补充")}</p>)}
+    {editing ? <div className="wb-row">
+      <button className="wb-btn" disabled={busy} onClick={()=>edit(false)}>取消</button>
+      <button className="wb-btn wb-btn-main" disabled={busy} onClick={()=>onSave(value)}>保存验收标准</button>
+      </div> : <button className="wb-expand" onClick={()=>edit(true)}>{saved?"编辑":"补充"}验收标准</button>}
+    {editing && <small>只保存在工作台，不会修改仓库任务。</small>}
+  </div>;
+}
+
+function ProjectProgressCard({ project, waiting, onStepChat, pending, history, pulse, state, review }: {
+  project: WorkbenchProject; waiting: boolean; onStepChat?: (memberId: MemberChatId, text: string) => void;
+  pending:Card[]; history:Card[]; pulse?:Pulse; state:string; review:(id:string)=>void;
+}) {
   const qc = useQueryClient();
-  const [openMap, setOpenMap] = useState(false);
+  const [manage, setManage] = useState(false);
+  const [pause, setPause] = useState("");
+  const [openStep,setOpenStep] = useState<number|null>(project.currentStep);
+  const here = useRef<HTMLLIElement>(null);
+  useLayoutEffect(()=>{
+    const row = here.current;
+    const pane = row?.closest<HTMLElement>(".villa-sheet-content");
+    if (!row || !pane || project.currentStep<3 || waiting || project.status==="paused") return;
+    pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - 62;
+  },[project.id,project.currentStep]);
   const [editingSteps, setEditingSteps] = useState(false);
   const [stepsDraft, setStepsDraft] = useState(() =>
     project.steps.map((s) => `${s.index}. ${s.title}`).join("\n"),
@@ -732,7 +778,7 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
   const [error, setError] = useState("");
 
   const currentItem = project.steps[project.currentStep - 1];
-  const doneCount = project.status === "done" ? project.totalSteps : Math.max(0, project.currentStep - 1);
+  const doneCount = project.completed.length;
   const pct = Math.round((doneCount / Math.max(1, project.totalSteps)) * 100);
   const gitUrl = repoUrl(project.repo);
   const locked = waiting || project.milestonePendingApproval || project.hostManaged ||
@@ -745,6 +791,7 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
   const stepChatDraft = currentItem ? `想聊一下「${project.name}」第 ${currentItem.index} 步：${currentItem.title}。想听听你的看法，有什么容易漏掉的地方？` : "";
 
   async function patchProject(patch: {
+    criteria?:Criteria; pinned?:boolean; pauseReason?:string;
     confirmProgress?: boolean;
     currentStep?: number;
     archiveState?: "ongoing" | "sealed";
@@ -774,103 +821,36 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
         <div className="wb-proj-card-title">
           <strong>{project.name}</strong>
           <span className={"wb-proj-badge wb-proj-badge-" + project.archiveState}>{projectCategoryLabel(project)}</span>
-          <span className="wb-proj-badge">{MODE_LABELS[project.runMode] ?? "大项目模式"}</span>
+          <span className="wb-proj-badge">{state}</span>
         </div>
-        {gitUrl && (
-          <a className="wb-proj-repo" href={gitUrl} target="_blank" rel="noreferrer">
-            {project.repo} ↗
-          </a>
-        )}
+        <button className="wb-more" aria-expanded={manage} aria-label="管理项目" onClick={()=>setManage(!manage)}>···</button>
       </div>
-      {project.summary && <p className="wb-proj-summary">{project.summary}</p>}
-      {project.status !== "active" && <p className="wb-proj-summary">项目状态：{PROJECT_STATUS_LABEL[project.status]}</p>}
       <div className="wb-proj-step-now">
         <span>
-          当前第 <strong>{project.currentStep}/{project.totalSteps}</strong> 步：{currentItem?.title ?? `第 ${project.currentStep} 步`}
+          {project.status === "done"?"收尾":"当前"}第 <strong>{project.currentStep}/{project.totalSteps}</strong> 步：{currentItem?.title ?? `第 ${project.currentStep} 步`}
         </span>
         <span className="wb-proj-pct">已完成 {doneCount}/{project.totalSteps}</span>
       </div>
       <div className="wb-proj-bar-track" aria-hidden="true">
         <span className="wb-proj-bar-fill" style={{ width: `${pct}%` }} />
       </div>
-      <p className="wb-hint">本步负责人：{memberLabel(stepOwner)}</p>
-      <div className="wb-proj-step-actions">
-        {project.hostManaged ? <p className="wb-hint">进度随仓库同步，请在成果卡上拍板。</p>
-          : project.status === "paused" ? (
-          <button type="button" className="wb-btn" disabled={busy || locked}
-            onClick={() => void patchProject({ status: "active" })}>恢复进度登记</button>
-        ) : project.status === "active" && project.archiveState === "ongoing" && (
-          <button type="button" className="wb-btn wb-btn-main" disabled={busy || locked || !currentItem}
-            onClick={() => setConfirmStep(project.currentStep < project.totalSteps ? project.currentStep + 1 : "done")}>
-            {project.currentStep < project.totalSteps ? "登记本步完成" : "登记项目完成"}
-          </button>
-        )}
-        {onStepChat && stepChatMember && currentItem && (
-          <button type="button" className="wb-btn" onClick={() => onStepChat(stepChatMember, stepChatDraft)}>
-            带着这步去聊 · {memberLabel(stepOwner)}
-          </button>
-        )}
-      </div>
-      {confirmStep !== null && !locked && project.status === "active" && (
-        <div className="wb-hint" role="group" aria-label="核对进度">
-          <p>{confirmStep === "done" ? "已核对最后一步，确认结项？" :
-            confirmStep > project.currentStep ? "已核对这一步的成果，确认登记完成？" :
-            `确认将进度调回第 ${confirmStep} 步？`} 只更新记录，不派活。</p>
-          <button type="button" className="wb-btn" disabled={busy} onClick={() => setConfirmStep(null)}>取消</button>
-          <button type="button" className="wb-btn wb-btn-main" disabled={busy}
-            onClick={() => void patchProject(confirmStep === "done"
-              ? { status: "done", confirmProgress: true }
-              : { currentStep: confirmStep, confirmProgress: true })}>确认登记</button>
-        </div>
-      )}
-      <div className="wb-proj-card-foot">
-        <button
-          type="button"
-          className="wb-expand"
-          aria-expanded={openMap}
-          onClick={() => {
-            setOpenMap((v) => !v);
-            setStepsDraft(project.steps.map((s) => `${s.index}. ${s.title}`).join("\n"));
-          }}
-        >
-          {openMap ? "收起步骤地图" : `查看步骤地图 / 调整当前步（共 ${project.totalSteps} 步）`}
-        </button>
-      </div>
+      <p className="wb-hint">本步负责人：{memberLabel(stepOwner)} · {nextPlan(project)}</p>
+      {project.status==="paused" && <p className="wb-hint">暂挂原因 · {project.pauseReason || "没有填写原因"}</p>}
+      {project.milestonePendingApproval && <p className="wb-project-wait">阶段成果待确认，请先核对阶段汇报。</p>}
       {error && <p role="alert" className="wb-error">{error}</p>}
-      {openMap && (
-        <div className="wb-proj-map">
-          <ol className="wb-proj-steps">
-            {project.steps.map((step) => {
-              const isDone = project.status === "done" || step.index < project.currentStep;
-              const isCurrent = project.status !== "done" && step.index === project.currentStep;
-              return (
-                <li
-                  key={step.id}
-                  className={
-                    "wb-proj-step-item " +
-                    (isCurrent ? "wb-step-current" : isDone ? "wb-step-done" : "wb-step-todo")
-                  }
-                >
-                  <span className="wb-step-mark" aria-hidden="true">
-                    {isDone ? "✓" : isCurrent ? "●" : "○"}
-                  </span>
-                  <span className="wb-step-text">
-                    第 {step.index} 步：{step.title}
-                  </span>
-                  {step.index < project.currentStep && !locked && project.status === "active" && (
-                    <button
-                      type="button"
-                      className="wb-step-set"
-                      disabled={busy || waiting || project.milestonePendingApproval}
-                      onClick={() => setConfirmStep(step.index)}
-                    >
-                      设为当前步
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+      {manage && <div className="wb-proj-map">
+        <div className="wb-row">
+          <button className="wb-btn" disabled={busy} onClick={()=>void patchProject({pinned:!project.pinned})}>{project.pinned?"取消置顶":"置顶项目"}</button>
+          <span className="wb-hint">{MODE_LABELS[project.runMode]}</span>
+          {gitUrl && <a className="wb-proj-repo" href={gitUrl} target="_blank" rel="noreferrer">查看仓库 ↗</a>}
+        </div>
+        {project.summary && <p className="wb-proj-summary">{project.summary}</p>}
+        {!locked && project.status==="active" && <details className="wb-criteria">
+          <summary>暂挂项目</summary>
+          <label>原因和恢复条件（选填）<textarea rows={2} value={pause} maxLength={240}
+            onChange={e=>setPause(e.target.value)} placeholder="例如，等素材整理好后再继续"/></label>
+          <button className="wb-btn" disabled={busy} onClick={()=>void patchProject({status:"paused",pauseReason:pause})}>确认暂挂</button>
+        </details>}
           <div className="wb-proj-quick-controls">
             <label className="wb-inline-select">
               <span>归类</span>
@@ -879,7 +859,7 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
                 disabled={busy || waiting || project.milestonePendingApproval}
                 onChange={(e) => void patchProject({ archiveState: e.target.value as "ongoing" | "sealed" })}
               >
-                <option value="ongoing">正在推进</option>
+                <option value="ongoing">未封存</option>
                 <option value="sealed">已经封存</option>
               </select>
             </label>
@@ -938,26 +918,113 @@ function ProjectProgressCard({ project, waiting, onStepChat }: { project: Workbe
               </div>
             </div>
           )}
-        </div>
-      )}
+
+      </div>}
+      <ol className="wb-route" aria-label="项目步骤时间线">
+        {project.steps.map(step=>{
+          const done = project.completed.find(c=>c.index===step.index);
+          const current = step.index===project.currentStep && project.status!=="done";
+          const opened = openStep===step.index;
+          const decisions = history.filter(c=>belongsToStep(project,step.index,c));
+          const matches = pending.filter(c=>belongsToStep(project,step.index,c));
+          const tag = done ? done.imported?"已登记":"已完成" : current ? state :
+            step.index===project.currentStep+1 ? "下一步" : step.index < project.currentStep ? "缺少记录" : "未开始";
+          return <li key={step.id+":"+step.index} ref={current ? here : undefined}
+            className={current?"is-current":done?"is-done":""}>
+            <button type="button" className="wb-route-head" aria-expanded={opened}
+              onClick={()=>{setConfirmStep(null);setOpenStep(opened?null:step.index);}}>
+              <span className="wb-node">{done?"✓":step.index}</span>
+              <strong>{step.title}</strong><small>{tag}</small><span aria-hidden="true">{opened?"⌃":"⌄"}</span>
+            </button>
+            {opened && <div className="wb-route-body">
+              <p className="wb-hint">{memberLabel(step.owner||project.currentOwner)} 负责
+                {done?.at && " · "+stamp(Date.parse(done.at))+" 完成"}
+                {done?.imported && " · 录入时已有进度"}
+              </p>
+              {current && pulse && <div className="wb-live">
+                <strong>{memberLabel(pulse.member)} · {pulse.stage}{pulse.iter>1 && " · 第 "+pulse.iter+" 轮"}</strong>
+                {pulse.trail?.map((t,i)=><p key={i}>{stamp(t.at)}　{memberLabel(t.member)} · {t.stage}</p>)}
+                {pulse.alertText && <p>{pulse.alertText}</p>}
+              </div>}
+              {!current && !done && step.index>project.currentStep &&
+                <p className="wb-hint">计划步骤 · 待前序成果确认，启动情况以实际回执为准。</p>}
+              {matches.map(c=><button className="wb-inbox-row" key={c.id} onClick={()=>review(c.id)}>{titleOf(c)} · 去核对 ›</button>)}
+              {decisions.map(c=><DecisionRecord key={c.id} card={c} repo={project.repo}/>)}
+              {done && !decisions.length && <small>没有直接关联的成果，可在项目历史中查找旧记录。</small>}
+              <StepCriteria project={project} step={step} busy={busy} onSave={criteria=>void patchProject({criteria})}/>
+              {step.index < project.currentStep && !locked && project.status==="active" &&
+                <button className="wb-step-set" disabled={busy} onClick={()=>setConfirmStep(step.index)}>设为当前步</button>}
+              {current && (
+                <div className="wb-proj-step-actions">
+                  {project.hostManaged ? <p className="wb-hint">进度随仓库同步，请在成果卡上拍板。</p>
+                    : project.status === "paused" ? (
+                    <button type="button" className="wb-btn" disabled={busy || locked}
+                      onClick={() => void patchProject({ status: "active" })}>恢复进度登记</button>
+                  ) : project.status === "active" && project.archiveState === "ongoing" && (
+                    <button type="button" className="wb-btn wb-btn-main" disabled={busy || locked || !currentItem}
+                      onClick={() => setConfirmStep(project.currentStep < project.totalSteps ? project.currentStep + 1 : "done")}>
+                      {project.currentStep < project.totalSteps ? "登记本步完成" : "登记项目完成"}
+                    </button>
+                  )}
+                  {onStepChat && stepChatMember && currentItem && (
+                    <button type="button" className="wb-btn" onClick={() => onStepChat(stepChatMember, stepChatDraft)}>
+                      带着这步去聊 · {memberLabel(stepOwner)}
+                    </button>
+                  )}
+                </div>
+              )}
+              {confirmStep!==null && (confirmStep===step.index || (current && (confirmStep==="done" || confirmStep>step.index))) &&
+                !locked && project.status === "active" && (
+                  <div className="wb-hint" role="group" aria-label="核对进度">
+                    <p>{confirmStep === "done" ? "已核对最后一步，确认结项？" :
+                      confirmStep > project.currentStep ? "已核对这一步的成果，确认登记完成？" :
+                      `确认将进度调回第 ${confirmStep} 步？`} 只更新记录，不派活。</p>
+                    <button type="button" className="wb-btn" disabled={busy} onClick={() => setConfirmStep(null)}>取消</button>
+                    <button type="button" className="wb-btn wb-btn-main" disabled={busy}
+                      onClick={() => void patchProject(confirmStep === "done"
+                        ? { status: "done", confirmProgress: true }
+                        : { currentStep: confirmStep, confirmProgress: true })}>确认登记</button>
+                  </div>
+              )}
+            </div>}
+          </li>;
+        })}
+      </ol>
     </section>
   );
 }
 
-function ProjectHistory({ name, repo }: { name: string; repo: string }) {
-  const q = useQuery({
+function useProjectHistory(name:string, enabled:boolean) {
+  return useQuery({
+    enabled,
     queryKey: ["workbenchHistory", name],
     queryFn: () => api.listWorkbenchHistory({ project: name }),
     refetchOnWindowFocus: false,
   });
+}
+function DecisionRecord({card,repo}:{card:Card;repo:string}) {
+  const [open,setOpen]=useState(false);
+  return <details className="wb-log-item" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary><small>{card.decidedAt && stamp(Date.parse(card.decidedAt))} · {decisionLabel(card.status,card.directionNote)}</small>{titleOf(card)}</summary>
+    {open && <WorkbenchCard card={card} repo={repo}/>}
+  </details>;
+}
+function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; repo: string }) {
   const groups = groupHistoryByStep(q.data?.cards ?? []);
   return <>
     {q.isPending && <SheetSkeleton />}
     {q.isError && <p role="alert">历史暂时打不开。<button onClick={() => void q.refetch()}>重试</button></p>}
-    {q.data && !groups.length && <p className="wb-count">还没有归档记录。</p>}
+    {q.data && !groups.length && !q.data.changes.length && <p className="wb-count">还没有归档记录。</p>}
+    {q.data && q.data.cards.length>0 && <details className="wb-step-group">
+      <summary className="wb-step-group-head">按拍板时间查看</summary>
+      {[...q.data.cards].sort((a,b)=>(b.decidedAt??"").localeCompare(a.decidedAt??"")).map(c=>
+        <DecisionRecord key={c.id} card={c} repo={repo}/>)}
+    </details>}
+    {q.data?.changes.filter(c=>!c.cardId).map(change=>
+      <p className="wb-hint" key={change.seq}>{stamp(change.at)} · {change.label}</p>)}
     {groups.map(group => <details key={group.stepLabel} className="wb-step-group">
       <summary className="wb-step-group-head"><span>{group.stepLabel}</span><span>{group.cards.length} 张</span></summary>
-      <div className="wb-step-group-body">{group.cards.map(c => <WorkbenchCard key={c.id + ":" + c.revision} card={c} repo={repo} />)}</div>
+      <div className="wb-step-group-body">{group.cards.map(c => <DecisionRecord key={c.id + ":" + c.revision} card={c} repo={repo} />)}</div>
     </details>)}
   </>;
 }
@@ -965,13 +1032,45 @@ function ProjectHistory({ name, repo }: { name: string; repo: string }) {
 export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
   const query = useQuery({
     queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
-    refetchInterval: 20000, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    refetchInterval: 20000, refetchOnWindowFocus: true, refetchOnReconnect: true,
     staleTime: 15000, gcTime: 30 * 60000,
   });
-  const [view, setView] = useState<"home" | "project" | "meeting" | "new">("home");
+  const [view, setView] = useState<"home" | "project" | "meeting" | "new" | "review">("home");
   const [project, setProject] = useState("");
   const [draft, setDraft] = useState<ProjectDraft>();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [meetingId,setMeetingId] = useState<string>();
+  const [focused,setFocused] = useState("");
+  const [returnView,setReturnView] = useState<"home"|"project">("home");
+  const [search,setSearch] = useState("");
+  const [allPending,showAllPending] = useState(false);
+  const [onlyWaiting,filterWaiting] = useState(false);
+  const [sort,sortBy] = useState<"updated"|"name">("updated");
+  const scroll = useRef<Record<string,number>>({});
+  const root = useRef<HTMLDivElement>(null);
+  const history = useProjectHistory(project,!!project && (view==="project" ||
+    (view==="review" && !query.data?.cards.some(c=>c.id===focused))));
+  const [since] = useState(()=>{
+    try {
+      const value=localStorage.getItem("ai-xiao-tuan-dui:board-visit");
+      return value===null?null:Number(value);
+    } catch { return null; }
+  });
+  const latestSeq = query.data?.changes[0]?.seq ?? 0;
+  useEffect(()=>{
+    if (!query.data || query.isError || query.data.syncDelayed || view!=="home") return;
+    const remember = ()=>{
+      if(document.visibilityState!=="visible") return;
+      try {
+        const key="ai-xiao-tuan-dui:board-visit";
+        localStorage.setItem(key,String(Math.max(latestSeq,Number(localStorage.getItem(key))||0)));
+      } catch { /* local summary is optional */ }
+    };
+    remember();
+    document.addEventListener("visibilitychange",remember);
+    return ()=>document.removeEventListener("visibilitychange",remember);
+  },[latestSeq,view,query.data,query.isError]);
+  const changes = recentChanges(query.data?.changes ?? [],since);
   const cards = query.data?.cards ?? [];
   const projects = query.data?.projects ?? [];
   const waiting = cards.filter(c => c.status === "waiting");
@@ -984,53 +1083,153 @@ export function WorkbenchPanel({ onStepChat }: { onStepChat?: (memberId: MemberC
   const scopedWaiting = waiting.filter(c => projectOf(c) === project);
   const selected = projects.find(p => p.name === project);
   const unregistered = (query.data?.cardProjects ?? [...new Set(cards.map(projectOf))]).filter(name => !projects.some(p => p.name === name));
-  function openProject(name: string) {
-    setProject(name); setHistoryOpen(false); setView("project");
+  const delayed = query.isError || !!query.data?.syncDelayed;
+  const pulses = query.data?.pulses ?? [];
+  const serverNow = (query.data?.serverTime ?? Date.now()) + Math.max(0,Date.now()-query.dataUpdatedAt);
+  const pulseFor = (p:WorkbenchProject)=>currentPulse(p,pulses,serverNow,delayed);
+  const firstLoad = useRef(true);
+  const restore = useRef(false);
+  useLayoutEffect(()=>{
+    const pane = root.current?.closest<HTMLElement>(".villa-sheet-content");
+    if (!pane || firstLoad.current) { firstLoad.current=false; return; }
+    if (restore.current) pane.scrollTop=scroll.current[view] ?? 0;
+    else if (view!=="project" || !selected || selected.currentStep<3 || scopedWaiting.length || delayed || selected.status!=="active") pane.scrollTop=0;
+    restore.current=false;
+  },[view]);
+  function navigate(to:typeof view,back=false) {
+    scroll.current[view]=root.current?.closest<HTMLElement>(".villa-sheet-content")?.scrollTop ?? 0;
+    restore.current=back;
+    setView(to);
   }
-  const back = <button className="round-back" onClick={() => setView("home")}>‹ 返回工作台</button>;
+  function openProject(name: string) {
+    setProject(name); setHistoryOpen(false); navigate("project");
+  }
+  function review(id:string) {
+    const card=cards.find(c=>c.id===id);
+    if (card) setProject(projectOf(card));
+    setFocused(id); setReturnView(view==="project"?"project":"home"); navigate("review");
+  }
+  const back = <button className="round-back wb-sticky-back" onClick={() => navigate("home",true)}>‹ 返回工作台</button>;
   const error = (query.isError || query.data?.syncDelayed) && <p role="alert">{query.data ? "进度暂时没同步上，显示上次记录。" : "工作台暂时没打开。"}<button onClick={() => void query.refetch()}>再试一次</button></p>;
-  if (view === "meeting") return <div className="wb-panel">{back}<AgendaPanel onProjectDraft={value => { setDraft(value); setView("new"); }} /></div>;
-  if (view === "new") return <div className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
-  if (view === "project") return <div className="wb-panel">
+  if (view === "meeting") return <div ref={root} className="wb-panel">{back}<AgendaPanel initialId={meetingId} onProjectDraft={value => { setDraft(value); setView("new"); }} /></div>;
+  if (view === "new") return <div ref={root} className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
+  if (view==="review") {
+    const card=cards.find(c=>c.id===focused) ?? history.data?.cards.find(c=>c.id===focused);
+    return <div ref={root} className="wb-panel">
+      <button className="round-back wb-sticky-back" onClick={()=>navigate(returnView,true)}>‹ 返回{returnView==="project"?"项目":"工作台"}</button>
+      {error}{deliveryNotices}
+      {card ? <WorkbenchCard key={card.id+":"+card.revision} card={card} repo={selected?.repo ?? ""}/>
+        : history.isPending ? <SheetSkeleton/> : <p role="status">这张卡暂时打不开，请回项目核对最新记录。</p>}
+      <button className="wb-expand" onClick={()=>openProject(project)}>查看「{project}」全部步骤 ›</button>
+    </div>;
+  }
+  if (view === "project") return <div ref={root} className="wb-panel">
     {back}{error}{deliveryNotices}
-    {selected ? <ProjectProgressCard key={selected.id + ":" + selected.revision} project={selected} waiting={scopedWaiting.length > 0 || !!query.data?.syncDelayed || query.isError} onStepChat={onStepChat} /> : <h3>{project}</h3>}
-    <h3 className="wb-section-heading">等你拍板（{scopedWaiting.length}）</h3>
-    {scopedWaiting.length ? scopedWaiting.map(c => <WorkbenchCard key={c.id + ":" + c.revision} card={c} repo={selected?.repo ?? ""}/>) : <p className="wb-count">现在没有等你拍板的事。</p>}
+    {history.isError && <p role="alert">步骤历史暂时没有同步上。<button className="wb-expand" onClick={()=>void history.refetch()}>重试</button></p>}
+    {selected ? <ProjectProgressCard key={selected.id + ":" + selected.revision} project={selected}
+      waiting={scopedWaiting.length > 0 || delayed} onStepChat={onStepChat} pending={scopedWaiting}
+      history={history.data?.cards ?? []} pulse={scopedWaiting.length ? undefined : pulseFor(selected)}
+      state={projectState(selected,scopedWaiting.length,delayed,pulseFor(selected))} review={review}/> : <h3>{project}</h3>}
+    {!!scopedWaiting.length && <h3 className="wb-section-heading">等你拍板 · {scopedWaiting.length}</h3>}
+    {scopedWaiting.map(c=><button key={c.id} className="wb-inbox-row" onClick={()=>review(c.id)}>{titleOf(c)}<span>去核对 ›</span></button>)}
     <details className="wb-history" open={historyOpen} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
-      <summary className="wb-history-toggle">按步骤归档的历史</summary>
-      {historyOpen && <ProjectHistory key={project} name={project} repo={selected?.repo ?? ""}/>}
+      <summary className="wb-history-toggle">拍板记录与步骤历史</summary>
+      {historyOpen && <ProjectHistory q={history} repo={selected?.repo ?? ""}/>}
     </details>
   </div>;
 
+  const updated = (p:WorkbenchProject)=>Math.max(Date.parse(p.updatedAt),pulseFor(p)?.updatedAt ?? 0,
+    query.data?.changes.find(c=>c.project===p.name)?.at ?? 0);
+  const pendingFor = (p:WorkbenchProject)=>waiting.filter(c=>projectOf(c)===p.name);
   const projectRow = (p: WorkbenchProject) => {
-    const pending = waiting.filter(c => projectOf(c) === p.name);
-    return <button key={p.id} type="button" className="wb-proj-mini" onClick={() => openProject(p.name)}>
-      <span className="wb-proj-mini-head"><strong>{p.name}</strong><span className={"wb-proj-badge wb-proj-badge-" + p.archiveState}>{projectCategoryLabel(p)}</span></span>
-      <span className="wb-proj-mini-step">第 {p.currentStep}/{p.totalSteps} 步 · {p.steps[p.currentStep - 1]?.title ?? "查看步骤"}</span>
-      {p.status !== "active" && <span className="wb-proj-mini-step">项目状态：{PROJECT_STATUS_LABEL[p.status]}</span>}
-      <span className="wb-proj-mini-step">项目负责人：{memberLabel(p.currentOwner)}</span>
-      {pending.length > 0 ? <span className="wb-project-wait">等你拍板 {pending.length} 张{pending.some(c => !c.seen) ? " · 有新结果" : ""}</span> : p.milestonePendingApproval ? <span className="wb-project-wait">阶段成果等你确认</span> : <span className="wb-proj-mini-step">暂无待拍板事项</span>}
-      {pending.slice(0, 2).map(c => <span className="wb-proj-mini-step" key={c.id}>{titleOf(c)}</span>)}
+    const pending = pendingFor(p);
+    const pulse = pending.length ? undefined : pulseFor(p);
+    const current = p.steps[p.currentStep-1];
+    const state = projectState(p,pending.length,delayed,pulse);
+    const note = pending[0] ? titleOf(pending[0]) : p.milestonePendingApproval ? "阶段成果待确认" :
+      p.status==="paused" ? p.pauseReason || "尚未填写恢复条件" :
+      pulse ? memberLabel(pulse.member)+" · "+pulse.stage+(pulse.iter>1?" · 第 "+pulse.iter+" 轮":"") :
+      query.data?.changes.find(c=>c.project===p.name)?.label;
+    return <button key={p.id} type="button" className="wb-proj-mini wb-overview-card" onClick={() => openProject(p.name)}>
+      <span className="wb-proj-mini-head"><strong>{p.pinned?"★ ":""}{p.name}</strong>
+        <span className={"wb-state"+(pending.length?" waiting":pulse?" live":"")}>{state}</span>
+      </span>
+      <span className="wb-meter"><span className="wb-proj-bar-track">
+        <span className="wb-proj-bar-fill" style={{width:100*p.completed.length/p.totalSteps+"%"}}/></span>
+        {p.completed.length} / {p.totalSteps} 步完成</span>
+      <strong>{p.status==="done"?"最后一步":"第 "+p.currentStep+" 步"} · {current?.title ?? "查看步骤"}</strong>
+      {note && <span className="wb-current-note">{note}</span>}
+      {p.status!=="done" && <span className="wb-proj-mini-step">{nextPlan(p)}</span>}
+      <span className="wb-mini-foot"><span>{memberLabel(current?.owner || p.currentOwner)} 负责 · {relTime(new Date(updated(p)).toISOString())}更新</span>
+        <span>{p.archiveState==="sealed"?projectCategoryLabel(p):p.status==="paused"?PROJECT_STATUS_LABEL[p.status]:"看步骤"} ›</span></span>
     </button>;
   };
-  const active = projects.filter(p => p.archiveState === "ongoing");
-  const sealed = projects.filter(p => p.archiveState === "sealed");
-  return <div className="wb-panel">
-    <div className="wb-home-actions">
-      <button type="button" className="wb-proj-add-btn" onClick={() => { setDraft(undefined); setView("new"); }}>＋ 新建项目</button>
-      <button type="button" className="wb-proj-add-btn" onClick={() => setView("meeting")}>会议{query.data?.meetingCount ? ` · ${query.data.meetingCount} 待拍板` : ""}</button>
-    </div>
-    {error}{deliveryNotices}{query.isPending && <SheetSkeleton />}
-    <h3 className="wb-section-heading">正在推进</h3>
-    {query.data && !error && !active.length && <p className="wb-count">还没有正在推进的项目。</p>}
-    <div className="wb-proj-overview">{active.map(projectRow)}</div>
-    {unregistered.length > 0 && <section>
-      <h3 className="wb-section-heading">尚未登记的项目记录</h3>
-      <div className="wb-proj-overview">{unregistered.map(name => <button key={name} className="wb-proj-mini" onClick={() => openProject(name)}><strong>{name}</strong><span className="wb-proj-mini-step">等你拍板 {waiting.filter(c => projectOf(c) === name).length} 张</span></button>)}</div>
+  const word=search.trim().toLowerCase();
+  const visible=projects.filter(p=>(!onlyWaiting || p.milestonePendingApproval || pendingFor(p).length) &&
+    [p.name,p.summary,...p.steps.map(s=>s.title)].some(t=>t.toLowerCase().includes(word)))
+    .sort((a,b)=>Number(b.pinned)-Number(a.pinned) || (sort==="name"?a.name.localeCompare(b.name,"zh-CN"):updated(b)-updated(a)));
+  const pinned = visible.filter(p=>p.pinned);
+  const rest = visible.filter(p=>!p.pinned);
+  const active = rest.filter(p => p.archiveState === "ongoing" && p.status==="active");
+  const paused = rest.filter(p => p.archiveState==="ongoing" && p.status==="paused");
+  const finished = rest.filter(p=>p.archiveState==="ongoing" && p.status==="done");
+  const sealed = rest.filter(p => p.archiveState === "sealed");
+  const other = unregistered.filter(name=>name.toLowerCase().includes(word) && (!onlyWaiting || waiting.some(c=>projectOf(c)===name)));
+  const meetingCount=query.data?.meetingCount ?? 0;
+  const milestones=projects.filter(p=>p.milestonePendingApproval && !pendingFor(p).length);
+  const count=waiting.length+meetingCount+milestones.length;
+  const inbox = [
+      ...waiting.map(c=><button className="wb-inbox-row" key={c.id} onClick={()=>review(c.id)}>
+        <span><small>{projectOf(c)}{!c.seen?" · 未核对":""}</small>{titleOf(c)}</span><span>去核对 ›</span></button>),
+      ...milestones.map(p=><button className="wb-inbox-row" key={p.id} onClick={()=>openProject(p.name)}>{p.name} · 阶段成果待确认 ›</button>),
+      ...(query.data?.pendingMeetings ?? []).map(m=><button className="wb-inbox-row" key={m.id} onClick={()=>{setMeetingId(m.id);navigate("meeting");}}>
+        <span><small>会议 · 等你决定</small>{m.question}</span><span>去拍板 ›</span></button>),
+  ];
+  const shelf=(label:string,list:WorkbenchProject[])=>list.length>0 && <details className="wb-history" key={label+Boolean(word||onlyWaiting)} open={word||onlyWaiting?true:undefined}>
+    <summary className="wb-history-toggle">{label} · {list.length}</summary>
+    <div className="wb-proj-overview">{list.map(projectRow)}</div>
+  </details>;
+  return <div ref={root} className="wb-panel">
+    {error}{query.isPending && <SheetSkeleton />}
+    {count>0 && <section className="wb-inbox">
+      <h3>等你拍板 · {count}</h3>
+      {inbox.slice(0,allPending?count:3)}
+      {count>3 && <button className="wb-expand" aria-expanded={allPending} onClick={()=>showAllPending(!allPending)}>
+        {allPending?"收起":"查看其余 "+(count-3)+" 件"}</button>}
     </section>}
-    <details className="wb-history">
-      <summary className="wb-history-toggle">已经封存（{sealed.length}）{sealed.some(p => waiting.some(c => projectOf(c) === p.name)) ? " · 有待拍板事项" : ""}</summary>
-      <div className="wb-proj-overview">{sealed.map(projectRow)}</div>
-    </details>
+    {deliveryNotices}
+    {!!changes.length && <details className="wb-since">
+      <summary>上次打开工作台后 · {changes.length===50?"最近 ":""}{changes.length} 条变化</summary>
+      {changes.map(c=>{
+        const card = cards.find(item=>item.id===c.cardId);
+        return <button className="wb-inbox-row" key={c.seq} onClick={()=>{
+          if (card) review(card.id);
+          else { openProject(c.project); setHistoryOpen(true); }
+        }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
+      })}
+    </details>}
+    <div className="wb-home-actions">
+      <button type="button" className="wb-proj-add-btn" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
+      <button type="button" className="wb-proj-add-btn" onClick={() => {setMeetingId(undefined);navigate("meeting");}}>会议{meetingCount ? " · "+meetingCount+" 待拍板" : ""}</button>
+    </div>
+    <div className="wb-tools">
+      <input type="search" aria-label="搜索全部项目和步骤" value={search} placeholder="搜索项目或步骤" onChange={e=>setSearch(e.target.value)}/>
+      <select aria-label="项目排序" value={sort} onChange={e=>sortBy(e.target.value==="name"?"name":"updated")}>
+        <option value="updated">最近更新</option><option value="name">按名称</option>
+      </select>
+      <button aria-pressed={onlyWaiting} onClick={()=>filterWaiting(!onlyWaiting)}>待拍板</button>
+    </div>
+    {query.data && !visible.length && !other.length && <p className="wb-count">没有符合条件的项目。</p>}
+    {!!pinned.length && <><h3 className="wb-section-heading">置顶 · {pinned.length}</h3>
+      <div className="wb-proj-overview">{pinned.map(projectRow)}</div></>}
+    {!!active.length && <><h3 className="wb-section-heading">正在推进 · {active.length}</h3>
+      <div className="wb-proj-overview">{active.map(projectRow)}</div></>}
+    {shelf("暂挂",paused)}
+    {shelf("已结项",finished)}
+    {shelf("已经封存",sealed)}
+    {!!other.length && <details className="wb-history" open={word||onlyWaiting?true:undefined}>
+      <summary className="wb-history-toggle">尚未登记的项目记录 · {other.length}</summary>
+      {other.map(name=><button className="wb-inbox-row" key={name} onClick={()=>openProject(name)}>{name} ›</button>)}
+    </details>}
   </div>;
 }

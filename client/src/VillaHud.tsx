@@ -37,7 +37,7 @@ export function VillaHud({workbenchEntry,onGroupChat,dayMode,onDayMode,view,onVi
         <div className="villa-menu-row"><span className="villa-menu-label">昼夜</span><div role="group" aria-label="昼夜光影">{DAY_OPTIONS.map(([id,label])=>{const selected=id==="auto"?dayMode==="auto":id==="night"?dayMode==="night":dayMode!=="auto"&&dayMode!=="night";return <button key={id} type="button" aria-pressed={selected} onClick={()=>onDayMode(id)}>{DAY_ICONS[id]}{label}</button>;})}</div></div>
         <div className="villa-menu-row"><span className="villa-menu-label">天气</span><div role="group" aria-label="天气预览">{WEATHERS.map(([id,label])=><button key={id} type="button" aria-pressed={weatherMode===id} onClick={()=>onWeatherMode(id)}>{label}</button>)}</div></div>
         <button type="button" className="villa-menu-house" onClick={()=>{setMenu(false);onHouse();}}>屋规 · 共同记忆</button>
-        <small className="villa-schedule">版本 12.18-r2 · {schedule.isError ? "定时记录暂时不可用" : !schedule.data ? "读取定时记录…" :
+        <small className="villa-schedule">版本 12.18-r3 · {schedule.isError ? "定时记录暂时不可用" : !schedule.data ? "读取定时记录…" :
           schedule.data.lastSuccessMs ? "最近定时检查 " + new Date(schedule.data.lastSuccessMs).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "尚无定时检查记录"}</small>
       </div>}
     </div>

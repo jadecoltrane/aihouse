@@ -93,9 +93,9 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
   </section>;
 }
 
-export function AgendaPanel({ onProjectDraft }: { onProjectDraft: (draft: ProjectDraft) => void }) {
+export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; onProjectDraft: (draft: ProjectDraft) => void }) {
   const qc = useQueryClient();
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(initialId ? {kind:"meeting",id:initialId} : { kind: "list" });
   const [legacyOpen, setLegacyOpen] = useState(false);
   const query = useQuery({ queryKey: ["workbenchMeetings"], queryFn: () => api.listWorkbenchMeetings({}), refetchOnWindowFocus: false });
   const goList = () => setView({ kind: "list" });
@@ -111,6 +111,7 @@ export function AgendaPanel({ onProjectDraft }: { onProjectDraft: (draft: Projec
   if (view.kind === "debate") return <DebateDetail id={view.id} onBack={goList} />;
   if (view.kind === "create") return <>{back}<CreateMeeting onCreated={meeting => { saveInCache(meeting); setView({ kind: "meeting", id: meeting.id }); }}/></>;
   if (view.kind === "meeting") {
+    if (query.isPending) return <>{back}<SheetSkeleton/></>;
     const meeting = query.data?.meetings.find(m => m.id === view.id);
     return <>{back}{meeting ? <MeetingDetail key={meeting.id} meeting={meeting} onUpdate={saveInCache} onProjectDraft={onProjectDraft}/> : <p role="status">会议暂时打不开，<button onClick={() => void query.refetch()}>重试</button></p>}</>;
   }

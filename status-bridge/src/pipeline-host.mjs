@@ -1718,28 +1718,35 @@ export function checkDocSync({ cwd = repoRoot, changedFiles = [] } = {}) {
   return { docSyncNeeded: reminders.length > 0, reminders, rulesCount, rulesOverCap };
 }
 
+// One slot per run. Keep the legacy single snapshot for older stationmasters.
+function pulsePath(dir, run) {
+  return join(dir, "workbench-pulses", createHash("sha256").update(String(run)).digest("hex") + ".json");
+}
 export function writeHeartbeat(stateDir, data) {
   if (!stateDir) return;
   try {
-    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-    atomicJson(join(stateDir, "workbench-heartbeat.json"), {
-      active: true,
-      updatedAt: Date.now(),
-      ...data,
-    });
-  } catch {
-    /* heartbeat is best-effort telemetry only */
-  }
+    mkdirSync(join(stateDir,"workbench-pulses"),{recursive:true,mode:0o700});
+    const pulse = { active:true, ...data, updatedAt:Date.now() };
+    if (data.run) {
+      const file = pulsePath(stateDir,data.run);
+      let trail = [];
+      try { trail = JSON.parse(readFileSync(file,"utf8")).trail ?? []; } catch {}
+      pulse.trail = [...trail.slice(-5), {at:pulse.updatedAt,member:data.member,stage:data.stage}];
+      atomicJson(file,pulse);
+    }
+    atomicJson(join(stateDir,"workbench-heartbeat.json"),pulse);
+  } catch { /* progress is advisory */ }
 }
 
-export function clearHeartbeat(stateDir) {
+export function clearHeartbeat(stateDir, run) {
   if (!stateDir) return;
-  try {
-    const p = join(stateDir, "workbench-heartbeat.json");
-    if (existsSync(p)) unlinkSync(p);
-  } catch {
-    /* ignore */
+  if (run) {
+    try { unlinkSync(pulsePath(stateDir,run)); } catch {}
   }
+  try {
+    const path = join(stateDir,"workbench-heartbeat.json");
+    if (!run || JSON.parse(readFileSync(path,"utf8")).run === run) unlinkSync(path);
+  } catch {}
 }
 
 const appearanceWords = /夜景|夜色|亮度|偏亮|偏暗|太亮|太暗|灯光|照明|材质|反光|饱和[度]?|色调|颜色|色温|压暗|调亮|调暗|\b(?:night|lighting|material|brightness|gloss|saturation|color|colour)\b/i;
