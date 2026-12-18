@@ -4,7 +4,7 @@ import { api, type ApiResponse } from "./api";
 import { AgendaPanel } from "./Agenda";
 import { ChatUnreadBadge, DailyChat, chatLabel, useDailyChatUnread } from "./DailyChat";
 import { RESIDENT_IDS } from "./galgame";
-import type { RoomName } from "./houseConfig";
+import type { DayPhase, RoomName } from "./houseConfig";
 import { MemberHead, type Figure } from "./team";
 import { TeamBar, useBoard } from "./TeamBar";
 import { VillaSurface } from "./VillaSheet";

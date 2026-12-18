@@ -19,12 +19,6 @@ type ListResp = ApiResponse<typeof api, "listWorkbenchCards">;
 type Card = ListResp["cards"][number];
 type WorkbenchProject = NonNullable<ListResp["projects"]>[number];
 
-const PROJECT_STATUS_LABEL: Record<WorkbenchProject["status"], string> = {
-  active: "推进中",
-  paused: "暂挂",
-  done: "已结项",
-};
-
 /** 标题旁的归类标签只认 archiveState，与底部归类选择器共用这一处。 */
 const PROJECT_CATEGORY_LABEL: Record<WorkbenchProject["archiveState"], string> = {
   ongoing: "未封存",
