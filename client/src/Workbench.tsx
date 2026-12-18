@@ -1149,10 +1149,6 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     const pulse = pending.length ? undefined : pulseFor(p);
     const current = p.steps[p.currentStep-1];
     const state = projectState(p,pending.length,delayed,pulse);
-    const note = pending[0] ? titleOf(pending[0]) : p.milestonePendingApproval ? "阶段成果待确认" :
-      p.status==="paused" ? p.pauseReason || "尚未填写恢复条件" :
-      pulse ? memberLabel(pulse.member)+" · "+pulse.stage+(pulse.iter>1?" · 第 "+pulse.iter+" 轮":"") :
-      query.data?.changes.find(c=>c.project===p.name)?.label;
     return <button key={p.id} type="button" className="wb-proj-mini wb-overview-card" onClick={() => openProject(p.name)}>
       <span className="wb-proj-mini-head"><strong>{p.pinned?"★ ":""}{p.name}</strong>
         <span className={"wb-state"+(pending.length?" waiting":pulse?" live":"")}>{state}</span>
@@ -1161,10 +1157,6 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         <span className="wb-proj-bar-fill" style={{width:100*p.completed.length/p.totalSteps+"%"}}/></span>
         {p.completed.length} / {p.totalSteps} 步完成</span>
       <strong>{p.status==="done"?"最后一步":"第 "+p.currentStep+" 步"} · {current?.title ?? "查看步骤"}</strong>
-      {note && <span className="wb-current-note">{note}</span>}
-      {p.status!=="done" && <span className="wb-proj-mini-step">{nextPlan(p)}</span>}
-      <span className="wb-mini-foot"><span>{memberLabel(current?.owner || p.currentOwner)} 负责 · {relTime(new Date(updated(p)).toISOString())}更新</span>
-        <span>{p.archiveState==="sealed"?projectCategoryLabel(p):p.status==="paused"?PROJECT_STATUS_LABEL[p.status]:"看步骤"} ›</span></span>
     </button>;
   };
   const word=search.trim().toLowerCase();
@@ -1208,8 +1200,8 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
       })}
     </details>}
-    <div className="wb-home-actions">
-      <button type="button" className="wb-proj-add-btn" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
+    <div className="wb-home-actions"><h3 className="wb-section-heading">项目</h3>
+      <button type="button" className="wb-proj-add-btn" aria-label="新建项目" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
     </div>
     <div className="wb-tools">
       <input type="search" aria-label="搜索全部项目和步骤" value={search} placeholder="搜索项目或步骤" onChange={e=>setSearch(e.target.value)}/>

@@ -9,7 +9,7 @@ import { MemberHead, type Figure } from "./team";
 import { TeamBar, useBoard } from "./TeamBar";
 import { VillaSurface } from "./VillaSheet";
 import type { MemberChatId } from "./villaInteraction";
-import { searchWeatherCities, type WeatherCity } from "./weather";
+import { searchWeatherCities, type WeatherCity, type WeatherMix } from "./weather";
 import { WorkbenchPanel } from "./Workbench";
 
 const tabs = ["主页","工作台","聊天室","更多"] as const;
@@ -59,8 +59,8 @@ export function ResidentVisit({member,room,onClose,onMember,onDetails}:{
   </VillaSurface>;
 }
 
-function WeatherHeader({now,city,weatherText,onCity}:{
-  now:Date; city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void;
+function WeatherHeader({city,weatherText,onCity}:{
+  city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void;
 }) {
   const [open,setOpen]=useState(false);
   const [name,setName]=useState("");
@@ -68,7 +68,6 @@ function WeatherHeader({now,city,weatherText,onCity}:{
   const search=useQuery({queryKey:["weatherCities",term],queryFn:({signal})=>searchWeatherCities(term,signal),
     enabled:open && !!term,retry:false,staleTime:600000});
   return <div className="phone-weather">
-    <time>{now.toLocaleTimeString("zh-CN",{timeZone:"Asia/Shanghai",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}</time>
     <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{city.name} · {weatherText} ﹀</button>
     {open && <div className="phone-city" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setOpen(false);}}}>
       <form onSubmit={e=>{e.preventDefault();if(name.trim().length<2)return;if(term===name.trim())void search.refetch();else setTerm(name.trim());}}>
@@ -86,10 +85,35 @@ function WeatherHeader({now,city,weatherText,onCity}:{
   </div>;
 }
 
+function HousePreview({phase,weather,onOpen}:{phase:DayPhase;weather:WeatherMix;onOpen:()=>void}) {
+  const mood = weather.snow>.05 ? "snow" : weather.rain>.05 ? "rain" : "clear";
+  return <button type="button" className="phone-house" data-phase={phase} data-mood={mood}
+    aria-label="回到别墅实景" onClick={onOpen}>
+    <svg className="phone-house-art" viewBox="0 0 480 270" aria-hidden="true">
+      <rect width="480" height="270" fill="var(--house-sky)"/>
+      <circle cx="363" cy="56" r="26" fill="var(--house-sun)"/>
+      <path d="M0 175Q130 144 258 176T480 158V270H0Z" fill="var(--house-sea)"/>
+      <path d="M0 223Q103 188 232 211T480 206V270H0Z" fill="var(--house-garden)"/>
+      <ellipse cx="281" cy="230" rx="95" ry="14" fill="var(--house-sea)" opacity=".35"/>
+      <path d="M198 226V133H352V226Z" fill="#f2bfca"/>
+      <path d="M180 137l95-66 93 66z" fill="#b76f85"/>
+      <path d="M201 142h148M202 182h146" stroke="#fff5ef" strokeWidth="5" strokeLinecap="round"/>
+      <path d="M213 224V190Q213 176 228 176T243 190V224ZM256 166V140Q256 125 275 125T294 140V166ZM309 224V190Q309 176 324 176T339 190V224Z" fill="var(--house-windows)"/>
+      <path d="M259 226v-28q0-15 16-15t16 15v28z" fill="#a7617a"/>
+      <path d="M260 226h30l17 28h-64z" fill="#f8e2e3"/>
+      <g className="phone-house-weather" stroke="var(--house-sun)" strokeWidth="3" strokeLinecap="round">
+        {mood==="rain" ? <path d="M178 58l-7 15m44-40-7 15m63-24-7 15m57 8-7 15m88 11-7 15m34 32-7 15m-266-17-7 15m27 30-7 15"/>
+          : mood==="snow" ? <path d="M172 60h1m48-22h1m35 17h1m54-18h1m60 61h1m50 21h1m-274 7h1m21 30h1" strokeWidth="6"/> : null}
+      </g>
+    </svg>
+    <span className="phone-house-caption"><strong>粉色别墅</strong><span>回到小屋 ›</span></span>
+  </button>;
+}
+
 type PhoneProps = Parameters<typeof WeatherHeader>[0] & {
-  initialTab:PhoneTab; onClose:()=>void; details:(chat:(member:MemberChatId)=>void)=>ReactNode; settings:ReactNode;
+  phase:DayPhase; ambience:WeatherMix; initialTab:PhoneTab; onClose:()=>void; details:(chat:(member:MemberChatId)=>void)=>ReactNode; settings:ReactNode;
 };
-export function VillaPhone({initialTab,onClose,details,settings,...weather}:PhoneProps) {
+export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,...weather}:PhoneProps) {
   const [tab,setTab]=useState(initialTab);
   const [channel,setChannel]=useState<Channel>("group");
   const [threads,setThreads]=useState<Exclude<Channel,"agenda">[]>(initialTab==="聊天室"?["group"]:[]);
@@ -120,38 +144,42 @@ export function VillaPhone({initialTab,onClose,details,settings,...weather}:Phon
     </button>;
   }
   return <VillaSurface label="别墅手机" onClose={onClose}>
-    <div className="phone-body">
+    <div className="phone-body" data-tab={tab}>
       <header>
-        <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}>‹</button>
+        <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+        <h1>{tab==="主页"?"别墅手账":tab}</h1>
         <WeatherHeader {...weather}/>
       </header>
       <nav aria-label="手机导航">{tabs.map(t=><button type="button" key={t} aria-pressed={t===tab}
         onClick={()=>t==="聊天室"?chat(channel):visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>
       {visited.has("主页") && <Activity mode={tab==="主页"?"visible":"hidden"}><div className="phone-scroll villa-sheet-content">
-        <div className="phone-summary">
-          <button type="button" onClick={()=>visit("工作台")}>项目待拍板 <strong>{query.data?projects:"—"}</strong> ›</button>
-          <button type="button" onClick={()=>chat("agenda")}>会议待决定 <strong>{query.data?meetings:"—"}</strong> ›</button>
-          {(query.isError || query.data?.syncDelayed) && <button type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>}
-          {query.data?.pendingMeetings?.map(m=><button key={m.id} type="button" onClick={()=>chat("agenda",m.id)}>会议群 · {m.question} ›</button>)}
-          {unread.data?.counts.filter(c=>c.count>0).map(c=><button type="button" key={c.channel}
-            onClick={()=>chat(c.channel)}>{chatLabel(c.channel)} · {c.count} 条未读 ›</button>)}
-        </div>
+        <HousePreview phase={phase} weather={ambience} onOpen={onClose}/>
         {details(chat)}
       </div></Activity>}
       {visited.has("工作台") && <Activity mode={tab==="工作台"?"visible":"hidden"}>
         <div className="phone-scroll villa-sheet-content"><div className="villa-journal">
+          <section className="phone-summary" aria-label="待处理事项">
+            <span>项目待拍板 <strong>{query.data?projects:"—"}</strong></span>
+            <button type="button" onClick={()=>chat("agenda")}>会议待决定 <strong>{query.data?meetings:"—"}</strong> ›</button>
+            {(query.isError || query.data?.syncDelayed) && <button type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>}
+            {query.data?.pendingMeetings?.map(m=><button key={m.id} type="button" onClick={()=>chat("agenda",m.id)}>会议群 · {m.question} ›</button>)}
+          </section>
           <WorkbenchPanel key={registration.visit} initialDraft={registration.draft}
             onStepChat={(member,text)=>{chat(member);setStep({member,text,id:Date.now()});}}/>
         </div></div>
       </Activity>}
       {visited.has("聊天室") && <Activity mode={tab==="聊天室"?"visible":"hidden"}>
         <div className="phone-chat">
-          <nav aria-label="会话列表">
-            {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={37} status="idle"/>))}
-            {channelButton("group","普通群聊")}
-            {channelButton("agenda","会议群")}
-            <button type="button" disabled title="暂未开放">朋友圈</button>
-          </nav>
+          <div className="phone-channels">
+            <nav className="phone-chat-people" aria-label="私聊">
+              {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
+            </nav>
+            <nav className="phone-chat-groups" aria-label="群频道">
+              {channelButton("group","普通群聊")}
+              {channelButton("agenda","会议群")}
+              <button type="button" disabled title="暂未开放">朋友圈</button>
+            </nav>
+          </div>
           <div className="phone-thread">
             {step && step.member===channel && <button type="button" aria-label="返回原项目" className="round-back"
               onClick={()=>visit("工作台")}>‹ 返回原项目</button>}

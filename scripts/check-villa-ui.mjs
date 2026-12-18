@@ -137,7 +137,9 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
  assert.match(sheet,/role="dialog" aria-modal="true"/);
  assert.match(sheet,/kbUp\?" villa-sheet-keyboard"/);
- assert.match(sheet,/bottom:layout.bottom,height:layout.available/);
+ assert.match(sheet,/"--dock-space": layout.dockSpace/);
+ assert.match(sheet,/height: layout.available/);
+ assert.match(sheet,/villa-dock-inset-probe/);
  assert.doesNotMatch(sheet,/sheetLifted|snapSheet|villa-sheet-floating/);
 });
 test("galgame step-5 reservations stay light: five seams, no gameplay, no入口",async()=>{
@@ -154,4 +156,20 @@ test("galgame step-5 reservations stay light: five seams, no gameplay, no入口"
  assert.match(src,/interface StoryDomain/);
  // 只预留：不许出现玩法实现、服务端往返或弹窗入口。
  assert.doesNotMatch(src,/defineAction|ctx\.db|fetch\(|alert\(|confirm\(/);
+});
+
+test("phone uses one header, full-width chat and workbench-only task reminders",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const read=(name)=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
+ const [phone,css]=await Promise.all([read("VillaPhone.tsx"),read("villaUI.css")]);
+ assert.equal((phone.match(/aria-label="收起手机，返回别墅"/g)??[]).length,1);
+ assert.doesNotMatch(phone,/<time>|phone-chat>\s*<nav/);
+ assert.match(phone,/aria-label="私聊"/);
+ assert.match(phone,/aria-label="群频道"/);
+ assert.match(phone,/<HousePreview phase=\{phase\}/);
+ const home=phone.slice(phone.indexOf('visited.has("主页")'),phone.indexOf('visited.has("工作台")'));
+ assert.doesNotMatch(home,/待拍板|待决定/);
+ assert.match(phone,/aria-label="待处理事项"/);
+ assert.match(css,/\.phone-chat \{[^}]*flex-direction:column/);
+ assert.match(css,/bottom:max\(var\(--viewport-hidden\),var\(--dock-space\),var\(--safe-bottom\)\)/);
 });

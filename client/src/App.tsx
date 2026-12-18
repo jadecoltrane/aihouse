@@ -111,7 +111,7 @@ export function App() {
     <TeamBar hidden={pure || !!page} onOpenCard={openCard} onOpenDrawer={openDrawer}/>
     {member && room && <ResidentVisit key={member} member={member} room={room} onClose={close}
       onMember={openCard} onDetails={openDrawer}/>}
-    {page?.kind === "phone" && <VillaPhone initialTab={page.tab} now={now} onClose={close} city={city}
+    {page?.kind === "phone" && <VillaPhone initialTab={page.tab} phase={dayPhase} ambience={weather} onClose={close} city={city}
       onCity={next=>{saveWeatherCity(next);setCity(next);setWeatherMode("live");}}
       weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
       details={chat=><DetailDrawer onChat={chat}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
