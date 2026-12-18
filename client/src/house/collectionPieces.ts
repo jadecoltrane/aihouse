@@ -3,6 +3,7 @@ import {easedSlab} from "./diningDesign";
 import {createLinenTexture} from "./interiorTextiles";
 import {addBedEnds,addDreamyBedDetails,makeBedAtlas,quiltUV} from "./individualBedDesign";
 import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
+import {createFurniturePrimitives} from "./furniturePrimitives";
 
 export const MEMBER_FINISH = {
   chii:{label:"小叽",hue:0xf2a7be,edge:0xd86f93,wood:0xfff4ea},
@@ -12,7 +13,7 @@ export const MEMBER_FINISH = {
 } as const;
 export type MemberFinish = keyof typeof MEMBER_FINISH;
 
-export function createCollection(materials:T.Material[], textures?:T.Texture[]){
+export function createCollection(materials:T.Material[], textures?:T.Texture[], primitives=createFurniturePrimitives()){
   const mat=(color:number,roughness=.86,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.push(m);return m;};
   const cream=mat(0xfff9f1,.68),oak=mat(0xdeb894,.68),ash=mat(0xf7e1cc,.68),linen=mat(0xfffcf8,.82);
   const sage=mat(0xa8cfba),sageDark=mat(0x74a691),plum=mat(0xc87f98),rose=mat(0xf2b5c6);
@@ -31,17 +32,17 @@ export function createCollection(materials:T.Material[], textures?:T.Texture[]){
     const weave=createLinenTexture();textures.push(weave);
     for(const m of [loungePink,atticTextile])m.map=weave;
   }
-  return {cream,suiteIvory,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m), registerTexture:(t:T.Texture)=>textures?.push(t)};
+  return {primitives,cream,suiteIvory,oak,ash,linen,sage,sageDark,brass,plum,rose,member,loungeWood,loungePink,loungeTrim,atticWood,atticTextile,throwLinen,register:(m:T.Material)=>materials.push(m), registerTexture:(t:T.Texture)=>textures?.push(t)};
 }
 type Palette=ReturnType<typeof createCollection>;
 const give=(name:string,x:number,z:number,rot=0)=>{
   const o=new T.Group();o.name=name;o.position.set(x,0,z);o.rotation.y=rot;return o;
 };
-const cube=(w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number)=>{
-  const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.receiveShadow=true;return o;
-};
-const egg=(m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=1,sz=1)=>{
-  const o=new T.Mesh(new T.SphereGeometry(r,r<.02?6:10,r<.02?4:7),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;
+const cube=(p:Palette,w:number,h:number,d:number,m:T.Material,x:number,y:number,z:number)=>
+  p.primitives.box(w,h,d,m,x,y,z,false);
+const egg=(p:Palette,m:T.Material,x:number,y:number,z:number,r:number,sx=1,sy=1,sz=1)=>{
+  const o=new T.Mesh(p.primitives.sphere(r,r<.02?6:10,r<.02?4:7),m);
+  o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;
 };
 const curve=(m:T.Material,points:number[][],r:number)=>{
   const pts=points.map(([x,y,z])=>new T.Vector3(x,y,z));
@@ -51,7 +52,7 @@ function carvedLeg(g:T.Group,p:Palette,x:number,z:number,h:number,tint:T.Materia
   const sign=x<0?-1:1, fore=z<0?-1:1;
   g.add(curve(tint,[[x+sign*.010,.015,z],[x,.048,z+fore*.008],[x-sign*.012,h*.56,z],
     [x+sign*.011,h-.014,z],[x,h,z]],.014));
-  g.add(egg(p.brass,x+sign*.010,.012,z,.012,1.25,1,1));
+  g.add(egg(p,p.brass,x+sign*.010,.012,z,.012,1.25,1,1));
 }
 function oval(m:T.Material,w:number,d:number,h:number,x:number,y:number,z:number){
   const r=w/2,o=new T.Mesh(new T.CylinderGeometry(r,r,h,24),m);
@@ -87,10 +88,10 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   g.add(easedSlab(.64,1.025,.090,.047,.005,bedFrame,0,.225,0));
   // Gold reveal and matching inset side rails under the upholstered mattress.
   for(const side of [-1,1]){
-    g.add(cube(.012,.064,.876,m.textile,side*.319,.181,0));
-    g.add(cube(.015,.011,.887,p.brass,side*.319,.213,0));
+    g.add(cube(p,.012,.064,.876,m.textile,side*.319,.181,0));
+    g.add(cube(p,.015,.011,.887,p.brass,side*.319,.213,0));
     for(let i=-3;i<=3;i++){
-      const stud=cube(.008,.025,.025,p.brass,side*.326,.178,i*.124);
+      const stud=cube(p,.008,.025,.025,p.brass,side*.326,.178,i*.124);
       stud.rotation.x=Math.PI/4;g.add(stud);
     }
   }
@@ -123,13 +124,13 @@ export function collectionBed(p:Palette,x:number,z:number,rot:number,kind:Member
   fold.name="collection_bed_throw_"+kind;g.add(fold);
   // 珍珠白缎面滚边＋细香槟金压线
   for(const edge of [-1,1]){
-    g.add(cube(width-.052,.004,.012,p.linen,0,.384,.298+edge*(kind==="gpt"?.056:.068)));
-    g.add(cube(width-.078,.003,.005,p.brass,0,.3855,.298+edge*(kind==="gpt"?.042:.052)));
+    g.add(cube(p,width-.052,.004,.012,p.linen,0,.384,.298+edge*(kind==="gpt"?.056:.068)));
+    g.add(cube(p,width-.078,.003,.005,p.brass,0,.3855,.298+edge*(kind==="gpt"?.042:.052)));
   }
   // 浪漫珍珠流苏小圆球花边
   const count=7;
   for(let i=0;i<count;i++){
-    const tassel=egg(p.linen,-width*.44+i*(width*.88/(count-1)),.369,.387,.014,1.1,.85,1.0);
+    const tassel=egg(p,p.linen,-width*.44+i*(width*.88/(count-1)),.369,.387,.014,1.1,.85,1.0);
     tassel.name="bed_scalloped_coverlet";g.add(tassel);
   }
 
@@ -193,14 +194,14 @@ export function collectionLounge(p:Palette,x:number,z:number,rot:number,kind:Mem
     const armX=side*(w/2-.054);
     g.add(curve(m.wood,[[armX,.235,d/2-.052],[armX,.368,d/2-.062],[armX,.396,.01],[armX,.435,-d/2+.074]],.026));
     g.add(curve(p.brass,[[armX,.386,d/2-.058],[armX,.414,.010],[armX,.450,-d/2+.076]],.006));
-    if(wide||side===1)g.add(egg(p.linen,wide?side*.34:.058,wide?.386:.356,-d/2+.126,.074,wide?1.24:1.08,.96,.42));
+    if(wide||side===1)g.add(egg(p,p.linen,wide?side*.34:.058,wide?.386:.356,-d/2+.126,.074,wide?1.24:1.08,.96,.42));
   }
   // Soft shell-pleated upholstery within the arched ivory frame.
   for(let i=-2;i<=2;i++){
-    const pleat=egg(m.textile,i*w*.135,high-.182,-d/2+.098,.094,w*.40,1.42-.14*Math.abs(i),.22);
+    const pleat=egg(p,m.textile,i*w*.135,high-.182,-d/2+.098,.094,w*.40,1.42-.14*Math.abs(i),.22);
     pleat.rotation.z=-i*.098;g.add(pleat);
   }
-  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.115,0,.115])g.add(egg(p.brass,dx,high-.152,-d/2+.122,.008));
+  for(const dx of wide?[-.367,-.18,0,.18,.367]:[-.115,0,.115])g.add(egg(p,p.brass,dx,high-.152,-d/2+.122,.008));
   return g;
 }
 
@@ -219,7 +220,7 @@ export function collectionTable(p:Palette,name:string,x:number,z:number,w:number
       const ang=i*2*Math.PI/3;
       const xx=Math.sin(ang)*w*.258,zz=Math.cos(ang)*d*.258;
       g.add(curve(wood,[[0,.102,0],[xx*.51,.070,zz*.51],[xx,.018,zz]],w*.030));
-      g.add(egg(p.brass,xx,w*.030,zz,w*.030));
+      g.add(egg(p,p.brass,xx,w*.030,zz,w*.030));
     }
   }else{
     for(const side of [-1,1])for(const end of [-1,1])carvedLeg(g,p,side*w*(style==="island"?.42:.31),end*d*(style==="island"?.40:.26),top-.041);
@@ -260,16 +261,17 @@ export function collectionCabinet(p:Palette,name:string,x:number,z:number,w:numb
     drawer.position.y=base;drawer.receiveShadow=true;g.add(drawer);
     for(const x of small?[0]:[-half*.45,half*.45]){
       const y=base+step*.60,z=front-(small?.034:.048);
-      g.add(egg(p.brass,x,y,z,.015,1.35,1,.65));
-      const ring=new T.Mesh(new T.TorusGeometry(small?.019:.025,.004,4,12),p.brass);
+      g.add(egg(p,p.brass,x,y,z,.015,1.35,1,.65));
+      const ring=new T.Mesh(p.primitives.torus(small?.019:.025,.004,4,12),p.brass);
       ring.position.set(x,y-(small?.018:.024),z+.011);g.add(ring);
     }
   }
   for(const side of [-1,1]){
     const x=side*(half+.013);
-    const pillar=new T.Mesh(new T.CylinderGeometry(.016,.011,h-.126,8),tint);
+    const pillar=p.primitives.cyl(.016,.011,h-.126,tint,0,0,0,8);
+    pillar.castShadow=pillar.receiveShadow=false;
     pillar.position.set(x,(h+.041)/2,edge-.008);g.add(pillar);
-    for(const y of [.094,h-.063])g.add(egg(p.brass,x,y,edge-.008,.018,1,.58,1));
+    for(const y of [.094,h-.063])g.add(egg(p,p.brass,x,y,edge-.008,.018,1,.58,1));
   }
   return g;
 }

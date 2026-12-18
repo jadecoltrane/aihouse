@@ -33,7 +33,8 @@ import { buildSalonDining } from "./salonDining";
 import * as THREE from "three";
 import { FLOOR_Y, LAYOUT, westLowRoofY } from "./villaConfig";
 import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_HEIGHTS, STOVE_X, seatsOf, seatRotation } from "./furnitureConfig";
-import { archRingMesh, box, cyl, type Materials } from "./materials";
+import { archRingMesh, cyl, type Materials } from "./materials";
+import { createFurniturePrimitives } from "./furniturePrimitives";
 import type { GroupMap } from "./shell";
 import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
   easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish } from "./diningDesign";
@@ -147,6 +148,7 @@ function createQuiltTex(): THREE.CanvasTexture {
 /* ---------- 家具材质包（全部登记至 extraMaterials / extraTextures 以便 dispose） ---------- */
 
 type FurnMats = {
+  primitives: ReturnType<typeof createFurniturePrimitives>;
   oak: THREE.MeshStandardMaterial;
   oakDark: THREE.MeshStandardMaterial;
   creamWood: THREE.MeshStandardMaterial;
@@ -190,6 +192,7 @@ function createFurnMats(m: Materials) {
   };
 
   const fm: FurnMats = {
+    primitives: createFurniturePrimitives(),
     oak: std({ map: woodTex, color: 0xffffff, roughness: 0.72 }),
     oakDark: std({ color: C.walnutSoft, roughness: 0.76 }),
     creamWood: std({ color: C.creamWood, roughness: 0.68, emissive: 0xfff5e4, emissiveIntensity: 0.04 }),
@@ -308,6 +311,7 @@ function addMedallionChair(
   parent: THREE.Group, fm: FurnMats,
   x: number, z: number, rotY: number, cushionMat?: THREE.Material, seatHeight: number = SEAT_HEIGHTS.chair,
 ) {
+  const {box,cyl,torus}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -329,7 +333,7 @@ function addMedallionChair(
   for (const sx of [-0.14, 0.14]) {
     g.add(cyl(0.015, 0.015, 0.32, fm.creamWood, sx, sh + 0.13, -0.155, 6));
   }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 8, 18), fm.creamWood);
+  const ring = new THREE.Mesh(torus(0.14, 0.02, 8, 18), fm.creamWood);
   ring.scale.set(1.0, 1.22, 1.0);
   ring.position.set(0, sh + 0.27, -0.155);
   ring.castShadow = false;
@@ -344,6 +348,7 @@ function addMedallionChair(
 
 /** One lower chair for contact testing. Local +Z is forward, Y=0 is the floor. */
 function addPrototypeLowDiningChair(parent: THREE.Group, fm: FurnMats) {
+  const {box,cyl,torus}=fm.primitives;
   const config = DINING_LOW_CHAIR_PROTOTYPE;
   const { seatedOrigin, seat, frame } = config;
   const g = new THREE.Group();
@@ -370,7 +375,7 @@ function addPrototypeLowDiningChair(parent: THREE.Group, fm: FurnMats) {
   for (const [i, x] of [-0.118, 0.118].entries()) {
     addPart(`back_post_${i+1}`, cyl(0.012, 0.012, 0.28, fm.creamWood, x, frameTop + 0.13, -0.147, 6));
   }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.016, 8, 18), fm.creamWood);
+  const ring = new THREE.Mesh(torus(0.116, 0.016, 8, 18), fm.creamWood);
   ring.scale.y = 1.22;
   ring.position.set(0, ringY, backZ);
   addPart("oval_back_frame", ring);
@@ -387,6 +392,7 @@ function addWingbackChair(
   x: number, z: number, rotY: number,
   fabricMat: THREE.Material = fm.linen, pillowMat: THREE.Material = fm.blush,
 ) {
+  const {box,cyl}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -426,10 +432,11 @@ function addWingbackChair(
 
 /** 针织/藤编圆脚凳（参考 IMG_0316.JPG 2F 单椅前圆蒲团）。 */
 function addPouf(parent: THREE.Group, fm: FurnMats, x: number, z: number, mat: THREE.Material = fm.oat) {
+  const {cyl,sphere}=fm.primitives;
   const p = cyl(0.17, 0.18, 0.2, mat, x, 0.1, z, 14);
   p.castShadow = false;
   parent.add(p);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 6), mat);
+  const top = new THREE.Mesh(sphere(0.165, 12, 6), mat);
   top.scale.set(1, 0.32, 1);
   top.position.set(x, 0.2, z);
   top.castShadow = false;
@@ -442,6 +449,7 @@ function addBookcase(
   x: number, z: number, w: number, h: number, d: number, rotY: number,
   seed = 1,
 ) {
+  const {box}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -499,6 +507,7 @@ function addFrenchBed(
   quiltMat: THREE.Material = fm.linen, throwMat: THREE.Material = fm.blush,
   lowHeadboard = false,
 ) {
+  const {box,cyl,sphere}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -511,14 +520,14 @@ function addFrenchBed(
     const hp = cyl(0.022, 0.022, headH, fm.creamWood, dx, headH / 2, -L / 2 + 0.025, 8);
     hp.castShadow = false;
     g.add(hp);
-    const hb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 7, 5), fm.creamWood);
+    const hb = new THREE.Mesh(sphere(0.03, 7, 5), fm.creamWood);
     hb.position.set(dx, headH + 0.02, -L / 2 + 0.025);
     hb.castShadow = false;
     g.add(hb);
     const fp = cyl(0.02, 0.02, footH, fm.creamWood, dx, footH / 2, L / 2 - 0.025, 8);
     fp.castShadow = false;
     g.add(fp);
-    const fb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 5), fm.creamWood);
+    const fb = new THREE.Mesh(sphere(0.026, 7, 5), fm.creamWood);
     fb.position.set(dx, footH + 0.018, L / 2 - 0.025);
     fb.castShadow = false;
     g.add(fb);
@@ -558,10 +567,11 @@ function addNightstand(
   parent: THREE.Group, fm: FurnMats, m: Materials,
   x: number, z: number, withLamp = true,
 ) {
+  const {box,sphere}=fm.primitives;
   parent.add(box(0.32, 0.38, 0.3, fm.creamWood, x, 0.19, z, false));
   parent.add(box(0.36, 0.032, 0.34, fm.oak, x, 0.396, z, false));
   // 小拉手
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), m.gold);
+  const knob = new THREE.Mesh(sphere(0.016, 6, 4), m.gold);
   knob.position.set(x, 0.29, z + 0.165);
   knob.castShadow = false;
   parent.add(knob);
@@ -596,6 +606,7 @@ function addLaptop(
   parent: THREE.Group, fm: FurnMats,
   x: number, ySurface: number, z: number, rotY: number,
 ) {
+  const {box}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, ySurface, z);
   g.rotation.y = rotY;
@@ -616,6 +627,7 @@ function addPottedPlant(
   parent: THREE.Group, fm: FurnMats, m: Materials,
   x: number, yBase: number, z: number, scale = 1, form: PlantForm = "fern",
 ) {
+  const {cyl}=fm.primitives;
   const g = new THREE.Group();
   g.position.set(x, yBase, z);
   g.scale.setScalar(scale);
@@ -634,6 +646,7 @@ function addPottedPlant(
 
 /** Props are confined to unused edges of their supporting furniture, never the interaction slots. */
 function addOpenBook(parent: THREE.Group, fm: FurnMats, x:number, y:number, z:number, rot:number){
+  const {box}=fm.primitives;
   const g=new THREE.Group();g.name="interior_open_book";g.position.set(x,y,z);g.rotation.y=rot;
   g.add(box(.148,.009,.102,fm.rose,0,.0045,0,false));
   for(const side of [-1,1]){
@@ -647,6 +660,7 @@ function addOpenBook(parent: THREE.Group, fm: FurnMats, x:number, y:number, z:nu
 }
 
 function addStudioDeskBits(parent:THREE.Group,fm:FurnMats,station:typeof STUDIO_STUDY.stations[number]){
+  const {box,torus}=fm.primitives;
   const g=new THREE.Group();g.name="interior_desk_bits_"+station.id;
   // Off the upholstered mouse/typing mat, at the outer flank of the device.
   g.position.set(station.x-.254,STUDIO_STUDY.table.top,station.laptopZ);
@@ -657,7 +671,7 @@ function addStudioDeskBits(parent:THREE.Group,fm:FurnMats,station:typeof STUDIO_
       new THREE.Vector2(.022,.047),new THREE.Vector2(.023,.015),new THREE.Vector2(0,.012),
     ],12),tint);
     mug.castShadow=false;g.add(mug);
-    const handle=new THREE.Mesh(new THREE.TorusGeometry(.015,.0035,5,12),tint);
+    const handle=new THREE.Mesh(torus(.015,.0035,5,12),tint);
     handle.position.set(-.032,.027,0);g.add(handle);
     if(station.id==="gpt"){
       g.add(box(.025,.006,.052,fm.creamWood,.004,.003,.081,false));
@@ -682,8 +696,9 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 } {
   if (preview?.fullCollection) preview = {...preview, salonDining:true, studioDesign:true};
   const { fm, extraMaterials, extraTextures } = createFurnMats(m);
+  const {box,cyl,sphere,torus}=fm.primitives;
   const diningFinish = preview?.diningDesign ? makeDiningFinish(extraMaterials, extraTextures) : undefined;
-  const suite = preview?.fullCollection ? createCollection(extraMaterials,extraTextures) : undefined;
+  const suite = preview?.fullCollection ? createCollection(extraMaterials,extraTextures,fm.primitives) : undefined;
   const tabletop=preview?.salonDining||preview?.studioDesign ? createTabletopFinishes(extraMaterials,extraTextures) : undefined;
   const designedRug=suite ? new THREE.MeshStandardMaterial({map:createRugAtlas(),roughness:.97}) : undefined;
   if (designedRug) {
@@ -756,7 +771,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
         const r=i===2?.102:.117;
         const plate=cyl(r,r,.017,i===1?fm.sage:fm.ceramic,x,y+r,.034,16);
         plate.rotation.x=Math.PI/2;plate.castShadow=false;dresser.add(plate);
-        const rim=new THREE.Mesh(new THREE.TorusGeometry(r*.8,.005,4,16),fm.brass);
+        const rim=new THREE.Mesh(torus(r*.8,.005,4,16),fm.brass);
         rim.position.set(x,y+r,.024);dresser.add(rim);
       }
     }
@@ -776,7 +791,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       const wc = new THREE.Group();
       wc.position.set(-0.04, 0, -2.56);
       wc.add(cyl(0.095, 0.11, 0.16, fm.ceramic, 0, 0.08, 0.03, 12));
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 8), fm.ceramic);
+      const bowl = new THREE.Mesh(sphere(0.125, 12, 8), fm.ceramic);
       bowl.scale.set(0.92, 0.72, 1.12); bowl.position.set(0, 0.195, 0.04); wc.add(bowl);
       const lid = cyl(0.11, 0.114, 0.018, fm.ceramic, 0, 0.258, 0.04, 14);
       lid.scale.set(0.92, 1, 1.12); wc.add(lid);
@@ -963,7 +978,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     pot.name="tea_rose_service";pot.position.set(1.02,.28,-4);g.add(pot);
     const body=[[0,0],[.051,0],[.048,.012],[.074,.032],[.078,.068],[.061,.098],[.042,.104],[0,.104]];
     pot.add(new THREE.Mesh(new THREE.LatheGeometry(body.map(([r,y])=>new THREE.Vector2(r,y)),16),fm.ceramic));
-    const handle=new THREE.Mesh(new THREE.TorusGeometry(.044,.008,5,12),fm.brass);
+    const handle=new THREE.Mesh(torus(.044,.008,5,12),fm.brass);
     handle.position.set(-.078,.061,0);pot.add(handle);
     const spout=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
       new THREE.Vector3(.054,.042,0),new THREE.Vector3(.101,.059,0),new THREE.Vector3(.129,.107,0)
@@ -1151,7 +1166,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       for (let i = 0; i < 4; i++) {
         const dx = -0.315 + i * 0.21;
         hobby.add(box(0.185, 0.108, 0.012, memberMats[i]!, dx, ch - 0.105, cd / 2 - 0.016, false));
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.010, 7, 5), suite.brass);
+        const knob = new THREE.Mesh(sphere(0.010, 7, 5), suite.brass);
         knob.position.set(dx, ch - 0.105, cd / 2 - 0.004);
         hobby.add(knob);
       }
@@ -1182,7 +1197,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       for (let b = 0; b < 6; b++) {
         const ba = b * 1.05;
         const sprig = new THREE.Mesh(
-          new THREE.SphereGeometry(0.022, 7, 5),
+          sphere(0.022, 7, 5),
           b % 2 === 0 ? suite.sage : suite.member.gemini.textile,
         );
         sprig.position.set(0.18 + Math.cos(ba) * 0.032, ch + 0.145 + (b % 3) * 0.022, -0.01 + Math.sin(ba) * 0.028);
@@ -1209,10 +1224,10 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       cornerPouf.position.set(-0.84, 0, 0.36);
       const cpBase = cyl(0.145, 0.138, 0.022, suite.brass, 0, 0.011, 0, 16);
       const cpBody = cyl(0.160, 0.154, 0.195, suite.member.gpt.textile, 0, 0.118, 0, 18);
-      const cpTop = new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 8), suite.member.gpt.textile);
+      const cpTop = new THREE.Mesh(sphere(0.158, 16, 8), suite.member.gpt.textile);
       cpTop.scale.set(1, 0.25, 1);
       cpTop.position.y = 0.214;
-      const cpTrim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.0055, 6, 20), suite.linen);
+      const cpTrim = new THREE.Mesh(torus(0.158, 0.0055, 6, 20), suite.linen);
       cpTrim.rotation.x = Math.PI / 2;
       cpTrim.position.y = 0.212;
       const cpMag = box(0.11, 0.014, 0.145, suite.member.gemini.textile, 0.01, 0.255, 0, false);
@@ -1243,7 +1258,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4;
         const petalMat = petalPalette[i % petalPalette.length]!;
-        const petal=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),petalMat);
+        const petal=new THREE.Mesh(sphere(1,8,6),petalMat);
         petal.scale.set(.061,.106,.056);petal.rotation.y=a;
         petal.position.set(.084*Math.sin(a),.134,.084*Math.cos(a));pouf.add(petal);
       }
@@ -1405,7 +1420,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       for (let i = 0; i < 2; i++) {
         const dz = -len / 2 + 0.04 + (i + 0.5) * dw;
         cab.add(box(0.014, h - 0.12, dw - 0.035, warm.linen, d / 2 + 0.005, h / 2, dz, false));
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 4), warm.brass);
+        const knob = new THREE.Mesh(sphere(0.013, 6, 4), warm.brass);
         knob.position.set(d / 2 + 0.020, h * 0.62, dz + (i === 0 ? 0.035 : -0.035));
         cab.add(knob);
       }

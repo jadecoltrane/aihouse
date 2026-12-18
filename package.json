@@ -9,6 +9,7 @@
     "check:scene:diagnostics": "bun scripts/check-villa-standards.mjs --profile diagnostics",
     "check:villa-standards": "bun scripts/check-villa-standards.mjs --manifest .aihouse/as-built-manifest.json",
     "check:repo-assets": "node scripts/check-repo-assets.mjs --staged",
+    "check:window-assembly": "bun scripts/check-window-balcony-layers.mjs --with-picture-windows",
     "check:spatial": "bun scripts/check-spatial-reality.mjs --manifest .aihouse/as-built-manifest.json",
     "check:coplanar": "bun scripts/check-coplanar.mjs",
     "build": "bun run build:server && bun run build:client",

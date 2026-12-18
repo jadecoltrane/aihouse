@@ -4,6 +4,10 @@ import {readFileSync} from "node:fs";
 import {parseArgs} from "node:util";
 import {buildVilla} from "../client/src/house/index.ts";
 
+import * as T from "three";
+import {bindMobileCoastFrustum} from "../client/src/house/coastFrustum.ts";
+import {CAMERA_CONFIG, VIEW_CAMERA, coastCamera} from "../client/src/houseConfig.ts";
+
 const metrics=["drawCalls","triangles"];
 const modes=["desktop","mobile"];
 export function compareVillaBudget(budget, mode, stats, strict=false) {
@@ -16,6 +20,58 @@ export function compareVillaBudget(budget, mode, stats, strict=false) {
     // over it must not rise above the audited revision in ordinary scene work.
     limit:strict?target[k]:Math.max(target[k],baseline[k]),
   })).map(row=>({...row,overGoal:row.actual>row.goal,passed:row.actual<=row.limit}));
+}
+
+
+function checkCoastFrustum(villa){
+  const land=villa.group.getObjectByName("malibu_coastal_static_batch");
+  assert(land?.isMesh,"the named land draw still exists");
+  const geometry=land.geometry, all=geometry.index.array.slice(), pos=geometry.getAttribute("position");
+  const authoredAttributes={...geometry.attributes};
+  const originalStats=villa.stats();
+  const trim=bindMobileCoastFrustum(land);
+  assert(trim,"mobile coast has a cell index");
+  const target=new T.Vector3(), point=new T.Vector3(), bound=new T.Box3();
+  const clip=new T.Matrix4(), frustum=new T.Frustum();
+  const aspect=390/844;
+  const cameras=[
+    ["whole house", VIEW_CAMERA.daily, 21],
+    ["full coast", coastCamera(aspect), 42],
+    ["opposite orbit", {...VIEW_CAMERA.daily,azimuthDeg:VIEW_CAMERA.daily.azimuthDeg+180}, 21],
+    ["room", {target:{x:0,y:1.6,z:0}, azimuthDeg:60,elevationDeg:16},5],
+  ];
+  let near;
+  for(const [label, view, radius] of cameras){
+    const camera=new T.PerspectiveCamera(view.fov??CAMERA_CONFIG.fov,aspect,.05,142);
+    target.set(view.target.x,view.target.y,view.target.z);
+    camera.position.setFromSphericalCoords(radius, T.MathUtils.degToRad(90-view.elevationDeg),
+      T.MathUtils.degToRad(view.azimuthDeg)).add(target);
+    camera.lookAt(target);
+    trim(camera);
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(land.matrixWorld);
+    frustum.setFromProjectionMatrix(clip);
+    const {count}=geometry.drawRange,out=geometry.index.array;
+    let cursor=0;
+    for(let i=0;i<all.length;i+=3){
+      if(cursor<count&&out[cursor]===all[i]&&out[cursor+1]===all[i+1]&&out[cursor+2]===all[i+2]){
+        cursor+=3;continue;
+      }
+      bound.makeEmpty();
+      for(let k=0;k<3;k++)bound.expandByPoint(point.fromBufferAttribute(pos,all[i+k]));
+      assert(!frustum.intersectsBox(bound),`No potentially visible triangle may be omitted (${label}: ${i/3})`);
+    }
+    assert.equal(cursor,count,"visible indices preserve the authored triangle order");
+    assert(count>0&&count<=all.length,"real camera packet count");
+    console.log(`Mobile coast ${label}: ${count/3} of ${all.length/3} triangles; one land draw`);
+    if(label==="room")near=camera;
+  }
+  assert(geometry.drawRange.count<all.length*.9,"room view should cut a meaningful amount of coast work");
+  const last=geometry.index.version;
+  trim(near); assert.equal(geometry.index.version,last,"static camera causes no index upload");
+  trim(near,false);
+  assert.deepEqual(geometry.index.array,all,"switching out of mobile restores every triangle in original order");
+  assert.deepEqual(geometry.attributes,authoredAttributes,"vertex and shader attributes are byte-identical");
+  assert.deepEqual(villa.stats(),originalStats,"authored whole-scene draw calls and topology are unchanged");
 }
 
 function main() {
@@ -39,6 +95,7 @@ function main() {
           else console.log("IN BUDGET: "+detail);
         }
       }
+      if(mobile)checkCoastFrustum(villa);
     } finally {villa.dispose();}
   }
   if(failures.length){
