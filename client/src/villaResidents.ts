@@ -65,6 +65,20 @@ export function attachVillaResidents(scene:THREE.Scene, house:{group:THREE.Group
      if(!clip){release(g.scene);return;}
      const bounds=new THREE.Box3().setFromObject(g.scene,true);
      if(!Number.isFinite(bounds.min.y)||bounds.max.y-bounds.min.y>1.6){release(g.scene);return;}
+     // 裙子变白修复（不改模型文件）：原档部分材质带自发光——Grok 裙
+     // emissiveFactor 0.86 且 emissiveTexture 与底色同图、袖口材质底色
+     // 纯黑全靠 0.5~0.77 自发光，其余三人的裙材质也挂 emissiveTexture。
+     // 自发光叠上小屋室内光会把底色贴图冲成整块白。加载后统一清掉
+     // 自发光（emissive 归零、摘 emissiveMap），只保留 baseColorTexture，
+     // 并确认底色贴图为 sRGB。
+     g.scene.traverse(o=>{
+       if(!(o instanceof THREE.Mesh))return;
+       for(const m of ([] as THREE.Material[]).concat(o.material)){
+         const std=m as THREE.MeshStandardMaterial;
+         if(std.emissive){std.emissive.setRGB(0,0,0);std.emissiveIntensity=0;std.emissiveMap=null;std.needsUpdate=true;}
+         if(std.map&&std.map.colorSpace!==THREE.SRGBColorSpace){std.map.colorSpace=THREE.SRGBColorSpace;std.map.needsUpdate=true;}
+       }
+     });
      const root=new THREE.Group(), base=new THREE.Mesh(new THREE.PlaneGeometry(.63,.45),new THREE.MeshBasicMaterial({map:shadow??=shadowTexture(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,toneMapped:false}));
      base.rotation.x=-Math.PI/2;root.add(base,g.scene);g.scene.position.y-=bounds.min.y;
      g.scene.rotation.y=Math.PI; // authored VRoid front is -Z
