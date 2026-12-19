@@ -1,6 +1,8 @@
 import { settledFaces } from "./house/settledFaces";
 import { FLOOR_Y } from "./house/villaConfig";
-import { attachVillaResidents, residentSpots, type ResidentAssets } from "./villaResidents";
+import { residentSpots, type ResidentAssets } from "./villaResidents";
+import { attachVillaResidentLod, type ResidentLodOptions } from "./residentFarLod";
+import { FAR_RESIDENT_ASSETS } from "./residentFarLodAssets";
 import { CHII_KITCHEN_END, CHII_PILOT_PROFILE, readChiiKitchenPilot, type ChiiKitchenPilot } from "./chiiKitchenPilot";
 import { captureVillaWalkGeometry } from "./house/villaWalkGeometry";
 import { createVillaNavigator } from "./house/villaWalkRoute";
@@ -189,7 +191,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const nav=createVillaNavigator(captureVillaWalkGeometry(house.group,house.groups),CHII_PILOT_PROFILE);
       if (nav.clearSegment(from,to)) pilot={...pilotInput,from,to};
     }
-    const residents = attachVillaResidents(scene, residentAssets, pilot);
+    const residentLodOptions = (globalThis as typeof globalThis & { __villaResidentLodOptions?: ResidentLodOptions }).__villaResidentLodOptions;
+    const residents = attachVillaResidentLod(scene, residentAssets, {far: FAR_RESIDENT_ASSETS, ...residentLodOptions}, pilot);
     // The same cloud meshes drift through all phases; local glints fade.
     const dayDream = createDayDream();
     scene.add(dayDream.group);
@@ -779,7 +782,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(!coastResting)tickCoastalLife(dt, reduceMotion, mobileBudget?camera:undefined);
         dayDream.tick(dt, effectsTime, reduceMotion);
         indoorLife.update(effectsTime, reduceMotion, mobileBudget&&moving);
-        residents.update(propsRef.current.floorView, moving, propsRef.current.focusMember, dt, reduceMotion);
+        residents.update(camera, mobileBudget, propsRef.current.floorView, moving, propsRef.current.focusMember, dt, reduceMotion);
         if (pilot) {
           const phase=residents.pilotPhase() ?? "loading";
           if (wrap.dataset.chiiKitchenPilot!==phase) wrap.dataset.chiiKitchenPilot=phase;

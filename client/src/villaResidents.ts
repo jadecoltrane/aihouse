@@ -264,10 +264,13 @@ function shadowTexture(){
 // keep their authored cel shade and outline instead of a PBR fallback; the
 // plugin also generates the outline pass (a second material group per
 // outline primitive), which the standing-skin cache preserves as-is.
-export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "standing") {
+export type ResidentModelLoaderConfiguration = (loader: GLTFLoader) => void;
+export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "standing", configure?: ResidentModelLoaderConfiguration) {
   const loader = new GLTFLoader();
+  // MToon is registered by default (owner-approved); a configure callback
+  // for a future reviewed close model must not register it a second time.
   loader.register(parser => new MToonMaterialLoaderPlugin(parser));
-  return loader.register(({ json }) => ({
+  loader.register(({ json }) => ({
     name: "VillaStandingPreview",
     beforeRoot() {
       if (mode === "standing") {
@@ -307,12 +310,14 @@ export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "
       return null;
     },
   }));
+  configure?.(loader);
+  return loader;
 }
 
-export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, kitchenPilot?: ChiiKitchenPilot) {
+export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, kitchenPilot?: ChiiKitchenPilot, configure?: ResidentModelLoaderConfiguration) {
   const pending = residentSpots.filter(spot => urls[spot.id] || (spot.id==="chii" && kitchenPilot));
   const actors: Resident[] = [];
-  const loader = createResidentLoader();
+  const loader = createResidentLoader("standing", configure);
   const baseMapPool = new ResidentBaseMapPool();
   let shadow: THREE.DataTexture | undefined;
   let request: AbortController | undefined;
@@ -363,19 +368,23 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
     }
   }
 
-  return {
-    pick(ray: THREE.Raycaster, distance: number) {
-      let id: VillaActor | undefined;
-      for (const {root, model, spot} of actors) {
-        if (!root.visible) continue;
-        const hit = ray.intersectObject(model, true)[0];
-        if (hit && hit.distance < distance) {
-          distance = hit.distance;
-          id = spot.id;
-        }
+  function pickHit(ray: THREE.Raycaster, distance: number) {
+    let id: VillaActor | undefined;
+    for (const {root, model, spot} of actors) {
+      if (!root.visible) continue;
+      const hit = ray.intersectObject(model, true)[0];
+      if (hit && hit.distance < distance) {
+        distance = hit.distance;
+        id = spot.id;
       }
-      return id;
-    },
+    }
+    return id ? { id, distance } : undefined;
+  }
+
+  return {
+    pickHit,
+    pick(ray: THREE.Raycaster, distance: number) { return pickHit(ray, distance)?.id; },
+    hasVisible(id: VillaActor) { return actors.some(actor => actor.spot.id === id && actor.root.visible); },
     update(view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (stopped) return;
       for (const actor of actors) {
