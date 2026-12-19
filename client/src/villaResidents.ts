@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MToonMaterialLoaderPlugin } from "@pixiv/three-vrm-materials-mtoon";
 import type { FloorView, RoomName } from "./houseConfig";
 import { FLOOR_Y } from "./house/villaConfig";
 import type { VillaActor, WalkFloor } from "./house/villaWalkRoute";
@@ -259,8 +260,14 @@ function shadowTexture(){
 }
 // Only the standing pose is displayed. Skip clip decoding and the emissive
 // textures that wash out the dresses, without modifying the source GLBs.
+// VRMC_materials_mtoon is registered so outfit-candidate hair/tails/shoes
+// keep their authored cel shade and outline instead of a PBR fallback; the
+// plugin also generates the outline pass (a second material group per
+// outline primitive), which the standing-skin cache preserves as-is.
 export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "standing") {
-  return new GLTFLoader().register(({ json }) => ({
+  const loader = new GLTFLoader();
+  loader.register(parser => new MToonMaterialLoaderPlugin(parser));
+  return loader.register(({ json }) => ({
     name: "VillaStandingPreview",
     beforeRoot() {
       if (mode === "standing") {
@@ -290,6 +297,10 @@ export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "
         }
       }
       for (const material of json.materials ?? []) {
+        // Clothes/skin/face keep the de-emissive fix. MToon materials keep
+        // their authored small emissive lift: it is part of the cel look
+        // (hair shade, cat/dragon tails, shoes), not the dress wash-out.
+        if (material.extensions?.VRMC_materials_mtoon) continue;
         delete material.emissiveTexture;
         delete material.emissiveFactor;
       }
