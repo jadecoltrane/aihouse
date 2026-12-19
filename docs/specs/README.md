@@ -12,6 +12,7 @@
 | 手机四页、单聊和操作 | [别墅功能 UI](07-villa-functional-ui.md) |
 | 移动渲染、计数口径与真机 | [手机场景预算](mobile-scene-budget.md) |
 | 四人站位、待机与动作接入 | [角色动作](08-resident-actions.md) · [模型交接](../models/README.md) |
+| 角色配件、材质和虹膜验收 | [配件与虹膜工作流](resident-accessories-and-eyes.md) |
 | 大文件、原画和内部证据 | [素材规范](../plan/repository-assets.md) |
 
 ## 历史施工基线
