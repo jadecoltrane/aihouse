@@ -3,6 +3,7 @@ import { FLOOR_Y } from "./house/villaConfig";
 import { residentSpots, type ResidentAssets } from "./villaResidents";
 import { attachVillaResidentLod, type ResidentLodOptions } from "./residentFarLod";
 import { FAR_RESIDENT_ASSETS } from "./residentFarLodAssets";
+import { REVIEWED_CLOSE_ASSETS, configureReviewedClose } from "./residentCloseAssets";
 import { CHII_KITCHEN_END, CHII_PILOT_PROFILE, readChiiKitchenPilot, type ChiiKitchenPilot } from "./chiiKitchenPilot";
 import { captureVillaWalkGeometry } from "./house/villaWalkGeometry";
 import { createVillaNavigator } from "./house/villaWalkRoute";
@@ -53,6 +54,14 @@ type RoomName,
   gemini: geminiGlb,
   gpt: gptGlb,
   grok: grokGlb,
+};
+// 新版近景（主人 2026-12-19 点头启用）：手机点谁只加载谁的 reviewedClose，
+// 远景贴图保留到近景画完一帧再替换，离开释放；加载失败回退上面的旧 GLB。
+// MToon 已在 createResidentLoader 默认注册，configureReviewedClose 是启用
+// 闸门的批准回调，不重复注册。回滚：删掉这段配置即恢复旧近景。
+(globalThis as typeof globalThis & { __villaResidentLodOptions?: ResidentLodOptions }).__villaResidentLodOptions ??= {
+  reviewedClose: REVIEWED_CLOSE_ASSETS,
+  configureReviewedClose,
 };
 
 /**

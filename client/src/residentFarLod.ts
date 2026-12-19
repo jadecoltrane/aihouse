@@ -152,6 +152,11 @@ export function attachVillaResidentLod(
   const complete = residentSpots.every(spot => Boolean(opts.far?.[spot.id]));
   let old: Active | undefined, close: Active | undefined;
   let closeId: VillaActor | undefined;
+  // True once the close model was visible at a previous update, i.e. it
+  // has actually been rendered (update runs before render each tick).
+  // The far sprite stays up until then, so the swap never shows a gap
+  // while the close GLB uploads.
+  let closePainted = false;
   let loadFar: {spot: Spot; ctl: AbortController} | undefined;
   let closed = false, lodActive = false, defer = true;
   let shadow: THREE.DataTexture | undefined;
@@ -163,6 +168,7 @@ export function attachVillaResidentLod(
     close?.dispose();
     close = undefined;
     closeId = undefined;
+    closePainted = false;
   }
   function disposeFar() {
     loadFar?.ctl.abort();
@@ -180,7 +186,17 @@ export function attachVillaResidentLod(
     const approved = opts.configureReviewedClose && opts.reviewedClose?.[id];
     const source = approved || urls[id];
     if (source) close = attachVillaResidents(scene, {[id]: source}, undefined,
-      approved ? opts.configureReviewedClose : undefined);
+      approved ? opts.configureReviewedClose : undefined,
+      // Reviewed close failed (network, parse, height gate): fall back
+      // to the legacy GLB for this focus session instead of leaving
+      // only the far sprite. The far sprite stays up throughout.
+      approved && urls[id] ? failedId => {
+        if (closed || closeId !== failedId) return;
+        console.warn("Reviewed close model failed; falling back to legacy GLB", failedId);
+        close?.dispose();
+        closePainted = false;
+        close = attachVillaResidents(scene, {[failedId]: urls[failedId]});
+      } : undefined);
     closeId = id;
   }
   return {
@@ -204,9 +220,10 @@ export function attachVillaResidentLod(
       close?.update(view, moving, focus, dt, reduceMotion);
       camera.getWorldPosition(cameraPos);
       for (const resident of sprites.values()) {
-        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !close?.hasVisible(wanted));
+        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !closePainted);
         if (resident.root.visible) resident.orient(camera, cameraPos);
       }
+      closePainted = Boolean(wanted && close?.hasVisible(wanted));
       for (const resident of fallback.values()) {
         // The coast view excludes residents and ensures legacy fallbacks
         // cannot appear or compete while a detailed focus model is displayed.

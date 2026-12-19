@@ -47,3 +47,7 @@ client/.tsbuildinfo.client
 *.exr
 *.tif
 *.tiff
+chii-close.glb
+gemini-close.glb
+gpt-close.glb
+grok-close.glb

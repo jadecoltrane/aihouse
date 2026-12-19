@@ -314,7 +314,7 @@ export function createResidentLoader(mode: "standing" | "animated" | "pilot" = "
   return loader;
 }
 
-export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, kitchenPilot?: ChiiKitchenPilot, configure?: ResidentModelLoaderConfiguration) {
+export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, kitchenPilot?: ChiiKitchenPilot, configure?: ResidentModelLoaderConfiguration, onLoadError?: (id: VillaActor) => void) {
   const pending = residentSpots.filter(spot => urls[spot.id] || (spot.id==="chii" && kitchenPilot));
   const actors: Resident[] = [];
   const loader = createResidentLoader("standing", configure);
@@ -338,7 +338,10 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
       if (stopped) return release(model);
       poseResidentStanding(model);
       const { min, max } = new THREE.Box3().setFromObject(model, true);
-      if (!Number.isFinite(max.y - min.y) || max.y - min.y > 1.6) return release(model);
+      if (!Number.isFinite(max.y - min.y) || max.y - min.y > 1.6) {
+        release(model);
+        throw new Error(`Resident model height out of range: ${max.y - min.y}`);
+      }
 
       baseMapPool.admit(model, parser, bytes);
       const root = new THREE.Group();
@@ -406,7 +409,10 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
       const spot = pending.splice(next, 1)[0]!;
       request = new AbortController();
       void load(spot, request).catch(error => {
-        if (!stopped) console.warn("Villa resident load failed", spot.id, error);
+        if (!stopped) {
+          console.warn("Villa resident load failed", spot.id, error);
+          onLoadError?.(spot.id);
+        }
       }).finally(() => {
         request = undefined;
         waitForPaint = true;
