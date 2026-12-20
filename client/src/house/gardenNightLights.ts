@@ -167,6 +167,14 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   };
   wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.065);
   wash(.55,.058,4.05,.88,.56,.15);
+  // Window-light pools on the lawn (Jade 2026-12-21 scheme): grass near
+  // the house is warmed by the lit windows and path lamps, far grass
+  // stays cold blue (islandGrass night gain). Same baked wash family,
+  // one ellipse per facade, fading to nothing at the rim.
+  wash(.6,.032,4.30,3.2,1.0,.10);   // south facade
+  wash(4.40,.032,0,.95,2.6,.075);   // east facade
+  wash(-1.7,.032,-3.90,1.9,.9,.07); // north kitchen/studio windows
+  wash(1.8,.032,-5.90,1.7,.8,.06);  // tea-room north windows
   // No freestanding lamps outside the main gate.
   // The old unsupported west-wall bead row is removed; the real porch garland remains.
   // Side-porch eave garland: same cord-and-bead make as the sunroom garland

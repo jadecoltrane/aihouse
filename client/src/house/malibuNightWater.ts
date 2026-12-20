@@ -31,9 +31,14 @@ export function installNightWater(material:T.MeshBasicMaterial){
         // near-shore band with hard edges. Each stop eases in over a
         // wide smoothstep and the shore peak sits lower, so far sea,
         // mid sea and shallows melt into one another.
-        vec3 nightSea=mix(vec3(0.003,0.034,0.112),vec3(0.004,0.068,0.160),smoothstep(.04,.42,level));
-        nightSea=mix(nightSea,vec3(0.008,0.122,0.205),smoothstep(.36,.74,level));
-        nightSea=mix(nightSea,vec3(0.015,0.178,0.232),smoothstep(.68,1.0,level)*.9);
+        // Pressed one notch darker (Jade 2026-12-21 scheme): sky and
+        // sea sat at the same brightness as the lawn and the far view
+        // went grey. Stops keep their sapphire→peacock hues at ~72%
+        // value; the moon glints below stay at full strength so the
+        // silver sparkle pops harder against the darker water.
+        vec3 nightSea=mix(vec3(0.002,0.025,0.084),vec3(0.003,0.050,0.120),smoothstep(.04,.42,level));
+        nightSea=mix(nightSea,vec3(0.006,0.090,0.154),smoothstep(.36,.74,level));
+        nightSea=mix(nightSea,vec3(0.011,0.132,0.176),smoothstep(.68,1.0,level)*.9);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         if(vMalibuSea>.01){
           // Narrow moonlight band on the clean gradient (Jade 2026-12-20:
@@ -52,11 +57,11 @@ export function installNightWater(material:T.MeshBasicMaterial){
           // Fresnel: grazing angles reflect the lavender-silver horizon sky,
           // separating sea (teal sapphire) from sky (indigo violet).
           float fres=pow(1.-max(dot(-ray,vec3(0.,1.,0.)),0.),3.);
-          outgoingLight=mix(outgoingLight,vec3(.16,.18,.34),vMalibuSea*malibuNightWater*fres*.38*(1.-bayWeather*.5));
+          outgoingLight=mix(outgoingLight,vec3(.10,.12,.25),vMalibuSea*malibuNightWater*fres*.32*(1.-bayWeather*.5));
           // Faint shore sheen where the authored gradient peaks,
           // breathing slowly; wide and weak so it never draws a line.
           float lace=smoothstep(.76,1.0,level+.012*sin(baySkyClock*.45+length(p)*.8));
-          outgoingLight+=vMalibuSea*malibuNightWater*lace*vec3(.022,.04,.045);
+          outgoingLight+=vMalibuSea*malibuNightWater*lace*vec3(.016,.030,.034);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             float footprint=max(length(dFdx(p)),length(dFdy(p)));

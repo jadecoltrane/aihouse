@@ -143,7 +143,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const scene = new THREE.Scene();
     const weatherFX=createWeatherEffects(mobileBudget);
     const weather:WeatherMix={...CLEAR_WEATHER};
-    const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x21335e),hemiWeather=new THREE.Color(0xd9deed);
+    const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x1a2a4e),hemiWeather=new THREE.Color(0xd9deed);
     scene.add(sky.mesh,weatherFX.group);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
@@ -295,10 +295,16 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // while all local artificial lighting remains off.
       hemi.color.lerp(new THREE.Color(0xc2c8e4),resting*.36);
       hemi.groundColor.lerp(new THREE.Color(0xb8a5b5),resting*.30);
-      sun.intensity=THREE.MathUtils.lerp(.26+.34*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70);
-      // Reuse the single directional shadow map for a very faint moon
-      // shadow. Overcast attenuates it; local lamp pools are independent.
-      const moonShadow=.065*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
+      // Moonlight carries the night direction (Jade 2026-12-21 scheme):
+      // ambient/fill were pulled back in PHASE_LOOK.night, so the single
+      // directional moon (0.60→0.85 at full night) splits roof slopes
+      // and facades into a lit side and a shade side instead of the old
+      // flat blue-grey wash over the daytime scene.
+      sun.intensity=THREE.MathUtils.lerp(.30+.55*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70);
+      // Reuse the single directional shadow map for a faint moon shadow
+      // that grounds the house on the lawn. Overcast attenuates it;
+      // local lamp pools are independent.
+      const moonShadow=.15*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
       sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow;
       const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;

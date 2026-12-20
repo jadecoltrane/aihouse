@@ -138,17 +138,22 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    bg: "#21335e", fogNear: 58, fogFar: 112,
+    // 夜景三件（主人 2026-12-21 批准方案）：窗透暖光锚点、月光单方向
+    // 分明暗、天空海面压一档与地面分层。bg/雾随天空一起压一档
+    // （#21335e→#1a2a4e，色相不变）；地面靠窗光/路灯暖池提起来。
+    bg: "#1a2a4e", fogNear: 58, fogFar: 112,
     // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
-    // 壁炉、灯罩、串灯等局部灯具。夜空与草地颜色（bg/雾）不动。
-    // 夜间可读亮度（主人 2026-12-20 定，覆盖 12-14 的压暗）：晚上也要
-    // 看清住户，不为氛围压黑全屋。屋外靠偏蓝的环境/月光保持深蓝冷夜，
-    // 屋内暖黄靠室内点光；无光处适度暗但仍看得清。
-    hemiSky: 0x9db8e6, hemiGround: 0x8698b8, hemiIntensity: 0.95,
+    // 壁炉、灯罩、串灯等局部灯具。
+    // 夜间可读亮度（主人 2026-12-20 定）：晚上也要看清住户，不为氛围
+    // 压黑全屋。2026-12-21 明暗分工：环境光 0.95→0.80、西北补光
+    // 0.38→0.16 回收，方向感交给 scene 里加强的月光直射（屋顶一侧
+    // 亮一侧暗）；室内暖光池与曝光不动，剖面近景不受影响。
+    hemiSky: 0x8fb0e2, hemiGround: 0x64769c, hemiIntensity: 0.80,
     // 夜里月光几乎不留实影（主人 2026-12-14 定）：墙面/门廊/地板不再
-    // 出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
-    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.38,
+    // 出现生硬黑灰块；2026-12-21 只留很淡的月影给地面方向（scene 里
+    // moonShadow 0.065→0.15），不回到生硬黑块。
+    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.16,
     glassEmissive: 0.075, lampEmissive: 3.00, glowOpacity: 0.88,
     // 注意：interiorLight* 只是 villaRoomLight 预览规格，场景里没有点光源，
     // 真正的光池在 roomLightBudget（NIGHT_ROOM_LIGHT＋poolFragment）与
@@ -166,7 +171,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+18,far:far+28,color:"#21335e"} :
+    {near:near+18,far:far+28,color:"#1a2a4e"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};

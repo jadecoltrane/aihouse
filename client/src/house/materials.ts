@@ -439,24 +439,38 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
 /** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const isBright = phase === "day" || phase === "morning";
-  const k = phase === "day" ? 0.18 : phase === "morning" ? 0.28 : phase === "dusk" ? 0.95 : 1.55;
-  // v17：玻璃本身压至极低自发光（不发白发灰糊住视线），室内由香草奶白内墙＋暖黄点光源形成微缩甜品橱窗感
-  const tintGlass=(mat:GlassMaterial,color:number,baseGain:number)=>{
+  // 窗透暖光（主人 2026-12-21 夜景方案第一件）：夜里外窗玻璃是奶油
+  // 暖黄发光面，远看一眼知道屋里亮着灯——旧版夜里只是淡蓝灰半透明，
+  // 窗户不亮、屋里屋外没有冷暖对比。外层玻璃夜里不透明度 0.52，
+  // 室内仍透得出轮廓，剖面/近景看室内不受影响（剖面侧墙体已升起）；
+  // 内层/老虎窗玻璃弱一档，电梯玻璃只微暖（轿厢不是窗光锚点）。
+  // 手机 MeshBasic 走颜色＋不透明度，桌面 MeshStandard 走自发光＋
+  // 不透明度，两条路同一个暖面；23:00 熄灯后 index 的 bedtime 轨道
+  // 把不透明度与颜色一起收回冷玻璃。
+  const tintGlass=(mat:GlassMaterial,color:number,baseGain:number,opacity:number)=>{
+    mat.opacity=opacity;
     if(mat instanceof THREE.MeshStandardMaterial){
       mat.emissive.setHex(color);
       mat.emissiveIntensity=baseGain;
     }else{
-      mat.color.setHex(phase==="day"?0xc2d3d8:phase==="morning"?0xdce2e8:phase==="dusk"?0xded4dc:0xc5d4e4);
+      mat.color.setHex(isBright?(phase==="day"?0xc2d3d8:0xdce2e8):color);
     }
   };
-  tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.035:.075);
-  for(const glass of [m.glassInner,m.glassDark])tintGlass(glass,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
-  tintGlass(m.glassElevator,0xffe6cf,Math.min(k*.012,.018));
+  tintGlass(m.glass,phase==="night"?0xffd9a3:0xf2d7c4,isBright?0:phase==="dusk"?.22:.60,
+    isBright?.14:phase==="dusk"?.30:.52);
+  for(const glass of [m.glassInner,m.glassDark])
+    tintGlass(glass,phase==="night"?0xffdcae:0xf2dcc8,isBright?0:phase==="dusk"?.12:.34,
+      isBright?.13:phase==="dusk"?.22:.34);
+  tintGlass(m.glassElevator,0xffe6cf,isBright?0:phase==="dusk"?.05:.10,
+    isBright?.09:phase==="dusk"?.12:.16);
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
   // Night facade has its own soft rose-ivory reflected-light floor. Keep
   // daylight authored paint and avoid raising global exposure or room wash.
+  // Night facade/roof emissive floors pulled back (2026-12-21 scheme):
+  // they were flattening both roof slopes and every wall to one tone;
+  // moonlight direction + warm windows carry the night read now.
   m.wall.emissive.setHex(phase === "night" ? 0xf9e4df : VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? .15 : phase === "dusk" ? .13 : .08;
+  m.wall.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
   m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .040;
@@ -479,7 +493,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.curtainCream.emissiveIntensity=m.curtainPink.emissiveIntensity=phase === "night" ? .100 : phase === "dusk" ? .040 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .090;
+  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .040;
   // The fence is already non-emissive; do not introduce a new night glow.
   m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
@@ -513,7 +527,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .045 : .075;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
-  m.leaf.color.setHex(phase === "night" ? 0x356550 : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
+  m.leaf.color.setHex(phase === "night" ? 0x2c5a48 : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
   m.mintLeaf.color.setHex(phase === "night" ? 0x67a184 : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);

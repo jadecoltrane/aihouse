@@ -13,17 +13,19 @@ for(const tint of [night.hemiSky,night.hemiGround,night.fillColor]){
 // first pass changed dead interiorLight* values and read as no change.
 // Real pools live in roomLightBudget/indoorLampFinish; here we pin the
 // deep-blue ambient, brighter bulbs/glow and readable moon fill.
-assert(night.hemiIntensity>.85&&night.hemiIntensity<1.05,"deep-blue moonlight ambient: exterior readable, not pitch black");
-assert(night.fillIntensity>.32&&night.fillIntensity<.45);
+// 2026-12-21 scheme: ambient/fill pulled back so the single moon
+// direction splits lit/shade sides; sky pressed one notch darker.
+assert(night.hemiIntensity>.72&&night.hemiIntensity<.88,"deep-blue moonlight ambient: exterior readable, not pitch black");
+assert(night.fillIntensity>.10&&night.fillIntensity<.24,"fill stays subordinate to the moon direction");
 assert(night.hemiIntensity<dusk.hemiIntensity&&night.hemiIntensity<day.hemiIntensity);
 assert.equal(night.exposure,1.12);
 assert(night.lampEmissive>=2.8&&night.glowOpacity>=.85,"bulbs and halos obviously brighter at night");
-assert.equal(night.bg,"#21335e","deep-blue sea-night sky against warm rooms");
+assert.equal(night.bg,"#1a2a4e","deep-blue sea-night sky against warm rooms");
 assert.equal(PHASE_LOOK.dusk.exposure,1.01);
 assert.equal(day.exposure,1.06);
 const wide=coastalHorizon("night",night.fogNear,night.fogFar,true,night.bg);
 assert(wide.near>=56&&wide.far<=145&&wide.far>wide.near);
-assert.equal(wide.color,"#21335e","night horizon fog matches the restored deep-blue sky");
+assert.equal(wide.color,"#1a2a4e","night horizon fog matches the deep-blue sky");
 assert(night.fogNear>=40&&night.fogFar>=85);
 const wideDay=coastalHorizon("day",day.fogNear,day.fogFar,true,day.bg);
 assert.deepEqual(wideDay,{near:98,far:178,color:day.bg});

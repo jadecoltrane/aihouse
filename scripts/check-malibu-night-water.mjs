@@ -18,9 +18,10 @@ for(const banned of ["continuousRipple","foam","swell","baySolar"])
 assert.match(shader.fragmentShader,/pow\(align,90\.\)\*\.45\+pow\(align,24\.\)\*\.10/);
 assert(!shader.fragmentShader.includes("pow(align,5.)"),"broad moonlight lobe must not return");
 // Sapphire-to-peacock gradient, fresnel horizon reflection and glints
-// inside the moon band (Jade 2026-12-20 second night pass).
-assert.match(shader.fragmentShader,/vec3\(0\.003,0\.034,0\.112\)/);
-assert.match(shader.fragmentShader,/vec3\(0\.018,0\.205,0\.255\)/);
+// inside the moon band (Jade 2026-12-20 second night pass), pressed
+// one notch darker 2026-12-21 so sea/sky sit below the lit ground.
+assert.match(shader.fragmentShader,/vec3\(0\.002,0\.025,0\.084\)/);
+assert.match(shader.fragmentShader,/vec3\(0\.011,0\.132,0\.176\)/);
 assert.match(shader.fragmentShader,/pow\(align,260\.\)/);
 assert.match(shader.fragmentShader,/float fres=pow\(1\.-max\(dot\(-ray/);
 for(const [phase,strength,scale] of [["day",0,1],["dusk",.18,.64],["night",1,null]]){

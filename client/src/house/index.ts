@@ -787,7 +787,24 @@ export function buildVilla(opts?: {
         }else if(m===mats.sleepDecor){
           bedtimeTracks.push((w,a)=>{v.emissiveIntensity=gain(w)*a+.17*w[3]*(1-a);});
         }else if(offMaterials.has(m)||indoorEmitters.has(m)){
-          bedtimeTracks.push((w,a)=>{if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=gain(w)*a;});
+          // Lit-window glass (2026-12-21): emissive already follows
+          // awake, but the phone's basic-material warm face is colour +
+          // opacity, so bedtime also pulls opacity back to clear and
+          // cools the tint — windows go dark when the house sleeps.
+          const isGlass=m===mats.glass||m===mats.glassInner||m===mats.glassDark||m===mats.glassElevator;
+          const glassColors=isGlass?states.map(s=>s.color):undefined;
+          const sleepTint=new THREE.Color(0x8fa8c8);
+          bedtimeTracks.push((w,a)=>{
+            if(typeof v.emissiveIntensity==="number")v.emissiveIntensity=gain(w)*a;
+            if(isGlass){
+              const sleep=w[3]*(1-a);
+              m.opacity=weighted(w,opacity)*(1-.72*sleep);
+              if(glassColors?.every((c):c is THREE.Color=>!!c)){
+                blendColor(v.color,w,glassColors);
+                v.color.lerp(sleepTint,sleep*.8);
+              }
+            }
+          });
         }
         if(m===mats.halo||m===mats.entryHalo||gardenEmitters.has(m)){
           bedtimeTracks.push((w,a)=>{m.opacity=weighted(w,opacity)*a;});

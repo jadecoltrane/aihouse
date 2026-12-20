@@ -6,7 +6,10 @@ import type {DayPhase} from "../houseConfig";
  * This is a ceiling, not a brightness target: details already below it stay as authored. */
 export const EXTERIOR_WHITE = {
   baseColor:VILLA_COLORS.windowWhite, nightColor:0xfff5eb,
-  fill:{morning:.08,day:.08,dusk:.125,night:.175}, nightCeiling:.255,
+  // Night fill .175→.12 (2026-12-21): trim was glowing flat against
+  // the facade; moonlight + warm windows carry contrast now. The
+  // post-tonemap ceiling stays as the guard rail.
+  fill:{morning:.08,day:.08,dusk:.125,night:.12}, nightCeiling:.255,
 } as const;
 export const exteriorWhitePaintTag = {villaPaintFamily:"exterior-white"} as const;
 export function exteriorWhiteFill(phase:DayPhase) {

@@ -184,9 +184,11 @@ export function createCoastalEveningSky() {
   // Restored 2026-12-20 night: Jade asked for the previous sky back, so
   // this is the a79733b deep-blue gradient (indigo zenith, one faint
   // pink-violet line at the horizon) with no nebula wash or cloud
-  // ellipses from the later sea/sky hue-split pass.
-  for(const [at,color] of [[0,"#0a132c"],[.28,"#16295a"],[.44,"#2c3a6e"],[.495,"#54496e"],
-    [.52,"#39406a"],[.56,"#22335c"],[.65,"#122540"],[.80,"#0b1e3a"],[1,"#091830"]] as const)g.addColorStop(at,color);
+  // ellipses from the later sea/sky hue-split pass. 2026-12-21 scheme:
+  // same gradient pressed one notch darker (hues untouched, stars at
+  // full strength) so sky/sea sit below the warmly lit ground layer.
+  for(const [at,color] of [[0,"#081026"],[.28,"#12224c"],[.44,"#24325f"],[.495,"#463d5f"],
+    [.52,"#30365c"],[.56,"#1c2b4e"],[.65,"#0f1f36"],[.80,"#091830"],[1,"#071426"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
