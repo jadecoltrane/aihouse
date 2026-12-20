@@ -1,6 +1,17 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
-import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
+import {blendColor,singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
+import {FOUNTAIN_WATER_PHASE} from "./villaConfig";
+
+/** 泳池水色 = 喷泉水色（主人 2026-12-20）：同一份
+ *  FOUNTAIN_WATER_PHASE 色板按昼夜权重混合，shader 只在其上叠
+ *  焦散波光，不再自带一套夜色（旧夜色近黑墨绿，与喷泉两色）。 */
+const POOL_WATER_COLORS=[
+  new T.Color(FOUNTAIN_WATER_PHASE.morning),
+  new T.Color(FOUNTAIN_WATER_PHASE.day),
+  new T.Color(FOUNTAIN_WATER_PHASE.dusk),
+  new T.Color(FOUNTAIN_WATER_PHASE.night),
+] as const;
 
 type PoolBounds={x:number;z:number;rx:number;rz:number;water:number};
 const REST=2.7, PERIOD=32;
@@ -48,16 +59,16 @@ export function makePoolCausticMask(){
 
 export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   const poolClock={value:REST};
-  const poolEvening={value:0};
   const poolNight={value:0},poolAwake={value:1};
+  const poolWaterColor={value:new T.Color(FOUNTAIN_WATER_PHASE.day)};
   const mask=makePoolCausticMask();
   const prior=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v2";
+  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v3";
   mat.onBeforeCompile=(shader,renderer)=>{
     prior.call(mat,shader,renderer);
     shader.uniforms.poolClock=poolClock;
-    shader.uniforms.poolEvening=poolEvening;
     shader.uniforms.poolNight=poolNight;shader.uniforms.poolAwake=poolAwake;
+    shader.uniforms.poolWaterColor=poolWaterColor;
     shader.uniforms.poolMask={value:mask};
     shader.vertexShader=shader.vertexShader
       .replace("#include <common>","#include <common>\nvarying vec3 vPoolPoint;")
@@ -71,7 +82,8 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
       .replace("#include <common>",`#include <common>
         varying vec3 vPoolPoint;
         uniform sampler2D poolMask;
-        uniform float poolClock, poolEvening, poolNight,poolAwake;`)
+        uniform float poolClock, poolNight,poolAwake;
+        uniform vec3 poolWaterColor;`)
       .replace("#include <opaque_fragment>",`
         if(vPoolPoint.z>.995){
           vec2 p=vPoolPoint.xy;
@@ -84,19 +96,22 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
           float edges=pow(abs(p.x)/${pool.rx.toFixed(3)},3.)+pow(abs(p.y)/${pool.rz.toFixed(3)},3.);
           float shore=smoothstep(.22,1.,edges);
           float web=lattice*(.63+.37*flicker)+.22*flicker;
-          vec3 blu=mix(outgoingLight*vec3(.24,.64,.96),outgoingLight*vec3(.43,.81,1.0),shore);
-          vec3 darkBlu=mix(vec3(.020,.048,.072),vec3(.033,.078,.099),shore);
-          vec3 poolColor=mix(blu,darkBlu,poolNight);
-          poolColor=mix(poolColor,poolColor*vec3(.91,.86,1.),poolEvening*.32);
+          // Base is the fountain's own water colour for this phase;
+          // only a whisper of depth (centre a touch deeper, shore a
+          // touch lighter) so the surface still reads as water.
+          vec3 poolColor=poolWaterColor*mix(.94,1.07,shore);
           vec3 glint=mix(vec3(.50,.89,1.),vec3(.24,.37,.43),poolNight);
           float rest=poolNight*(1.-poolAwake);
-          outgoingLight=poolColor*mix(1.,.54,rest)+glint*web*mix(.66,.12,poolNight)*mix(1.,.16,rest);
+          outgoingLight=poolColor*mix(1.,.80,rest)+glint*web*mix(.66,.12,poolNight)*mix(1.,.30,rest);
         }
         #include <opaque_fragment>`);
   };
   mat.addEventListener("dispose",()=>mask.dispose());
   let elapsed=REST;
-  const setMix=(w:PhaseWeights)=>{poolEvening.value=weighted(w,[0,0,1,1]);poolNight.value=weighted(w,[0,0,.48,1]);};
+  const setMix=(w:PhaseWeights)=>{
+    poolNight.value=weighted(w,[0,0,.48,1]);
+    blendColor(poolWaterColor.value,w,POOL_WATER_COLORS);
+  };
   return {
     setAwake(value:number){poolAwake.value=value;},
     setMix,setPhase:(phase:DayPhase)=>setMix(singlePhase(phase)),

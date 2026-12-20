@@ -46,6 +46,17 @@ export const VILLA_COLORS = {
   fenceWhite: 0xfffdf9,
 } as const;
 
+/** 庭院水色唯一色板（主人 2026-12-20）：喷泉水面（materials.ts 的
+ *  m.water）与游泳池水面（poolCaustics.ts 的 shader uniform）共用
+ *  同一份昼夜色值，泳池不再单独写死夜色——此前泳池夜里是近黑的
+ *  墨绿，和喷泉的清亮蓝完全两个色。改水色只改这里。 */
+export const FOUNTAIN_WATER_PHASE = {
+  morning: VILLA_COLORS.fountainWater,
+  day: VILLA_COLORS.fountainWater,
+  dusk: 0x6fa8ad,
+  night: 0x3d6a86,
+} as const;
+
 export type WindowType = "A" | "B" | "C";
 export type WallId =
   | "n1" | "n1w" | "s1" | "e1" | "w1" | "teaN" | "teaW" | "teaE"

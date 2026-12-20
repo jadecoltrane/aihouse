@@ -4,6 +4,7 @@ import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {MALIBU_POOL} from "../client/src/house/malibu.ts";
 import {bindPoolCaustics} from "../client/src/house/poolCaustics.ts";
+import {FOUNTAIN_WATER_PHASE} from "../client/src/house/villaConfig.ts";
 globalThis.requestAnimationFrame=()=>0;
 globalThis.cancelAnimationFrame=()=>{};
 const v=buildVilla({manualViewAnimation:true});
@@ -12,8 +13,10 @@ assert.equal(water.name,"malibu_sea_and_pool_batch");
 assert(water.material.isMeshBasicMaterial&&!water.material.transparent&&!water.castShadow);
 const s={uniforms:{},vertexShader:"#include <common>\n#include <begin_vertex>",fragmentShader:"#include <common>\n#include <opaque_fragment>"};
 water.material.onBeforeCompile(s);
-const {poolClock,poolMask,poolNight,malibuNightWater}=s.uniforms;
-assert(poolClock&&poolMask&&poolNight&&malibuNightWater,"same shared shader programs both waters");
+const {poolClock,poolMask,poolNight,poolWaterColor,malibuNightWater}=s.uniforms;
+assert(poolClock&&poolMask&&poolNight&&poolWaterColor&&malibuNightWater,"same shared shader programs both waters");
+assert.match(s.fragmentShader,/poolWaterColor\*mix\(\.94,1\.07,shore\)/,"pool base is the fountain water colour");
+assert(!/darkBlu|vec3\(\.020,\.048,\.072\)/.test(s.fragmentShader),"no separate near-black night pool colour");
 assert.match(s.fragmentShader,/if\(vPoolPoint.z>.995\)/);
 assert.equal(s.fragmentShader.match(/texture2D\(poolMask/g).length,2);
 const tex=poolMask.value, mask=tex.image.data, n=tex.image.width;
@@ -34,6 +37,8 @@ v.groups.exterior_neighborhood.visible=true;
 for(const [phase,level] of [["day",0],["dusk",.48],["night",1]]){
   v.setPhase(phase);
   assert.equal(poolNight.value,level);
+  // 泳池与喷泉同一份水色：uniform 逐时段等于共用色板。
+  assert.equal(poolWaterColor.value.getHex(),FOUNTAIN_WATER_PHASE[phase],`pool water matches fountain at ${phase}`);
 }
 assert(!night.getObjectByName("night_pool_overlay"),"no overlay or extra rendering pass");
 let disposed=false;tex.addEventListener("dispose",()=>{disposed=true;});

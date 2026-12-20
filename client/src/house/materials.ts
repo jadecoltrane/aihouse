@@ -3,7 +3,7 @@ import { canvasTexture } from "./canvasTexture";
 import { createWallCovering, type WallCovering } from "./wallCovering";
 export { wallpaperTexture } from "./wallCovering";
 import * as THREE from "three";
-import { VILLA_COLORS } from "./villaConfig";
+import { VILLA_COLORS, FOUNTAIN_WATER_PHASE } from "./villaConfig";
 import { ISLAND_GRASS,GRASS_PHASE_GAIN } from "./islandGrass";
 import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
 
@@ -539,7 +539,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.gardenArbourTrim.emissiveIntensity=m.trim.emissiveIntensity*(phase==="night"?.32:phase==="dusk"?.65:1);
   m.fountainStone.color.setHex(phase === "night" ? 0xc7c5bf : phase === "dusk" ? 0xd8cfc0 : 0xf3ead9);
   m.fountainStone.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.03 : 0.05;
-  m.water.color.setHex(phase === "night" ? 0x3d6a86 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);
+  // 喷泉与泳池共用 FOUNTAIN_WATER_PHASE 一份水色（泳池见 poolCaustics）。
+  m.water.color.setHex(FOUNTAIN_WATER_PHASE[phase]);
 }
 
 // Geometry builders keep this public entry point for existing scene callers.
