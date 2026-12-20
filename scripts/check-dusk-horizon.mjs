@@ -16,10 +16,12 @@ assert(stops.every(([_,hex])=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,
 for(const w of [true,false]){
  const {color,near,far}=coastalHorizon("dusk",look.fogNear,look.fogFar,w,look.bg);
  assert.equal(color,look.bg);
- for(const y of [.543,.569])assert(stops.some(([s,t])=>s===y&&t===color));
+ // 蓝加紫一条渐变（2026-12-21）：雾色落在地平线下方的蓝紫灰停点上。
+ assert(stops.some(([s,t])=>s===.56&&t===color),"dusk fog meets the blue-purple gradient below the horizon line");
  assert(near>=52&&far>near+30);
 }
-assert(clouds.length>10&&clouds.every(([,t])=>t.startsWith("rgba(")&&!t.includes("255")));
-assert.equal(moon.length,2);assert(moon.every(([x,y,r])=>r<3&&r>1),"tiny crescent is retained at twilight");
+// 无天空纹理：不画云带（无径向渐变）、不在画布上画月亮（弯月在着色器里）。
+assert.equal(clouds.length,0,"dusk sky is a clean gradient, no painted cloud ribbons");
+assert.equal(moon.length,0,"crescent moon lives in the sky shader, not the dusk canvas");
 sky.dispose();
-console.log("Dusk gradient and distance fog meet at the same mauve horizon, no white exposure strip.");
+console.log("Dusk blue-purple strip: clean gradient, no texture, fog meets the mauve horizon.");

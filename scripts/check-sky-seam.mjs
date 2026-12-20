@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // atan 在某一方位角把 u 从 1 跳回 0。隐式导数在那一列尖峰一整圈，
 // 手机 GPU 把它画成淡竖线（uv 一条、旋转后的 nUV 再一条）。
 // 修复契约：着色器只许用带接缝修正显式导数的 textureGrad 采样，
-// 且夜空星星在画布左右边缘环绕绘制（其余三图的云絮/云带本就环绕）。
+// 且夜空星星在画布左右边缘环绕绘制（其余三图是纯渐变，无纹理）。
 const shader = readFileSync(
   new URL("../client/src/house/continuousEnvironment.ts", import.meta.url),
   "utf8",
@@ -61,11 +61,15 @@ for (const [x, y, r] of arcs) {
   }
 }
 assert(edgeStars > 0, "fixture must actually contain edge stars to prove wrap");
-// 浪漫温柔暮色夜空（2026-12-21）：雾紫/灰蓝天顶、地平线淡粉，
-// 不再是深蓝压黑；星星尺寸不变（小而清晰）。
-assert.deepEqual(stops[0], [0, "#3f4470"], "zenith must be misty grey-blue purple");
-assert(stops.some(([at, color]) => at === .495 && color === "#c9a3b8"),
-  "horizon must melt into pale pink");
+// 蓝加紫一条渐变（2026-12-21）：蓝紫天顶、地平线一条细淡粉线，
+// 无纹理无波纹；星星尺寸不变（小而清晰）。
+assert.deepEqual(stops[0], [0, "#3d4478"], "zenith must be blue-purple");
+assert(stops.some(([at, color]) => at === .50 && color === "#c2a4bc"),
+  "horizon keeps one thin mauve-pink line");
+// 天空纹理回归：天气云幕不许再用正弦层画波纹，星星不许空间闪烁种子。
+assert(!shader.includes("sin(d.x*8"), "weather veil must stay flat, no wavy sine layer");
+assert(!shader.includes("seed=sin(dot(d"), "no spatial twinkle seed texturing the horizon");
+assert(shader.includes("float veil=weatherCloud*.62;"), "cloudy sky is a flat veil over the clean gradient");
 assert(arcs.every(([, , r]) => r <= 1.05), "stars stay small and clear");
 tex.dispose();
 console.log(`Sky seam OK: seam-corrected textureGrad for all four phase maps, ${edgeStars} edge stars wrap in longitude, no implicit-derivative sky sampling.`);

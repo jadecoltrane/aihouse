@@ -129,8 +129,9 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 2.5, interiorLightDecay: 1.75, exposure: 1.00,
   },
   dusk: {
-    // Romantic peach-mauve sunset with clean warm contrast and deep twilight shadows.
-    bg: "#ad7480", fogNear: 66, fogFar: 118,
+    // Blue-purple dusk strip (Jade 2026-12-21): bg/fog follow the
+    // mauve horizon line of the clean gradient, warm contrast kept.
+    bg: "#9c8098", fogNear: 66, fogFar: 118,
     hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.12,
     sunColor: 0xffd1b8, sunIntensity: 1.35, sunPos: [-15.5, 7.6, 8.8], shadowIntensity: .52, fillColor: 0xfff6ee, fillIntensity: 0.81,
     glassEmissive: 0.014, lampEmissive: 1.0, glowOpacity: 0.27,
@@ -138,10 +139,10 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    // 浪漫温柔暮色夜（主人 2026-12-21 新定调）：天空雾紫、灰蓝到
-    // 淡粉柔和渐变，不吓人不压抑；bg/雾跟随新地平线雾紫灰，远海
-    // 与远岸融进暮色而不是深蓝。前景别墅/椰子/草坪光照不变。
-    bg: "#8d7fa3", fogNear: 58, fogFar: 112,
+    // 蓝加紫一条渐变（主人 2026-12-21）：天空无纹理，暮色温柔只在
+    // 色调；bg/雾跟随蓝紫灰地平线，远海远岸融进渐变不发粉。
+    // 前景别墅/椰子/草坪光照不变。
+    bg: "#7e7ea6", fogNear: 58, fogFar: 112,
     // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
     // 壁炉、灯罩、串灯等局部灯具。
@@ -171,7 +172,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+18,far:far+28,color:"#8d7fa3"} :
+    {near:near+18,far:far+28,color:"#7e7ea6"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};

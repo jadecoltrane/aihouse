@@ -129,11 +129,10 @@ export function createContinuousSky(){
         if(weights.y>0.)col+=skySample(dayMap,uv)*weights.y;
         if(weights.z>0.)col+=skySample(duskMap,nUV)*weights.z;
         if(weights.w>0.){
-          vec3 night=skySample(nightMap,nUV);
-          float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
-          float seed=sin(dot(d,vec3(47.3,67.1,91.7)))*2.8+sin(dot(d,vec3(103.5,-57.9,33.7)));
-          night*=1.+star*.10*sin(clock*.65+seed);
-          col+=night*weights.w;
+          // No spatial twinkle seed (Jade 2026-12-21): it modulated the
+          // bright horizon band by direction and read as sky texture.
+          // Stars stay small, clear and still on the clean gradient.
+          col+=skySample(nightMap,nUV)*weights.w;
         }
         // Angular discs and halos in world direction, not painted into the
         // phase maps. A single sun and moon remain coherent during a blend.
@@ -158,20 +157,24 @@ export function createContinuousSky(){
         float crescent=outer*(1.-cutout);
         // No moon halo (Jade 2026-12-20): clean milky disc only.
         col=mix(col,vec3(1.,.93,.88),crescent*moonVis);
-        // Weather overlay on the existing sky draw. Muted lavender-silver
-        // clouds retain the original time-of-day palette and obscure stars.
+        // Weather overlay on the existing sky draw: a flat veil only
+        // (Jade 2026-12-21). The old sine layer painted wavy bands
+        // across the whole sky -- a strange texture she asked to
+        // remove. Cloudy weather now just shifts the clean blue-purple
+        // gradient toward a uniform overcast tint and dims the stars;
+        // nothing patterned, at any cloud amount.
         if(weatherCloud>.001){
-          float layer=.64+.18*sin(d.x*8.+d.z*5.+clock*.025)+.14*sin(d.z*15.-d.y*7.-clock*.017);
-          float veil=weatherCloud*mix(.28,.98,smoothstep(.27,.76,layer+weatherCloud*.22));
+          float veil=weatherCloud*.62;
           // Pearl-lavender overcast, rain in sea-glass blue, snow in
-          // frosted ivory. All are linear RGB; night stays genuinely dark.
+          // frosted ivory. All are linear RGB; dusk/night stay in the
+          // blue-purple family, gentle but never pink-washed.
           vec3 pearl=mix(vec3(.64,.65,.75),vec3(.075,.068,.125),weights.w);
-          pearl=mix(pearl,vec3(.72,.54,.67),weights.z*.38);
+          pearl=mix(pearl,vec3(.42,.40,.60),weights.z*.38);
           vec3 rainTint=mix(vec3(.43,.54,.66),vec3(.058,.062,.115),weights.w);
           vec3 snowTint=mix(vec3(.81,.84,.92),vec3(.105,.100,.170),weights.w);
           vec3 overcast=mix(pearl,rainTint,weatherRain*.75);
           overcast=mix(overcast,snowTint,weatherSnow*.86);
-          col=mix(col,overcast*(.90+.14*layer),veil);
+          col=mix(col,overcast,veil);
         }
         col=mix(col,mix(vec3(.70,.72,.80),vec3(.150,.128,.205),weights.w),weatherMist*.32*(1.-smoothstep(.0,.4,abs(d.y))));
         // A restrained, natural-position rainbow only after showers with

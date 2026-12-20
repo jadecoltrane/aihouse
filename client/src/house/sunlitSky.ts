@@ -71,26 +71,9 @@ export function createSunlitSky() {
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,w,h);
 
-  // The old row of horizon-hugging cloud banks read as one harsh white
-  // band across mid-screen; it is gone. The puffy drifting cumulus now
-  // live in dayDream.ts as real geometry — the canvas keeps only two
-  // faint high wisps so the painted sky is never dead flat.
-  const lobes = [
-    [-.75,.10,.38,.74],[-.48,-.05,.48,.92],[-.17,-.32,.58,1.15],
-    [.13,-.49,.55,1.20],[.37,-.20,.43,.96],[.60,-.05,.40,.72],[.80,.16,.29,.58],
-  ] as const;
-  const soft = (x:number,y:number,rx:number,ry:number) => {
-    ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
-    const g=ctx.createRadialGradient(0,-.12,0,0,0,1);
-    g.addColorStop(0, "rgba(255,254,250,.55)");
-    g.addColorStop(.60, "rgba(255,252,246,.38)");
-    g.addColorStop(1, "rgba(232,245,255,0)");
-    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
-  };
-  for(const [u,v,rx,ry] of [[.22,.425,41,5.5],[.68,.410,48,6.1]] as const)for(const dx of [-w,0,w]){
-    const x=u*w+dx,y=v*h;
-    for (const [px,py,sx,sy] of lobes) soft(x+px*rx,y+py*ry,rx*sx,ry*sy);
-  }
+  // Clean gradient only, no painted wisps (Jade 2026-12-21): the sky
+  // carries no texture at any phase; puffy cumulus live in dayDream.ts
+  // as real geometry.
   const map = new T.CanvasTexture(canvas);
   map.mapping = T.EquirectangularReflectionMapping;
   map.colorSpace = T.SRGBColorSpace;
@@ -115,21 +98,7 @@ export function createCoastalMorningSky() {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // Warm rose-gold rimmed morning mist clouds
-  const clouds = [
-    [.12, .512, 58, 7.5], [.34, .494, 72, 9.0], [.56, .518, 62, 7.2],
-    [.76, .500, 80, 8.8], [.92, .514, 52, 6.8],
-  ] as const;
-  for (const [u, v, rx, ry] of clouds) {
-    for (const dx of [-w, 0, w]) {
-      ctx.save(); ctx.translate(u * w + dx, v * h); ctx.scale(rx, ry);
-      const g = ctx.createRadialGradient(0, -0.15, 0, 0, 0, 1);
-      g.addColorStop(0, "rgba(255, 245, 232, .90)");
-      g.addColorStop(.55, "rgba(255, 212, 206, .58)");
-      g.addColorStop(1, "rgba(255, 204, 210, 0)");
-      ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
-    }
-  }
+  // Clean gradient only, no painted mist clouds (Jade 2026-12-21).
   const map = new T.CanvasTexture(canvas);
   map.mapping = T.EquirectangularReflectionMapping;
   map.colorSpace = T.SRGBColorSpace;
@@ -137,30 +106,21 @@ export function createCoastalMorningSky() {
 }
 
 /**
- * Romantic coastal golden-hour dusk sky: soft lavender zenith transitioning
- * through dusty rose into warm peach-apricot horizon bands.
+ * Coastal dusk sky (Jade 2026-12-21): back to the earlier blue-plus-
+ * purple strip -- one clean smooth gradient, blue-purple zenith and
+ * mid-sky, the gentle dusk warmth kept only as a thin mauve-peach
+ * line at the horizon. No cloud ribbons, no texture of any kind.
  */
 export function createCoastalDuskSky(){
   const canvas=document.createElement("canvas");
   const w=canvas.width=1024,h=canvas.height=512,ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const gradient=ctx.createLinearGradient(0,0,0,h);
-  for(const [stop,tint] of [[0,"#454674"],[.24,"#65649A"],[.40,"#987BB2"],[.495,"#C096BD"],[.522,"#DEA7BC"],
-    [.545,"#edb2be"],[.572,"#E7ABB3"],[.600,"#F6C0AA"],[.636,"#FFCCAE"],[.695,"#D69DAA"],[.83,"#8275A2"],[1,"#505D85"]] as const){
+  for(const [stop,tint] of [[0,"#3f4470"],[.24,"#5b5f94"],[.40,"#7f7cae"],[.475,"#a58bb4"],[.50,"#d9a8b8"],
+    [.525,"#dba294"],[.56,"#9c8098"],[.62,"#8d7ba2"],[.75,"#5f6390"],[1,"#454a74"]] as const){
     gradient.addColorStop(stop,tint);
   }
   ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
-  // Broken peach-gold cloud ribbons near the horizon.
-  for(const [u,v,rx,ry] of [[.08,.552,92,7.5],[.27,.528,126,8.5],[.51,.548,108,9],[.73,.512,78,6.5],[.91,.548,88,6.5]] as const){
-    for(const offset of [-w,0,w]){
-      ctx.save();ctx.translate(u*w+offset,v*h);ctx.scale(rx,ry);
-      const g=ctx.createRadialGradient(0,0,0,0,0,1);
-      g.addColorStop(0,"rgba(255,204,172,.28)");
-      g.addColorStop(.55,"rgba(242,166,154,.14)");
-      g.addColorStop(1,"rgba(232,155,150,0)");
-      ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
-    }
-  }
   const sky=new T.CanvasTexture(canvas);
   sky.mapping=T.EquirectangularReflectionMapping;
   sky.colorSpace=T.SRGBColorSpace;
@@ -181,14 +141,15 @@ export function createCoastalEveningSky() {
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  // Romantic gentle dusk night (Jade 2026-12-21, superseding the
-  // deep-blue press-darker pass): misty purple and grey-blue melting
-  // into pale pink at the horizon -- a soft twilight that never reads
-  // as a black abyss, low saturation, cute-game palette. Stars stay
+  // Blue-plus-purple strip (Jade 2026-12-21): back to the earlier
+  // blue/purple gradient -- one clean smooth strip, no texture, no
+  // wavy bands. The gentle dusk tone survives in the palette only:
+  // blue-purple zenith and mid-sky, one thin mauve-pink line at the
+  // horizon, never a pink wash and never a black abyss. Stars stay
   // small and clear on top; the crescent moon is drawn in the sky
   // shader with no halo. Foreground villa/palms/lawn are untouched.
-  for(const [at,color] of [[0,"#3f4470"],[.28,"#5a5a8c"],[.44,"#7d7aa8"],[.495,"#c9a3b8"],
-    [.52,"#a88cae"],[.56,"#6f6a96"],[.65,"#4c4f78"],[.80,"#3a3f66"],[1,"#32365c"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#3d4478"],[.28,"#565e96"],[.44,"#7a7fb0"],[.485,"#9a8fb4"],[.50,"#c2a4bc"],
+    [.515,"#9d8cae"],[.56,"#646a96"],[.65,"#4a5078"],[.80,"#3c4166"],[1,"#343a5e"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
@@ -198,8 +159,7 @@ export function createCoastalEveningSky() {
     const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.42:.50;
     const opacity=(bright?.95:i%4===0?.82:horizonStar?.55:.66)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(235,240,255,${opacity})`;
-    // Periodic in longitude like the other three phase maps (their
-    // wisps/ribbons already draw at x-w, x, x+w): a star clipped by
+    // Periodic in longitude: a star clipped by
     // the canvas edge must reappear on the opposite edge, or the
     // equirect seam cuts it in half and the cut reads as a vertical
     // tick in the night sky (Jade 2026-12-21).
