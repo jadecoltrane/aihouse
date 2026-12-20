@@ -13,16 +13,18 @@ assert.match(shader.fragmentShader,/vMalibuSea\*malibuNightWater/);
 // baked foam/glint geometry and shore reflections are gone for good.
 for(const banned of ["continuousRipple","foam","swell","baySolar"])
   assert(!shader.fragmentShader.includes(banned),`sea shader must not contain ${banned}`);
-// Moonlight is one narrow silver band (Jade 2026-12-20): the broad
+// Moonlight is one silver band (Jade 2026-12-20), widened and
+// strengthened 2026-12-21 so it visibly spreads: the broad
 // pow(align,5.) lobe washed the near sea grey-white and must not return.
-assert.match(shader.fragmentShader,/pow\(align,90\.\)\*\.45\+pow\(align,24\.\)\*\.10/);
+assert.match(shader.fragmentShader,/pow\(align,60\.\)\*\.55\+pow\(align,16\.\)\*\.16/);
 assert(!shader.fragmentShader.includes("pow(align,5.)"),"broad moonlight lobe must not return");
-// Sapphire-to-peacock gradient, fresnel horizon reflection and glints
-// inside the moon band (Jade 2026-12-20 second night pass), pressed
-// one notch darker 2026-12-21 so sea/sky sit below the lit ground.
-assert.match(shader.fragmentShader,/vec3\(0\.002,0\.025,0\.084\)/);
-assert.match(shader.fragmentShader,/vec3\(0\.011,0\.132,0\.176\)/);
-assert.match(shader.fragmentShader,/pow\(align,260\.\)/);
+// Bright moonlit sapphire-to-peacock gradient (Jade 2026-12-21: she
+// fears the night sea -- exposed up, far sea lifted most, no black
+// abyss; sky keeps its deep blue), fresnel horizon reflection and
+// glints inside the moon band.
+assert.match(shader.fragmentShader,/vec3\(0\.006,0\.055,0\.160\)/);
+assert.match(shader.fragmentShader,/vec3\(0\.022,0\.215,0\.320\)/);
+assert.match(shader.fragmentShader,/pow\(align,200\.\)/);
 assert.match(shader.fragmentShader,/float fres=pow\(1\.-max\(dot\(-ray/);
 for(const [phase,strength,scale] of [["day",0,1],["dusk",.18,.64],["night",1,null]]){
   villa.setPhase(phase);
