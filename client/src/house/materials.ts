@@ -449,7 +449,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
       mat.color.setHex(phase==="day"?0xc2d3d8:phase==="morning"?0xdce2e8:phase==="dusk"?0xded4dc:0xc5d4e4);
     }
   };
-  tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.035:.050);
+  tintGlass(m.glass,0xffd8a8,isBright?0:phase==="dusk"?.035:.075);
   for(const glass of [m.glassInner,m.glassDark])tintGlass(glass,0xffd8a8,isBright?0:phase==="dusk"?.012:.016);
   tintGlass(m.glassElevator,0xffe6cf,Math.min(k*.012,.018));
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
@@ -491,7 +491,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.ceilingTrim.emissive.copy(m.roofInner.emissive);
   m.ceilingTrim.emissiveIntensity=m.roofInner.emissiveIntensity;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.72;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.64;
   m.entryHalo.visible = !isBright;
   m.entryHalo.opacity = m.halo.opacity * 0.70;
   m.gold.emissive.setHex(0xf4edf5);
@@ -513,8 +513,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .045 : .075;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
-  m.leaf.color.setHex(phase === "night" ? 0x2f5a4c : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
-  m.mintLeaf.color.setHex(phase === "night" ? 0x5d8f7a : VILLA_COLORS.mintLeaf);
+  m.leaf.color.setHex(phase === "night" ? 0x356550 : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
+  m.mintLeaf.color.setHex(phase === "night" ? 0x67a184 : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
@@ -539,7 +539,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.gardenArbourTrim.emissiveIntensity=m.trim.emissiveIntensity*(phase==="night"?.32:phase==="dusk"?.65:1);
   m.fountainStone.color.setHex(phase === "night" ? 0xc7c5bf : phase === "dusk" ? 0xd8cfc0 : 0xf3ead9);
   m.fountainStone.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.03 : 0.05;
-  m.water.color.setHex(phase === "night" ? 0x405d66 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);
+  m.water.color.setHex(phase === "night" ? 0x3d6a86 : phase === "dusk" ? 0x6fa8ad : VILLA_COLORS.fountainWater);
 }
 
 // Geometry builders keep this public entry point for existing scene callers.

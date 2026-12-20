@@ -181,8 +181,8 @@ export function createCoastalEveningSky() {
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#0a132c"],[.25,"#14264e"],[.50,"#21335e"],[.56,"#1d2f56"],
-    [.65,"#122540"],[.80,"#0b1e3a"],[1,"#091830"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#0a132c"],[.28,"#16295a"],[.44,"#2c3a6e"],[.495,"#54496e"],
+    [.52,"#39406a"],[.56,"#22335c"],[.65,"#122540"],[.80,"#0b1e3a"],[1,"#091830"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);

@@ -24,15 +24,16 @@ export function installNightWater(material:T.MeshBasicMaterial){
       .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock,bayWeather,bayRain; uniform vec3 bayLunar;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
-        vec3 nightSea=mix(vec3(0.004,0.014,0.045),vec3(0.016,0.052,0.105),level);
+        vec3 nightSea=mix(vec3(0.004,0.020,0.055),vec3(0.020,0.075,0.135),level);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         if(vMalibuSea>.01){
           // Broad smooth moonlight sheen on the clean gradient: a soft
           // specular lobe with no ripple/wave perturbation at all.
           vec3 ray=normalize(vBaySeaPoint-cameraPosition);
           vec3 reflected=reflect(ray,vec3(0.,1.,0.));
-          float sheen=pow(max(dot(reflected,bayLunar),0.),6.)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*malibuNightWater*sheen*vec3(.10,.13,.20)*(1.-bayWeather*.85);
+          float align=max(dot(reflected,bayLunar),0.);
+          float sheen=(pow(align,18.)*.55+pow(align,5.)*.30)*smoothstep(-.015,.09,bayLunar.y);
+          outgoingLight+=vMalibuSea*malibuNightWater*sheen*vec3(.42,.46,.52)*(1.-bayWeather*.85);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             vec2 p=vBaySeaPoint.xz;

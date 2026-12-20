@@ -138,7 +138,7 @@ const conservatoryNight=`
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
-  outgoingLight += roomBounceGain*vec3(.030,.052,.064)*(1.-.53*shallow);
+  outgoingLight += roomBounceGain*vec3(.026,.058,.085)*(1.-.53*shallow);
   outgoingLight *= mix(1.,.78,roomNightMix)*mix(1.,.67,roomNightMix*(1.-roomAwake));
 `;
 // Apply after the garden and room lighting passes, in world coordinates

@@ -79,8 +79,8 @@ export function createDayDream() {
     clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
-  const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0x4d608b].map(c=>new T.Color(c));
-  const stormCloud=new T.Color(),stormDay=new T.Color(0xc9cedf),stormNight=new T.Color(0x49577b),stormDusk=new T.Color(0xe0c5d9);
+  const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0x5a6ca3].map(c=>new T.Color(c));
+  const stormCloud=new T.Color(),stormDay=new T.Color(0xc9cedf),stormNight=new T.Color(0x55648f),stormDusk=new T.Color(0xe0c5d9);
   let windGain=1;
   function setMix(w:PhaseWeights,cloud=0,wind=0){
     windGain=1+wind*1.35;

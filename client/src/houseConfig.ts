@@ -149,7 +149,7 @@ export const PHASE_LOOK: Record<
     // 夜里月光几乎不留实影（主人 2026-12-14 定）：墙面/门廊/地板不再
     // 出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
     sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.38,
-    glassEmissive: 0.075, lampEmissive: 3.00, glowOpacity: 0.95,
+    glassEmissive: 0.075, lampEmissive: 3.00, glowOpacity: 0.88,
     // 注意：interiorLight* 只是 villaRoomLight 预览规格，场景里没有点光源，
     // 真正的光池在 roomLightBudget（NIGHT_ROOM_LIGHT＋poolFragment）与
     // indoorLampFinish 的灯功率——上一轮只改这里，手机上看不出区别。

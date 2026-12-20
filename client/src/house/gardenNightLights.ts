@@ -211,7 +211,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     tex.needsUpdate=true;
     return tex;
   })();
-  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.38,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.34,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
   const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();

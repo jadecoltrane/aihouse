@@ -16,7 +16,7 @@ assert(night.hemiIntensity>.85&&night.hemiIntensity<1.05,"deep-blue moonlight am
 assert(night.fillIntensity>.32&&night.fillIntensity<.45);
 assert(night.hemiIntensity<dusk.hemiIntensity&&night.hemiIntensity<day.hemiIntensity);
 assert.equal(night.exposure,1.12);
-assert(night.lampEmissive>=2.8&&night.glowOpacity>=.9,"bulbs and halos obviously brighter at night");
+assert(night.lampEmissive>=2.8&&night.glowOpacity>=.85,"bulbs and halos obviously brighter at night");
 assert.equal(night.bg,"#21335e","deep-blue sea-night sky against warm rooms");
 assert.equal(PHASE_LOOK.dusk.exposure,1.01);
 assert.equal(day.exposure,1.06);

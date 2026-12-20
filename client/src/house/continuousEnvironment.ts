@@ -142,8 +142,9 @@ export function createContinuousSky(){
         float outer=1.-smoothstep(.016-moonAA,.016+moonAA,md);
         float cutout=1.-smoothstep(.016-moonAA,.016+moonAA,length(mp+vec2(.009,0.)));
         float crescent=outer*(1.-cutout);
-        col+=vec3(.64,.72,.98)*exp(-md*md/.0032)*.105*moonVis;
-        col=mix(col,vec3(1.,.91,.73),crescent*moonVis);
+        col+=vec3(.70,.76,.98)*exp(-md*md/.0050)*.16*moonVis;
+        col+=vec3(.92,.90,.84)*exp(-md*md/.00045)*.20*moonVis;
+        col=mix(col,vec3(1.,.95,.86),crescent*moonVis);
         // Weather overlay on the existing sky draw. Muted lavender-silver
         // clouds retain the original time-of-day palette and obscure stars.
         if(weatherCloud>.001){
