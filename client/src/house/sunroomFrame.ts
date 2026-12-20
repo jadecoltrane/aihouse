@@ -17,7 +17,7 @@ export function addSunroomFrame(g:T.Group,m:Materials,H:number){
   }
   // Profiles are swept on one quarter-circle, as opposed to boxes overlapping
   // the seam. Different radii create a clean sill, fillet and projecting lip.
-  function sweep(name:string,profile:[number,number][],height:(u:number)=>number,u0=0,u1=1,steps=24,mat=m.trim){
+  function sweep(name:string,profile:[number,number][],height:(u:number)=>number,u0=0,u1=1,steps=24,mat=m.windowTrim){
     const xyz:number[]=[];
     function p(i:number,j:number){
       const u=T.MathUtils.lerp(u0,u1,i/steps);
@@ -58,7 +58,7 @@ export function addSunroomFrame(g:T.Group,m:Materials,H:number){
     // 投影本就关（Mesh 默认 false），这里只补受影。
     post.receiveShadow=false;
     const cap=point(u,spring+.007,glazeR);
-    const capital=add("sunroom_mullion_cap",new T.BoxGeometry(.079,.063,.087),m.trim);
+    const capital=add("sunroom_mullion_cap",new T.BoxGeometry(.079,.063,.087),m.windowTrim);
     capital.rotation.y=post.rotation.y;
     capital.position.copy(cap);
     capital.receiveShadow=false;
@@ -74,7 +74,7 @@ export function addSunroomFrame(g:T.Group,m:Materials,H:number){
       above.receiveShadow=false;
     }
     const key=point((u0+u1)/2,spring+.418,rGlass-.006);
-    const detail=add("sunroom_arch_keystone",new T.BoxGeometry(.069,.069,.033),m.trim);
+    const detail=add("sunroom_arch_keystone",new T.BoxGeometry(.069,.069,.033),m.windowTrim);
     detail.rotation.y=-(start+(u0+u1)/2*span)-Math.PI/2; detail.position.copy(key);
   }
 }

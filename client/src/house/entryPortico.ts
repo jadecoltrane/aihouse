@@ -180,7 +180,7 @@ export function addEntryPortico(g: T.Group, m: Materials) {
       part("canopy_cheek", cGeo, white, cx + s * (roofW * 0.5 - 0.085) + 0.0225, baseY, 2.97);
     }
     // 雨篷顶沿纤细洁白法式蕾丝封边＋瓷白小圆珠收口
-    slab("canopy_ridge", roofW + 0.04, 0.045, 0.06, white, cx, baseY + riseH + 0.01, 2.99);
+    slab("canopy_ridge", roofW + 0.04, 0.045, 0.06, white, cx, baseY + riseH + 0.038, 2.99);
     for (let i = -3; i <= 3; i++) {
       const finial = new T.Mesh(new T.SphereGeometry(0.024, 8, 6), white);
       finial.position.set(cx + i * 0.30, baseY + 0.02, 3.995);

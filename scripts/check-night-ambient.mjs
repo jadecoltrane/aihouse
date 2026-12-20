@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { coastalHorizon, PHASE_LOOK } from "../client/src/houseConfig.ts";
 import { phaseLook } from "../client/src/house/sunlitSky.ts";
 
@@ -25,4 +26,9 @@ assert(wide.near>=56&&wide.far<=145&&wide.far>wide.near);
 assert(night.fogNear>=40&&night.fogFar>=85);
 const wideDay=coastalHorizon("day",day.fogNear,day.fogFar,true,day.bg);
 assert.deepEqual(wideDay,{near:98,far:178,color:day.bg});
+// No moon halo (Jade 2026-12-20): the sky shader keeps the clean milky
+// crescent with no exp(-md...) glow ring around it.
+const sky=readFileSync(new URL("../client/src/house/continuousEnvironment.ts",import.meta.url),"utf8");
+assert(!sky.includes("exp(-md*md"),"moon halo must not return");
+assert.match(sky,/col=mix\(col,vec3\(1\.,\.95,\.86\),crescent\*moonVis\)/);
 console.log("Night ambient is softly lifted and blue-lavender; daytime and exposure retained.");

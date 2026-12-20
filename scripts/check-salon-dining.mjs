@@ -26,7 +26,7 @@ for(const chair of SALON_DINING.chairs){
   const bb=box(c);
   assert(near(bb.min.y,0) && near(box(c.getObjectByName("usable_seat")).max.y,.28));
   const plate=group.getObjectByName("salon_plate_"+chair.key), pb=box(plate);
-  assert(near(pb.min.y,.50),"plate must touch table");
+  assert(near(pb.min.y,.508),"plate clears the tabletop (was coplanar at .50 and flickered)");
   const tableRay=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
   for (let i=0;i<24;i++){
     const theta=i*Math.PI/12;

@@ -81,7 +81,7 @@ export function buildStudioStudy(surface?:T.MeshStandardMaterial, ivory = false)
     const deskMat=easedSlab(.355,.250,STUDIO_STUDY.matH,.024,.0007,linen,c.x,top+STUDIO_STUDY.matH,c.laptopZ);
     deskMat.name="studio_mat_"+c.id;g.add(deskMat);
     // A small notebook per user, outside the keyboard or wrist area.
-    const notebook=easedSlab(.072,.138,.009,.008,.001,detail,c.x+.242,top+.009,c.laptopZ);
+    const notebook=easedSlab(.072,.138,.009,.008,.001,detail,c.x+.242,top+.015,c.laptopZ);
     g.add(notebook);
     // Foil spine and elastic clasp in the same station colour as the seat.
     for(const dx of [-.030,.022]){

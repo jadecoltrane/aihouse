@@ -194,14 +194,14 @@ export function buildCourtyardDecor(m: Materials, fullCollection = false, slots?
     const fabric = teaParasolFabric(m,cx,cz,yFloor);
     g.add(markSpatialOrigin(fabric.group,"patioParasol.ts","courtyard"));extraMaterials.push(...fabric.materials);
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), cakeGold);
-    finial.position.set(cx, apexY + 0.04, cz);
+    finial.position.set(cx, apexY + 0.028, cz);
     finial.castShadow = false;
     g.add(finial);
     // Warm string lights under the canopy for the night (Jade 2026-12-16):
     // emissive bulbs, dim by day via lampWarm phase handling.
     for(let i=0;i<8;i++){
       const a=i/8*Math.PI*2+.2,bx=cx+Math.cos(a)*.92,bz=cz+Math.sin(a)*.92;
-      g.add(cyl(.006,.006,.16,cakeGold,bx,yFloor+1.98,bz,5));
+      g.add(cyl(.006,.006,.06,cakeGold,bx,yFloor+1.93,bz,5));
       const bulb=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),m.lampWarm);
       bulb.position.set(bx,yFloor+1.87,bz);bulb.name="parasol_string_light";bulb.castShadow=false;g.add(bulb);
     }

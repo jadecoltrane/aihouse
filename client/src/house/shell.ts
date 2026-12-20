@@ -615,7 +615,7 @@ export function buildShell(m: Materials, options:ShellOptions = {}): GroupMap {
     part.renderOrder = 11;
     glazing.add(part);
     for (let i = 0; i < 6; i++) {
-      glazing.add(box(0.03, paneHeight, 0.03, m.trim, -3.45 + i * 0.45, 0.45 + paneHeight / 2, 0.5, false));
+      glazing.add(box(0.03, paneHeight, 0.03, m.windowTrim, -3.45 + i * 0.45, 0.45 + paneHeight / 2, 0.5, false));
     }
     // P0-2：花房北界顶梁下沉至 H-0.145（顶 2.88，紧贴 slab_2f 底面），
     // 彻底脱离 2F 露台瓷砖顶面 y=3.00（原顶 3.00 与露台面 2.40×0.095 整条精确共面，已核实）

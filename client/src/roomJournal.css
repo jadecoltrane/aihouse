@@ -52,13 +52,8 @@
 .daily-chat-thread{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px calc(10px + var(--composer-gap,10px));scrollbar-width:thin;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - (var(--composer-gap,10px) + 4px)),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - (var(--composer-gap,10px) + 4px)),transparent)}
 .daily-chat-turn+.daily-chat-turn{border-top:1px solid #f0e2d0;padding-top:8px;margin-top:8px}
 .daily-chat-turn>time{display:block;color:var(--dim);font-size:12px;text-align:center}
-.daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}
-.daily-chat-help-btn{display:grid;place-items:center;width:32px;height:32px;min-height:32px;border-radius:50%;background:#f3e7d3;color:#795b49;font-size:15px;font-weight:800}
-.daily-chat-options{flex:none;max-height:38%;overflow:auto;background:#fff6ec;padding:8px 10px;border-radius:14px}
-.daily-chat-options .daily-chat-clear{display:block;margin:4px 0 0 auto;min-height:36px}
 .daily-chat-latest{flex:none;align-self:center;font-size:12px;padding:7px 14px;color:#86583d;background:#ffefdc;border-radius:20px;border:0}
 .daily-chat-confirm-backdrop{overflow:auto}
-.daily-chat-clear{min-height:32px;border-radius:999px;background:#f6ede0;color:#8b7462;padding:4px 11px;font-size:12px;font-weight:700}
 .daily-chat-compose{display:flex;flex:none;align-items:flex-end;gap:8px;margin-top:8px}
 .daily-chat-compose textarea{flex:1;min-width:0;height:42px;min-height:42px;max-height:min(116px,25dvh);overflow:auto;resize:none;padding:9px 12px}
 .daily-chat-compose button{flex:none;min-height:42px}

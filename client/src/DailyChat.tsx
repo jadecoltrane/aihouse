@@ -112,6 +112,9 @@ function useConversationQuery(channel: Channel) {
 type ChatProps = {
   channel:Channel; seedDraft?:{id:number;text:string}; compact?:boolean;
   onExpand?:()=>void;
+  /** Long-press on the channel avatar (Jade 2026-12-20): a fresh signal
+   *  opens the clear-and-restart confirmation; consumed via callback. */
+  clearSignal?:number; onClearSignalConsumed?:()=>void;
 };
 export function DailyChat({channel,seedDraft,...display}:ChatProps) {
   const query = useConversationQuery(channel);
@@ -128,7 +131,7 @@ const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
 });
 type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({channel,generation,seedDraft,query,compact,onExpand}:ChatProps & {
+function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
 }) {
   const qc = useQueryClient();
@@ -155,7 +158,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
       el.style.height = Math.max(42, Math.min(116, el.scrollHeight + 2)) + "px";
     }
   }, [text]);
-  const [showHelp, setShowHelp] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const clearingRef = useRef(false);
@@ -444,20 +446,21 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
   useEffect(()=>{
     if(compact && confirmClear)onExpand?.();
   },[compact,confirmClear,onExpand]);
+  const clearSignalSeen = useRef(0);
+  useEffect(()=>{
+    if(clearSignal && clearSignal!==clearSignalSeen.current){
+      clearSignalSeen.current=clearSignal;
+      onClearSignalConsumed?.();
+      if(!clearingRef.current) setConfirmClear(true);
+    }
+  },[clearSignal,onClearSignalConsumed]);
   const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
   const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
   const preview=failed?"有消息未送达，点开重试":queued||generating?"正在回复…":lastReply?.content;
   return <>
     {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
     {!compact && <>
-    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span>
-      <span className="daily-chat-tools-actions">
-        <button type="button" className="daily-chat-help-btn" aria-label="更多聊天操作" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>···</button>
-      </span>
-    </div>
-    {showHelp && <div className="daily-chat-options">
-      <button type="button" className="daily-chat-clear" onClick={() => { setShowHelp(false); setConfirmClear(true); }} disabled={clearing || !query.data}>清空重开</button>
-    </div>}
+    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span></div>
     {seed && text && <button type="button" disabled={confirmClear} className="room-expand" onClick={() => {
       if (text.length + 1 + seed.length > 2000) { setError("草稿太长，请先缩短内容。"); return; }
       setText(text + "\n" + seed); setSeed("");
@@ -503,7 +506,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
             const file=event.target.files?.[0];event.target.value="";if(file)void attach(file);
           }}/>
       </label>
-      <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onFocus={() => setShowHelp(false)} onChange={e => setText(e.target.value)} />
+      <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)} />
       <button className="round-primary" type="submit" disabled={(!text.trim() && !attachment) || readingFile || clearing || confirmClear || query.isPending || query.isError}>发送</button>
     </form>
   </>;

@@ -13,6 +13,10 @@ assert.match(shader.fragmentShader,/vMalibuSea\*malibuNightWater/);
 // baked foam/glint geometry and shore reflections are gone for good.
 for(const banned of ["continuousRipple","foam","swell","baySolar"])
   assert(!shader.fragmentShader.includes(banned),`sea shader must not contain ${banned}`);
+// Moonlight is one narrow silver band (Jade 2026-12-20): the broad
+// pow(align,5.) lobe washed the near sea grey-white and must not return.
+assert.match(shader.fragmentShader,/pow\(align,90\.\)\*\.45\+pow\(align,24\.\)\*\.10/);
+assert(!shader.fragmentShader.includes("pow(align,5.)"),"broad moonlight lobe must not return");
 for(const [phase,strength,scale] of [["day",0,1],["dusk",.18,.64],["night",1,null]]){
   villa.setPhase(phase);
   assert.equal(shader.uniforms.malibuNightWater.value,strength);

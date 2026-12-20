@@ -1,11 +1,11 @@
-import { Activity, useEffect, useState, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { AgendaPanel } from "./Agenda";
 import { ChatUnreadBadge, DailyChat, chatLabel, useDailyChatUnread } from "./DailyChat";
 import { RESIDENT_IDS } from "./galgame";
 import type { DayPhase, RoomName } from "./houseConfig";
-import { MemberHead, type Figure } from "./team";
+import { GroupHead, MemberHead, type Figure } from "./team";
 import { TeamBar, useBoard } from "./TeamBar";
 import { VillaSurface } from "./VillaSheet";
 import type { MemberChatId } from "./villaInteraction";
@@ -17,6 +17,15 @@ export type PhoneTab = typeof tabs[number];
 type Channel = MemberChatId | "group" | "agenda";
 type ProjectDraft = ApiResponse<typeof api,"draftWorkbenchProject">;
 const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:"grok",gpt:"codex"};
+
+/** 会议群/朋友圈的圆形头像式图标，与成员头像同尺寸（31px 圆盘）。 */
+function ChannelIcon({kind}:{kind:"meeting"|"moments"}) {
+  return <span className="phone-channel-icon" aria-hidden="true">
+    {kind==="meeting"
+      ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8.5 21h7M7.5 12.5v-3M12 12.5V8M16.5 12.5v-4.5"/></svg>
+      : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h2.5l2-2.5h7L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></svg>}
+  </span>;
+}
 
 export function PhoneButton({onOpen}:{onOpen:()=>void}) {
   const {projects,meetings}=useBoard();
@@ -119,6 +128,9 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const [agenda,setAgenda]=useState<{id?:string;visit:number}>({visit:0});
   const [registration,setRegistration]=useState<{draft?:ProjectDraft;visit:number}>({visit:0});
   const [step,setStep]=useState<{id:number;text:string;member:MemberChatId}>();
+  const [clearReq,setClearReq]=useState<{channel:Exclude<Channel,"agenda">;signal:number}>();
+  const pressTimer=useRef<number|undefined>(undefined);
+  const longPressed=useRef(false);
   const {query,projects,meetings}=useBoard(true,tab==="工作台");
   const unread=useDailyChatUnread();
   const count=(id:Channel)=>id==="agenda"?meetings:unread.data?.counts.find(c=>c.channel===id)?.count ?? 0;
@@ -137,8 +149,27 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   }
   function channelButton(id:Channel,content:ReactNode) {
     const label=id==="agenda"?"会议群":id==="group"?"普通群聊":chatLabel(id);
-    return <button type="button" key={id} aria-label={label+(count(id)?"，"+count(id)+" 项提醒":"")}
-      aria-pressed={channel===id} title={label} onClick={()=>chat(id)}>
+    // Long-press a chat avatar to clear-and-restart that chat (Jade
+    // 2026-12-20); a plain tap only switches. Meeting/moments have no
+    // chat to clear, so they keep tap-only behaviour.
+    const clearable=id!=="agenda";
+    const cancelPress=()=>{window.clearTimeout(pressTimer.current);pressTimer.current=undefined;};
+    const startPress=(e:ReactPointerEvent)=>{
+      if(!clearable||e.button>0)return;
+      longPressed.current=false;
+      cancelPress();
+      pressTimer.current=window.setTimeout(()=>{
+        longPressed.current=true;
+        chat(id);
+        setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
+      },550);
+    };
+    return <button type="button" key={id}
+      aria-label={label+(count(id)?"，"+count(id)+" 项提醒":"")+(clearable?"，长按清空重开":"")}
+      aria-pressed={channel===id} title={label}
+      onPointerDown={startPress} onPointerUp={cancelPress} onPointerLeave={cancelPress}
+      onPointerCancel={cancelPress} onContextMenu={e=>{if(clearable)e.preventDefault();}}
+      onClick={()=>{if(longPressed.current){longPressed.current=false;return;}chat(id);}}>
       {content}<ChatUnreadBadge count={count(id)}/>
     </button>;
   }
@@ -170,21 +201,20 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
       {visited.has("聊天室") && <Activity mode={tab==="聊天室"?"visible":"hidden"}>
         <div className="phone-chat">
           <div className="phone-channels">
-            <nav className="phone-chat-people" aria-label="私聊">
+            <nav className="phone-chat-people" aria-label="聊天频道">
               {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
-            </nav>
-            <nav className="phone-chat-groups" aria-label="群频道">
-              {channelButton("group","普通群聊")}
-              {channelButton("agenda","会议群")}
-              <button type="button" disabled title="暂未开放">朋友圈</button>
+              {channelButton("group",<GroupHead size={31}/>)}
+              {channelButton("agenda",<ChannelIcon kind="meeting"/>)}
+              <button type="button" disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"/></button>
             </nav>
           </div>
           <div className="phone-thread">
             {step && step.member===channel && <button type="button" aria-label="返回原项目" className="round-back"
               onClick={()=>visit("工作台")}>‹ 返回原项目</button>}
             {threads.map(id => <Activity key={id} mode={channel===id?"visible":"hidden"}>
-              <h2>{chatLabel(id)}</h2>
-              <DailyChat channel={id} seedDraft={step?.member===id?step:undefined}/>
+              <DailyChat channel={id} seedDraft={step?.member===id?step:undefined}
+                clearSignal={clearReq?.channel===id?clearReq.signal:0}
+                onClearSignalConsumed={()=>setClearReq(undefined)}/>
             </Activity>)}
             <Activity mode={channel==="agenda"?"visible":"hidden"}>
               <div className="phone-scroll villa-sheet-content" key={agenda.visit}>

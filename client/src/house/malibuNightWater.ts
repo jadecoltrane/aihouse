@@ -6,14 +6,14 @@ import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
  * ripple/swell modulation, no foam bands, no celestial glint streaks and
  * no baked foam or horizon glints (removed in malibu.ts). The sea is its
  * authored colour gradient by day and a deep-blue gradient at night, with
- * only rain rings while it actually rains, plus one broad, smooth
- * moonlight sheen (no ripple perturbation, so no wave texture). The
+ * only rain rings while it actually rains, plus one narrow, smooth
+ * moonlight band (no ripple perturbation, so no wave texture). The
  * raised pool sharing this
  * draw keeps its own caustics (poolCaustics.ts) and phase scale. */
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const clock={value:0},lunar={value:new T.Vector3(0,-1,0)};
-  material.customProgramCacheKey=()=>"malibu-clean-sea-v6";
+  material.customProgramCacheKey=()=>"malibu-clean-sea-v7";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySkyClock=clock;shader.uniforms.bayLunar=lunar;
@@ -27,13 +27,15 @@ export function installNightWater(material:T.MeshBasicMaterial){
         vec3 nightSea=mix(vec3(0.004,0.020,0.055),vec3(0.020,0.075,0.135),level);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         if(vMalibuSea>.01){
-          // Broad smooth moonlight sheen on the clean gradient: a soft
-          // specular lobe with no ripple/wave perturbation at all.
+          // Narrow moonlight band on the clean gradient (Jade 2026-12-20:
+          // the earlier broad lobe washed the whole near sea grey-white).
+          // A tight specular core plus a faint skirt, no ripple/wave
+          // perturbation; the rest of the sea stays gem-to-deep blue.
           vec3 ray=normalize(vBaySeaPoint-cameraPosition);
           vec3 reflected=reflect(ray,vec3(0.,1.,0.));
           float align=max(dot(reflected,bayLunar),0.);
-          float sheen=(pow(align,18.)*.55+pow(align,5.)*.30)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*malibuNightWater*sheen*vec3(.42,.46,.52)*(1.-bayWeather*.85);
+          float sheen=(pow(align,90.)*.45+pow(align,24.)*.10)*smoothstep(-.015,.09,bayLunar.y);
+          outgoingLight+=vMalibuSea*malibuNightWater*sheen*vec3(.30,.36,.46)*(1.-bayWeather*.85);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             vec2 p=vBaySeaPoint.xz;

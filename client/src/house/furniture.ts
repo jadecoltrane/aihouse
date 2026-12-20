@@ -301,7 +301,7 @@ function addRug(
   const rug = new THREE.Mesh(geometry, mat);
   if(pattern)rug.name="interior_rug_"+pattern;
   rug.rotation.x = -Math.PI / 2;
-  rug.position.set(x, mat.userData.collectionLowPile ? Math.min(height,.004) : height, z);
+  rug.position.set(x, mat.userData.collectionLowPile ? Math.min(height,.010) : height, z);
   rug.receiveShadow = true;
   g.add(rug);
 }
@@ -900,9 +900,9 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       // 桌旗＋双层法式点心架。打样把厚粉色板换成薄织物，点心架底仍贴桌旗顶。
       const fixtureRaise = diningFinish ? -.022 : 0;
       if(diningFinish) {
-        dining.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.566,-.15));
-        for(const dx of [-.103,.103]) dining.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5665,-.15,false));
-      } else dining.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.574, -0.15, false));
+        dining.add(easedSlab(.232,1.12,.006,.015,.001,fm.blush,2.505,.572,-.15));
+        for(const dx of [-.103,.103]) dining.add(box(.002,.001,1.08,fm.linen,2.505+dx,.5725,-.15,false));
+      } else dining.add(box(0.28, 0.028, 1.18, fm.blush, 2.505, 0.580, -0.15, false));
       const standStem = cyl(0.012, 0.018, 0.212, m.gold, 2.505, 0.694+fixtureRaise, -0.15, 8);
       standStem.castShadow = false;
       dining.add(standStem);
@@ -963,7 +963,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
 
     /* ---------- 1F 北面茶室（x 0.08~3.52, z -5.07~-2.98，浅奶油木色系，中间通廊畅通） ---------- */
     // v13 西侧茶席，东边 x=2.0~3.025 整段保留给南北通廊。
-    if(designedRug)addRug(g,designedRug,1.1,-4,1.46,1.01,false,.003,"tea");
+    if(designedRug)addRug(g,designedRug,1.1,-4,1.46,1.01,false,.010,"tea");
     else addRug(g, fm.rug, 1.1, -4, 1.8, 1.18);
     if(suite) g.add(collectionTable(suite,"tea",1.1,-4,.90,.60,.28,"oval",tabletop)); else {
       g.add(box(0.9, 0.045, 0.6, fm.oak, 1.1, 0.2575, -4, true));
@@ -1031,7 +1031,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
       if(suite && designedRug){
         // One transform carries the whole studio including any local motion rigs.
         studio.group.position.set(-.120,.003,-.032);
-        addRug(g,designedRug,-1.77,-1.199,2.44,2.478,false,.003,"workroom");
+        addRug(g,designedRug,-1.77,-1.199,2.44,2.478,false,.010,"workroom");
       }
       g.add(markSpatialOrigin(studio.group,"studioDesign.ts","studio"));
       extraMaterials.push(...studio.materials);
@@ -1096,7 +1096,7 @@ export function buildFurniture(m: Materials, preview?: { lowDiningChair?: boolea
     if(suite){
       const {chairs,chairBase,rug,sideTable}=F2_SUITE;
       const nook=new THREE.Group();nook.name="terrace_reading_pair";nook.position.y=chairBase;g.add(nook);
-      if(designedRug)addRug(g,designedRug,rug.x,rug.z,rug.diameter,rug.diameter,true,.003,"terrace_lounge");
+      if(designedRug)addRug(g,designedRug,rug.x,rug.z,rug.diameter,rug.diameter,true,.010,"terrace_lounge");
       // Switch twin salon armchairs to Gemini sky-cerulean & GPT butter-cream (fresh palette, less pink)
       nook.add(collectionLounge(suite,chairs.linen.x,chairs.linen.z,loungePlacement(chairs.linen).rotation,"gemini"));
       nook.add(collectionLounge(suite,chairs.rose.x,chairs.rose.z,loungePlacement(chairs.rose).rotation,"gpt"));

@@ -26,10 +26,19 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /aria-label="返回原项目"/);
   assert.match(phone, /<Activity key=\{id\} mode=\{channel===id\?"visible":"hidden"\}/);
   assert.match(phone, /<DailyChat channel=\{id\} seedDraft=\{step\?\.member===id\?step:undefined\}/);
-  assert.match(phone, /channelButton\("group","普通群聊"\)/);
-  assert.match(phone, /channelButton\("agenda","会议群"\)/);
+  // One avatar row (Jade 2026-12-20): residents, then group/meeting as
+  // round avatars after GPT, moments in the same row; no capsule row and
+  // no big channel title above the thread.
+  assert.match(phone, /channelButton\("group",<GroupHead size=\{31\}\/>\)/);
+  assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);
-  assert.match(phone, /disabled title="暂未开放">朋友圈/);
+  assert.match(phone, /disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"\/>/);
+  const row = phone.slice(phone.indexOf('aria-label="聊天频道"'), phone.indexOf("phone-thread"));
+  assert.ok(row.indexOf("RESIDENT_IDS.map") < row.indexOf('channelButton("group"')
+    && row.indexOf('channelButton("group"') < row.indexOf('channelButton("agenda"')
+    && row.indexOf('channelButton("agenda"') < row.indexOf('aria-label="朋友圈"'),
+    "avatar row order: residents, group, meeting, moments");
+  assert.doesNotMatch(phone, /phone-chat-groups|<h2>\{chatLabel/);
   assert.doesNotMatch(source("Workbench.tsx"),/AgendaPanel|pendingMeetings|meetingCount/);
   const workbenchTab = phone.slice(phone.indexOf('visited.has("工作台")'), phone.indexOf('visited.has("聊天室")'));
   assert.doesNotMatch(workbenchTab, /DailyChat/);
@@ -38,10 +47,15 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   const chat = source("DailyChat.tsx");
   assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{query.data.generation === seedGeneration.current \? seedDraft : undefined\}/);
   assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
-  assert.match(chat, /daily-chat-help-btn/);
-  assert.match(chat, /showHelp && <div className="daily-chat-options">/);
+  // Clear-and-restart is long-press on the avatar (Jade 2026-12-20):
+  // no standalone clear row, confirmation retained.
+  assert.doesNotMatch(chat, /daily-chat-help-btn|daily-chat-options|daily-chat-clear/);
+  assert.match(phone, /onPointerDown=\{startPress\}/);
+  assert.match(phone, /longPressed\.current=true;[\s\S]*?setClearReq/);
+  assert.match(phone, /if\(longPressed\.current\)\{longPressed\.current=false;return;\}chat\(id\)/);
+  assert.match(chat, /clearSignal!==clearSignalSeen\.current[\s\S]*?setConfirmClear\(true\)/);
   assert.doesNotMatch(chat, /daily-chat-source|屋内模拟|今天想聊点什么/);
-  assert.match(chat, /daily-chat-clear"[^>]*onClick=.*setConfirmClear\(true\)/);
+  assert.match(chat, /role="alertdialog"[\s\S]*?确认清空/);
   assert.match(chat, /confirmClear && <div className="daily-chat-confirm-backdrop".*role="alertdialog"/);
   assert.match(chat, /void clear\(\).*确认清空/);
   assert.doesNotMatch(chat.slice(chat.indexOf("daily-chat-compose")), /清空重开/);
