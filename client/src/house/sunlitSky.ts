@@ -181,14 +181,14 @@ export function createCoastalEveningSky() {
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  // Restored 2026-12-20 night: Jade asked for the previous sky back, so
-  // this is the a79733b deep-blue gradient (indigo zenith, one faint
-  // pink-violet line at the horizon) with no nebula wash or cloud
-  // ellipses from the later sea/sky hue-split pass. 2026-12-21 scheme:
-  // same gradient pressed one notch darker (hues untouched, stars at
-  // full strength) so sky/sea sit below the warmly lit ground layer.
-  for(const [at,color] of [[0,"#081026"],[.28,"#12224c"],[.44,"#24325f"],[.495,"#463d5f"],
-    [.52,"#30365c"],[.56,"#1c2b4e"],[.65,"#0f1f36"],[.80,"#091830"],[1,"#071426"]] as const)g.addColorStop(at,color);
+  // Romantic gentle dusk night (Jade 2026-12-21, superseding the
+  // deep-blue press-darker pass): misty purple and grey-blue melting
+  // into pale pink at the horizon -- a soft twilight that never reads
+  // as a black abyss, low saturation, cute-game palette. Stars stay
+  // small and clear on top; the crescent moon is drawn in the sky
+  // shader with no halo. Foreground villa/palms/lawn are untouched.
+  for(const [at,color] of [[0,"#3f4470"],[.28,"#5a5a8c"],[.44,"#7d7aa8"],[.495,"#c9a3b8"],
+    [.52,"#a88cae"],[.56,"#6f6a96"],[.65,"#4c4f78"],[.80,"#3a3f66"],[1,"#32365c"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);

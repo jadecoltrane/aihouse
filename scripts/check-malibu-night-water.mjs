@@ -18,12 +18,13 @@ for(const banned of ["continuousRipple","foam","swell","baySolar"])
 // pow(align,5.) lobe washed the near sea grey-white and must not return.
 assert.match(shader.fragmentShader,/pow\(align,60\.\)\*\.55\+pow\(align,16\.\)\*\.16/);
 assert(!shader.fragmentShader.includes("pow(align,5.)"),"broad moonlight lobe must not return");
-// Bright moonlit sapphire-to-peacock gradient (Jade 2026-12-21: she
-// fears the night sea -- exposed up, far sea lifted most, no black
-// abyss; sky keeps its deep blue), fresnel horizon reflection and
-// glints inside the moon band.
-assert.match(shader.fragmentShader,/vec3\(0\.006,0\.055,0\.160\)/);
-assert.match(shader.fragmentShader,/vec3\(0\.022,0\.215,0\.320\)/);
+// Romantic dusk sea (Jade 2026-12-21): brightness kept, hues softened
+// to low-saturation grey-blue/misty violet under the purple-pink sky,
+// fresnel horizon reflection and horizontally elongated cream/gold-
+// pink glints inside the moon band.
+assert.match(shader.fragmentShader,/vec3\(0\.020,0\.055,0\.125\)/);
+assert.match(shader.fragmentShader,/vec3\(0\.050,0\.195,0\.300\)/);
+assert.match(shader.fragmentShader,/sheen\*vec3\(\.40,\.32,\.19\)\+glint\*\.48\*vec3\(1\.,\.76,\.64\)/);
 assert.match(shader.fragmentShader,/pow\(align,200\.\)/);
 assert.match(shader.fragmentShader,/float fres=pow\(1\.-max\(dot\(-ray/);
 for(const [phase,strength,scale] of [["day",0,1],["dusk",.18,.64],["night",1,null]]){

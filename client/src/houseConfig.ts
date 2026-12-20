@@ -138,12 +138,10 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    // 夜景三件（主人 2026-12-21 批准方案）：窗透暖光锚点、月光单方向
-    // 分明暗、天空压一档与地面分层。bg/雾随天空一起压一档
-    // （#21335e→#1a2a4e，色相不变）；地面靠窗光/路灯暖池提起来。
-    // 海面同日反向（主人怕夜海）：malibuNightWater 里整体提亮、
-    // 月光洒满，深蓝天空只作衬托，不做深不见底的黑海。
-    bg: "#1a2a4e", fogNear: 58, fogFar: 112,
+    // 浪漫温柔暮色夜（主人 2026-12-21 新定调）：天空雾紫、灰蓝到
+    // 淡粉柔和渐变，不吓人不压抑；bg/雾跟随新地平线雾紫灰，远海
+    // 与远岸融进暮色而不是深蓝。前景别墅/椰子/草坪光照不变。
+    bg: "#8d7fa3", fogNear: 58, fogFar: 112,
     // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
     // 壁炉、灯罩、串灯等局部灯具。
@@ -173,7 +171,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+18,far:far+28,color:"#1a2a4e"} :
+    {near:near+18,far:far+28,color:"#8d7fa3"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};

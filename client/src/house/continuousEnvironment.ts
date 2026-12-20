@@ -157,7 +157,7 @@ export function createContinuousSky(){
         float cutout=1.-smoothstep(.016-moonAA,.016+moonAA,length(mp+vec2(.009,0.)));
         float crescent=outer*(1.-cutout);
         // No moon halo (Jade 2026-12-20): clean milky disc only.
-        col=mix(col,vec3(1.,.95,.86),crescent*moonVis);
+        col=mix(col,vec3(1.,.93,.88),crescent*moonVis);
         // Weather overlay on the existing sky draw. Muted lavender-silver
         // clouds retain the original time-of-day palette and obscure stars.
         if(weatherCloud>.001){
@@ -165,15 +165,15 @@ export function createContinuousSky(){
           float veil=weatherCloud*mix(.28,.98,smoothstep(.27,.76,layer+weatherCloud*.22));
           // Pearl-lavender overcast, rain in sea-glass blue, snow in
           // frosted ivory. All are linear RGB; night stays genuinely dark.
-          vec3 pearl=mix(vec3(.64,.65,.75),vec3(.023,.032,.072),weights.w);
+          vec3 pearl=mix(vec3(.64,.65,.75),vec3(.075,.068,.125),weights.w);
           pearl=mix(pearl,vec3(.72,.54,.67),weights.z*.38);
-          vec3 rainTint=mix(vec3(.43,.54,.66),vec3(.020,.031,.063),weights.w);
-          vec3 snowTint=mix(vec3(.81,.84,.92),vec3(.051,.070,.132),weights.w);
+          vec3 rainTint=mix(vec3(.43,.54,.66),vec3(.058,.062,.115),weights.w);
+          vec3 snowTint=mix(vec3(.81,.84,.92),vec3(.105,.100,.170),weights.w);
           vec3 overcast=mix(pearl,rainTint,weatherRain*.75);
           overcast=mix(overcast,snowTint,weatherSnow*.86);
           col=mix(col,overcast*(.90+.14*layer),veil);
         }
-        col=mix(col,mix(vec3(.70,.72,.80),vec3(.068,.084,.145),weights.w),weatherMist*.32*(1.-smoothstep(.0,.4,abs(d.y))));
+        col=mix(col,mix(vec3(.70,.72,.80),vec3(.150,.128,.205),weights.w),weatherMist*.32*(1.-smoothstep(.0,.4,abs(d.y))));
         // A restrained, natural-position rainbow only after showers with
         // low sunlight and a clearing sky. No extra sky geometry.
         if(afterRain>.01 && sunDir.y>.01 && sunDir.y<.45 && weights.w<.01){

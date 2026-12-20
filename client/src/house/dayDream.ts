@@ -82,9 +82,9 @@ export function createDayDream() {
     clouds.push({mesh,speed:.22+rand()*.25,angle:Math.atan2(z,x),radius:Math.hypot(x,z)});
   }
 
-  // Night cloud is pale lavender, not the old solid blue blob that sat
-  // brighter than the sky (Jade 2026-12-21 scheme).
-  const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0x7d7fb4].map(c=>new T.Color(c));
+  // Night cloud is pale misty lavender-pink under the romantic dusk
+  // sky (Jade 2026-12-21), translucent so stars show through.
+  const cloudColors=[0xffded5,0xfffaf4,0xf6c5d4,0xa79cc4].map(c=>new T.Color(c));
   const stormCloud=new T.Color(),stormDay=new T.Color(0xc9cedf),stormNight=new T.Color(0x5d6390),stormDusk=new T.Color(0xe0c5d9);
   let windGain=1;
   function setMix(w:PhaseWeights,cloud=0,wind=0){

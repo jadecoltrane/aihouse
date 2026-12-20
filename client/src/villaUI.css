@@ -86,6 +86,13 @@
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
 .villa-app .villa-quiet-toggle {top:var(--visit-top);left:var(--visit-left);right:auto}
 .villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
+/* 天上的竖线（2026-12-21）：画布延伸到宿主毛玻璃标题栏下方，顶部
+   条带里的天空接缝列、星星、云与远景顶部被毛玻璃模糊＋增艳拉成
+   竖线（截图里线只出现在标题栏区、到栏底截止，栏下天空是平的）。
+   别墅先把安全区顶部条带自己预模糊成均匀色，毛玻璃下没有可拉成
+   线的内容；颜色随昼夜/天气/视角自动跟随，不用对色。桌面安全区
+   为 0 时条带高度为 0，天空原样。 */
+.villa-top-backdrop{position:absolute;left:0;right:0;top:0;z-index:1;height:env(safe-area-inset-top,0px);pointer-events:none;-webkit-backdrop-filter:blur(22px) saturate(1.05);backdrop-filter:blur(22px) saturate(1.05)}
 .villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
 .villa-surface {
   --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;

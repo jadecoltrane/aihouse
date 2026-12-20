@@ -98,6 +98,7 @@ export function App() {
         dayPhase={dayPhase} floorView={member ? "focus" : floorView}
         floorViewSignal={member ? -1 - RESIDENT_IDS.indexOf(member) : floorViewSignal}
         focusMember={member} focusRoom={room ?? focusRoom} pure={pure} onSceneAction={onSceneAction}/>
+      <div className="villa-top-backdrop" aria-hidden="true"/>
       {!page && <>
         {!pure && <PhoneButton onOpen={openDrawer}/>}
         <button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?'恢复界面':'隐藏界面'} onClick={()=>setPure(!pure)}>

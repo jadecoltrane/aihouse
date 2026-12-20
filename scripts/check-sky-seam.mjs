@@ -22,12 +22,24 @@ for (const map of ["morningMap", "dayMap", "duskMap", "nightMap"]) {
 assert(shader.includes("map.wrapS=T.RepeatWrapping"),
   "longitude must stay periodic so the seam sample wraps");
 
+// 标题栏背景层：截图里亮线只在宿主毛玻璃标题栏区、到栏底截止，
+// 栏下天空平坦——是画布顶部条带内容被毛玻璃拉成竖线。契约：
+// App 在画布上盖一条安全区高度的预模糊条带，毛玻璃下只剩均匀色。
+const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../client/src/villaUI.css", import.meta.url), "utf8");
+assert(app.includes('className="villa-top-backdrop"'),
+  "App must render the top backdrop strip above the canvas");
+assert(css.includes(".villa-top-backdrop{") &&
+  css.includes("height:env(safe-area-inset-top,0px)") &&
+  css.includes("backdrop-filter:blur(22px)"),
+  "top strip must pre-blur exactly the safe-area band under the title bar");
+
 // 夜空星星周期性：记录 arc 调用，贴边星星必须有 x±w 的环绕副本，
 // 否则接缝处星星被切一半。画布宽 4096（createCoastalEveningSky）。
-const arcs = [];
+const arcs = [], stops = [];
 const ctx = {
   fillStyle: "",
-  createLinearGradient: () => ({ addColorStop() {} }),
+  createLinearGradient: () => ({ addColorStop(at, color) { stops.push([at, color]); } }),
   fillRect() {}, beginPath() {}, fill() {},
   arc(x, y, r) { arcs.push([x, y, r]); },
 };
@@ -49,5 +61,11 @@ for (const [x, y, r] of arcs) {
   }
 }
 assert(edgeStars > 0, "fixture must actually contain edge stars to prove wrap");
+// 浪漫温柔暮色夜空（2026-12-21）：雾紫/灰蓝天顶、地平线淡粉，
+// 不再是深蓝压黑；星星尺寸不变（小而清晰）。
+assert.deepEqual(stops[0], [0, "#3f4470"], "zenith must be misty grey-blue purple");
+assert(stops.some(([at, color]) => at === .495 && color === "#c9a3b8"),
+  "horizon must melt into pale pink");
+assert(arcs.every(([, , r]) => r <= 1.05), "stars stay small and clear");
 tex.dispose();
 console.log(`Sky seam OK: seam-corrected textureGrad for all four phase maps, ${edgeStars} edge stars wrap in longitude, no implicit-derivative sky sampling.`);
