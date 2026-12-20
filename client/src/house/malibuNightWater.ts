@@ -15,7 +15,7 @@ import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const clock={value:0},lunar={value:new T.Vector3(0,-1,0)};
-  material.customProgramCacheKey=()=>"malibu-clean-sea-v8";
+  material.customProgramCacheKey=()=>"malibu-clean-sea-v9";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySkyClock=clock;shader.uniforms.bayLunar=lunar;
@@ -26,8 +26,14 @@ export function installNightWater(material:T.MeshBasicMaterial){
       .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock,bayWeather,bayRain; uniform vec3 bayLunar;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
-        vec3 nightSea=mix(vec3(0.003,0.034,0.112),vec3(0.004,0.082,0.182),smoothstep(.12,.55,level));
-        nightSea=mix(nightSea,vec3(0.018,0.205,0.255),smoothstep(.55,.96,level)*.85);
+        // Four-stop ramp spread over the whole level range (Jade
+        // 2026-12-20): the old two-stop mix saturated into a bright
+        // near-shore band with hard edges. Each stop eases in over a
+        // wide smoothstep and the shore peak sits lower, so far sea,
+        // mid sea and shallows melt into one another.
+        vec3 nightSea=mix(vec3(0.003,0.034,0.112),vec3(0.004,0.068,0.160),smoothstep(.04,.42,level));
+        nightSea=mix(nightSea,vec3(0.008,0.122,0.205),smoothstep(.36,.74,level));
+        nightSea=mix(nightSea,vec3(0.015,0.178,0.232),smoothstep(.68,1.0,level)*.9);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         if(vMalibuSea>.01){
           // Narrow moonlight band on the clean gradient (Jade 2026-12-20:
@@ -47,9 +53,10 @@ export function installNightWater(material:T.MeshBasicMaterial){
           // separating sea (teal sapphire) from sky (indigo violet).
           float fres=pow(1.-max(dot(-ray,vec3(0.,1.,0.)),0.),3.);
           outgoingLight=mix(outgoingLight,vec3(.16,.18,.34),vMalibuSea*malibuNightWater*fres*.38*(1.-bayWeather*.5));
-          // Pale shore lace where the authored gradient peaks, breathing slowly.
-          float lace=smoothstep(.94,.995,level+.012*sin(baySkyClock*.45+length(p)*.8));
-          outgoingLight+=vMalibuSea*malibuNightWater*lace*vec3(.05,.09,.10);
+          // Faint shore sheen where the authored gradient peaks,
+          // breathing slowly; wide and weak so it never draws a line.
+          float lace=smoothstep(.76,1.0,level+.012*sin(baySkyClock*.45+length(p)*.8));
+          outgoingLight+=vMalibuSea*malibuNightWater*lace*vec3(.022,.04,.045);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
             float footprint=max(length(dFdx(p)),length(dFdy(p)));

@@ -153,11 +153,24 @@ export function buildMalibuNeighborhood():T.Group {
     else earth.tri(a,c,d,terrainTint(u,i),terrainTint(v,i+1),terrainTint(v,i));
   }
   const waterY=-.141;
-  const waves=[-1.20,1.20,4.8,12,32,105], colors=[0xb2eddf,0x81dacf,0x5ec4d5,0x4baaca,0x437fae,SEA];
+  // Shore gradient (Jade 2026-12-20: the near-shore cyan read as a hard
+  // painted band). Same ring count as before (static budget has no
+  // headroom), but rings respaced toward the waterline and coloured
+  // from a multi-stop ramp eased with smoothstep between stops, so the
+  // bright shallows melt through mid sea to far sea with no plateau
+  // hugging the sand and no kink at any ring, day or night (the night
+  // shader derives its ramp from this same gradient).
+  const seaStops:[number,number][]=[[-1.6,0xbdeeda],[0,0xa9e4d4],[1.6,0x8fd8cd],[4,0x6fc2cf],[8,0x57aecb],[16,0x4a9dc0],[32,0x458ab2],[105,SEA]];
+  const seaColor=(o:number):T.Color=>{
+    let j=0;while(j<seaStops.length-2&&o>seaStops[j+1]![0])j++;
+    const [o0,c0]=seaStops[j]!,[o1,c1]=seaStops[j+1]!;
+    return new T.Color(c0).lerp(new T.Color(c1),smooth((o-o0)/(o1-o0)));
+  };
+  const seaRings=[-1.6,0,2.2,6.5,18,105];
   const ocean=(o:number,i:number):P=>{const a=az(i),r=malibuShore(a)+o;return [r*cos(a),waterY,r*sin(a)];};
-  for(let j=0;j<waves.length-1;j++)for(let i=0;i<N;i++){
-    water.quad(ocean(waves[j]!,i),ocean(waves[j]!,i+1),ocean(waves[j+1]!,i+1),ocean(waves[j+1]!,i),
-      colors[j]!,colors[j]!,colors[j+1]!,colors[j+1]!);
+  for(let j=0;j<seaRings.length-1;j++)for(let i=0;i<N;i++){
+    water.quad(ocean(seaRings[j]!,i),ocean(seaRings[j]!,i+1),ocean(seaRings[j+1]!,i+1),ocean(seaRings[j+1]!,i),
+      seaColor(seaRings[j]!),seaColor(seaRings[j]!),seaColor(seaRings[j+1]!),seaColor(seaRings[j+1]!));
   }
   // No baked foam runs or horizon glints (Jade 2026-12-20): the sea is a
   // clean colour gradient only, with no wave-like texture on its surface.
