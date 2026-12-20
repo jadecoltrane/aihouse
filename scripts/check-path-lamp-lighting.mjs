@@ -4,10 +4,10 @@ import * as T from "three";
 import {buildVilla} from "../client/src/house/index.ts";
 import {PHASE_LOOK} from "../client/src/houseConfig.ts";
 import {GRASS_PHASE_GAIN} from "../client/src/house/islandGrass.ts";
-// Night ambient lifted for readability (Jade 2026-12-20): residents stay
-// visible after dark, warm pools come from lamps, not global exposure.
-assert.equal(PHASE_LOOK.night.hemiIntensity,.64);
-assert.equal(PHASE_LOOK.night.exposure,1.08);
+// Night ambient (Jade 2026-12-20, second pass): deep-blue readable night,
+// warm pools come from the room lamp shaders, not global exposure.
+assert.equal(PHASE_LOOK.night.hemiIntensity,.95);
+assert.equal(PHASE_LOOK.night.exposure,1.12);
 for(const mobile of [true,false]){
  const v=buildVilla({mobile,manualViewAnimation:true});
  const land=v.groups.exterior_neighborhood.getObjectByName("malibu_coastal_static_batch");

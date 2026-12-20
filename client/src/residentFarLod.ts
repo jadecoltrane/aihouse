@@ -119,7 +119,7 @@ function sprite(scene: THREE.Scene, spot: Spot, image: HTMLImageElement, shadow:
     // lamps (never brighter than the piano or bathtub), cooler and
     // darker still once the house sleeps. Contact shadow deepens too.
     setNight(night: number, awake: number) {
-      const warm = [0.86, 0.78, 0.70], asleep = [0.62, 0.58, 0.58];
+      const warm = [0.98, 0.86, 0.72], asleep = [0.62, 0.58, 0.58];
       const k = night * (1 - awake);
       figure.material.color.setRGB(
         1 + (warm[0]! - 1) * night + (asleep[0]! - warm[0]!) * k,

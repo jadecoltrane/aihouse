@@ -14,9 +14,10 @@ assert.equal(pools.uniforms.roomFill.value,NIGHT_ROOM_LIGHT.fill);
 assert.equal(pools.uniforms.roomCentre.value.length,ROOM_LAMP_SLOTS*3);
 assert.equal(pools.uniforms.roomCentre.value[0].w,1/(NIGHT_ROOM_LIGHT.ordinaryRange**2));
 assert.equal(pools.uniforms.roomCentre.value[1].w,1/(NIGHT_ROOM_LIGHT.mainRange**2));
-assert.equal(pools.uniforms.annexFill.value,.205,"tea room and conservatory keep their original fill");
-assert(NIGHT_ROOM_LIGHT.fill<=.13 && NIGHT_ROOM_LIGHT.poolShoulder<=.4 && NIGHT_ROOM_LIGHT.downwash<=.65,
- "hold down main-house night fill, hotspot buildup and broad floor wash without dimming fixtures");
+assert.equal(pools.uniforms.annexFill.value,.24,"tea room and conservatory fill follows the brighter night");
+assert(NIGHT_ROOM_LIGHT.fill<=.14 && NIGHT_ROOM_LIGHT.poolShoulder>=.55 && NIGHT_ROOM_LIGHT.downwash>=.8,
+ "obvious warm pools (Jade 2026-12-20): less shoulder compression, stronger floor wash, fill still restrained");
+assert(NORMAL_LAMP_POWER>=1.4 && MAIN_LAMP_EXTRA>=1.2,"lamp powers raised for an unmistakable difference");
 assert(poolFragment.includes(`float poolShoulder=houseInterior?${NIGHT_ROOM_LIGHT.poolShoulder}:${NIGHT_ROOM_LIGHT.annexShoulder}`));
 assert(poolFragment.includes("peak/poolShoulder"));
 assert(poolFragment.includes(`down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight)`));

@@ -30,7 +30,7 @@ const floorWash=`
   vec2 salonDelta = vRoomP.xz - vec2(2.85,-1.02);
   float dining = max(0.,1.-.29*dot(diningDelta,diningDelta));
   float salon = max(0.,1.-.28*dot(salonDelta,salonDelta));
-  float pool = vRoomP.y<.6 ? .09*dining*dining+.09*salon*salon : 0.;
+  float pool = vRoomP.y<.6 ? .16*dining*dining+.16*salon*salon : 0.;
   vec2 liftDelta = vRoomP.xz - vec2(.90,-1.35);
   float landing = max(0.,1.-.36*dot(liftDelta,liftDelta));
   float base = .49;
@@ -68,7 +68,7 @@ const gardenWash=`
   float stone=1.-smoothstep(1.01,1.13,length(p-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz})));
   // The conservatory already receives the same lamp pools as other rooms.
   // Keep only a small extra reflected garland wash, not a second room fill.
-  vRoomP.w=.025*arc+.075*trellis+(.23+.12*max(0.,vRoomP.w))*porch+.045*stone;
+  vRoomP.w=.06*arc+.16*trellis+(.38+.18*max(0.,vRoomP.w))*porch+.12*stone;
 `;
 // Reuse the wall's existing slot so the glow leaves with the portico.
 // Shade the flutes by orientation; soften the falloff from the pendant
@@ -85,7 +85,7 @@ const entryWash=(slot:number,sideSlot?:number)=>`
     mask*=smoothstep(2.855,2.99,vRoomP.z);
     float towardsLamp=max(0.,dot(objectNormal,normalize(-entryP+vec3(0.,.025,0.))));
     float pool=1.-smoothstep(.18,2.32,length(entryP*vec3(.79,.70,.86)));
-    entryGlow=mask*.55*(.095+(.16+.09*towardsLamp)*pool);
+    entryGlow=mask*.55*(.15+(.26+.14*towardsLamp)*pool);
   }`:""}
   ${sideSlot!==undefined?`if(villaWallSlot==${sideSlot}.0){
     vec3 sideP=vRoomP.xyz-vec3(-3.74,2.49,-.5);
@@ -93,7 +93,7 @@ const entryWash=(slot:number,sideSlot?:number)=>`
     mask*=1.-smoothstep(2.62,2.94,vRoomP.y);
     float towardsLamp=max(0.,dot(objectNormal,normalize(-sideP)));
     float pool=1.-smoothstep(.15,1.70,length(sideP*vec3(.80,.75,.80)));
-    entryGlow=mask*.55*(.13+(.15+.07*towardsLamp)*pool);
+    entryGlow=mask*.55*(.20+(.24+.11*towardsLamp)*pool);
   }`:""}
   vRoomP.w=entryGlow;
 `;
@@ -138,7 +138,7 @@ const conservatoryNight=`
 const basinWash=`
   vec2 waterDelta=vRoomP.xz-vec2(${LAYOUT.fountain.cx},${LAYOUT.fountain.cz});
   float shallow=smoothstep(.02,.77,dot(waterDelta,waterDelta));
-  outgoingLight += roomBounceGain*vec3(.014,.026,.033)*(1.-.53*shallow);
+  outgoingLight += roomBounceGain*vec3(.030,.052,.064)*(1.-.53*shallow);
   outgoingLight *= mix(1.,.78,roomNightMix)*mix(1.,.67,roomNightMix*(1.-roomAwake));
 `;
 // Apply after the garden and room lighting passes, in world coordinates
@@ -308,7 +308,7 @@ export function bindRoomBounce(root:T.Group){
           ${pass==="basin"?basinWash:`
             ${paper?wallWash:slab?floorWash:"float spill = vRoomP.w;"}
             ${slab?"if(vRoomP.w < -.8) outgoingLight += mix(.12,.050,roomNightMix)*mix(1.,roomAwake,roomNightMix)*vec3(1.,.96,.91); else if(abs(vRoomP.w)<.2) outgoingLight += mix(.08,.040,roomNightMix)*mix(1.,roomAwake,roomNightMix)*diffuseColor.rgb;":""}
-            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(mix(.45,.27,roomNightMix),.30,roomFullNight)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
+            outgoingLight += roomBounceGain * spill * ${indoor ? "mix(mix(.45,.27,roomNightMix),.38,roomFullNight)" : "1.0"} * diffuseColor.rgb * ${pass==="entry"
               ? `vec3(1.,${entryTint.g.toFixed(4)},${entryTint.b.toFixed(4)})` // #fff2e4 in linear colour space
               : pass==="garden" ? "vec3(1.,.76,.54)" : indoor ? `mix(vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)}),vec3(1.,${warmerSilk.g.toFixed(4)},${warmerSilk.b.toFixed(4)}),roomFullNight)` : `vec3(1.,${silk.g.toFixed(4)},${silk.b.toFixed(4)})`};`}
           // The elevator has its own broad diffuse floor, rather than
@@ -343,7 +343,7 @@ export function bindRoomBounce(root:T.Group){
             // A gentle luminance shoulder retains coloured furniture and
             // lamp pools without making the entire room look like daylight.
             float roomLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
-            float shoulder=1./(1.+max(0.,roomLum-.20)*.65);
+            float shoulder=1./(1.+max(0.,roomLum-.26)*.38);
             outgoingLight*=mix(1.,shoulder,roomNightMix*roomAwake);
             // Keep vertical slab edges neutral rather than purple-black.
             ${slab?`if(abs(vRoomP.w)<.2){

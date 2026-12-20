@@ -18,7 +18,7 @@ for(const phase of ["day","dusk","night","day","night"]){
   villa.setPhase(phase);
   assert.equal(mesh.visible,phase==="night"||phase==="dusk");
   assert(stakes.visible,"physical posts exist in every phase");
-  assert.equal(lens.value,phase==="night"?.72:phase==="dusk"?.32:0);
+  assert.equal(lens.value,phase==="night"?1.05:phase==="dusk"?.32:0);
 }
 function view(name,az=180){
   villa.setView(name);villa.setAzimuth(az);villa.advanceView(performance.now()+400);
@@ -64,7 +64,7 @@ assert.deepEqual(range(),[0,p.count]);
 villa.setPhaseMix([0,0,0,1],0);
 assert(stakes.visible&&lens.value===0,"bedtime turns off only the lens");
 villa.setPhaseMix([0,0,0,1],1);
-assert.equal(lens.value,.72,"preview or waking restores the lens");
+assert.equal(lens.value,1.05,"preview or waking restores the lens");
 assert(villa.stats().triangles<=300000 && villa.stats().drawCalls<=150);
 console.log("Night garden: two grounded lamps (front-yard pair removed), no isolated gate lamps, wall-aware terrace, fixed arc and no daylight glow.",villa.stats());
 villa.dispose();

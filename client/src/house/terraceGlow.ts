@@ -43,7 +43,7 @@ const trim=`
 // stone treads (0.165 awake) and well below the lit rooms behind glass;
 // lifting them to interior brightness made both terraces glow against
 // the night facade (Jade 2026-12-16). No new light or shadow pass.
-export const PLATFORM_NIGHT_FILL={base:.10,albedo:.14} as const;
+export const PLATFORM_NIGHT_FILL={base:.16,albedo:.20} as const;
 const terrace=LAYOUT.sunroom;
 const platformCoordinates=`
   vec4 platformLocal=vec4(transformed,1.);

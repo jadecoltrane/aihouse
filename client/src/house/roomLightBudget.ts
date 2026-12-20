@@ -20,9 +20,13 @@ type Fixture=Lamp&{point:[number,number,number]};
 // sources that previously lost their illumination when only five survived.
 export const ROOM_LAMP_SLOTS=7;
 const SLOTS=ROOM_LAMP_SLOTS;
+// Obvious warm pools, readable rooms (Jade 2026-12-20, second pass):
+// wider reach, far less shoulder compression and a stronger floor
+// downwash, so lit rooms glow warm against the deep-blue night while
+// the uniform fill stays low enough to keep unlit corners dimmer.
 export const NIGHT_ROOM_LIGHT={
-  fill:.108,poolShoulder:.35,downwash:.58,ordinaryRange:2.15,mainRange:4.20,
-  annexFill:.205,annexShoulder:.52,
+  fill:.13,poolShoulder:.62,downwash:.85,ordinaryRange:2.60,mainRange:4.80,
+  annexFill:.24,annexShoulder:.75,
 } as const;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -73,7 +77,7 @@ export function roomEmission(root?:T.Group){
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0},annexFill={value:0},roomPoolNight={value:0};
-  const tintPalette=[0xffe6c7,0xfff4e8,0xffe8d2,0xffe4ca].map(hex=>new T.Color(hex));
+  const tintPalette=[0xffd9a3,0xffe9c4,0xffdcb0,0xffd6a0].map(hex=>new T.Color(hex));
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
     roomFill.value=(w[2]*.105+w[3]*NIGHT_ROOM_LIGHT.fill)*awake;
@@ -132,17 +136,17 @@ export const poolFragment=`
       // Ordinary sources contribute a genuine diffuse pool; main lamps
       // retain their extra power and broader reach on top of that baseline.
       float main=roomMain[i];
-      float attenuation=mix(mix(.36,.32,main),mix(.26,.22,main),roomPoolNight);
+      float attenuation=mix(mix(.36,.32,main),mix(.17,.14,main),roomPoolNight);
       float falloff=edge*edge/(1.+attenuation*d2);
-      float reflected=mix(mix(.28,.40,main),mix(.42,.48,main),roomPoolNight);
-      float direct=mix(mix(.58,.84,main),mix(.78,.90,main),roomPoolNight);
+      float reflected=mix(mix(.28,.40,main),mix(.55,.62,main),roomPoolNight);
+      float direct=mix(mix(.58,.84,main),mix(.95,1.05,main),roomPoolNight);
       glow+=roomTint[i]*falloff*(reflected+direct*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
       float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
       float horizontal=dot(delta.xz,delta.xz);
-      float pool=1.-smoothstep(.12,3.15,horizontal);
-      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.15,.30,main),roomPoolNight)*down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight);
+      float pool=1.-smoothstep(.12,4.60,horizontal);
+      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.24,.42,main),roomPoolNight)*down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight);
     }
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.
@@ -151,7 +155,7 @@ export const poolFragment=`
     glow*=mix(1.,1./(1.+peak/poolShoulder),roomPoolNight);
     // Keep even the quiet rooms readable without flattening the main lamps.
     float storey=mix(p.y>=5.5?.85:(p.y>=2.95?.95:1.),1.,roomPoolNight);
-    glow+=mix(vec3(1.,.935,.875),vec3(1.,.915,.805),roomPoolNight)*(houseInterior?roomFill:annexFill)*storey*(.95+.05*max(0.,n.y));
+    glow+=mix(vec3(1.,.935,.875),vec3(1.,.885,.74),roomPoolNight)*(houseInterior?roomFill:annexFill)*storey*(.95+.05*max(0.,n.y));
     return min(glow,vec3(1.30));
   }
 `;

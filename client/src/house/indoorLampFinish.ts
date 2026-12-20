@@ -6,8 +6,12 @@ import type {Materials} from "./materials";
 // Shared with the un-tone-mapped conservatory garland. This is a display
 // reference for the luminous face, not a global room exposure setting.
 export const TERRACE_BULB_REFERENCE=0xffe3a2;
-export const NORMAL_LAMP_POWER=1;
-export const MAIN_LAMP_EXTRA=.85;
+// Night pool gain (Jade 2026-12-20, second pass): the first pass only
+// touched dead PHASE_LOOK interiorLight* values and read as no change on
+// the phone. These powers feed roomLightBudget's shader pools directly,
+// so they are raised by ~45% / ~47% for an unmistakable warm pool.
+export const NORMAL_LAMP_POWER=1.45;
+export const MAIN_LAMP_EXTRA=1.25;
 
 export function installIndoorLampFinish(root:T.Group,m:Materials){
   const reference=new T.Color(TERRACE_BULB_REFERENCE);

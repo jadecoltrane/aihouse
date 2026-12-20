@@ -168,38 +168,31 @@ export function createCoastalDuskSky(){
   return sky;
 }
 
-/** Baked coastal evening sky: deep healing indigo with twinkling stars and soft lunar glow. */
+/** Baked coastal evening sky: deep indigo with small, round, crisp stars.
+ * Jade 2026-12-20 (second pass): at 2048 wide the equirect map is magnified
+ * ~3.5x on a phone, so shrinking star radii below one texel only dimmed
+ * them -- the bilinear footprint stayed the same soft square and the change
+ * was invisible. The map is now 4096x2048, halving the footprint, with
+ * fewer, brighter, hard-edged points and no sparkle crosses, so stars read
+ * as tiny round pinpoints against a deeper blue. */
 export function createCoastalEveningSky() {
-  const canvas = document.createElement("canvas");
-  const w=canvas.width=2048,h=canvas.height=1024;
+  const canvas=document.createElement("canvas");
+  const w=canvas.width=4096,h=canvas.height=2048;
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  for(const [at,color] of [[0,"#0b1430"],[.25,"#16264f"],[.50,"#273561"],[.56,"#243459"],
-    [.65,"#172b48"],[.80,"#0d2442"],[1,"#0b1b32"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#0a132c"],[.25,"#14264e"],[.50,"#21335e"],[.56,"#1d2f56"],
+    [.65,"#122540"],[.80,"#0b1e3a"],[1,"#091830"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  // Stars stay small, round and dim (Jade 2026-12-20): the equirect map
-  // is magnified ~3.5x on a phone, so a 1px star used to bloom into a
-  // big soft square. Sub-texel radii antialias into tiny round points;
-  // more of them at lower opacity keeps the sky populated, not snowy.
-  for(let i=0;i<1500;i++){
-    const horizonStar=i>=1160;
-    const x=rand(i)*w,y=(horizonStar?.46+rand(i+1500)*.040:.025+rand(i+1500)*.465)*h;
-    const bright=i%23===0, r=bright?.62:i%4===0?.44:horizonStar?.30:.34;
-    const opacity=(bright?.58:i%4===0?.47:horizonStar?.43:.37)*(y>h*.542?.86:1);
-    ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
+  for(let i=0;i<1150;i++){
+    const horizonStar=i>=920;
+    const x=rand(i)*w,y=(horizonStar?.46+rand(i+1150)*.040:.025+rand(i+1150)*.465)*h;
+    const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.42:.50;
+    const opacity=(bright?.95:i%4===0?.82:horizonStar?.55:.66)*(y>h*.542?.86:1);
+    ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(235,240,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    // Delicate 4-point sparkle on a handful of brightest stars
-    if(bright && i%115===0){
-      ctx.strokeStyle=`rgba(255,244,224,${opacity*.30})`;
-      ctx.lineWidth=.6;
-      ctx.beginPath();
-      ctx.moveTo(x-1.2,y);ctx.lineTo(x+1.2,y);
-      ctx.moveTo(x,y-1.2);ctx.lineTo(x,y+1.2);
-      ctx.stroke();
-    }
   }
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;

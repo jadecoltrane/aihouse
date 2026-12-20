@@ -158,21 +158,8 @@ export function buildMalibuNeighborhood():T.Group {
     water.quad(ocean(waves[j]!,i),ocean(waves[j]!,i+1),ocean(waves[j+1]!,i+1),ocean(waves[j+1]!,i),
       colors[j]!,colors[j]!,colors[j+1]!,colors[j+1]!);
   }
-  // Two foam runs break in the cove rather than looking like a perfect bezel.
-  for(let i=0;i<N;i++)for(let n=0;n<2;n++){
-    if((i+3*n)%(n===0?13:7)<(n===0?2:3))continue;
-    const dist=.23+n*.82+.19*sin(i*.51+n);
-    const p=ocean(dist,i),q=ocean(dist+.09*sin(i*.43+.5),i+1),r=ocean(dist+(n?.034:.073)+.09*sin(i*.43+.5),i+1),s=ocean(dist+(n?.034:.073),i);
-    for(const point of [p,q,r,s])point[1]+=.003+n*.0005;
-    water.quad(p,q,r,s,n===0?0xe8fff2:0xaaeee0);
-  }
-  // Sparse horizon glints; opaque alternate tint, not a reflection framebuffer.
-  for(let i=0;i<64;i++){
-    const a=(i*2.39996)%tau,r=malibuShore(a)+2.1+((i*13)%53)*.71;
-    const x=r*cos(a),z=r*sin(a),y=waterY+.0038,w=.1+((i*7)%19)*.036,d=.014+(i%5)*.008;
-    water.quad([x-w,y,z],[x-w*.5,y,z+d],[x+w,y,z+d*.55],[x+w*.45,y,z],i%3?0x62c6e4:0x83d4e8);
-  }
-
+  // No baked foam runs or horizon glints (Jade 2026-12-20): the sea is a
+  // clean colour gradient only, with no wave-like texture on its surface.
   const ridgeStart=earth.p.length;
   // Hills form an irregular low green backdrop behind the turquoise bay.
   // Source contours overlap under the ocean plane, so no hard island seams.

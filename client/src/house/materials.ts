@@ -456,10 +456,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // Night facade has its own soft rose-ivory reflected-light floor. Keep
   // daylight authored paint and avoid raising global exposure or room wash.
   m.wall.emissive.setHex(phase === "night" ? 0xf9e4df : VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? .155 : phase === "dusk" ? .13 : .08;
+  m.wall.emissiveIntensity = phase === "night" ? .15 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
-  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .026;
+  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .040;
   // Shared paint family; the separate stone shader still owns stairs.
   const whiteFill=exteriorWhiteFill(phase);
   for(const trim of [m.trim,m.windowTrim,m.exteriorStoneTread]){
@@ -476,24 +476,24 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 不再给房间罩一层黄。
   m.curtainCream.emissive.setHex(phase === "night" ? 0xfff3ea : 0xffe6c6);
   m.curtainPink.emissive.setHex(phase === "night" ? 0xffedf2 : 0xffe0d0);
-  m.curtainCream.emissiveIntensity=m.curtainPink.emissiveIntensity=phase === "night" ? .070 : phase === "dusk" ? .040 : 0;
+  m.curtainCream.emissiveIntensity=m.curtainPink.emissiveIntensity=phase === "night" ? .100 : phase === "dusk" ? .040 : 0;
   // 夜间瓦片仅保留微弱底色，不自照亮整片屋顶。
   m.roof.emissive.setHex(phase === "night" ? 0xe9adc2 : VILLA_COLORS.tileRoof);
-  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .095;
+  m.roof.emissiveIntensity = phase === "day" ? .028 : phase === "morning" ? .038 : phase === "dusk" ? .055 : .090;
   // The fence is already non-emissive; do not introduce a new night glow.
   m.brassMatte.emissiveIntensity = phase === "night" ? 0.05 : 0.08;
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
   // 夜间地板自发光从琥珀 0xffcf88 换成浅奶 0xffe4c8，不再把暖黄铺满地板。
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .018;
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .030;
   m.roofInner.emissive.setHex(0xfff6ec);
   m.roofInner.emissiveIntensity = phase === "night" ? .12 : phase === "dusk" ? .085 : .12;
   m.ceilingTrim.emissive.copy(m.roofInner.emissive);
   m.ceilingTrim.emissiveIntensity=m.roofInner.emissiveIntensity;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.48;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.72;
   m.entryHalo.visible = !isBright;
-  m.entryHalo.opacity = m.halo.opacity * 0.55;
+  m.entryHalo.opacity = m.halo.opacity * 0.70;
   m.gold.emissive.setHex(0xf4edf5);
   m.gold.emissiveIntensity = phase === "night" ? .018 : .08;
   // Matte painted doors pick up a little reflected porch light. Their
@@ -513,8 +513,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .045 : .075;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
-  m.leaf.color.setHex(phase === "night" ? 0x2f4d42 : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
-  m.mintLeaf.color.setHex(phase === "night" ? 0x557f6e : VILLA_COLORS.mintLeaf);
+  m.leaf.color.setHex(phase === "night" ? 0x2f5a4c : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
+  m.mintLeaf.color.setHex(phase === "night" ? 0x5d8f7a : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;

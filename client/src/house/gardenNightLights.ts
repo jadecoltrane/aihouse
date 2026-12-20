@@ -99,7 +99,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   // A direct root child like the existing night batch; sync follows the
   // courtyard cutaway without inheriting the animated wall transform.
   root.add(stakes);
-  const setStakeMix=(w:PhaseWeights,awake=1)=>{lensGain.value=(w[2]*.32+w[3]*.72)*awake;};
+  const setStakeMix=(w:PhaseWeights,awake=1)=>{lensGain.value=(w[2]*.32+w[3]*1.05)*awake;};
 
   // Rear arbour moved away from the gate. Use its shared local layout
   // plus world offset; the garlands must travel with the actual beams.
@@ -211,7 +211,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     tex.needsUpdate=true;
     return tex;
   })();
-  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.27,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.38,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
   const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();
@@ -256,7 +256,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
       material.opacity=phase==="dusk"?0.52:phase==="night"?1:0;
       glows.visible=mesh.visible;
       glowMat.opacity=PHASE_LOOK[phase].glowOpacity;
-      entryGlowMat.opacity=glowMat.opacity*.55;
+      entryGlowMat.opacity=glowMat.opacity*.70;
     },
   };
 }

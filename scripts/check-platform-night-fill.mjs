@@ -5,8 +5,8 @@ import {buildVilla} from "../client/src/house/index.ts";
 import {bindTerraceGlow,PLATFORM_NIGHT_FILL} from "../client/src/house/terraceGlow.ts";
 
 const creamTarget=PLATFORM_NIGHT_FILL.base+PLATFORM_NIGHT_FILL.albedo*.8;
-assert(creamTarget>=.18&&creamTarget<=.24,
-  "cream decks stay near the exterior stone night level, not lit-interior brightness");
+assert(creamTarget>=.28&&creamTarget<=.36,
+  "cream decks readable under deep-blue moonlight (Jade 2026-12-20), still below lit interiors");
 
 for(const mobile of [false,true]){
   const v=buildVilla({mobile,lowCostGlass:mobile,manualViewAnimation:true});

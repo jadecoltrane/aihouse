@@ -143,7 +143,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const scene = new THREE.Scene();
     const weatherFX=createWeatherEffects(mobileBudget);
     const weather:WeatherMix={...CLEAR_WEATHER};
-    const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x273655),hemiWeather=new THREE.Color(0xd9deed);
+    const fogWeather=new THREE.Color(),fogPearl=new THREE.Color(0xd2d7e6),fogDusk=new THREE.Color(0xe0bdd1),fogNight=new THREE.Color(0x21335e),hemiWeather=new THREE.Color(0xd9deed);
     scene.add(sky.mesh,weatherFX.group);
     // Start fog beyond the villa, not between the camera and furniture.
     const horizonFog = new THREE.Fog(PHASE_LOOK.day.bg, PHASE_LOOK.day.fogNear, PHASE_LOOK.day.fogFar);
@@ -295,7 +295,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // while all local artificial lighting remains off.
       hemi.color.lerp(new THREE.Color(0xc2c8e4),resting*.36);
       hemi.groundColor.lerp(new THREE.Color(0xb8a5b5),resting*.30);
-      sun.intensity=THREE.MathUtils.lerp(.26,num("sunIntensity"),daylight)*(1-weather.cloud*.70);
+      sun.intensity=THREE.MathUtils.lerp(.26+.34*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70);
       // Reuse the single directional shadow map for a very faint moon
       // shadow. Overcast attenuates it; local lamp pools are independent.
       const moonShadow=.065*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;

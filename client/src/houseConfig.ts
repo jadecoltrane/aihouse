@@ -138,23 +138,26 @@ export const PHASE_LOOK: Record<
     interiorLightRange: 3.30, interiorLightDecay: 1.65, exposure: 1.01,
   },
   night: {
-    bg: "#273561", fogNear: 58, fogFar: 112,
+    bg: "#21335e", fogNear: 58, fogFar: 112,
     // 夜间光色去黄（主人 2026-12-14 定）：环境/月光/补光从香槟暖黄
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
     // 壁炉、灯罩、串灯等局部灯具。夜空与草地颜色（bg/雾）不动。
     // 夜间可读亮度（主人 2026-12-20 定，覆盖 12-14 的压暗）：晚上也要
     // 看清住户，不为氛围压黑全屋。屋外靠偏蓝的环境/月光保持深蓝冷夜，
     // 屋内暖黄靠室内点光；无光处适度暗但仍看得清。
-    hemiSky: 0xb9c8e4, hemiGround: 0xaeb4c4, hemiIntensity: 0.64,
+    hemiSky: 0x9db8e6, hemiGround: 0x8698b8, hemiIntensity: 0.95,
     // 夜里月光几乎不留实影（主人 2026-12-14 定）：墙面/门廊/地板不再
     // 出现生硬黑灰块，层次靠环境光＋室内暖光＋檐下串灯。
-    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xd9e2f6, fillIntensity: 0.22,
-    glassEmissive: 0.075, lampEmissive: 2.10, glowOpacity: 0.82,
+    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.38,
+    glassEmissive: 0.075, lampEmissive: 3.00, glowOpacity: 0.95,
+    // 注意：interiorLight* 只是 villaRoomLight 预览规格，场景里没有点光源，
+    // 真正的光池在 roomLightBudget（NIGHT_ROOM_LIGHT＋poolFragment）与
+    // indoorLampFinish 的灯功率——上一轮只改这里，手机上看不出区别。
     // 光源处光多一点（主人 2026-12-20 定）：室内点光更亮但衰减更快、
     // 范围收一点，厨房/钢琴/阁楼形成暖色光池，远离光源处自然暗下来，
     // 不再整屋一层均匀的灰。白色家具仍不靠曝光抬亮（曝光只小抬）。
     interiorEmissive: 0.044, interiorLightIntensity: 3.05,
-    interiorLightRange: 4.30, interiorLightDecay: 1.72, exposure: 1.08,
+    interiorLightRange: 4.30, interiorLightDecay: 1.72, exposure: 1.12,
   },
 };
 
@@ -163,7 +166,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    {near:near+18,far:far+28,color:"#273561"} :
+    {near:near+18,far:far+28,color:"#21335e"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};
