@@ -54,6 +54,11 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /longPressed\.current=true;[\s\S]*?setClearReq/);
   assert.match(phone, /if\(longPressed\.current\)\{longPressed\.current=false;return;\}chat\(id\)/);
   assert.match(chat, /clearSignal!==clearSignalSeen\.current[\s\S]*?setConfirmClear\(true\)/);
+  // Long-press must not count as switching: the previous channel is
+  // restored when the clear confirmation closes.
+  assert.match(phone, /clearReturn\.current=channel!==id\?channel:undefined/);
+  assert.match(phone, /onClearClosed=\{restore=>\{[\s\S]*?setChannel\(back\)/);
+  assert.match(chat, /onClearClosed\?\.\(true\)/);
   assert.doesNotMatch(chat, /daily-chat-source|屋内模拟|今天想聊点什么/);
   assert.match(chat, /role="alertdialog"[\s\S]*?确认清空/);
   assert.match(chat, /confirmClear && <div className="daily-chat-confirm-backdrop".*role="alertdialog"/);

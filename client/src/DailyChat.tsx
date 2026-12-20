@@ -115,6 +115,10 @@ type ChatProps = {
   /** Long-press on the channel avatar (Jade 2026-12-20): a fresh signal
    *  opens the clear-and-restart confirmation; consumed via callback. */
   clearSignal?:number; onClearSignalConsumed?:()=>void;
+  /** Clear confirmation closed: restore=true on cancel/confirm-done so a
+   *  long-press never counts as switching chats; false on failure, where
+   *  the error stays visible in this thread. */
+  onClearClosed?:(restore:boolean)=>void;
 };
 export function DailyChat({channel,seedDraft,...display}:ChatProps) {
   const query = useConversationQuery(channel);
@@ -131,7 +135,7 @@ const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
 });
 type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
-function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed}:ChatProps & {
+function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed,onClearClosed}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
 }) {
   const qc = useQueryClient();
@@ -436,10 +440,12 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
         counts: prev.counts.map(c => c.channel === channel ? { ...c, count: 0 } : c),
       } : prev);
       invalidate();
+      onClearClosed?.(true);
     } catch {
       clearingRef.current = false;
       if (active.current) { setClearing(false); setConfirmClear(false); setError("清空没有成功，请刷新后再试。"); }
       invalidate();
+      onClearClosed?.(false);
     }
   }
 
@@ -465,10 +471,10 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       if (text.length + 1 + seed.length > 2000) { setError("草稿太长，请先缩短内容。"); return; }
       setText(text + "\n" + seed); setSeed("");
     }}>把这步加到现有草稿</button>}
-    {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
+    {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); onClearClosed?.(true); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
       <p id="clear-chat-desc">这段聊天、附件、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响。</p>
-      <div><button type="button" className="room-expand" autoFocus disabled={clearing} onClick={() => setConfirmClear(false)}>取消</button>
+      <div><button type="button" className="room-expand" autoFocus disabled={clearing} onClick={() => { setConfirmClear(false); onClearClosed?.(true); }}>取消</button>
       <button type="button" className="round-primary" disabled={clearing} onClick={() => void clear()}>{clearing ? "正在清空…" : "确认清空"}</button></div>
     </div></div>}
     <div ref={thread} inert={confirmClear} className="daily-chat-thread" aria-label="聊天记录" onScroll={e => {

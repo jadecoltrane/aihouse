@@ -50,9 +50,10 @@
    写死 Dock 高度、不按入口判断、也不再读宿主占位变量第二信号
    （会与 safe 重复叠加，已移除）。--safe-bottom 是 env() 的单一出口；
    --composer-bottom 是聊天输入框距屏底的唯一公式（定义在 section 上，
-   --viewport-hidden/--safe-bottom 由 VillaSheet 按实测发布）：
-   max(键盘遮挡, safe) + 10px——无 Dock 时 44px 贴底、有 Dock 时 93px
-   浮在 Dock 上方、键盘弹起时遮挡量主导贴键盘顶边。前提是
+   --viewport-hidden 由 VillaSheet 按实测发布 sheetLayout.bottom）：
+   无键盘 max(遮挡, safe) + 10px——无 Dock 时 44px 贴底、有 Dock 时
+   93px 浮在 Dock 上方；键盘弹起时只取遮挡 + 10px 贴键盘顶边，
+   不再叠 safe（叠了会在输入框与键盘间留缝）。前提是
    viewport-fit=cover（index.html 已带）。 */
 .villa-sheet-overlay{
   --safe-bottom:env(safe-area-inset-bottom,0px);
@@ -98,7 +99,7 @@
    底部 padding，输入框距屏底恰为 --composer-bottom，不重复计算。 */
 .villa-surface :is(.villa-phone,.resident-visit) {
   --safe-bottom:env(safe-area-inset-bottom,0px);--viewport-hidden:0px;
-  --composer-bottom:calc(max(var(--viewport-hidden),var(--safe-bottom)) + var(--composer-gap,10px));
+  --composer-bottom:calc(var(--viewport-hidden) + var(--composer-gap,10px));
   bottom:calc(var(--composer-bottom) - var(--composer-gap,10px));
   height:calc(100dvh - var(--safe-bottom));
 }
@@ -298,3 +299,58 @@
   .villa-sheet-keyboard .phone-body[data-tab="聊天室"] .phone-thread>.round-back {display:none}
   .villa-sheet-keyboard .phone-thread .daily-chat-compose textarea {max-height:max(var(--tap),28cqh)}
 }
+
+/* UI 昼夜适配（主人 2026-12-20）：面板跟随别墅昼夜/预览状态，
+   夜里深紫灰面板浅字，昼里保持粉白。data-phase 由 App 按
+   dayPhase 发布（含手动预览），聊天/工作台/更多/单聊面板同源。 */
+.villa-app[data-phase="night"] .villa-surface {
+  --surface:#2e2740;--bg:#221d31;--text:#f4ecf6;--dim:#bdaecb;--border:#463b5c;--accent:#f2a3b5;
+  color-scheme:dark;color:var(--text);
+}
+.villa-app[data-phase="night"] .villa-phone {
+  --surface:#2e2740;--bg:#221d31;--text:#f4ecf6;--dim:#bdaecb;--border:#463b5c;
+  --accent:#f2a3b5;--berry:#e88ca4;--selected:#453254;--quiet:#332b47;
+  --phone-shadow:0 6px 20px rgb(0 0 0 / 35%);
+}
+.villa-app[data-phase="night"] .villa-surface:has(.villa-phone) {background:#221d31}
+.villa-app[data-phase="night"] .villa-sheet-keyboard {background:#221d31}
+.villa-app[data-phase="night"] .villa-surface .villa-chat-message {background:#372f4d}
+.villa-app[data-phase="night"] .villa-surface .villa-chat-row-own .villa-chat-message {background:#4a2f42}
+.villa-app[data-phase="night"] .villa-surface .villa-chat-row.sealed .villa-chat-message {background:#322c42;color:var(--dim)}
+.villa-app[data-phase="night"] .villa-chat-col>small {color:color-mix(in srgb,var(--chat-accent) 55%,white)}
+.villa-app[data-phase="night"] :is(.visit-panel) {background:#2b2438f5;box-shadow:0 4px 24px rgb(0 0 0 / 45%)}
+.villa-app[data-phase="night"] :is(.visit-portrait,.visit-bubble) {background:#332b47;color:var(--text);box-shadow:0 2px 10px rgb(0 0 0 / 40%)}
+.villa-app[data-phase="night"] .visit-handle {color:var(--dim)}
+.villa-app[data-phase="night"] .daily-chat-confirm {background:#332b47;border-color:var(--border);color:var(--text)}
+.villa-app[data-phase="night"] .daily-chat-turn+.daily-chat-turn {border-top-color:var(--border)}
+.villa-app[data-phase="night"] .daily-chat-latest {background:#453254;color:var(--text)}
+.villa-app[data-phase="night"] .daily-chat-tools {color:var(--dim)}
+.villa-app[data-phase="night"] .round-form textarea {background:var(--quiet);border-color:var(--border);color:var(--text)}
+.villa-app[data-phase="night"] .round-primary {background:#8a5a3a;border-color:#a97a4e;color:#fff3e2}
+.villa-app[data-phase="night"] .round-warning {color:#f0b49a}
+.villa-app[data-phase="night"] .chat-download {color:#f2a3b5}
+.villa-app[data-phase="night"] .wb-panel {color:var(--text)}
+.villa-app[data-phase="night"] :is(.wb-intro,.wb-meta,.wb-muted,.wb-stripe-label,.wb-shot figcaption,.wb-files) {color:var(--dim)}
+.villa-app[data-phase="night"] :is(.wb-count,.wb-detail h4) {color:var(--text)}
+.villa-app[data-phase="night"] .wb-status {background:#3a3152;color:var(--text)}
+.villa-app[data-phase="night"] .wb-status-waiting {background:#4a3a2a;color:#f5cf9e}
+.villa-app[data-phase="night"] .wb-status-continued {background:#2a4436;color:#a8dcc0}
+.villa-app[data-phase="night"] .wb-status-redirected {background:#3d3358;color:#cfc2f2}
+.villa-app[data-phase="night"] .wb-status-paused {background:#3a3548;color:#c9c2d4}
+.villa-app[data-phase="night"] :is(.wb-review,.wb-checklist,.wb-harvest,.wb-step-group) {background:#2a2339;border-color:var(--border)}
+.villa-app[data-phase="night"] :is(.wb-btn,.wb-check-row,.wb-step-set,.wb-harvest-manual) {background:var(--surface);border-color:var(--border);color:var(--text)}
+.villa-app[data-phase="night"] .wb-btn-warn {background:#4a3a2a;border-color:#a97a4e;color:#f5cf9e}
+.villa-app[data-phase="night"] :is(.wb-redirect textarea,.wb-rollback-input,.wb-item-note,.wb-field input,.wb-field textarea,.wb-field select,.wb-inline-select select,.wb-proj-steps-edit textarea,.wb-harvest textarea) {background:var(--quiet);border-color:var(--border);color:var(--text)}
+.villa-app[data-phase="night"] .wb-projects button {background:#3a3152;color:var(--dim)}
+.villa-app[data-phase="night"] .wb-projects button[aria-pressed=true] {background:#55406b;color:var(--text)}
+.villa-app[data-phase="night"] :is(.wb-proj-badge,.wb-project) {background:#3a3152;color:var(--text)}
+.villa-app[data-phase="night"] :is(.wb-proj-badge-active,.wb-proj-badge-ongoing,.wb-check-tag) {background:#2a4436;color:#a8dcc0}
+.villa-app[data-phase="night"] :is(.wb-proj-badge-paused,.wb-check-row-held .wb-check-tag) {background:#4a3a2a;color:#f5cf9e}
+.villa-app[data-phase="night"] :is(.wb-proj-badge-done,.wb-proj-badge-sealed) {background:#3a3548;color:#c9c2d4}
+.villa-app[data-phase="night"] :is(.wb-stripe-bar,.wb-proj-bar-track) {background:#3a3152}
+.villa-app[data-phase="night"] .wb-proj-step-item {background:#2a2339;color:var(--dim)}
+.villa-app[data-phase="night"] .wb-step-current {background:#453a2a;border-color:#a97a4e;color:#f5e3c2}
+.villa-app[data-phase="night"] .wb-check-row-held {background:#3d3226;border-color:#a97a4e}
+.villa-app[data-phase="night"] .wb-sticky-back {background:var(--bg);color:var(--text)}
+.villa-app[data-phase="night"] :is(.villa-hud-circle,.villa-quiet-toggle>span) {background:#2e2740e6;border-color:#ffffff2e;color:#f4ecf6}
+.villa-app[data-phase="night"] .villa-quiet-toggle {color:#f4ecf6}

@@ -74,7 +74,7 @@ export function VillaSurface({label,onClose,children,transparent=false}:{
     <section className={transparent?"resident-visit":"villa-phone"}
       style={layout ? {
         "--safe-bottom": layout.safeBottom+"px",
-        "--viewport-hidden": layout.hidden+"px",
+        "--viewport-hidden": layout.bottom+"px",
         height: layout.available,
       } as CSSProperties : undefined}>
       {children}

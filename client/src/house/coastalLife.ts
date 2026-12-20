@@ -1117,8 +1117,8 @@ export function createCoastalLifeActors(
     sCabinLamp.visible = activeBeacon;
 
     if (beaconPivot) beaconPivot.visible = activeBeacon;
-    beamMat.opacity = isNight ? 0.18 : phase === "dusk" ? 0.10 : 0;
-    lanternCoreMat.opacity = isNight ? 0.76 : phase === "dusk" ? 0.50 : 0;
+    beamMat.opacity = isNight ? 0.09 : phase === "dusk" ? 0.06 : 0;
+    lanternCoreMat.opacity = isNight ? 0.45 : phase === "dusk" ? 0.32 : 0;
   };
 
   root.userData.bindVisitorInstances = (combineTints=true) => bindCoastalVisitorInstances(root, new Set<T.BufferGeometry>([

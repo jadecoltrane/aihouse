@@ -89,7 +89,7 @@ export function App() {
     window.addEventListener("keydown",restore);
     return () => window.removeEventListener("keydown",restore);
   }, [pure]);
-  return <div className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")}
+  return <div data-phase={dayPhase} className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")}
     style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <DailyChatPresence/>
     <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!page}

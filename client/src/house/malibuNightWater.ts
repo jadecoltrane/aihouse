@@ -3,17 +3,19 @@ import type { DayPhase } from "../houseConfig";
 import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 
 /** Clean sea surface (Jade 2026-12-20): no wave-like texture at all -- no
- * ripple/swell modulation, no foam bands, no celestial glint streaks and
- * no baked foam or horizon glints (removed in malibu.ts). The sea is its
- * authored colour gradient by day and a deep-blue gradient at night, with
- * only rain rings while it actually rains, plus one narrow, smooth
- * moonlight band (no ripple perturbation, so no wave texture). The
- * raised pool sharing this
- * draw keeps its own caustics (poolCaustics.ts) and phase scale. */
+ * baked bands or horizon glints (removed in malibu.ts). By day the sea is
+ * its authored colour gradient; at night a clear sapphire-to-peacock
+ * gradient (far #103D70, mid #12658C, near shore #36A6B6, night-scaled)
+ * with a fine low-amplitude slow shader ripple perturbing only the
+ * reflection, fresnel sky reflection at grazing angles, silver-blue
+ * glints inside one narrow moonlight band, and a pale lace edge where
+ * the authored gradient peaks at the shore. Rain rings only while it
+ * actually rains. The raised pool sharing this draw keeps its own
+ * caustics (poolCaustics.ts) and phase scale. */
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const clock={value:0},lunar={value:new T.Vector3(0,-1,0)};
-  material.customProgramCacheKey=()=>"malibu-clean-sea-v7";
+  material.customProgramCacheKey=()=>"malibu-clean-sea-v8";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySkyClock=clock;shader.uniforms.bayLunar=lunar;
@@ -24,21 +26,32 @@ export function installNightWater(material:T.MeshBasicMaterial){
       .replace("#include <common>","#include <common>\nvarying float vMalibuSea; varying vec3 vBaySeaPoint; uniform float malibuNightWater,baySkyClock,bayWeather,bayRain; uniform vec3 bayLunar;")
       .replace("#include <opaque_fragment>",`
         float level=clamp(dot(outgoingLight,vec3(0.21,0.72,0.07))*9.0,0.0,1.0);
-        vec3 nightSea=mix(vec3(0.004,0.020,0.055),vec3(0.020,0.075,0.135),level);
+        vec3 nightSea=mix(vec3(0.003,0.034,0.112),vec3(0.004,0.082,0.182),smoothstep(.12,.55,level));
+        nightSea=mix(nightSea,vec3(0.018,0.205,0.255),smoothstep(.55,.96,level)*.85);
         outgoingLight=mix(outgoingLight,nightSea,vMalibuSea*malibuNightWater);
         if(vMalibuSea>.01){
           // Narrow moonlight band on the clean gradient (Jade 2026-12-20:
           // the earlier broad lobe washed the whole near sea grey-white).
-          // A tight specular core plus a faint skirt, no ripple/wave
-          // perturbation; the rest of the sea stays gem-to-deep blue.
+          // Fine low-amplitude slow shader ripple perturbs the reflection
+          // only; silver-blue glints stay inside the band.
           vec3 ray=normalize(vBaySeaPoint-cameraPosition);
-          vec3 reflected=reflect(ray,vec3(0.,1.,0.));
+          vec2 p=vBaySeaPoint.xz;
+          float rip=sin(p.x*1.7+baySkyClock*.35)*sin(p.y*1.3-baySkyClock*.27);
+          vec3 nrm=normalize(vec3(rip*.018,1.,sin(p.x*.9-p.y*1.1+baySkyClock*.22)*.018));
+          vec3 reflected=reflect(ray,nrm);
           float align=max(dot(reflected,bayLunar),0.);
           float sheen=(pow(align,90.)*.45+pow(align,24.)*.10)*smoothstep(-.015,.09,bayLunar.y);
-          outgoingLight+=vMalibuSea*malibuNightWater*sheen*vec3(.30,.36,.46)*(1.-bayWeather*.85);
+          float glint=pow(align,260.)*(.55+.45*sin(baySkyClock*1.4+p.x*7.1+p.y*5.3))*smoothstep(-.015,.09,bayLunar.y);
+          outgoingLight+=vMalibuSea*malibuNightWater*(sheen*vec3(.30,.36,.46)+glint*.35*vec3(.55,.84,1.))*(1.-bayWeather*.85);
+          // Fresnel: grazing angles reflect the lavender-silver horizon sky,
+          // separating sea (teal sapphire) from sky (indigo violet).
+          float fres=pow(1.-max(dot(-ray,vec3(0.,1.,0.)),0.),3.);
+          outgoingLight=mix(outgoingLight,vec3(.16,.18,.34),vMalibuSea*malibuNightWater*fres*.38*(1.-bayWeather*.5));
+          // Pale shore lace where the authored gradient peaks, breathing slowly.
+          float lace=smoothstep(.94,.995,level+.012*sin(baySkyClock*.45+length(p)*.8));
+          outgoingLight+=vMalibuSea*malibuNightWater*lace*vec3(.05,.09,.10);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.84,.91,1.),bayWeather*.35*vMalibuSea);
           if(bayRain>.005){
-            vec2 p=vBaySeaPoint.xz;
             float footprint=max(length(dFdx(p)),length(dFdy(p)));
             float detail=1.-smoothstep(.16,1.35,footprint);
             vec2 cell=floor(p*2.2),q=fract(p*2.2)-.5;

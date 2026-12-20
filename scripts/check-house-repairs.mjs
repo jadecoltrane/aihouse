@@ -31,7 +31,11 @@ test("keyboard excludes only covered space and expands vertically until dismisse
   const focus = {...phone,focused:true,height:396};
   const up = sheetLayout({...focus,offset:42});
   assert.deepEqual(up,{bottom:320,available:396,keyboard:true,hidden:320,safeBottom:22});
-  assert.equal(sheetLayout({...focus,layout:396}).bottom,22);
+  // 宿主已把视口收缩到键盘顶边时 hidden=0，键盘底距不再叠 safe，
+  // 输入框只留 10px gap 贴键盘（主人 2026-12-20 截图缝隙根因）。
+  assert.equal(sheetLayout({...focus,layout:396}).bottom,0);
+  assert.equal(sheetLayout({...focus,layout:396,safe:83}).bottom,0);
+  assert.equal(sheetLayout({...focus,layout:396,safe:83}).available,396);
   assert.equal(sheetLayout({...focus,height:710}).keyboard,false);
   assert.equal(sheetLayout({...phone,wasKeyboard:true}).bottom,22);
   assert.equal(panelFrameInterval(0),0);

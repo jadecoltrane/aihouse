@@ -74,7 +74,7 @@ export function createBayWheel(batch:PaintBatch,ground:(x:number,z:number)=>numb
         transformed.xy += (wheelTurn.x-1.)*wheelPivot + wheelTurn.y*vec2(-wheelPivot.y,wheelPivot.x);`);
     shader.fragmentShader="uniform float wheelNight,wheelAwake; varying float vWheelGlowWeight;\n"+shader.fragmentShader.replace(
       "#include <opaque_fragment>",`float nightDim = mix(1.0, mix(.20,.42,wheelAwake), wheelNight * (1.0 - vWheelGlowWeight * .65 * wheelAwake));
-        outgoingLight = outgoingLight * nightDim + wheelNight * wheelAwake * vWheelGlowWeight * vec3(.11,.08,.035);
+        outgoingLight = outgoingLight * nightDim + wheelNight * wheelAwake * vWheelGlowWeight * vec3(.05,.037,.016);
         #include <opaque_fragment>`);
   };
   const mesh=new T.Mesh(geometry,mat);

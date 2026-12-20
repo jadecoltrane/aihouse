@@ -34,11 +34,11 @@ export function installRidgeHaze(land:T.Mesh<T.BufferGeometry,T.MeshLambertMater
         #endif
         #include <opaque_fragment>`);
   };
-  const hazeColors=[0xe9c5d3,0xa3b8d0,0xb29ac1,0x405178].map(c=>new T.Color(c));
+  const hazeColors=[0xe9c5d3,0xa3b8d0,0xb29ac1,0x3a4a78].map(c=>new T.Color(c));
   const terrainColors=([GRASS_PHASE_GAIN.morning,GRASS_PHASE_GAIN.day,GRASS_PHASE_GAIN.dusk,GRASS_PHASE_GAIN.night] as const).map(([r,g,b])=>new T.Color(r,g,b));
   return (phase:DayPhase|PhaseWeights,awake=1)=>{
     const w=typeof phase==="string"?singlePhase(phase):phase;
-    strength.value=weighted(w,[.22,.14,.38,.36]);
+    strength.value=weighted(w,[.22,.14,.38,.27]);
     plazaGain.value=weighted(w,[0,0,.09,.15])*awake;
     blendColor(lilac.value,w,hazeColors);
     blendColor(land.material.color,w,terrainColors);
@@ -57,14 +57,14 @@ export function addFarShoreLights(night:PaintBatch,height:(x:number,z:number)=>n
     if(!Number.isFinite(y)||y<.12)continue;
     const r=.095+(i%3)*.018;
     night.geo(new T.OctahedronGeometry(1).scale(r,.60*r,.75*r).translate(x,y+.085,z),
-      [0xffd7a2,0xf7bd8c,0xffe0b7][i%3]!);
+      [0xb08a63,0xa67c58,0xb5936e][i%3]!);
     for(const [j,[dx,dz]] of ([[.52,.25],[-.72,-.34]] as const).entries()){
       if((i+j)%3===1)continue;
       const u=x+dx,v=z+dz,ground=height(u,v);
       if(!Number.isFinite(ground)||ground<.12)continue;
       const size=.068+.014*((i+j)%3);
       night.geo(new T.OctahedronGeometry(1).scale(size,size*.58,size*.68)
-        .translate(u,ground+.075,v),j===1?0xf3b084:0xffd8a0);
+        .translate(u,ground+.075,v),j===1?0xa17352:0xb08a63);
     }
   }
 }
@@ -86,7 +86,7 @@ export function installFarLightsFog(material:T.MeshBasicMaterial){
         #else
           float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
         #endif
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor*(1.0-vBayLamp*0.68));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor*(1.0-vBayLamp*0.55));
       #endif`);
   };
 }

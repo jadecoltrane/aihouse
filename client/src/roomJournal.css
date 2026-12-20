@@ -45,7 +45,7 @@
 .daily-chat{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;font-size:14px;line-height:1.65}
 .daily-chat-empty{margin:24px 0}
 /* 底部留白与渐隐遮罩跟 --composer-gap 联动，与输入框底距
-   --composer-bottom 同源（= max(键盘遮挡, safe) + gap，见 villaUI.css）：
+   --composer-bottom 同源（键盘时=遮挡+gap、无键盘=max(遮挡,safe)+gap，见 villaUI.css）：
    留白保证滚到底时最后一条消息停在渐隐区上方，滚动过程中消息从
    底部渐隐区溶进输入框；safe 只在 --composer-bottom 里算一次，
    列表内不叠加第二个底部占位。 */

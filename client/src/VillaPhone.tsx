@@ -131,6 +131,10 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const [clearReq,setClearReq]=useState<{channel:Exclude<Channel,"agenda">;signal:number}>();
   const pressTimer=useRef<number|undefined>(undefined);
   const longPressed=useRef(false);
+  // Long-press opens the target chat's clear confirmation without
+  // counting as a switch: remember where we were and return there when
+  // the confirmation closes (cancel or cleared).
+  const clearReturn=useRef<Channel|undefined>(undefined);
   const {query,projects,meetings}=useBoard(true,tab==="工作台");
   const unread=useDailyChatUnread();
   const count=(id:Channel)=>id==="agenda"?meetings:unread.data?.counts.find(c=>c.channel===id)?.count ?? 0;
@@ -164,6 +168,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
         pressTimer.current=undefined;
         longPressed.current=true;
         window.setTimeout(()=>{longPressed.current=false;},800);
+        clearReturn.current=channel!==id?channel:undefined;
         chat(id);
         setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
       },550);
@@ -218,7 +223,11 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
             {threads.map(id => <Activity key={id} mode={channel===id?"visible":"hidden"}>
               <DailyChat channel={id} seedDraft={step?.member===id?step:undefined}
                 clearSignal={clearReq?.channel===id?clearReq.signal:0}
-                onClearSignalConsumed={()=>setClearReq(undefined)}/>
+                onClearSignalConsumed={()=>setClearReq(undefined)}
+                onClearClosed={restore=>{
+                  const back=clearReturn.current;clearReturn.current=undefined;
+                  if(restore&&back&&back!==channel)setChannel(back);
+                }}/>
             </Activity>)}
             <Activity mode={channel==="agenda"?"visible":"hidden"}>
               <div className="phone-scroll villa-sheet-content" key={agenda.visit}>
