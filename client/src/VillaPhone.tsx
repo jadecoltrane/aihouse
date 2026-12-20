@@ -153,13 +153,17 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
     // 2026-12-20); a plain tap only switches. Meeting/moments have no
     // chat to clear, so they keep tap-only behaviour.
     const clearable=id!=="agenda";
-    const cancelPress=()=>{window.clearTimeout(pressTimer.current);pressTimer.current=undefined;};
+    const cancelPress=()=>{
+      if(pressTimer.current!==undefined){window.clearTimeout(pressTimer.current);pressTimer.current=undefined;longPressed.current=false;}
+    };
     const startPress=(e:ReactPointerEvent)=>{
       if(!clearable||e.button>0)return;
       longPressed.current=false;
       cancelPress();
       pressTimer.current=window.setTimeout(()=>{
+        pressTimer.current=undefined;
         longPressed.current=true;
+        window.setTimeout(()=>{longPressed.current=false;},800);
         chat(id);
         setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
       },550);
