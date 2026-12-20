@@ -181,31 +181,15 @@ export function createCoastalEveningSky() {
   const ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const g=ctx.createLinearGradient(0,0,0,h);
-  // Sea/sky hue split (Jade 2026-12-20): sky leans violet indigo
-  // (#202654 zenith, #404D89 mid, #898DC5 silver-lavender horizon)
-  // while the sea stays teal sapphire, so the horizon reads clearly
-  // without a hard line or grey haze.
-  for(const [at,color] of [[0,"#1b2148"],[.30,"#2c3768"],[.44,"#404D89"],[.492,"#6d74ad"],
-    [.512,"#898DC5"],[.535,"#46548c"],[.58,"#2a3a66"],[.68,"#16294d"],[.84,"#0f2142"],[1,"#0d1d3a"]] as const)g.addColorStop(at,color);
+  // Restored 2026-12-20 night: Jade asked for the previous sky back, so
+  // this is the a79733b deep-blue gradient (indigo zenith, one faint
+  // pink-violet line at the horizon) with no nebula wash or cloud
+  // ellipses from the later sea/sky hue-split pass.
+  for(const [at,color] of [[0,"#0a132c"],[.28,"#16295a"],[.44,"#2c3a6e"],[.495,"#54496e"],
+    [.52,"#39406a"],[.56,"#22335c"],[.65,"#122540"],[.80,"#0b1e3a"],[1,"#091830"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  // Faint pink-violet nebula wash and light translucent clouds with a
-  // silver-violet top edge; kept very low alpha so the sky stays pure.
-  for(let i=0;i<7;i++){
-    const x=rand(i+4000)*w,y=(.10+rand(i+4100)*.26)*h,r=(.16+rand(i+4200)*.20)*w;
-    const neb=ctx.createRadialGradient(x,y,0,x,y,r);
-    neb.addColorStop(0,"rgba(196,152,205,0.055)");neb.addColorStop(1,"rgba(196,152,205,0)");
-    ctx.fillStyle=neb;ctx.fillRect(x-r,y-r,r*2,r*2);
-  }
-  for(let i=0;i<26;i++){
-    const x=rand(i+5000)*w,y=(.30+rand(i+5100)*.17)*h;
-    const rx=(.05+rand(i+5200)*.09)*w,ry=rx*(.10+rand(i+5300)*.08);
-    ctx.fillStyle=`rgba(196,202,235,${.035+rand(i+5400)*.035})`;
-    ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle="rgba(226,230,252,0.10)";ctx.lineWidth=2;
-    ctx.beginPath();ctx.ellipse(x,y-ry*.35,rx*.92,ry*.8,0,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
-  }
   for(let i=0;i<1150;i++){
     const horizonStar=i>=920;
     const x=rand(i)*w,y=(horizonStar?.46+rand(i+1150)*.040:.025+rand(i+1150)*.465)*h;

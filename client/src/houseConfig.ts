@@ -166,10 +166,7 @@ export const PHASE_LOOK: Record<
 export function coastalHorizon(phase:DayPhase,near:number,far:number,wide:boolean,bg:string) {
   if(!wide) return {near,far,color:bg};
   return phase==="night" ?
-    // Less grey haze (Jade 2026-12-20): fog starts farther out and its
-    // colour leans indigo-lavender toward the horizon sky, so the far
-    // sea and islands stay clear instead of washing grey.
-    {near:near+26,far:far+34,color:"#35406e"} :
+    {near:near+18,far:far+28,color:"#21335e"} :
     phase==="dusk" ? {near:near+14,far:far+28,color:bg} :
     phase==="morning" ? {near:near+16,far:far+30,color:bg} :
     {near:near+22,far:far+38,color:bg};
