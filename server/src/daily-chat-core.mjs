@@ -87,7 +87,10 @@ export function pickChatSpeakers(channel, autonomous = false, random = Math.rand
   const ids = [...membersFor(channel)];
   if (channel !== "group") return { count: 1, preference: ids };
   const roll = random();
-  const count = autonomous ? (roll < .70 ? 2 : roll < .96 ? 3 : 4)
+  // Autonomous group chat runs several topic lines at once, so it needs
+  // three voices most of the time and all four often; when Jade speaks,
+  // one or two residents answering her stays the norm.
+  const count = autonomous ? (roll < .15 ? 2 : roll < .65 ? 3 : 4)
     : (roll < .47 ? 1 : roll < .87 ? 2 : roll < .97 ? 3 : 4);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -111,13 +114,13 @@ export function naturalConversationPrompt(channel, autonomous, selection) {
     ...members.map(id => id + "（" + CHAT_PERSONAS[id].name + "）：" + NATURAL_VOICES[id]),
     "最近的真实工作记录是了解大家近况的素材，不必汇报。Jade 的日常和记忆来自她实际说过的话；记得什么就自然提，没说过的事不猜。不要固定一个角色只聊一个领域。",
     autonomous
-      ? (channel === "group" ? "Jade 没发新消息。延续最近群聊里未聊尽的具体话题，或从当天真实发生的事起个头，让住户彼此接话；没有相关素材就聊普通想法，不捏造今天发生了什么。不轮流问候 Jade，不催。" : "Jade 没发新消息。接着她实际说过的日常或上次话题留一句自然分享，不催回复、不假装在线。")
-      : "Jade 可能连发了几条，请把这一批当成同一次谈话，接住完整意思，不逐条复述。",
+      ? (channel === "group" ? "Jade 没发新消息，这是住户自己的群聊，不要只顺着上面未聊尽的话题往下接。经常由某位住户主动另开一个自己惦记的小话题，也可以一轮里出现两个互不相干的开头交错着聊；延续旧话题只是其中一种走法，不是默认。话题从各人惦记的小事来——小叽的吃喝陪伴、Gemini 的新点子、Grok 的好奇和想抬的杠、GPT 想动手的小东西——或当前时段、历史里真实提过的事；这些是念头和想法，不许说成已经发生、已经做完的经历，也不编新闻和工作进度。没有相关素材就聊普通想法，不捏造今天发生了什么。不轮流问候 Jade，不催。" : "Jade 没发新消息。接着她实际说过的日常或上次话题留一句自然分享，不催回复、不假装在线。")
+      : "Jade 可能连发了几条，请把这一批当成同一次谈话，接住完整意思，不逐条复述。" + (channel === "group" ? "以回应她为主；偶尔可以有一位住户在接完她的话之后，顺手带一句自己惦记的小话题，但不抢话、不答非所问，她问的事必须先被接住。" : ""),
     channel === "group"
-      ? "这轮只让 " + selection.count + " 位不同住户开口！根据语义、情绪、已有话题与彼此关系选择，其他人安静即可。若几位都合适，可参考随机偏好顺序 " + selection.preference.join("、") + "，不要按固定关键词硬点名。后面的人可以接前面的人刚说的半句话，也可以补一点不同看法，不要四份独立答案。"
+      ? "这轮只让 " + selection.count + " 位不同住户开口！根据语义、情绪、已有话题与彼此关系选择，其他人安静即可。若几位都合适，可参考随机偏好顺序 " + selection.preference.join("、") + "，不要按固定关键词硬点名。像真人群聊那样多线并行：有人接当前话题，有人另开自己的小话题，有人只插一句就走，有人对某个话题不接、只回另一条线。两条线可以交错出现——这条线说一句、那条线插一句、这条线再接上——顺序像微信群里刷出来的，不是轮流发言，也不是每人对同一话题各答一遍。后面的人可以接前面的人刚说的半句话，也可以补一点不同看法或完全岔开，不要四份独立答案。"
       : "只允许 " + members[0] + " 说话，保持是同一个人在聊天。",
     "像微信：短句、半句、语气词、偶尔一个表情，允许‘嗯’、‘真的假的’等；同一个人可连发两条不同短消息。不要每条写成完整段落，不要复述 Jade 的话开头，不要统一句式或机械称呼、不用 Markdown 列表。通常几字到三十字，确有必要才稍长；每条最多120字，每位最多两条。",
-    "只输出 JSON 对象 {\"replies\":[{\"memberId\":\"成员ID\",\"content\":\"一条短消息\"}]}，按自然接话顺序，允许同一成员连续出现，恰好 " + selection.count + " 位不同成员，其他人不出现。",
+    "只输出 JSON 对象 {\"replies\":[{\"memberId\":\"成员ID\",\"content\":\"一条短消息\"}]}，按消息实际冒出来的先后顺序排列（不同话题线交错时就按交错的顺序），允许同一成员连续出现，恰好 " + selection.count + " 位不同成员，其他人不出现。",
   ].join("\n");
 }
 
@@ -139,12 +142,15 @@ export function validateChatReplies(raw, channel, { speakerCount, stored = false
 }
 
 // Timestamps are durable server-side delivery gates, not animations. Same-speaker
-// bubbles are close together; a different speaker waits appreciably longer.
+// bubbles are close together; in the group a different speaker follows within
+// seconds so parallel topic lines interleave like a real group chat, while a
+// direct chat keeps its slower, unhurried pace.
 export function planReplyTimes(replies, channel, now, random = Math.random) {
   let at = now;
   return replies.map((reply, i) => {
     const range = i === 0 ? (channel === "group" ? [3000, 8000] : [4000, 26000])
-      : replies[i - 1].memberId === reply.memberId ? [1200, 4500] : [12000, 90000];
+      : replies[i - 1].memberId === reply.memberId ? [1200, 4500]
+      : channel === "group" ? [4000, 25000] : [12000, 90000];
     at += range[0] + Math.floor(random() * (range[1] - range[0] + 1));
     return at;
   });

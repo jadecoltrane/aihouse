@@ -12,7 +12,7 @@ import * as schema from "../server/src/schema.ts";
 
 const rand = n => () => n;
 assert.deepEqual([.1,.5,.9,.99].map(n=>pickChatSpeakers("group",false,rand(n)).count),[1,2,3,4]);
-assert.deepEqual([.1,.8,.99].map(n=>pickChatSpeakers("group",true,rand(n)).count),[2,3,4]);
+assert.deepEqual([.1,.5,.9].map(n=>pickChatSpeakers("group",true,rand(n)).count),[2,3,4],"autonomous group chat is mostly three voices, often four");
 assert.deepEqual(pickChatSpeakers("gpt",false,rand(.99)),{count:1,preference:["gpt"]});
 const short = [{memberId:"chii",content:"嗯"}, {memberId:"chii",content:"先吃点东西？"}, {memberId:"gpt",content:"真的，先别急。"}];
 assert.deepEqual(validateChatReplies(short,"group",{speakerCount:2}),short);
@@ -25,9 +25,13 @@ assert.throws(()=>validateChatReplies(short,"chii"));
 const prompt=naturalConversationPrompt("group",false,pickChatSpeakers("group",false,rand(.5)));
 assert.match(prompt,/只让 2 位不同住户开口/);assert.match(prompt,/不派活、不建项目/);
 assert.match(prompt,/不要编造 Jade 的经历/);assert.match(prompt,/不逐条复述/);
+assert.match(prompt,/多线并行/);assert.match(prompt,/顺手带一句自己惦记的小话题/);
+const autoPrompt=naturalConversationPrompt("group",true,pickChatSpeakers("group",true,rand(.5)));
+assert.match(autoPrompt,/不要只顺着上面未聊尽的话题/);assert.match(autoPrompt,/两个互不相干的开头交错/);
+assert.match(autoPrompt,/不许说成已经发生/);assert.doesNotMatch(autoPrompt,/延续最近群聊里未聊尽/);
 assert.match(conversationPrompt("group"),/各一条/,"meeting's old strict prompt is intact");
 const low=planReplyTimes(short,"group",0,rand(0)), high=planReplyTimes(short,"group",0,rand(.99999));
-assert.deepEqual(low,[3000,4200,16200]); assert.ok(high[2]-high[1]>=89000);
+assert.deepEqual(low,[3000,4200,8200]); assert.ok(high[2]-high[1]>=4000&&high[2]-high[1]<=25000,"group bubbles from different speakers land 4-25s apart");
 assert.ok(planReplyTimes([{memberId:"gpt",content:"嗯"}],"gpt",0,rand(.9))[0]>20000);
 
 const dir=mkdtempSync(join(tmpdir(),"aihouse-natural-chat-")), path=join(dir,"test.db");
@@ -76,7 +80,7 @@ try {
   assert.equal(stored.replies.length,0);assert.equal(await count("group"),0);
   assert.doesNotMatch(JSON.stringify(stored),/先吃点东西|真的，先别急/);
   const times=JSON.parse(file.query("SELECT reply_times_json FROM daily_chat_turns WHERE seq=?").get(stored.seq).reply_times_json);
-  assert.ok(times[0]>now&&times[1]>times[0]&&times[2]-times[1]>=12000);
+  assert.ok(times[0]>now&&times[1]>times[0]&&times[2]-times[1]>=4000&&times[2]-times[1]<=25000);
   // Close after generation and before delivery. No client timer or new model
   // call is necessary. The first two messages stay distinct from future ones.
   restart();now=times[0];assert.equal((await list("group"))[0].replies.length,1);assert.equal(await count("group"),1);
@@ -127,14 +131,15 @@ try {
     if(input.channel==="group"){
       autonomousGroup++;assert.ok(input.history.some(h=>h.messages.includes(a.message)));
       assert.ok(input.facts.work.some(f=>f.topic==="真实施工"&&f.day==="2030-03-01"));
-      return [{memberId:"gemini",content:"桂花茶这个我记得"},{memberId:"chii",content:"下次聊茶呀"}];
+      assert.equal(input.selection.count,3);
+      return [{memberId:"gemini",content:"桂花茶这个我记得"},{memberId:"grok",content:"说起来我惦记个事"},{memberId:"chii",content:"下次聊茶呀"}];
     }
     return [{memberId:input.channel,content:"早"}];
   };
   await catchUpDailyChat(ctx,auto,clock,"scheduled",rand(.5));
   await catchUpDailyChat(ctx,auto,clock,"catchup",rand(.5));
   assert.equal(autonomousGroup,1);
-  assert.ok((await list("group")).some(t=>t.kind==="scheduled_group"&&t.replyCount===2&&t.replies.length===0));
+  assert.ok((await list("group")).some(t=>t.kind==="scheduled_group"&&t.replyCount===3&&t.replies.length===0));
   assert.equal(file.query("PRAGMA foreign_key_check").all().length,0);
   console.log("PASS: random speaker distribution, short multi-bubble replies, real evidence and isolated memory, durable debounce/dedup/claim, server delivery gating, exact prefix read, restart recovery before/after inference, Jade interleaves with delayed replies, clear removes pending, hourly queue recovery and contextual automatic chat");
 } finally { Date.now=oldNow;file.close();rmSync(dir,{recursive:true,force:true}); }
