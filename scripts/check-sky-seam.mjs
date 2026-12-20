@@ -61,11 +61,13 @@ for (const [x, y, r] of arcs) {
   }
 }
 assert(edgeStars > 0, "fixture must actually contain edge stars to prove wrap");
-// 蓝加紫一条渐变（2026-12-21）：蓝紫天顶、地平线一条细淡粉线，
-// 无纹理无波纹；星星尺寸不变（小而清晰）。
+// 蓝加紫一条渐变（2026-12-21）：蓝紫天顶、地平线无光带（细淡粉线
+// 已按主人要求去掉），无纹理无波纹；星星尺寸不变（小而清晰）。
 assert.deepEqual(stops[0], [0, "#3d4478"], "zenith must be blue-purple");
-assert(stops.some(([at, color]) => at === .50 && color === "#c2a4bc"),
-  "horizon keeps one thin mauve-pink line");
+assert(stops.some(([at, color]) => at === .50 && color === "#8286b2"),
+  "horizon stays blue-purple, no light band");
+assert(stops.every(([, hex]) => parseInt(hex.slice(5, 7), 16) >= parseInt(hex.slice(1, 3), 16)),
+  "every night stop stays in the blue-purple family, never pink");
 // 天空纹理回归：天气云幕不许再用正弦层画波纹，星星不许空间闪烁种子。
 assert(!shader.includes("sin(d.x*8"), "weather veil must stay flat, no wavy sine layer");
 assert(!shader.includes("seed=sin(dot(d"), "no spatial twinkle seed texturing the horizon");

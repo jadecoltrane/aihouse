@@ -13,6 +13,10 @@ const look=phaseLook("dusk");
 const sky=createCoastalDuskSky();assert(sky&&!sky.generateMipmaps);
 assert.equal(stops[0][0],0);assert.equal(stops.at(-1)[0],1);
 assert(stops.every(([_,hex])=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)].every(v=>v<222)));
+// 地平线无光带（2026-12-21 主人要求去掉细淡粉线）：每个停点都留在
+// 蓝紫族（蓝通道不低于红通道），不许再出现粉色峰。
+assert(stops.every(([_,hex])=>parseInt(hex.slice(5,7),16)>=parseInt(hex.slice(1,3),16)),
+  "every dusk stop stays blue-purple, no pink horizon band");
 for(const w of [true,false]){
  const {color,near,far}=coastalHorizon("dusk",look.fogNear,look.fogFar,w,look.bg);
  assert.equal(color,look.bg);
@@ -24,4 +28,4 @@ for(const w of [true,false]){
 assert.equal(clouds.length,0,"dusk sky is a clean gradient, no painted cloud ribbons");
 assert.equal(moon.length,0,"crescent moon lives in the sky shader, not the dusk canvas");
 sky.dispose();
-console.log("Dusk blue-purple strip: clean gradient, no texture, fog meets the mauve horizon.");
+console.log("Dusk blue-purple strip: clean gradient, no texture, no horizon light band, fog meets the blue-purple gradient.");

@@ -108,16 +108,17 @@ export function createCoastalMorningSky() {
 /**
  * Coastal dusk sky (Jade 2026-12-21): back to the earlier blue-plus-
  * purple strip -- one clean smooth gradient, blue-purple zenith and
- * mid-sky, the gentle dusk warmth kept only as a thin mauve-peach
- * line at the horizon. No cloud ribbons, no texture of any kind.
+ * mid-sky easing through the horizon with no light band there (the
+ * thin mauve-peach horizon line was removed at her request the same
+ * night). No cloud ribbons, no texture of any kind.
  */
 export function createCoastalDuskSky(){
   const canvas=document.createElement("canvas");
   const w=canvas.width=1024,h=canvas.height=512,ctx=canvas.getContext("2d");
   if(!ctx)return null;
   const gradient=ctx.createLinearGradient(0,0,0,h);
-  for(const [stop,tint] of [[0,"#3f4470"],[.24,"#5b5f94"],[.40,"#7f7cae"],[.475,"#a58bb4"],[.50,"#d9a8b8"],
-    [.525,"#dba294"],[.56,"#9c8098"],[.62,"#8d7ba2"],[.75,"#5f6390"],[1,"#454a74"]] as const){
+  for(const [stop,tint] of [[0,"#3f4470"],[.24,"#5b5f94"],[.40,"#7f7cae"],[.475,"#8d88b2"],[.50,"#8f8ab4"],
+    [.525,"#8883ac"],[.56,"#7c76a2"],[.62,"#6f6b98"],[.75,"#5f6390"],[1,"#454a74"]] as const){
     gradient.addColorStop(stop,tint);
   }
   ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
@@ -143,13 +144,14 @@ export function createCoastalEveningSky() {
   const g=ctx.createLinearGradient(0,0,0,h);
   // Blue-plus-purple strip (Jade 2026-12-21): back to the earlier
   // blue/purple gradient -- one clean smooth strip, no texture, no
-  // wavy bands. The gentle dusk tone survives in the palette only:
-  // blue-purple zenith and mid-sky, one thin mauve-pink line at the
+  // wavy bands, and no light band at the horizon either (the thin
+  // mauve-pink line was removed at her request the same night):
+  // blue-purple zenith and mid-sky easing straight through the
   // horizon, never a pink wash and never a black abyss. Stars stay
   // small and clear on top; the crescent moon is drawn in the sky
   // shader with no halo. Foreground villa/palms/lawn are untouched.
-  for(const [at,color] of [[0,"#3d4478"],[.28,"#565e96"],[.44,"#7a7fb0"],[.485,"#9a8fb4"],[.50,"#c2a4bc"],
-    [.515,"#9d8cae"],[.56,"#646a96"],[.65,"#4a5078"],[.80,"#3c4166"],[1,"#343a5e"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#3d4478"],[.28,"#565e96"],[.44,"#7a7fb0"],[.50,"#8286b2"],
+    [.56,"#646a96"],[.65,"#4a5078"],[.80,"#3c4166"],[1,"#343a5e"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);

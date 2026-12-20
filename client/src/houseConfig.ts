@@ -130,8 +130,9 @@ export const PHASE_LOOK: Record<
   },
   dusk: {
     // Blue-purple dusk strip (Jade 2026-12-21): bg/fog follow the
-    // mauve horizon line of the clean gradient, warm contrast kept.
-    bg: "#9c8098", fogNear: 66, fogFar: 118,
+    // blue-purple gradient below the horizon -- no pink light band
+    // left for the fog to echo, warm contrast kept in the lighting.
+    bg: "#7c76a2", fogNear: 66, fogFar: 118,
     hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.12,
     sunColor: 0xffd1b8, sunIntensity: 1.35, sunPos: [-15.5, 7.6, 8.8], shadowIntensity: .52, fillColor: 0xfff6ee, fillIntensity: 0.81,
     glassEmissive: 0.014, lampEmissive: 1.0, glowOpacity: 0.27,
