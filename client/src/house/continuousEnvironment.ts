@@ -77,6 +77,8 @@ export function createContinuousSky(){
       }
       const hex=new T.Color(phaseLook(PHASES[i]!).bg).getHex();
       const fallback=new T.DataTexture(new Uint8Array([hex>>16&255,hex>>8&255,hex&255,255]),1,1);
+      fallback.wrapS=T.RepeatWrapping;fallback.wrapT=T.ClampToEdgeWrapping;
+      fallback.generateMipmaps=false;fallback.minFilter=T.LinearFilter;fallback.magFilter=T.LinearFilter;
       fallback.colorSpace=T.SRGBColorSpace;fallback.needsUpdate=true;return fallback;
     });
   const uniforms={
@@ -105,17 +107,29 @@ export function createContinuousSky(){
       uniform float weatherCloud,weatherMist,weatherRain,weatherSnow,afterRain;
       varying vec3 direction;
       vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)*0.159154943+.5,asin(clamp(d.y,-1.,1.))*.318309886+.5);}
+      // Seam-free sampling (Jade 2026-12-21, 天上的竖线): atan wraps u
+      // 1->0 at one azimuth, so the implicit screen-space derivative of
+      // u spikes by a full turn on that column and mobile GPUs paint it
+      // as a faint vertical line -- one for uv (morning/day) and a
+      // second, rotated one for nUV (dusk/night). Hand the sampler
+      // explicit gradients with the wrap removed from the derivative;
+      // with RepeatWrapping on longitude the sample itself is then
+      // periodic and no azimuth can draw a line, at any camera angle.
+      vec2 seamGrad(vec2 g){g.x-=round(g.x);return g;}
+      vec3 skySample(sampler2D map,vec2 uv){
+        return textureGrad(map,uv,seamGrad(dFdx(uv)),seamGrad(dFdy(uv))).rgb;
+      }
       void main(){
         vec3 d=normalize(direction);
         vec2 uv=skyUV(d);
         float c=cos(nightRotation),s=sin(nightRotation);
         vec2 nUV=skyUV(vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z));
         vec3 col=vec3(0.);
-        if(weights.x>0.)col+=texture2D(morningMap,uv).rgb*weights.x;
-        if(weights.y>0.)col+=texture2D(dayMap,uv).rgb*weights.y;
-        if(weights.z>0.)col+=texture2D(duskMap,nUV).rgb*weights.z;
+        if(weights.x>0.)col+=skySample(morningMap,uv)*weights.x;
+        if(weights.y>0.)col+=skySample(dayMap,uv)*weights.y;
+        if(weights.z>0.)col+=skySample(duskMap,nUV)*weights.z;
         if(weights.w>0.){
-          vec3 night=texture2D(nightMap,nUV).rgb;
+          vec3 night=skySample(nightMap,nUV);
           float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
           float seed=sin(dot(d,vec3(47.3,67.1,91.7)))*2.8+sin(dot(d,vec3(103.5,-57.9,33.7)));
           night*=1.+star*.10*sin(clock*.65+seed);

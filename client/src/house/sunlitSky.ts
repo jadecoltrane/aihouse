@@ -198,7 +198,14 @@ export function createCoastalEveningSky() {
     const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.42:.50;
     const opacity=(bright?.95:i%4===0?.82:horizonStar?.55:.66)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(235,240,255,${opacity})`;
-    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    // Periodic in longitude like the other three phase maps (their
+    // wisps/ribbons already draw at x-w, x, x+w): a star clipped by
+    // the canvas edge must reappear on the opposite edge, or the
+    // equirect seam cuts it in half and the cut reads as a vertical
+    // tick in the night sky (Jade 2026-12-21).
+    for(const dx of x<4||x>w-4?[-w,0,w]:[0]){
+      ctx.beginPath();ctx.arc(x+dx,y,r,0,Math.PI*2);ctx.fill();
+    }
   }
   const tex=new T.CanvasTexture(canvas);
   tex.mapping=T.EquirectangularReflectionMapping;
