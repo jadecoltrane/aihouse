@@ -15,6 +15,10 @@ const residents = attachVillaResidents(scene, {
 residents.update("daily");
 residents.update("daily", true);
 residents.update("coast");
+// 远景层（show/coast，方案 A）不加载任何住户模型，
+// 点房子进中景（f2/daily）才开始逐个加载。
+residents.update("show");
+residents.update("show");
 assert.equal(requests.length, 0);
 residents.update("f2");
 residents.update("daily");

@@ -16,7 +16,7 @@ const entries:Entry[]=[
  * 命中物祖先链没有楼层命名时的兜底（居民模型、无名家具/装饰）：
  * 落点在主楼或茶室平面内就按高度归层，免得点在某层的人/物上被
  * 当成「房子外边」，双击该层跳不过去。平面外（庭院/海边/天空）
- * 仍返回 null，走双击回日常那一路。
+ * 仍返回 null，走双击空白退一层那一路。
  */
 const floorByPoint=(p:THREE.Vector3):"f1"|"f2"|"f3"|null=>{
   const inRect=(r:{x0:number;x1:number;z0:number;z1:number})=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1;
@@ -67,7 +67,9 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     for(const m of markers){
       const {entry,node}=m;
       const group=groups[entry.group];
-      let shown=!pure&&!!group&&visible(group)&&view!=="show";
+      // 工作台热点只在中景亮：远景单击房子是进屋，近景是聊天，
+      // 两层都不该冒出家具热点抢手势（方案 A）。
+      let shown=!pure&&!!group&&visible(group)&&view!=="show"&&view!=="coast"&&view!=="focus";
       projected.copy(entry.point).project(camera);
       m.x=(projected.x+1)*rect.width/2;m.y=(1-projected.y)*rect.height/2;
       m.depth=camera.position.distanceTo(entry.point);
@@ -95,7 +97,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     }
     if(!hit)return null;
     const p=hit.point;
-    if(!pure&&groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"){
+    if(!pure&&groups.furn_1f&&visible(groups.furn_1f)&&view!=="show"&&view!=="coast"&&view!=="focus"){
       if(Math.abs(p.x-journal.x)<.22&&Math.abs(p.z-journal.z)<.18&&Math.abs(p.y-journal.y)<.16)return "journal";
       if(Math.hypot(p.x-dining.x,p.z-dining.z)<.51&&p.y>FLOOR_Y.f1+.32&&p.y<FLOOR_Y.f1+.75)return "projects";
     }

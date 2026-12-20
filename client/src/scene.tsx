@@ -34,7 +34,7 @@ import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
 import { shanghaiHour, CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
-import { createTapTracker, createFloorDoubleTap, routeVillaTap, type SceneAction } from "./villaInteraction";
+import { createTapTracker, createFloorDoubleTap, createPinchRetreat, layerForView, routeVillaTap, type SceneAction } from "./villaInteraction";
 import { createVillaPicking } from "./villaPicking";
 import {
 CAMERA_CONFIG,
@@ -66,8 +66,11 @@ type RoomName,
 
 /**
  * 粉色别墅娃娃屋 3D 场景（阶段三）：houseLayout v2 房子壳 + 相机。
- * 默认日常背面剖面态（北偏东 az=10.5°）、房子占满竖屏，单指 360° 旋转
- * 转到南面看完整外立面，既有视角平滑推近＋墙体升降联动。
+ * 分层视角方案 A（Jade 2026-12-21）：默认远景完整外壳（show，
+ * 不加载住户模型），单击房子进中景剖面（daily）看小人活动，
+ * 双击楼层只看该层，单击住户进近景；双击空白或双指捏合缩小
+ * 逐层退回（近景→中景→远景），不设远景按钮。单指 360° 旋转，
+ * 既有视角平滑推近＋墙体升降联动。
  * 相机防抖按 v60 原则：clampPan 在 controls.update 之后
  * 且 tween 期间跳过（先立 tween 再夹平移，不单帧瞬移）、
  * tween 前清 OrbitControls 的 _sphericalDelta/_panOffset
@@ -484,7 +487,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     let pointerMoving = false;
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,pickResident:residents.pick,onAction:action=>propsRef.current.onSceneAction(action)});
-    const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap();
+    const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap(),pinch=createPinchRetreat();
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
@@ -500,11 +503,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // 飞行中按下先停住镜头，这次点击照常算数，不再因「正在飞」被判无效。
       tween=null;
       if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))invalidateTap();
+      if(e.pointerType==="touch")pinch.down(sample(e));
       picker.hide();
     };
     const move=(e:PointerEvent)=>{
       // Coalesced samples detect an out-and-back drag even between frames.
       if(!e.buttons&&e.pointerType!=="touch")return;
+      if(e.pointerType==="touch")pinch.move(sample(e));
       for(const point of e.getCoalescedEvents?.()??[])if(!taps.move(sample(point)))invalidateTap();
       if(taps.move(sample(e)))e.stopImmediatePropagation();
       else invalidateTap();
@@ -512,6 +517,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const up=(e:PointerEvent)=>{
       const s=sample(e);
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
+      // 双指捏合缩小松开结算：退一层（远景已是最外层，照常缩放）。
+      if(e.pointerType==="touch"&&pinch.up(s)
+        &&layerForView(propsRef.current.floorView,propsRef.current.focusMember)!=="far"){
+        invalidateTap();
+        propsRef.current.onSceneAction("retreat");
+      }
       const kind=taps.up(s);
       if(kind!=="tap"){
         invalidateTap();
@@ -519,10 +530,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         return;
       }
       const action=picker.pick(s.x,s.y,propsRef.current.floorView,propsRef.current.pure);
-      const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor,doubleOutside);
+      const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor,doubleOutside,
+        layerForView(propsRef.current.floorView,propsRef.current.focusMember));
       if(routed)propsRef.current.onSceneAction(routed);
     };
-    const cancel=(e:PointerEvent)=>{if(taps.cancel(e.pointerId))invalidateTap();};
+    const cancel=(e:PointerEvent)=>{pinch.cancel(e.pointerId);if(taps.cancel(e.pointerId))invalidateTap();};
     const outsideDown=(e:PointerEvent)=>{if(e.target!==canvas){if(e.pointerType==="touch")outsideTouches.add(e.pointerId);invalidateTap();}};
     const outsideUp=(e:PointerEvent)=>{outsideTouches.delete(e.pointerId);if(e.target!==canvas)cancel(e);};
     const wheel=()=>{invalidateTap();tween=null;};
@@ -552,7 +564,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         catch { controlsInternals._pointers.length = 0; }
       }
       pointerMoving = false;
-      outsideTouches.clear();taps.reset();invalidateTap();
+      outsideTouches.clear();taps.reset();pinch.reset();invalidateTap();
     };
     document.addEventListener("pointercancel", rescuePointer);
     window.addEventListener("blur", resetPointers);
@@ -642,8 +654,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if (!cameraPlaced) {
         cameraPlaced = true;
         const saved = loadSavedCameraView();
-        if (saved) {
-          // 重开后回到刚才看的角度，不丢视角。
+        if (saved && saved.floorView === "show") {
+          // 方案 A：进来默认远景，只恢复远景时转好的角度；
+          // 上次停在中/近景也回远景完整房子，点房子再进屋。
           camera.position.set(saved.position[0], saved.position[1], saved.position[2]);
           controls.target.set(saved.target[0], saved.target[1], saved.target[2]);
           camera.fov = saved.fov;
@@ -882,7 +895,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     <div
       ref={wrapRef}
       className="absolute inset-0 [contain:strict] [transform:translateZ(0)]"
-      aria-label="别墅场景：短按家具，双击楼层切换，双击房子外边回日常，纯净观赏时长按恢复控件"
+      aria-label="别墅场景：远景单击房子进屋，中景双击楼层只看该层，单击住户看近景，双击空白或双指捏合缩小退一层，纯净观赏时长按恢复控件"
     />
   );
 });

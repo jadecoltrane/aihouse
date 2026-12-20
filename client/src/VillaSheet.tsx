@@ -70,7 +70,7 @@ export function VillaSurface({label,onClose,children,transparent=false}:{
 }) {
   const {overlay,layout,kbUp}=useViewport(onClose);
   return <div ref={overlay} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}
-    className={"villa-sheet-overlay villa-surface"+(kbUp?" villa-sheet-keyboard":"")}>
+    className={"villa-sheet-overlay villa-surface"+(transparent?" is-transparent":"")+(kbUp?" villa-sheet-keyboard":"")}>
     <section className={transparent?"resident-visit":"villa-phone"}
       style={layout ? {
         "--safe-bottom": layout.safeBottom+"px",

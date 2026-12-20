@@ -248,7 +248,9 @@ function release(root:THREE.Object3D){
 }
 function visible({id,floor}: Resident["spot"], v: FloorView, focus?: VillaActor | null) {
  if (v === "focus") return id === focus;
- return v==="daily"||v==="open"||v==="show"||v===`f${floor}`||(floor===1&&v==="living");
+ // 远景（show/coast，方案 A）不显示也不加载住户：update 只给
+ // visible 的住户排加载，远景一个都不排，点房子进中景才加载。
+ return v==="daily"||v==="open"||v===`f${floor}`||(floor===1&&v==="living");
 }
 function shadowTexture(){
  const pixels=new Uint8Array(48*48*4);

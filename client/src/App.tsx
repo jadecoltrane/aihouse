@@ -9,11 +9,10 @@ import { residentSpots } from "./villaResidents";
 import { RESIDENT_IDS } from "./galgame";
 import { PhoneButton, ResidentVisit, VillaPhone, type PhoneTab } from "./VillaPhone";
 import { HouseView, useRoomJournal } from "./RoomJournal";
-import { loadSavedCameraView } from "./cameraView";
 import { Scene3D } from "./scene";
 import { useMinuteClock, loadWeatherCity, saveWeatherCity, useCityWeather, resolveShanghaiWeather, shanghaiHour, type WeatherMode } from "./weather";
 import { VillaHud } from "./VillaHud";
-import { isMemberChatId, type MemberChatId, type SceneAction, type DayMode } from "./villaInteraction";
+import { isMemberChatId, layerForView, retreatView, type MemberChatId, type SceneAction, type DayMode } from "./villaInteraction";
 import "./villaUI.css";
 import {
 PHASE_LOOK,
@@ -58,10 +57,13 @@ export function App() {
   const now = useMinuteClock();
   const dayPhase = dayMode === "auto" ? dayPhaseForHour(shanghaiHour(now)) : dayMode;
   const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,reading,status,dayPhase);
-  const [saved] = useState(loadSavedCameraView);
-  const [floorView,setFloorView]=useState<FloorView>(saved?.floorView??"daily");
+  // 分层视角方案 A（Jade 2026-12-21 拍板）：进来默认远景
+  // （show 完整外壳、不加载住户），单击房子进中景 daily 看小人，
+  // 单击住户进近景；双击空白或捏合缩小逐层退回。不再恢复上次
+  // 停留的中/近景视角（远景角度仍由 scene 恢复，见 cameraView）。
+  const [floorView,setFloorView]=useState<FloorView>("show");
   const [floorViewSignal,setFloorViewSignal]=useState(0);
-  const [focusRoom,setFocusRoom]=useState<RoomName|null>(saved?.focusRoom??null);
+  const [focusRoom,setFocusRoom]=useState<RoomName|null>(null);
   const goFloorView=useCallback((view:FloorView)=>{
     setFocusRoom(null);setFloorView(view);
     setFloorViewSignal(n=>n+1);
@@ -72,17 +74,31 @@ export function App() {
   const phone = page?.kind === "phone";
   const close = useCallback(() => setPage(null), []);
   const openCard = useCallback((id:string) => {
-    if (isMemberChatId(id)) setPage({kind:"focus", member:id});
-  }, []);
+    if (!isMemberChatId(id)) return;
+    // 从远景点头像直达近景时，中景 daily 垫在下面，
+    // 退层（捏合/双击空白/返回）落回中景而不是跳回远景。
+    if (layerForView(floorView) === "far") goFloorView("daily");
+    setPage({kind:"focus", member:id});
+  }, [floorView, goFloorView]);
   const openDrawer = useCallback(() => setPage({kind:"phone",tab:"主页"}), []);
   const onSceneAction = useCallback((action: SceneAction) => {
     if (action === "restore") { setPure(false); return; }
+    if (action === "enter-house") { goFloorView("daily"); return; }
+    if (action === "retreat") {
+      // 近景退回进来时的中景视角；中景子视角退回整栋 daily；
+      // daily 退回远景 show；远景已是最外层，不动。
+      if (member) { close(); return; }
+      const back = retreatView(floorView);
+      if (back) goFloorView(back);
+      return;
+    }
     if (action === "journal" || action === "projects") {
-      setPage({kind:"phone",tab:"工作台"}); return;
+      if (!member) setPage({kind:"phone",tab:"工作台"});
+      return;
     }
     if (isMemberChatId(action)) { openCard(action); return; }
-    goFloorView(action);
-  }, [goFloorView, openCard]);
+    if (!member) goFloorView(action);
+  }, [goFloorView, openCard, member, floorView, close]);
   useEffect(() => {
     if (!pure) return;
     const restore = (event: KeyboardEvent) => { if (event.key === "Escape") setPure(false); };
@@ -92,7 +108,10 @@ export function App() {
   return <div data-phase={dayPhase} className={"villa-app relative h-[100dvh] overflow-hidden overscroll-none text-[var(--text)]"+(pure?" villa-pure":"")}
     style={{background:PHASE_LOOK[dayPhase].bg,transition:"background 0.8s ease"}}>
     <DailyChatPresence/>
-    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={!!page}
+    {/* 近景时画布保持可交互：旋转看住户、双击空白/捏合缩小退回
+        中景都走画布手势，聊天面板自己盖住底部（见 VillaSheet
+        透明层指针穿透）。只有手机面板打开时才 inert 画布。 */}
+    <main aria-label="粉色别墅娃娃屋" className="absolute inset-0" inert={phone}
       onDragStart={(e: DragEvent<HTMLElement>)=>e.preventDefault()}>
       <Scene3D panelHeight={phone ? 100 : member ? 52 : 0} weather={weather} autoTime={dayMode==="auto"}
         dayPhase={dayPhase} floorView={member ? "focus" : floorView}

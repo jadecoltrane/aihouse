@@ -1,7 +1,7 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,routeVillaTap,dockRing} from "../client/src/villaInteraction.ts";
+import {createTapTracker,createFloorDoubleTap,createPinchRetreat,layerForView,retreatView,routeVillaTap,dockRing} from "../client/src/villaInteraction.ts";
 import {residentSpots} from "../client/src/villaResidents.ts";
 import {ROOM_FOCUS,dayPhaseForHour} from "../client/src/houseConfig.ts";
 import {clockWeights} from "../client/src/house/continuousEnvironment.ts";
@@ -71,17 +71,77 @@ test("only an uninterrupted same-floor pair changes floor; objects remain immedi
  assert.equal(route("journal",400,true),null);
  assert.equal(route("f3",420,true),null);assert.equal(route("f3",650,true),"f3");
 });
-test("double tap outside the house returns to daily; floor and outside pairs never mix",()=>{
+test("double tap outside the house retreats one layer; floor and outside pairs never mix",()=>{
  const d=createFloorDoubleTap(),o=createFloorDoubleTap(),route=(a,time,pure=false,pointer="touch")=>routeVillaTap(a,s(1,10,10,time),pointer,pure,d,o);
- assert.equal(route(null,10),null);assert.equal(route(null,160),"daily");
+ assert.equal(route(null,10),null);assert.equal(route(null,160),"retreat");
  // A floor tap between two outside taps breaks the outside pair.
  assert.equal(route(null,300),null);assert.equal(route("f1",340),null);assert.equal(route(null,380),null);
- assert.equal(route(null,420),"daily");
+ assert.equal(route(null,420),"retreat");
  // An object tap also breaks the pair; a single outside tap does nothing.
  assert.equal(route(null,600),null);assert.equal(route("journal",640),"journal");assert.equal(route(null,680),null);
  // Pure (hidden UI) keeps the outside double tap; a different pointer type does not pair.
- assert.equal(route(null,1100,true),null);assert.equal(route(null,1200,true),"daily");
+ assert.equal(route(null,1100,true),null);assert.equal(route(null,1200,true),"retreat");
  assert.equal(route(null,1400,false,"mouse"),null);assert.equal(route(null,1500),null);
+});
+test("layered views plan A: far tap enters, mid floor double-tap, near double-tap retreats",()=>{
+ // Layer mapping and one-step retreat targets.
+ assert.equal(layerForView("show"),"far");assert.equal(layerForView("coast"),"far");
+ assert.equal(layerForView("daily"),"mid");assert.equal(layerForView("f2"),"mid");
+ assert.equal(layerForView("daily","chii"),"near");assert.equal(layerForView("focus"),"near");
+ assert.equal(retreatView("daily"),"show");
+ assert.equal(retreatView("f1"),"daily");assert.equal(retreatView("f2"),"daily");assert.equal(retreatView("f3"),"daily");
+ assert.equal(retreatView("open"),"daily");assert.equal(retreatView("living"),"daily");assert.equal(retreatView("studio"),"daily");
+ assert.equal(retreatView("show"),null);assert.equal(retreatView("coast"),null);
+ // Far: one tap anywhere on the house enters the mid layer, even in pure mode.
+ const d=createFloorDoubleTap(),o=createFloorDoubleTap();
+ const far=(a,time,pure=false)=>routeVillaTap(a,s(1,10,10,time),"touch",pure,d,o,"far");
+ assert.equal(far("f2",10),"enter-house");
+ assert.equal(far("journal",100),"enter-house");
+ assert.equal(far("f1",200,true),"enter-house");
+ assert.equal(far(null,300),null);
+ // Near: double-tap the room retreats to mid; single floor/object taps do nothing;
+ // tapping another resident still switches.
+ const near=(a,time,pure=false)=>routeVillaTap(a,s(1,10,10,time),"touch",pure,d,o,"near");
+ assert.equal(near("f1",1000),null);assert.equal(near("f1",1150),"retreat");
+ assert.equal(near("journal",1300),null);
+ assert.equal(near("gemini",1400),"gemini");
+ assert.equal(near("gemini",1500,true),null);
+});
+test("pinch shrink retreats once on release; spread, small or three-finger pinches do not",()=>{
+ const p=createPinchRetreat();
+ // Spread apart (zoom in): no retreat.
+ p.down(s(1,0,0,0));p.down(s(2,100,0,0));p.move(s(2,160,0,50));
+ assert.equal(p.up(s(2,160,0,80)),false);p.up(s(1,0,0,90));
+ // Pinch together past the threshold: retreat on release, exactly once.
+ p.down(s(1,0,0,100));p.down(s(2,160,0,100));p.move(s(2,100,0,150));
+ assert.equal(p.up(s(2,100,0,180)),true);assert.equal(p.up(s(1,0,0,190)),false);
+ // A shallow pinch is just zooming out within the layer.
+ p.down(s(1,0,0,200));p.down(s(2,160,0,200));p.move(s(2,140,0,250));
+ assert.equal(p.up(s(2,140,0,280)),false);p.up(s(1,0,0,290));
+ // Fingers starting too close together never count (jitter guard).
+ p.down(s(1,0,0,300));p.down(s(2,40,0,300));p.move(s(2,10,0,350));
+ assert.equal(p.up(s(2,10,0,380)),false);p.up(s(1,0,0,390));
+ // A third finger cancels the gesture; cancel/reset clear state.
+ p.down(s(1,0,0,400));p.down(s(2,160,0,400));p.down(s(3,80,80,410));p.move(s(2,80,0,450));
+ assert.equal(p.up(s(2,80,0,480)),false);
+ p.cancel(1);p.cancel(3);
+ p.down(s(1,0,0,500));p.down(s(2,160,0,500));p.move(s(2,80,0,550));p.reset();
+ assert.equal(p.up(s(2,80,0,580)),false);
+});
+test("plan A wiring: default far view, no far button, far layer releases resident models",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
+ const [app,scene,lod,sheet,css]=await Promise.all([
+   source("App.tsx"),source("scene.tsx"),source("residentFarLod.ts"),source("VillaSheet.tsx"),source("villaUI.css")]);
+ assert.match(app,/useState<FloorView>\("show"\)/,"entry defaults to the far layer");
+ assert.doesNotMatch(app,/远景按钮|aria-label="[^"]*远景/,"no far-view button (Jade: pinch/double-tap only)");
+ assert.match(app,/inert=\{phone\}/,"near layer keeps the canvas interactive for retreat gestures");
+ assert.match(scene,/createPinchRetreat\(\)/);
+ assert.match(scene,/onSceneAction\("retreat"\)/);
+ assert.match(lod,/view === "show" \|\| view === "coast"/,"far layer branch exists");
+ assert.match(lod,/disposeFar\(\);/,"retreating to far releases mid-layer resident models");
+ assert.match(sheet,/is-transparent/);
+ assert.match(css,/\.villa-sheet-overlay\.is-transparent:not\(\.villa-sheet-keyboard\) \{pointer-events:none\}/);
 });
 test("ray picking uses frontmost visible floor without adding proxy meshes",()=>{
  const previous=globalThis.document;

@@ -39,7 +39,9 @@ export function farResidentFrame(dx: number, dy: number, dz: number, previousCol
 
 function inView(spot: Spot, view: FloorView, focus?: VillaActor | null) {
   if (view === "focus") return spot.id === focus;
-  return view === "daily" || view === "open" || view === "show" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
+  // 远景（show/coast，方案 A）不显示也不加载住户贴图，
+  // 点房子进中景才逐个加载。
+  return view === "daily" || view === "open" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
 }
 
 function makeContactTexture() {
@@ -221,6 +223,24 @@ export function attachVillaResidentLod(
     },
     update(camera: THREE.Camera, mobile: boolean, view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (closed) return;
+      // 远景层（show/coast，方案 A）：不加载任何住户模型；
+      // 从中景退回远景时释放中景模型（手机贴图/回退 GLB、
+      // 桌面整组 GLB）和近景大模型，再进中景重新逐个加载。
+      // 飞行途中先藏人、停稳再释放，免得墙还没合上人先消失。
+      // QA pilot 是显式 opt-in 的走路验证，不走分层释放。
+      if ((view === "show" || view === "coast") && !focus && !pilot) {
+        resetClose();
+        for (const resident of sprites.values()) resident.root.visible = false;
+        for (const resident of fallback.values()) resident.update("coast", moving, focus, dt, reduceMotion);
+        old?.update(view, moving, focus, dt, reduceMotion);
+        if (!moving) {
+          disposeFar();
+          old?.dispose();
+          old = undefined;
+          lodActive = false;
+        }
+        return;
+      }
       // The existing opt-in Mixamo QA pilot is not a stationary resident.
       if (!complete || !mobile || pilot) {
         if (lodActive) { disposeFar(); resetClose(); }

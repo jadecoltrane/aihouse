@@ -100,6 +100,11 @@
 }
 .villa-surface :is(button,summary,input,textarea):focus-visible {outline:2px solid #b0586e;outline-offset:1px}
 .villa-phone,.resident-visit {position:absolute;left:0;right:0;min-height:0;container-type:size}
+/* 近景透明层（方案 A）：空白处指针穿透到画布，旋转/双击空白/
+   捏合缩小退回中景都走画布手势；聊天面板、返回钮、头像列
+   照常可点。键盘拉起时整层不透明盖满，不穿透（防打字时误退层）。 */
+.villa-sheet-overlay.is-transparent:not(.villa-sheet-keyboard) {pointer-events:none}
+.villa-sheet-overlay.is-transparent :is(.visit-panel,.visit-back,.villa-dock) {pointer-events:auto}
 .villa-surface:has(.villa-phone) {background:#FAF5F7}
 .villa-surface {--composer-gap:10px}
 /* section 底距 = --composer-bottom − gap，内部 .phone-body 再补 gap 的
