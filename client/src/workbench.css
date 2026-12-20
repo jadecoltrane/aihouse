@@ -64,7 +64,6 @@
 .wb-proj-form{margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
 .wb-proj-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wb-proj-form-head h4{margin:0;font-size:14px;font-weight:700;color:#5a412d}
-.wb-proj-form-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
 .wb-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6e5540;font-weight:600}
 .wb-field input,.wb-field textarea,.wb-field select{width:100%;background:#fffaf2;border:1px solid #e5d1b4;border-radius:10px;padding:7px 9px;font-size:13px;font-weight:400;color:#4a3a2e}
 .wb-field textarea{resize:vertical;line-height:1.5}
@@ -139,7 +138,6 @@
 /* 作品集收割提醒：暖色小盒，不闪烁不轰炸 */
 .wb-harvest{margin-top:10px;padding:10px 11px;border-radius:12px;background:#fdf6e9;border:1px solid #ecd9b8;display:flex;flex-direction:column;gap:8px}
 .wb-harvest-title{margin:0;font-size:13px;font-weight:700;color:#6c4f31}
-.wb-harvest-hint{margin:0;font-size:12px;color:#8c735e;line-height:1.5}
 .wb-harvest textarea{width:100%;background:#fffdf8;border:1px solid #e7d1b6;border-radius:10px;padding:7px 9px;font-size:13px;color:#4a3a2e;resize:vertical}
 .wb-harvest-kept{margin:10px 0 0;font-size:12px;color:#7a624d}
 .wb-harvest-manual{margin-top:8px;min-height:32px;border:1px solid #e7d1b6;border-radius:999px;background:#fffdf8;font-size:12px;font-weight:700;color:#795b49;padding:5px 12px}

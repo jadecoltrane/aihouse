@@ -177,11 +177,6 @@ function HarvestBox({ card }: { card: Card }) {
       <p className="wb-harvest-title">
         {isMilestone ? "🎞️ 这一关过了，留进作品集吗？" : "🎞️ 这次拍板值得留进作品集吗？"}
       </p>
-      <p className="wb-harvest-hint">
-        {isMilestone
-          ? "给外人讲这一关，你最得意的一个改动、或者最纠结的取舍是什么？写一句就行，原样留作你的设计手记；不想写直接点「留这个」。"
-          : "点「留这个」，小叽就顺手把这次为什么这样选收进故事板，不用你事后再写。"}
-      </p>
       {isMilestone && (
         <textarea
           aria-label="设计手记，一句话就行（选填）"
@@ -189,7 +184,6 @@ function HarvestBox({ card }: { card: Card }) {
           maxLength={300}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="比如：最纠结的是……最后我选了……因为……"
         />
       )}
       <div className="wb-row">
@@ -325,11 +319,8 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
       </div>
 
       <h3 className="wb-title"><span className="wb-project">{projectOf(card)}</span>{titleOf(card)}</h3>
-      {waiting && !card.seen && <p className="wb-unseen-tag">还没看过 · 没看过不会自动继续</p>}
+      {waiting && !card.seen && <p className="wb-unseen-tag">还没看过</p>}
       <p className="wb-summary">{card.summary}</p>
-      {waiting && /里程碑/.test(card.title) && (
-        <p className="wb-hint">🎞️ 这是里程碑卡：你拍板过关后，会顺口问你一句设计手记，不想答可以跳过。</p>
-      )}
       {card.screenshotUrl && (
         <figure className="wb-shot">
           <img src={card.screenshotUrl} alt={card.screenshotCaption ?? "这一步的画面截图"} loading="lazy" />
@@ -379,7 +370,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
       )}
       {hasChecklist && (
         <div className="wb-checklist" role="group" aria-label="逐条确认放行">
-          <p className="wb-checklist-title">逐条确认（取消勾选即可暂缓，每条可顺手写一句说明）：</p>
+          <p className="wb-checklist-title">逐条确认</p>
           {items.map((item, idx) => {
             const isChecked = checkedItems[idx] ?? true;
             return (
@@ -406,7 +397,6 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
                   onChange={(e) =>
                     setItemNotes((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
                   }
-                  placeholder={isChecked ? "可补一句放行备注（选填）" : "写一句为什么暂缓或怎么改（选填）"}
                 />
               </div>
             );
@@ -415,7 +405,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
       )}
       {waiting && pausing ? (
         <div className="wb-criteria">
-          <label>先停的原因（选填）<textarea {...FIELDS.decideWorkbenchCard.note} rows={2} value={pauseNote} onChange={e=>setPauseNote(e.target.value)} placeholder="还缺什么，什么时候再看？" /></label>
+          <label>先停的原因（选填）<textarea {...FIELDS.decideWorkbenchCard.note} rows={2} value={pauseNote} onChange={e=>setPauseNote(e.target.value)} /></label>
           <div className="wb-row"><button className="wb-btn" disabled={busy} onClick={()=>setPausing(false)}>取消</button>
           <button className="wb-btn wb-btn-main" disabled={busy} onClick={()=>void decide("pause")}>确认先停</button></div>
           {error && <p role="alert">{error}</p>}
@@ -436,15 +426,13 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
         <div className="wb-actions">
           {rollbackConfirm ? (
             <div className="wb-rollback-box">
-              <p className="wb-hint">不会自动删掉本地改动。点确认后会通知小叽帮你安全退回推荐版本并保留现场。</p>
-              <input
+                    <input
                 type="text"
                 className="wb-rollback-input"
                 aria-label="申请退回旧版的原因"
                 maxLength={200}
                 value={rollbackReason}
                 onChange={(e) => setRollbackReason(e.target.value)}
-                placeholder="写一句为什么想退回这一版（选填，小叽会按这句留档处理）"
               />
               <div className="wb-row">
                 <button type="button" className="wb-btn wb-btn-warn" disabled={busy} onClick={submitRollbackRequest}>
@@ -463,7 +451,6 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="新方向是什么？写一句，成员按这个走。"
               />
               <div className="wb-row">
                 <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void decide("redirect")}>
@@ -517,9 +504,6 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
                 先停
               </button>
             </div>
-          )}
-          {hasChecklist && selectedCount === 0 && (
-            <p className="wb-hint">当前一项都没勾，请至少勾选一项，或点「改方向」/「先停」。</p>
           )}
           {error && <p role="alert" className="wb-error">{error}</p>}
         </div>
@@ -644,9 +628,8 @@ function ProjectRegisterForm({
       <label className="wb-field">
         <span>你想做什么？</span>
         <textarea rows={3} value={idea} {...FIELDS.draftWorkbenchProject.idea} required disabled={drafting}
-          onChange={(e) => setIdea(e.target.value)} placeholder="比如：做一个能记录日常灵感的小网页" />
+          onChange={(e) => setIdea(e.target.value)} />
       </label>
-      <p className="wb-proj-form-hint">先写一张草案，你确认后才正式立项。</p>
       {error && <p role="alert" className="wb-error">{error}</p>}
       <div className="wb-row">
         <button className="wb-btn wb-btn-main" type="submit" disabled={drafting || !idea.trim()}>{drafting ? "正在生成…" : "生成立项草案"}</button>
@@ -661,9 +644,6 @@ function ProjectRegisterForm({
         <h4>立项草案</h4>
         <button type="button" className="wb-expand" onClick={onCancel}>收起</button>
       </div>
-      <p className="wb-proj-form-hint">
-        确认后从第 1 步登记项目，不会派活。
-      </p>
       <label className="wb-field">
         <span>项目名称</span>
         <input
@@ -671,7 +651,6 @@ function ProjectRegisterForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="比如：作品集改版"
         />
       </label>
       <label className="wb-field">
@@ -681,7 +660,6 @@ function ProjectRegisterForm({
           type="text"
           value={repo}
           onChange={(e) => setRepo(e.target.value)}
-          placeholder="比如：jadecoltrane/Portfolio"
         />
       </label>
       <label className="wb-field">
@@ -691,7 +669,6 @@ function ProjectRegisterForm({
           type="text"
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
-          placeholder="这个项目主要做什么、做到哪一步算完成"
         />
       </label>
       <label className="wb-field">
@@ -701,7 +678,6 @@ function ProjectRegisterForm({
           rows={4}
           value={stepsText}
           onChange={(e) => setStepsText(e.target.value)}
-          placeholder={"1. 第一步做什么\n2. 第二步做什么\n3. 第三步做什么"}
         />
       </label>
       <label className="wb-field">
@@ -744,7 +720,6 @@ function StepCriteria({project,step,busy,onSave}:{project:WorkbenchProject;step:
       <button className="wb-btn" disabled={busy} onClick={()=>edit(false)}>取消</button>
       <button className="wb-btn wb-btn-main" disabled={busy} onClick={()=>onSave(value)}>保存验收标准</button>
       </div> : <button className="wb-expand" onClick={()=>edit(true)}>{saved?"编辑":"补充"}验收标准</button>}
-    {editing && <small>只保存在工作台，不会修改仓库任务。</small>}
   </div>;
 }
 
@@ -841,7 +816,7 @@ function ProjectProgressCard({ project, waiting, onStepChat, pending, history, p
         {!locked && project.status==="active" && <details className="wb-criteria">
           <summary>暂挂项目</summary>
           <label>原因和恢复条件（选填）<textarea rows={2} value={pause} {...FIELDS.updateWorkbenchProject.pauseReason}
-            onChange={e=>setPause(e.target.value)} placeholder="例如，等素材整理好后再继续"/></label>
+            onChange={e=>setPause(e.target.value)}/></label>
           <button className="wb-btn" disabled={busy} onClick={()=>void patchProject({status:"paused",pauseReason:pause})}>确认暂挂</button>
         </details>}
           <div className="wb-proj-quick-controls">
@@ -940,16 +915,15 @@ function ProjectProgressCard({ project, waiting, onStepChat, pending, history, p
                 {pulse.alertText && <p>{pulse.alertText}</p>}
               </div>}
               {!current && !done && step.index>project.currentStep &&
-                <p className="wb-hint">计划步骤 · 待前序成果确认，启动情况以实际回执为准。</p>}
+                <p className="wb-hint">计划步骤</p>}
               {matches.map(c=><button className="wb-inbox-row" key={c.id} onClick={()=>review(c.id)}>{titleOf(c)} · 去核对 ›</button>)}
               {decisions.map(c=><DecisionRecord key={c.id} card={c} repo={project.repo}/>)}
-              {done && !decisions.length && <small>没有直接关联的成果，可在项目历史中查找旧记录。</small>}
               <StepCriteria project={project} step={step} busy={busy} onSave={criteria=>void patchProject({criteria})}/>
               {step.index < project.currentStep && !locked && project.status==="active" &&
                 <button className="wb-step-set" disabled={busy} onClick={()=>setConfirmStep(step.index)}>设为当前步</button>}
               {current && (
                 <div className="wb-proj-step-actions">
-                  {project.hostManaged ? <p className="wb-hint">进度随仓库同步，请在成果卡上拍板。</p>
+                  {project.hostManaged ? null
                     : project.status === "paused" ? (
                     <button type="button" className="wb-btn" disabled={busy || locked}
                       onClick={() => void patchProject({ status: "active" })}>恢复进度登记</button>
@@ -971,7 +945,7 @@ function ProjectProgressCard({ project, waiting, onStepChat, pending, history, p
                   <div className="wb-hint" role="group" aria-label="核对进度">
                     <p>{confirmStep === "done" ? "已核对最后一步，确认结项？" :
                       confirmStep > project.currentStep ? "已核对这一步的成果，确认登记完成？" :
-                      `确认将进度调回第 ${confirmStep} 步？`} 只更新记录，不派活。</p>
+                      `确认将进度调回第 ${confirmStep} 步？`}</p>
                     <button type="button" className="wb-btn" disabled={busy} onClick={() => setConfirmStep(null)}>取消</button>
                     <button type="button" className="wb-btn wb-btn-main" disabled={busy}
                       onClick={() => void patchProject(confirmStep === "done"
@@ -1007,7 +981,6 @@ function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; r
   return <>
     {q.isPending && <SheetSkeleton />}
     {q.isError && <p role="alert">历史暂时打不开。<button onClick={() => void q.refetch()}>重试</button></p>}
-    {q.data && !groups.length && !q.data.changes.length && <p className="wb-count">还没有归档记录。</p>}
     {q.data && q.data.cards.length>0 && <details className="wb-step-group">
       <summary className="wb-step-group-head">按拍板时间查看</summary>
       {[...q.data.cards].sort((a,b)=>(b.decidedAt??"").localeCompare(a.decidedAt??"")).map(c=>
@@ -1204,7 +1177,6 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
       </select>
       <button aria-pressed={onlyWaiting} onClick={()=>filterWaiting(!onlyWaiting)}>待拍板</button>
     </div>
-    {query.data && !visible.length && !other.length && <p className="wb-count">没有符合条件的项目。</p>}
     {!!pinned.length && <><h3 className="wb-section-heading">置顶 · {pinned.length}</h3>
       <div className="wb-proj-overview">{pinned.map(projectRow)}</div></>}
     {!!active.length && <><h3 className="wb-section-heading">正在推进 · {active.length}</h3>

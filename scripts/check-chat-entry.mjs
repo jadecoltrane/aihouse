@@ -39,7 +39,8 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(chat, /<Conversation key=\{channel \+ ":" \+ query.data.generation \+ ":" \+ \(seedDraft\?\.id \?\? 0\)\} channel=\{channel\} generation=\{query.data.generation\} seedDraft=\{query.data.generation === seedGeneration.current \? seedDraft : undefined\}/);
   assert.match(chat, /useState\(seedDraft\?\.text \?\? ""\)/);
   assert.match(chat, /daily-chat-help-btn/);
-  assert.match(chat, /showHelp && <div className="daily-chat-options">\s*<p className="daily-chat-source">/);
+  assert.match(chat, /showHelp && <div className="daily-chat-options">/);
+  assert.doesNotMatch(chat, /daily-chat-source|屋内模拟|今天想聊点什么/);
   assert.match(chat, /daily-chat-clear"[^>]*onClick=.*setConfirmClear\(true\)/);
   assert.match(chat, /confirmClear && <div className="daily-chat-confirm-backdrop".*role="alertdialog"/);
   assert.match(chat, /void clear\(\).*确认清空/);

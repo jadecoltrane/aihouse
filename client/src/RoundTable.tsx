@@ -14,7 +14,7 @@ function OpinionCompare({data}:{data:Detail}){
  const submitted=meta.timeline.filter(e=>e.kind==="opinion_submitted"&&e.round===1);
  return <div>
    <p className="round-muted">收到 {submitted.length} / {meta.participants.length} 份意见</p>
-   {blind?<>{submitted.map((e,i)=><ChatMessage key={e.member??i} member={e.member??"chii"} sealed>🔒 意见已密封，等大家到齐再公开</ChatMessage>)}</>:submitted.map(e=>{const id=e.member??"",o=opinions[id];return o?.first&&<ChatMessage key={id} member={id}><p><b>立场：</b>{o.first.stance}</p><p><b>论据：</b>{o.first.evidence}</p><p><b>风险：</b>{o.first.risk}</p></ChatMessage>;})}
+   {blind?<>{submitted.map((e,i)=><ChatMessage key={e.member??i} member={e.member??"chii"} sealed>🔒 意见已密封</ChatMessage>)}</>:submitted.map(e=>{const id=e.member??"",o=opinions[id];return o?.first&&<ChatMessage key={id} member={id}><p><b>立场：</b>{o.first.stance}</p><p><b>论据：</b>{o.first.evidence}</p><p><b>风险：</b>{o.first.risk}</p></ChatMessage>;})}
    {!blind&&Object.entries(opinions).map(([id,o])=>o.challenge&&<ChatMessage key={id+"-challenge"} member={id}><b>回应</b><p>{o.challenge.stance}</p><p>{o.challenge.evidence}</p><p>{o.challenge.risk}</p></ChatMessage>)}
    <details className="room-count"><summary>谁看过、能看到谁的（记录）</summary>{meta.timeline.filter(e=>e.kind==="view").map((e,i)=><p key={i}>{memberName(e.member)} · {e.blind?"还没公开":"已公开"} · 能看到：{e.visible?.map(memberName).join("、")||"谁的都看不到"}</p>)}</details>
  </div>;

@@ -19,7 +19,7 @@ function LocalReaction({id,questions}:{id:string;questions:string[]}){
 }
 function Summary({d}:{d:Detail}){
   const s=d.summary;if(!s)return null;
-  return <article className="room-sticky debate-summary"><h3>总结</h3>{s.kind==="mechanical"&&<small>这是自动拼的简易总结，没让 AI 认真写</small>}<p><b>共识：</b>{s.consensus}</p>{s.differences.map((x,i)=><p key={i}><b>分歧 {i+1}：</b>{x}</p>)}<p><b>最尖锐的一点：</b>{s.hardest}</p><LocalReaction id={d.id} questions={s.questions}/></article>;
+  return <article className="room-sticky debate-summary"><h3>总结</h3><p><b>共识：</b>{s.consensus}</p>{s.differences.map((x,i)=><p key={i}><b>分歧 {i+1}：</b>{x}</p>)}<p><b>最尖锐的一点：</b>{s.hardest}</p><LocalReaction id={d.id} questions={s.questions}/></article>;
 }
 function Stances({d}:{d:Detail}){
   const rows=Object.entries(d.board);
@@ -35,12 +35,11 @@ export function DebateDetail({id,onBack}:{id:string;onBack:()=>void}){
     <p className="round-muted">第 {d.round} 轮（共 {d.maxRounds} 轮）· 发言进度 {d.turns.length}/{d.maxTurns}</p>
     {d.active_speaker&&<p>记录里的发言者：{memberName(d.active_speaker)}</p>}
     {d.redTeam&&<p>Grok 临时加入，专门唱反调{d.redGuestReplaces?"，顶替 "+memberName(d.redGuestReplaces)+" 第二轮的发言":""}</p>}
-    {d.blind&&<p>第一轮：大家先各自写，写完再一起公开，现在还看不到彼此写了什么。</p>}
-    {d.focus.length>0&&<p>当时讨论的点：{d.focus.join("；")}</p>}
+      {d.focus.length>0&&<p>当时讨论的点：{d.focus.join("；")}</p>}
     <ChatThread key={id} id={id} count={d.turns.length+(d.summary?1:0)}>
       <ChatMessage member="jade">{d.question}</ChatMessage>
       {d.turns.map(t=><ChatMessage key={t.id} member={t.member} sealed={d.blind&&t.status!=="TIMEOUT"}>
-        {t.status==="TIMEOUT"?<span>这轮没赶上，先让下一位说。</span>:d.blind?<span>🔒 发言已密封，当时尚未公开</span>:<><small>第 {t.round} 轮</small>{t.tldr&&<strong className="villa-chat-tldr">{t.tldr}</strong>}{t.body&&<p className="debate-body">{t.body}</p>}{t.challenge&&<small>回应：{memberName(t.challenge)}</small>}{t.weight===.5&&<small>和上一轮说的差不多</small>}{t.truncated&&<small>太长了，已截短</small>}</>}
+        {t.status==="TIMEOUT"?<span>这轮没赶上</span>:d.blind?<span>🔒 发言已密封</span>:<><small>第 {t.round} 轮</small>{t.tldr&&<strong className="villa-chat-tldr">{t.tldr}</strong>}{t.body&&<p className="debate-body">{t.body}</p>}{t.challenge&&<small>回应：{memberName(t.challenge)}</small>}{t.weight===.5&&<small>和上一轮说的差不多</small>}{t.truncated&&<small>太长了，已截短</small>}</>}
       </ChatMessage>)}
       {d.summary&&<ChatMessage member="chii"><Summary d={d}/></ChatMessage>}
     </ChatThread>

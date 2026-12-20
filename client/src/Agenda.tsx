@@ -28,8 +28,7 @@ function LegacyMeetings({ onOpen }: { onOpen: (view: View) => void }) {
       <span className={"agenda-tag agenda-tag-" + item.kind}>{item.kind === "round" ? "圆桌" : "辩论"}</span>
       <span><strong>{item.title}</strong><small>{item.state}</small></span><span>›</span>
     </button>)}
-    {projects.data && debates.data && !items.length && <p className="round-muted">暂无旧会议记录。</p>}
-  </>;
+    </>;
 }
 
 function CreateMeeting({ onCreated }: { onCreated: (meeting: Meeting) => void }) {
@@ -47,7 +46,6 @@ function CreateMeeting({ onCreated }: { onCreated: (meeting: Meeting) => void })
   return <form className="round-form" onSubmit={e => { e.preventDefault(); void create(); }}>
     <h3>新会议</h3>
     <label>今天想讨论什么？<textarea rows={4} {...FIELDS.createWorkbenchMeeting.question} value={question} disabled={busy} onChange={e => { setQuestion(e.target.value); setId(crypto.randomUUID()); }} /></label>
-    <p className="round-muted">大家的文字意见由别墅里的 AI 生成，不会叫醒真实成员或安排工作。</p>
     <button className="round-primary" disabled={busy || !question.trim()}>{busy ? "正在保存…" : "保存议题"}</button>
     {error && <p role="alert">{error}</p>}
   </form>;
@@ -66,11 +64,10 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
   }
   return <section className="wb-meeting">
     <h3>{meeting.question}</h3>
-    <p className="round-muted">以下是别墅内置 AI 模拟的四位住户意见，仅供讨论。</p>
     {!meeting.opinions.length && <button type="button" className="round-primary" disabled={busy} onClick={() => void perform(() => api.generateWorkbenchOpinions({ id: meeting.id }))}>{busy ? "正在准备完整意见…" : "听听大家的意见"}</button>}
     {meeting.opinions.map(reply => <ChatMessage key={reply.memberId} member={reply.memberId}>{reply.content}</ChatMessage>)}
     {meeting.opinions.length > 0 && !meeting.conclusion && <form className="round-form" onSubmit={e => { e.preventDefault(); if (conclusion.trim()) void perform(() => api.decideWorkbenchMeeting({ id: meeting.id, conclusion: conclusion.trim() })); }}>
-      <label>Jade 拍板<textarea rows={4} {...FIELDS.decideWorkbenchMeeting.conclusion} value={conclusion} onChange={e => setConclusion(e.target.value)} disabled={busy} placeholder="听完大家的看法，你最后怎么决定？" /></label>
+      <label>Jade 拍板<textarea rows={4} {...FIELDS.decideWorkbenchMeeting.conclusion} value={conclusion} onChange={e => setConclusion(e.target.value)} disabled={busy} /></label>
       <button className="round-primary" disabled={busy || !conclusion.trim()}>确认并留下结论</button>
     </form>}
     {meeting.conclusion && <article className="room-sticky">
@@ -119,8 +116,7 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
     <div className="round-heading"><h3>会议</h3><button className="round-primary" onClick={() => setView({ kind: "create" })}>＋ 新会议</button></div>
     {query.isPending && <SheetSkeleton />}
     {query.isError && <p role="alert">会议暂时打不开。<button onClick={() => void query.refetch()}>重试</button></p>}
-    {query.data && !query.data.meetings.length && <p className="round-muted">有想听大家意见的事，就开一场会议。</p>}
-    {query.data?.meetings.some(m => m.todoDraft) && <details className="wb-history">
+      {query.data?.meetings.some(m => m.todoDraft) && <details className="wb-history">
       <summary className="wb-history-toggle">待办草稿（{query.data.meetings.filter(m => m.todoDraft).length}）</summary>
       {query.data.meetings.map(m => m.todoDraft && <button className="round-project" key={m.id} onClick={() => setView({kind:"meeting",id:m.id})}>{m.todoDraft.title} ›</button>)}
     </details>}

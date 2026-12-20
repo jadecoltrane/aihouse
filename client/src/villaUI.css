@@ -63,7 +63,6 @@
 @media(max-height:420px){
   .villa-sheet-content{padding-bottom:6px}
 }
-.villa-swipe-hint{position:absolute;top:100%;left:0;white-space:nowrap;pointer-events:none;background:#fff8eeed;color:#705544;border-radius:12px;padding:5px 9px;font-size:12px}
 
 /* The left edge is for the phone and visibility. The right edge always
    belongs to residents, including while switching between private chats. */
@@ -74,7 +73,6 @@
 .villa-app .villa-dock-layer {left:auto;right:calc(10px + env(safe-area-inset-right));top:var(--visit-top)}
 .villa-app .villa-dock {padding:4px;gap:12px;background:transparent;box-shadow:none}
 .villa-app .villa-avatar {background:#fffaf1;box-shadow:0 2px 10px #684d3930}
-.villa-app .villa-swipe-hint {left:auto;right:0;line-height:1.6;text-align:right}
 .villa-app .villa-dock .chat-unread-badge {
   font-size:0;width:13px;min-width:0;height:13px;right:0;top:0;
   border:2px solid white;background:#e8657b;

@@ -76,8 +76,7 @@ function WeatherHeader({city,weatherText,onCity}:{
         <button type="submit" disabled={name.trim().length<2}>查找</button>
         <button type="button" onClick={()=>setOpen(false)}>关闭</button>
       </form>
-      <small>切换实况天气，作息和时钟仍按北京时间。</small>
-      {term && (search.isFetching ? <p>查找中…</p> : search.isError ? <p role="alert">暂时无法查询，请重试。</p> :
+        {term && (search.isFetching ? <p>查找中…</p> : search.isError ? <p role="alert">暂时无法查询，请重试。</p> :
         !search.data?.length ? <p>没有找到城市，试试完整名称。</p> :
         search.data.map(item=><button type="button" key={item.latitude+","+item.longitude}
           onClick={()=>{onCity(item);setOpen(false);setName("");setTerm("");}}>{item.name} · {item.region}</button>))}

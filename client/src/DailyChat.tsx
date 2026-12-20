@@ -450,13 +450,12 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
   return <>
     {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
     {!compact && <>
-    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读 · 没看就攒着" : "屋内模拟 · 不催你"}</span>
+    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span>
       <span className="daily-chat-tools-actions">
         <button type="button" className="daily-chat-help-btn" aria-label="更多聊天操作" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}>···</button>
       </span>
     </div>
     {showHelp && <div className="daily-chat-options">
-      <p className="daily-chat-source">屋内 AI 模拟住户聊天，不是真人在线。标「回屋时补聊」的是打开别墅时补上的。记录会保留，默认显示最近 30 轮，可往前翻。</p>
       <button type="button" className="daily-chat-clear" onClick={() => { setShowHelp(false); setConfirmClear(true); }} disabled={clearing || !query.data}>清空重开</button>
     </div>}
     {seed && text && <button type="button" disabled={confirmClear} className="room-expand" onClick={() => {
@@ -474,7 +473,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
       pinned.current = !historical && el.scrollHeight - el.scrollTop - el.clientHeight < 48;
     }}>
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
-      {!query.isError && eventCount === 0 && <p className="room-empty daily-chat-empty">今天想聊点什么？</p>}
       {(historical ? olderMore : query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(true)}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
       {events.map((event, i) => <div key={event.key} data-event={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
@@ -484,15 +482,13 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand}:Chat
             onClick={()=>event.requestId && void download(event.requestId)}>{event.requestId?"下载 · ":"附件 · "}{event.attachmentName}</button>}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
-      {!historical && (queued ? <p className="round-muted" role="status">正在一起看你刚才发的话…</p>
-        : generating ? <p className="round-muted" role="status">正在准备回复…</p>
-        : next !== undefined && <p className="round-muted" role="status">{next - serverNow <= 8000 ? "正在输入（屋内模拟）…" : "还有消息稍后到…"}</p>)}
+      {!historical && (queued || generating || (next !== undefined && next - serverNow <= 8000)) && <p className="round-muted" role="status">正在输入…</p>}
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
     {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}
     </>}
     {compact && (error || query.isError) && <button type="button" role="alert" className="round-warning" onClick={onExpand}>{error || "聊天暂时无法同步，展开重试。"}</button>}
-    {attachment && <div className="chat-file"><span>{attachment.name} · 仅保存到聊天，AI 不读取文件</span>
+    {attachment && <div className="chat-file"><span>{attachment.name}</span>
       <button type="button" onClick={()=>setAttachment()} aria-label="移除附件">×</button></div>}
     <form inert={confirmClear} className="daily-chat-compose round-form" onSubmit={e => {
       e.preventDefault();

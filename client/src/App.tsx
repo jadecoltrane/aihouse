@@ -100,7 +100,7 @@ export function App() {
         focusMember={member} focusRoom={room ?? focusRoom} pure={pure} onSceneAction={onSceneAction}/>
       {!page && <>
         {!pure && <PhoneButton onOpen={openDrawer}/>}
-        <button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?'恢复界面':'隐藏界面，长按场景恢复'} onClick={()=>setPure(!pure)}>
+        <button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?'恢复界面':'隐藏界面'} onClick={()=>setPure(!pure)}>
           <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
             <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>
             {!pure&&<path d="m4 3 16 18"/>}
@@ -225,7 +225,7 @@ function HistoryList({title,rows,expanded,setExpanded,pending,loading,total}:{
   return <section aria-label={title} aria-busy={pending || loading}>
     <h2>{title}{completed && !pending && ` · 累计完成 ${total} 项`}</h2>
     {pending || !rows.length ? <p className="mt-2 px-1 text-sm text-[var(--dim)]">
-      {pending ? `${label}加载中…` : `还没有${title}。`}
+      {pending ? `${label}加载中…` : ""}
     </p> : <ul>
       {rows.slice(0,expanded && !loading ? undefined : 3).map(row =>
         <li key={row.id}>

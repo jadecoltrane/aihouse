@@ -54,7 +54,6 @@
 .daily-chat-turn>time{display:block;color:var(--dim);font-size:12px;text-align:center}
 .daily-chat-tools-actions{display:flex;align-items:center;gap:6px;flex:none}
 .daily-chat-help-btn{display:grid;place-items:center;width:32px;height:32px;min-height:32px;border-radius:50%;background:#f3e7d3;color:#795b49;font-size:15px;font-weight:800}
-.daily-chat-source{flex:none;background:#fffaf0;border:1px solid #efdfcd;border-radius:12px;padding:8px 10px}
 .daily-chat-options{flex:none;max-height:38%;overflow:auto;background:#fff6ec;padding:8px 10px;border-radius:14px}
 .daily-chat-options .daily-chat-clear{display:block;margin:4px 0 0 auto;min-height:36px}
 .daily-chat-latest{flex:none;align-self:center;font-size:12px;padding:7px 14px;color:#86583d;background:#ffefdc;border-radius:20px;border:0}
@@ -65,7 +64,6 @@
 .daily-chat-compose button{flex:none;min-height:42px}
 .daily-chat-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#85674e;font-size:12px;flex:none}
 .daily-chat-tools button{flex:none;min-height:36px}
-.daily-chat-source{margin:0 0 6px;color:#896e58;font-size:11px;line-height:1.5}
 .daily-chat-confirm{flex:none;background:#fff7eb;border:1px solid #e8c7b6;padding:12px;border-radius:12px;margin:6px 0}
 .daily-chat-confirm p{margin:4px 0 10px}
 .daily-chat-confirm>div{display:flex;justify-content:flex-end;gap:10px}

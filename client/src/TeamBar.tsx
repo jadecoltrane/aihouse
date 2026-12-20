@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useEffect, useState } from "react";
+import { memo, useMemo, useRef } from "react";
 import { ownerSeat, OWNER_OPTIONS } from "./workbenchOwners";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
@@ -28,7 +28,7 @@ export function useMemberStatus(enabled = true) {
 }
 
 // 点头像直接进入单聊；上滑保留真实成员详情，不派活。
-export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer,visit}:{
+export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
   visit?:boolean;hidden:boolean;onOpenCard:(id:string)=>void;onOpenDrawer:()=>void;
 }){
   const memberStatus=useMemberStatus(!hidden);
@@ -37,19 +37,6 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer,vis
   const {query:cards}=useBoard(!hidden);
   const waiting=new Set(cards.data?.waitingActors.map(actor =>
     ownerSeat(actor) || OWNER_OPTIONS.find(o=>o.label===actor)?.id));
-  const [hint,setHint]=useState(false);
-  useEffect(()=>{
-    if(hidden || visit)return;
-    try {
-      if(sessionStorage.getItem("villa-swipe-hint")) return;
-    } catch { return; }
-    setHint(true);
-    const id=window.setTimeout(()=>{
-      setHint(false);
-      try { sessionStorage.setItem("villa-swipe-hint","1"); } catch { /* optional */ }
-    },5000);
-    return ()=>{window.clearTimeout(id);setHint(false);};
-  },[hidden,visit]);
   const unread=useDailyChatUnread();
   const swipe=useRef<{x:number;y:number;id:number}|null>(null),suppress=useRef(false);
   return <div className={"villa-dock-layer"+(hidden?" villa-dock-hidden":"")} aria-hidden={hidden} inert={hidden}>
@@ -60,7 +47,6 @@ export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer,vis
       {members.map(m=>{const ring=dockRing(m.status,waiting.has(m.id));return <div className="villa-avatar-wrap" key={m.id}><button type="button" className={"villa-avatar villa-avatar-"+ring} aria-label={m.name+"，"+(ring==="review"?"待验收":STATUS_META[m.status].label)+"，点开单聊"} title={m.name} onClick={()=>{if(!suppress.current)onOpenCard(m.id);suppress.current=false;}}>
         <MemberHead figure={m.animal} status={m.status} size={34}/>
       </button><ChatUnreadBadge count={unread.data?.counts.find(c=>c.channel===m.id)?.count??0}/></div>;})}
-      {hint&&<small className="villa-swipe-hint">点人物聊天 · 上滑头像看动态<br/>双击楼层进入 · 双击屋外返回</small>}
       {!members.length&&memberStatus.isError&&<button type="button" onClick={()=>void memberStatus.refetch()} aria-label="重新读取成员状态">↻</button>}
     </div>
   </div>;
