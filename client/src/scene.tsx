@@ -321,6 +321,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(fill.color,w,colors.fill);
       fill.intensity=num("fillIntensity")*(1+resting*.20);
       house.setPhaseMix(w,awake);
+      residents.setNight(w[3],awake);
       setBounce(w,awake);
       setTerraceGlow(w[3]*awake);
       indoorLife.setAwake(awake);

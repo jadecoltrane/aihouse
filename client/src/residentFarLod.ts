@@ -114,6 +114,20 @@ function sprite(scene: THREE.Scene, spot: Spot, image: HTMLImageElement, shadow:
   let col = -1, row = -1;
   return {
     root, spot,
+    // The far figure is an unlit billboard, so it must borrow the room's
+    // light by tint: full colour by day, warm and dimmer under the night
+    // lamps (never brighter than the piano or bathtub), cooler and
+    // darker still once the house sleeps. Contact shadow deepens too.
+    setNight(night: number, awake: number) {
+      const warm = [0.86, 0.78, 0.70], asleep = [0.62, 0.58, 0.58];
+      const k = night * (1 - awake);
+      figure.material.color.setRGB(
+        1 + (warm[0]! - 1) * night + (asleep[0]! - warm[0]!) * k,
+        1 + (warm[1]! - 1) * night + (asleep[1]! - warm[1]!) * k,
+        1 + (warm[2]! - 1) * night + (asleep[2]! - warm[2]!) * k,
+      );
+      base.material.opacity = 0.9 + 0.45 * night;
+    },
     orient(camera: THREE.Camera, cameraPos: THREE.Vector3) {
       camera.getWorldQuaternion(figure.quaternion); // already baked at matching elevation
       const x = cameraPos.x - root.position.x, y = cameraPos.y - root.position.y, z = cameraPos.z - root.position.z;
@@ -159,6 +173,7 @@ export function attachVillaResidentLod(
   let closePainted = false;
   let loadFar: {spot: Spot; ctl: AbortController} | undefined;
   let closed = false, lodActive = false, defer = true;
+  let nightAmount = 0, awakeAmount = 1;
   let shadow: THREE.DataTexture | undefined;
   const cameraPos = new THREE.Vector3();
   const sprites = new Map<VillaActor, ReturnType<typeof sprite>>();
@@ -200,6 +215,10 @@ export function attachVillaResidentLod(
     closeId = id;
   }
   return {
+    setNight(night: number, awake: number) {
+      nightAmount = night; awakeAmount = awake;
+      for (const resident of sprites.values()) resident.setNight(night, awake);
+    },
     update(camera: THREE.Camera, mobile: boolean, view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (closed) return;
       // The existing opt-in Mixamo QA pilot is not a stationary resident.
@@ -238,8 +257,11 @@ export function attachVillaResidentLod(
       loadFar = req;
       const timeout = setTimeout(() => req.ctl.abort(), 15000);
       void getAtlas(opts.far![spot.id]!, req.ctl.signal).then(image => {
-        if (!closed && lodActive && loadFar === req)
-          sprites.set(spot.id, sprite(scene, spot, image, shadow ??= makeContactTexture()));
+        if (!closed && lodActive && loadFar === req) {
+          const view = sprite(scene, spot, image, shadow ??= makeContactTexture());
+          view.setNight(nightAmount, awakeAmount);
+          sprites.set(spot.id, view);
+        }
       }).catch(err => {
         if (closed || !lodActive || loadFar !== req) return;
         console.warn("Villa resident far atlas rejected; using legacy GLB", spot.id, err);

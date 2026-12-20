@@ -79,10 +79,14 @@
   font-size:0;width:13px;min-width:0;height:13px;right:0;top:0;
   border:2px solid white;background:#e8657b;
 }
+/* Eye on top, phone below (Jade 2026-12-20). While the interface is
+   hidden the eye stays visible at 40% so it can be found and tapped
+   to restore; it never vanishes completely. */
 .villa-phone-button,.visit-back {position:absolute;left:var(--visit-left);top:var(--visit-top);z-index:31}
+.villa-app .villa-phone-button {top:calc(var(--visit-top) + 53px)}
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
-.villa-app .villa-quiet-toggle {top:calc(var(--visit-top) + 53px);left:var(--visit-left);right:auto}
-.villa-app.villa-pure .villa-quiet-toggle {opacity:0}
+.villa-app .villa-quiet-toggle {top:var(--visit-top);left:var(--visit-left);right:auto}
+.villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
 .villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
 .villa-surface {
   --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;

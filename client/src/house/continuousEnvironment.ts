@@ -118,7 +118,7 @@ export function createContinuousSky(){
           vec3 night=texture2D(nightMap,nUV).rgb;
           float star=smoothstep(.20,.65,max(night.r,max(night.g,night.b)));
           float seed=sin(dot(d,vec3(47.3,67.1,91.7)))*2.8+sin(dot(d,vec3(103.5,-57.9,33.7)));
-          night*=1.+star*.10*sin(clock*.65+seed);
+          night*=1.+star*.06*sin(clock*.65+seed);
           col+=night*weights.w;
         }
         // Angular discs and halos in world direction, not painted into the

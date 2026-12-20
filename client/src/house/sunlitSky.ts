@@ -180,20 +180,24 @@ export function createCoastalEveningSky() {
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
-  for(let i=0;i<920;i++){
-    const horizonStar=i>=710;
-    const x=rand(i)*w,y=(horizonStar?.46+rand(i+920)*.040:.025+rand(i+920)*.465)*h;
-    const bright=i%23===0, r=bright?1.05:i%4===0?.72:horizonStar?.48:.52;
-    const opacity=(bright?.92:i%4===0?.76:horizonStar?.70:.60)*(y>h*.542?.86:1);
+  // Stars stay small, round and dim (Jade 2026-12-20): the equirect map
+  // is magnified ~3.5x on a phone, so a 1px star used to bloom into a
+  // big soft square. Sub-texel radii antialias into tiny round points;
+  // more of them at lower opacity keeps the sky populated, not snowy.
+  for(let i=0;i<1500;i++){
+    const horizonStar=i>=1160;
+    const x=rand(i)*w,y=(horizonStar?.46+rand(i+1500)*.040:.025+rand(i+1500)*.465)*h;
+    const bright=i%23===0, r=bright?.62:i%4===0?.44:horizonStar?.30:.34;
+    const opacity=(bright?.58:i%4===0?.47:horizonStar?.43:.37)*(y>h*.542?.86:1);
     ctx.fillStyle=i%11===0?`rgba(255,226,204,${opacity})`:`rgba(232,238,255,${opacity})`;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     // Delicate 4-point sparkle on a handful of brightest stars
     if(bright && i%115===0){
-      ctx.strokeStyle=`rgba(255,244,224,${opacity*.45})`;
-      ctx.lineWidth=.75;
+      ctx.strokeStyle=`rgba(255,244,224,${opacity*.30})`;
+      ctx.lineWidth=.6;
       ctx.beginPath();
-      ctx.moveTo(x-1.9,y);ctx.lineTo(x+1.9,y);
-      ctx.moveTo(x,y-1.9);ctx.lineTo(x,y+1.9);
+      ctx.moveTo(x-1.2,y);ctx.lineTo(x+1.2,y);
+      ctx.moveTo(x,y-1.2);ctx.lineTo(x,y+1.2);
       ctx.stroke();
     }
   }

@@ -459,7 +459,7 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.wall.emissiveIntensity = phase === "night" ? .155 : phase === "dusk" ? .13 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
   // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
-  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .020;
+  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .026;
   // Shared paint family; the separate stone shader still owns stairs.
   const whiteFill=exteriorWhiteFill(phase);
   for(const trim of [m.trim,m.windowTrim,m.exteriorStoneTread]){
@@ -485,13 +485,13 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // 室内地板与屋顶内衬保持克制自发光，由 roomBounce 提供柔和真实的室内光层次；
   // 夜间地板自发光从琥珀 0xffcf88 换成浅奶 0xffe4c8，不再把暖黄铺满地板。
   m.floor.emissive.setHex(phase === "night" ? 0xffe4c8 : phase === "morning" ? 0xffdfb8 : 0xffcf88);
-  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .014;
+  m.floor.emissiveIntensity = phase === "day" ? 0 : phase === "morning" ? 0.006 : phase === "dusk" ? .016 : .018;
   m.roofInner.emissive.setHex(0xfff6ec);
   m.roofInner.emissiveIntensity = phase === "night" ? .12 : phase === "dusk" ? .085 : .12;
   m.ceilingTrim.emissive.copy(m.roofInner.emissive);
   m.ceilingTrim.emissiveIntensity=m.roofInner.emissiveIntensity;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.40;
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.48;
   m.entryHalo.visible = !isBright;
   m.entryHalo.opacity = m.halo.opacity * 0.55;
   m.gold.emissive.setHex(0xf4edf5);
@@ -513,8 +513,8 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.shutterSlat.emissiveIntensity=isBright ? 0 : phase === "dusk" ? .045 : .075;
   // Night-only foliage tint, preserving the authored daylight material colors.
   m.lawn.color.setHex(ISLAND_GRASS).multiply(new THREE.Color(...GRASS_PHASE_GAIN[phase]));
-  m.leaf.color.setHex(phase === "night" ? 0x38543f : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
-  m.mintLeaf.color.setHex(phase === "night" ? 0x638b71 : VILLA_COLORS.mintLeaf);
+  m.leaf.color.setHex(phase === "night" ? 0x2f4d42 : (m.sunlitLook ? SUNNY.shade : 0x76a26c));
+  m.mintLeaf.color.setHex(phase === "night" ? 0x557f6e : VILLA_COLORS.mintLeaf);
   // 绿植与盆栽在夜晚叠加柔和月光底色，避免发黑
   m.leaf.emissive.setHex(0x375646);
   m.leaf.emissiveIntensity = phase === "night" ? 0.015 : phase === "dusk" ? 0.04 : 0;
