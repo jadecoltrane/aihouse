@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { PaintBatch } from "./malibu";
 import { ISLAND_GRASS } from "./islandGrass";
+import { ISLAND_SAND, ISLAND_SAND_WET, islandSandColor } from "./islandSand";
 
 type P=[number,number,number];
 // Keep the original beach beneath the lounge and taper into the deck.
@@ -41,7 +42,7 @@ export function landGrade(z:number) {
 export function addMalibuPeninsula(earth:PaintBatch,shore?:(a:number)=>number):void {
   const section=[0,.22,.69,1.33] as const;
   const grass=new T.Color(ISLAND_GRASS);
-  const wetSand=new T.Color(0xeacf94), drySand=new T.Color(0xf6dfaa);
+  const wetSand=new T.Color(ISLAND_SAND_WET), drySand=new T.Color(ISLAND_SAND);
 
   const surface=(i:number,j:number):P=>{
     const [z,l,r,base]=LAND[i]!;
@@ -62,7 +63,7 @@ export function addMalibuPeninsula(earth:PaintBatch,shore?:(a:number)=>number):v
     if(!shore)return {p,c};
     const [x,y,z]=p,u=Math.hypot(x,z)/shore(Math.atan2(z,x));
     const mainGrade=.016-.172*smooth((u-.840)/.16);
-    const islandTint=grass.clone().lerp(new T.Color(u>.966?0xfff3e0:0xf4e7ce),smooth((u-.843)/.108)*(1-peninsulaLawnWeight(x,z)));
+    const islandTint=grass.clone().lerp(islandSandColor(u),smooth((u-.843)/.108)*(1-peninsulaLawnWeight(x,z)));
     // Hide the redundant overlap under dry grass; ease the visible join
     // into the same sand/grass hue, rather than showing a separate patch.
     const hide=1-smooth((u-.86)/.13);

@@ -6,6 +6,7 @@ import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { ISLAND_GRASS } from "./islandGrass";
+import { islandSandColor } from "./islandSand";
 import { addVillagePier } from "./malibuVillagePier";
 import { addVillageShops } from "./malibuVillageShops";
 import { addVillageHomes } from "./malibuVillageHomes";
@@ -28,7 +29,7 @@ type Paint=number|T.Color;
 const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
 const lerp=T.MathUtils.lerp, clamp=T.MathUtils.clamp;
 const smooth=(n:number)=>{const x=clamp(n,0,1);return x*x*(3-2*x);};
-const SAND=0xf4e7ce, SHORE=0xfff3e0, SEA=0x477faa, CREAM=0xfff6e8;
+const SEA=0x477faa, CREAM=0xfff6e8;
 const ROSE=0xde8ca4, PINK=0xeab6c5, DEEP=0xc9738c;
 export const MALIBU_POOL={x:10.45,z:4.10,rx:2.72,rz:1.76,water:.126,deck:.080} as const;
 
@@ -144,7 +145,7 @@ export function buildMalibuNeighborhood():T.Group {
   const terrainTint=(u:number,i:number)=>{
     const a=az(i),r=malibuShore(a)*u;
     const inland=peninsulaLawnWeight(r*cos(a),r*sin(a));
-    return new T.Color(ISLAND_GRASS).lerp(new T.Color(u>.966?SHORE:SAND),smooth((u-.843)/.108)*(1-inland));
+    return new T.Color(ISLAND_GRASS).lerp(islandSandColor(u),smooth((u-.843)/.108)*(1-inland));
   };
   for(let j=0;j<levels.length-1;j++)for(let i=0;i<N;i++){
     const u=levels[j]!,v=levels[j+1]!,a=points(u,i),b=points(u,i+1),c=points(v,i+1),d=points(v,i);

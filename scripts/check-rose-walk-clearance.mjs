@@ -6,6 +6,8 @@ import {coastalGroundHeight} from "../client/src/house/coastalLife.ts";
 import {addMalibuPeninsula} from "../client/src/house/malibuPeninsula.ts";
 import {addRoseApproachPaving,ROSE_PATH_FLOWERS,ROSE_DUNE_NOOK} from "../client/src/house/malibuRoseWalk.ts";
 import {ISLAND_GRASS} from "../client/src/house/islandGrass.ts";
+import {ISLAND_SAND,ISLAND_SAND_WET} from "../client/src/house/islandSand.ts";
+import {bayPlazaPoint} from "../client/src/house/bayWheelPlaza.ts";
 import {ROSE_WALK_STATIONS,nearRoseApproach} from "../client/src/house/gardenPaving.ts";
 
 const ground=(x,z)=>coastalGroundHeight(x,z,malibuShore);
@@ -66,6 +68,30 @@ for(const [x,z] of [[-1,-17],[4,-18],[7,-18],[4.1,-19.6],[3,-22]]){
 const bank=groundTint(-2.9,-22).tint;
 assert(bank.r>bank.g && bank.g>bank.b,"retain sand at the real water's edge");
 console.log("The lookout lawn stays green across the two terrain batches; the actual shoreline stays sandy.");
+
+// One sand everywhere (Jade 2026-12-20): beach colours sampled on the
+// main shore, the peninsula and the bay-wheel skirt must all lie on the
+// shared dry→wet segment — no yellower or whiter patch, and the wet
+// end is only reached as a smooth waterline gradient.
+{
+  const dry=new T.Color(ISLAND_SAND),wet=new T.Color(ISLAND_SAND_WET);
+  const seg={r:wet.r-dry.r,g:wet.g-dry.g,b:wet.b-dry.b};
+  const len2=seg.r*seg.r+seg.g*seg.g+seg.b*seg.b;
+  const pts=[];
+  for(const a of [.4,1.1,2.2,3.6]){const r=malibuShore(a)*.965;pts.push([r*Math.cos(a),r*Math.sin(a)]);}
+  pts.push([-2.9,-22],[-3.4,-18]); // peninsula bank and west edge
+  const skirt=bayPlazaPoint(5.4,0,0);pts.push([skirt[0],skirt[2]]);
+  for(const [x,z] of pts){
+    const {tint}=groundTint(x,z);
+    const d={r:tint.r-dry.r,g:tint.g-dry.g,b:tint.b-dry.b};
+    const t=T.MathUtils.clamp((d.r*seg.r+d.g*seg.g+d.b*seg.b)/len2,0,1);
+    const near=dry.clone().lerp(wet,t);
+    const off=Math.hypot(tint.r-near.r,tint.g-near.g,tint.b-near.b);
+    assert(off<.04,`beach colour at ${x.toFixed(1)},${z.toFixed(1)} stays on the shared sand gradient (off by ${off.toFixed(3)})`);
+    assert(tint.r>tint.g&&tint.g>tint.b,"sampled beach keeps the warm sand hue");
+  }
+  console.log("Main shore, peninsula and bay-wheel skirt share one sand colour.");
+}
 
 for(const [i,[x,z]] of ROSE_PATH_FLOWERS.entries()){
   assert(!nearRoseApproach(x,z,.49),"flower beds leave the full paver edge clear");

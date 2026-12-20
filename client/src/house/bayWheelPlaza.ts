@@ -1,10 +1,15 @@
 import {BAY_WHEEL} from "./bayWheel";
 import * as T from "three";
 import type {PaintBatch} from "./malibu";
+import {ISLAND_SAND,ISLAND_SAND_WET} from "./islandSand";
 
 type P=[number,number,number];
 const {x,z}=BAY_WHEEL, yaw=Math.atan2(-x,-z),c=Math.cos(yaw),s=Math.sin(yaw), TAU=Math.PI*2;
-const IVORY=0xfff8ee, CREAM=0xf5e9d7, WHITE=0xfffff7, SAND=0xf5dda9, WET=0xe5c49b;
+const IVORY=0xfff8ee, CREAM=0xf5e9d7, WHITE=0xfffff7;
+// The sand skirt uses the island-wide sand (islandSand.ts); only the
+// paved plaza apron above it keeps its ivory/cream stone.
+const SAND=ISLAND_SAND, WET=ISLAND_SAND_WET;
+const SAND_MID=new T.Color(ISLAND_SAND).lerp(new T.Color(ISLAND_SAND_WET),.45);
 const Y=.265,R=4.24,LAUNCH=4.08,DOCK_END=7.35,PIER_HALF=.64;
 export const BAY_WHEEL_PLAZA={y:Y,radius:R,dockStart:LAUNCH,dockEnd:DOCK_END,half:PIER_HALF,
   archDistance:2.24, archHalfWidth:.82, stairEnd:.385,yaw} as const;
@@ -32,7 +37,7 @@ export function addBayWheelTerrain(land:PaintBatch,water:PaintBatch,waterY:numbe
     land.quad(a0,a1,b1,b0,IVORY,CREAM,CREAM,IVORY);
     const a2=sandy(R+.20,Y-.127,a),b2=sandy(R+.20,Y-.127,b);
     land.quad(a1,a2,b2,b1,CREAM);
-    const tiers=[[R+.20,Y-.127,SAND],[5.05,.094,SAND],[5.75,-.056,0xf7e4b3],[6.25,waterY-.062,WET]] as const;
+    const tiers=[[R+.20,Y-.127,SAND],[5.05,.094,SAND],[5.75,-.056,SAND_MID],[6.25,waterY-.062,WET]] as const;
     for(let j=0;j<tiers.length-1;j++){
       const [r,Y,U]=tiers[j]!,[d,V,D]=tiers[j+1]!;
       land.quad(sandy(r,Y,a),sandy(d,V,a),sandy(d,V,b),sandy(r,Y,b),U,D,D,U);
