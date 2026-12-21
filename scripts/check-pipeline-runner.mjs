@@ -377,6 +377,13 @@ assert.equal(villaBooks.some((h) => h.id === "workflow-engine"), false, "别墅�
 const engineBooks = selectDomainHandbooks({ plannedFiles: ["status-bridge/src/pipeline-runner.mjs"], spec: "更新双模式护栏" });
 assert.equal(engineBooks.some((h) => h.id === "workflow-engine"), true);
 assert.equal(engineBooks.some((h) => h.id === "villa-appearance"), false, "流程引擎任务不应挂载别墅外观手册");
+const uiGuide = "docs/specs/07-villa-functional-ui.md";
+for (const file of ["VillaPhone.tsx", "DailyChat.tsx", "Agenda.tsx", "roomJournal.css", "workbench/ProjectCard.tsx"]) {
+  const ui = selectDomainHandbooks({ plannedFiles: ["client/src/" + file] }).find((h) => h.id === "ui-craft");
+  assert.ok(ui?.docs.includes(uiGuide), file + " must mount the UI/UE handbook");
+}
+assert.ok(selectDomainHandbooks({ spec: "按 UE 规范核对" }).some((h) => h.id === "ui-craft"));
+assert.ok(!villaBooks.some((h) => h.id === "ui-craft"), "纯场景不自动挂手机手册");
 const prepConstruction = JSON.parse(readFileSync(join(dir, "construction.json"), "utf8"));
 assert.ok(Array.isArray(prepConstruction.mountedHandbooks), "construction.json 必须记录挂载的领域手册");
 assert.ok(prepConstruction.runMode === "major-project" || prepConstruction.runMode === "daily-direct", "construction.json 必须锁定模式");

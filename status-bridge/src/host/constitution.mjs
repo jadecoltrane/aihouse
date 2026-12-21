@@ -75,8 +75,8 @@ export const DOMAIN_HANDBOOKS = [
   },
   {
     id: "ui-craft",
-    title: "工作台与暖色界面手册",
-    docs: ["client/src/theme.css", "client/src/workbench.css"],
+    title: "手机 UI 与 UE 手册",
+    docs: ["docs/specs/07-villa-functional-ui.md", "client/src/theme.css", "client/src/workbench.css"],
     pathPatterns: HANDBOOK_KEYWORDS["ui-craft"].paths,
     specPattern: wordsPattern(HANDBOOK_KEYWORDS["ui-craft"].words),
   },

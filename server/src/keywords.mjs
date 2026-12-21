@@ -32,7 +32,7 @@ export const RISK_KEYWORDS = {
 export const HANDBOOK_KEYWORDS = {
   "villa-appearance": { words: ["别墅外观", "空间", "夜景", "夜色", "灯光", "照明", "材质", "色调", "亮度", "家具", "庭院", "海岸", "花园", "房间", "视觉验收"], paths: [/^client\/src\/house\//, /^client\/src\/scene\.tsx$/, /^client\/src\/houseConfig\.ts$/, /^\.aihouse\/(?:zone-map|RUBRIC)\.json$/] },
   "workflow-engine": { words: ["工作流", "流程引擎", "审级", "步骤地图", "里程碑", "申诉", "护栏", "直通", "大项目模式", "状态桥", "拍板"], paths: [/^status-bridge\//, /^server\/src\/workbench\.ts$/, /^server\/src\/privileged\.ts$/, /^scripts\/check-pipeline-/] },
-  "ui-craft": { words: ["工作台界面", "GPS", "色条", "头像", "气泡", "暖色", "呼吸感", "勾选", "历史归档", "抽屉", "卡片样式"], paths: [/^client\/src\/(?:Workbench|TeamBar|VillaHud|VillaDrawer|VillaSheet|App)\.tsx$/, /^client\/src\/(?:workbench|villaUI|theme)\.css$/] },
+  "ui-craft": { words: ["UI 规范", "UE 规范", "用户体验", "交互设计", "手机界面", "工作台界面", "GPS", "色条", "头像", "气泡", "暖色", "呼吸感", "勾选", "历史归档", "抽屉", "卡片样式"], paths: [/^client\/src\/(?:Workbench(?:Team)?|TeamBar|VillaHud|VillaDrawer|VillaSheet|VillaPhone|DailyChat|VillaChat|Agenda|App)\.tsx$/, /^client\/src\/(?:workbench|villaUI|roomJournal|theme)\.css$/, /^client\/src\/workbench\/.+\.tsx$/, /^docs\/specs\/07-villa-functional-ui\.md$/] },
   "docs-rules": { words: ["总方案", "立规矩", "步骤文档", "宪法", "文档精简", "人话版"], paths: [/^docs\/STEPS\.md$/, /^WORKFLOW\.md$/, /^AGENTS\.md$/] },
   "repo-assets": { words: ["模型", "贴图", "素材", "大文件", "资产", "\\.glb", "\\.blend"], paths: [/^public\//, /^client\/src\/assets\//, /^docs\/ASSETS\.md$/, /\.(?:glb|gltf|blend|fbx|obj|hdr|exr|psd|png|jpe?g|webp)$/i] },
 };
