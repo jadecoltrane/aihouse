@@ -12,6 +12,7 @@ listRecentTaskEvents,
 import * as schema from "./schema";
 import { privileged } from "@space/privileged";
 import { ownerOnly } from "./owner-guard";
+import { ESCALATION_KEYWORDS } from "./keywords.mjs";
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
 const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
 const roomContextResult = z.object({context:roomContextShape,tokenUpperBound:z.number(),countKind:z.string()});
@@ -42,18 +43,8 @@ const STATUS_LABEL: Record<string, string> = {
  * status=stuck（前端汇报演出第三步人物入住时接回）。
  * 没有这些词就不发
  * stuck，绝不凭「工作超过 X 分钟」之类规则臆造卡住。
+ * 词表在 keywords.mjs 单一源。
  */
-const ESCALATION_KEYWORDS = [
-  "求助",
-  "卡住",
-  "不会",
-  "帮帮我",
-  "需要拍板",
-  "升级",
-  "决定",
-  "你定",
-];
-
 /** Activity is kept for the last 7 days only; older rows are cleaned up. */
 async function pruneActivity(ctx: Ctx) {
   const db = ctx.db<typeof schema>();

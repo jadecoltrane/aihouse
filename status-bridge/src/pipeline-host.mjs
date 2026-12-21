@@ -4,6 +4,7 @@ import { analyzeImpact } from "./impact.mjs";
 import { readProjectRoles } from "../../server/src/project-roles-store.mjs";
 import { memberFamily } from "../../server/src/members.mjs";
 import { atomicWriteJson } from "../../server/src/atomic-json.mjs";
+import { APPEARANCE_WORDS, HANDBOOK_KEYWORDS, SENSITIVE_PATHS, SENSITIVE_WORDS, wordsPattern } from "../../server/src/keywords.mjs";
 export { memberFamily };
 import { runMembersFromRoles } from "../../server/src/project-roles.mjs";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync, readdirSync } from "node:fs";
@@ -135,36 +136,36 @@ export const DOMAIN_HANDBOOKS = [
     id: "villa-appearance",
     title: "别墅外观与空间手册",
     docs: ["docs/specs/anti-whack-a-mole.md", "docs/specs/villa-standards.md"],
-    pathPatterns: [/^client\/src\/house\//, /^client\/src\/scene\.tsx$/, /^client\/src\/houseConfig\.ts$/, /^\.aihouse\/(?:zone-map|RUBRIC)\.json$/],
-    specPattern: /别墅外观|空间|夜景|夜色|灯光|照明|材质|色调|亮度|家具|庭院|海岸|花园|房间|视觉验收/i,
+    pathPatterns: HANDBOOK_KEYWORDS["villa-appearance"].paths,
+    specPattern: wordsPattern(HANDBOOK_KEYWORDS["villa-appearance"].words),
   },
   {
     id: "workflow-engine",
     title: "流程引擎与工作台手册",
     docs: ["WORKFLOW.md"],
-    pathPatterns: [/^status-bridge\//, /^server\/src\/workbench\.ts$/, /^server\/src\/privileged\.ts$/, /^scripts\/check-pipeline-/],
-    specPattern: /工作流|流程引擎|审级|步骤地图|里程碑|申诉|护栏|直通|大项目模式|状态桥|拍板/i,
+    pathPatterns: HANDBOOK_KEYWORDS["workflow-engine"].paths,
+    specPattern: wordsPattern(HANDBOOK_KEYWORDS["workflow-engine"].words),
   },
   {
     id: "ui-craft",
     title: "工作台与暖色界面手册",
     docs: ["client/src/theme.css", "client/src/workbench.css"],
-    pathPatterns: [/^client\/src\/(?:Workbench|TeamBar|VillaHud|VillaDrawer|VillaSheet|App)\.tsx$/, /^client\/src\/(?:workbench|villaUI|theme)\.css$/],
-    specPattern: /工作台界面|GPS|色条|头像|气泡|暖色|呼吸感|勾选|历史归档|抽屉|卡片样式/i,
+    pathPatterns: HANDBOOK_KEYWORDS["ui-craft"].paths,
+    specPattern: wordsPattern(HANDBOOK_KEYWORDS["ui-craft"].words),
   },
   {
     id: "docs-rules",
     title: "文档与规矩治理手册",
     docs: ["WORKFLOW.md", "docs/STEPS.md", "AGENTS.md"],
-    pathPatterns: [/^docs\/STEPS\.md$/, /^WORKFLOW\.md$/, /^AGENTS\.md$/],
-    specPattern: /总方案|立规矩|步骤文档|宪法|文档精简|人话版/i,
+    pathPatterns: HANDBOOK_KEYWORDS["docs-rules"].paths,
+    specPattern: wordsPattern(HANDBOOK_KEYWORDS["docs-rules"].words),
   },
   {
     id: "repo-assets",
     title: "模型与大文件资产手册",
     docs: ["docs/specs/repository-assets.md"],
-    pathPatterns: [/^public\//, /^client\/src\/assets\//, /^docs\/ASSETS\.md$/, /\.(?:glb|gltf|blend|fbx|obj|hdr|exr|psd|png|jpe?g|webp)$/i],
-    specPattern: /模型|贴图|素材|大文件|资产|\.glb|\.blend/i,
+    pathPatterns: HANDBOOK_KEYWORDS["repo-assets"].paths,
+    specPattern: wordsPattern(HANDBOOK_KEYWORDS["repo-assets"].words),
   },
 ];
 
@@ -335,29 +336,8 @@ export function parseDecisionNotes(note) {
 
 export const TIER_ORDER = { L0: 0, L1: 1, L2: 2 };
 export const DEFAULT_SENSITIVE_POLICY = {
-  pathPatterns: [
-    /^server\/src\/privileged\.ts$/,
-    /^server\/src\/workbench\.ts$/,
-    /^server\/src\/workbench-decision-store\.mjs$/,
-    /^server\/src\/actions\.ts$/,
-    /^server\/src\/schema\.ts$/,
-    /^server\/src\/project-auth/,
-    /^server\/src\/debate-git/,
-    /^drizzle\//,
-    /^status-bridge\/src\/pipeline-runner\.mjs$/,
-    /^status-bridge\/src\/pipeline-host\.mjs$/,
-    /^status-bridge\/src\/workbench-decisions\.mjs$/,
-    /^status-bridge\/src\/server\.js$/,
-    /^status-bridge\/scripts\/pipeline\.mjs$/,
-    /^package\.json$/,
-    /^space\.json$/,
-    /^WORKFLOW\.md$/,
-    /^AGENTS\.md$/,
-    /^client\/src\/house\/villaConfig\.ts$/,
-    /^client\/src\/house\/architectureMounts\.ts$/,
-    /(?:^|\/)(?:secrets?|\.env|[^/]*\.(?:pem|key))(?:\.|$)/i,
-  ],
-  specPattern: /权限|拍板|特权|密钥|凭据|token|secret|publish|发布|schema|数据库|迁移|数据结构|表结构|状态桥|分发|流程引擎|护栏|回滚|架构|重构|协议变更/i,
+  pathPatterns: SENSITIVE_PATHS,
+  specPattern: wordsPattern(SENSITIVE_WORDS),
   l0MaxFiles: 3,
   l1MaxFiles: 3,
 };
@@ -1771,7 +1751,7 @@ export function clearHeartbeat(stateDir, run) {
   } catch {}
 }
 
-const appearanceWords = /夜景|夜色|亮度|偏亮|偏暗|太亮|太暗|灯光|照明|材质|反光|饱和[度]?|色调|颜色|色温|压暗|调亮|调暗|\b(?:night|lighting|material|brightness|gloss|saturation|color|colour)\b/i;
+const appearanceWords = new RegExp(APPEARANCE_WORDS.zh.join("|") + "|\b(?:" + APPEARANCE_WORDS.en.join("|") + ")\b", "i");
 export function appearancePolicy(context) {
   const explicit = typeof context.appearanceFamily==="string"?[context.appearanceFamily]:context.appearanceFamily;
   const families=(Array.isArray(explicit)?explicit:[]).filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim());
