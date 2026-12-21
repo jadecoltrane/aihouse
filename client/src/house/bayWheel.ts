@@ -1,7 +1,7 @@
 import * as T from "three";
-import type {PaintBatch} from "./malibu";
-import type {DayPhase} from "../houseConfig";
-import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
+import type { PaintBatch } from "./malibu";
+import type { DayPhase } from "../houseConfig";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 type P=[number,number,number];
 const tau=Math.PI*2,ivory=0xf3e4cf;

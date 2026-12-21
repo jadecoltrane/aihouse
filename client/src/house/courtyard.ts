@@ -1,6 +1,6 @@
 import type { ArchitectureMount } from "./architectureMounts";
 import { addStairLights } from "./entryLights";
-import { buildManorSteps,addStoneStairRun } from "./porchSteps";
+import { buildManorSteps, addStoneStairRun } from "./porchSteps";
 import { pergolaReadingBook, porchAccents, verandaAccents } from "./nearHouse";
 import { easedSlab } from "./diningDesign";
 import { makeGardenWaterfall } from "./gardenWaterfall";

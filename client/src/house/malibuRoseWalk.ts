@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
-import { GARDEN_STONES,ROSE_JUNCTION_STOPS,ROSE_LOOKOUT,ROSE_WALK_STATIONS,junctionRow,nearRoseApproach } from "./gardenPaving";
+import { GARDEN_STONES, ROSE_JUNCTION_STOPS, ROSE_LOOKOUT, ROSE_WALK_STATIONS, junctionRow, nearRoseApproach } from "./gardenPaving";
 import { landGrade as peninsulaGrade } from "./malibuPeninsula";
 
 type P=[number,number,number];

@@ -1,4 +1,4 @@
-import type {BufferGeometry} from "three";
+import type { BufferGeometry } from "three";
 
 // Distant mobile views only. Keep the full vertex buffers for single-floor views.
 export function overviewIndices(geo:BufferGeometry,start:number,count:number){

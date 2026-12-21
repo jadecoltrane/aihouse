@@ -1,6 +1,6 @@
 import * as T from "three";
-import {FLOOR_Y, LAYOUT, WALL_T, VILLA_COLORS} from "./villaConfig";
-import type {DayPhase} from "../houseConfig";
+import { FLOOR_Y, LAYOUT, WALL_T, VILLA_COLORS } from "./villaConfig";
+import type { DayPhase } from "../houseConfig";
 
 /** Shared paint and post-tone-map limit for passive exterior white trim.
  * This is a ceiling, not a brightness target: details already below it stay as authored. */

@@ -1,4 +1,4 @@
-import {chairBack} from "./chairBack";
+import { chairBack } from "./chairBack";
 import { applyTopFinish } from "./tabletopFinishes";
 import * as T from "three";
 import { easedSlab } from "./diningDesign";

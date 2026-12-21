@@ -1,6 +1,6 @@
 import { nearRoseApproach } from "./gardenPaving";
-import {BAY_WHEEL,createBayWheel} from "./bayWheel";
-import {addBayWheelPlaza,addBayWheelTerrain,BAY_WHEEL_PLAZA} from "./bayWheelPlaza";
+import { BAY_WHEEL, createBayWheel } from "./bayWheel";
+import { addBayWheelPlaza, addBayWheelTerrain, BAY_WHEEL_PLAZA } from "./bayWheelPlaza";
 import { BreathingLights } from "./breathingLights";
 import { addBayLounge, installBayFire } from "./bayLounge";
 import * as T from "three";
@@ -22,7 +22,7 @@ import { addMalibuSceneryHills } from "./malibuSceneryHills";
 import { addMalibuWestDock } from "./malibuSceneryWestDock";
 import { addBayBoats } from "./malibuBayBoats";
 import { addCoastalVillageLife, createCoastalLifeActors, coastalGroundHeight } from "./coastalLife";
-import {addIslandWalk,nearIslandWalk,paveGardenRect} from "./islandWalk";
+import { addIslandWalk, nearIslandWalk, paveGardenRect } from "./islandWalk";
 
 type P=[number,number,number];
 type Paint=number|T.Color;

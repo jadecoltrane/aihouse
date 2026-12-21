@@ -4,13 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
-
-const FIELDS = actionFields<typeof Actions>();
 import { PROJECT_ROLES, ROLE_MEMBERS, checkProjectRoles, memberLabel, type ProjectRoles } from "../../server/src/project-roles.mjs";
 import {
-  DISPATCH_MEMBERS, MAX_DISPATCH_CHARS, canRetry, dispatchBrief, dispatchImpact, dispatchStateLabel, isLive,
-  newRequestId, stopLabel, validateDispatch, type DispatchMemberId,
+DISPATCH_MEMBERS, MAX_DISPATCH_CHARS, canRetry, dispatchBrief, dispatchImpact, dispatchStateLabel, isLive,
+newRequestId, stopLabel, validateDispatch, type DispatchMemberId,
 } from "./workbenchDispatch";
+
+const FIELDS = actionFields<typeof Actions>();
 
 type ListResp = ApiResponse<typeof api, "listWorkbenchCards">;
 type WorkbenchProject = NonNullable<ListResp["projects"]>[number];
@@ -26,14 +26,18 @@ export function ProjectRoles({ project }: { project: WorkbenchProject }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [unsynced, setUnsynced] = useState(false);
   const problems = checkProjectRoles(draft);
   const changed = PROJECT_ROLES.some(r => draft[r.id] !== project.roles[r.id]);
   async function save() {
     setBusy(true); setError(""); setSaved(false);
     try {
       await api.updateWorkbenchProject({ id: project.id, expectedRevision: project.revision, roles: draft });
-      setSaved(true);
+      setSaved(true); setUnsynced(false);
     } catch (err) {
+      // 同步主机失败时保留可重试状态（审计 P1 死局）：草稿
+      // 已落库但主机还是旧分工，保存钮保持可点补同步。
+      if (errorText(err, "").includes("还没同步到主机")) setUnsynced(true);
       setError(errorText(err, "没保存上，刷新后再试。"));
     } finally {
       setBusy(false);
@@ -55,8 +59,8 @@ export function ProjectRoles({ project }: { project: WorkbenchProject }) {
     {error && <p className="wb-error" role="alert">{error}</p>}
     {saved && !changed && <p className="wb-hint" role="status">已保存，下一次开工生效。</p>}
     <div className="wb-row">
-      <button type="button" className="wb-btn wb-btn-main" disabled={busy || !changed || problems.length > 0} onClick={() => void save()}>
-        {busy ? "保存中…" : "保存分工"}</button>
+      <button type="button" className="wb-btn wb-btn-main" disabled={busy || (!changed && !unsynced) || problems.length > 0} onClick={() => void save()}>
+        {busy ? "保存中…" : unsynced && !changed ? "补同步到主机" : "保存分工"}</button>
       {changed && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setDraft(project.roles)}>还原</button>}
     </div>
   </details>;
@@ -82,7 +86,12 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
     refetchInterval: q => (q.state.data?.tasks ?? []).some(t => isLive(t.state)) ? 20000 : false,
   });
   const invalid = validateDispatch(text, memberId);
-  const edit = (fn: () => void) => { fn(); setRequestId(newRequestId()); setUncertain(false); setError(""); setDone(""); };
+  const edit = (fn: () => void) => { fn();
+    // 结果不明时改字不许静默换请求号（审计 P1 重复派发）：
+    // 保留警告，提醒先核对回执；请求号仍换新防同号冲突。
+    if (uncertain) setError("上一单结果还不确定：先看下面回执有没有它，没有再派，避免重复。");
+    else setError("");
+    setRequestId(newRequestId()); setDone(""); };
 
   async function submit() {
     setBusy(true); setError("");
@@ -93,7 +102,9 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
     } catch (err) {
       // 服务端明确拒绝时说原因；网络中断（fetch 抛 TypeError）时结果不明，
       // 保留同一请求号，再点也只会建一单。
-      if (err instanceof Error && !(err instanceof TypeError) && err.message) setError(err.message);
+      // 只有服务端业务拒绝（带明确中文原因）才算结果确定；
+      // 其余失败一律按结果不明处理，保留同一请求号防重复。
+      if (err instanceof Error && !(err instanceof TypeError) && /[\u4e00-\u9fff]/.test(err.message)) setError(err.message);
       else { setUncertain(true); setError("网络中断，不确定是否已派出。先看下面的回执；没有这条再点确认，同一份内容不会重复派发。"); }
     } finally {
       setBusy(false);
@@ -101,7 +112,9 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
     }
   }
 
-  const list = (tasks.data?.tasks ?? []).filter(t => !project || t.project === project.name).slice(0, 6);
+  const all = (tasks.data?.tasks ?? []).filter(t => !project || t.project === project.name);
+  const list = [...all.filter(t => isLive(t.state) || ["queued","approval","ready","web_wait"].includes(t.state)),
+    ...all.filter(t => !isLive(t.state) && !["queued","approval","ready","web_wait"].includes(t.state))].slice(0, 6);
   return <section className="wb-dispatch" aria-label="派发任务">
     <div className="wb-home-actions">
       <h3 className="wb-section-heading">{project ? "派给成员" : "派发任务"}</h3>
@@ -116,7 +129,7 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
           if (p) setMemberId(p.roles.builder);
         })}>
           <option value="">不属于项目</option>
-          {projects.filter(p => p.status !== "done").map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+          {projects.filter(p => p.status !== "done" && p.archiveState !== "sealed").map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
         </select></label>}
       <label className="wb-inline-select"><span>交给谁</span>
         <select value={memberId} onChange={e => edit(() => setMemberId(e.target.value as DispatchMemberId))}>
@@ -148,7 +161,8 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
     {done && <p className="wb-hint" role="status">{done}</p>}
     {tasks.isError && <p className="wb-error" role="alert">回执暂时没取到。<button type="button" className="wb-expand" onClick={() => void tasks.refetch()}>重试</button></p>}
     {list.map(t => <DispatchReceipt key={t.id + ":" + t.revision} task={t} showProject={!project}/>)}
-    {!tasks.isPending && !list.length && <p className="wb-hint">{project ? "这个项目还没有派过任务。" : "还没有派过任务。"}</p>}
+    {tasks.isPending && <p className="wb-hint">回执加载中…</p>}
+    {!tasks.isPending && !tasks.isError && !list.length && <p className="wb-hint">{project ? "这个项目还没有派过任务。" : "还没有派过任务。"}</p>}
   </section>;
 }
 
@@ -177,7 +191,8 @@ function DispatchReceipt({ task, showProject }: { task: DispatchTask; showProjec
     <div className="wb-row">
       {task.state === "approval" && <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void control("approve")}>同意执行</button>}
       {stop && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("cancel")}>{stop}</button>}
-      {v2 && task.state === "ready" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("redeliver")}>重试送达</button>}
+      {direct && task.state === "ready" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("redeliver")}>重试送达</button>}
+      {!direct && ["queued","approval","ready"].includes(task.state) && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("redeliver")}>补敲小叽</button>}
       {v2 && task.state === "stopping" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("cancel")}>重试停止</button>}
       {canRetry(task.state) && !confirmRetry && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setConfirmRetry(true)}>再派一次</button>}
       {confirmRetry && <>

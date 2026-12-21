@@ -1,9 +1,9 @@
 import * as T from "three";
-import {easedSlab} from "./diningDesign";
-import {createLinenTexture} from "./interiorTextiles";
-import {addBedEnds,addDreamyBedDetails,makeBedAtlas,quiltUV} from "./individualBedDesign";
-import {applyTopFinish,type TopFinish} from "./tabletopFinishes";
-import {createFurniturePrimitives} from "./furniturePrimitives";
+import { easedSlab } from "./diningDesign";
+import { createLinenTexture } from "./interiorTextiles";
+import { addBedEnds, addDreamyBedDetails, makeBedAtlas, quiltUV } from "./individualBedDesign";
+import { applyTopFinish, type TopFinish } from "./tabletopFinishes";
+import { createFurniturePrimitives } from "./furniturePrimitives";
 
 export const MEMBER_FINISH = {
   chii:{label:"小叽",hue:0xf2a7be,edge:0xd86f93,wood:0xfff4ea},

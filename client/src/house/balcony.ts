@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import {box,cyl,type Materials} from "./materials";
+import { box, cyl, type Materials } from "./materials";
 
 /** South balcony center also locates the matching glazed doorway. */
 export const SOUTH_BALCONY = {x:2.35,z:2.9,guardRadius:.78} as const;

@@ -1,8 +1,8 @@
-import {facadePanel} from "./facadePanel";
+import { facadePanel } from "./facadePanel";
 import * as T from "three";
-import {box, dressWindow, type Materials} from "./materials";
-import {WINDOWS} from "./villaConfig";
-import {windowMount, type WindowMount} from "./architectureMounts";
+import { box, dressWindow, type Materials } from "./materials";
+import { WINDOWS } from "./villaConfig";
+import { windowMount, type WindowMount } from "./architectureMounts";
 
 type RearWall="n1w"|"n2"|"gableN";
 

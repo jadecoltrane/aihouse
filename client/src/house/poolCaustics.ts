@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
-import {blendColor,singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
-import {FOUNTAIN_WATER_PHASE} from "./villaConfig";
+import { blendColor, singlePhase, weighted, type PhaseWeights } from "./continuousEnvironment";
+import { FOUNTAIN_WATER_PHASE } from "./villaConfig";
 
 /** 泳池水色 = 喷泉水色（主人 2026-12-20）：同一份
  *  FOUNTAIN_WATER_PHASE 色板按昼夜权重混合，shader 只在其上叠

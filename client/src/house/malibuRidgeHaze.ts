@@ -1,7 +1,7 @@
 import * as T from "three";
-import type {DayPhase} from "../houseConfig";
-import {singlePhase,weighted,blendColor,type PhaseWeights} from "./continuousEnvironment";
-import type {PaintBatch} from "./malibu";
+import type { DayPhase } from "../houseConfig";
+import { singlePhase, weighted, blendColor, type PhaseWeights } from "./continuousEnvironment";
+import type { PaintBatch } from "./malibu";
 import { GRASS_PHASE_GAIN } from "./islandGrass";
 
 /** A per-vertex mask keeps distant hills readable without brightening the

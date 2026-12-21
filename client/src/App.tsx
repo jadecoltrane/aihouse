@@ -38,7 +38,11 @@ const IDLE_CARD_LINES: Record<string, string[]> = {
 };
 
 function idleCardLine(id: string) {
-  const pool = IDLE_CARD_LINES[id] ?? IDLE_CARD_LINES.chii!;
+  const hour = new Date(Date.now() + 8 * 3600000).getUTCHours();
+  const night = hour >= 23 || hour < 7;
+  const pool = night
+    ? ["夜深了，屋里安安静静", "在休息，明早再聊", "睡前放空一会儿"]
+    : IDLE_CARD_LINES[id] ?? IDLE_CARD_LINES.chii!;
   let hash = 0;
   for (const char of id + ":idle") hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return pool[hash % pool.length];
@@ -48,10 +52,19 @@ type Page = { kind: "phone"; tab: PhoneTab } | { kind: "focus"; member: MemberCh
 export function App() {
   const [page, setPage] = useState<Page | null>(null);
   const [pure,setPure]=useState(false);
-  const [weatherMode,setWeatherMode]=useState<WeatherMode>("live");
+  const [weatherMode,setWeatherModeState]=useState<WeatherMode>(() => {
+    try { const v = localStorage.getItem("aihouse:weather-mode"); return v==="clear"||v==="cloudy"||v==="rain"||v==="snow" ? v : "live"; } catch { return "live"; }
+  });
+  const setWeatherMode=(m:WeatherMode)=>{ setWeatherModeState(m);
+    try { localStorage.setItem("aihouse:weather-mode", m); } catch { /* 会话内生效 */ } };
   const [city,setCity]=useState(loadWeatherCity);
   const {reading,status}=useCityWeather(city);
-  const [dayMode,setDayMode]=useState<DayMode>("auto");
+  const [dayMode,setDayModeState]=useState<DayMode>(() => {
+    try { const v = localStorage.getItem("aihouse:day-mode");
+      return v==="morning"||v==="day"||v==="dusk"||v==="night" ? v : "auto"; } catch { return "auto"; }
+  });
+  const setDayMode=(m:DayMode)=>{ setDayModeState(m);
+    try { localStorage.setItem("aihouse:day-mode", m); } catch { /* 会话内生效 */ } };
   const now = useMinuteClock();
   const dayPhase = dayMode === "auto" ? dayPhaseForHour(shanghaiHour(now)) : dayMode;
   const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,reading,status,dayPhase);
@@ -129,7 +142,7 @@ export function App() {
     {member && room && <ResidentVisit key={member} member={member} room={room} onClose={close}
       onMember={openCard} onDetails={openDrawer}/>}
     {page?.kind === "phone" && <VillaPhone initialTab={page.tab} phase={dayPhase} ambience={weather} onClose={close} city={city}
-      onCity={next=>{saveWeatherCity(next);setCity(next);setWeatherMode("live");}}
+      onCity={next=>{saveWeatherCity(next);setCity(next);}}
       weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
       details={chat=><DetailDrawer onChat={chat} house={<HouseSheet/>}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
         weatherMode={weatherMode} onWeatherMode={setWeatherMode}/>}/>}
@@ -152,6 +165,7 @@ function DetailDrawer({onChat,house}:{onChat:(id:MemberChatId)=>void;house:React
             {memberStatus.isError && <p role="alert">队员状态暂时没同步上。<button type="button" className="room-expand" onClick={()=>void memberStatus.refetch()}>重新读取</button></p>}
             <section aria-label="团队成员">
               <h2>团队成员</h2>
+              {!members.length && <p className="mt-2 px-1 text-sm text-[var(--dim)]">成员状态加载中…</p>}
               {members.map((m) => {
                 const meta = STATUS_META[m.status];
                 const dotColor = statusDotColor(m.status, m.activity);
@@ -213,7 +227,7 @@ function DetailDrawer({onChat,house}:{onChat:(id:MemberChatId)=>void;house:React
  *  工作状态与真实互动量算，见 actions.memberStats）。 */
 function MemberStats({stats}:{stats:{hunger:number;affection:number;energy:number}}){
   const rows=[
-    {label:"饥饿",value:stats.hunger,color:"#e8a04c"},
+    {label:"饿意",value:stats.hunger,color:"#e8a04c"},
     {label:"好感",value:stats.affection,color:"#e8798a"},
     {label:"精力",value:stats.energy,color:"#5ea87a"},
   ];
@@ -247,6 +261,6 @@ function WorkbenchDynamics(){
         </li>)}
     </ul>}
     {changes.length>3 && <button type="button" className="room-expand" aria-expanded={expanded}
-      onClick={()=>setExpanded(!expanded)}>{expanded?"收起":"查看全部动态"}</button>}
+      onClick={()=>setExpanded(!expanded)}>{expanded?"收起":"查看更多动态（最近 30 条）"}</button>}
   </section>;
 }

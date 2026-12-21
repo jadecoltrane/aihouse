@@ -1,6 +1,6 @@
 import * as T from "three";
-import {archRingMesh,archShape,box,type Materials} from "./materials";
-import {LAYOUT} from "./villaConfig";
+import { archRingMesh, archShape, box, type Materials } from "./materials";
+import { LAYOUT } from "./villaConfig";
 
 // The dormer faces away from the key light. Bake the diffuse contrast into
 // the existing opaque vertex-colour batch rather than adding a light.

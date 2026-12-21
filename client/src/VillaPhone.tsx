@@ -31,7 +31,7 @@ function ChannelIcon({kind}:{kind:"meeting"|"moments"}) {
 export function PhoneButton({onOpen}:{onOpen:()=>void}) {
   const {projects,meetings}=useBoard();
   const unread=useDailyChatUnread();
-  const count=projects+meetings+(unread.data?.counts.find(c=>c.channel==="group")?.count ?? 0);
+  const count=projects+meetings+(unread.data?.counts.reduce((n,c)=>n+c.count,0) ?? 0);
   return <button type="button" className="villa-phone-button villa-hud-circle" onClick={onOpen}
     aria-label={count?"打开手机，"+count+" 项提醒":"打开手机"}>
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -55,7 +55,7 @@ export function ResidentVisit({member,room,onClose,onMember,onDetails}:{
   const label=chatLabel(member);
   return <VillaSurface label={"和 "+label+" 聊天"} onClose={onClose} transparent>
     <button type="button" className="visit-back villa-hud-circle" aria-label="返回别墅" onClick={onClose}>‹</button>
-    <TeamBar hidden={false} onOpenCard={onMember} visit onOpenDrawer={onDetails}/>
+    <TeamBar hidden={false} onOpenCard={onMember} onOpenDrawer={onDetails}/>
     <div className="visit-portrait">
       <MemberHead figure={figures[member]} size={30} status="idle"/>
       <span>{label} · {room}</span>
@@ -79,7 +79,8 @@ function WeatherHeader({city,weatherText,onCity}:{
     enabled:open && !!term,retry:false,staleTime:600000});
   return <div className="phone-weather">
     <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{city.name} · {weatherText} ﹀</button>
-    {open && <div className="phone-city" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setOpen(false);}}}>
+    {open && <><div className="avatar-menu-backdrop" onClick={()=>setOpen(false)} />
+    <div className="phone-city" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setOpen(false);}}}>
       <form onSubmit={e=>{e.preventDefault();if(name.trim().length<2)return;if(term===name.trim())void search.refetch();else setTerm(name.trim());}}>
         <input type="search" aria-label="天气城市" placeholder="输入城市名" value={name}
           onChange={e=>{setName(e.target.value);setTerm("");}}/>
@@ -90,7 +91,8 @@ function WeatherHeader({city,weatherText,onCity}:{
         !search.data?.length ? <p>没有找到城市，试试完整名称。</p> :
         search.data.map(item=><button type="button" key={item.latitude+","+item.longitude}
           onClick={()=>{onCity(item);setOpen(false);setName("");setTerm("");}}>{item.name} · {item.region}</button>))}
-    </div>}
+      <p>天气来自 Open-Meteo，只发送城市坐标查询。</p>
+    </div></>}
   </div>;
 }
 
@@ -149,6 +151,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const groupSpeaker=unread.data?.counts.find(c=>c.channel==="group")?.speaker ?? "chii";
   const messages=unread.data?.counts.reduce((n,c)=>n+c.count,0) ?? 0;
   const [visited,setVisited]=useState(()=>new Set<PhoneTab>([initialTab]));
+  const [beforeMore,setBeforeMore]=useState<PhoneTab>("主页");
   function visit(next:PhoneTab) {
     if(!visited.has(next)) setVisited(old=>new Set(old).add(next));
     if(next==="工作台")setStep(undefined);
@@ -166,7 +169,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
     setClearReq({channel:id,signal:++clearSequence.current});
   }
   function channelButton(id:Channel,content:ReactNode) {
-    const label=id==="agenda"?"会议群":id==="group"?"普通群聊":chatLabel(id);
+    const label=id==="agenda"?"会议群":chatLabel(id);
     // Long-press a chat avatar to clear-and-restart that chat (Jade
     // 2026-12-20); a plain tap only switches. Meeting/moments have no
     // chat to clear, so they keep tap-only behaviour.
@@ -215,10 +218,10 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
     <div className="phone-body" data-tab={tab}>
       <header>
         <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-        <h1>{tab==="主页"?"别墅手账":tab}</h1>
+        <h1>{tab}</h1>
         <WeatherHeader {...weather}/>
         <button type="button" className="phone-more" aria-label="更多设置" title="更多设置"
-          aria-pressed={tab==="更多"} onClick={()=>visit(tab==="更多"?"主页":"更多")}>
+          aria-pressed={tab==="更多"} onClick={()=>{if(tab==="更多")visit(beforeMore);else{setBeforeMore(tab);visit("更多");}}}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
         </button>
       </header>
@@ -247,7 +250,6 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
               {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
               {channelButton("group",<MemberHead figure={figures[groupSpeaker]} size={31} status="idle"/>)}
               {channelButton("agenda",<ChannelIcon kind="meeting"/>)}
-              <button type="button" disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"/></button>
             </nav>
           </div>
           <div className="phone-thread">

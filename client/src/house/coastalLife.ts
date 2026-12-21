@@ -1,13 +1,13 @@
 import * as T from "three";
-import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PaintBatch } from "./malibu";
 import { bindCoastalVisitorInstances } from "./coastalVisitorInstances";
 import { MALIBU_LIGHTHOUSE } from "./malibuSceneryHills";
 import { coastalBayRoadPoint, PARKING_BAYS } from "./malibuSeaBridge";
 import { MALIBU_VILLAGE_PIER } from "./malibuVillagePier";
 import { SHOP_PLAZA } from "./malibuVillageShops";
-import {sampleShoppingWalk,WALK_LENGTH,nearIslandWalk} from "./islandWalk";
-import {MALIBU_WEST_DOCK,westDockApproach} from "./malibuSceneryWestDock";
+import { sampleShoppingWalk, WALK_LENGTH, nearIslandWalk } from "./islandWalk";
+import { MALIBU_WEST_DOCK, westDockApproach } from "./malibuSceneryWestDock";
 
 type P = [number, number, number];
 const cos = Math.cos, sin = Math.sin, tau = Math.PI * 2;

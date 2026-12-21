@@ -10,7 +10,7 @@ export function useWorkbenchCards(full:boolean, enabled=true) {
     queryFn:()=>api.listWorkbenchCards(full?{}:{summary:true}),
     enabled,staleTime:12000,gcTime:30*60000,
     refetchInterval:full?15000:30000,refetchIntervalInBackground:false,
-    refetchOnWindowFocus:false,refetchOnReconnect:false,
+    refetchOnWindowFocus:true,refetchOnReconnect:true,
   });
 }
 

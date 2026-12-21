@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { DayPhase } from "../houseConfig";
-import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
+import { singlePhase, weighted, type PhaseWeights } from "./continuousEnvironment";
 
 /** Clean sea surface (Jade 2026-12-20): no wave-like texture at all -- no
  * baked bands or horizon glints (removed in malibu.ts). By day the sea is

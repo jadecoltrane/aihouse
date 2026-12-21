@@ -1,6 +1,6 @@
 import * as T from "three";
-import {box,type Materials} from "./materials";
-import {FLOOR_Y,westLowRoofY} from "./villaConfig";
+import { box, type Materials } from "./materials";
+import { FLOOR_Y, westLowRoofY } from "./villaConfig";
 
 // 法式奥斯曼叠级石膏线吊顶与雕花灯盘：与吊灯同挂剖视层，零遮挡小人且仰望/俯视均精致。
 type Panel=[number,number,number,number];

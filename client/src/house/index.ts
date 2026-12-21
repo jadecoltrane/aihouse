@@ -1,4 +1,4 @@
-import {exteriorWhitePaintTag} from "./exteriorWhite";
+import { exteriorWhitePaintTag } from "./exteriorWhite";
 import { assembleVillaContent, type FurniturePreview, type VillaAssembly } from "./villaAssembly";
 import type { FloorCovering } from "./floorFinishes";
 import type { WallCovering } from "./wallCovering";

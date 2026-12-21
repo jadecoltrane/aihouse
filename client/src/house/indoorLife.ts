@@ -1,5 +1,5 @@
 import * as T from "three";
-import {HEARTH_FLAME_NAME} from "./livingHearth";
+import { HEARTH_FLAME_NAME } from "./livingHearth";
 
 export const TEA_STEAM_NAME = "ambient_tea_steam";
 const CURTAIN_MOTION_ATTR = "curtainMotion";

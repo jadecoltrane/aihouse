@@ -1,5 +1,5 @@
 import * as T from "three";
-import type {Materials} from "./materials";
+import type { Materials } from "./materials";
 
 /** Local X follows the sill, Z points west. All pieces share the existing
  * wall-cut parent (including the gable ornament and compact planter). */

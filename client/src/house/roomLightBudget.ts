@@ -1,7 +1,7 @@
 import * as T from "three";
-import type {DayPhase} from "../houseConfig";
-import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
-import {NORMAL_LAMP_POWER,MAIN_LAMP_EXTRA} from "./indoorLampFinish";
+import type { DayPhase } from "../houseConfig";
+import { singlePhase, type PhaseWeights } from "./continuousEnvironment";
+import { NORMAL_LAMP_POWER, MAIN_LAMP_EXTRA } from "./indoorLampFinish";
 
 // Each room owns a diffuse pool. Sample just the local one per vertex on
 // indoor materials, independent of pixel density, gloss and shadow passes.

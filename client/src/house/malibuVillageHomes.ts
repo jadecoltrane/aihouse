@@ -1,6 +1,6 @@
 import type { BreathingLights } from "./breathingLights";
 import type { PaintBatch } from "./malibu";
-import { BOARDWALK,GARDEN_STONES,GARDEN_EDGE,NORTH_JUNCTION_STOPS,promenadePoint,junctionRow } from "./gardenPaving";
+import { BOARDWALK, GARDEN_STONES, GARDEN_EDGE, NORTH_JUNCTION_STOPS, promenadePoint, junctionRow } from "./gardenPaving";
 export { BOARDWALK } from "./gardenPaving";
 
 type Point=[number,number,number];

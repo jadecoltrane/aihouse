@@ -1,12 +1,12 @@
 import { BreathingLights } from "./breathingLights";
-import {TERRACE_BULB_REFERENCE} from "./indoorLampFinish";
+import { TERRACE_BULB_REFERENCE } from "./indoorLampFinish";
 import * as T from "three";
 import { GARDEN_LINKS } from "./islandWalk";
 import { MALIBU_POOL } from "./malibu";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
 import { PHASE_LOOK, type DayPhase } from "../houseConfig";
-import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
+import { singlePhase, type PhaseWeights } from "./continuousEnvironment";
 
 type Pt=[number,number,number];
 const tau=2*Math.PI;

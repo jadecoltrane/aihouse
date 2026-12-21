@@ -1,5 +1,5 @@
-import {useEffect,useState} from "react";
-import type {DayPhase} from "./houseConfig";
+import { useEffect, useState } from "react";
+import type { DayPhase } from "./houseConfig";
 
 export type WeatherMode="live"|"clear"|"cloudy"|"rain"|"snow";
 export type WeatherMix={cloud:number;rain:number;snow:number;wind:number;mist:number};
@@ -79,13 +79,15 @@ export function useCityWeather(city:WeatherCity){
   const endpoint=weatherEndpoint(city);
   const [reading,setReading]=useState<WeatherReading|null>(null);
   const [status,setStatus]=useState<WeatherStatus>("loading");
+  const statusRef={current:"loading" as WeatherStatus};
+  const setStatusBoth=(s:WeatherStatus)=>{statusRef.current=s;setStatus(s);};
   useEffect(()=>{
-    setReading(null);setStatus("loading");
+    setReading(null);setStatusBoth("loading");
     let stopped=false,lastAttempt=0,lastReadingAt=0,active:AbortController|null=null;
     async function refresh(){
       if(stopped||document.hidden)return;
-      if(lastReadingAt&&Date.now()-lastReadingAt>=MAX_AGE){lastReadingAt=0;setReading(null);setStatus("offline");}
-      if(active||Date.now()-lastAttempt<INTERVAL)return;
+      if(lastReadingAt&&Date.now()-lastReadingAt>=MAX_AGE){lastReadingAt=0;setReading(null);setStatusBoth("offline");}
+      if(active||Date.now()-lastAttempt<(statusRef.current==="offline"?60000:INTERVAL))return;
       lastAttempt=Date.now();
       const request=new AbortController();active=request;
       const timeout=window.setTimeout(()=>request.abort(),10000);
@@ -96,9 +98,9 @@ export function useCityWeather(city:WeatherCity){
         if(!data.current)throw Error("Weather data unavailable");
         const next=decodeWeather(data.current);
         if(stopped)return;
-        lastReadingAt=next.at;setReading(next);setStatus("live");
+        lastReadingAt=next.at;setReading(next);setStatusBoth("live");
       }catch{
-        if(!stopped){lastReadingAt=0;setStatus("offline");setReading(null);}
+        if(!stopped){setStatusBoth("offline");if(!lastReadingAt||Date.now()-lastReadingAt>=MAX_AGE)setReading(null);}
       }finally{window.clearTimeout(timeout);if(active===request)active=null;}
     }
     void refresh();

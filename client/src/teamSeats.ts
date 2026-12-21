@@ -1,4 +1,4 @@
-import type {Member} from "./team";
+import type { Member } from "./team";
 export const DISPLAY_SEATS:ReadonlyArray<{id:string;ids:readonly string[];name?:string}> = [
   {id:"chii",ids:["chii"],name:"小叽"},
   {id:"gemini",ids:["gemini"],name:"Gemini"},

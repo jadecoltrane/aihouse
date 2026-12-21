@@ -1,5 +1,5 @@
 import * as T from "three";
-import {box,type Materials} from "./materials";
+import { box, type Materials } from "./materials";
 
 // A blind arch on the existing solid pier. Local +Z points out of the house.
 export function facadePanel(m:Materials,width:number,height:number,allWhite=false){

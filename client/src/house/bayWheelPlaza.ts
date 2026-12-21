@@ -1,7 +1,7 @@
-import {BAY_WHEEL} from "./bayWheel";
+import { BAY_WHEEL } from "./bayWheel";
 import * as T from "three";
-import type {PaintBatch} from "./malibu";
-import {ISLAND_SAND,ISLAND_SAND_WET} from "./islandSand";
+import type { PaintBatch } from "./malibu";
+import { ISLAND_SAND, ISLAND_SAND_WET } from "./islandSand";
 
 type P=[number,number,number];
 const {x,z}=BAY_WHEEL, yaw=Math.atan2(-x,-z),c=Math.cos(yaw),s=Math.sin(yaw), TAU=Math.PI*2;

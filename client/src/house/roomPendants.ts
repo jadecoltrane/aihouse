@@ -1,4 +1,4 @@
-import {ceilingRose} from "./ceiling";
+import { ceilingRose } from "./ceiling";
 import * as T from "three";
 import type { Materials } from "./materials";
 

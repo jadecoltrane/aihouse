@@ -48,7 +48,7 @@ export function projectState(p:Project, waiting:number, delayed:boolean, pulse?:
 export function nextPlan(p:Project) {
   if (p.status==="done") return "所有步骤已结束";
   const next = p.steps[p.currentStep];
-  if (!next) return "最后一步 · 等待核对收尾";
+  if (!next) return "最后一步 · 进行中";
   return "计划第 "+(p.currentStep+1)+" 步 · "+next.title;
 }
 

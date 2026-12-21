@@ -1,7 +1,7 @@
 import * as T from "three";
-import {box,type Materials} from "./materials";
-import {type WindowMount} from "./architectureMounts";
-import {LAYOUT} from "./villaConfig";
+import { box, type Materials } from "./materials";
+import { type WindowMount } from "./architectureMounts";
+import { LAYOUT } from "./villaConfig";
 
 type Pt=readonly [number,number];
 // Beds are wall-following runs, interrupted only at real access points.

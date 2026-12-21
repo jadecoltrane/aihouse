@@ -1,5 +1,5 @@
-import {AnimationClip,AnimationMixer,Group,LoopRepeat,MathUtils} from "three";
-import type {WalkPoint} from "./house/villaWalkRoute";
+import { AnimationClip, AnimationMixer, Group, LoopRepeat, MathUtils } from "three";
+import type { WalkPoint } from "./house/villaWalkRoute";
 
 /** A private, opt-in review pass, not an ambient resident schedule. */
 export const CHII_KITCHEN_END = {floor:1,x:-1.55,z:-.44} as const;

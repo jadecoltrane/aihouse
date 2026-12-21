@@ -1,6 +1,6 @@
 import * as T from "three";
-import type {createCollection} from "./collectionPieces";
-import {easedSlab} from "./diningDesign";
+import type { createCollection } from "./collectionPieces";
+import { easedSlab } from "./diningDesign";
 import { SUNROOM_SEATING } from "./sunroomLayout";
 
 type Finish = ReturnType<typeof createCollection>;

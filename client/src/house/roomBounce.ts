@@ -1,8 +1,8 @@
-import {bindExteriorWhiteCeiling} from "./exteriorWhite";
+import { bindExteriorWhiteCeiling } from "./exteriorWhite";
 import * as T from "three";
 import { FLOOR_Y, LAYOUT } from "./villaConfig";
 import type { DayPhase } from "../houseConfig";
-import {singlePhase,type PhaseWeights} from "./continuousEnvironment";
+import { singlePhase, type PhaseWeights } from "./continuousEnvironment";
 
 import { roomEmission, poolFragment } from "./roomLightBudget";
 

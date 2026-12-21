@@ -1,11 +1,11 @@
-import {EXTERIOR_WHITE, exteriorWhiteFill, exteriorWhitePaintTag} from "./exteriorWhite";
+import { EXTERIOR_WHITE, exteriorWhiteFill, exteriorWhitePaintTag } from "./exteriorWhite";
 import { canvasTexture } from "./canvasTexture";
 import { createWallCovering, type WallCovering } from "./wallCovering";
-export { wallpaperTexture } from "./wallCovering";
 import * as THREE from "three";
 import { VILLA_COLORS, FOUNTAIN_WATER_PHASE } from "./villaConfig";
-import { ISLAND_GRASS,GRASS_PHASE_GAIN } from "./islandGrass";
+import { ISLAND_GRASS, GRASS_PHASE_GAIN } from "./islandGrass";
 import { NIGHT_SILK, PHASE_LOOK, type DayPhase } from "../houseConfig";
+export { wallpaperTexture } from "./wallCovering";
 
 export type Phase = DayPhase;
 

@@ -44,9 +44,14 @@ export function HouseView({ data }: { data: JournalData | undefined }) {
   }, [data, legacy, qc]);
   async function save() {
     if (draft === null) return;
+    const lines = draft.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) { setError("屋规不能清空，至少留一条。"); return; }
+    if (lines.length > 40) { setError("屋规最多 40 条。"); return; }
+    if (lines.some(l => new TextEncoder().encode(l).length > 400)) { setError("每条屋规最多 400 字节，请缩短。"); return; }
+    if (new TextEncoder().encode(lines.join("\n")).length > 800) { setError("屋规总长超过 800 字节，请精简。"); return; }
     setSaving(true); setError("");
-    try { await api.editRoomRules({ rules: draft.split("\n").map((x) => x.trim()).filter(Boolean), revision }); setDraft(null); await qc.invalidateQueries({ queryKey: ["roomJournal"] }); }
-    catch { setError("屋规没存上，刷新后再试一次。"); }
+    try { await api.editRoomRules({ rules: lines, revision }); setDraft(null); try { sessionStorage.removeItem("aihouse:rules-draft"); } catch { /* 已保存 */ } await qc.invalidateQueries({ queryKey: ["roomJournal"] }); }
+    catch (e) { setError(e instanceof Error && e.message ? "屋规没存上：" + e.message : "屋规没存上，刷新后再试一次。草稿已保留。"); }
     finally { setSaving(false); }
   }
   if (!data) return <SheetSkeleton />;
@@ -55,19 +60,18 @@ export function HouseView({ data }: { data: JournalData | undefined }) {
     <h3>屋规便签</h3>
     {draft === null
       ? <div className="room-sticky">
-        {RULE_TITLES.map((title, i) => <div key={title} className="house-rule"><strong>{title}</strong><p>{[
-          "晚上23点到早上7点不主动聊天。白天群聊2～3次，每人私聊最多1次；没看就攒着，不催你。",
-          "屋里只聊天，不派活。真干活走原来的路，真正的成果才记下来。",
-          "Jade看完再拍板；不自己跳到下一步，不倒计时催。",
-          "小叽、Gemini、Grok、GPT 四人互相尊重，各有自己的想法，不替别人说话。",
-        ][i]}</p></div>)}
-        {!legacy && !sameRules(data.context.rules, HOUSE_RULES) && <><strong>你另存的屋规</strong>{data.context.rules.map((rule, i) => <p key={i}>{rule}</p>)}</>}
+        {/* 展示以存储为准（审计 P1）：存的是哪套就显示哪套，
+            不再永远先展示写死四条。 */}
+        {(legacy ? HOUSE_RULES : data.context.rules).map((rule, i) =>
+          <div key={i} className="house-rule">
+            {sameRules(legacy ? HOUSE_RULES : data.context.rules, HOUSE_RULES) && RULE_TITLES[i] && <strong>{RULE_TITLES[i]}</strong>}
+            <p>{rule}</p></div>)}
         {saving && <p role="status">正在保存新版屋规…</p>}
         {error && <p role="alert">{error}</p>}
         <button disabled={saving} onClick={() => { setDraft((legacy ? HOUSE_RULES : data.context.rules).join("\n")); setRevision(data.revision); setError(""); }}>编辑便签</button>
       </div>
-      : <div className="room-sticky"><textarea aria-label="屋规，每行一条" value={draft} onChange={(e) => setDraft(e.target.value)} rows={5} /><button disabled={saving} onClick={() => void save()}>保存</button> <button disabled={saving} onClick={() => { setDraft(null); setError(""); }}>取消</button>{error && <p role="alert">{error}</p>}</div>}
+      : <div className="room-sticky"><textarea aria-label="屋规，每行一条" value={draft} disabled={saving} onChange={(e) => { setDraft(e.target.value); try { sessionStorage.setItem("aihouse:rules-draft", e.target.value); } catch { /* 内存草稿 */ } }} rows={5} /><button disabled={saving} onClick={() => void save()}>保存</button> <button disabled={saving} onClick={() => { setDraft(null); setError(""); }}>取消</button>{error && <p role="alert">{error}</p>}</div>}
     <h3>共同记忆</h3>
-    {data.context.memories.map((m, i) => <p key={i}>{m}</p>)}
+    {data.context.memories.length ? data.context.memories.map((m, i) => <p key={i}>{m}</p>) : <p>还没有共同记忆。</p>}
   </div>;
 }

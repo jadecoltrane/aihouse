@@ -3,37 +3,40 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
-
-const FIELDS = actionFields<typeof Actions>();
 import { ChatMessage } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
+
+const FIELDS = actionFields<typeof Actions>();
 
 type Meeting = ApiResponse<typeof api, "createWorkbenchMeeting">;
 type ProjectDraft = ApiResponse<typeof api, "draftWorkbenchProject">;
 type View = { kind: "list" } | { kind: "create" } | { kind: "meeting"; id: string };
 
 function CreateMeeting({ onCreated }: { onCreated: (meeting: Meeting) => void }) {
-  const [question, setQuestion] = useState("");
-  const [id, setId] = useState(() => crypto.randomUUID());
+  const [question, setQuestion] = useState(() => { try { return sessionStorage.getItem("aihouse:meeting-draft") ?? ""; } catch { return ""; } });
+  const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function create() {
     if (!question.trim() || busy) return;
     setBusy(true); setError("");
-    try { onCreated(await api.createWorkbenchMeeting({ id, question: question.trim() })); }
+    try { const m = await api.createWorkbenchMeeting({ id, question: question.trim() });
+      try { sessionStorage.removeItem("aihouse:meeting-draft"); } catch { /* 已创建 */ }
+      onCreated(m); }
     catch { setError("议题暂时没存上，可以重试。"); }
     finally { setBusy(false); }
   }
   return <form className="round-form" onSubmit={e => { e.preventDefault(); void create(); }}>
     <h3>新会议</h3>
-    <label>今天想讨论什么？<textarea rows={4} {...FIELDS.createWorkbenchMeeting.question} value={question} disabled={busy} onChange={e => { setQuestion(e.target.value); setId(crypto.randomUUID()); }} /></label>
+    <label>今天想讨论什么？<textarea rows={4} {...FIELDS.createWorkbenchMeeting.question} value={question} disabled={busy} onChange={e => { setQuestion(e.target.value); try { sessionStorage.setItem("aihouse:meeting-draft", e.target.value); } catch { /* 内存草稿 */ } }} /></label>
     <button className="round-primary" disabled={busy || !question.trim()}>{busy ? "正在保存…" : "保存议题"}</button>
     {error && <p role="alert">{error}</p>}
   </form>;
 }
 
-function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting; onUpdate: (meeting: Meeting) => void; onProjectDraft: (draft: ProjectDraft) => void }) {
+function MeetingDetail({ meeting, onUpdate, onProjectDraft, onDelete }: { meeting: Meeting; onUpdate: (meeting: Meeting) => void; onProjectDraft: (draft: ProjectDraft) => void; onDelete: () => void }) {
   const [conclusion, setConclusion] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function perform(action: () => Promise<Meeting>) {
@@ -46,6 +49,7 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
   return <section className="wb-meeting">
     <h3>{meeting.question}</h3>
     {!meeting.opinions.length && <button type="button" className="round-primary" disabled={busy} onClick={() => void perform(() => api.generateWorkbenchOpinions({ id: meeting.id }))}>{busy ? "正在准备完整意见…" : "听听大家的意见"}</button>}
+    {meeting.opinions.length > 0 && <p className="wb-hint">以下是空间内模拟的意见，未联系真实成员。</p>}
     {meeting.opinions.map(reply => <ChatMessage key={reply.memberId} member={reply.memberId}>{reply.content}</ChatMessage>)}
     {meeting.opinions.length > 0 && !meeting.conclusion && <form className="round-form" onSubmit={e => { e.preventDefault(); if (conclusion.trim()) void perform(() => api.decideWorkbenchMeeting({ id: meeting.id, conclusion: conclusion.trim() })); }}>
       <label>Jade 拍板<textarea rows={4} {...FIELDS.decideWorkbenchMeeting.conclusion} value={conclusion} onChange={e => setConclusion(e.target.value)} disabled={busy} /></label>
@@ -68,6 +72,14 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
       <small>已保存，尚未安排执行。</small>
     </article>}
     {error && <p role="alert" className="round-warning">{error}</p>}
+    {confirmDelete
+      ? <span>确定删除这场会议？<button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => {
+          void (async () => { setBusy(true);
+            try { await api.deleteWorkbenchMeeting({ id: meeting.id }); onDelete(); }
+            catch { setError("这场会议没删掉，再试一次。"); setBusy(false); } })();
+        }}>确认删除</button>
+        <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setConfirmDelete(false)}>算了</button></span>
+      : <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setConfirmDelete(true)}>删除这场会议</button>}
   </section>;
 }
 
@@ -88,7 +100,8 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
   if (view.kind === "meeting") {
     if (query.isPending) return <>{back}<SheetSkeleton/></>;
     const meeting = query.data?.meetings.find(m => m.id === view.id);
-    return <>{back}{meeting ? <MeetingDetail key={meeting.id} meeting={meeting} onUpdate={saveInCache} onProjectDraft={onProjectDraft}/> : <p role="status">会议暂时打不开，<button onClick={() => void query.refetch()}>重试</button></p>}</>;
+    return <>{back}{meeting ? <MeetingDetail key={meeting.id} meeting={meeting} onUpdate={saveInCache} onProjectDraft={onProjectDraft}
+        onDelete={() => { void qc.invalidateQueries({ queryKey: ["workbenchMeetings"] }); goList(); }}/> : <p role="status">会议暂时打不开，<button onClick={() => void query.refetch()}>重试</button></p>}</>;
   }
   return <section className="agenda">
     <div className="round-heading"><h3>会议</h3><button className="round-primary" onClick={() => setView({ kind: "create" })}>＋ 新会议</button></div>
@@ -98,6 +111,7 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
       <summary className="wb-history-toggle">待办草稿（{query.data.meetings.filter(m => m.todoDraft).length}）</summary>
       {query.data.meetings.map(m => m.todoDraft && <button className="round-project" key={m.id} onClick={() => setView({kind:"meeting",id:m.id})}>{m.todoDraft.title} ›</button>)}
     </details>}
+    {query.data && !query.data.meetings.length && <p className="wb-hint">还没有会议。点「＋ 新会议」开一场。</p>}
     {query.data?.meetings.map(m => <button className="round-project" key={m.id} onClick={() => setView({ kind: "meeting", id: m.id })}>
       <span><strong>{m.question}</strong><small>{m.conclusion ? "已拍板" : m.opinions.length ? "等你拍板" : "等大家表态"}{m.projectDraft || m.todoDraft ? " · 有草稿" : ""}</small></span><span>›</span>
     </button>)}

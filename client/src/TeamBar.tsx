@@ -7,7 +7,7 @@ import { ChatUnreadBadge, useDailyChatUnread } from "./DailyChat";
 import { MemberHead, STATUS_META } from "./team";
 import { displaySeats } from "./teamSeats";
 import { TEAM_POLL_MS } from "./houseConfig";
-import {dockRing} from "./villaInteraction";
+import { dockRing } from "./villaInteraction";
 
 // Both surfaces share one reminder cache. While the workbench is visible,
 // subscribe to its full query so decisions update the badges immediately.
@@ -20,13 +20,13 @@ export function useMemberStatus(enabled = true) {
   return useQuery({
     queryKey:["memberStatus"], queryFn:()=>api.getMemberStatus({}), enabled,
     refetchInterval:TEAM_POLL_MS, refetchIntervalInBackground:false,
-    refetchOnWindowFocus:false, refetchOnReconnect:false, staleTime:5000,
+    refetchOnWindowFocus:true, refetchOnReconnect:true, staleTime:5000,
   });
 }
 
 // 点头像直接进入单聊；上滑保留真实成员详情，不派活。
 export const TeamBar = memo(function TeamBar({hidden,onOpenCard,onOpenDrawer}:{
-  visit?:boolean;hidden:boolean;onOpenCard:(id:string)=>void;onOpenDrawer:()=>void;
+  hidden:boolean;onOpenCard:(id:string)=>void;onOpenDrawer:()=>void;
 }){
   const memberStatus=useMemberStatus(!hidden);
   const rows=memberStatus.data?.members;

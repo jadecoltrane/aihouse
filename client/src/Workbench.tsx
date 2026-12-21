@@ -230,7 +230,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
   }
   async function markSeen() {
     setExpanded(true);
-    if (card.seen) return;
+    if (card.seen || !waiting) return; // 已拍板卡只展开，不标记（审计 P1）
     try {
       await api.markWorkbenchSeen({ id: card.id, expectedRevision: card.revision });
       await refresh();
@@ -992,7 +992,7 @@ function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; r
       <p className="wb-hint" key={change.seq}>{stamp(change.at)} · {change.label}</p>)}
     {groups.map(group => <details key={group.stepLabel} className="wb-step-group">
       <summary className="wb-step-group-head"><span>{group.stepLabel}</span><span>{group.cards.length} 张</span></summary>
-      <div className="wb-step-group-body">{group.cards.map(c => <DecisionRecord key={c.id + ":" + c.revision} card={c} repo={repo} />)}</div>
+      <div className="wb-step-group-body">{group.cards.map(c => <DecisionRecord key={c.id} card={c} repo={repo} />)}</div>
     </details>)}
   </>;
 }
@@ -1108,7 +1108,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     return <div ref={root} className="wb-panel">
       <button className="round-back wb-sticky-back" onClick={()=>navigate(returnView,true)}>‹ 返回{returnView==="project"?"项目":"工作台"}</button>
       {error}{deliveryNotices}
-      {card ? <WorkbenchCard key={card.id+":"+card.revision} card={card} repo={selected?.repo ?? ""}/>
+      {card ? <WorkbenchCard key={card.id} card={card} repo={selected?.repo ?? ""}/>
         : history.isPending ? <SheetSkeleton/> : <p role="status">这张卡暂时打不开，请回项目核对最新记录。</p>}
       <button className="wb-expand" onClick={()=>openProject(project)}>查看「{project}」全部步骤 ›</button>
     </div>;
@@ -1116,11 +1116,11 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
   if (view === "project") return <div ref={root} className="wb-panel">
     {back}{error}{deliveryNotices}
     {history.isError && <p role="alert">步骤历史暂时没有同步上。<button className="wb-expand" onClick={()=>void history.refetch()}>重试</button></p>}
-    {selected ? <ProjectProgressCard key={selected.id + ":" + selected.revision} project={selected}
+    {selected ? <ProjectProgressCard key={selected.id} project={selected}
       waiting={scopedWaiting.length > 0 || delayed} onStepChat={onStepChat} pending={scopedWaiting}
       history={history.data?.cards ?? []} pulse={scopedWaiting.length ? undefined : pulseFor(selected)}
       state={projectState(selected,scopedWaiting.length,delayed,pulseFor(selected))} review={review}/> : <h3>{project}</h3>}
-    {selected && <ProjectRoles key={"roles:"+selected.id+":"+selected.revision} project={selected}/>}
+    {selected && <ProjectRoles key={"roles:"+selected.id} project={selected}/>}
     {selected && selected.status!=="done" && <DispatchPanel key={"dispatch:"+selected.id} projects={projects} project={selected}/>}
     {!!scopedWaiting.length && <h3 className="wb-section-heading">等你拍板 · {scopedWaiting.length}</h3>}
     {scopedWaiting.map(c=><button key={c.id} className="wb-inbox-row" onClick={()=>review(c.id)}>{titleOf(c)}<span>去核对 ›</span></button>)}

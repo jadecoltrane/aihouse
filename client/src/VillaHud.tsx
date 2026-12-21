@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type {DayMode} from "./villaInteraction";
-import type {WeatherMode} from "./weather";
+import type { DayMode } from "./villaInteraction";
+import type { WeatherMode } from "./weather";
 // Rounded, filled icons sit in the same color family as the settings chips.
 const DAY_ICONS={
   auto:<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".24"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
@@ -21,7 +21,12 @@ export function VillaHud({dayMode,onDayMode,weatherMode,onWeatherMode}:{
   return <div className="villa-camera-menu" aria-label="更多设置">
         <div className="villa-menu-row"><span className="villa-menu-label">昼夜</span><div role="group" aria-label="昼夜光影">{DAY_OPTIONS.map(([id,label])=><button key={id} type="button" aria-pressed={dayMode===id} onClick={()=>onDayMode(id)}>{DAY_ICONS[id]}{label}</button>)}</div></div>
         <div className="villa-menu-row"><span className="villa-menu-label">天气</span><div role="group" aria-label="天气预览">{WEATHERS.map(([id,label])=><button key={id} type="button" aria-pressed={weatherMode===id} onClick={()=>onWeatherMode(id)}>{label}</button>)}</div></div>
-        <small className="villa-schedule">{schedule.isError ? "定时记录暂时不可用" : !schedule.data ? "读取定时记录…" :
-          schedule.data.lastSuccessMs ? "最近定时检查 " + new Date(schedule.data.lastSuccessMs).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "尚无定时检查记录"}</small>
+        <small className="villa-schedule">{schedule.isError
+          ? <>定时记录暂时不可用 <button type="button" onClick={() => void schedule.refetch()}>重试</button></>
+          : !schedule.data ? "读取定时记录…"
+          : schedule.data.lastSuccessMs
+            ? "最近定时检查 " + new Date(schedule.data.lastSuccessMs).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
+              + (schedule.data.now - schedule.data.lastSuccessMs > 3 * 3600000 ? "（已超过 3 小时，定时可能没在跑）" : "")
+            : "尚无定时检查记录"}</small>
   </div>;
 }

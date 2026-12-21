@@ -8,7 +8,7 @@ export function mergePage<T extends Round>(previous: T[], page: T[], before: boo
 }
 
 type ChatFile = {name:string;data:string};
-export type Pending = { attachment?:ChatFile; requestId: string; message: string; createdAt: number; state: "sending" | "failed" };
+export type Pending = { attachment?:ChatFile; attachmentName?:string; requestId: string; message: string; createdAt: number; state: "sending" | "failed" };
 type Buffer = { attachment?:ChatFile; generation: number; draft: string; pending: Pending[] };
 const buffers = new Map<string, Buffer>();
 const listeners = new Set<() => void>();
@@ -44,7 +44,9 @@ export function updateBuffer(channel: string, generation: number, update: (b: Bu
     if (!next.draft && !next.pending.length) sessionStorage.removeItem(key(channel));
     else {
       // Do not copy file bytes to web storage or retry an attachment as bare text.
-      const pending=next.pending.filter(p=>!p.attachment);
+      // 附件字节不进 web storage，但保留占位：刷新后明说
+      // 附件已失效请重选，不许静默变成纯文字误发（审计 P1）。
+      const pending=next.pending.map(p=>p.attachment?{...p,attachment:undefined,attachmentName:p.attachment.name,state:"failed" as const}:p);
       sessionStorage.setItem(key(channel),JSON.stringify({generation,draft:next.draft,pending}));
     }
   } catch { /* Keep the in-memory copy. */ }

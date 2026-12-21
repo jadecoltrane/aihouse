@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import {floorFinishUv} from "./floorFinishes";
-import type {Materials} from "./materials";
+import { floorFinishUv } from "./floorFinishes";
+import type { Materials } from "./materials";
 
 /** Surveyed inside the converted washroom. Coordinates are in 1H world units. */
 export const ATTIC_BATH_FLOOR={

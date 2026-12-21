@@ -7,7 +7,7 @@ import { F2_SUITE, loungePlacement } from "./secondFloorSuite";
 import { F2_CLOSET } from "./walkInCloset";
 import { PIANO_NOOK } from "./pianoLayout";
 import { SUNROOM_SEATING } from "./sunroomLayout";
-import { DRESSING_SALON,FIRST_FLOOR_PLAN,ROUND_DINING,LIVING_SECTIONAL,DINING_SEAT_HEIGHT } from "./firstFloorLayout";
+import { DRESSING_SALON, FIRST_FLOOR_PLAN, ROUND_DINING, LIVING_SECTIONAL, DINING_SEAT_HEIGHT } from "./firstFloorLayout";
 import type { RoomName } from "../houseConfig";
 import { FLOOR_Y, LAYOUT } from "./villaConfig";
 

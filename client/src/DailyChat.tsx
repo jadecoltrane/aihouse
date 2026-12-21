@@ -335,7 +335,8 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   async function retry(t: Turn) {
     if (clearingRef.current || retrying !== null) return;
     setRetrying(t.seq); setError("");
-    try { await api.retryDailyChat({ channel, generation, seq: t.seq }); }
+    try { const r = await api.retryDailyChat({ channel, generation, seq: t.seq });
+      if (!r.ok && active.current) setError("这一轮暂时重试不了（可能正在处理或已更新），稍后再试。"); }
     catch { if (active.current) setError("这轮暂时没回成，可以再试一次。"); }
     finally { if (active.current) setRetrying(null); invalidate(); }
   }
@@ -377,8 +378,10 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     return items;
   });
   if (!historical) for (const draft of pending.filter(i => !stored.has(i.requestId))) events.push({
-    key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade", content: draft.message, attachmentName:draft.attachment?.name,
-    sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" ? () => void send(draft) : undefined,
+    key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade",
+    content: draft.attachmentName && !draft.attachment ? draft.message + "（附件《" + draft.attachmentName + "》已失效，请重新选择后再发）" : draft.message,
+    attachmentName:draft.attachment?.name,
+    sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" && !draft.attachmentName ? () => void send(draft) : undefined,
   });
   events.sort((a, b) => a.at - b.at);
   const eventCount = events.length;
@@ -498,14 +501,19 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   return <>
     {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
     {!compact && <>
-    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span></div>
+    <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span>
+      {unreadCount > 0 && <button type="button" className="room-expand" onClick={() => {
+        const first = turns.find(t => t.unreadCount > 0);
+        const el = first && thread.current?.querySelector<HTMLElement>(`[data-event^="reply:${first.seq}:"]`);
+        el?.scrollIntoView({ block: "center" });
+      }}>定位未读</button>}</div>
     {seed && text && <button type="button" disabled={confirmClear} className="room-expand" onClick={() => {
       if (text.length + 1 + seed.length > 2000) { setError("草稿太长，请先缩短内容。"); return; }
       setText(text + "\n" + seed); setSeed("");
     }}>把这步加到现有草稿</button>}
     {confirmClear && <div className="daily-chat-confirm-backdrop" onKeyDown={e => { if (e.key === "Escape" && !clearing) { e.stopPropagation(); setConfirmClear(false); onClearClosed?.(true); } }}><div className="daily-chat-confirm" role="alertdialog" aria-modal="true" aria-labelledby="clear-chat-title" aria-describedby="clear-chat-desc">
       <strong id="clear-chat-title">清空{channel === "group" ? "群聊" : "和 " + chatLabel(channel) + " 的聊天"}？</strong>
-      <p id="clear-chat-desc">这段聊天、附件、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响。</p>
+      <p id="clear-chat-desc">这段聊天、附件、草稿、待发送消息和未读回复会永久删除，不能找回。其他聊天不受影响；成员仍记得群聊里你说过的话和近期的真实工作记录。</p>
       <div><button type="button" className="room-expand" autoFocus disabled={clearing} onClick={() => { setConfirmClear(false); onClearClosed?.(true); }}>取消</button>
       <button type="button" className="round-primary" disabled={clearing} onClick={() => void clear()}>{clearing ? "正在清空…" : "确认清空"}</button></div>
     </div></div>}
@@ -515,6 +523,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     }}>
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
       {(historical ? olderMore : query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(true)}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
+      {!events.length && !query.isPending && <p className="wb-hint">还没有聊过，说句话打个招呼吧。</p>}
       {events.map((event, i) => <div key={event.key} data-event={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>
@@ -557,7 +566,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       const draft: Pending = { requestId: crypto.randomUUID(), message: text.trim() || "发送了一个附件", attachment, createdAt: Date.now(), state: "sending" };
       goLatest(); setSeed(""); setText(""); setAttachment(); void send(draft);
     }}>
-      <label className="chat-clip" title="添加附件（最大 512 KB）">
+      <label className="chat-clip" title="添加附件（最大 512 KB，成员看得见；PDF 暂读不了内容）">
         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m21 11-9 9a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.9l8-8"/></svg>
         <input type="file" accept=".txt,.md,.csv,.pdf,.png,.jpg,.jpeg,.webp" aria-label="选择附件，最大 512 KB"
           disabled={readingFile || clearing || confirmClear} onChange={event=>{

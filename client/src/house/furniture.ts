@@ -1,4 +1,4 @@
-import {ceilingPanels,studioCeilingPanels} from "./ceiling";
+import { ceilingPanels, studioCeilingPanels } from "./ceiling";
 import { buildIvoryKitchen } from "./kitchenIvory";
 import { KITCHEN_LAYOUT } from "./kitchenLayout";
 import { ATTIC_BEDROOM } from "./atticBedroomLayout";
@@ -8,7 +8,7 @@ import { buildAtticWindowNook } from "./atticWindowNook";
 import { addSunroomCanopy } from "./sunroomCanopy";
 import { addSunroomTea } from "./sunroomTea";
 import { addRoomPendant, addStudioLamp } from "./roomPendants";
-import { DINING_SEAT_HEIGHT,DINING_SHIFT,FIRST_FLOOR_PLAN } from "./firstFloorLayout";
+import { DINING_SEAT_HEIGHT, DINING_SHIFT, FIRST_FLOOR_PLAN } from "./firstFloorLayout";
 import { buildLivingHearth } from "./livingHearth";
 import { markSpatialOrigin, type SpatialSlots } from "./spatialSlots";
 import { buildSalonAccents } from "./salonAccents";
@@ -36,8 +36,10 @@ import { DINING_LOW_CHAIR_PROTOTYPE, LIVING_SALON, FURNITURE_COLORS as C, SEAT_H
 import { archRingMesh, cyl, type Materials } from "./materials";
 import { createFurniturePrimitives } from "./furniturePrimitives";
 import type { GroupMap } from "./shell";
-import { DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
-  easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish } from "./diningDesign";
+import {
+DINING_DESIGN_IDS, DINING_DESIGN_PALETTE as D, makeVintageDiningChair,
+easedSlab, makeVintageDiningTop, makeVintageDiningLeg, makeVintageSaucer, type DiningFinish
+} from "./diningDesign";
 
 /* ---------- 程序化家具贴图（温暖木纹 / 编织地毯 / 法式厨房花砖垫 / 碎花被面） ---------- */
 

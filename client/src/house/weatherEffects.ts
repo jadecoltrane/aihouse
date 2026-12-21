@@ -1,7 +1,7 @@
 import * as T from "three";
-import type {WeatherMix} from "../weather";
-import {CLEAR_WEATHER} from "../weather";
-import {LAYOUT, RIDGE_Y} from "./villaConfig";
+import type { WeatherMix } from "../weather";
+import { CLEAR_WEATHER } from "../weather";
+import { LAYOUT, RIDGE_Y } from "./villaConfig";
 
 const {main,tea,teaRoof}=LAYOUT;
 /** Roof allowance around authored wall planes; unchanged for the current villa. */

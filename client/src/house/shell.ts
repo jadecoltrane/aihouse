@@ -9,7 +9,6 @@ import { addSunroomFrame } from "./sunroomFrame";
 import { facadePanel } from "./facadePanel";
 import { dressEast } from "./eastElevation";
 import { addSlabMouldings, facadeFairyLine, gableLace, upperCornice } from "./facadeFinish";
-export { UPPER_CORNICE } from "./facadeFinish";
 import { facadeWindowFlowers } from "./facadeFlowers";
 import { installAtMount, wantsWindowBox, windowMount, type ArchitectureMount, type LightMount, type WindowMount } from "./architectureMounts";
 import { createFloorFinishes, finishSlab, type FloorCovering } from "./floorFinishes";
@@ -23,6 +22,7 @@ cafeTile, archRingMesh, archShape, box, cyl, dressDoorArchInOpening, dressLanter
 type Materials,
 } from "./materials";
 import { dressNorthWindows } from "./northFacade";
+export { UPPER_CORNICE } from "./facadeFinish";
 
 export type GroupMap = Record<string, THREE.Group>;
 

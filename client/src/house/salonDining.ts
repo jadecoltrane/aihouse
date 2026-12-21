@@ -1,4 +1,4 @@
-import {chairBack} from "./chairBack";
+import { chairBack } from "./chairBack";
 import { DINING_SEAT_HEIGHT, ROUND_DINING } from "./firstFloorLayout";
 import { applyTopFinish } from "./tabletopFinishes";
 import * as THREE from "three";

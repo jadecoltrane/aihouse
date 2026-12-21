@@ -1,5 +1,5 @@
-import type {Object3D} from "three";
-import type {WeatherMix} from "../weather";
+import type { Object3D } from "three";
+import type { WeatherMix } from "../weather";
 
 // Recovery: do not attach the experimental frost/wind shader to the shared
 // coastal terrain or roof. A shader compilation failure on that material

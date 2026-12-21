@@ -1,7 +1,7 @@
 import * as T from "three";
-import {PHASE_LOOK} from "../houseConfig";
-import {PHASES,weighted,type PhaseWeights} from "./continuousEnvironment";
-import type {Materials} from "./materials";
+import { PHASE_LOOK } from "../houseConfig";
+import { PHASES, weighted, type PhaseWeights } from "./continuousEnvironment";
+import type { Materials } from "./materials";
 
 // Shared with the un-tone-mapped conservatory garland. This is a display
 // reference for the luminous face, not a global room exposure setting.

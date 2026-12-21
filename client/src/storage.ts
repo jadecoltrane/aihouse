@@ -9,6 +9,8 @@ export const SPACE_STORAGE_VERSION = "v2";
 
 const VERSION_KEY = "ai-xiao-tuan-dui:storage-version";
 const SPACE_KEY_PREFIXES = ["ai-xiao-tuan-dui:", "chii-bedtime-summary-"];
+// 用户偏好键版本升级时保留，不静默清掉（审计 P2）。
+const KEEP_KEYS = new Set(["ai-xiao-tuan-dui:weather-city"]);
 const BEDTIME_PREFIX = "chii-bedtime-summary-";
 
 export function cleanSpaceStorage(): void {
@@ -20,7 +22,7 @@ export function cleanSpaceStorage(): void {
     const stale: string[] = [];
     for (let i = 0; i < store.length; i++) {
       const key = store.key(i);
-      if (!key || key === VERSION_KEY) continue;
+      if (!key || key === VERSION_KEY || KEEP_KEYS.has(key)) continue;
       if (!SPACE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
       // 版本对不上：本空间旧键全清；版本对得上：只清过期的
       // 晚安小结日期键（保留今天的，免得重复冒小结）。
