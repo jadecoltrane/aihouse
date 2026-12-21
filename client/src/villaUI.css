@@ -3,7 +3,7 @@
 /* 禁止文字选中的全局规则在 theme.css（主视图和小组件都加载它，
    这里不重复写，免得两处实现走偏）。 */
 .villa-hud-circle{display:grid;place-items:center;width:var(--hud-h);height:var(--hud-h);min-height:var(--hud-h);border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;font-size:21px;touch-action:manipulation}
-.villa-dock-layer{position:absolute;z-index:30;left:calc(12px + env(safe-area-inset-left));top:calc(19px + env(safe-area-inset-top) + var(--hud-h));display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
+.villa-dock-layer{position:fixed;z-index:30;left:calc(12px + env(safe-area-inset-left));top:calc(19px + env(safe-area-inset-top) + var(--hud-h));display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
 .villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
 .villa-dock{pointer-events:auto;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:8px;padding:7px 5px;border-radius:32px;background:#fff9efce;box-shadow:0 2px 10px #63412b1a;touch-action:none}
 .villa-dock:empty{display:none}
@@ -37,7 +37,7 @@
 
 /* Quiet viewing has its own small, persistent control; the hit area stays
    finger-sized even when the rest of the interface is hidden. */
-.villa-quiet-toggle{position:absolute;top:calc(5px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));z-index:32;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;touch-action:manipulation;color:#795b49;cursor:pointer}
+.villa-quiet-toggle{position:fixed;top:calc(5px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));z-index:32;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;touch-action:manipulation;color:#795b49;cursor:pointer}
 .villa-quiet-toggle>span{width:var(--hud-h);height:var(--hud-h);display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;background:#fff9efc9;box-shadow:0 1px 5px #63412b20}
 .villa-pure .villa-quiet-toggle>span{background:#fff9efb3}
 .villa-quiet-toggle:focus-visible{outline:2px solid #795b49;outline-offset:1px;border-radius:50%}
@@ -81,13 +81,23 @@
 /* Eye on top, phone below (Jade 2026-12-20). While the interface is
    hidden the eye stays visible at 40% so it can be found and tapped
    to restore; it never vanishes completely. */
-.villa-phone-button,.visit-back {position:absolute;left:var(--visit-left);top:var(--visit-top);z-index:31}
+.villa-phone-button,.visit-back {position:fixed;left:var(--visit-left);top:var(--visit-top);z-index:31}
 .villa-app .villa-phone-button {top:calc(var(--visit-top) + 53px)}
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
 .villa-app .villa-quiet-toggle {top:var(--visit-top);left:var(--visit-left);right:auto}
 .villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
-/* Give the host a uniform surface behind its controls. No canvas sampling. */
-.villa-top-backdrop{position:absolute;inset:0 0 auto;z-index:1;height:env(safe-area-inset-top,0px);pointer-events:none;background:#faf9f7}
+/* 状态栏固定（Jade 2026-12-21 截图：粉色竖条纹垂幕）：宿主
+   毛玻璃标题栏比安全区高（状态栏+按钮行），旧条带只盖安全区
+   高度，栏下画布的粉色屋顶被毛玻璃采样拉成竖条垂下来。
+   现在顶部带 fixed 在视口顶不随场景旋转/缩放动，高度盖满
+   安全区+标题栏行（桌面安全区为 0 时高度为 0），整带是随
+   昼夜天空色的横向均匀渐变、底部渐隐融进天空，毛玻璃下
+   没有可拉成竖线的内容，也看不出色块边界。 */
+.villa-app{--top-sky:#b8dff7}
+.villa-app[data-phase="morning"]{--top-sky:#efc8ce}
+.villa-app[data-phase="dusk"]{--top-sky:#7c76a2}
+.villa-app[data-phase="night"]{--top-sky:#7e7ea6}
+.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:1;height:calc(env(safe-area-inset-top,0px) + clamp(0px,calc(env(safe-area-inset-top,0px)*2),84px));pointer-events:none;background:linear-gradient(to bottom,var(--top-sky) 0,var(--top-sky) calc(100% - 28px),transparent 100%)}
 .villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
 .villa-surface {
   --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;

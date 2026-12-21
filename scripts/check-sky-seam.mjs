@@ -22,17 +22,27 @@ for (const map of ["morningMap", "dayMap", "duskMap", "nightMap"]) {
 assert(shader.includes("map.wrapS=T.RepeatWrapping"),
   "longitude must stay periodic so the seam sample wraps");
 
-// 标题栏背景层：截图里亮线只在宿主毛玻璃标题栏区、到栏底截止，
-// 栏下天空平坦——是画布顶部条带内容被毛玻璃拉成竖线。契约：
-// App 在画布上盖一条安全区高度的预模糊条带，毛玻璃下只剩均匀色。
+// 状态栏固定（Jade 2026-12-21 截图粉色竖条纹垂幕）：宿主毛玻璃
+// 标题栏比安全区高，只盖安全区的旧条带挡不住栏下画布被采样
+// 拉成竖条。契约：顶部带 fixed 在视口顶、高度盖满安全区+标题
+// 栏行、横向均匀天空色渐变底部渐隐、颜色随昼夜；顶部按钮
+// 同样 fixed 不随场景漂移。
 const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../client/src/villaUI.css", import.meta.url), "utf8");
 assert(app.includes('className="villa-top-backdrop"'),
   "App must render the top backdrop strip above the canvas");
-assert(css.includes(".villa-top-backdrop{") &&
-  css.includes("height:env(safe-area-inset-top,0px)") &&
-  css.includes("backdrop-filter:blur(22px)"),
-  "top strip must pre-blur exactly the safe-area band under the title bar");
+assert(css.includes(".villa-top-backdrop{position:fixed;top:0;left:0;right:0;") &&
+  css.includes("clamp(0px,calc(env(safe-area-inset-top,0px)*2),84px)") &&
+  css.includes("linear-gradient(to bottom,var(--top-sky)") &&
+  !css.includes("backdrop-filter:blur(22px)"),
+  "top strip must be a fixed sky-coloured band covering safe area plus title bar, no pre-blur");
+for (const phase of ["morning", "dusk", "night"])
+  assert(css.includes(`.villa-app[data-phase="${phase}"]{--top-sky:`),
+    `top sky colour must follow ${phase}`);
+assert(css.includes(".villa-dock-layer{position:fixed;") &&
+  css.includes(".villa-quiet-toggle{position:fixed;") &&
+  css.includes(".villa-phone-button,.visit-back {position:fixed;"),
+  "top controls must stay fixed while the scene rotates");
 
 // 夜空星星周期性：记录 arc 调用，贴边星星必须有 x±w 的环绕副本，
 // 否则接缝处星星被切一半。画布宽 4096（createCoastalEveningSky）。
@@ -63,8 +73,8 @@ for (const [x, y, r] of arcs) {
 assert(edgeStars > 0, "fixture must actually contain edge stars to prove wrap");
 // 蓝加紫一条渐变（2026-12-21）：蓝紫天顶、地平线无光带（细淡粉线
 // 已按主人要求去掉），无纹理无波纹；星星尺寸不变（小而清晰）。
-assert.deepEqual(stops[0], [0, "#3d4478"], "zenith must be blue-purple");
-assert(stops.some(([at, color]) => at === .50 && color === "#8286b2"),
+assert.deepEqual(stops[0], [0, "#242e60"], "zenith must be blue-purple");
+assert(stops.some(([at, color]) => at === .50 && color === "#6973a4"),
   "horizon stays blue-purple, no light band");
 assert(stops.every(([, hex]) => parseInt(hex.slice(5, 7), 16) >= parseInt(hex.slice(1, 3), 16)),
   "every night stop stays in the blue-purple family, never pink");
