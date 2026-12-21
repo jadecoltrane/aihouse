@@ -63,7 +63,7 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
   const poolWaterColor={value:new T.Color(FOUNTAIN_WATER_PHASE.day)};
   const mask=makePoolCausticMask();
   const prior=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v3";
+  mat.customProgramCacheKey=()=>cache+"-pool-caustics-v4";
   mat.onBeforeCompile=(shader,renderer)=>{
     prior.call(mat,shader,renderer);
     shader.uniforms.poolClock=poolClock;
@@ -95,14 +95,15 @@ export function installPoolCaustics(mat:T.MeshBasicMaterial,pool:PoolBounds){
           float flicker=texture2D(poolMask,uvB).r;
           float edges=pow(abs(p.x)/${pool.rx.toFixed(3)},3.)+pow(abs(p.y)/${pool.rz.toFixed(3)},3.);
           float shore=smoothstep(.22,1.,edges);
-          float web=lattice*(.63+.37*flicker)+.22*flicker;
-          // Base is the fountain's own water colour for this phase;
-          // only a whisper of depth (centre a touch deeper, shore a
-          // touch lighter) so the surface still reads as water.
-          vec3 poolColor=poolWaterColor*mix(.94,1.07,shore);
-          vec3 glint=mix(vec3(.50,.89,1.),vec3(.24,.37,.43),poolNight);
+          // Broken glints instead of a continuous bright cellular grid.
+          float web=lattice*(.18+.82*flicker);
           float rest=poolNight*(1.-poolAwake);
-          outgoingLight=poolColor*mix(1.,.80,rest)+glint*web*mix(.66,.12,poolNight)*mix(1.,.30,rest);
+          vec3 poolColor=poolWaterColor*mix(.90,1.10,shore);
+          float edgeLight=smoothstep(.35,.96,edges);
+          vec3 underwater=vec3(.012,.10,.125)*(.42+.58*edgeLight);
+          poolColor+=underwater*poolNight*poolAwake;
+          vec3 glint=mix(vec3(.40,.83,.94),vec3(.18,.43,.52),poolNight);
+          outgoingLight=poolColor*mix(1.,.80,rest)+glint*web*mix(.36,.16,poolNight)*mix(1.,.3,rest);
         }
         #include <opaque_fragment>`);
   };
