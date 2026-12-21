@@ -12,21 +12,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
 import { createRoomService } from "../../server/src/room.mjs";
-import { projectBridgeCall } from "./project-bridge.mjs";
-import {debateBridgeCall} from "./debate-bridge.mjs";
-import {createHostQueue} from "./host-queue.mjs";
 import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
 import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
 import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
-import {createHostAutostart} from "./host-autostart.mjs";
 import {createWorkbenchDecisionPoller,createDecisionRouter} from "./workbench-decisions.mjs";
 import {createWorkbenchSync} from "./workbench-sync.mjs";
 import {createPipelineLauncher} from "./pipeline-runner.mjs";
 import {repoRoot} from "./pipeline-host.mjs";
 import {pruneConsumedEvidence} from "./evidence-retention.mjs";
 const room = createRoomService();
-const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer,evidenceTimer,workbenchSyncTimer,workbenchSync;
+let dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,workbenchTimer,evidenceTimer,workbenchSyncTimer,workbenchSync;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -72,26 +67,6 @@ function readBody(req) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
   try {
-    if(url.pathname.startsWith("/room/host/")){
-      if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
-      const token=String(req.headers.authorization||"").replace(/^Bearer /,"");
-      try{return send(res,200,await hostQueue(url.pathname.slice("/room/host/".length),await readBody(req),token));}
-      catch(e){return send(res,e.status||400,{ok:false,error:e.status?e.message:"host queue unavailable"});}
-    }
-    if(url.pathname.startsWith("/room/debates/")){
-      if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
-      const operation=url.pathname.slice("/room/debates/".length);
-      const token=String(req.headers.authorization||"").replace(/^Bearer /,"");
-      try{return send(res,200,await debateBridgeCall(operation,await readBody(req),token));}
-      catch(e){return send(res,e.status||400,{ok:false,error:e.message});}
-    }
-    if (url.pathname.startsWith("/room/projects/")) {
-      if(req.method!=="POST")return send(res,404,{ok:false,error:"not found"});
-      const operation=url.pathname.slice("/room/projects/".length);
-      const token=String(req.headers.authorization||"").replace(/^Bearer /,"");
-      try {return send(res,200,await projectBridgeCall(operation,await readBody(req),token));}
-      catch(e){return send(res,e.status||400,{ok:false,error:e.message});}
-    }
     if (url.pathname.startsWith("/room/")) {
       const name = "room_" + url.pathname.slice(6);
       if (req.method !== "POST" || !["room_context", "room_read", "room_post", "room_pass"].includes(name)) return send(res, 404, { ok: false, error: "not found" });
@@ -145,13 +120,9 @@ server.listen(PORT, HOST, () => {
   bridge.start();
   // 本地文件队列执行器无条件启动（主人 2026-12-14 定）：空间把任务写进
   // state/dispatch-queue/，这里直接跑，结果写 state/dispatch-results/。
-  localQueue=createLocalDispatchQueue({bridge,log,stateDir:join(ROOT,"state")});
+  localQueue=createLocalDispatchQueue({bridge,log,stateDir:process.env.AIHOUSE_STATE_DIR||join(ROOT,"state")});
   void localQueue.tick();
   localQueueTimer=setInterval(()=>void localQueue.tick(),5000);localQueueTimer.unref();
-  // 议事/辩论自动触发：每 60 秒 poll OPEN 档案（私密辩论也主持）并 spawn runner。
-  hostAutostart=createHostAutostart({hostQueue,token:process.env.ROUND_TABLE_TOKEN_CHII});
-  void hostAutostart.tick();
-  autoTimer=setInterval(()=>void hostAutostart.tick(),60000);autoTimer.unref();
   if(process.env.ROOM_DISPATCH_TASKS==="1"){
     try{const relay=createDispatchRelay();dispatchWorker=createDispatchWorker({relay,bridge,log});dispatchWebLeases=createDispatchWebLeases({relay,bridge,token:process.env.ROUND_TABLE_TOKEN_CHII,log});const tick=()=>{void dispatchWorker.tick();void dispatchWebLeases.tick();};tick();dispatchTimer=setInterval(tick,5000);dispatchTimer.unref();}
     catch{/* 旧 relay worker 保留，缺配置时静默（本地队列已接管派活）。 */}
@@ -185,7 +156,7 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);clearInterval(workbenchSyncTimer);void workbenchSync?.stop();dispatchWebLeases?.stop();hostAutostart?.stop();
+  clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);clearInterval(workbenchSyncTimer);void workbenchSync?.stop();dispatchWebLeases?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
   const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
   if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();

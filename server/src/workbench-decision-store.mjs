@@ -6,7 +6,9 @@
 //   2. Host-local private stateDir/workbench-decision-outbox.json (mode 0600)
 //
 // Never written to GitHub or the public room-journal branch.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { resolveStateDir } from "./state-dir.mjs";
+import { atomicWriteJson } from "./atomic-json.mjs";
 import { join } from "node:path";
 
 const VALID_DECISIONS = new Set(["continue", "redirect", "pause", "harvest-keep"]);
@@ -20,7 +22,7 @@ function boundedText(value, max, field) {
 }
 
 export function resolveWorkbenchStateDir(env = process.env) {
-  return env.AIHOUSE_STATE_DIR || join(env.HOME ?? "", "workspace", "goals", "ai", "status-bridge", "state");
+  return resolveStateDir(env);
 }
 
 function outboxPath(stateDir) {
@@ -38,12 +40,6 @@ function readJsonOrNull(path) {
   } catch {
     return null;
   }
-}
-
-function atomicWriteJson(path, value) {
-  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
-  renameSync(tmp, path);
 }
 
 export function decisionEventKey(ev) {

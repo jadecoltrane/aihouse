@@ -68,7 +68,9 @@ async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string,{requ
  }
  ctx.invalidateQueries(["dispatchTasks"]);
  if(direct)return ensureDirectDelivery(ctx,row);
- await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
+ // 派给小叽：门铃没敲响不能假装 queued 成功（审计 P1）。
+ const rung=await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>null);
+ if(!rung?.ok)throw Error("任务已登记，但没确认唤醒小叽。可在回执里重试送达，不会再建一单。");
  return row;
 }
 /** 把桥本地执行器的结果文件合并进 DB（list 时先合并再返回）：
@@ -104,13 +106,27 @@ export const dispatchActions={
  createDispatchTask:defineAction({description:"Jade submits one named task: CLI members (including GPT Chat, now a local CLI member) go straight to the local queue and run without Chii preflight; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120),
   requestId:z.string().trim().min(8).max(80).regex(/^[A-Za-z0-9_-]+$/).optional(),project:z.string().trim().max(60).optional()}),
   response:taskShape,privileged:[privileged.ringDispatchDoorbell],
-  async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task,{requestId:args.requestId??null,project:args.project??""});}}),
+  async handler(ctx,args){
+   const project=(args.project??"").trim();
+   if(project){ // 派发项目必须真实存在且未结项/未封存（审计 P1）
+    const [p]=await ctx.db<typeof schema>().select().from(schema.workbenchProjects)
+      .where(eq(schema.workbenchProjects.name,project)).limit(1);
+    if(!p)throw Error("这个项目不存在，请刷新后再派发。");
+    if(p.status==="done"||p.archiveState==="sealed")throw Error("这个项目已结项/封存，不能再派发。");
+   }
+   return createAndRing(ctx,args.memberId,args.task,{requestId:args.requestId??null,project});}}),
  controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry","redeliver"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
   const direct=CLI_DIRECT.includes(row.memberId);
   if(args.op==="redeliver"){
+   if(!direct){ // 小叽 queued：补敲门铃（审计 P1）
+    requireState(row,["queued","approval","ready"]);
+    const rung=await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>null);
+    if(!rung?.ok)throw Error("还是没确认唤醒小叽，稍后再补敲。");
+    return row;
+   }
    requireState(row,["ready"]);
-   if(!direct||!isV2Dispatch(row.id))throw Error("这条任务不支持补送。");
+   // 旧版 CLI ready 也给补送：重投同一执行 ID，执行器按 ID 去重。
    return ensureDirectDelivery(ctx,row);
   }
   if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:"ready"});
@@ -119,7 +135,7 @@ export const dispatchActions={
    return next;}
   if(args.op==="retry"){
    requireState(row,["failed","timeout","cancelled"]);
-   return createAndRing(ctx,row.memberId,row.task,{requestId:"retry-"+row.id,project:row.project});
+   return createAndRing(ctx,row.memberId,row.task,{requestId:"retry-"+row.id+"-"+crypto.randomUUID().slice(0,8),project:row.project});
   }
   requireState(row,[...pending,...active]);
   if(direct && ["ready","starting","running","stopping"].includes(row.state)){

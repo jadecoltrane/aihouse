@@ -4,7 +4,6 @@ import { mkdtemp, writeFile, readFile, readdir, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalDispatchQueue } from "../src/dispatch-local-queue.mjs";
-import { createHostAutostart } from "../src/host-autostart.mjs";
 
 const idleBridge = {
   snapshot: () => ({}),
@@ -52,25 +51,3 @@ test("local queue writes failed for an unconfigured member", async () => {
   await q.stop();
 });
 
-test("host autostart spawns public archives and private debates, not private projects, once", async () => {
-  const spawned = [];
-  const fakeChild = () => ({ once() {}, unref() {}, kill() {} });
-  const hostQueue = async () => ({
-    items: [
-      { id: "D-aaaaaaaaaaaa", kind: "debate", privacy: "public" },
-      { id: "P-bbbbbbbbbbbb", kind: "project", privacy: "public" },
-      { id: "S-cccccccccccc", kind: "project", privacy: "private" },
-      { id: "V-dddddddddddd", kind: "debate", privacy: "private" },
-    ],
-  });
-  const auto = createHostAutostart({ hostQueue, token: "t", spawnChild: (...a) => { spawned.push(a); return fakeChild(); } });
-  await auto.tick();
-  await auto.tick();
-  assert.equal(spawned.length, 3);
-  assert.match(spawned[0][1][0], /debate-run\.mjs$/);
-  assert.equal(spawned[0][1][1], "D-aaaaaaaaaaaa");
-  assert.match(spawned[1][1][0], /project-dispatch\.mjs$/);
-  assert.deepEqual(spawned[1][1].slice(1), ["P-bbbbbbbbbbbb", "auto"]);
-  assert.match(spawned[2][1][0], /debate-run\.mjs$/);
-  assert.equal(spawned[2][1][1], "V-dddddddddddd");
-});

@@ -8,13 +8,22 @@ const table = schema.workbenchMeetings;
 type ProjectDraft = ReturnType<typeof buildProjectDraft>;
 type TodoDraft = { title: string; body: string };
 
+function safeParse<T>(json: string | null, fallback: T): T {
+  if (!json) return fallback;
+  try { return JSON.parse(json) as T; } catch { return fallback; }
+}
 function toMeeting(row: typeof table.$inferSelect) {
+  // 一条坏记录只降级自己（审计 P1），不拖垮全部会议。
+  let opinions: ReturnType<typeof validateReplies> = [];
+  if (row.opinionsJson) {
+    try { opinions = validateReplies(JSON.parse(row.opinionsJson), "group"); } catch { opinions = []; }
+  }
   return {
     id: row.id, question: row.question, createdAt: row.createdAt,
-    opinions: row.opinionsJson ? validateReplies(JSON.parse(row.opinionsJson), "group") : [],
+    opinions,
     conclusion: row.conclusion, decidedAt: row.decidedAt,
-    projectDraft: row.projectDraftJson ? JSON.parse(row.projectDraftJson) as ProjectDraft : null,
-    todoDraft: row.todoDraftJson ? JSON.parse(row.todoDraftJson) as TodoDraft : null,
+    projectDraft: safeParse<ProjectDraft | null>(row.projectDraftJson, null),
+    todoDraft: safeParse<TodoDraft | null>(row.todoDraftJson, null),
   };
 }
 
@@ -24,9 +33,15 @@ async function readMeeting(ctx: Ctx, id: string) {
   return row;
 }
 
-export async function listWorkbenchMeetings(ctx: Ctx) {
-  const rows = await ctx.db<typeof schema>().select().from(table).orderBy(desc(table.createdAt));
+export async function listWorkbenchMeetings(ctx: Ctx, limit = 50) {
+  const rows = await ctx.db<typeof schema>().select().from(table)
+    .orderBy(desc(table.createdAt)).limit(Math.min(100, Math.max(1, limit)));
   return { meetings: rows.map(toMeeting) };
+}
+
+export async function deleteWorkbenchMeeting(ctx: Ctx, id: string) {
+  await ctx.db<typeof schema>().delete(table).where(eq(table.id, id));
+  return { ok: true as const };
 }
 
 export async function createWorkbenchMeeting(ctx: Ctx, { id, question }: { id: string; question: string }) {

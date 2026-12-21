@@ -11,6 +11,7 @@ listRecentTaskEvents,
 } from "./eventBus";
 import * as schema from "./schema";
 import { privileged } from "@space/privileged";
+import { ownerOnly } from "./owner-guard";
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
 const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
 const roomContextResult = z.object({context:roomContextShape,tokenUpperBound:z.number(),countKind:z.string()});
@@ -185,7 +186,7 @@ async function memberStats(ctx: Ctx, rows: { id: string; status: string; updated
   }));
 }
 
-export const Actions = {
+const rawActions = {
   ...dispatchActions,
   ...workbenchActions,
   ...meetingActions,
@@ -199,7 +200,7 @@ export const Actions = {
   }),
   editRoomRules: defineAction({
     description: "Update the house rules in the journal branch; no member events.",
-    request: z.object({rules:z.array(z.string()),revision:z.string()}),
+    request: z.object({rules:z.array(z.string().max(400)).max(40),revision:z.string().max(200)}),
     response: roomContextResult,
     privileged: [privileged.roomEditRules],
     async handler(ctx,args) { return ctx.executePrivileged(privileged.roomEditRules, args); },
@@ -452,3 +453,6 @@ export const Actions = {
     },
   }),
 } satisfies ActionsModule;
+
+/** 全站 owner 守卫：分享后非主人一律拒绝（见 owner-guard.ts）。 */
+export const Actions = ownerOnly(rawActions);

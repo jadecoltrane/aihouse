@@ -122,20 +122,47 @@ export function chatWindow(now) {
 // Daily chat deliberately has a separate contract from the four-seat meeting.
 // Relevance is judged by the model from the conversation, not by a keyword table.
 // Server randomness sets the number of distinct speakers and a tie-break order.
-export function pickChatSpeakers(channel, autonomous = false, random = Math.random) {
+/** 群聊点名（审计 P1）：Jade 明确点到的人必发言。
+ *  只认「名字+称呼/标点/你」式点名，避免提到名字就全员被点。 */
+export function mentionedMembers(messages) {
+  const text = (messages ?? []).join("\n");
+  const found = [];
+  const patterns = [
+    ["chii", /小叽|(?<![大小])叽(?=[，。！？、~～\s]|你|来|说|看|听|帮|在吗)/],
+    ["gemini", /gemini/i], ["grok", /grok/i], ["gpt", /gpt/i],
+  ];
+  for (const [id, re] of patterns) if (re.test(text)) found.push(id);
+  return found;
+}
+
+/** 语音请求判定（审计 P1）：先识别否定——「别发语音」
+ *  是不要语音，不是想要。返回 "yes" | "no" | null。 */
+export function voiceRequest(messages) {
+  const text = (messages ?? []).join("\n");
+  if (/(别|不要|不用|不想|不许|禁止|停止|别再)[^，。！？]{0,6}(语音|发声|说话)/.test(text)
+      || /(语音|发声)[^，。！？]{0,4}(不要|别发|停)/.test(text)) return "no";
+  if (/语音|听听|听一下|听个|发个声|说句话|念给我|读给我/.test(text)) return "yes";
+  return null;
+}
+
+export function pickChatSpeakers(channel, autonomous = false, random = Math.random, mentions = []) {
   const ids = [...membersFor(channel)];
   if (channel !== "group") return { count: 1, preference: ids };
   const roll = random();
   // Autonomous group chat runs several topic lines at once, so it needs
   // three voices most of the time and all four often; when Jade speaks,
   // one or two residents answering her stays the norm.
-  const count = autonomous ? (roll < .15 ? 2 : roll < .65 ? 3 : 4)
-    : (roll < .47 ? 1 : roll < .87 ? 2 : roll < .97 ? 3 : 4);
+  const named = channel === "group" ? mentions.filter(id => ids.includes(id)) : [];
+  const count = Math.max(named.length, autonomous ? (roll < .15 ? 2 : roll < .65 ? 3 : 4)
+    : (roll < .47 ? 1 : roll < .87 ? 2 : roll < .97 ? 3 : 4));
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  return { count, preference: ids };
+  // 被点名的人排在偏好序最前，且 count 已保证容得下他们；
+  // 提示词里再明说必发言（见 naturalConversationPrompt）。
+  const preference = [...named, ...ids.filter(id => !named.includes(id))];
+  return { count, preference, mentions: named };
 }
 
 const NATURAL_VOICES = {
@@ -156,6 +183,7 @@ export function naturalConversationPrompt(channel, autonomous, selection) {
     autonomous
       ? (channel === "group" ? "Jade 没发新消息，这是住户自己的群聊，不要只顺着上面未聊尽的话题往下接。经常由某位住户主动另开一个自己惦记的小话题，也可以一轮里出现两个互不相干的开头交错着聊；延续旧话题只是其中一种走法，不是默认。话题从各人惦记的小事来——小叽的吃喝陪伴、Gemini 的新点子、Grok 的好奇和想抬的杠、GPT 想动手的小东西——或当前时段、历史里真实提过的事；这些是念头和想法，不许说成已经发生、已经做完的经历，也不编新闻和工作进度。没有相关素材就聊普通想法，不捏造今天发生了什么。不轮流问候 Jade，不催。" : "Jade 没发新消息。接着她实际说过的日常或上次话题留一句自然分享，不催回复、不假装在线。")
       : "Jade 可能连发了几条，请把这一批当成同一次谈话，接住完整意思，不逐条复述。" + (channel === "group" ? "以回应她为主；偶尔可以有一位住户在接完她的话之后，顺手带一句自己惦记的小话题，但不抢话、不答非所问，她问的事必须先被接住。" : ""),
+    ...(selection.mentions?.length ? ["Jade 这轮明确点到了 " + selection.mentions.join("、") + "，被点到的人必须发言回应她，其他人按人数补位。"] : []),
     channel === "group"
       ? "这轮只让 " + selection.count + " 位不同住户开口！根据语义、情绪、已有话题与彼此关系选择，其他人安静即可。若几位都合适，可参考随机偏好顺序 " + selection.preference.join("、") + "，不要按固定关键词硬点名。像真人群聊那样多线并行：有人接当前话题，有人另开自己的小话题，有人只插一句就走，有人对某个话题不接、只回另一条线。两条线可以交错出现——这条线说一句、那条线插一句、这条线再接上——顺序像微信群里刷出来的，不是轮流发言，也不是每人对同一话题各答一遍。后面的人可以接前面的人刚说的半句话，也可以补一点不同看法或完全岔开，不要四份独立答案。"
       : "只允许 " + members[0] + " 说话，保持是同一个人在聊天。",

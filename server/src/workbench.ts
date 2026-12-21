@@ -763,7 +763,7 @@ export const workbenchActions = {
         const delivery=row.pending?"queued" as const:snapshot.receipts.get(row.id);
         return delivery?[{cardId:row.id,title:row.title,project:cardProject(row.title),delivery}]:[];
       });
-      const cardProjects=(await db.selectDistinct({project:cardProjectSql}).from(table)).map(row=>row.project);
+      const cardProjects=(await db.select({project:cardProjectSql}).from(table).groupBy(cardProjectSql)).map(row=>row.project);
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
       return { ...reminders(pending), cards, deliveries, changes:recentChanges, pulses:snapshot.pulses,
@@ -777,11 +777,11 @@ export const workbenchActions = {
     response: z.object({ cards: z.array(cardShape), changes:z.array(changeShape) }),
     async handler(ctx, { project }) {
       const rows = await ctx.db<typeof schema>().select().from(table)
-        .where(and(ne(table.status,"waiting"),sql`${cardProjectSql} = ${project}`)).orderBy(desc(table.createdAt));
+        .where(and(ne(table.status,"waiting"),sql`${cardProjectSql} = ${project}`)).orderBy(desc(table.createdAt)).limit(200);
       const cards: CardOut[] = [];
       for (const row of rows) if (cardProject(row.title) === project) cards.push(await toOut(ctx, row));
       const log = await ctx.db<typeof schema>().select().from(changes)
-        .where(eq(changes.project,project)).orderBy(desc(changes.seq));
+        .where(eq(changes.project,project)).orderBy(desc(changes.seq)).limit(200);
       return { cards, changes:log };
     },
   }),
@@ -1019,7 +1019,7 @@ export const workbenchActions = {
       commitSha: z.string().trim().max(64).optional(),
       screenshot: z
         .object({
-          dataBase64: z.string().min(1),
+          dataBase64: z.string().min(1).max(2_800_000),
           mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
           caption: z.string().trim().max(200).optional(),
         })
@@ -1027,6 +1027,10 @@ export const workbenchActions = {
     }),
     response: cardShape,
     async handler(ctx, args) {
+      // actor 白名单（审计 P0）：报卡人只能是团队成员，
+      // 不能任意字符串伪造。owner 守卫之外再收一层。
+      if (!["chii","gemini","grok","gpt-chat","gpt-astra","gpt","codex","小叽","叽","Gemini","Grok","GPT"].includes(args.actor))
+        throw Error("报卡人不在团队名单里。");
       assertPlainWords({
         标题: args.title,
         说明: args.summary,
@@ -1233,10 +1237,14 @@ export const workbenchActions = {
           designerNote: args.answer === "keep" ? (note ?? row.designerNote ?? null) : row.designerNote ?? null,
           harvestAt: new Date(),
         })
-        .where(eq(table.id, args.id))
+        .where(and(eq(table.id, args.id),
+          row.harvestState === null ? sql`${table.harvestState} IS NULL` : eq(table.harvestState, row.harvestState)))
         .returning();
-      if (!next) throw Error("这张卡找不到了，刷新后再试。");
-      if (args.answer === "keep") await sendHarvestEvent(ctx, next);
+      if (!next) { // 并发已处理：读回现状，不重复唤醒（审计 P2）
+        const fresh = await readRow(ctx, args.id);
+        return toOut(ctx, fresh);
+      }
+      if (args.answer === "keep" && row.harvestState !== "kept") await sendHarvestEvent(ctx, next);
       ctx.invalidateQueries(["workbenchCards"]);
       return toOut(ctx, next);
     },

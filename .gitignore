@@ -51,3 +51,13 @@ chii-close.glb
 gemini-close.glb
 gpt-close.glb
 grok-close.glb
+
+# 运行时数据与本地杂项（2026-12-21 审计补齐）
+blobs/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.DS_Store
+*.log
+status-bridge/state/
+status-bridge/.host-claims/

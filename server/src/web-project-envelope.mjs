@@ -1,5 +1,5 @@
 // Hybrid encryption for the public Git request slot. Only the host bridge holds private key.
-import { createPublicKey,createPrivateKey,publicEncrypt,privateDecrypt,randomBytes,createCipheriv,createDecipheriv,constants } from "node:crypto";
+import { createPublicKey, createPrivateKey, publicEncrypt, privateDecrypt, randomBytes, createCipheriv, createDecipheriv, constants } from "node:crypto";
 import { Buffer } from "node:buffer";
 const aad=(id,projectId)=>Buffer.from(id+":"+projectId,"utf8");
 export function publicPem(privatePem){

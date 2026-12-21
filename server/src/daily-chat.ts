@@ -2,7 +2,7 @@ import { voiceKey } from "./chatVoice";
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, voiceReplyForRepair, replaceVoiceReply, type Generator } from "./daily-chat-store";
-import { naturalConversationPrompt, validateChatReplies, voiceWorthy } from "./daily-chat-core.mjs";
+import { naturalConversationPrompt, validateChatReplies, voiceRequest, voiceWorthy } from "./daily-chat-core.mjs";
 import { privileged } from "@space/privileged";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
 const generationShape = z.number().int().nonnegative();
@@ -31,7 +31,25 @@ const turnShape = z.object({
 });
 
 function generator(ctx: Ctx): Generator {
-  return async ({ channel, messages, history, autonomous, selection, facts }) => {
+  return async ({ channel, messages, history, autonomous, selection, facts, attachments }) => {
+    // 附件真给成员看（审计 P0）：文本附件解码进消息，图片
+    // 走视觉输入；PDF 读不了就明说读不了，绝不装看过。
+    const attachmentNotes: string[] = [];
+    const images: { dataBase64: string; mimeType: "image/jpeg" | "image/png"; filename?: string }[] = [];
+    for (const file of attachments ?? []) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (["txt", "md", "csv"].includes(ext)) {
+        try {
+          const text = new TextDecoder().decode(Uint8Array.from(atob(file.data), c => c.charCodeAt(0)));
+          attachmentNotes.push(`Jade 附了文件《${file.name}》，全文如下（成员看得见）：\n${text.slice(0, 6000)}`);
+        } catch { attachmentNotes.push(`Jade 附了文件《${file.name}》，但没能读出来，不要假装看过内容。`); }
+      } else if (["png", "jpg", "jpeg"].includes(ext)) {
+        images.push({ dataBase64: file.data, mimeType: ext === "png" ? "image/png" : "image/jpeg", filename: file.name });
+        attachmentNotes.push(`Jade 附了图片《${file.name}》，图片已随本轮消息给你看。`);
+      } else {
+        attachmentNotes.push(`Jade 附了文件《${file.name}》，这种格式成员暂时读不了内容；请如实说看不了里面的内容，不要猜。`);
+      }
+    }
     const schema = z.object({ replies: z.array(z.object({
       memberId: memberShape, content: z.string().min(1).max(120),
       media: z.union([
@@ -40,8 +58,9 @@ function generator(ctx: Ctx): Generator {
         z.object({ kind: z.literal("file"), name: z.string().min(1).max(64), text: z.string().min(1).max(2000) }),
       ]).optional(),
     })).min(selection.count).max(selection.count * 2) });
-    const result = await ctx.inference.complete(JSON.stringify({ history, jadeMessages: messages, autonomous, realEvidence: facts }), {
+    const result = await ctx.inference.complete(JSON.stringify({ history, jadeMessages: messages, attachments: attachmentNotes, autonomous, realEvidence: facts }), {
       schema, system: naturalConversationPrompt(channel, autonomous, selection), timeout_secs: 60,
+      ...(images.length ? { images } : {}),
     });
     // 先过一遍核心校验（无黄豆、媒体整轮至多一条、语音限长），
     // 再把图片/语音的字节真正生成出来；生成失败只丢媒体、
@@ -51,8 +70,10 @@ function generator(ctx: Ctx): Generator {
     // 发语音条，平淡日常不发——不再按每几轮配额硬塞。模型
     // 先按提示词判断情绪/意图自己配；漏配时服务端认强情绪
     // 台词兜底配上。Jade 明说要语音时这轮必发（保底保留）。
+    if (voiceRequest(messages) === "no")
+      for (const r of replies) if (r.media?.kind === "voice") delete r.media;
     if (!replies.some(r => r.media?.kind === "voice")) {
-      const askedVoice = messages.some(m => /语音|听听|听一下|听个|发个声|说句话|念给我|读给我/.test(m));
+      const askedVoice = voiceRequest(messages) === "yes";
       const emotional = replies.find(r => voiceWorthy(r.content));
       if (askedVoice || emotional) {
         const target = emotional ?? replies
@@ -89,7 +110,7 @@ function generator(ctx: Ctx): Generator {
           } else {
             const made = await ctx.executePrivileged(privileged.chatVoice,
               { memberId: reply.memberId, text: reply.content });
-            if (!made.data) { delete reply.media; continue; }
+            if (!made.data) { delete reply.media; if (reply.content.length <= 100) reply.content += "（刚才想发的语音条没发出来）"; continue; }
             const duration = made.duration ?? Math.max(1, Math.round(reply.content.length / 4.2));
             const key = `${base}-${duration}.mp3`;
             const bytes = Uint8Array.from(atob(made.data), c => c.charCodeAt(0));
@@ -98,7 +119,10 @@ function generator(ctx: Ctx): Generator {
           }
         }
       } catch {
+        // 生成失败明说（审计 P1），不让台词说「画好了」却没图。
+        const kind = media.kind === "image" ? "图片" : media.kind === "voice" ? "语音条" : "文件";
         delete reply.media;
+        if (reply.content.length <= 100) reply.content += `（刚才想发的${kind}没发出来）`;
       }
     }
     return replies;

@@ -30,20 +30,13 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.equal((app.match(/displaySeats\(memberStatus\.data\?\.members/g)??[]).length,1);
  assert.doesNotMatch(app,/members\.filter\(\(m\) => m\.id === "gpt-chat"/);
  const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
- const [roundTable, debate, agenda, widget, team, teamBar, workbench, dispatchTasks, localQueue, webLeases, worker, projectAuth, schema] = await Promise.all([
-   "client/src/RoundTable.tsx","client/src/DebatePanel.tsx","client/src/Agenda.tsx",
+ const [agenda, widget, team, teamBar, workbench, dispatchTasks, localQueue, webLeases, worker, projectAuth, schema] = await Promise.all([
+   "client/src/Agenda.tsx",
    "client/src/Widget.tsx","client/src/team.tsx","client/src/TeamBar.tsx","client/src/Workbench.tsx",
    "server/src/dispatch-tasks.ts","status-bridge/src/dispatch-local-queue.mjs","status-bridge/src/dispatch-web-leases.mjs",
    "status-bridge/src/dispatch-worker.mjs","server/src/project-auth.mjs","server/src/schema.ts",
  ].map(read));
- assert.doesNotMatch(roundTable,/Claude|GPT Chat|GPT Astra/);
- assert.doesNotMatch(debate,/Claude|GPT Chat|GPT Astra|命令行|脱敏/);
- assert.doesNotMatch(roundTable,/api\.(?:createRoundTable|chooseRoundTable|stopRoundTable)\(/);
- assert.doesNotMatch(debate,/api\.createDebate\(/);
- assert.match(agenda,/旧圆桌和辩论记录/);
  assert.match(agenda,/api\.generateWorkbenchOpinions/);
- assert.equal((agenda.match(/api\.listRoundTable\(/g)??[]).length,1);
- assert.equal((agenda.match(/api\.listDebates\(/g)??[]).length,1);
  assert.doesNotMatch(workbench,/<AgendaPanel/);
  const phone=await read("client/src/VillaPhone.tsx");
  assert.equal((phone.match(/<AgendaPanel /g)??[]).length,1);
@@ -51,7 +44,7 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.match(phone,/RESIDENT_IDS.map/);
  assert.match(widget,/displaySeats/);
  assert.doesNotMatch(team,/Claude/);
- assert.doesNotMatch([teamBar,workbench,agenda,roundTable,debate,widget].join("\n"),/api\.(?:createDispatchTask|controlDispatchTask)\(/);
+ assert.doesNotMatch([teamBar,workbench,agenda,widget].join("\n"),/api\.(?:createDispatchTask|controlDispatchTask)\(/);
  assert.match(dispatchTasks,/createDispatchTask/);
  assert.match(dispatchTasks,/"gpt-chat"/);
  assert.match(dispatchTasks,/"gpt-astra"/);

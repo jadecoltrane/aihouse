@@ -2,13 +2,9 @@
 // 负责人沿用项目已有的 currentOwner，不在这里重复保存。
 // 工作台界面、服务端校验共用本文件；主机状态桥按同样规则另行校验。
 
-export const ROLE_MEMBERS = [
-  { id: "chii", label: "小叽", family: "chii", note: "站长：统筹、派活、裁决、发布" },
-  { id: "gpt-chat", label: "GPT 普通档", family: "gpt", note: "命令行，日常代码" },
-  { id: "gpt-astra", label: "GPT Astra", family: "gpt", note: "命令行，难活和架构" },
-  { id: "gemini", label: "Gemini", family: "gemini", note: "方案、读仓核查和验收" },
-  { id: "grok", label: "Grok", family: "grok", note: "调研和独立复核" },
-];
+import { MEMBERS, memberFamily, memberLabel } from "./members.mjs";
+export { memberFamily, memberLabel };
+export const ROLE_MEMBERS = MEMBERS;
 
 export const PROJECT_ROLES = [
   { id: "builder", label: "施工", note: "日常按施工单改代码" },
@@ -28,14 +24,6 @@ export const DEFAULT_PROJECT_ROLES = Object.freeze({
 
 /** 进入自动流程的角色只能交给命令行成员，小叽留在统筹位。 */
 const PIPELINE_ROLES = new Set(["builder", "architect", "reviewer", "translator"]);
-
-export function memberFamily(id) {
-  return ROLE_MEMBERS.find((m) => m.id === id)?.family ?? id;
-}
-
-export function memberLabel(id) {
-  return ROLE_MEMBERS.find((m) => m.id === id)?.label ?? id;
-}
 
 /** 补齐缺失角色，丢弃未知角色和未知成员。 */
 export function normalizeProjectRoles(raw) {

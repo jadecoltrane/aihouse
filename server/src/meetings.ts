@@ -1,6 +1,6 @@
 import { defineAction, z } from "@hatch/space-sdk";
 import { conversationPrompt } from "./daily-chat-core.mjs";
-import { listWorkbenchMeetings, createWorkbenchMeeting, generateWorkbenchOpinions, decideWorkbenchMeeting, draftFromWorkbenchMeeting } from "./meeting-store";
+import { listWorkbenchMeetings, createWorkbenchMeeting, generateWorkbenchOpinions, decideWorkbenchMeeting, draftFromWorkbenchMeeting, deleteWorkbenchMeeting } from "./meeting-store";
 
 const memberShape = z.enum(["chii", "gemini", "grok", "gpt"]);
 const opinionShape = z.object({ memberId: memberShape, content: z.string().min(1).max(600) });
@@ -20,9 +20,9 @@ const meetingShape = z.object({
 export const meetingActions = {
   listWorkbenchMeetings: defineAction({
     description: "Read private meetings; listing never generates opinions or advances a meeting.",
-    request: z.object({}),
+    request: z.object({ limit: z.number().int().min(1).max(100).default(50) }),
     response: z.object({ meetings: z.array(meetingShape) }),
-    handler: listWorkbenchMeetings,
+    async handler(ctx, args) { return listWorkbenchMeetings(ctx, args.limit); },
   }),
   createWorkbenchMeeting: defineAction({
     description: "Save Jade's topic only, without contacting real members or creating work.",
@@ -59,6 +59,16 @@ export const meetingActions = {
       const meeting = await decideWorkbenchMeeting(ctx, args);
       ctx.invalidateQueries(["workbenchMeetings"]);
       return meeting;
+    },
+  }),
+  deleteWorkbenchMeeting: defineAction({
+    description: "Delete one private meeting record permanently; no other state changes.",
+    request: z.object({ id: z.string().uuid() }),
+    response: z.object({ ok: z.literal(true) }),
+    async handler(ctx, args) {
+      const result = await deleteWorkbenchMeeting(ctx, args.id);
+      ctx.invalidateQueries(["workbenchMeetings"]);
+      return result;
     },
   }),
   draftFromWorkbenchMeeting: defineAction({

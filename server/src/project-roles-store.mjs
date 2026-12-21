@@ -1,18 +1,22 @@
 // 主机本地的项目角色表副本：空间保存角色时写入，状态桥登记施工单时读取。
 // 只写主机私有状态目录（0600），不进 Git。
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { atomicWriteJson } from "./atomic-json.mjs";
 import { join } from "node:path";
 import { checkProjectRoles, normalizeProjectRoles } from "./project-roles.mjs";
 
 const FILE = "workbench-project-roles.json";
 
-function readAll(stateDir) {
+function readAll(stateDir, { forWrite = false } = {}) {
   const path = join(stateDir, FILE);
   if (!existsSync(path)) return {};
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8"));
     return parsed && typeof parsed.projects === "object" && parsed.projects ? parsed.projects : {};
   } catch {
+    // 文件损坏时写入会覆盖其他项目的分工（审计 P2）：宁可
+    // 报错保现场，也不按空表覆盖。读取仍降级默认角色。
+    if (forWrite) throw Error("主机角色表文件损坏，已停下保现场，请小叽检查。");
     return {};
   }
 }
@@ -23,12 +27,9 @@ export function writeProjectRoles(stateDir, project, roles, updatedAt = new Date
   const problems = checkProjectRoles(normalized);
   if (problems.length) throw Error(problems[0]);
   mkdirSync(stateDir, { recursive: true });
-  const projects = readAll(stateDir);
+  const projects = readAll(stateDir, { forWrite: true });
   projects[project.trim()] = { roles: normalized, updatedAt };
-  const path = join(stateDir, FILE);
-  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ projects }, null, 2) + "\n", { mode: 0o600 });
-  renameSync(tmp, path);
+  atomicWriteJson(join(stateDir, FILE), { projects });
   return { roles: normalized };
 }
 

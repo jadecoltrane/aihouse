@@ -1,6 +1,6 @@
 import { publishDispatchFile, submitDispatchFile, stopDispatchFile } from "./dispatch-files.mjs";
 import { voiceProfile } from "./chatVoice";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,21 +9,16 @@ import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/s
 import { createRoomService } from "./room.mjs";
 import { readPrivateWorkbenchDecisions, appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
 import { writeProjectRoles } from "./project-roles-store.mjs";
-import { createProjectService, type Actor } from "./projects.mjs";
-import { createPublicProjectStore } from "./project-git.mjs";
-import { createDebateService } from "./debates.mjs";
-import { createPublicDebateStore } from "./debate-git.mjs";
 import { authenticateProjectActor } from "./project-auth.mjs";
-import { listPrivateDebateRecords, syncPrivateDebateRecord } from "./private-debate-store.mjs";
 
 /**
- * 主机侧特权层：手账与圆桌公开档案要读环境变量密钥、走 node:crypto
- * 密封、用 GitHub token 读写 room-journal 分支，这些都不能进可移植的
+ * 主机侧特权层：手账要读环境变量密钥、用 GitHub token 读写
+ * room-journal 分支，这些都不能进可移植的
  * action 代码，统一收在这里，action 只通过 ctx.executePrivileged 调用。
  *
  * 密钥来源与本机桥保持同一份：优先用进程环境变量；缺失时回落读取桥的
- * 配置目录（~/workspace/goals/ai/status-bridge/config/secrets.env 与
- * web-private.pem），保证空间与桥两边凭据永远一致。
+ * 配置目录（~/workspace/goals/ai/status-bridge/config/secrets.env），
+ * 保证空间与桥两边凭据永远一致。
  */
 function loadBridgeSecrets() {
   const home = process.env.HOME ?? "";
@@ -41,22 +36,10 @@ function loadBridgeSecrets() {
   } catch {
     // 没有桥配置时只用进程环境变量，缺密钥的操作会按各自的 503 报错。
   }
-  if (process.env.ROUND_TABLE_WEB_PRIVATE_KEY === undefined) {
-    try {
-      process.env.ROUND_TABLE_WEB_PRIVATE_KEY = readFileSync(
-        `${dir}/web-private.pem`,
-        "utf8",
-      );
-    } catch {
-      // 未 provision 网页私钥时，web-chat 请求槽保持不处理。
-    }
-  }
 }
 loadBridgeSecrets();
 
 const journal = createRoomService();
-const publicProjects = createProjectService(createPublicProjectStore());
-const publicDebates = createDebateService(createPublicDebateStore());
 
 export const privileged = definePrivilegedContracts({
   roomView: {
@@ -122,35 +105,6 @@ export const privileged = definePrivilegedContracts({
     }),
     timeoutMs: 30000,
   },
-  publicProjectList: {
-    request: z.object({ actor: z.string() }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicProjectRead: {
-    request: z.object({ id: z.string(), actor: z.string() }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicProjectCreate: {
-    request: z.object({
-      question: z.string(),
-      type: z.enum(["listen", "execute"]),
-      privacy: z.enum(["public", "private"]),
-      participants: z.array(z.string()).optional(),
-    }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicProjectChange: {
-    request: z.object({
-      id: z.string(),
-      actor: z.string(),
-      args: z.record(z.string(), z.unknown()),
-    }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
   verifyMemberToken: {
     request: z.object({ actor: z.string(), token: z.string() }),
     response: z.object({ ok: z.boolean() }),
@@ -199,50 +153,6 @@ export const privileged = definePrivilegedContracts({
       ),
     }),
   },
-  publicDebateList: {
-    request: z.object({}),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicDebateRead: {
-    request: z.object({ id: z.string() }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicDebateCreate: {
-    request: z.object({
-      question: z.string(),
-      privacy: z.enum(["public", "private"]),
-      type: z.enum(["listen", "decision"]),
-      participants: z.array(z.string()),
-      geminiChannel: z.enum(["web", "cli"]).optional(),
-      safeTopic: z.string().optional(),
-      budget: z.number().optional(),
-    }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  publicDebateChange: {
-    request: z.object({
-      id: z.string(),
-      actor: z.string(),
-      args: z.record(z.string(), z.unknown()),
-    }),
-    response: z.object({ data: z.unknown() }),
-    timeoutMs: 30000,
-  },
-  // 私密辩论主机本地同步：空间 DB 与本机桥共用 state/private-debates/，
-  // 桥在本地主持，空间读时拉回新版本。永不进 GitHub。
-  privateDebateSync: {
-    request: z.object({ record: z.record(z.string(), z.unknown()) }),
-    response: z.object({ ok: z.boolean() }),
-    timeoutMs: 10000,
-  },
-  privateDebatePull: {
-    request: z.object({}),
-    response: z.object({ records: z.array(z.record(z.string(), z.unknown())) }),
-    timeoutMs: 10000,
-  },
   // 聊天语音条 AI 合成（Jade 2026-12-21：自然语音、四人各一
   // 音色、不用浏览器机械音）：主机侧调本机 tts 合成中文
   // mp3 回传字节，action 层存 blob 并按文本哈希缓存复用，
@@ -266,18 +176,6 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async roomEditRules(args) {
     return journal.editRules(args);
-  },
-  async publicProjectList({ actor }) {
-    return { data: await publicProjects.list(actor as Actor) };
-  },
-  async publicProjectRead({ id, actor }) {
-    return { data: await publicProjects.read(id, actor as Actor) };
-  },
-  async publicProjectCreate(args) {
-    return { data: await publicProjects.create(args) };
-  },
-  async publicProjectChange({ id, actor, args }) {
-    return { data: await publicProjects.change(id, actor as Actor, args) };
   },
   async workbenchDecision(args) {
     try {
@@ -455,7 +353,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async ringDispatchDoorbell(args) {
     try {
-      const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state`;
+      const dir = resolveWorkbenchStateDir();
       if (args.task && args.stopId) return { ok: false };
       if (args.task) submitDispatchFile(dir, args.task);
       else if (args.stopId) stopDispatchFile(dir, args.stopId);
@@ -468,7 +366,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   async readDispatchResults() {
     // Read-only merge source for listDispatchTasks; the bridge owns
     // cleanup/overwrite of these files, the space never deletes them.
-    const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state/dispatch-results`;
+    const dir = resolveWorkbenchStateDir() + "/dispatch-results";
     const results: { id: string; state: string; result: string }[] = [];
     let names: string[] = [];
     try {
@@ -493,24 +391,6 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       }
     }
     return { results };
-  },
-  async publicDebateList() {
-    return { data: await publicDebates.list() };
-  },
-  async publicDebateRead({ id }) {
-    return { data: await publicDebates.read(id) };
-  },
-  async publicDebateCreate(args) {
-    return { data: await publicDebates.create(args) };
-  },
-  async publicDebateChange({ id, actor, args }) {
-    return { data: await publicDebates.change(id, actor, args) };
-  },
-  async privateDebateSync({ record }) {
-    try { syncPrivateDebateRecord(record as never); return { ok: true }; } catch { return { ok: false }; }
-  },
-  async privateDebatePull() {
-    try { return { records: listPrivateDebateRecords() }; } catch { return { records: [] }; }
   },
   async chatVoice({ memberId, text }) {
     const pick = voiceProfile(memberId);

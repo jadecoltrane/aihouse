@@ -11,11 +11,3 @@ export function authenticateProjectActor(actor,token,env=process.env){
   if(Object.values(NAMES).some(n=>n!==name&&env["ROUND_TABLE_TOKEN_"+n]===expected))throw Object.assign(new Error("project credentials must be distinct"),{status:503});
   return actor;
 }
-export async function projectAgentCall(service,actor,args){
-  switch(args.operation){
-    case "list":return service.list(actor);
-    case "read":return service.read(args.id,actor);
-    case "submit":return service.change(args.id,actor,args.payload??{});
-    default:throw Object.assign(new Error("unknown project operation"),{status:400});
-  }
-}

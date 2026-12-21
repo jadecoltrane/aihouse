@@ -1,7 +1,7 @@
 import type { Ctx } from "@hatch/space-sdk";
 import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { CHAT_CHANNELS, chatWindow, membersFor, pickChatSpeakers, planReplyTimes, readDelayMs, typingMsFor, urgentMessage, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
+import { CHAT_CHANNELS, chatWindow, membersFor, mentionedMembers, pickChatSpeakers, planReplyTimes, readDelayMs, typingMsFor, urgentMessage, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
 
 const table = schema.dailyChatTurns;
 const inputTable = schema.dailyChatInputs;
@@ -13,7 +13,8 @@ type Row = typeof table.$inferSelect;
 type Input = Pick<typeof inputTable.$inferSelect, "requestId" | "message" | "createdAt"> & {attachmentName?:string};
 type History = { messages: string[]; replies: { memberId: ChatMember; content: string }[] };
 type Facts = { today: string; work: { member: ChatMember; time: number; day: string; topic: string; fact: string }[]; jadeInGroup: string[] };
-export type Generator = (args: { channel: ChatChannel; message: string; messages: string[]; history: History[]; autonomous: boolean; selection: ChatSelection; facts: Facts }) => Promise<unknown>;
+export type ChatAttachment = { name: string; data: string };
+export type Generator = (args: { channel: ChatChannel; message: string; messages: string[]; history: History[]; autonomous: boolean; selection: ChatSelection; facts: Facts; attachments: ChatAttachment[] }) => Promise<unknown>;
 type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string; attachment?: {name:string;data:string} };
 type ReadRequest = { channel: ChatChannel; generation: number; seqs?: number[]; reads?: { seq: number; count: number }[] };
 
@@ -26,13 +27,18 @@ type StoredMedia =
   | { kind: "file"; name: string; text: string };
 function allReplies(row: Row) {
   // stored 校验保证媒体是落库形态（图片/语音带 key），
-  // 模型侧的 prompt 形态不会进到这里。
-  return row.status === "complete" && row.kind !== "work_record"
-    ? validateChatReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true }) as
-      { memberId: ChatMember; content: string; media?: StoredMedia }[] : [];
+  // 模型侧的 prompt 形态不会进到这里。一条坏记录只降级
+  // 自己（审计 P1），不拖垮整频道列表/未读。
+  if (row.status !== "complete" || row.kind === "work_record") return [];
+  try {
+    return validateChatReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true }) as
+      { memberId: ChatMember; content: string; media?: StoredMedia }[];
+  } catch { return []; }
 }
 function deliveryTimes(row: Row, total: number): number[] {
-  const times = JSON.parse(row.replyTimesJson) as number[];
+  let times: number[] = [];
+  try { times = JSON.parse(row.replyTimesJson) as number[]; } catch { times = []; }
+  if (!Array.isArray(times)) times = [];
   // 0020 and earlier: every reply was already delivered.
   return times.length === total ? times : Array.from({ length: total }, () => row.completedAt ?? row.createdAt);
 }
@@ -280,10 +286,30 @@ export async function markDailyChatRead(ctx: Ctx, { channel, generation, seqs, r
 }
 
 export async function clearDailyChat(ctx: Ctx, { channel, generation }: { channel: ChatChannel; generation: number }) {
-  const [row] = await ctx.db<typeof schema>().update(conversations)
+  const db = ctx.db<typeof schema>();
+  const [row] = await db.update(conversations)
     .set({ generation: generation + 1, clearedAt: Date.now() })
     .where(and(eq(conversations.id, channel), eq(conversations.generation, generation))).returning();
   if (!row) throw Error("聊天已更新，请重新打开后再试。");
+  // 真删除（审计 P0）：旧代次的轮次与输入行（含附件字节）
+  // 一并删掉，图片/语音 blob 只删无人再引用的（语音按文本
+  // 哈希跨聊天复用，被别的频道引用时保留）。
+  const old = await db.select({ repliesJson: table.repliesJson }).from(table)
+    .where(and(eq(table.conversationId, channel), lte(table.generation, generation)));
+  const keys = new Set<string>();
+  for (const r of old) {
+    try {
+      for (const reply of JSON.parse(r.repliesJson) as { media?: { key?: string } }[])
+        if (reply?.media?.key) keys.add(reply.media.key);
+    } catch { /* 坏记录无媒体可删 */ }
+  }
+  await db.delete(table).where(and(eq(table.conversationId, channel), lte(table.generation, generation)));
+  await db.delete(inputTable).where(and(eq(inputTable.conversationId, channel), lte(inputTable.generation, generation)));
+  for (const key of keys) {
+    const [still] = await db.select({ seq: table.seq }).from(table)
+      .where(sql`instr(${table.repliesJson}, ${key}) > 0`).limit(1);
+    if (!still) await ctx.blobs?.delete(key).catch(() => {});
+  }
   return { generation: row.generation };
 }
 
@@ -304,7 +330,7 @@ async function historyFor(ctx: Ctx, row: Row, now: number): Promise<History[]> {
       ne(table.kind, "work_record"), lt(table.seq, row.seq), or(eq(table.status, "complete"), eq(table.kind, "jade"))))
     .orderBy(desc(table.seq)).limit(12);
   const inputs = await inputsFor(ctx, rows);
-  return rows.reverse().map(r => ({ messages: inputs(r).map(i => i.message),
+  return rows.reverse().map(r => ({ messages: inputs(r).map(i => i.attachmentName ? i.message + "（附了文件《" + i.attachmentName + "》）" : i.message),
     replies: allReplies(r).slice(0, dueCount(r, now)).map(reply => ({
       memberId: reply.memberId,
       content: reply.media ? `[${reply.media.kind === "image" ? "图片" : reply.media.kind === "voice" ? "语音" : "文件"}] ${reply.content}` : reply.content,
@@ -361,9 +387,18 @@ async function factsFor(ctx: Ctx, channel: ChatChannel, now: number): Promise<Fa
 async function modelInput(ctx: Ctx, row: Row, autonomous: boolean, now: number, random: () => number) {
   const inputs = await inputsFor(ctx, [row]);
   const messages = inputs(row).map(i => i.message);
-  const selection = pickChatSpeakers(row.conversationId, autonomous, random);
+  const selection = pickChatSpeakers(row.conversationId, autonomous, random,
+    autonomous ? [] : mentionedMembers(messages));
   const [history, facts] = await Promise.all([historyFor(ctx, row, now), factsFor(ctx, row.conversationId, now)]);
-  return { channel: row.conversationId, message: messages.join("\n"), messages, history, autonomous, selection, facts };
+  // 附件真送进推理（审计 P0）：本轮输入的附件字节随模型
+  // 输入走，成员看得见才答；历史轮次的附件只留文件名。
+  const attachmentRows = await ctx.db<typeof schema>()
+    .select({ name: inputTable.attachmentName, data: inputTable.attachmentData })
+    .from(inputTable).where(eq(inputTable.turnSeq, row.seq));
+  const attachments = attachmentRows
+    .filter((a): a is { name: string; data: string } => !!a.name && !!a.data)
+    .slice(0, 3);
+  return { channel: row.conversationId, message: messages.join("\n"), messages, history, autonomous, selection, facts, attachments };
 }
 
 // A successful enqueue is durable immediately. The SQL trigger joins each
@@ -423,12 +458,12 @@ export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: G
     : or(and(eq(table.status, "queued"), lte(table.readyAt, now)), and(eq(table.status, "generating"), lte(table.updatedAt, now - STALE_MS)));
   const [candidate] = await db.select().from(table).where(and(eq(table.conversationId, channel), eq(table.generation, current.generation),
     eq(table.kind, "jade"), eligible)).orderBy(asc(table.seq)).limit(1);
-  if (!candidate) return { ok: true };
+  if (!candidate) return { ok: !retry };
   const attemptId = crypto.randomUUID();
   const [row] = await db.update(table).set({ status: "generating", attemptId, updatedAt: now })
     .where(and(eq(table.seq, candidate.seq), eq(table.generation, current.generation), eq(table.attemptId, candidate.attemptId),
       eq(table.status, candidate.status), eligible, noOtherRound(channel, candidate.seq))).returning();
-  if (!row) return { ok: true };
+  if (!row) return { ok: !retry };
   try {
     const input = await modelInput(ctx, row, false, now, random);
     const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count, stored: true });

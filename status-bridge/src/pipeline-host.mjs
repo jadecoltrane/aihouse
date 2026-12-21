@@ -2,6 +2,9 @@
 import { preflight, checklist } from "./preflight.mjs";
 import { analyzeImpact } from "./impact.mjs";
 import { readProjectRoles } from "../../server/src/project-roles-store.mjs";
+import { memberFamily } from "../../server/src/members.mjs";
+import { atomicWriteJson } from "../../server/src/atomic-json.mjs";
+export { memberFamily };
 import { runMembersFromRoles } from "../../server/src/project-roles.mjs";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync, readdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
@@ -15,11 +18,7 @@ export const stateRoot = fileURLToPath(new URL("../state/", import.meta.url));
 export const jargon = /pipeline|typecheck|import|commit|verify|penalty|\bP[0123]\b|盲审|流水线|返修|校验未过|停机/i;
 const privatePath = /(?:\.aihouse[\\/]+runs|screenshot(?:Path)?|data:image\/|https?:\/\/|\b[\w.-]+\.(?:png|jpe?g|webp|tsx?|mjs|json)\b)/i;
 export const plain = (s, fallback, max=500) => typeof s === "string" && s.trim() && !jargon.test(s) && !privatePath.test(s) ? s.trim().slice(0,max) : fallback;
-export function atomicJson(path, value) {
-  const tmp = path + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
-  writeFileSync(tmp, JSON.stringify(value,null,2)+"\n", {mode:0o600});
-  renameSync(tmp,path);
-}
+export function atomicJson(path, value) { atomicWriteJson(path, value); }
 export function safeId(id) {
   if (typeof id !== "string" || !/^W-[a-zA-Z0-9-]{1,76}$/.test(id)) throw Error("invalid card ID");
   return id;
@@ -1551,12 +1550,6 @@ export function updateProjectProgress({
   projects[idx] = target;
   atomicJson(projectsRegistryPath(stateDir), projects);
   return target;
-}
-
-export function memberFamily(m) {
-  if (m === "gpt-chat" || m === "gpt-astra") return "gpt";
-  if (m === "gemini" || m === "gemini-web") return "gemini";
-  return m;
 }
 
 export function isQuotaBlocked(member, env = process.env, now = Date.now()) {
