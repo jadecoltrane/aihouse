@@ -10,7 +10,8 @@ const root = new URL("..", import.meta.url).pathname;
 const read = (p) => readFileSync(join(root, p), "utf8");
 
 // 1) 服务端：拍板后自动判断，里程碑/取舍才提醒，先停不收割。
-const server = read("server/src/workbench.ts");
+// 2026-12-21 workbench.ts 拆分后断言读主体+workbench/ 五模块拼接。
+const server = ["server/src/workbench.ts","server/src/workbench/projects.ts","server/src/workbench/cards.ts","server/src/workbench/decisions.ts","server/src/workbench/reports.ts","server/src/workbench/sync.ts"].map(read).join("\n");
 assert.match(server, /classifyHarvest/, "缺少收割自动判断");
 assert.match(server, /里程碑[\s\S]{0,80}return "milestone"/, "里程碑卡应问手记");
 assert.match(server, /decision === "pause"\) return null/, "先停不应收割");
@@ -19,7 +20,7 @@ assert.match(server, /harvest-keep/, "留了应发收割事件");
 assert.match(server, /Google Drive/, "收割事件应提醒配图走 Drive");
 
 // 2) 前端：人话提醒 + 留这个/不用留 + 手记选填 + 手动留。
-const client = read("client/src/Workbench.tsx");
+const client = ["client/src/Workbench.tsx","client/src/workbench/Card.tsx","client/src/workbench/ProjectCard.tsx"].map(read).join("\n");
 for (const s of ["留这个", "不用留", "设计手记", "留进作品集", "不想写直接点"]) {
   assert.ok(client.includes(s), `工作台缺少文案：${s}`);
 }

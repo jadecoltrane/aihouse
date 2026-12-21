@@ -225,7 +225,9 @@ assert.equal(hbSaved.totalSteps, 6);
 assert.equal(hbSaved.reviewTier, "L2");
 clearHeartbeat(stateDir);
 assert.equal(existsSync(join(stateDir, "workbench-heartbeat.json")), false);
-const wbSource = readFileSync(new URL("../client/src/Workbench.tsx", import.meta.url), "utf8");
+// 2026-12-21 Workbench 拆分后源码断言读主体+workbench/ 四模块拼接，断言不减。
+const wbSource = ["../client/src/Workbench.tsx","../client/src/workbench/shared.ts","../client/src/workbench/Card.tsx","../client/src/workbench/ProjectForm.tsx","../client/src/workbench/ProjectCard.tsx"]
+  .map(f => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 assert.match(wbSource, /ProjectProgressCard/);
 assert.doesNotMatch(wbSource, /WorkbenchGpsBar|WorkbenchHeartbeatBar/, "进度只在项目详情展示");
 assert.match(wbSource, /parseSummaryItems/);

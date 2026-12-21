@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 // 1. pointercancel 全页面兜底转交 OrbitControls 清理旧手指；
 // 2. 失焦/切后台清零指针；3. 飞行中手指落下立刻接管；
 // 4. iOS 双指页面手势拦在画布上；5. 单指旋转/双指缩放映射不变。
-const scene = readFileSync(new URL("../client/src/scene.tsx", import.meta.url), "utf8");
+// 2026-12-21 scene 拆分后手势本体在 scene/mount.ts，断言读两处拼接。
+const scene = ["../client/src/scene.tsx","../client/src/scene/mount.ts"]
+  .map(f => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 assert(scene.includes('document.addEventListener("pointercancel", rescuePointer)'), "pointercancel 兜底缺失");
 assert(scene.includes('window.addEventListener("blur", resetPointers)'), "失焦清零缺失");
 assert(scene.includes("resetPointers();picker.hide()"), "切后台清零缺失");
