@@ -130,6 +130,8 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const [registration,setRegistration]=useState<{draft?:ProjectDraft;visit:number}>({visit:0});
   const [step,setStep]=useState<{id:number;text:string;member:MemberChatId}>();
   const [clearReq,setClearReq]=useState<{channel:Exclude<Channel,"agenda">;signal:number}>();
+  // A consumed request clears the payload, never the next request number.
+  const clearSequence=useRef(0);
   // 桌面右键头像菜单（Jade 2026-12-21）：右键出「删除对话」，
   // 点了走和手机长按同一套清空确认；手机长按保留。
   const [avatarMenu,setAvatarMenu]=useState<{channel:Exclude<Channel,"agenda">;x:number;y:number}|null>(null);
@@ -158,6 +160,11 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
     setChannel(next);
     visit("聊天室");
   }
+  function requestClear(id:Exclude<Channel,"agenda">) {
+    clearReturn.current=channel!==id?channel:undefined;
+    chat(id);
+    setClearReq({channel:id,signal:++clearSequence.current});
+  }
   function channelButton(id:Channel,content:ReactNode) {
     const label=id==="agenda"?"会议群":id==="group"?"普通群聊":chatLabel(id);
     // Long-press a chat avatar to clear-and-restart that chat (Jade
@@ -175,9 +182,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
         pressTimer.current=undefined;
         longPressed.current=true;
         window.setTimeout(()=>{longPressed.current=false;},800);
-        clearReturn.current=channel!==id?channel:undefined;
-        chat(id);
-        setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
+        requestClear(id);
       },550);
     };
     return <button type="button" key={id}
@@ -203,9 +208,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
         <button type="button" role="menuitem" autoFocus className="avatar-menu-delete"
           onClick={()=>{
             const id=avatarMenu.channel;setAvatarMenu(null);
-            clearReturn.current=channel!==id?channel:undefined;
-            chat(id);
-            setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
+            requestClear(id);
           }}>删除对话</button>
       </div>
     </>}
@@ -253,7 +256,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
             {threads.map(id => <Activity key={id} mode={channel===id?"visible":"hidden"}>
               <DailyChat channel={id} seedDraft={step?.member===id?step:undefined}
                 clearSignal={clearReq?.channel===id?clearReq.signal:0}
-                onClearSignalConsumed={()=>setClearReq(undefined)}
+                onClearSignalConsumed={()=>setClearReq(old=>old===clearReq?undefined:old)}
                 onClearClosed={restore=>{
                   const back=clearReturn.current;clearReturn.current=undefined;
                   if(restore&&back&&back!==channel)setChannel(back);

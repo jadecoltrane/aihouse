@@ -79,16 +79,32 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   // play() in the gesture, internal retries before any error shows.
   assert.match(bubbles, /IntersectionObserver/);
   assert.match(bubbles, /first=Promise\.resolve\(el\.play\(\)\)/);
-  assert.match(bubbles, /void first\.catch\(\(\)=>recover\(el,token\)\)/);
+  assert.match(bubbles, /void first\.catch\(\(\)=>recover\(attempt\)\)/);
   assert.doesNotMatch(bubbles, /onError=\{\(\)=>\{if\(loaded/);
   assert.match(bubbles, /currentTime>0\.5\)setFailed\(true\)/);
   // Intermittent silence: empty blobs never cached, switching strips
   // supersedes old retries, bad cache re-synthesizes via repair.
   assert.match(bubbles, /blob\.size<=100/);
-  assert.match(bubbles, /voiceToken/);
+  assert.match(bubbles, /playingVoice===attempt/);
   assert.match(bubbles, /onRepair\(force\)/);
   assert.match(source("DailyChat.tsx"), /api\.repairDailyVoice/);
   assert.match(bubbles, /villa-chat-row-own/);
   assert.match(bubbles, /villa-chat-member-"\+member/);
   assert.match(bubbles, /own&&<span className="villa-chat-initial villa-chat-initial-jade">J<\/span>/);
+});
+
+test("long press and context menu use a shared clear request sequence that survives consumption", () => {
+  const phone=readFileSync(new URL("../client/src/VillaPhone.tsx",import.meta.url),"utf8");
+  assert.match(phone,/const clearSequence=useRef\(0\)/);
+  assert.match(phone,/setClearReq\(\{channel:id,signal:\+\+clearSequence\.current\}\)/);
+  assert.equal((phone.match(/requestClear\(id\);/g)??[]).length,2);
+  assert.match(phone,/onClearSignalConsumed=\{\(\)=>setClearReq\(old=>old===clearReq\?undefined:old\)\}/);
+});
+
+test("voice switching releases the previous bubble without waiting for playback recovery", () => {
+  const voices=readFileSync(new URL("../client/src/VillaChat.tsx",import.meta.url),"utf8");
+  assert.match(voices,/interrupt:\(\)=>\{el\.pause\(\);setPlaying\(false\);setLoading\(false\);\}/);
+  assert.match(voices,/playingVoice=attempt;\s+if\(previous&&previous\.el!==el\)previous\.interrupt\(\);/);
+  assert.match(voices,/const alive=\(\)=>playingVoice===attempt&&audio\.current===el;\s+if\(!alive\(\)\)return;/);
+  assert.match(voices,/const fixed=await onRepair\(force\);\s+if\(!alive\(\)\)return;/);
 });

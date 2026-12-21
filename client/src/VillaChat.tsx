@@ -47,10 +47,10 @@ export type ChatMediaView=
  |{kind:"voice";key:string;duration:number;url?:string}
  |{kind:"file";name:string;text:string};
 
-// 同一时刻只播一条语音：新播放先停掉旧的；令牌让旧条的
-// 内部重试在切条后立刻作废，不会迟到地把旧条又播出来。
-let playingVoice:HTMLAudioElement|null=null;
-let voiceToken=0;
+// A new attempt owns playback immediately. Its predecessor can still
+// have unfinished network/media promises but no longer owns UI state.
+type VoiceAttempt={el:HTMLAudioElement;interrupt:()=>void};
+let playingVoice:VoiceAttempt|null=null;
 // 无 URL 的旧语音条点击时先同步播一帧静音解锁音频，
 // 再走修复链换真源，不因异步修复丢手势上下文。
 const SILENT_WAV="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
@@ -74,22 +74,36 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
  const wrap=useRef<HTMLSpanElement|null>(null);
  const objectUrl=useRef<string|null>(null);
  const started=useRef(false);
+ const mounted=useRef(false);
  const [playing,setPlaying]=useState(false);
  const [loading,setLoading]=useState(false);
  const [failed,setFailed]=useState(false);
  const [progress,setProgress]=useState(0);
  const [showText,setShowText]=useState(false);
  const [duration,setDuration]=useState(Math.max(1,Math.round(media.duration)));
- useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;
-   if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);},[]);
+ useEffect(()=>{
+   const el=audio.current;
+   // Activity can hide a thread while preserving React state.
+   mounted.current=true;
+   setPlaying(false);setLoading(false);
+   return ()=>{
+     mounted.current=false;
+     if(playingVoice?.el===el)playingVoice=null;
+     el?.pause();
+     if(objectUrl.current){URL.revokeObjectURL(objectUrl.current);objectUrl.current=null;}
+   };
+ },[]);
  const fetchBytes=async()=>{
    if(objectUrl.current)return objectUrl.current;
    if(!media.url)throw new Error("no voice url");
+   const el=audio.current;
    const res=await fetch(media.url);
    if(!res.ok)throw new Error("voice fetch "+res.status);
    const blob=await res.blob();
    // 空/坏字节不缓存：缓存了坏 object URL 会每次首点都无声。
    if(blob.size<=100)throw new Error("voice blob empty");
+   if(!el||!mounted.current||audio.current!==el)throw new Error("voice bubble closed");
+   if(objectUrl.current)return objectUrl.current;
    objectUrl.current=URL.createObjectURL(
      blob.type?blob:new Blob([blob],{type:"audio/mpeg"}));
    return objectUrl.current;
@@ -117,13 +131,14 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
  },[media.url]);
  const waitCanPlay=(el:HTMLAudioElement)=>new Promise<void>(resolve=>{
    if(el.readyState>=3){resolve();return;}
-   const done=()=>resolve();
+   const done=()=>{window.clearTimeout(timer);el.removeEventListener("canplay",done);resolve();};
+   const timer=window.setTimeout(done,2500);
    el.addEventListener("canplay",done,{once:true});
-   window.setTimeout(done,2500);
  });
- const recover=async(el:HTMLAudioElement,token:number)=>{
-   // 内部重试全程不显示错误，切条后令牌作废立刻停手。
-   const alive=()=>token===voiceToken;
+ const recover=async(attempt:VoiceAttempt)=>{
+   const {el}=attempt;
+   const alive=()=>playingVoice===attempt&&audio.current===el;
+   if(!alive())return;
    const trySrc=async(src:string)=>{
      if(!alive())throw new Error("superseded");
      el.src=src;
@@ -134,8 +149,14 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
    };
    setLoading(true);
    try{
-     try{await waitCanPlay(el);if(alive())await el.play();return;}catch{/* 下一条路 */}
-     try{await trySrc(await fetchBytes());return;}catch{/* 下一条路 */}
+     if(el.src!==SILENT_WAV){
+       try{await waitCanPlay(el);if(alive())await el.play();return;}catch{/* 下一条路 */}
+     }
+     if(!alive())return;
+     if(media.url){
+       try{await trySrc(await fetchBytes());return;}catch{/* 下一条路 */}
+     }
+     if(!alive())return;
      if(media.url&&el.src!==media.url){
        try{await trySrc(media.url);return;}catch{/* 下一条路 */}
      }
@@ -145,6 +166,7 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
        if(!onRepair||!alive())break;
        try{
          const fixed=await onRepair(force);
+         if(!alive())return;
          if(!fixed)continue;
          setDuration(Math.max(1,Math.round(fixed.duration)));
          await trySrc(fixed.url);
@@ -163,9 +185,10 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
    if(!el||(!media.url&&!onRepair)||loading)return;
    if(playing){el.pause();return;}
    setFailed(false);
-   const token=++voiceToken;
-   if(playingVoice&&playingVoice!==el)playingVoice.pause();
-   playingVoice=el;
+   const previous=playingVoice;
+   const attempt:VoiceAttempt={el,interrupt:()=>{el.pause();setPlaying(false);setLoading(false);}};
+   playingVoice=attempt;
+   if(previous&&previous.el!==el)previous.interrupt();
    started.current=true;
    if(el.ended)el.currentTime=0;
    if(!media.url&&!objectUrl.current)el.src=SILENT_WAV;
@@ -175,18 +198,24 @@ export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMedia
    let first:Promise<void>;
    try{first=Promise.resolve(el.play());}
    catch{first=Promise.reject(new Error("play rejected"));}
-   void first.catch(()=>recover(el,token));
+   if(el.src===SILENT_WAV)void first.then(()=>recover(attempt),()=>recover(attempt));
+   else void first.catch(()=>recover(attempt));
  };
  const bars=[5,9,13,8,15,11,7,14,10,6,12,9,15,8,11,7,13,10,6,12];
  const lit=Math.round(progress*bars.length);
  return <span className="villa-voice-wrap" ref={wrap}>
    <audio ref={audio} src={media.url} preload="metadata" hidden
-     onPlay={()=>setPlaying(true)}
+     onPlay={e=>{const el=e.currentTarget;
+       if(playingVoice?.el!==el){el.pause();return;}
+       if(el.src!==SILENT_WAV)setPlaying(true);
+     }}
      onPause={()=>setPlaying(false)}
-     onEnded={()=>{setPlaying(false);setProgress(0);if(playingVoice===audio.current)playingVoice=null;}}
+     onEnded={e=>{const el=e.currentTarget;setPlaying(false);setProgress(0);
+       if(el.src!==SILENT_WAV&&playingVoice?.el===el){playingVoice=null;setLoading(false);}
+     }}
      onTimeUpdate={e=>{const el=e.currentTarget;
        if(el.duration>0)setProgress(Math.min(1,el.currentTime/el.duration));}}
-     onError={e=>{setPlaying(false);
+     onError={e=>{if(playingVoice?.el!==e.currentTarget)return;setPlaying(false);
        // 起播阶段的 error 不抢先提示：内部重试还没跑完。
        // 已播出一段中途断掉才是真失败，这时才明说。
        if(e.currentTarget.currentTime>0.5)setFailed(true);}}/>
