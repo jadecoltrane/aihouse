@@ -1,6 +1,8 @@
 import { BreathingLights } from "./breathingLights";
 import {TERRACE_BULB_REFERENCE} from "./indoorLampFinish";
 import * as T from "three";
+import { GARDEN_LINKS } from "./islandWalk";
+import { MALIBU_POOL } from "./malibu";
 import { LAYOUT } from "./villaConfig";
 import type { GroupMap } from "./shell";
 import { PHASE_LOOK, type DayPhase } from "../houseConfig";
@@ -156,16 +158,15 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     });
   }
 
-  // Two pools of amber bounced light, baked into the same transparent batch.
-  const wash=(x:number,y:number,z:number,rx:number,rz:number,alpha:number)=>{
-    // Eight soft pools share the original six-pool triangle budget.
-    const segments=12;
-    const ring=(i:number,r:number):Pt=>[x+rx*r*Math.cos(i*tau/segments),y,z+rz*r*Math.sin(i*tau/segments)];
+  // Clockwise in XZ gives +Y normals. The transparent batch is FrontSide.
+  const wash=(x:number,y:number,z:number,rx:number,rz:number,alpha:number,dx=0,dz=0,segments=12)=>{
+    const ring=(i:number):Pt=>{
+      const u=rx*Math.cos(i*tau/segments),v=-rz*Math.sin(i*tau/segments);
+      return [x+u,y+dx*u+dz*v,z+v];
+    };
     for(let i=0;i<segments;i++){
-      const a=ring(i,.42),b=ring(i+1,.42),c=ring(i+1,1),d=ring(i,1);
-      v([x,y,z],0xffdba6,alpha);v(a,0xffd29a,alpha*.56);v(b,0xffd29a,alpha*.56);
-      v(a,0xffd29a,alpha*.56);v(d,0xffca88,0);v(c,0xffca88,0);
-      v(a,0xffd29a,alpha*.56);v(c,0xffca88,0);v(b,0xffd29a,alpha*.56);
+      // One fan per pool leaves room for the inlays in the same budget.
+      v([x,y,z],0xffdba6,alpha);v(ring(i),0xffca88,0);v(ring(i+1),0xffca88,0);
     }
   };
   wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.15);
@@ -179,7 +180,35 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   wash(-1.7,.032,-3.90,1.9,1.05,.15); // north kitchen/studio windows
   wash(1.8,.032,-5.90,1.7,.96,.14);  // tea-room north windows
   // Reuse the existing stake positions and the same ground wash batch.
-  for(const [x,z] of stakeSites)wash(x,.033,z,.64,.54,.25);
+  for(const [x,z] of stakeSites){
+    wash(x,.033,z,.85,.72,.24);
+    beadGlowPositions.push(x,.39,z);
+    beadGlowColors.push(1,1,1);
+  }
+  // Inlaid guide lights: both the hot centre and soft fringe are painted
+  // onto the existing paving. Use its slope so neither end floats.
+  function inset(x:number,y:number,z:number,rx:number,rz:number,dx=0,dz=0){
+    wash(x,y+.009,z,rx,rz,.29,dx,dz,8);
+    wash(x,y+.011,z,.104,.104,.98,dx,dz,6);
+    beadGlowPositions.push(x,y+.035,z);
+    beadGlowColors.push(.88,.82,.70);
+  }
+  // Gate approaches have straight, level cross-sections. The east path
+  // rises towards the pool and the pool exit slopes towards the main walk.
+  for(const [a,b,c,d] of GARDEN_LINKS.slice(0,3)){
+    const runX=(c[0]+d[0]-a[0]-b[0])*.5,runZ=(c[2]+d[2]-a[2]-b[2])*.5;
+    const alongX=Math.abs(runX)>Math.abs(runZ);
+    const slope=(c[1]-a[1])/(alongX?runX:runZ);
+    for(const [t,u] of [[.24,.25],[.76,.75]] as const){
+      const point=(i:number)=>(a[i]!*(1-u)+b[i]!*u)*(1-t)+(c[i]!*(1-u)+d[i]!*u)*t;
+      inset(point(0),point(1),point(2),alongX ? .41 : .25,alongX ? .25 : .49,alongX?slope:0,alongX?0:slope);
+    }
+  }
+  const pool=MALIBU_POOL;
+  for(const side of [-1,1]){
+    inset(pool.x+side*pool.rx*.62,pool.deck,pool.z-pool.rz-.64,.62,.50);
+    inset(pool.x+side*pool.rx*.40,pool.deck,pool.z+pool.rz+.56,.49,.39);
+  }
   // No freestanding lamps outside the main gate.
   // The old unsupported west-wall bead row is removed; the real porch garland remains.
   // Side-porch eave garland: same cord-and-bead make as the sunroom garland
@@ -249,7 +278,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   glows.add(beadGlows);
   glows.visible=false;
   root.add(glows);
-  // All remaining fixtures belong to the courtyard; hide the batch in cutaways.
+  // The approach lights follow the courtyard in isolated floor views.
   const sync=()=>{
     const courtyardVisible=!!groups.courtyard?.visible;
     geometry.setDrawRange(0,courtyardVisible?count:0);
