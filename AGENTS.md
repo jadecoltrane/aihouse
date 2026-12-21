@@ -44,7 +44,10 @@ node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="<request>"
 
 It lists likely risks, how to verify them, which files import the ones you will
 change, and which existing checks cover them. Use what applies to this step; it
-does not widen scope, permissions or the review tier. In your hand-off, say what
+does not widen scope, permissions or the review tier. Suspected problems never
+block (Jade 2026-12-21): only proven defects (type errors, budget overruns,
+missing auth, non-compliant assets) stop work; suspected risks are noted for
+the workbench and work proceeds; uncertain ones are logged for periodic audit. In your hand-off, say what
 you verified, what was simulated and what remains unverified. When a defect
 comes back, add a regression case and a preflight entry (see docs/README.md).
 

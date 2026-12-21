@@ -115,6 +115,7 @@
 ### 2. 双模式、审级与护栏实现要点
 
 * **双模式（`determineRunMode`）**：`major-project` / `daily-direct`（旧值自动兼容）。日常直通直发仅当 `daily-direct` + `L0` + 非敏感 + 非视觉 + ≤3 文件 + 全部检查与 `git push` 通过时，才把耐久请求写入 `state/workbench-publish-queue/` 并敲门铃唤醒小叽（状态 `queued`，小叽经 artifact 流程真发布后执行 `publish-ack` 确认）。
+* **疑似问题不拦截（Jade 2026-12-21 定）**：开工前风险检查等机制分三档——**确定问题**（类型错误、超性能预算、无鉴权、素材不合规等机器能证实的硬伤）直接拦下修好再走；**疑似问题**（关键词/路径命中、经验风险、评审猜测）只提醒标注、进工作台等 Jade 拍板，活可先干，不许拿疑似当拦截理由停工等确认；**拿不准的**记录下来待定期审计，不当场纠结。preflight/tier-check 本就是提醒式（退出码只认写锁与直通模式不符等确定项），保持如此；高风险（敏感目录/视觉）走审级 L2 复核，不等于开工前拦截。
 * **审级与举证（`determineReviewTier` + `evaluateEvidenceIssues`）**：敏感目录（权限/拍板/私有拍板存储/特权/状态桥/流程引擎/数据库迁移/密钥/建筑契约/`WORKFLOW.md`/`AGENTS.md`）与视觉验收强制 `L2`；`P0/P1` 无具体 `evidence` 自动降 `P2` 放行；`P2/P3` 不阻塞；无硬伤证据即无罪推定 `PASS`。
 * **纯硬指标停机**：优先级固定 `verifyPassed > errorCount > p0 > p1 > newRegressions`；报错增多、新回归、P0/P1 增多、同类回潮、改动暴增或满 3 轮即停机保现场并推荐最佳 `commitSha`。
 * **逐条暂缓与申诉 / `@我` 接棒**：汇总卡部分放行时，暂缓项自动安全拆独立分支 `hold/...`（不动工作区、不硬回滚）并记 `workbench-deferred-branches.json`，放行项继续；申诉提交即暂停并敲门铃，小叽 `appeal-rule` 后可 `appeal-resume` 续跑；步骤地图命中 `@我` 自动刹停发接棒卡，Jade 看过点继续后推进并唤醒下一棒。
