@@ -4,7 +4,7 @@ import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 
 /** Clean sea surface (Jade 2026-12-20): no wave-like texture at all -- no
  * baked bands or horizon glints (removed in malibu.ts). By day the sea is
- * its authored colour gradient; at night a bright, low-saturation
+ * its authored gradient with a soft sky reflection; at night a bright, low-saturation
  * grey-blue-to-misty-violet gradient under the romantic dusk sky (Jade
  * 2026-12-21: gentle twilight, never a black abyss; brightness kept
  * from the exposed-up pass) with a fine low-amplitude slow shader
@@ -18,7 +18,7 @@ import {singlePhase,weighted,type PhaseWeights} from "./continuousEnvironment";
 export function installNightWater(material:T.MeshBasicMaterial){
   const phase={value:0},weather={value:0},rain={value:0};
   const clock={value:0},lunar={value:new T.Vector3(0,-1,0)};
-  material.customProgramCacheKey=()=>"malibu-clean-sea-v11";
+  material.customProgramCacheKey=()=>"malibu-clean-sea-v12";
   material.onBeforeCompile=shader=>{
     shader.uniforms.malibuNightWater=phase;shader.uniforms.bayWeather=weather;shader.uniforms.bayRain=rain;
     shader.uniforms.baySkyClock=clock;shader.uniforms.bayLunar=lunar;
@@ -61,6 +61,10 @@ export function installNightWater(material:T.MeshBasicMaterial){
           // Fresnel: grazing angles reflect the misty purple-pink
           // horizon sky, separating sea from sky without a hard line.
           float fres=pow(1.-max(dot(-ray,vec3(0.,1.,0.)),0.),3.);
+          // Reuse the moon ripple and grazing angle, without another texture.
+          float clearDay=(1.-smoothstep(.0,.18,malibuNightWater))*(1.-bayWeather*.8);
+          float skyWeight=clamp(.52*fres+.036*rip*(1.-fres),0.,.55);
+          outgoingLight=mix(outgoingLight,vec3(.44,.75,.96),vMalibuSea*clearDay*skyWeight);
           outgoingLight=mix(outgoingLight,vec3(.20,.17,.28),vMalibuSea*malibuNightWater*fres*.38*(1.-bayWeather*.5));
           // Light-cyan soft shore lace where the authored gradient
           // peaks, breathing slowly; wide and weak, never a hard line.
