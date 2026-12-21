@@ -165,7 +165,7 @@ export function attachVillaResidentLod(
   scene: THREE.Scene, urls: ResidentAssets, opts: ResidentLodOptions = {}, pilot?: ChiiKitchenPilot,
 ) {
   const complete = residentSpots.every(spot => Boolean(opts.far?.[spot.id]));
-  let old: Active | undefined, close: Active | undefined;
+  let standard: Active | undefined, close: Active | undefined;
   let closeId: VillaActor | undefined;
   // True once the close model was visible at a previous update, i.e. it
   // has actually been rendered (update runs before render each tick).
@@ -178,9 +178,7 @@ export function attachVillaResidentLod(
   let shadow: THREE.DataTexture | undefined;
   const cameraPos = new THREE.Vector3();
   const sprites = new Map<VillaActor, ReturnType<typeof sprite>>();
-  const fallback = new Map<VillaActor, Active>();
   const tried = new Set<VillaActor>();
-  const failed = new Set<VillaActor>();
   function loadNext(view: FloorView, focus?: VillaActor | null) {
     if (loadFar) return;
     const spot = residentSpots.find(s => !tried.has(s.id) && inView(s, view, focus));
@@ -197,8 +195,7 @@ export function attachVillaResidentLod(
       }
     }).catch(err => {
       if (closed || !lodActive || loadFar !== req) return;
-      console.warn("Villa resident far atlas rejected; using legacy GLB", spot.id, err);
-      failed.add(spot.id);
+      console.warn("Villa resident far atlas rejected; using standing GLB", spot.id, err);
     }).finally(() => {
       clearTimeout(timeout);
       if (loadFar === req) loadFar = undefined;
@@ -214,11 +211,8 @@ export function attachVillaResidentLod(
     loadFar?.ctl.abort();
     loadFar = undefined;
     for (const view of sprites.values()) view.dispose();
-    for (const resident of fallback.values()) resident.dispose();
     sprites.clear();
-    fallback.clear();
     tried.clear();
-    failed.clear();
     shadow?.dispose();
     shadow = undefined;
     defer = true;
@@ -252,18 +246,12 @@ export function attachVillaResidentLod(
       if ((view === "show" || view === "coast") && !focus && !pilot) {
         resetClose();
         for (const resident of sprites.values()) resident.root.visible = false;
-        for (const resident of fallback.values()) resident.update("coast", moving, focus, dt, reduceMotion);
-        old?.update(view, moving, focus, dt, reduceMotion);
+        standard?.update(view, moving, focus, dt, reduceMotion);
         if (!moving) {
-          old?.dispose();
-          old = undefined;
+          standard?.dispose();
+          standard = undefined;
           if (complete && mobile) {
             lodActive = true;
-            for (const [id, resident] of fallback) {
-              resident.dispose();
-              failed.add(id);
-            }
-            fallback.clear();
             if (defer) defer=false;
             else loadNext("daily");
           } else if (lodActive) {
@@ -277,62 +265,55 @@ export function attachVillaResidentLod(
       if (!complete || !mobile || pilot) {
         if (lodActive) { disposeFar(); resetClose(); }
         lodActive = false;
-        old ??= attachVillaResidents(scene, urls, pilot);
-        old.update(view, moving, focus, dt, reduceMotion);
+        standard ??= attachVillaResidents(scene, urls, pilot);
+        standard.update(view, moving, focus, dt, reduceMotion);
         return;
       }
       lodActive = true;
-      if (old) { old.dispose(); old = undefined; }
       const wanted = view === "focus" && focus ? focus : undefined;
       if (wanted !== closeId) {
         resetClose();
         if (wanted) activateClose(wanted);
       }
+      // The atlas covers loading and errors. One shared queue admits
+      // the standard standing GLBs serially, with a paint between uploads.
+      // Release them before allocating the reviewed close-up model.
+      if (wanted) {
+        standard?.dispose();
+        standard = undefined;
+      } else {
+        standard ??= attachVillaResidents(scene, urls);
+        standard.update(view, moving, focus, dt, reduceMotion);
+      }
       close?.update(view, moving, focus, dt, reduceMotion);
       camera.getWorldPosition(cameraPos);
       for (const resident of sprites.values()) {
-        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !closePainted);
+        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !closePainted)
+          && !standard?.hasVisible(resident.spot.id);
         if (resident.root.visible) resident.orient(camera, cameraPos);
       }
       closePainted = Boolean(wanted && close?.hasVisible(wanted));
-      for (const resident of fallback.values()) {
-        // The coast view excludes residents and ensures legacy fallbacks
-        // cannot appear or compete while a detailed focus model is displayed.
-        resident.update(wanted ? "coast" : view, moving, focus, dt, reduceMotion);
-      }
-      if (!moving && !wanted) {
-        for (const id of failed) {
-          const spot=residentSpots.find(s=>s.id===id);
-          if (!spot || !inView(spot,view,focus)) continue;
-          failed.delete(id);
-          if (urls[id]) fallback.set(id,attachVillaResidents(scene,{[id]:urls[id]}));
-        }
-      }
       // Overlap atlas requests with the entry flight, including cold starts.
       if (view==="daily" || (!moving && !(wanted && close?.hasVisible(wanted)))) loadNext(view,focus);
     },
     pick(ray: THREE.Raycaster, maxDistance: number) {
-      if (!lodActive) return old?.pick(ray, maxDistance);
+      if (!lodActive) return standard?.pick(ray, maxDistance);
       if (closeId && close?.hasVisible(closeId)) return close.pick(ray, maxDistance);
       let best: VillaActor | undefined;
       for (const view of sprites.values()) {
         const distance = view.pick(ray, maxDistance);
         if (distance !== undefined) { best = view.spot.id; maxDistance = distance; }
       }
-      if (!closeId) for (const resident of fallback.values()) {
-        const hit = resident.pickHit(ray, maxDistance);
-        if (hit) { best = hit.id; maxDistance = hit.distance; }
-      }
-      return best;
+      return standard?.pickHit(ray, maxDistance)?.id ?? best;
     },
-    pilotPhase() { return old?.pilotPhase(); },
-    isPilotActive(view: FloorView, focus?: VillaActor | null) { return old?.isPilotActive(view, focus) ?? false; },
+    pilotPhase() { return standard?.pilotPhase(); },
+    isPilotActive(view: FloorView, focus?: VillaActor | null) { return standard?.isPilotActive(view, focus) ?? false; },
     dispose() {
       closed = true;
       disposeFar();
       resetClose();
-      old?.dispose();
-      old = undefined;
+      standard?.dispose();
+      standard = undefined;
     },
   };
 }
