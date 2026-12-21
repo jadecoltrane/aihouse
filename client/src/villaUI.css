@@ -86,27 +86,27 @@
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
 .villa-app .villa-quiet-toggle {top:var(--visit-top);left:var(--visit-left);right:auto}
 .villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
-/* 状态栏固定（Jade 2026-12-21 两次截图：粉色竖条纹垂幕、
-   聊天室标题栏中间一块实心粉矩形）：宿主标题栏的毛玻璃
-   背景采样页面顶部内容并纵向拉满整栏，画布顶边的粉色
-   屋顶被拉成硬边粉块。上一轮色带高度全靠
-   safe-area-inset-top，但宿主已把标题栏算进视口偏移
-   （innerH 758 = 屏高 874 − 标题栏 116），她手机上
-   safe-top 接近 0，色带实际高度≈0，等于没盖。现在触屏
-   上色带高度与 safe-area 脱钩：fixed 在视口顶、全宽、
-   至少 154px（盖满标题栏+采样边），整带随昼夜天空色
-   横向均匀、底部 44px 渐隐融进天空；主页远中近景、
-   聊天室、工作台共用同一条带，旋转缩放切页都不变，
-   毛玻璃下只有均匀色可采样。桌面无宿主标题栏，保持
-   safe-area 高度（通常 0），不遮场景。SDK 根的
-   padding-top 衬底同色，防采样到奶油底。 */
+/* 状态栏固定（Jade 2026-12-21 三次截图）：宿主标题栏的
+   毛玻璃背景采样页面顶部内容并纵向拉满整栏，画布顶边的
+   粉色屋顶会被拉成硬边粉块/竖条纹。视口已被标题栏偏移
+   （innerH 758 = 屏高 874 − 标题栏 116，safe-top≈0），
+   所以色带只需在视口顶留一小条均匀天空色供采样——
+   上一轮 154px 是从标题栏下方再往下压 154px，变成占屏
+   四分之一的实心紫板、硬边切掉海和天空（她截图实证）。
+   现在触屏色带总高 84px：顶部 10px 实心均匀（采样行），
+   之后三段 alpha 渐隐（30px 处 52%、54px 处 16%、84px
+   全透明），下沿真正融进场景天空、无硬边；眼睛/手机
+   按钮与右侧头像浮在这层淡天空色上，84px 以下完整场景。
+   颜色随昼夜（与 theme-color、SDK 根衬底同色），主页
+   远中近景、聊天室、工作台共用。桌面无宿主标题栏，
+   保持 safe-area 高度（通常 0），不遮场景。 */
 .villa-app{--top-sky:#b8dff7}
 .villa-app[data-phase="morning"]{--top-sky:#efc8ce}
 .villa-app[data-phase="dusk"]{--top-sky:#7c76a2}
 .villa-app[data-phase="night"]{--top-sky:#7e7ea6}
-.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:1;height:calc(env(safe-area-inset-top,0px) + clamp(0px,calc(env(safe-area-inset-top,0px)*2),84px));pointer-events:none;background:linear-gradient(to bottom,var(--top-sky) 0,var(--top-sky) calc(100% - 44px),transparent 100%)}
+.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:1;height:calc(env(safe-area-inset-top,0px) + clamp(0px,calc(env(safe-area-inset-top,0px)*2),84px));pointer-events:none;background:linear-gradient(to bottom,var(--top-sky) 0,var(--top-sky) 10px,color-mix(in srgb,var(--top-sky) 52%,transparent) 30px,color-mix(in srgb,var(--top-sky) 16%,transparent) 54px,transparent 84px)}
 @media (pointer:coarse){
-  .villa-top-backdrop{height:max(154px,calc(var(--header-height,0px) + 44px),calc(env(safe-area-inset-top,0px) + 100px))}
+  .villa-top-backdrop{height:84px}
 }
 .hatch-space-root:has(.villa-app){background:#b8dff7}
 .hatch-space-root:has(.villa-app[data-phase="morning"]){background:#efc8ce}
