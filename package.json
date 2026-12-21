@@ -17,6 +17,7 @@
     "check:chii-walk-pilot": "bun scripts/check-chii-kitchen-pilot.mjs",
     "check:spatial": "bun scripts/check-spatial-reality.mjs --manifest .aihouse/as-built-manifest.json",
     "check:coplanar": "bun scripts/check-coplanar.mjs",
+    "check:preflight": "node --test scripts/check-ai-preflight.mjs",
     "build": "bun run build:server && bun run build:client",
     "build:server": "cd server && bun build ./src/actions.ts --target=bun --outfile=./dist/actions.js",
     "build:client": "bun ./client/build.mjs"

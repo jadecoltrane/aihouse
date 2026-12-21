@@ -104,7 +104,7 @@
 * 校验核心宪法条数（≤7）：`node status-bridge/scripts/pipeline.mjs constitution-check`
 * 查看站长专属实时状态：`node status-bridge/scripts/pipeline.mjs stationmaster-state 粉色别墅`
 * 项目台账管理：`node status-bridge/scripts/pipeline.mjs project-list` / `project-create` / `project-import` / `project-step`
-* 开工前检查（模式 + 审级 + 手册 + 写锁 + 文档同步）：`node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="..."`
+* 开工前检查（模式 + 审级 + 手册 + 写锁 + 文档同步 + 风险提示 + 影响范围）：`node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="..."`（加 `--plain` 只看人话提醒）
 * 锁定 / 核验步骤地图：`node status-bridge/scripts/pipeline.mjs step-map-lock <项目名> <STEPS.md>` / `step-map-check <项目名> <步号>`
 * 申诉查看、裁决与续跑：`node status-bridge/scripts/pipeline.mjs appeal-list` / `appeal-rule` / `appeal-resume`
 * 日常直通发布队列与回执：`node status-bridge/scripts/pipeline.mjs publish-list` / `publish-status` / `publish-ack`

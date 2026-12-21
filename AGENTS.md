@@ -34,6 +34,21 @@ the app. If you are the main agent, follow your own Artifacts instructions for
 reading and changing a web artifact's records. Do not run sqlite or scripts
 against `~/workspace/ts-spaces/<slug>/app.db`.
 
+## Before starting any task: preflight
+
+Before editing, run the start-of-work check with the files you plan to touch and
+a one-line description of the request:
+
+```sh
+node status-bridge/scripts/pipeline.mjs tier-check <files...> --spec="<request>" --plain
+```
+
+It lists likely risks, how to verify them, which files import the ones you will
+change, and which existing checks cover them. Use what applies to this step; it
+does not widen scope, permissions or the review tier. In your hand-off, say what
+you verified, what was simulated and what remains unverified. When a defect
+comes back, add a regression case and a preflight entry (see docs/README.md).
+
 ## Villa scene edits: shared spatial contract
 
 Start with the [whole-villa standards and coverage map](docs/plan/villa-standards.md).
