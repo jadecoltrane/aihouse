@@ -1,3 +1,4 @@
+import { dispatchReceiptState, isV2Dispatch } from "./dispatch-files.mjs";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -37,28 +38,37 @@ async function byRequest(ctx:Ctx,requestId:string){
  const [row]=await ctx.db<typeof schema>().select().from(table).where(eq(table.requestId,requestId)).limit(1);
  return row;
 }
-/** 同一请求号只建一单：内容相同返回已有回执且不再敲门铃，内容不同报冲突。 */
+/** 同一请求号只建一单；同一执行 ID 的投递可安全补送。 */
 function sameRequest(row:Task,memberId:Task["memberId"],task:string,project:string){
  if(row.memberId!==memberId||row.task!==task||row.project!==project)throw Error("这个请求号已经用于另一条任务，请重新填写后再派发。");
  return row;
 }
+async function ensureDirectDelivery(ctx:Ctx,row:Task){
+ const sent=await ctx.executePrivileged(privileged.ringDispatchDoorbell,{task:{id:row.id,memberId:row.memberId,task:row.brief||row.task}}).catch(()=>null);
+ if(!sent?.ok)throw Error("任务已登记，但没确认送到主机。可重试送达，不会再建一单。");
+ return row;
+}
+async function replayRequest(ctx:Ctx,row:Task){
+ return row.state==="ready"&&isV2Dispatch(row.id)?ensureDirectDelivery(ctx,row):row;
+}
 async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string,{requestId=null,project=""}:{requestId?:string|null;project?:string}={}){
- if(requestId){const prior=await byRequest(ctx,requestId);if(prior)return sameRequest(prior,memberId,task,project);}
+ if(requestId){const prior=await byRequest(ctx,requestId);if(prior)return replayRequest(ctx,sameRequest(prior,memberId,task,project));}
  const now=Date.now();
  const direct=CLI_DIRECT.includes(memberId);
  const brief=dispatchBrief(project,task);
- const row:Task={id:"T-"+crypto.randomUUID(),memberId,task,
+ const row:Task={id:(direct?"T-v2-":"T-")+crypto.randomUUID(),memberId,task,
   state:direct?"ready":"queued",
   risk:"",brief:direct?brief:"",result:"",createdAt:now,updatedAt:now,revision:0,requestId,project};
  try{await ctx.db<typeof schema>().insert(table).values(row);}
  catch(err){
   // 两次提交同时到达时由唯一索引兜底：读回先到的那一单。
   const prior=requestId?await byRequest(ctx,requestId):undefined;
-  if(prior)return sameRequest(prior,memberId,task,project);
+  if(prior)return replayRequest(ctx,sameRequest(prior,memberId,task,project));
   throw err;
  }
  ctx.invalidateQueries(["dispatchTasks"]);
- await ctx.executePrivileged(privileged.ringDispatchDoorbell,direct?{task:{id:row.id,memberId,task:brief}}:{}).catch(()=>{});
+ if(direct)return ensureDirectDelivery(ctx,row);
+ await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
  return row;
 }
 /** 把桥本地执行器的结果文件合并进 DB（list 时先合并再返回）：
@@ -69,19 +79,16 @@ async function mergeDispatchResults(ctx:Ctx){
  try{results=(await ctx.executePrivileged(privileged.readDispatchResults,{})).results;}catch{return;}
  const db=ctx.db<typeof schema>();
  for(const r of results){
-  if(r.state!=="running"&&r.state!=="done"&&r.state!=="failed")continue;
   const [row]=await db.select().from(table).where(eq(table.id,r.id)).limit(1);
-  if(!row)continue;
-  if(row.state==="done"||row.state==="failed"||row.state==="cancelled"||row.state==="timeout")continue;
+  if(!row||!CLI_DIRECT.includes(row.memberId))continue;
+  const state=dispatchReceiptState(row.state,r.state);
+  if(!state)continue;
   try{
-   if(r.state==="running"){
-    if(row.state!=="running")await update(ctx,row,{state:"running"});
-   }else if(r.state==="done"){
-    await update(ctx,row,{state:"done",result:r.result});
+   const result=state==="running"?"":r.result||(state==="cancelled"?"主机已确认停止。":state==="failed"?"这次没跑成，再试一次。":"");
+   await update(ctx,row,{state,result});
+   if(state==="done"){
     await db.insert(schema.milestones).values({memberId:row.memberId,text:row.task});
     ctx.invalidateQueries(["team"]);
-   }else{
-    await update(ctx,row,{state:"failed",result:r.result||"这次没跑成，再试一次。"});
    }
   }catch{/* revision 已被别的写者推进，下一轮 list 再合并 */}
  }
@@ -98,16 +105,38 @@ export const dispatchActions={
   requestId:z.string().trim().min(8).max(80).regex(/^[A-Za-z0-9_-]+$/).optional(),project:z.string().trim().max(60).optional()}),
   response:taskShape,privileged:[privileged.ringDispatchDoorbell],
   async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task,{requestId:args.requestId??null,project:args.project??""});}}),
- controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
+ controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry","redeliver"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
+  const direct=CLI_DIRECT.includes(row.memberId);
+  if(args.op==="redeliver"){
+   requireState(row,["ready"]);
+   if(!direct||!isV2Dispatch(row.id))throw Error("这条任务不支持补送。");
+   return ensureDirectDelivery(ctx,row);
+  }
   if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:"ready"});
-   if(CLI_DIRECT.includes(row.memberId))await ctx.executePrivileged(privileged.ringDispatchDoorbell,{task:{id:row.id,memberId:row.memberId,task:row.brief||row.task}}).catch(()=>{});
-   else await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
+   if(direct)return ensureDirectDelivery(ctx,next);
+   await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
    return next;}
-  if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return createAndRing(ctx,row.memberId,row.task,{project:row.project});}
+  if(args.op==="retry"){
+   requireState(row,["failed","timeout","cancelled"]);
+   return createAndRing(ctx,row.memberId,row.task,{requestId:"retry-"+row.id,project:row.project});
+  }
+  requireState(row,[...pending,...active]);
+  if(direct && ["ready","starting","running","stopping"].includes(row.state)){
+   // Old CLI and web receipts share the same state names. Without v2
+   // provenance, a local tombstone cannot prove that the old runner stopped.
+   if(!isV2Dispatch(row.id))throw Error("这条旧任务需要小叽核对执行端，不能在这里确认停止。");
+   // 'ready' can already be running on the host before the next receipt poll.
+   // Do not call it cancelled until the host confirms no work is running.
+   const next=row.state==="stopping"?row:await update(ctx,row,{state:"stopping",result:"等主机确认停止。"});
+   const sent=await ctx.executePrivileged(privileged.ringDispatchDoorbell,{stopId:row.id}).catch(()=>null);
+   if(!sent?.ok)throw Error("停止尚未送到主机。可在回执里重试停止。");
+   return next;
+  }
+  if(row.state==="stopping")return row;
+  const next=await update(ctx,row,{state:active.includes(row.state)?"stopping":"cancelled"});
   await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
-  requireState(row,[...pending,...active]);if(row.state==="stopping")return row;
-  return update(ctx,row,{state:active.includes(row.state)?"stopping":"cancelled"});
+  return next;
  }}),
  dispatchTaskHost:defineAction({description:"Host-only durable queue and execution receipts. Requires Chii credential, never exposed to other members.",request:z.object({token:z.string(),op:z.enum(["list","read","preflight","claim","started","handoff","finish","fail","timeout","stopped","request_stop"]),id:z.string().optional(),revision:z.number().optional(),brief:z.string().trim().max(4000).optional(),risk:z.string().trim().max(500).optional(),result:z.string().trim().max(10000).optional()}),response:z.object({tasks:z.array(taskShape).optional(),task:taskShape.optional()}),privileged:[privileged.verifyMemberToken],async handler(ctx,args){
   const {ok}=await ctx.executePrivileged(privileged.verifyMemberToken,{actor:"chii",token:args.token});if(!ok)throw Error("host credential rejected");

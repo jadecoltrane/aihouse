@@ -157,8 +157,11 @@ function DispatchReceipt({ task, showProject }: { task: DispatchTask; showProjec
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmRetry, setConfirmRetry] = useState(false);
-  const stop = stopLabel(task.state);
-  async function control(op: "approve" | "cancel" | "retry") {
+  const direct = task.memberId !== "chii";
+  const v2 = direct && task.id.startsWith("T-v2-");
+  const legacyActive = direct && !v2 && ["ready", "starting", "running", "stopping"].includes(task.state);
+  const stop = legacyActive ? null : stopLabel(task.state);
+  async function control(op: "approve" | "cancel" | "retry" | "redeliver") {
     setBusy(true); setError("");
     try { await api.controlDispatchTask({ id: task.id, revision: task.revision, op }); }
     catch (err) { setError(errorText(err, "没操作成功，刷新后再试。")); }
@@ -169,10 +172,13 @@ function DispatchReceipt({ task, showProject }: { task: DispatchTask; showProjec
       {task.task}</span><span>{dispatchStateLabel(task.state)}</span></summary>
     {task.state === "approval" && task.risk && <p className="wb-hint">小叽提醒的风险：{task.risk}</p>}
     {task.result && <p className="wb-decided">{task.result}</p>}
+    {legacyActive && <p className="wb-hint">旧任务的停止需由小叽核对执行端。</p>}
     {error && <p className="wb-error" role="alert">{error}</p>}
     <div className="wb-row">
       {task.state === "approval" && <button type="button" className="wb-btn wb-btn-main" disabled={busy} onClick={() => void control("approve")}>同意执行</button>}
       {stop && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("cancel")}>{stop}</button>}
+      {v2 && task.state === "ready" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("redeliver")}>重试送达</button>}
+      {v2 && task.state === "stopping" && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => void control("cancel")}>重试停止</button>}
       {canRetry(task.state) && !confirmRetry && <button type="button" className="wb-btn wb-btn-small" disabled={busy} onClick={() => setConfirmRetry(true)}>再派一次</button>}
       {confirmRetry && <>
         <span className="wb-hint">会按原文重新派给 {memberLabel(task.memberId)}，确认吗？</span>

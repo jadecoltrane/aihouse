@@ -1,3 +1,4 @@
+import { publishDispatchFile, submitDispatchFile, stopDispatchFile } from "./dispatch-files.mjs";
 import { voiceProfile } from "./chatVoice";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
 import { execFile } from "node:child_process";
@@ -181,12 +182,12 @@ export const privileged = definePrivilegedContracts({
   readWorkbenchReports: {request:z.object({}),response:z.object({reports:z.array(z.unknown())})},
   ackWorkbenchReport: {request:z.object({id:z.string()}),response:z.object({ok:z.boolean()})},
   ringDispatchDoorbell: {
-    // 带 task 时把任务 JSON 落进桥的本地队列目录（dispatch-queue/），
-    // 桥的本地执行器扫到就直接跑，不再经小叽预检中转；无 task 只写门铃时间戳。
+    // 新任务和停止请求各有持久记录；无参数只唤醒旧的小叽队列。
     request: z.object({
       task: z
         .object({ id: z.string(), memberId: z.string(), task: z.string() })
         .optional(),
+      stopId: z.string().optional(),
     }),
     response: z.object({ ok: z.boolean() }),
   },
@@ -448,20 +449,12 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     }catch{return {ok:false};}
   },
   async ringDispatchDoorbell(args) {
-    // Doorbell timestamp always; with a task, also drop the task JSON into
-    // the bridge's local dispatch queue for the on-host executor to run.
     try {
       const dir = `${process.env.HOME ?? ""}/workspace/goals/ai/status-bridge/state`;
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(`${dir}/dispatch-doorbell.json`, JSON.stringify({ at: Date.now() }));
-      if (args.task) {
-        const queueDir = `${dir}/dispatch-queue`;
-        mkdirSync(queueDir, { recursive: true });
-        writeFileSync(
-          `${queueDir}/${args.task.id}.json`,
-          JSON.stringify({ ...args.task, at: Date.now() }),
-        );
-      }
+      if (args.task && args.stopId) return { ok: false };
+      if (args.task) submitDispatchFile(dir, args.task);
+      else if (args.stopId) stopDispatchFile(dir, args.stopId);
+      else publishDispatchFile(join(dir, "dispatch-doorbell.json"), { at: Date.now() });
       return { ok: true };
     } catch {
       return { ok: false };

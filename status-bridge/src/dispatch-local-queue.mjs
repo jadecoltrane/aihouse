@@ -1,48 +1,45 @@
-// 本地文件队列执行器（主人 2026-12-14 定，替代从未接通的 relay worker）：
-// 空间把任务 JSON 写进 state/dispatch-queue/<id>.json，这里每 5 秒扫一次，
-// claim 后用成员 CLI（ROUND_TABLE_CLI_<MEMBER>）直接跑，stdin 传任务原文，
-// 结果写 state/dispatch-results/<id>.json（running→done/failed），空间
-// listDispatchTasks 时合并回 DB。不经 relay、不经小叽预检。
-// 成员与模型档（Jade 2026-12-17 定）：gpt-chat 是普通任务档，gpt-astra
-// 是难任务档，两者都走 codex 命令行、不再走网页端。模型选择不在代码里
-// 写死：ROUND_TABLE_CLI_GPT_CHAT 的 argv 由主机配置为 6.2 Sol 高档的
-// codex 调用，ROUND_TABLE_CLI_GPT_ASTRA 为 6.3 Astra 中档，参数形式以
-// 主机现有 codex 配置为准；未配置的成员会在 execute 里如实失败
-// （结果写明成员未配置），不会假装跑过。
-import { mkdir, readdir, readFile, writeFile, unlink } from "node:fs/promises";
+// Direct CLI dispatch: the bridge owns claims and receipts. Old queue
+// records are drained, but new tasks use a separate cancellation-aware lane.
+import { mkdir, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { configuredArgv, memberEnv } from "./member-adapter.mjs";
-import { runProcess } from "./dispatch-worker.mjs";
+import { LOCAL_QUEUE_MEMBERS, runProcess } from "./dispatch-worker.mjs";
+import {
+  deliveryQueue, stopQueue, resultQueue, isDispatchId,
+  readDispatchFile, publishDispatchFile,
+} from "../../server/src/dispatch-files.mjs";
 
 export function createLocalDispatchQueue({ bridge, env = process.env, log = console, stateDir, runner = runProcess }) {
   if (!stateDir) throw Error("local dispatch queue stateDir required");
-  const queueDir = join(stateDir, "dispatch-queue");
-  const resultsDir = join(stateDir, "dispatch-results");
+  const queueDirs = [join(stateDir, "dispatch-queue"), join(stateDir, deliveryQueue)];
+  const resultsDir = join(stateDir, resultQueue), stopsDir = join(stateDir, stopQueue);
   const running = new Map();
-  const inFlight = new Set();
   let polling = false, shutdown = false;
 
-  async function writeResult(id, state, result) {
-    await mkdir(resultsDir, { recursive: true });
-    await writeFile(join(resultsDir, id + ".json"), JSON.stringify({ id, state, result, at: Date.now() }));
-  }
-  async function resultState(id) {
-    try { return JSON.parse(await readFile(join(resultsDir, id + ".json"), "utf8")).state; }
-    catch { return null; }
-  }
+  const file = (dir, id) => join(dir, id + ".json");
+  const stopped = id => !!readDispatchFile(file(stopsDir, id));
+  const receipt = id => readDispatchFile(file(resultsDir, id));
+  // A durable, exclusive "running" exists before launch. After interruption
+  // of the bridge itself, never automatically rerun an uncertain claim.
+  const result = (id, state, text, once = false) =>
+    publishDispatchFile(file(resultsDir, id), { id, state, result: text, at: Date.now() }, once);
+  const cancelled = (id, once = false) => result(id, "cancelled", "主机已确认停止。", once);
 
-  async function execute(job) {
+  async function execute(job, queueFile) {
     const { id, memberId } = job;
-    let lease, heartbeat, lost = false;
+    let lease, heartbeat, lost = false, prevented = false;
     try {
-      await writeResult(id, "running", "");
+      // Recheck after claim before even creating a process.
+      if (stopped(id)) { cancelled(id); return; }
       const argv = configuredArgv("ROUND_TABLE_CLI_" + memberId.toUpperCase().replaceAll("-", "_"), env);
       const childEnv = { ...memberEnv(env), AI_TEAM_MEMBER: memberId };
       const out = await runner({
         argv, env: childEnv,
         input: "你收到一项派活任务。仅做明确范围内的工作，不再唤醒其他成员；需要额外风险操作就先报告，不自行执行。完成时直接输出交差结果。\n" + job.task,
-        shouldStop: async () => shutdown || lost,
+        shouldStop: async () => shutdown || lost || stopped(id),
         onSpawn: async (pid) => {
+          // runProcess does not send stdin unless onSpawn succeeds.
+          if (stopped(id)) { prevented = true; throw Error("dispatch cancelled before input"); }
           const started = bridge.handleEvent({ type: "lease.start", source: "cli", member: memberId, pid, title: "别墅派活" });
           if (!started.ok || !started.lease_id) throw Error("lease refused");
           lease = started.lease_id;
@@ -50,14 +47,20 @@ export function createLocalDispatchQueue({ bridge, env = process.env, log = cons
           heartbeat.unref();
         },
       });
-      if (out.reason === "done") await writeResult(id, "done", out.output);
-      else if (out.reason === "timeout") await writeResult(id, "failed", "执行超时（30 分钟），任务已停止；可以重试。");
-      else await writeResult(id, "failed", "这次执行没成功，可能是工具没启动或连接中断。可以重试。");
+      // Runner resolves only after child exit. If work finished before it
+      // could be stopped, preserve the real completion, not a false cancel.
+      if (prevented || (out.reason === "stopped" && stopped(id))) cancelled(id);
+      else if (out.reason === "done") result(id, "done", out.output);
+      else if (out.reason === "timeout") result(id, "failed", "执行超时（30 分钟），任务已停止；可以重试。");
+      else result(id, "failed", "这次执行没成功，可能是工具没启动或连接中断。可以重试。");
     } catch {
-      try { await writeResult(id, "failed", "这次执行没成功，可能是成员未配置或工具没启动。可以重试。"); } catch { /* 结果目录不可写时下一轮队列残留会被跳过 */ }
+      try { result(id, "failed", "这次执行没成功，可能是成员未配置或工具没启动。可以重试。"); }
+      catch { /* claim remains; never silently restart potentially executed work */ }
     } finally {
       clearInterval(heartbeat);
       if (lease) bridge.handleEvent({ type: "lease.end", lease_id: lease, reason: "pid-gone" });
+      try { if (receipt(id)?.state !== "running" && receipt(id)) await unlink(queueFile).catch(() => {}); }
+      catch { /* keep unreadable state for inspection */ }
     }
   }
 
@@ -65,31 +68,33 @@ export function createLocalDispatchQueue({ bridge, env = process.env, log = cons
     if (polling || shutdown) return;
     polling = true;
     try {
-      await mkdir(queueDir, { recursive: true });
-      await mkdir(resultsDir, { recursive: true });
-      const names = (await readdir(queueDir)).filter((n) => n.endsWith(".json")).sort();
-      for (const name of names) {
+      await Promise.all([...queueDirs, resultsDir, stopsDir].map(dir => mkdir(dir, { recursive: true })));
+      // A cancel can arrive even before the queue file. Use exclusive receipt
+      // creation; if a different worker already claimed, only it can confirm.
+      for (const name of await readdir(stopsDir)) {
         const id = name.slice(0, -5);
-        if (inFlight.has(id)) continue;
-        const path = join(queueDir, name);
-        let job;
-        try { job = JSON.parse(await readFile(path, "utf8")); }
-        catch { await unlink(path).catch(() => {}); continue; }
-        if (!job || job.id !== id || typeof job.memberId !== "string" || typeof job.task !== "string") {
-          await unlink(path).catch(() => {});
-          continue;
+        if (name.endsWith(".json") && isDispatchId(id) && stopped(id) && !receipt(id)) cancelled(id, true);
+      }
+      for (const queueDir of queueDirs) {
+        const names = (await readdir(queueDir)).filter(n => n.endsWith(".json")).sort();
+        for (const name of names) {
+          const id = name.slice(0, -5);
+          if (!isDispatchId(id)) continue;
+          const path = join(queueDir, name);
+          let job;
+          try { job = readDispatchFile(path); } catch { continue; }
+          if (!job || job.id !== id || !LOCAL_QUEUE_MEMBERS.includes(job.memberId) || typeof job.task !== "string") continue;
+          const prev = receipt(id);
+          if (prev) {
+            if (["done", "failed", "cancelled"].includes(prev.state)) await unlink(path).catch(() => {});
+            continue;
+          }
+          if (stopped(id)) { if (cancelled(id, true)) await unlink(path).catch(() => {}); continue; }
+          if (running.has(job.memberId) || bridge.snapshot()[job.memberId]?.status === "working") continue;
+          if (!result(id, "running", "", true)) continue;
+          const p = execute(job, path).finally(() => running.delete(job.memberId));
+          running.set(job.memberId, p);
         }
-        // 已有终态结果的是残留队列文件，清掉不重跑。
-        const prev = await resultState(id);
-        if (prev === "done" || prev === "failed") { await unlink(path).catch(() => {}); continue; }
-        // 成员忙（本进程在跑或桥快照 working）就留到下一轮。
-        if (running.has(job.memberId)) continue;
-        if (bridge.snapshot()[job.memberId]?.status === "working") continue;
-        // claim：先删队列文件，结果文件是唯一状态源。
-        await unlink(path).catch(() => {});
-        inFlight.add(id);
-        const p = execute(job).finally(() => { running.delete(job.memberId); inFlight.delete(id); });
-        running.set(job.memberId, p);
       }
     } catch (e) {
       log.warn?.("local dispatch queue scan failed:", e?.message);

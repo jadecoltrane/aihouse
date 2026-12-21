@@ -1,0 +1,10 @@
+export const deliveryQueue: "dispatch-queue-v2";
+export const stopQueue: "dispatch-stops";
+export const resultQueue: "dispatch-results";
+export function isDispatchId(id: unknown): id is string;
+export function isV2Dispatch(id: unknown): boolean;
+export function readDispatchFile(file: string): unknown;
+export function publishDispatchFile(file: string, data: unknown, exclusive?: boolean): boolean;
+export function submitDispatchFile(dir: string, task: { id: string; memberId: string; task: string }): void;
+export function stopDispatchFile(dir: string, id: string): void;
+export function dispatchReceiptState(current: string, receipt: string): "running" | "cancelled" | "done" | "failed" | null;
