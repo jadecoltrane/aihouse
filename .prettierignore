@@ -1,0 +1,9 @@
+# formatter 只管新改文件（scripts/format-changed.mjs），不全仓重排版：
+# house/ 场景代码是紧凑手写风格，整仓格式化会制造巨型无意义 diff。
+client/src/house/
+client/dist-cvm/
+node_modules/
+drizzle/
+docs/
+room/
+.aihouse/

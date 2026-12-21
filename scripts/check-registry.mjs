@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 const reg = JSON.parse(readFileSync(new URL("./registry.json", import.meta.url), "utf8"));
 const files = readdirSync(new URL(".", import.meta.url))
-  .filter(f => f.startsWith("check-") && f.endsWith(".mjs")).map(f => f.slice(0, -4));
+  .filter(f => (f.startsWith("check-") || f.startsWith("suite-")) && f.endsWith(".mjs")).map(f => f.slice(0, -4));
 const registered = [...reg.gate, ...reg.neighborhood];
 assert.equal(new Set(registered).size, registered.length, "registry 有重复登记");
 for (const f of files) assert.ok(registered.includes(f), `${f} 未登记到 scripts/registry.json`);
