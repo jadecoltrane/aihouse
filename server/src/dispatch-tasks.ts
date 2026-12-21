@@ -1,4 +1,4 @@
-import { dispatchReceiptState, isV2Dispatch } from "./dispatch-files.mjs";
+import { dispatchReceiptState, isV2Dispatch } from "./dispatch-state.mjs";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { and, desc, eq, inArray } from "drizzle-orm";

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { isDispatchId, isV2Dispatch } from "./dispatch-state.mjs";
 
+export { dispatchReceiptState, isDispatchId, isV2Dispatch } from "./dispatch-state.mjs";
 export const deliveryQueue = "dispatch-queue-v2";
 export const stopQueue = "dispatch-stops";
 export const resultQueue = "dispatch-results";
-export const isDispatchId = id => typeof id === "string" && /^T-[a-zA-Z0-9-]{1,64}$/.test(id);
-export const isV2Dispatch = id => isDispatchId(id) && id.startsWith("T-v2-");
 
 export function readDispatchFile(file) {
   try { return JSON.parse(readFileSync(file, "utf8")); }
@@ -41,15 +41,4 @@ export function submitDispatchFile(dir, task) {
 export function stopDispatchFile(dir, id) {
   if (!isDispatchId(id)) throw Error("invalid task id");
   publishDispatchFile(join(dir, stopQueue, id + ".json"), { id, at: Date.now() }, true);
-}
-
-// The bridge only writes a terminal receipt after it knows the process is
-// gone (or proved it never claimed the task). DB and host terminal races
-// are resolved by the single durable receipt, not by an older running tick.
-export function dispatchReceiptState(current, receipt) {
-  if (["done", "failed", "timeout", "cancelled"].includes(current)) return null;
-  if (receipt === "running") return ["ready", "starting"].includes(current) ? "running" : null;
-  if (receipt === "cancelled") return ["ready", "starting", "running", "stopping"].includes(current) ? "cancelled" : null;
-  if (["done", "failed"].includes(receipt) && ["ready", "starting", "running", "stopping"].includes(current)) return receipt;
-  return null;
 }
