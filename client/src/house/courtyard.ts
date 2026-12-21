@@ -167,6 +167,7 @@ export function buildCourtyard(m: Materials, fullCollection = false, onMount?: (
     };
     addRoseGate(f.x1, 2.375, 1.45, true, "east_pool_rose_gate");
     addRoseGate(-1.8, f.z0, 1.40, false, "north_pergola_rose_gate");
+    const porchStart = g.children.length;
     if (fullCollection) g.add(porchAccents(m), verandaAccents(m));
 
     // Broad welcome landing and tapered stone cheek walls.
@@ -245,6 +246,11 @@ export function buildCourtyard(m: Materials, fullCollection = false, onMount?: (
     g.add(box(1.3,.426,.075,m.exteriorStoneBase,1.8,.213,-5.3375));
     g.add(box(1.3,.024,.15,m.exteriorStoneTread,1.8,.438,-5.3));
     addStoneStairRun(g,m,1.8,1.3,-5.375,-1,.56);
+
+    // The porch, canopy and steps belong to the house for exterior taps.
+    for (const part of g.children.slice(porchStart)) {
+      part.traverse(o => { if (o instanceof THREE.Mesh) o.userData.villaEntry = true; });
+    }
 
     // 喷泉水塘＋圆形暖石广场＋矮花境＋法式铁艺长椅（让喷泉真正融入庭院景观）
     {
