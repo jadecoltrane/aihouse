@@ -1,6 +1,6 @@
 import { decisionLabel, validateSteps } from "./workbenchPolicy";
 import { parseSummaryItems } from "../../server/src/workbench-items";
-import { belongsToStep, consentLabel, currentPulse, nextPlan, projectState, recentChanges } from "./progress";
+import { belongsToStep, consentLabel, currentPulse, nextPulseExpiry, reportTime, nextPlan, projectState, recentChanges } from "./progress";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -995,6 +995,27 @@ function ProjectHistory({ q, repo }: { q:ReturnType<typeof useProjectHistory>; r
   </>;
 }
 
+// Expire stale activity locally. Fetching the board also drains reports and
+// retries receipts, so a clock tick must never issue a server action.
+function useReportTime(pulses: Pulse[] | undefined, serverTime:number | undefined, receivedAt:number) {
+  const [, setTick] = useState(0);
+  const now = reportTime(serverTime, receivedAt, Date.now());
+  const delay = nextPulseExpiry(pulses ?? [], now);
+  const deadline = delay === null ? null : now + delay;
+  useEffect(() => {
+    if (deadline === null) return;
+    const delay = Math.max(0, deadline - reportTime(serverTime, receivedAt, Date.now()));
+    const wake = () => setTick(n => n + 1);
+    const timer = window.setTimeout(wake, delay);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [deadline, serverTime, receivedAt]);
+  return now;
+}
+
 export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: ProjectDraft; onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
   const query = useQuery({
     queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
@@ -1057,7 +1078,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
   const unregistered = (query.data?.cardProjects ?? [...new Set(cards.map(projectOf))]).filter(name => !projects.some(p => p.name === name));
   const delayed = query.isError || !!query.data?.syncDelayed;
   const pulses = query.data?.pulses ?? [];
-  const serverNow = (query.data?.serverTime ?? Date.now()) + Math.max(0,Date.now()-query.dataUpdatedAt);
+  const serverNow = useReportTime(query.data?.pulses, query.data?.serverTime, query.dataUpdatedAt);
   const pulseFor = (p:WorkbenchProject)=>currentPulse(p,pulses,serverNow,delayed);
   const firstLoad = useRef(true);
   const restore = useRef(false);
@@ -1150,6 +1171,11 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
   </details>;
   return <div ref={root} className="wb-panel">
     {error}{query.isPending && <SheetSkeleton />}
+    {query.data && !delayed && <div className="wb-home-actions">
+      <small role="status">上次同步 · {stamp(query.dataUpdatedAt)}</small>
+      <button type="button" className="room-expand" disabled={query.isFetching}
+        onClick={() => void query.refetch()}>{query.isFetching ? "同步中…" : "刷新进度"}</button>
+    </div>}
     {count>0 && <section className="wb-inbox">
       <h3>等你拍板 · {count}</h3>
       {inbox.slice(0,allPending?count:3)}

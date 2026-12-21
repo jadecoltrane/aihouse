@@ -10,11 +10,29 @@ export function belongsToStep(p:Project,index:number,c:Result) {
     !!c.stepId && c.stepId===p.steps[index-1]?.id;
 }
 
+function expiresAt(h: Pulse) {
+  return Math.min(h.updatedAt + 90_000, h.startedAt + h.timeoutMs);
+}
+
+// Use the server clock at receipt plus elapsed local time, even across tab sleep.
+export function reportTime(serverTime:number | undefined, receivedAt:number, now:number) {
+  return serverTime == null ? now : serverTime + Math.max(0, now - receivedAt);
+}
+
+export function nextPulseExpiry(pulses:readonly Pulse[], now:number) {
+  let next = Infinity;
+  for (const pulse of pulses) {
+    const end = expiresAt(pulse);
+    if (pulse.active && pulse.updatedAt <= now && end > now) next = Math.min(next, end);
+  }
+  return Number.isFinite(next) ? next - now : null;
+}
+
 export function currentPulse<T extends Pulse>(p:Project, pulses:T[], now:number, delayed:boolean) {
   if (delayed || p.status!=="active" || p.archiveState==="sealed" || p.milestonePendingApproval) return;
   return pulses.filter(h=>h.active && h.project===p.name && h.stepIndex===p.currentStep &&
     h.stepId && h.stepId===p.steps[p.currentStep-1]?.id && h.version===p.mapVersion &&
-    h.updatedAt<=now && now-h.updatedAt<90000 && now-h.startedAt<h.timeoutMs)
+    h.updatedAt<=now && now<expiresAt(h))
     .sort((a,b)=>b.updatedAt-a.updatedAt)[0];
 }
 
