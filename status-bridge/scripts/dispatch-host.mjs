@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Host only: inspect, preflight, manually hand off web work, return receipt.
-import {createDispatchRelay} from "../src/dispatch-worker.mjs";
+import {createDispatchRelay} from "../src/dispatch-relay.mjs";
 const relay=createDispatchRelay();
 const [op,id]=process.argv.slice(2);
 async function input(){let value="";for await(const chunk of process.stdin){value+=chunk;if(value.length>16000)throw Error("input too long");}return JSON.parse(value);}

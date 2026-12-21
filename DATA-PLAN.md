@@ -4,7 +4,7 @@
 
 ## Sources
 
-- 团队成员状态/动态/完成记录：本空间数据库（`members` / `activity` / `milestones` / `task_events`），由 `setMemberStatus` 写入，页面轮询 `getMemberStatus` 读取；`getTeam` 仅借类型与外部入口保留。
+- 团队成员状态/动态/完成记录：本空间数据库（`members` / `activity` / `milestones` / `task_events`），由 `setMemberStatus` 写入，页面轮询 `getMemberStatus` 读取；`getTeam` 客户端仅借类型，保留作外部入口（小叽经 action 读动态/完成记录；2026-12-21 核查后明确保留，不删）。
 - 工作台卡片与项目台账：`workbench_cards`（0012/0013/0015）、`workbench_projects`（0014/0028）、同步快照（0029）。新卡禁止附截图；`waiting` 无超时；`seen=0` 拒绝拍板。
 - 拍板唤醒（全私有）：先落 `app.db`，再经 privileged 写主机私有 `state/workbench-decision-outbox.json`（0600，绝不进公开分支）；失败留 `decision_event_pending=1` 补写。状态桥 5 秒轮询去重后路由/敲门铃。状态目录唯一解析：`server/src/state-dir.mjs`（AIHOUSE_STATE_DIR 优先）。
 - 迁移时间戳纪律：`drizzle/meta/_journal.json` 的 `when` 单调递增且大于线上已记录最大值，否则新迁移被误判已应用而永久跳过（2026-12-17 0021 教训）。只加新迁移，不改已应用迁移。

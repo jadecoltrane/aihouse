@@ -79,7 +79,7 @@ export const RISKS = [
     title: "工作台派活",
     keywords: [...zh("派活", "派单", "发起任务", "接力", "确认按钮", "任务队列", "重复执行"), ...en("dispatch", "queue")],
     paths: [/^client\/src\/Workbench\.tsx$/, /^server\/src\/workbench[^/]*\.(?:ts|mjs)$/,
-      /^status-bridge\/src\/(?:dispatch-[^/]+|web-dispatch|web-slot[^/]*|project-dispatch|host-queue|workbench-decisions)\.mjs$/,
+      /^status-bridge\/src\/(?:dispatch-[^/]+|web-dispatch|workbench-decisions)\.mjs$/,
       /^status-bridge\/scripts\/(?:dispatch-host|drain-queue)\.mjs$/],
     risk: "登记或刷新时误发任务，双击或重试时同一请求执行两次。",
     verify: "用模拟队列分别测登记、取消、双击确认和断线重连。前两项零派发，同一请求最多执行一次，核对任务号与接单回执。",

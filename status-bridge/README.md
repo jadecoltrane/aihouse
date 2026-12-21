@@ -316,7 +316,7 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 
 **2026-12-17 起 GPT 派活不再走网页端（Jade 定，网页与 CLI 额度共用）**：空间派活里 gpt-chat 与其他 CLI 成员一样建单即 ready、由本地队列执行器（`src/dispatch-local-queue.mjs`）直跑，不再 web_wait 人工转交；圆桌/辩论已于 2026-12-21 整链退役删除。分工档位：gpt-chat = 普通任务档，gpt-astra = 难任务档。执行器模型选择只认主机配置的成员 CLI argv——`ROUND_TABLE_CLI_GPT_CHAT` 应配置为命令行 6.2 Sol 高档的 codex 调用、`ROUND_TABLE_CLI_GPT_ASTRA` 为命令行 6.3 Astra 中档，参数形式以主机现有 codex 配置为准，代码里不写死模型名与参数。本机配置已补齐：`ROUND_TABLE_CLI_GPT_CHAT` 已于 2026-12-17 夜配置并随状态桥重启生效（与 `ROUND_TABLE_CLI_GPT_ASTRA` 并存）；若执行器侧仍报成员未配置，按配置缺失如实失败，不会假装跑过。网页派活租约（web-dispatch）只剩 Gemini 网页任务与历史行兼容用途，新 GPT 任务不要再用它起租约。
 
-**2026-12-21**：流程引擎（`pipeline-host.mjs`）同步把 gpt-chat 列为命令行成员，不再自动降级到 Astra；没配 `ROUND_TABLE_CLI_GPT_CHAT` 会如实报未配置。旧轮询执行器（`dispatch-worker.mjs`，`ROOM_DISPATCH_TASKS=1` 时启用）不再执行 GPT 两档、Gemini、Grok 的任务，这些只由本地队列执行，避免同一单跑两次。施工单带 `project` 且没写成员时，`pipeline register` 按 `state/workbench-project-roles.json` 补齐。
+**2026-12-21**：流程引擎（`pipeline-host.mjs`）同步把 gpt-chat 列为命令行成员，不再自动降级到 Astra；没配 `ROUND_TABLE_CLI_GPT_CHAT` 会如实报未配置。旧轮询执行器与 web-slot 已于 2026-12-21 删除（四位 CLI 成员全走本地队列、小叽的单走门铃加 `scripts/dispatch-host.mjs` 手动预检，轮询只剩空转；`ROOM_DISPATCH_TASKS`/`ROOM_DISPATCH_WEB_SLOT` 配置项随之失效）。施工单带 `project` 且没写成员时，`pipeline register` 按 `state/workbench-project-roles.json` 补齐。
 
 ## 协作流程、手账与工作台拍板（单一事实源指针）
 

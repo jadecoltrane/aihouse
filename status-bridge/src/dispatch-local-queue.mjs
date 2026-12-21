@@ -1,13 +1,33 @@
 // Direct CLI dispatch: the bridge owns claims and receipts. Old queue
 // records are drained, but new tasks use a separate cancellation-aware lane.
+import { spawn } from "node:child_process";
 import { mkdir, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { configuredArgv, memberEnv } from "./member-adapter.mjs";
-import { LOCAL_QUEUE_MEMBERS, runProcess } from "./dispatch-worker.mjs";
 import {
   deliveryQueue, stopQueue, resultQueue, isDispatchId,
   readDispatchFile, publishDispatchFile,
 } from "../../server/src/dispatch-files.mjs";
+
+// 这些成员建单即进本地队列执行；与 server/src/dispatch-tasks.ts
+// 的 CLI_DIRECT 保持一致（check-single-source 盯着）。
+export const LOCAL_QUEUE_MEMBERS = ["gemini", "grok", "gpt-chat", "gpt-astra"];
+export const dispatchDeadlineMs=30*60*1000;
+export function runProcess({argv,input,env,onSpawn,shouldStop,deadline=Date.now()+dispatchDeadlineMs}){
+ return new Promise(resolve=>{
+  const child=spawn(argv[0],argv.slice(1),{env,detached:true,stdio:["pipe","pipe","ignore"]});
+  let output="",reason="",closed=false,polling=false;
+  const stop=why=>{if(closed||reason)return;reason=why;try{process.kill(-child.pid,"SIGKILL");}catch{child.kill("SIGKILL");}};
+  const timer=setTimeout(()=>stop("timeout"),Math.max(1,deadline-Date.now()));
+  const poll=setInterval(async()=>{if(polling||closed||reason)return;polling=true;try{if(await shouldStop())stop("stopped");}catch{stop("failed");}finally{polling=false;}},2000);
+  child.stdout.on("data",c=>{if(output.length<10000)output=(output+c.toString()).slice(0,10000);});
+  child.stdin.on("error",()=>{});
+  let started=Promise.resolve();
+  child.once("spawn",()=>{started=Promise.resolve().then(()=>onSpawn(child.pid)).then(()=>{if(!reason&&!closed)child.stdin.end(input);}).catch(()=>{if(closed)reason=reason||"failed";else stop("failed");});});
+  child.once("error",()=>{reason=reason||"failed";});
+  child.once("close",async code=>{closed=true;clearTimeout(timer);clearInterval(poll);await started;resolve({reason:reason||(code===0&&output.trim()?"done":"failed"),output:output.trim()});});
+ });
+}
 
 export function createLocalDispatchQueue({ bridge, env = process.env, log = console, stateDir, runner = runProcess }) {
   if (!stateDir) throw Error("local dispatch queue stateDir required");

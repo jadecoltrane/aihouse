@@ -12,8 +12,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge, loadJson } from "./bridge.js";
 import { createRoomService } from "../../server/src/room.mjs";
-import {createDispatchRelay,createDispatchWorker} from "./dispatch-worker.mjs";
-import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
 import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
 import {createWorkbenchDecisionPoller,createDecisionRouter} from "./workbench-decisions.mjs";
 import {createWorkbenchSync} from "./workbench-sync.mjs";
@@ -21,7 +19,7 @@ import {createPipelineLauncher} from "./pipeline-runner.mjs";
 import {repoRoot} from "./pipeline-host.mjs";
 import {pruneConsumedEvidence} from "./evidence-retention.mjs";
 const room = createRoomService();
-let dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,workbenchTimer,evidenceTimer,workbenchSyncTimer,workbenchSync;
+let localQueueTimer,localQueue,workbenchTimer,evidenceTimer,workbenchSyncTimer,workbenchSync;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -123,10 +121,6 @@ server.listen(PORT, HOST, () => {
   localQueue=createLocalDispatchQueue({bridge,log,stateDir:process.env.AIHOUSE_STATE_DIR||join(ROOT,"state")});
   void localQueue.tick();
   localQueueTimer=setInterval(()=>void localQueue.tick(),5000);localQueueTimer.unref();
-  if(process.env.ROOM_DISPATCH_TASKS==="1"){
-    try{const relay=createDispatchRelay();dispatchWorker=createDispatchWorker({relay,bridge,log});dispatchWebLeases=createDispatchWebLeases({relay,bridge,token:process.env.ROUND_TABLE_TOKEN_CHII,log});const tick=()=>{void dispatchWorker.tick();void dispatchWebLeases.tick();};tick();dispatchTimer=setInterval(tick,5000);dispatchTimer.unref();}
-    catch{/* 旧 relay worker 保留，缺配置时静默（本地队列已接管派活）。 */}
-  }
   // 工作台拍板唤醒（全私有本地通道，不经 GitHub / room-journal）：
   // 每 5 秒轮询 state/workbench-decision-outbox.json，去重后路由并敲门铃唤醒小叽。
   const stateDir=process.env.AIHOUSE_STATE_DIR||join(ROOT,"state");
@@ -156,9 +150,9 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);clearInterval(workbenchSyncTimer);void workbenchSync?.stop();dispatchWebLeases?.stop();
+  clearInterval(localQueueTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);clearInterval(workbenchSyncTimer);void workbenchSync?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
-  const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
+  const stops=[localQueue?.stop()].filter(Boolean);
   if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();
 }
 process.on("SIGINT", () => shutdown("SIGINT"));

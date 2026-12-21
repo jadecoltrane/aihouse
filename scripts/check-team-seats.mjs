@@ -30,11 +30,11 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.equal((app.match(/displaySeats\(memberStatus\.data\?\.members/g)??[]).length,1);
  assert.doesNotMatch(app,/members\.filter\(\(m\) => m\.id === "gpt-chat"/);
  const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
- const [agenda, widget, team, teamBar, workbench, dispatchTasks, localQueue, webLeases, worker, projectAuth, schema] = await Promise.all([
+ const [agenda, widget, team, teamBar, workbench, dispatchTasks, localQueue, projectAuth, schema] = await Promise.all([
    "client/src/Agenda.tsx",
    "client/src/Widget.tsx","client/src/team.tsx","client/src/TeamBar.tsx","client/src/Workbench.tsx",
-   "server/src/dispatch-tasks.ts","status-bridge/src/dispatch-local-queue.mjs","status-bridge/src/dispatch-web-leases.mjs",
-   "status-bridge/src/dispatch-worker.mjs","server/src/project-auth.mjs","server/src/schema.ts",
+   "server/src/dispatch-tasks.ts","status-bridge/src/dispatch-local-queue.mjs",
+   "server/src/project-auth.mjs","server/src/schema.ts",
  ].map(read));
  assert.match(agenda,/api\.generateWorkbenchOpinions/);
  assert.doesNotMatch(workbench,/<AgendaPanel/);
@@ -53,5 +53,5 @@ test("four visible residents: GPT is working if either execution channel is work
  assert.match(schema,/dispatch_tasks/);
  assert.match(schema,/gpt-chat/);
  assert.match(schema,/gpt-astra/);
- for(const source of [localQueue,webLeases,worker]) assert.ok(source.length>100);
+ assert.ok(localQueue.length>100);
 });
