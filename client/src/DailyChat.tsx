@@ -6,7 +6,6 @@ import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { bytesToBase64 } from "@hatch/space-sdk/client";
 import { ChatMessage, CHAT_NAMES, FileCard, stripFaceEmoji, TypingBubble, VoiceBubble, type ChatMediaView } from "./VillaChat";
-import { SheetSkeleton } from "./SheetSkeleton";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -151,7 +150,8 @@ export function DailyChat({channel,seedDraft,...display}:ChatProps) {
   const seedGeneration = useRef<number | undefined>(undefined);
   if (query.data && seedGeneration.current === undefined) seedGeneration.current = query.data.generation;
   return <section className="daily-chat" aria-label={chatLabel(channel)}>
-    {query.isPending ? <SheetSkeleton /> : query.isError && !query.data ? <p role="alert">聊天暂时打不开。<button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>
+    {query.isPending ? <p className="chat-section-state" role="status">正在读取聊天记录…</p>
+      : query.isError && !query.data ? <p className="chat-section-state" role="alert">聊天暂时打不开。<button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>
       : query.data && <Conversation key={channel + ":" + query.data.generation + ":" + (seedDraft?.id ?? 0)} channel={channel} generation={query.data.generation} seedDraft={query.data.generation === seedGeneration.current ? seedDraft : undefined} query={query} {...display} />}
   </section>;
 }
@@ -499,7 +499,9 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     :lastReply?.media?.kind==="file"?"[文件] "+lastReply.media.name
     :lastReply?stripFaceEmoji(lastReply.content):undefined;
   return <>
-    {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
+    {compact && (preview
+      ? <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>
+      : !eventCount && !query.isError && <p className="chat-section-state">还没有聊天记录，发条消息开始聊吧。</p>)}
     {!compact && <>
     <div className="daily-chat-tools" inert={confirmClear}><span>{unreadCount ? unreadCount + " 条未读" : ""}</span>
       {unreadCount > 0 && <button type="button" className="room-expand" onClick={() => {
@@ -522,8 +524,8 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       pinned.current = !historical && el.scrollHeight - el.scrollTop - el.clientHeight < 48;
     }}>
       {query.isError && <p role="alert" className="round-warning">聊天记录暂时打不开。 <button type="button" className="room-expand" onClick={() => void query.refetch()}>重试</button></p>}
+      {!query.isError && !eventCount && !typing && <p className="chat-section-state">还没有聊天记录，发条消息开始聊吧。</p>}
       {(historical ? olderMore : query.data?.hasMore) && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(true)}>{loadingOlder ? "正在读取…" : "查看更早的聊天"}</button>}
-      {!events.length && !query.isPending && <p className="wb-hint">还没有聊过，说句话打个招呼吧。</p>}
       {events.map((event, i) => <div key={event.key} data-event={event.key} data-reply={/^(reply|work):/.test(event.key) ? event.key : undefined} className="daily-chat-turn daily-chat-bubble">
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>

@@ -78,7 +78,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     const pane = root.current?.closest<HTMLElement>(".villa-sheet-content");
     if (!pane || firstLoad.current) { firstLoad.current=false; return; }
     if (restore.current) pane.scrollTop=scroll.current[view] ?? 0;
-    else if (view!=="project" || !selected || selected.currentStep<3 || scopedWaiting.length || delayed || selected.status!=="active") pane.scrollTop=0;
+    else pane.scrollTop=0;
     restore.current=false;
   },[view]);
   function navigate(to:typeof view,back=false) {
@@ -94,13 +94,13 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     if (card) setProject(projectOf(card));
     setFocused(id); setReturnView(view==="project"?"project":"home"); navigate("review");
   }
-  const back = <button className="round-back wb-sticky-back" onClick={() => navigate("home",true)}>‹ 返回工作台</button>;
+  const back = <button className="round-back wb-page-back" onClick={() => navigate("home",true)}>‹ 返回工作台</button>;
   const error = (query.isError || query.data?.syncDelayed) && <p role="alert">{query.data ? "进度暂时没同步上，显示上次记录。" : "工作台暂时没打开。"}<button onClick={() => void refreshProgress()}>再试一次</button></p>;
   if (view === "new") return <div ref={root} className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
   if (view==="review") {
     const card=cards.find(c=>c.id===focused) ?? history.data?.cards.find(c=>c.id===focused);
     return <div ref={root} className="wb-panel">
-      <button className="round-back wb-sticky-back" onClick={()=>navigate(returnView,true)}>‹ 返回{returnView==="project"?"项目":"工作台"}</button>
+      <button className="round-back wb-page-back" onClick={()=>navigate(returnView,true)}>‹ 返回{returnView==="project"?"项目":"工作台"}</button>
       {error}{deliveryNotices}
       {card ? <WorkbenchCard key={card.id} card={card} repo={selected?.repo ?? ""}/>
         : history.isPending ? <SheetSkeleton/> : <p role="status">这张卡暂时打不开，请回项目核对最新记录。</p>}
@@ -165,11 +165,6 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
   </details>;
   return <div ref={root} className="wb-panel">
     {error}{query.isPending && <SheetSkeleton />}
-    {query.data && !delayed && <div className="wb-home-actions">
-      <small role="status">上次同步 · {stamp(query.dataUpdatedAt)}</small>
-      <button type="button" className="room-expand" disabled={query.isFetching}
-        onClick={() => void refreshProgress()}>{query.isFetching ? "同步中…" : "刷新进度"}</button>
-    </div>}
     {count>0 && <section className="wb-inbox">
       <h3>等你拍板 · {count}</h3>
       {inbox.slice(0,allPending?count:3)}
@@ -177,18 +172,6 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         {allPending?"收起":"查看其余 "+(count-3)+" 件"}</button>}
     </section>}
     {deliveryNotices}
-    {!!changes.length && <details className="wb-since">
-      <summary>上次打开工作台后 · {changes.length===50?"最近 ":""}{changes.length} 条变化</summary>
-      {changes.map(c=>{
-        const card = cards.find(item=>item.id===c.cardId);
-        return <button className="wb-inbox-row" key={c.seq} onClick={()=>{
-          if (card) review(card.id);
-          else { openProject(c.project); setHistoryOpen(true); }
-        }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
-      })}
-    </details>}
-    {query.data && <RecentCommits/>}
-    {query.data && <DispatchPanel projects={projects}/>}
     <div className="wb-home-actions"><h3 className="wb-section-heading">项目</h3>
       <button type="button" className="wb-proj-add-btn" aria-label="新建项目" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
     </div>
@@ -210,5 +193,22 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
       <summary className="wb-history-toggle">尚未登记的项目记录 · {other.length}</summary>
       {other.map(name=><button className="wb-inbox-row" key={name} onClick={()=>openProject(name)}>{name} ›</button>)}
     </details>}
+    {query.data && <DispatchPanel projects={projects}/>}
+    {!!changes.length && <details className="wb-since">
+      <summary>上次打开工作台后 · {changes.length===50?"最近 ":""}{changes.length} 条变化</summary>
+      {changes.map(c=>{
+        const card = cards.find(item=>item.id===c.cardId);
+        return <button className="wb-inbox-row" key={c.seq} onClick={()=>{
+          if (card) review(card.id);
+          else { openProject(c.project); setHistoryOpen(true); }
+        }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
+      })}
+    </details>}
+    {query.data && <details className="wb-history"><summary className="wb-history-toggle">最近提交</summary><RecentCommits/></details>}
+    {query.data && !delayed && <div className="wb-sync-line">
+      <small role="status">上次同步 · {stamp(query.dataUpdatedAt)}</small>
+      <button type="button" className="room-expand" disabled={query.isFetching}
+        onClick={() => void refreshProgress()}>{query.isFetching ? "同步中…" : "刷新进度"}</button>
+    </div>}
   </div>;
 }

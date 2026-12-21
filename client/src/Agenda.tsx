@@ -104,14 +104,18 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
         onDelete={() => { void qc.invalidateQueries({ queryKey: ["workbenchMeetings"] }); goList(); }}/> : <p role="status">会议暂时打不开，<button onClick={() => void query.refetch()}>重试</button></p>}</>;
   }
   return <section className="agenda">
-    <div className="round-heading"><h3>会议</h3><button className="round-primary" onClick={() => setView({ kind: "create" })}>＋ 新会议</button></div>
-    {query.isPending && <SheetSkeleton />}
+    <div className="round-heading"><h3>会议</h3>{!query.data || query.data.meetings.length>0 ?
+      <button type="button" className="round-primary" onClick={()=>setView({kind:"create"})}>＋ 新会议</button>:null}</div>
+    {query.isPending && <p className="agenda-status" role="status">正在读取会议…</p>}
     {query.isError && <p role="alert">会议暂时打不开。<button onClick={() => void query.refetch()}>重试</button></p>}
       {query.data?.meetings.some(m => m.todoDraft) && <details className="wb-history">
       <summary className="wb-history-toggle">待办草稿（{query.data.meetings.filter(m => m.todoDraft).length}）</summary>
       {query.data.meetings.map(m => m.todoDraft && <button className="round-project" key={m.id} onClick={() => setView({kind:"meeting",id:m.id})}>{m.todoDraft.title} ›</button>)}
     </details>}
-    {query.data && !query.data.meetings.length && <p className="wb-hint">还没有会议。点「＋ 新会议」开一场。</p>}
+    {query.data && !query.data.meetings.length && <div className="agenda-empty">
+      <strong>还没有会议</strong><p>新建议题后，可以听听大家的意见。</p>
+      <button type="button" className="round-primary" onClick={()=>setView({kind:"create"})}>＋ 新会议</button>
+    </div>}
     {query.data?.meetings.map(m => <button className="round-project" key={m.id} onClick={() => setView({ kind: "meeting", id: m.id })}>
       <span><strong>{m.question}</strong><small>{m.conclusion ? "已拍板" : m.opinions.length ? "等你拍板" : "等大家表态"}{m.projectDraft || m.todoDraft ? " · 有草稿" : ""}</small></span><span>›</span>
     </button>)}

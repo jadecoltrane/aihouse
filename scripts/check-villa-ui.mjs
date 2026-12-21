@@ -137,7 +137,7 @@ test("plan A wiring: default far view, no far button, far layer releases residen
  const {readFile}=await import("node:fs/promises");
  const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
  const [app,scene,lod,sheet,css]=await Promise.all([
-   source("App.tsx"),source("scene.tsx"),source("residentFarLod.ts"),source("VillaSheet.tsx"),source("villaUI.css")]);
+   source("App.tsx"),source("scene/mount.ts"),source("residentFarLod.ts"),source("VillaSheet.tsx"),source("villaUI.css")]);
  assert.match(app,/useState<FloorView>\("show"\)/,"entry defaults to the far layer");
  assert.doesNotMatch(app,/远景按钮|aria-label="[^"]*远景/,"no far-view button (Jade: pinch/double-tap only)");
  assert.match(app,/inert=\{phone\}/,"near layer keeps the canvas interactive for retreat gestures");
@@ -182,7 +182,7 @@ test("Shanghai four-phase fallback is timezone-independent and never labels stal
 test("More is an icon by the weather with day-phase and weather controls, no camera row, quiet toggle survives pure mode",async()=>{
  const {readFile}=await import("node:fs/promises");
  const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
- const [app,hud,scene,sheet]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx"),source("VillaSheet.tsx")]);
+ const [app,hud,scene,sheet,mount]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx"),source("VillaSheet.tsx"),source("scene/mount.ts")]);
  assert.doesNotMatch(hud,/FLOORS|aria-label="楼层"|隐藏界面/);
  assert.doesNotMatch(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
  assert.match(hud,/DAY_OPTIONS/);assert.match(hud,/\["auto","自动"\]/);assert.match(hud,/\["morning","清晨"\]/);assert.match(hud,/\["day","中午"\]/);assert.match(hud,/\["dusk","傍晚"\]/);assert.match(hud,/\["night","夜晚"\]/);assert.match(hud,/aria-pressed=\{dayMode===id\}/);assert.doesNotMatch(hud,/villa-menu-cycle/);
@@ -191,14 +191,14 @@ test("More is an icon by the weather with day-phase and weather controls, no cam
  assert.match(app,/\{!pure && <PhoneButton/);
  assert.match(app,/settings=\{<VillaHud/);
  assert.match(app,/focusMember=\{member\} focusRoom=\{room \?\? focusRoom\}/);
- assert.match(scene,/panelHeight \?\? 0\) < 100/);
+ assert.match(mount,/panelHeight \?\? 0\) < 100/);
  assert.match(scene,/syncLoop.current\?\.\(\);.*props.panelHeight/);
  const phone=await source("VillaPhone.tsx");
  assert.match(phone,/\["主页","工作台","聊天室"\]/);assert.match(phone,/className="phone-more"/);
- assert.match(phone,/tab==="更多".*\{settings\}/);
- assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
- assert.doesNotMatch(scene,/addEventListener\("change",invalidateTap\)/);
- assert.match(scene,/addEventListener\("wheel",wheel/);
+ assert.match(phone,/utility==="city".*\{closeUtility\}\/>:settings/);
+ assert.match(mount,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
+ assert.doesNotMatch(mount,/addEventListener\("change",invalidateTap\)/);
+ assert.match(mount,/addEventListener\("wheel",wheel/);
  assert.match(app,/weatherText=\{weatherMode.*weatherLabel\}/);assert.doesNotMatch(app,/"上海 · "\+weatherLabel/);
  assert.match(sheet,/role="dialog" aria-modal="true"/);
  assert.match(sheet,/kbUp\?" villa-sheet-keyboard"/);
@@ -235,7 +235,13 @@ test("phone uses one header, full-width chat and workbench-only task reminders",
  // meeting. The outdated separate private/group nav labels were removed.
  assert.match(phone,/aria-label="聊天频道"[\s\S]*?RESIDENT_IDS\.map[\s\S]*?channelButton\("group"[\s\S]*?channelButton\("agenda"/);
  assert.match(phone,/const tabs = \["主页","工作台","聊天室"\] as const/);
- assert.match(phone,/<WeatherHeader \{\.\.\.weather\}\/>[\s\S]*?aria-label="更多设置"/);
+ assert.match(phone,/className="phone-tool-row"[\s\S]*?setUtility\("city"\)[\s\S]*?aria-label="更多设置"/);
+ assert.doesNotMatch(phone.slice(phone.indexOf('className="phone-tool-row"'),phone.indexOf('aria-label="手机导航"')),/<h1>/);
+ assert.match(phone,/className="phone-utility-header"[\s\S]*?aria-label="返回上一页"[\s\S]*?<h1>/);
+ assert.match(phone,/!utility && <nav aria-label="手机导航"/);
+ assert.match(phone,/className="phone-scroll villa-sheet-content phone-utility-content"[\s\S]*?<WeatherCityPicker/);
+ assert.doesNotMatch(css,/\.phone-city\s*\{[^}]*position\s*:\s*absolute/);
+ assert.match(phone,/projects===0 && meetings===0[\s\S]*?暂无待处理/);
  assert.match(phone,/<HousePreview phase=\{phase\}/);
  const home=phone.slice(phone.indexOf('visited.has("主页")'),phone.indexOf('visited.has("工作台")'));
  assert.doesNotMatch(home,/待拍板|待决定/);
@@ -270,4 +276,23 @@ test("transition gate swallows extra taps during layer flight, never after",()=>
  assert.equal(isLayerAction("chii"),true);
  assert.equal(isLayerAction("journal"),false);
  assert.equal(isLayerAction("projects"),false);
+});
+
+test("night workbench pairs card colors and keeps incomplete work above history",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
+  const [css,wb,work,team]=await Promise.all(["villaUI.css","workbench.css","Workbench.tsx","WorkbenchTeam.tsx"].map(source));
+  const night=css.match(/\.villa-app\[data-phase="night"\] \.villa-surface \{([^}]*)\}/)?.[1]??"";
+  const token=name=>night.match(new RegExp("--"+name+":\\s*(#[0-9a-f]{6})","i"))?.[1];
+  function lumen(hex){
+    assert.ok(hex);
+    const parts=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);
+    return parts.map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+  }
+  const ratio=(a,b)=>{const levels=[lumen(a),lumen(b)].sort((x,y)=>y-x);return (levels[0]+.05)/(levels[1]+.05);};
+  for(const fg of ["text","dim","accent"])for(const bg of ["surface","bg"])assert.ok(ratio(token(fg),token(bg))>=4.5,`${fg} / ${bg} too low`);
+  assert.match(wb,/data-phase="night"[^\n]*\.wb-criteria[^\n]*\{\s*background:var\(--surface\);color:var\(--text\)/);
+  assert.doesNotMatch(work,/wb-sticky-back/);
+  assert.ok(work.indexOf("<h3 className=\"wb-section-heading\">项目")<work.lastIndexOf("<DispatchPanel"));
+  assert.match(team,/<details className="wb-dispatch-history">/);
 });

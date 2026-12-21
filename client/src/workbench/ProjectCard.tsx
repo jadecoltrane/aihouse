@@ -8,7 +8,7 @@ import { workbenchCardsKey } from "../workbenchQueries";
 import { WorkbenchCard, groupHistoryByStep } from "./Card";
 import { FIELDS, MODE_LABELS, memberLabel, projectCategoryLabel, repoUrl, stamp, titleOf, type Card, type Criteria, type Pulse, type Step, type WorkbenchProject } from "./shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MemberChatId } from "../villaInteraction";
 
 export function StepCriteria({project,step,busy,onSave}:{project:WorkbenchProject;step:Step;busy:boolean;onSave:(item:Criteria)=>void}) {
@@ -36,13 +36,6 @@ export function ProjectProgressCard({ project, waiting, onStepChat, pending, his
   const [manage, setManage] = useState(false);
   const [pause, setPause] = useState("");
   const [openStep,setOpenStep] = useState<number|null>(project.currentStep);
-  const here = useRef<HTMLLIElement>(null);
-  useLayoutEffect(()=>{
-    const row = here.current;
-    const pane = row?.closest<HTMLElement>(".villa-sheet-content");
-    if (!row || !pane || project.currentStep<3 || waiting || project.status==="paused") return;
-    pane.scrollTop += row.getBoundingClientRect().top - pane.getBoundingClientRect().top - 62;
-  },[project.id,project.currentStep]);
   const [editingSteps, setEditingSteps] = useState(false);
   const [stepsDraft, setStepsDraft] = useState(() =>
     project.steps.map((s) => `${s.index}. ${s.title}`).join("\n"),
@@ -202,7 +195,7 @@ export function ProjectProgressCard({ project, waiting, onStepChat, pending, his
           const matches = pending.filter(c=>belongsToStep(project,step.index,c));
           const tag = done ? done.imported?"已登记":"已完成" : current ? state :
             step.index===project.currentStep+1 ? "下一步" : step.index < project.currentStep ? "缺少记录" : "未开始";
-          return <li key={step.id+":"+step.index} ref={current ? here : undefined}
+          return <li key={step.id+":"+step.index}
             className={current?"is-current":done?"is-done":""}>
             <button type="button" className="wb-route-head" aria-expanded={opened}
               onClick={()=>{setConfirmStep(null);setOpenStep(opened?null:step.index);}}>

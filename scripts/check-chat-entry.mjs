@@ -26,15 +26,13 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /aria-label="返回原项目"/);
   assert.match(phone, /<Activity key=\{id\} mode=\{channel===id\?"visible":"hidden"\}/);
   assert.match(phone, /<DailyChat channel=\{id\} seedDraft=\{step\?\.member===id\?step:undefined\}/);
-  // One avatar row (Jade 2026-12-20): residents, then group/meeting as
-  // round avatars after GPT; no capsule row and
-  // no big channel title above the thread. Group avatar is whoever is
-  // speaking (Jade 2026-12-21), never a group collage.
-  assert.match(phone, /channelButton\("group",<MemberHead figure=\{figures\[groupSpeaker\]\} size=\{31\} status="idle"\/>\)/);
-  assert.doesNotMatch(phone, /GroupHead/);
+  // Private chats have avatars; collective channels are recognizable even
+  // when the current speaker is one of the same four residents.
+  assert.match(phone, /channelButton\("group",<><ChannelIcon kind="group"\/><span aria-hidden="true">群聊<\/span>/);
+  assert.doesNotMatch(phone, /groupSpeaker|GroupHead/);
   assert.doesNotMatch(source("VillaChat.tsx"), /"群聊"|"大家"/);
   assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入|正在回复|正在输入…/);
-  assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
+  assert.match(phone, /channelButton\("agenda",<><ChannelIcon kind="meeting"\/><span aria-hidden="true">会议<\/span>/);
   assert.match(phone, /chat\("agenda",m.id\)/);
   // 朋友圈先留着（Jade 2026-12-21 拍板，推翻审计删除）：
   // 禁用占位在频道行末尾，不开放、不点得动。

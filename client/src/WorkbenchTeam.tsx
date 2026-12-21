@@ -113,8 +113,8 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
   }
 
   const all = (tasks.data?.tasks ?? []).filter(t => !project || t.project === project.name);
-  const list = [...all.filter(t => isLive(t.state) || ["queued","approval","ready","web_wait"].includes(t.state)),
-    ...all.filter(t => !isLive(t.state) && !["queued","approval","ready","web_wait"].includes(t.state))].slice(0, 6);
+  const active=all.filter(t=>isLive(t.state));
+  const history=all.filter(t=>!isLive(t.state));
   return <section className="wb-dispatch" aria-label="派发任务">
     <div className="wb-home-actions">
       <h3 className="wb-section-heading">{project ? "派给成员" : "派发任务"}</h3>
@@ -160,9 +160,13 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
     </div>}
     {done && <p className="wb-hint" role="status">{done}</p>}
     {tasks.isError && <p className="wb-error" role="alert">回执暂时没取到。<button type="button" className="wb-expand" onClick={() => void tasks.refetch()}>重试</button></p>}
-    {list.map(t => <DispatchReceipt key={t.id + ":" + t.revision} task={t} showProject={!project}/>)}
+    {active.map(t => <DispatchReceipt key={t.id + ":" + t.revision} task={t} showProject={!project}/>)}
+    {!!history.length && <details className="wb-dispatch-history">
+      <summary>历史回执 · {history.length}</summary>
+      {history.map(t=><DispatchReceipt key={t.id + ":" + t.revision} task={t} showProject={!project}/>)}
+    </details>}
     {tasks.isPending && <p className="wb-hint">回执加载中…</p>}
-    {!tasks.isPending && !tasks.isError && !list.length && <p className="wb-hint">{project ? "这个项目还没有派过任务。" : "还没有派过任务。"}</p>}
+    {!tasks.isPending && !tasks.isError && !all.length && <p className="wb-hint">{project ? "这个项目还没有派过任务。" : "还没有派过任务。"}</p>}
   </section>;
 }
 
@@ -183,7 +187,8 @@ function DispatchReceipt({ task, showProject }: { task: DispatchTask; showProjec
   }
   return <details className="wb-receipt">
     <summary><span><small>{stamp(task.createdAt)} · {memberLabel(task.memberId)}{showProject && task.project ? " · " + task.project : ""}</small>
-      {task.task}</span><span>{dispatchStateLabel(task.state)}</span></summary>
+      <span className="wb-receipt-preview">{task.task}</span></span><span className="wb-receipt-state" data-state={task.state}>{dispatchStateLabel(task.state)}</span></summary>
+    <p className="wb-receipt-body">{task.task}</p>
     {task.state === "approval" && task.risk && <p className="wb-hint">小叽提醒的风险：{task.risk}</p>}
     {task.result && <p className="wb-decided">{task.result}</p>}
     {legacyActive && <p className="wb-hint">旧任务的停止需由小叽核对执行端。</p>}

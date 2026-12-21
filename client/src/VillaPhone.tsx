@@ -13,17 +13,19 @@ import { searchWeatherCities, type WeatherCity, type WeatherMix } from "./weathe
 import { WorkbenchPanel } from "./Workbench";
 
 const tabs = ["主页","工作台","聊天室"] as const;
-// 「更多」不再占页签（Jade 2026-12-21）：天气右边一个图标进入。
-export type PhoneTab = typeof tabs[number] | "更多";
+export type PhoneTab = typeof tabs[number];
+type PhoneUtility = "city" | "settings";
 type Channel = MemberChatId | "group" | "agenda";
 type ProjectDraft = ApiResponse<typeof api,"draftWorkbenchProject">;
 const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:"grok",gpt:"codex"};
 
-/** 会议群/朋友圈的圆形头像式图标，与成员头像同尺寸（31px 圆盘）。 */
-function ChannelIcon({kind}:{kind:"meeting"|"moments"}) {
+/** Group and meetings are channels, not another private member. */
+function ChannelIcon({kind}:{kind:"group"|"meeting"|"moments"}) {
   return <span className="phone-channel-icon" aria-hidden="true">
     {kind==="meeting"
       ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8.5 21h7M7.5 12.5v-3M12 12.5V8M16.5 12.5v-4.5"/></svg>
+      : kind==="group"
+      ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 16H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-5l-3 3zM20 9v7a3 3 0 0 1-3 3h-3M8 10h6"/></svg>
       : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h2.5l2-2.5h7L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></svg>}
   </span>;
 }
@@ -69,31 +71,28 @@ export function ResidentVisit({member,room,onClose,onMember,onDetails}:{
   </VillaSurface>;
 }
 
-function WeatherHeader({city,weatherText,onCity}:{
-  city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void;
-}) {
-  const [open,setOpen]=useState(false);
+type WeatherProps = {city:WeatherCity; weatherText:string; onCity:(city:WeatherCity)=>void};
+function WeatherCityPicker({city,onCity,onClose}:{city:WeatherCity; onCity:(city:WeatherCity)=>void; onClose:()=>void}) {
   const [name,setName]=useState("");
   const [term,setTerm]=useState("");
   const search=useQuery({queryKey:["weatherCities",term],queryFn:({signal})=>searchWeatherCities(term,signal),
-    enabled:open && !!term,retry:false,staleTime:600000});
-  return <div className="phone-weather">
-    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>{city.name} · {weatherText} ﹀</button>
-    {open && <><div className="avatar-menu-backdrop" onClick={()=>setOpen(false)} />
-    <div className="phone-city" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setOpen(false);}}}>
-      <form onSubmit={e=>{e.preventDefault();if(name.trim().length<2)return;if(term===name.trim())void search.refetch();else setTerm(name.trim());}}>
-        <input type="search" aria-label="天气城市" placeholder="输入城市名" value={name}
-          onChange={e=>{setName(e.target.value);setTerm("");}}/>
-        <button type="submit" disabled={name.trim().length<2}>查找</button>
-        <button type="button" onClick={()=>setOpen(false)}>关闭</button>
-      </form>
-        {term && (search.isFetching ? <p>查找中…</p> : search.isError ? <p role="alert">暂时无法查询，请重试。</p> :
-        !search.data?.length ? <p>没有找到城市，试试完整名称。</p> :
-        search.data.map(item=><button type="button" key={item.latitude+","+item.longitude}
-          onClick={()=>{onCity(item);setOpen(false);setName("");setTerm("");}}>{item.name} · {item.region}</button>))}
-      <p>天气来自 Open-Meteo，只发送城市坐标查询。</p>
-    </div></>}
-  </div>;
+    enabled:!!term,retry:false,staleTime:600000});
+  return <section className="phone-city" aria-label="天气城市检索">
+    <p>当前城市：{city.name}</p>
+    <form onSubmit={e=>{e.preventDefault();if(name.trim().length<2)return;if(term===name.trim())void search.refetch();else setTerm(name.trim());}}>
+      <input type="search" aria-label="天气城市" placeholder="输入城市名" value={name}
+        onChange={e=>{setName(e.target.value);setTerm("");}}/>
+      <button type="submit" className="round-primary" disabled={name.trim().length<2}>查找</button>
+    </form>
+    <div aria-live="polite">
+      {!term ? <p>输入至少两个字，查找要显示天气的城市。</p>
+        : search.isFetching ? <p role="status">正在查找城市…</p>
+        : search.isError ? <p role="alert">暂时无法查询，点「查找」重试。</p>
+        : !search.data?.length ? <p>没有找到城市，试试完整名称。</p>
+        : search.data.map(item=><button type="button" key={item.latitude+","+item.longitude}
+            onClick={()=>{onCity(item);onClose();}}><strong>{item.name}</strong><small>{item.region}</small></button>)}
+    </div>
+  </section>;
 }
 
 function HousePreview({phase,weather,onOpen}:{phase:DayPhase;weather:WeatherMix;onOpen:()=>void}) {
@@ -121,11 +120,28 @@ function HousePreview({phase,weather,onOpen}:{phase:DayPhase;weather:WeatherMix;
   </button>;
 }
 
-type PhoneProps = Parameters<typeof WeatherHeader>[0] & {
+type PhoneProps = WeatherProps & {
   phase:DayPhase; ambience:WeatherMix; initialTab:PhoneTab; onClose:()=>void; details:(chat:(member:MemberChatId)=>void)=>ReactNode; settings:ReactNode;
 };
 export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,...weather}:PhoneProps) {
   const [tab,setTab]=useState(initialTab);
+  const [utility,setUtility]=useState<PhoneUtility|null>(null);
+  const cityButton=useRef<HTMLButtonElement>(null);
+  const settingsButton=useRef<HTMLButtonElement>(null);
+  const utilityBack=useRef<HTMLButtonElement>(null);
+  const focusAfterUtility=useRef<PhoneUtility|null>(null);
+  function closeUtility() {
+    focusAfterUtility.current=utility;
+    setUtility(null);
+  }
+  useEffect(()=>{
+    if(utility)utilityBack.current?.focus({preventScroll:true});
+    else if(focusAfterUtility.current){
+      const trigger=focusAfterUtility.current==="city"?cityButton:settingsButton;
+      focusAfterUtility.current=null;
+      trigger.current?.focus({preventScroll:true});
+    }
+  },[utility]);
   const [channel,setChannel]=useState<Channel>("group");
   const [threads,setThreads]=useState<Exclude<Channel,"agenda">[]>(initialTab==="聊天室"?["group"]:[]);
   const [agenda,setAgenda]=useState<{id?:string;visit:number}>({visit:0});
@@ -146,12 +162,8 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const {query,projects,meetings}=useBoard(true,tab==="工作台");
   const unread=useDailyChatUnread();
   const count=(id:Channel)=>id==="agenda"?meetings:unread.data?.counts.find(c=>c.channel===id)?.count ?? 0;
-  // 群聊入口头像（Jade 2026-12-21）：谁在说话就显示谁的头像，
-  // 不显示群聊拼图；还没人说话时退回站长小叽。
-  const groupSpeaker=unread.data?.counts.find(c=>c.channel==="group")?.speaker ?? "chii";
   const messages=unread.data?.counts.reduce((n,c)=>n+c.count,0) ?? 0;
   const [visited,setVisited]=useState(()=>new Set<PhoneTab>([initialTab]));
-  const [beforeMore,setBeforeMore]=useState<PhoneTab>("主页");
   function visit(next:PhoneTab) {
     if(!visited.has(next)) setVisited(old=>new Set(old).add(next));
     if(next==="工作台")setStep(undefined);
@@ -190,6 +202,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
     };
     return <button type="button" key={id}
       aria-label={label+(count(id)?"，"+count(id)+" 项提醒":"")+(clearable?"，长按或右键清空重开":"")}
+      className={id==="group"||id==="agenda"?"phone-channel-shared":undefined}
       aria-pressed={channel===id} title={label}
       onPointerDown={startPress} onPointerUp={cancelPress} onPointerLeave={cancelPress}
       onPointerCancel={cancelPress} onContextMenu={e=>{
@@ -201,13 +214,13 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
       {content}<ChatUnreadBadge count={count(id)}/>
     </button>;
   }
-  return <VillaSurface label="别墅手机" onClose={onClose}>
+  return <VillaSurface label="别墅手机" onClose={utility?closeUtility:onClose}>
     {avatarMenu && <>
       <div className="avatar-menu-backdrop" onClick={()=>setAvatarMenu(null)}
         onContextMenu={e=>{e.preventDefault();setAvatarMenu(null);}} />
       <div className="avatar-menu" role="menu" aria-label="对话菜单"
         style={{left:Math.min(avatarMenu.x,window.innerWidth-170),top:Math.min(avatarMenu.y,window.innerHeight-90)}}
-        onKeyDown={e=>{if(e.key==="Escape")setAvatarMenu(null);}}>
+        onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setAvatarMenu(null);}}}>
         <button type="button" role="menuitem" autoFocus className="avatar-menu-delete"
           onClick={()=>{
             const id=avatarMenu.channel;setAvatarMenu(null);
@@ -215,41 +228,53 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
           }}>删除对话</button>
       </div>
     </>}
-    <div className="phone-body" data-tab={tab}>
-      <header>
+    <div className="phone-body" data-tab={utility?"设置":tab}>
+      {utility ? <header className="phone-utility-header">
+        <button type="button" ref={utilityBack} className="phone-close" aria-label="返回上一页" onClick={closeUtility}>
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        </button>
+        <h1>{utility==="city"?"天气城市":"更多设置"}</h1>
+      </header> : <header className="phone-tool-row" aria-label="手机工具">
         <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-        <h1>{tab}</h1>
-        <WeatherHeader {...weather}/>
-        <button type="button" className="phone-more" aria-label="更多设置" title="更多设置"
-          aria-pressed={tab==="更多"} onClick={()=>{if(tab==="更多")visit(beforeMore);else{setBeforeMore(tab);visit("更多");}}}>
+        <button type="button" ref={cityButton} className="phone-weather" aria-label={"切换天气城市："+weather.city.name+"，"+weather.weatherText}
+          onClick={()=>setUtility("city")}><span>{weather.city.name} · {weather.weatherText}</span><span aria-hidden="true">›</span></button>
+        <button type="button" ref={settingsButton} className="phone-more" aria-label="更多设置" title="更多设置" onClick={()=>setUtility("settings")}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
         </button>
-      </header>
-      <nav aria-label="手机导航">{tabs.map(t=><button type="button" key={t} aria-pressed={t===tab}
-        onClick={()=>t==="聊天室"?chat(channel):visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>
-      {visited.has("主页") && <Activity mode={tab==="主页"?"visible":"hidden"}><div className="phone-scroll villa-sheet-content">
+      </header>}
+      {!utility && <nav aria-label="手机导航">{tabs.map(t=><button type="button" key={t} aria-current={t===tab?"page":undefined}
+        onClick={()=>t==="聊天室"?chat(channel):visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>}
+      {visited.has("主页") && <Activity mode={!utility&&tab==="主页"?"visible":"hidden"}><div className="phone-scroll villa-sheet-content">
         <HousePreview phase={phase} weather={ambience} onOpen={onClose}/>
         {details(chat)}
       </div></Activity>}
-      {visited.has("工作台") && <Activity mode={tab==="工作台"?"visible":"hidden"}>
+      {visited.has("工作台") && <Activity mode={!utility&&tab==="工作台"?"visible":"hidden"}>
         <div className="phone-scroll villa-sheet-content"><div className="villa-journal">
           <section className="phone-summary" aria-label="待处理事项">
-            <span>项目待拍板 <strong>{query.data?projects:"—"}</strong></span>
-            <button type="button" onClick={()=>chat("agenda")}>会议待决定 <strong>{query.data?meetings:"—"}</strong> ›</button>
-            {(query.isError || query.data?.syncDelayed) && <button type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>}
-            {query.data?.pendingMeetings?.map(m=><button key={m.id} type="button" onClick={()=>chat("agenda",m.id)}>会议群 · {m.question} ›</button>)}
+            {query.data && (projects>0 || meetings>0) && <>
+              <span>项目待拍板 <strong>{projects}</strong></span>
+              <button type="button" onClick={()=>chat("agenda")}>会议待决定 <strong>{meetings}</strong> ›</button>
+            </>}
+            {query.isError || query.data?.syncDelayed
+              ? <button className="phone-summary-state" type="button" onClick={()=>void query.refetch()}>提醒暂时没同步，点此重试</button>
+              : !query.data
+              ? <p className="phone-summary-state" role="status">正在同步提醒…</p>
+              : projects===0 && meetings===0
+              ? <p className="phone-summary-state">暂无待处理</p>
+              : null}
+            {query.data?.pendingMeetings?.map(m=><button className="phone-summary-meeting" key={m.id} type="button" onClick={()=>chat("agenda",m.id)}>会议群 · {m.question} ›</button>)}
           </section>
           <WorkbenchPanel key={registration.visit} initialDraft={registration.draft}
             onStepChat={(member,text)=>{chat(member);setStep({member,text,id:Date.now()});}}/>
         </div></div>
       </Activity>}
-      {visited.has("聊天室") && <Activity mode={tab==="聊天室"?"visible":"hidden"}>
+      {visited.has("聊天室") && <Activity mode={!utility&&tab==="聊天室"?"visible":"hidden"}>
         <div className="phone-chat">
           <div className="phone-channels">
             <nav className="phone-chat-people" aria-label="聊天频道">
               {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
-              {channelButton("group",<MemberHead figure={figures[groupSpeaker]} size={31} status="idle"/>)}
-              {channelButton("agenda",<ChannelIcon kind="meeting"/>)}
+              {channelButton("group",<><ChannelIcon kind="group"/><span aria-hidden="true">群聊</span></>)}
+              {channelButton("agenda",<><ChannelIcon kind="meeting"/><span aria-hidden="true">会议</span></>)}
               {/* 朋友圈先留着（Jade 2026-12-21 拍板）：禁用占位，不开放。 */}
               <button type="button" disabled title="暂未开放" aria-label="朋友圈，暂未开放"><ChannelIcon kind="moments"/></button>
             </nav>
@@ -276,7 +301,9 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
           </div>
         </div>
       </Activity>}
-      {tab==="更多" && <div className="phone-scroll villa-sheet-content">{settings}</div>}
+      {utility && <div className="phone-scroll villa-sheet-content phone-utility-content">
+        {utility==="city"?<WeatherCityPicker city={weather.city} onCity={weather.onCity} onClose={closeUtility}/>:settings}
+      </div>}
     </div>
   </VillaSurface>;
 }
