@@ -37,6 +37,7 @@ export class PaintBatch {
   p:number[]=[]; c:number[]=[]; colors=new Map<number,T.Color>();
   // Record whole triangle ranges before mergeVertices, so docked boats
   // and their wakes can disappear without splitting the coast draw.
+  frondRanges:[number,number][]=[];
   palmBarkRanges:[number,number][]=[];
   bedtimeRanges:[number,number][]=[];
   hideAtBedtime(start:number){
@@ -93,6 +94,11 @@ export class PaintBatch {
       const mask=new Float32Array(this.p.length/3);
       for(const [start,end] of this.bedtimeRanges)mask.fill(1,start,end);
       g.setAttribute("bayBedtimeMask",new T.BufferAttribute(mask,1));
+    }
+    if(this.frondRanges.length){
+      const fronds=new Uint8Array(this.p.length/3);
+      for(const [start,end] of this.frondRanges)fronds.fill(1,start,end);
+      g.setAttribute("palmFrond",new T.BufferAttribute(fronds,1));
     }
     const indexed=mergeVertices(g,.00002);g.dispose();
     const mat=lit?new T.MeshLambertMaterial({vertexColors:true}):new T.MeshBasicMaterial({vertexColors:true});
@@ -445,6 +451,7 @@ export function buildMalibuNeighborhood():T.Group {
     }
 
     // Smooth radial leaf gradient (rich deep emerald at crown -> sunlit tropical green at drooping tips — NO checkerboard!)
+    const frondStart=earth.p.length/3;
     const leafRoot=new T.Color(0x3f7d4d);
     const leafMid=new T.Color(0x5ca05f);
     const leafTip=new T.Color(0x88c474);
@@ -515,6 +522,7 @@ export function buildMalibuNeighborhood():T.Group {
         }
       }
     }
+    earth.frondRanges.push([frondStart,earth.p.length/3]);
   }
   // The first three palms sit on the camera side of the villa: nudged
   // east/north and lowered so their crowns stop covering the first floor.
