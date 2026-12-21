@@ -39,8 +39,8 @@ export function farResidentFrame(dx: number, dy: number, dz: number, previousCol
 
 function inView(spot: Spot, view: FloorView, focus?: VillaActor | null) {
   if (view === "focus") return spot.id === focus;
-  // Prewarmed sprites stay hidden outside the house.
-  return view === "daily" || view === "open" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
+  // Exterior views use the same standing spots, with depth-tested sprites.
+  return view === "show" || view === "coast" || view === "daily" || view === "open" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
 }
 
 function makeContactTexture() {
@@ -129,7 +129,8 @@ function sprite(scene: THREE.Scene, spot: Spot, image: HTMLImageElement, shadow:
       );
       base.material.opacity = 0.9 + 0.45 * night;
     },
-    orient(camera: THREE.Camera, cameraPos: THREE.Vector3) {
+    orient(camera: THREE.Camera, cameraPos: THREE.Vector3, exterior = false) {
+      base.visible = !exterior; // Skip the separate contact-shadow draw at distance.
       camera.getWorldQuaternion(figure.quaternion); // already baked at matching elevation
       const x = cameraPos.x - root.position.x, y = cameraPos.y - root.position.y, z = cameraPos.z - root.position.z;
       const frame = farResidentFrame(x, y, z, col, row);
@@ -173,6 +174,7 @@ export function attachVillaResidentLod(
   // while the close GLB uploads.
   let closePainted = false;
   let loadFar: {spot: Spot; ctl: AbortController} | undefined;
+  let exterior = false;
   let closed = false, lodActive = false, defer = true;
   let nightAmount = 0, awakeAmount = 1;
   let shadow: THREE.DataTexture | undefined;
@@ -241,19 +243,22 @@ export function attachVillaResidentLod(
     },
     update(camera: THREE.Camera, mobile: boolean, view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (closed) return;
-      // Warm only the mobile atlases after the first quiet far frame.
-      // Full models still load on demand and are released on retreat.
-      if ((view === "show" || view === "coast") && !focus && !pilot) {
+      exterior = (view === "show" || view === "coast") && !focus && !pilot;
+      if (exterior) {
         resetClose();
-        for (const resident of sprites.values()) resident.root.visible = false;
+        camera.getWorldPosition(cameraPos);
+        for (const resident of sprites.values()) {
+          resident.root.visible = true;
+          resident.orient(camera, cameraPos, true);
+        }
         standard?.update(view, moving, focus, dt, reduceMotion);
         if (!moving) {
           standard?.dispose();
           standard = undefined;
-          if (complete && mobile) {
+          if (complete) {
             lodActive = true;
             if (defer) defer=false;
-            else loadNext("daily");
+            else loadNext(view);
           } else if (lodActive) {
             disposeFar();
             lodActive = false;
@@ -297,6 +302,7 @@ export function attachVillaResidentLod(
       if (view==="daily" || (!moving && !(wanted && close?.hasVisible(wanted)))) loadNext(view,focus);
     },
     pick(ray: THREE.Raycaster, maxDistance: number) {
+      if (exterior) return undefined; // Keep double taps on the house.
       if (!lodActive) return standard?.pick(ray, maxDistance);
       if (closeId && close?.hasVisible(closeId)) return close.pick(ray, maxDistance);
       let best: VillaActor | undefined;
