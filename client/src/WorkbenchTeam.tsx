@@ -1,7 +1,11 @@
 // 项目角色表和工作台派活。派活必须经过确认页，明确点「确认派发」才提交。
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+
+const FIELDS = actionFields<typeof Actions>();
 import { PROJECT_ROLES, ROLE_MEMBERS, checkProjectRoles, memberLabel, type ProjectRoles } from "../../server/src/project-roles.mjs";
 import {
   DISPATCH_MEMBERS, MAX_DISPATCH_CHARS, canRetry, dispatchBrief, dispatchImpact, dispatchStateLabel, isLive,
@@ -120,7 +124,7 @@ export function DispatchPanel({ projects, project }: { projects: WorkbenchProjec
         </select></label>
       <p className="wb-hint">{DISPATCH_MEMBERS.find(m => m.id === memberId)?.note}</p>
       <label>要做什么<small>{text.trim().length}/{MAX_DISPATCH_CHARS}</small>
-        <textarea rows={3} value={text} maxLength={MAX_DISPATCH_CHARS + 20} placeholder="例如：写两条像朋友等我回家的欢迎语，每条最多 20 字，只供预览。"
+        <textarea rows={3} value={text} {...FIELDS.createDispatchTask.task} placeholder="例如：写两条像朋友等我回家的欢迎语，每条最多 20 字，只供预览。"
           onChange={e => edit(() => setText(e.target.value))}/></label>
       {text && invalid && <p className="wb-error" role="alert">{invalid}</p>}
       <div className="wb-row">
