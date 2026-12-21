@@ -19,7 +19,7 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   const app = source("App.tsx");
   const phone = source("VillaPhone.tsx");
   assert.match(app, /<TeamBar hidden=\{pure \|\| !!page\}/);
-  assert.match(app, /if \(isMemberChatId\(id\)\) setPage\(\{kind:"focus", member:id\}\)/);
+  assert.match(app, /if \(!isMemberChatId\(id\)\) return;[\s\S]*?setPage\(\{kind:"focus", member:id\}\)/);
   assert.match(app, /<ResidentVisit key=\{member\}/);
   assert.match(phone, /<TeamBar hidden=\{false\} onOpenCard=\{onMember\}/);
   assert.match(phone, /<DailyChat channel=\{member\} compact=\{!expanded\}/);

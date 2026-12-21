@@ -5,7 +5,7 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { bytesToBase64 } from "@hatch/space-sdk/client";
-import { ChatMessage, CHAT_NAMES } from "./VillaChat";
+import { ChatMessage, CHAT_NAMES, FileCard, stripFaceEmoji, TypingBubble, VoiceBubble, type ChatMediaView } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
 
 const FIELDS = actionFields<typeof Actions>();
@@ -102,8 +102,12 @@ function useConversationQuery(channel: Channel) {
       const page = q.state.data;
       if (!page) return 5000;
       return page.turns.reduce((ms,t) => {
-        if (t.status === "generating" || t.status === "queued") return Math.min(ms,1200);
-        return t.nextReplyAt === null ? ms : Math.min(ms,Math.max(250,t.nextReplyAt - page.serverNow));
+        if (t.status === "generating") return Math.min(ms,1200);
+        // 排队/待投递：到打字窗开启或气泡到时再拉，不空转轮询。
+        const nextAt = [t.nextReplyAt, t.nextTypingAt].filter((v): v is number => v !== null)
+          .sort((a,b) => a-b)[0];
+        if (nextAt !== undefined) return Math.min(ms,Math.max(250,nextAt - page.serverNow));
+        return t.status === "queued" ? Math.min(ms,1200) : ms;
       },5000);
     },
     refetchIntervalInBackground:false, staleTime:0,
@@ -133,7 +137,7 @@ export function DailyChat({channel,seedDraft,...display}:ChatProps) {
 const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
-type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
+type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; media?: ChatMediaView; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
 function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed,onClearClosed}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
@@ -261,7 +265,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   const stored = new Set(turns.flatMap(t => t.inputs.map(i => i.requestId)));
   const queued = latest.some(t => t.status === "queued");
   const generating = latest.some(t => t.status === "generating" && !t.retryable);
-  const next = turns.flatMap(t => t.nextReplyAt === null ? [] : [t.nextReplyAt]).sort((a, b) => a - b)[0];
+  const typing = latest.find(t => t.typing)?.typing ?? null;
   const due = latest.some(t => t.kind === "jade" && ((t.status === "queued" && (t.readyAt ?? Infinity) <= serverNow)
     || (t.status === "generating" && t.retryable)));
   useEffect(() => {
@@ -344,7 +348,8 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     if (t.kind === "work_record") items.push({ key: "work:" + t.seq, at: t.completedAt ?? t.createdAt,
       member: "work", content: t.message, workAt: t.createdAt, source: "真实工作记录" });
     t.replies.forEach((reply, i) => items.push({ key: "reply:" + t.seq + ":" + i, at: reply.at, member: reply.memberId,
-      content: reply.content, source: i === 0 && t.kind.startsWith("catchup") ? "回屋时补聊" : undefined }));
+      content: stripFaceEmoji(reply.content), media: reply.media,
+      source: i === 0 && t.kind.startsWith("catchup") ? "回屋时补聊" : undefined }));
     if (t.retryable && t.status !== "complete") items.push({ key: "failed:" + t.seq, at: t.createdAt, member: "notice",
       content: t.status === "failed" ? "这轮没回成，消息还在。" : "这轮可能中断了，消息还在。", retry: () => void retry(t) });
     return items;
@@ -361,7 +366,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       thread.current.scrollTop = thread.current.scrollHeight;
       didOpen.current = true;
     }
-  }, [eventCount, latest, historical, compact]);
+  }, [eventCount, latest, historical, compact, typing?.memberId]);
   // The server stores a read prefix per turn. A later bubble can enter the
   // viewport first, so keep it locally until the earlier ones have been seen.
   useEffect(() => {
@@ -462,7 +467,13 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   },[clearSignal,onClearSignalConsumed]);
   const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
   const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
-  const preview=failed?"有消息未送达，点开重试":queued||generating?"正在回复…":lastReply?.content;
+  const preview=failed?"有消息未送达，点开重试"
+    :typing?(typing.memberId?(CHAT_NAMES[typing.memberId]??typing.memberId):"大家")+"正在输入…"
+    :queued||generating?"正在回复…"
+    :lastReply?.media?.kind==="voice"?"[语音] "+lastReply.media.duration+"″"
+    :lastReply?.media?.kind==="image"?"[图片] "+stripFaceEmoji(lastReply.content)
+    :lastReply?.media?.kind==="file"?"[文件] "+lastReply.media.name
+    :lastReply?stripFaceEmoji(lastReply.content):undefined;
   return <>
     {compact && preview && <button type="button" className="visit-bubble" aria-live="polite" onClick={onExpand}>{preview}</button>}
     {!compact && <>
@@ -487,11 +498,21 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
         {(i === 0 || event.source || event.at - events[i - 1]!.at > 180000) && <time dateTime={new Date(event.at).toISOString()}>{shortTime(event.at)}{event.source && " · " + event.source}</time>}
         {event.member === "work" ? <p className="daily-chat-work">{event.content}<small>回执时间：{shortTime(event.workAt!)}</small></p>
           : event.member === "notice" ? <div className="round-warning">{event.content} <button type="button" className="room-expand" disabled={retrying !== null || generating} onClick={event.retry}>重试这轮</button></div>
-          : <ChatMessage member={event.member}>{event.content}{event.attachmentName && <button type="button" className="chat-download" disabled={!event.requestId}
+          : <ChatMessage member={event.member}>
+            {event.media?.kind === "voice"
+              ? <VoiceBubble media={event.media} transcript={event.content} />
+              : event.media?.kind === "image"
+              ? <>{event.media.url
+                  ? <img className="villa-chat-image" src={event.media.url} alt={event.content} loading="lazy" />
+                  : null}<span className="villa-chat-caption">{event.content}</span></>
+              : event.media?.kind === "file"
+              ? <><span className="villa-chat-caption">{event.content}</span><FileCard media={event.media} /></>
+              : event.content}
+            {event.attachmentName && <button type="button" className="chat-download" disabled={!event.requestId}
             onClick={()=>event.requestId && void download(event.requestId)}>{event.requestId?"下载 · ":"附件 · "}{event.attachmentName}</button>}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
-      {!historical && (queued || generating || (next !== undefined && next - serverNow <= 8000)) && <p className="round-muted" role="status">正在输入…</p>}
+      {!historical && typing && <TypingBubble member={typing.memberId} />}
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
     {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}
@@ -512,7 +533,15 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
             const file=event.target.files?.[0];event.target.value="";if(file)void attach(file);
           }}/>
       </label>
-      <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)} />
+      <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)}
+        onKeyDown={e => {
+          // Enter 发送、Shift+Enter 换行；中文输入法选词的
+          // Enter（composition 中）不误发。
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }} />
       <button className="round-primary" type="submit" disabled={(!text.trim() && !attachment) || readingFile || clearing || confirmClear || query.isPending || query.isError}>发送</button>
     </form>
   </>;

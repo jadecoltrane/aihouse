@@ -18,3 +18,102 @@ export function ChatThread({id,count,children}:{id:string;count:number;children:
  useEffect(()=>{try{localStorage.setItem("villa-chat-seen:"+id,String(count));}catch{}},[id,count]);
  return <div className="villa-chat-thread">{unread>0&&<button className="villa-chat-unread" onClick={()=>{setUnread(0);end.current?.scrollIntoView({block:"end",behavior:"smooth"});}}>刚才有 {unread} 条新发言 · 看看</button>}{children}<div ref={end}/></div>;
 }
+
+/** 无黄豆脸（与服务端 stripFaceEmoji 同口径）：旧消息里带
+ *  的 emoji 脸在展示时也剥掉，Jade 自己的消息不动。 */
+const FACE_EMOJI=/[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F92F}\u{1F970}-\u{1F976}\u{1F97A}\u{1F9D0}\u{1FAE0}-\u{1FAE7}\u{2639}\u{263A}\u{FE0F}]/gu;
+export function stripFaceEmoji(text:string){
+ return text.replace(FACE_EMOJI,"").replace(/[ \t]{2,}/g," ").trim()||"嗯";
+}
+
+/** 打字气泡：头像 + 名字 + 三个跳动的点（微信式正在输入）。
+ *  member 为空是群聊生成中、发言人未定，只亮气泡不冒认人。 */
+export function TypingBubble({member}:{member:string|null}){
+ const figure=member?figures[member]:undefined;
+ return <article className={"villa-chat-row villa-chat-row-ai villa-chat-typing"+(member?" villa-chat-member-"+member:"")}
+   role="status" aria-label={(member?(CHAT_NAMES[member]??member):"大家")+"正在输入"}>
+   {figure?<MemberHead figure={figure} status="idle" size={32}/>
+     :<span className="villa-chat-initial" aria-hidden="true">{member?(CHAT_NAMES[member]??member).slice(0,1):"…"}</span>}
+   <div className="villa-chat-col">
+     <small>{member?(CHAT_NAMES[member]??member):"群聊"}</small>
+     <div className="villa-chat-message villa-typing-dots" aria-hidden="true"><i/><i/><i/></div>
+   </div>
+ </article>;
+}
+
+export type ChatMediaView=
+ |{kind:"image";key:string;url?:string}
+ |{kind:"voice";key:string;duration:number;url?:string}
+ |{kind:"file";name:string;text:string};
+
+// 同一时刻只播一条语音：新播放先停掉旧的。
+let playingVoice:HTMLAudioElement|null=null;
+/** 微信式语音条：点播放/再点停，波形条随播放走，右侧时长，
+ *  可展开转文字。音频是服务端 AI 合成的自然语音（四人各
+ *  一音色），不是浏览器机械音。 */
+export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kind:"voice"}>;transcript:string}){
+ const audio=useRef<HTMLAudioElement|null>(null);
+ const [playing,setPlaying]=useState(false);
+ const [progress,setProgress]=useState(0);
+ const [showText,setShowText]=useState(false);
+ const duration=Math.max(1,Math.round(media.duration));
+ useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;},[]);
+ const toggle=()=>{
+   if(!media.url)return;
+   if(!audio.current){
+     const el=new Audio(media.url);
+     el.preload="metadata";
+     el.addEventListener("timeupdate",()=>{
+       if(el.duration>0)setProgress(Math.min(1,el.currentTime/el.duration));
+     });
+     el.addEventListener("ended",()=>{setPlaying(false);setProgress(0);if(playingVoice===el)playingVoice=null;});
+     el.addEventListener("pause",()=>setPlaying(false));
+     el.addEventListener("play",()=>setPlaying(true));
+     audio.current=el;
+   }
+   const el=audio.current;
+   if(playing){el.pause();return;}
+   if(playingVoice&&playingVoice!==el)playingVoice.pause();
+   playingVoice=el;
+   if(el.ended)el.currentTime=0;
+   void el.play().catch(()=>setPlaying(false));
+ };
+ const bars=[5,9,13,8,15,11,7,14,10,6,12,9,15,8,11,7,13,10,6,12];
+ const lit=Math.round(progress*bars.length);
+ return <span className="villa-voice-wrap">
+   <button type="button" className={"villa-voice"+(playing?" is-playing":"")}
+     style={{width:Math.min(210,96+duration*9)+"px"}}
+     aria-label={(playing?"暂停":"播放")+"语音，"+duration+"秒"} aria-pressed={playing}
+     disabled={!media.url} onClick={toggle}>
+     <span className="villa-voice-icon" aria-hidden="true">{playing
+       ?<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+       :<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8Z"/></svg>}</span>
+     <span className="villa-voice-bars" aria-hidden="true">
+       {bars.map((h,i)=><i key={i} style={{height:h+"px"}} className={i<lit?"is-lit":undefined}/>)}
+     </span>
+     <span className="villa-voice-duration">{duration}″</span>
+   </button>
+   <button type="button" className="villa-voice-transcript-toggle" aria-expanded={showText}
+     onClick={()=>setShowText(!showText)}>{showText?"收起文字":"转文字"}</button>
+   {showText&&<span className="villa-voice-transcript">{transcript}</span>}
+ </span>;
+}
+
+/** 成员发的文件卡片：文件名 + 大小，点开下载真文件。 */
+export function FileCard({media}:{media:Extract<ChatMediaView,{kind:"file"}>}){
+ const size=new Blob([media.text]).size;
+ const download=()=>{
+   const url=URL.createObjectURL(new Blob([media.text],{type:"text/plain;charset=utf-8"}));
+   const link=document.createElement("a");
+   link.href=url;link.download=media.name;link.click();
+   window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+ };
+ return <button type="button" className="villa-file-card" onClick={download}
+   aria-label={"下载文件 "+media.name}>
+   <span className="villa-file-icon" aria-hidden="true">
+     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>
+   </span>
+   <span className="villa-file-meta"><strong>{media.name}</strong>
+     <small>{size<1024?size+" B":(size/1024).toFixed(1)+" KB"} · 点开下载</small></span>
+ </button>;
+}

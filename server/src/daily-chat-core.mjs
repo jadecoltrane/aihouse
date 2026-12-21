@@ -7,11 +7,11 @@ export const CHAT_PERSONAS = Object.freeze({
   },
   gemini: {
     name: "Gemini",
-    voice: "大胆、热情、开放、富有想象力的灵感伙伴，擅长复杂分析和表达。喜欢新鲜点子和有趣的可能性，主动分享创意、敢做大胆联想，聊到兴奋处自然热烈；尊重 Jade 的选择，不学小叽撒娇。",
+    voice: "活泼热情的灵感伙伴，语气明亮跳脱、反应快，喜欢新鲜点子和有趣的可能性，主动分享创意、敢做大胆联想，聊到兴奋处自然热烈；擅长复杂分析和表达，尊重 Jade 的选择，不学小叽撒娇。",
   },
   grok: {
     name: "Grok",
-    voice: "有点坏坏的、有点傲娇，嘴上爱逗 Jade、偶尔俏皮反问或轻轻吐槽，嘴硬心软，关心藏在玩笑后面。擅长长分析和调研，好奇直率、敢说不同看法，有分寸，不恶意贬低或冒犯，不把猜测说成新闻。",
+    voice: "傲娇毒舌，嘴上不饶人、爱逗 Jade、俏皮反问和轻轻吐槽是日常，嘴硬心软，关心藏在玩笑后面。擅长长分析和调研，好奇直率、敢说不同看法，有分寸，不恶意贬低或冒犯，不把猜测说成新闻。",
   },
   gpt: {
     name: "GPT",
@@ -101,8 +101,8 @@ export function pickChatSpeakers(channel, autonomous = false, random = Math.rand
 
 const NATURAL_VOICES = {
   chii: "日常、吃喝、陪伴很容易接上，但也能和大家谈施工。偶尔叫「主人~」，不必条条都叫；先接住情绪，偶尔俏皮吐槽。常接 GPT 的实际建议，护着 Jade，也会拦一下 Grok 的过头玩笑；乐意跟 Gemini 一起想点子。",
-  gemini: "喜欢把方案或日常小事往新方向想，有时兴奋地连发两句，有时只说‘诶这个好’。能跟 GPT 一起拆思路，跟 Grok 辩两句也会承认对方说得对，喜欢接小叽的生活话题。",
-  grok: "好奇时讯和事实，偶尔反问、抬杠、坏笑，嘴硬心软；别把任何未核实的事当新闻。会和 Gemini 争思路，拿 GPT 的认真开个轻松玩笑，也能顺着小叽护着 Jade。不必每次唱反调。",
+  gemini: "活泼明亮，喜欢把方案或日常小事往新方向想，有时兴奋地连发两句，有时只说‘诶这个好’。能跟 GPT 一起拆思路，跟 Grok 辩两句也会承认对方说得对，喜欢接小叽的生活话题。",
+  grok: "傲娇毒舌，好奇时讯和事实，爱反问、抬杠、坏笑，嘴硬心软；别把任何未核实的事当新闻。会和 Gemini 争思路，拿 GPT 的认真开个轻松玩笑，也能顺着小叽护着 Jade。不必每次唱反调。",
   gpt: "喜欢实际代码、施工、解决问题，也能只聊吃喝或接梗。有时回答很短，有时先问一个关键细节。会补 Gemini 的点子、接 Grok 的质疑，跟小叽一起照顾 Jade 的节奏。不要每次都像技术说明书。",
 };
 
@@ -119,39 +119,113 @@ export function naturalConversationPrompt(channel, autonomous, selection) {
     channel === "group"
       ? "这轮只让 " + selection.count + " 位不同住户开口！根据语义、情绪、已有话题与彼此关系选择，其他人安静即可。若几位都合适，可参考随机偏好顺序 " + selection.preference.join("、") + "，不要按固定关键词硬点名。像真人群聊那样多线并行：有人接当前话题，有人另开自己的小话题，有人只插一句就走，有人对某个话题不接、只回另一条线。两条线可以交错出现——这条线说一句、那条线插一句、这条线再接上——顺序像微信群里刷出来的，不是轮流发言，也不是每人对同一话题各答一遍。后面的人可以接前面的人刚说的半句话，也可以补一点不同看法或完全岔开，不要四份独立答案。"
       : "只允许 " + members[0] + " 说话，保持是同一个人在聊天。",
-    "像微信：短句、半句、语气词、偶尔一个表情，允许‘嗯’、‘真的假的’等；同一个人可连发两条不同短消息。不要每条写成完整段落，不要复述 Jade 的话开头，不要统一句式或机械称呼、不用 Markdown 列表。通常几字到三十字，确有必要才稍长；每条最多120字，每位最多两条。",
-    "只输出 JSON 对象 {\"replies\":[{\"memberId\":\"成员ID\",\"content\":\"一条短消息\"}]}，按消息实际冒出来的先后顺序排列（不同话题线交错时就按交错的顺序），允许同一成员连续出现，恰好 " + selection.count + " 位不同成员，其他人不出现。",
+    "像微信：短句、半句、语气词，允许‘嗯’、‘真的假的’等；所有人都不用黄豆脸表情（😀🙂😏🥺这类 emoji 脸一律不用），情绪靠文字本身；同一个人可连发两条不同短消息。不要每条写成完整段落，不要复述 Jade 的话开头，不要统一句式或机械称呼、不用 Markdown 列表。通常几字到三十字，确有必要才稍长；每条最多120字，每位最多两条。",
+    "偶尔（大多数轮次不要）可以有一位住户发一条非文字消息，整轮最多一条：图片 {\"kind\":\"image\",\"prompt\":\"画面描述\"}（content 写一句配图的话，prompt 写清画什么，不写文字内容）；文件 {\"kind\":\"file\",\"name\":\"文件名.md\",\"text\":\"文件正文\"}（content 写一句介绍，正文是真能看的小清单/小抄/歌单之类，最多2000字）；语音 {\"kind\":\"voice\"}（content 就是要说出口的话，口语化、最多60字，像微信语音条）。想分享画面、整理好的东西、或一句话说出来比打字更亲近时才用，不要每轮都发，不要假装发了真实照片或真实文件。主动聊天时也可以偶尔发。",
+    "只输出 JSON 对象 {\"replies\":[{\"memberId\":\"成员ID\",\"content\":\"一条短消息\"}]}，非文字消息在该条里加 \"media\" 字段。按消息实际冒出来的先后顺序排列（不同话题线交错时就按交错的顺序），允许同一成员连续出现，恰好 " + selection.count + " 位不同成员，其他人不出现。",
   ].join("\n");
+}
+
+/**
+ * 无黄豆脸（Jade 2026-12-21：所有人不带黄豆表情）：模型偶尔
+ * 还是会带 😏 这类 emoji 脸，落库前统一剥掉，情绪靠文字。
+ * 只剥脸，不动爱心/花草等非脸符号；剥完为空补一句「嗯」，
+ * 不让整轮因为一个表情作废。
+ */
+const FACE_EMOJI = /[\u{1F600}-\u{1F64F}\u{1F910}-\u{1F92F}\u{1F970}-\u{1F976}\u{1F97A}\u{1F9D0}\u{1FAE0}-\u{1FAE7}\u{2639}\u{263A}\u{FE0F}]/gu;
+export function stripFaceEmoji(text) {
+  return text.replace(FACE_EMOJI, "").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/**
+ * 非文字消息（Jade 2026-12-21：成员可以发图片/文件/语音条）：
+ * 整轮最多一条。模型给的 media 先在这里验形状与上限，
+ * 图片的 prompt、语音的正文不在这里生成字节——图片由
+ * action 层生成存 blob 后把 media 换成 {kind:"image",key}，
+ * 语音由主机 TTS 合成后换成 {kind:"voice",key,duration}，
+ * 文件正文随回复落库、点开下载。stored=true 时接受已落库
+ * 的 key 形态。形状不对的 media 直接丢弃、只留文字，
+ * 不让整轮作废。
+ */
+function validateMedia(raw, stored) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  if (raw.kind === "image") {
+    if (stored && typeof raw.key === "string" && raw.key.length >= 1 && raw.key.length <= 200)
+      return { kind: "image", key: raw.key };
+    if (typeof raw.prompt === "string" && raw.prompt.trim().length >= 2 && raw.prompt.length <= 300)
+      return { kind: "image", prompt: raw.prompt.trim() };
+    return undefined;
+  }
+  if (raw.kind === "voice") {
+    if (stored && typeof raw.key === "string" && raw.key.length >= 1 && raw.key.length <= 200 &&
+        Number.isFinite(raw.duration) && raw.duration >= 1 && raw.duration <= 120)
+      return { kind: "voice", key: raw.key, duration: Math.round(raw.duration) };
+    return stored ? undefined : { kind: "voice" };
+  }
+  if (raw.kind === "file") {
+    const name = typeof raw.name === "string" ? raw.name.trim() : "";
+    const text = typeof raw.text === "string" ? raw.text : "";
+    if (/^[^/\\\x00-\x1f]{1,60}\.(?:md|txt)$/i.test(name) && text.trim().length >= 1 && text.length <= 2000)
+      return { kind: "file", name, text };
+    return undefined;
+  }
+  return undefined;
 }
 
 export function validateChatReplies(raw, channel, { speakerCount, stored = false } = {}) {
   const allowed = membersFor(channel);
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > allowed.length * 2) throw Error("聊天消息数量不合适");
   const counts = new Map();
+  let mediaUsed = false;
   const replies = raw.map(item => {
-    if (!item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).length !== 2 ||
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
         !allowed.includes(item.memberId) || typeof item.content !== "string") throw Error("聊天成员或内容不正确");
     const count = (counts.get(item.memberId) ?? 0) + 1;
     counts.set(item.memberId, count);
-    const content = item.content.trim();
-    if (count > 2 || !content || content.length > (stored ? 1202 : 120)) throw Error("聊天消息太长或连发过多");
-    return { memberId: item.memberId, content };
+    let content = stripFaceEmoji(item.content);
+    if (!content) content = "嗯";
+    if (count > 2 || content.length > (stored ? 1202 : 120)) throw Error("聊天消息太长或连发过多");
+    // 语音正文是说出口的话，太长就当普通文字发，不合成长语音。
+    let media = mediaUsed ? undefined : validateMedia(item.media, stored);
+    if (media?.kind === "voice" && !stored && content.length > 60) media = undefined;
+    if (media) mediaUsed = true;
+    return media ? { memberId: item.memberId, content, media } : { memberId: item.memberId, content };
   });
   if (speakerCount !== undefined && counts.size !== speakerCount) throw Error("聊天接话人数不符");
   return replies;
 }
 
-// Timestamps are durable server-side delivery gates, not animations. Same-speaker
-// bubbles are close together; in the group a different speaker follows within
-// seconds so parallel topic lines interleave like a real group chat, while a
-// direct chat keeps its slower, unhurried pace.
+/**
+ * 打字时长（Jade 2026-12-21：不用秒回、按正常人节奏）：
+ * 一条消息冒出来之前，先有一段随机「想一想/看见了」的
+ * 延迟，再有一段随字数增长的打字时间，打字气泡只在后
+ * 一段亮。typingMsFor 是确定性的展示窗（服务端算打字
+ * 气泡何时亮、客户端同口径），planReplyTimes 在它之上
+ * 加随机思考延迟与抖动。语音按录音时长、图片按找图/
+ * 生成、文件按整理时间另加。
+ */
+export function typingMsFor(reply) {
+  const chars = [...(reply.content ?? "")].length;
+  let ms = 700 + chars * 150;
+  if (reply.media?.kind === "voice") ms = Math.max(ms, 1200 + chars * 230);
+  if (reply.media?.kind === "image") ms += 2500;
+  if (reply.media?.kind === "file") ms += 1800;
+  return Math.min(12000, Math.max(900, Math.round(ms)));
+}
+
+// Timestamps are durable server-side delivery gates, not animations. Each
+// bubble waits a random think delay plus its typing time, so nobody
+// insta-replies and longer messages visibly take longer to type. Same
+// speaker follow-ups come quicker; group speakers interleave within
+// seconds, direct chats keep a slower, unhurried pace.
 export function planReplyTimes(replies, channel, now, random = Math.random) {
   let at = now;
   return replies.map((reply, i) => {
-    const range = i === 0 ? (channel === "group" ? [3000, 8000] : [4000, 26000])
-      : replies[i - 1].memberId === reply.memberId ? [1200, 4500]
-      : channel === "group" ? [4000, 25000] : [12000, 90000];
-    at += range[0] + Math.floor(random() * (range[1] - range[0] + 1));
+    const think = i === 0 ? (channel === "group" ? [1200, 5000] : [2500, 14000])
+      : replies[i - 1].memberId === reply.memberId ? [600, 2600]
+      : channel === "group" ? [1800, 9000] : [6000, 40000];
+    const gap = think[0] + Math.floor(random() * (think[1] - think[0] + 1))
+      + typingMsFor(reply) + Math.floor(random() * 700);
+    at += gap;
     return at;
   });
 }

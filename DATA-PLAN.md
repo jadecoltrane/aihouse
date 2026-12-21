@@ -17,3 +17,5 @@
 
 - `server/src/projects.mjs` 拆为 `projects-core.mjs`（可移植状态机）+ `projects.mjs`（主机侧密封层）；`server/src/debates.mjs` 同法拆为 `debates-core.mjs` + `debates.mjs`。
 - 手账读写、历史公开档案只读查询、成员令牌校验与私有本地拍板通道经 `privileged` 契约在主机侧执行；私有圆桌、私有辩论与工作台主记录存空间 `app.db`。
+- 聊天媒体与语音（2026-12-21 Jade 定）：成员回复可带一条非文字消息——图片由服务端 `ctx.tool.generate_media` 生成存 blob、文件正文随回复落库点开下载、语音条由主机特权层调本机 `tts` AI 合成自然语音（四人各一音色：小叽暖、Gemini 活泼、Grok 傲娇毒舌利落、GPT 温和低沉）存 blob 并按成员+文本哈希缓存复用，生成失败降级纯文字。回复节奏为随机思考延迟+随字数打字时长，打字气泡按服务端打字窗亮；所有人不带黄豆脸表情（提示词约束+落库剥除）。主动聊天沿用既有勿扰/时段/上限规则，媒体同样可主动发。
+- 旧圆桌/辩论清理（2026-12-21 Jade 定）：会议页「旧圆桌和辩论记录」入口、详情页与对应 action 已删，迁移 0026 删除 `private_projects`/`private_debates` 记录表。GitHub `room-journal` 分支历史档案不重写、不 force push（沿用既有纪律），仅入口与空间内记录清除。

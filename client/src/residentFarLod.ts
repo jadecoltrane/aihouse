@@ -176,6 +176,9 @@ export function attachVillaResidentLod(
   let loadFar: {spot: Spot; ctl: AbortController} | undefined;
   let exterior = false;
   let closed = false, lodActive = false, defer = true;
+  // 进中景的时刻：标准 GLB 等停稳一小会儿再逐个加载，
+  // 飞行+墙下沉期间只靠远景贴图小人，不抢过渡帧。
+  let midSince = 0;
   let nightAmount = 0, awakeAmount = 1;
   let shadow: THREE.DataTexture | undefined;
   const cameraPos = new THREE.Vector3();
@@ -244,6 +247,8 @@ export function attachVillaResidentLod(
     update(camera: THREE.Camera, mobile: boolean, view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (closed) return;
       exterior = (view === "show" || view === "coast") && !focus && !pilot;
+      if (exterior) midSince = 0;
+      else if (!midSince) midSince = performance.now();
       if (exterior) {
         resetClose();
         camera.getWorldPosition(cameraPos);
@@ -286,7 +291,9 @@ export function attachVillaResidentLod(
       if (wanted) {
         standard?.dispose();
         standard = undefined;
-      } else {
+      } else if (standard || (!moving && performance.now() - midSince > 1500)) {
+        // 停稳 1.5s 后才开始逐个换标准 GLB（贴图小人先顶着），
+        // 进中景的飞行帧不被模型解析/上传拖卡。
         standard ??= attachVillaResidents(scene, urls);
         standard.update(view, moving, focus, dt, reduceMotion);
       }
@@ -298,8 +305,9 @@ export function attachVillaResidentLod(
         if (resident.root.visible) resident.orient(camera, cameraPos);
       }
       closePainted = Boolean(wanted && close?.hasVisible(wanted));
-      // Overlap atlas requests with the entry flight, including cold starts.
-      if (view==="daily" || (!moving && !(wanted && close?.hasVisible(wanted)))) loadNext(view,focus);
+      // 图集只在停稳时逐个加载：解码+alpha 蒙版是主线程活，
+      // 不许挤进进中景的飞行帧（远景停稳时已预加载大半）。
+      if (!moving && !(wanted && close?.hasVisible(wanted))) loadNext(view,focus);
     },
     pick(ray: THREE.Raycaster, maxDistance: number) {
       if (exterior) return undefined; // Keep double taps on the house.

@@ -325,6 +325,7 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
   let request: AbortController | undefined;
   let stopped = false;
   let waitForPaint = true;
+  let nextLoadAt = 0;
 
   async function load(spot: typeof residentSpots[number], controller: AbortController) {
     const pilot = spot.id==="chii" ? kitchenPilot : undefined;
@@ -373,10 +374,16 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
     }
   }
 
+  const _pickCenter = new THREE.Vector3();
   function pickHit(ray: THREE.Raycaster, distance: number) {
     let id: VillaActor | undefined;
     for (const {root, model, spot} of actors) {
       if (!root.visible) continue;
+      // 包围球先筛：射线连住户身周 0.85m 都碰不到就不逐面
+      // 测模型（中景每次点击原本要扫四具模型的全部面）。
+      _pickCenter.copy(root.position); _pickCenter.y += 0.55;
+      if (ray.ray.distanceSqToPoint(_pickCenter) > 0.85 * 0.85) continue;
+      if (ray.ray.origin.distanceTo(_pickCenter) - 0.85 >= distance) continue;
       const hit = ray.intersectObject(model, true)[0];
       if (hit && hit.distance < distance) {
         distance = hit.distance;
@@ -405,7 +412,9 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
       }
       // Let the villa paint first, then leave one paint for each GPU upload.
       if (waitForPaint) { waitForPaint = false; return; }
-      if (moving || request || !pending.length) return;
+      // 模型之间留 400ms 空档：解析+上传是主线程重活，
+      // 连着来会把刚停稳的画面再卡几下。
+      if (moving || request || !pending.length || performance.now() < nextLoadAt) return;
       const next = pending.findIndex(spot => visible(spot, view, focus));
       if (next < 0) return;
       const spot = pending.splice(next, 1)[0]!;
@@ -418,6 +427,7 @@ export function attachVillaResidents(scene: THREE.Scene, urls: ResidentAssets, k
       }).finally(() => {
         request = undefined;
         waitForPaint = true;
+        nextLoadAt = performance.now() + 400;
       });
     },
     pilotPhase():string|undefined {

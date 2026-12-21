@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { pickChatSpeakers, planReplyTimes, naturalConversationPrompt, validateChatReplies, conversationPrompt } from "../server/src/daily-chat-core.mjs";
+import { pickChatSpeakers, planReplyTimes, typingMsFor, stripFaceEmoji, naturalConversationPrompt, validateChatReplies, conversationPrompt } from "../server/src/daily-chat-core.mjs";
 import { sendDailyChat, flushDailyChat, listDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat } from "../server/src/daily-chat-store.ts";
 import * as schema from "../server/src/schema.ts";
 
@@ -30,9 +30,22 @@ const autoPrompt=naturalConversationPrompt("group",true,pickChatSpeakers("group"
 assert.match(autoPrompt,/不要只顺着上面未聊尽的话题/);assert.match(autoPrompt,/两个互不相干的开头交错/);
 assert.match(autoPrompt,/不许说成已经发生/);assert.doesNotMatch(autoPrompt,/延续最近群聊里未聊尽/);
 assert.match(conversationPrompt("group"),/各一条/,"meeting's old strict prompt is intact");
+// 真人节奏：随机思考延迟 + 随字数打字时长，不秒回。
 const low=planReplyTimes(short,"group",0,rand(0)), high=planReplyTimes(short,"group",0,rand(.99999));
-assert.deepEqual(low,[3000,4200,8200]); assert.ok(high[2]-high[1]>=4000&&high[2]-high[1]<=25000,"group bubbles from different speakers land 4-25s apart");
-assert.ok(planReplyTimes([{memberId:"gpt",content:"嗯"}],"gpt",0,rand(.9))[0]>20000);
+assert.deepEqual(low,[2100,4300,7850]);
+assert.ok(high[0]>=2100&&high[2]-high[1]>=3550&&high[2]-high[1]<=13000,"group gap = think + typing");
+assert.ok(typingMsFor({content:"嗯"})<typingMsFor({content:"这是一句明显更长的话，要打好一会儿"}),"typing grows with length");
+assert.ok(planReplyTimes([{memberId:"gpt",content:"嗯"}],"gpt",0,rand(.9))[0]>10000,"direct chat never insta-replies");
+// 无黄豆脸：提示词约束 + 落库剥除，整轮至多一条媒体。
+assert.match(prompt,/不用黄豆脸表情/);
+assert.equal(stripFaceEmoji("真的假的😏🙂"),"真的假的");
+assert.deepEqual(validateChatReplies([{memberId:"grok",content:"哼😏"}],"grok"),[{memberId:"grok",content:"哼"}]);
+const withMedia=validateChatReplies([
+  {memberId:"gemini",content:"给你看",media:{kind:"image",prompt:"粉色小屋"}},
+  {memberId:"grok",content:"听我说",media:{kind:"voice"}}],"group");
+assert.equal(withMedia[0].media.kind,"image");assert.equal(withMedia[1].media,undefined,"one media per round");
+assert.equal(validateChatReplies([{memberId:"chii",content:"清单",media:{kind:"file",name:"清单.md",text:"- 茶"}}],"chii")[0].media.kind,"file");
+assert.equal(validateChatReplies([{memberId:"chii",content:"长".repeat(61),media:{kind:"voice"}}],"chii")[0].media,undefined,"long voice degrades to text");
 
 const dir=mkdtempSync(join(tmpdir(),"aihouse-natural-chat-")), path=join(dir,"test.db");
 let file=new Database(path);
@@ -80,7 +93,7 @@ try {
   assert.equal(stored.replies.length,0);assert.equal(await count("group"),0);
   assert.doesNotMatch(JSON.stringify(stored),/先吃点东西|真的，先别急/);
   const times=JSON.parse(file.query("SELECT reply_times_json FROM daily_chat_turns WHERE seq=?").get(stored.seq).reply_times_json);
-  assert.ok(times[0]>now&&times[1]>times[0]&&times[2]-times[1]>=4000&&times[2]-times[1]<=25000);
+  assert.ok(times[0]>now&&times[1]>times[0]&&times[2]-times[1]>=3550&&times[2]-times[1]<=13000);
   // Close after generation and before delivery. No client timer or new model
   // call is necessary. The first two messages stay distinct from future ones.
   restart();now=times[0];assert.equal((await list("group"))[0].replies.length,1);assert.equal(await count("group"),1);

@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { api, type ApiResponse } from "./api";
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { MemberHead, STATUS_META, relTime, statusDotColor } from "./team";
-import { displaySeats, displayMemberName } from "./teamSeats";
-import { TeamBar, useMemberStatus } from "./TeamBar";
+import { displaySeats } from "./teamSeats";
+import { TeamBar, useBoard, useMemberStatus } from "./TeamBar";
 import { DailyChatPresence } from "./DailyChat";
 import { residentSpots } from "./villaResidents";
 import { RESIDENT_IDS } from "./galgame";
@@ -149,36 +147,11 @@ function HouseSheet() {
 function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
 
   const memberStatus = useMemberStatus();
-  const [allActivity,showActivity]=useState(false);
-  const [allMilestones,showMilestones]=useState(false);
-  const preview = {activity:!allActivity, milestones:!allMilestones};
-  const team = useQuery({
-    queryKey: ["team",preview],
-    queryFn: () => api.getTeam({preview}),
-    placeholderData: keepPreviousData,
-    staleTime: 15000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const teamSignature = memberStatus.data
-    ? memberStatus.data.members.map((m) => `${m.id}:${m.status}:${m.task}`).join("|") + "#" + (memberStatus.data.latestActivity?.id ?? 0)
-    : "";
-  const lastTeamSignature = useRef("");
-  useEffect(() => {
-    if (!teamSignature) return;
-    if (lastTeamSignature.current && lastTeamSignature.current !== teamSignature) void team.refetch();
-    lastTeamSignature.current = teamSignature;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamSignature]);
-
   const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
-  const activity = team.data?.activity ?? [];
-  const milestones = team.data?.milestones ?? [];
-  const completedTotal = team.data?.completed_total ?? 0;
 
   return (
       <div className="villa-detail-content">
-            {(memberStatus.isError || team.isError) && <p role="alert">最近动态暂时没同步上。<button type="button" className="room-expand" onClick={()=>{void memberStatus.refetch();void team.refetch();}}>重新读取</button></p>}
+            {memberStatus.isError && <p role="alert">队员状态暂时没同步上。<button type="button" className="room-expand" onClick={()=>void memberStatus.refetch()}>重新读取</button></p>}
             <section aria-label="团队成员">
               <h2>团队成员</h2>
               {members.map((m) => {
@@ -206,6 +179,7 @@ function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
                           ? m.task || meta.hint
                           : (idleCardLine(m.id) ?? "休息中")}
                       </span>
+                      <MemberStats stats={m.stats}/>
                     </span>
                     <span className="shrink-0 text-right">
                       <span
@@ -228,36 +202,49 @@ function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
                 );
               })}
             </section>
-            <HistoryList title="最近动态" rows={activity} expanded={allActivity} setExpanded={showActivity}
-              pending={team.isPending} loading={team.isPlaceholderData}/>
-            <HistoryList title="完成记录" rows={milestones} expanded={allMilestones} setExpanded={showMilestones}
-              pending={team.isPending} loading={team.isPlaceholderData} total={completedTotal}/>
+            <WorkbenchDynamics/>
       </div>
   );
 }
 
-function HistoryList({title,rows,expanded,setExpanded,pending,loading,total}:{
-  title:string; rows:ApiResponse<typeof api,"getTeam">["activity"]; expanded:boolean;
-  setExpanded:(value:boolean)=>void; pending:boolean; loading:boolean; total?:number;
-}) {
-  const completed = total !== undefined;
-  const label = completed ? "记录" : "动态";
-  return <section aria-label={title} aria-busy={pending || loading}>
-    <h2>{title}{completed && !pending && ` · 累计完成 ${total} 项`}</h2>
-    {pending || !rows.length ? <p className="mt-2 px-1 text-sm text-[var(--dim)]">
-      {pending ? `${label}加载中…` : ""}
-    </p> : <ul>
-      {rows.slice(0,expanded && !loading ? undefined : 3).map(row =>
-        <li key={row.id}>
-          {completed && <span aria-hidden="true">✓</span>}
-          <span className="shrink-0 font-bold">{displayMemberName(row.member_name)}</span>
-          <span className="min-w-0 flex-1 text-[var(--dim)]">{row.text}</span>
-          <span className="shrink-0 text-xs text-[var(--dim)]">{relTime(row.created_at)}</span>
+/** 队员状态值：饥饿/好感/精力三条小条（服务端按作息、
+ *  工作状态与真实互动量算，见 actions.memberStats）。 */
+function MemberStats({stats}:{stats:{hunger:number;affection:number;energy:number}}){
+  const rows=[
+    {label:"饥饿",value:stats.hunger,color:"#e8a04c"},
+    {label:"好感",value:stats.affection,color:"#e8798a"},
+    {label:"精力",value:stats.energy,color:"#5ea87a"},
+  ];
+  return <span className="member-stats" aria-label={rows.map(r=>r.label+r.value).join("，")}>
+    {rows.map(r=><span key={r.label} className="member-stat">
+      <span className="member-stat-label">{r.label}</span>
+      <span className="member-stat-track"><span className="member-stat-fill"
+        style={{width:r.value+"%",background:r.color}}/></span>
+      <span className="member-stat-value">{r.value}</span>
+    </span>)}
+  </span>;
+}
+
+/** 最近动态只留工作台动态（Jade 2026-12-21）：工作台变化流
+ *  （提交/拍板/步骤推进），成员状态流水不再进动态。 */
+function WorkbenchDynamics(){
+  const {query}=useBoard();
+  const [expanded,setExpanded]=useState(false);
+  const changes=query.data?.changes ?? [];
+  return <section aria-label="最近动态" aria-busy={query.isPending}>
+    <h2>最近动态</h2>
+    {query.isError && <p role="alert">工作台动态暂时没同步上。<button type="button" className="room-expand" onClick={()=>void query.refetch()}>重新读取</button></p>}
+    {query.isPending ? <p className="mt-2 px-1 text-sm text-[var(--dim)]">动态加载中…</p>
+    : !changes.length ? <p className="mt-2 px-1 text-sm text-[var(--dim)]">工作台还没有新动态。</p>
+    : <ul>
+      {changes.slice(0,expanded?undefined:3).map(change =>
+        <li key={change.seq}>
+          <span className="shrink-0 font-bold">{change.project}</span>
+          <span className="min-w-0 flex-1 text-[var(--dim)]">{change.label}</span>
+          <span className="shrink-0 text-xs text-[var(--dim)]">{relTime(new Date(change.at).toISOString())}</span>
         </li>)}
     </ul>}
-    {rows.length>3 && <button type="button" className="room-expand" aria-expanded={expanded}
-      disabled={loading} onClick={()=>setExpanded(!expanded)}>
-      {loading && expanded ? "读取中…" : expanded ? "收起" : "查看全部"+label}
-    </button>}
+    {changes.length>3 && <button type="button" className="room-expand" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>{expanded?"收起":"查看全部动态"}</button>}
   </section>;
 }

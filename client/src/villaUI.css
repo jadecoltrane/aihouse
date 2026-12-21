@@ -361,3 +361,48 @@
 .villa-app[data-phase="night"] .wb-sticky-back {background:var(--bg);color:var(--text)}
 .villa-app[data-phase="night"] :is(.villa-hud-circle,.villa-quiet-toggle>span) {background:#2e2740e6;border-color:#ffffff2e;color:#f4ecf6}
 .villa-app[data-phase="night"] .villa-quiet-toggle {color:#f4ecf6}
+
+/* 打字气泡：三个点轮流跳（微信式正在输入），减动效时静止。 */
+.villa-typing-dots{display:flex;gap:4px;align-items:center;padding:13px 14px}
+.villa-typing-dots i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--chat-accent) 65%,#8a7a72);animation:villa-typing-bounce 1.2s ease-in-out infinite}
+.villa-typing-dots i:nth-child(2){animation-delay:.15s}
+.villa-typing-dots i:nth-child(3){animation-delay:.3s}
+@keyframes villa-typing-bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.villa-typing-dots i{animation:none;opacity:.7}}
+/* 成员发的图片/文件 */
+.villa-chat-image{display:block;max-width:min(240px,70vw);width:100%;height:auto;border-radius:10px}
+.villa-chat-caption{display:block;margin-top:6px}
+.villa-file-card{display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--chat-accent) 35%,white);background:color-mix(in srgb,var(--chat-tint) 55%,white);color:inherit;text-align:left;max-width:100%}
+.villa-file-icon{flex:none;color:var(--chat-accent);display:grid;place-items:center}
+.villa-file-meta{display:grid;min-width:0}
+.villa-file-meta strong{overflow-wrap:anywhere}
+.villa-file-meta small{color:var(--dim)}
+/* 微信式语音条 */
+.villa-voice-wrap{display:grid;justify-items:start;gap:2px}
+.villa-voice{display:flex;align-items:center;gap:8px;min-height:38px;padding:7px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--chat-accent) 38%,white);background:color-mix(in srgb,var(--chat-tint) 60%,white);color:inherit}
+.villa-voice-icon{flex:none;color:var(--chat-accent);display:grid;place-items:center}
+.villa-voice-bars{flex:1;display:flex;align-items:center;gap:2.5px;min-width:0;overflow:hidden}
+.villa-voice-bars i{flex:none;width:3px;border-radius:2px;background:color-mix(in srgb,var(--chat-accent) 38%,#cbb9ae)}
+.villa-voice-bars i.is-lit{background:var(--chat-accent)}
+.villa-voice.is-playing .villa-voice-bars i{animation:villa-voice-pulse 1s ease-in-out infinite}
+.villa-voice.is-playing .villa-voice-bars i:nth-child(3n){animation-delay:.2s}
+.villa-voice.is-playing .villa-voice-bars i:nth-child(3n+1){animation-delay:.4s}
+@keyframes villa-voice-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.villa-voice.is-playing .villa-voice-bars i{animation:none}}
+.villa-voice-duration{flex:none;font-size:12px;color:var(--dim)}
+.villa-voice-transcript-toggle{font-size:12px;color:var(--dim);padding:2px 4px;min-height:28px}
+.villa-voice-transcript{font-size:13px;color:color-mix(in srgb,var(--text) 82%,transparent)}
+/* 桌面右键头像菜单 */
+.avatar-menu-backdrop{position:fixed;inset:0;z-index:60}
+.avatar-menu{position:fixed;z-index:61;min-width:150px;padding:5px;border-radius:12px;background:var(--surface);border:1px solid var(--border);box-shadow:0 10px 32px rgb(60 30 40/.22)}
+.avatar-menu-delete{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:8px;color:#c2435e;font-weight:600}
+.villa-app[data-phase="night"] .villa-file-card,.villa-app[data-phase="night"] .villa-voice{background:color-mix(in srgb,var(--chat-tint) 35%,#2c2438)}
+
+/* 队员状态值小条：饥饿/好感/精力 */
+.member-stats{display:grid;gap:3px;margin-top:7px;max-width:230px}
+.member-stat{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.member-stat-label{flex:none;width:26px}
+.member-stat-track{flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--dim) 22%,transparent);overflow:hidden}
+.member-stat-fill{display:block;height:100%;border-radius:3px;transition:width .6s ease}
+.member-stat-value{flex:none;width:22px;text-align:right;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.member-stat-fill{transition:none}}

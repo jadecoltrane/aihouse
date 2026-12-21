@@ -30,7 +30,9 @@ assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:[{memberId:"gpt
 // provider key/URL, and privileged layer must not own chat generation.
 const actionSrc = readFileSync(new URL("../server/src/daily-chat.ts", import.meta.url), "utf8");
 assert.equal((actionSrc.match(/ctx\.inference\.complete\(/g)??[]).length,1);
-assert.ok(!/AIHOUSE_CHAT|executePrivileged|fetch\(/.test(actionSrc));
+assert.ok(!/AIHOUSE_CHAT|fetch\(/.test(actionSrc));
+// 特权层只许合成语音条音频，不许拥有聊天生成本身。
+assert.deepEqual([...actionSrc.matchAll(/executePrivileged\(privileged\.(\w+)/g)].map(m=>m[1]),["chatVoice"]);
 const coreSrc = readFileSync(new URL("../server/src/daily-chat-core.mjs", import.meta.url), "utf8");
 assert.ok(!/AIHOUSE_CHAT|fetch\(|api[_-]?key/i.test(coreSrc));
 console.log("PASS: 4 distinct personas, isolated single prompts, built-in inference wiring, strict validation");
@@ -43,7 +45,8 @@ assert.equal(migrations.at(-1), "0017_unify_daily_chat_gpt.sql");
 const apply = file => sql.exec(readFileSync(new URL("../drizzle/"+file, import.meta.url),"utf8"));
 for (const file of migrations.slice(0,-2)) apply(file);
 const oldTables = sql.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r=>r.name);
-const dumpOld = () => oldTables.map(name=>[name,sql.query(`SELECT * FROM "${name}"`).all()]);
+// 0026 按 Jade 要求删除旧圆桌/辩论记录表，不在「旧表不变」之列。
+const dumpOld = () => oldTables.filter(name=>name!=="private_projects"&&name!=="private_debates").map(name=>[name,sql.query(`SELECT * FROM "${name}"`).all()]);
 const oldBefore = dumpOld();
 apply(migrations.at(-2)); apply(migrations.at(-2)); // repeat 0016
 apply(migrations.at(-1)); apply(migrations.at(-1)); // repeat 0017 on an empty DB

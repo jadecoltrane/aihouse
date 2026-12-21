@@ -62,17 +62,6 @@ export const activity = sqliteTable("activity", {
     .$defaultFn(() => new Date()),
 });
 
-// Private round-table archives never leave app.db. Atomic compare-and-swap by revision.
-export const privateProjects = sqliteTable("private_projects", {
-  id: text("id").primaryKey(),
-  revision: integer("revision").notNull(),
-  payload: text("payload").notNull(),
-});
-
-export const privateDebates = sqliteTable("private_debates",{
-  id:text("id").primaryKey(),revision:integer("revision").notNull(),payload:text("payload").notNull(),
-});
-
 /**
  * 工作台卡片：成员在仓库里做完一步、评审完，由叽（或成员本人经叽）
  * 报一张卡进来。卡点规则：status=waiting 就是真停住，没有超时字段、

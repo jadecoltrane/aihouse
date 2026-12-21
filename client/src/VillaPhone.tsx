@@ -129,6 +129,9 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const [registration,setRegistration]=useState<{draft?:ProjectDraft;visit:number}>({visit:0});
   const [step,setStep]=useState<{id:number;text:string;member:MemberChatId}>();
   const [clearReq,setClearReq]=useState<{channel:Exclude<Channel,"agenda">;signal:number}>();
+  // 桌面右键头像菜单（Jade 2026-12-21）：右键出「删除对话」，
+  // 点了走和手机长按同一套清空确认；手机长按保留。
+  const [avatarMenu,setAvatarMenu]=useState<{channel:Exclude<Channel,"agenda">;x:number;y:number}|null>(null);
   const pressTimer=useRef<number|undefined>(undefined);
   const longPressed=useRef(false);
   // Long-press opens the target chat's clear confirmation without
@@ -174,15 +177,34 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
       },550);
     };
     return <button type="button" key={id}
-      aria-label={label+(count(id)?"，"+count(id)+" 项提醒":"")+(clearable?"，长按清空重开":"")}
+      aria-label={label+(count(id)?"，"+count(id)+" 项提醒":"")+(clearable?"，长按或右键清空重开":"")}
       aria-pressed={channel===id} title={label}
       onPointerDown={startPress} onPointerUp={cancelPress} onPointerLeave={cancelPress}
-      onPointerCancel={cancelPress} onContextMenu={e=>{if(clearable)e.preventDefault();}}
+      onPointerCancel={cancelPress} onContextMenu={e=>{
+        if(!clearable)return;
+        e.preventDefault();cancelPress();
+        setAvatarMenu({channel:id,x:e.clientX,y:e.clientY});
+      }}
       onClick={()=>{if(longPressed.current){longPressed.current=false;return;}chat(id);}}>
       {content}<ChatUnreadBadge count={count(id)}/>
     </button>;
   }
   return <VillaSurface label="别墅手机" onClose={onClose}>
+    {avatarMenu && <>
+      <div className="avatar-menu-backdrop" onClick={()=>setAvatarMenu(null)}
+        onContextMenu={e=>{e.preventDefault();setAvatarMenu(null);}} />
+      <div className="avatar-menu" role="menu" aria-label="对话菜单"
+        style={{left:Math.min(avatarMenu.x,window.innerWidth-170),top:Math.min(avatarMenu.y,window.innerHeight-90)}}
+        onKeyDown={e=>{if(e.key==="Escape")setAvatarMenu(null);}}>
+        <button type="button" role="menuitem" autoFocus className="avatar-menu-delete"
+          onClick={()=>{
+            const id=avatarMenu.channel;setAvatarMenu(null);
+            clearReturn.current=channel!==id?channel:undefined;
+            chat(id);
+            setClearReq(old=>({channel:id,signal:(old?.signal??0)+1}));
+          }}>删除对话</button>
+      </div>
+    </>}
     <div className="phone-body" data-tab={tab}>
       <header>
         <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>

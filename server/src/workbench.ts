@@ -661,7 +661,10 @@ export const workbenchActions = {
       if (summary) {
         const waiting = await db.select({actor:table.actor,title:table.title}).from(table)
           .where(eq(table.status, "waiting"));
-        return { ...reminders(waiting), cards: [], deliveries: [], changes: [], pulses: [] };
+        // 主页「最近动态」只看工作台动态（Jade 2026-12-21）：
+        // summary 带最近 30 条工作台变化，不拉卡片全文。
+        const recentChanges = await db.select().from(changes).orderBy(desc(changes.seq)).limit(30);
+        return { ...reminders(waiting), cards: [], deliveries: [], changes: recentChanges, pulses: [] };
       }
       const recentChanges = await db.select().from(changes).orderBy(desc(changes.seq)).limit(50);
       // Preserve existing recent-card consumers, and never hide a waiting

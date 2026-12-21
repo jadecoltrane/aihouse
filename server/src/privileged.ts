@@ -1,4 +1,7 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
@@ -229,6 +232,21 @@ export const privileged = definePrivilegedContracts({
     request: z.object({}),
     response: z.object({ records: z.array(z.record(z.string(), z.unknown())) }),
     timeoutMs: 10000,
+  },
+  // 聊天语音条 AI 合成（Jade 2026-12-21：自然语音、四人各一
+  // 音色、不用浏览器机械音）：主机侧调本机 tts 合成中文
+  // mp3 回传字节，action 层存 blob 并按文本哈希缓存复用，
+  // 同一句不重复合成。失败回 data:null，action 降级文字。
+  chatVoice: {
+    request: z.object({
+      memberId: z.enum(["chii", "gemini", "grok", "gpt"]),
+      text: z.string().min(1).max(120),
+    }),
+    response: z.object({
+      data: z.string().nullable(),
+      duration: z.number().nullable(),
+    }),
+    timeoutMs: 60000,
   },
 });
 
@@ -478,5 +496,45 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   },
   async privateDebatePull() {
     try { return { records: listPrivateDebateRecords() }; } catch { return { records: [] }; }
+  },
+  async chatVoice({ memberId, text }) {
+    // 四人音色按人设配（Jade 2026-12-21 纠正：Gemini 活泼、
+    // Grok 傲娇毒舌，别配反）：小叽暖而亲近，Gemini 明亮
+    // 活泼语速略快，Grok 利落轻快带点锋，GPT 温和低沉稳。
+    const voices: Record<string, { voice: string; speed: number }> = {
+      chii: { voice: "avocado_v2:MAI_01_zh_cn_2dcea7d1", speed: 100 },
+      gemini: { voice: "avocado_v2:vd_c8_zh_cn_e22f676de729", speed: 108 },
+      grok: { voice: "avocado_v2:vd3_vd2_brittle_fan", speed: 104 },
+      gpt: { voice: "avocado_v2:vd_c8_zh_cn_a19351c1ad4b", speed: 96 },
+    };
+    const pick = voices[memberId];
+    if (!pick) return { data: null, duration: null };
+    const out = join(tmpdir(), `aihouse-voice-${createHash("sha256").update(memberId + text).digest("hex").slice(0, 16)}-${Date.now()}.mp3`);
+    const run = (file: string, args: string[], input?: string) =>
+      new Promise<string>((resolve, reject) => {
+        const child = execFile(file, args, { timeout: 55000 }, (err, stdout) =>
+          err ? reject(err) : resolve(stdout));
+        if (input !== undefined) child.stdin?.end(input);
+      });
+    try {
+      await run("/opt/hatch/bin/tts", [
+        "speak", "--voice", pick.voice, "--language", "zh",
+        "--format", "mp3", "--speed", String(pick.speed),
+        "--output", out, "--text-stdin",
+      ], text);
+      const bytes = readFileSync(out);
+      if (!bytes.length) return { data: null, duration: null };
+      let duration: number | null = null;
+      try {
+        const probe = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]);
+        const parsed = Number.parseFloat(probe.trim());
+        if (Number.isFinite(parsed) && parsed > 0) duration = Math.max(1, Math.round(parsed));
+      } catch { /* 时长测不到就由 action 层按字数估 */ }
+      return { data: bytes.toString("base64"), duration };
+    } catch {
+      return { data: null, duration: null };
+    } finally {
+      try { rmSync(out, { force: true }); } catch { /* 临时文件清不掉不影响结果 */ }
+    }
   },
 });

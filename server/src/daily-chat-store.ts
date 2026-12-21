@@ -1,7 +1,7 @@
 import type { Ctx } from "@hatch/space-sdk";
 import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { CHAT_CHANNELS, chatWindow, pickChatSpeakers, planReplyTimes, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
+import { CHAT_CHANNELS, chatWindow, pickChatSpeakers, planReplyTimes, typingMsFor, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
 
 const table = schema.dailyChatTurns;
 const inputTable = schema.dailyChatInputs;
@@ -20,9 +20,16 @@ type ReadRequest = { channel: ChatChannel; generation: number; seqs?: number[]; 
 export function isAutonomousKind(kind: string): boolean {
   return kind === "catchup_group" || kind === "catchup_direct" || kind === "scheduled_group" || kind === "scheduled_direct";
 }
+type StoredMedia =
+  | { kind: "image"; key: string; url?: string }
+  | { kind: "voice"; key: string; duration: number; url?: string }
+  | { kind: "file"; name: string; text: string };
 function allReplies(row: Row) {
+  // stored 校验保证媒体是落库形态（图片/语音带 key），
+  // 模型侧的 prompt 形态不会进到这里。
   return row.status === "complete" && row.kind !== "work_record"
-    ? validateChatReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true }) : [];
+    ? validateChatReplies(JSON.parse(row.repliesJson), row.conversationId, { stored: true }) as
+      { memberId: ChatMember; content: string; media?: StoredMedia }[] : [];
 }
 function deliveryTimes(row: Row, total: number): number[] {
   const times = JSON.parse(row.replyTimesJson) as number[];
@@ -38,12 +45,33 @@ function toTurn(row: Row, inputs: Input[], now = Date.now()) {
   const replies = allReplies(row);
   const times = deliveryTimes(row, replies.length);
   const visible = times.filter(at => at <= now).length;
+  // 打字气泡（Jade 2026-12-21）：下一条未到气泡的打字窗
+  // [到时-打字时长, 到时) 内亮出打字人；排队/生成中单聊
+  // 知道是谁在打，群聊生成中发言人未定、只亮通用气泡。
+  // 排队期不立刻亮：等一小会儿像真人看见消息再开始打。
+  let typing: { memberId: ChatMember | null } | null = null;
+  let nextTypingAt: number | null = null;
+  const nextReply = replies[visible];
+  if (row.status === "complete" && nextReply) {
+    const typingAt = times[visible]! - typingMsFor(nextReply);
+    if (now >= typingAt) typing = { memberId: nextReply.memberId };
+    else nextTypingAt = typingAt;
+  } else if (row.kind === "jade" && (row.status === "queued" || row.status === "generating")) {
+    const memberId = row.conversationId === "group" ? null : row.conversationId;
+    if (row.status === "generating") typing = { memberId };
+    else {
+      const typingAt = Math.max(row.createdAt + 1800, (row.readyAt ?? now) - 4500);
+      if (now >= typingAt) typing = { memberId };
+      else nextTypingAt = typingAt;
+    }
+  }
   return {
     seq: row.seq, requestId: row.requestId, conversationId: row.conversationId, generation: row.generation,
     kind: row.kind, unreadCount: row.kind === "work_record" ? row.unreadCount : Math.max(0, visible - (replies.length - row.unreadCount)),
     message: row.message, inputs, status: row.status,
     replies: replies.slice(0, visible).map((reply, i) => ({ ...reply, at: times[i]! })),
     replyCount: replies.length, nextReplyAt: times[visible] ?? null,
+    typing, nextTypingAt,
     readyAt: row.readyAt, createdAt: row.createdAt, completedAt: row.completedAt,
     retryable: row.kind === "jade" && (row.status === "failed" || (row.status === "generating" && now - row.updatedAt >= STALE_MS)),
   };
@@ -100,7 +128,15 @@ export async function listDailyChat(ctx: Ctx, { channel, before, after, known }:
   const inputs = await inputsFor(ctx, changed);
   const latest = await conversation(ctx, channel);
   if (latest.generation !== current.generation) return { generation: latest.generation, turns: [], hasMore: false, serverNow: now };
-  return { generation: current.generation, turns: changed.map(row => toTurn(row, inputs(row), now)),
+  const turns = changed.map(row => toTurn(row, inputs(row), now));
+  // 图片/语音字节在 blob 里，列表时换成可直接播放/显示的 URL。
+  await Promise.all(turns.flatMap(t => t.replies).map(async reply => {
+    const media = reply.media;
+    if (media && (media.kind === "image" || media.kind === "voice") && "key" in media) {
+      try { (media as { url?: string }).url = await ctx.blobs?.getUrl(media.key); } catch { /* URL 拿不到时客户端显示文字 */ }
+    }
+  }));
+  return { generation: current.generation, turns,
     ...(reuse ? {order:page.map(row => row.seq)} : {}), hasMore: rows.length > PAGE_SIZE, serverNow: now };
 }
 
@@ -158,7 +194,11 @@ async function historyFor(ctx: Ctx, row: Row, now: number): Promise<History[]> {
       ne(table.kind, "work_record"), lt(table.seq, row.seq), or(eq(table.status, "complete"), eq(table.kind, "jade"))))
     .orderBy(desc(table.seq)).limit(12);
   const inputs = await inputsFor(ctx, rows);
-  return rows.reverse().map(r => ({ messages: inputs(r).map(i => i.message), replies: allReplies(r).slice(0, dueCount(r, now)) }));
+  return rows.reverse().map(r => ({ messages: inputs(r).map(i => i.message),
+    replies: allReplies(r).slice(0, dueCount(r, now)).map(reply => ({
+      memberId: reply.memberId,
+      content: reply.media ? `[${reply.media.kind === "image" ? "图片" : reply.media.kind === "voice" ? "语音" : "文件"}] ${reply.content}` : reply.content,
+    })) }));
 }
 
 // Use only real persisted records, not chat-model claims. No task creation,
@@ -256,7 +296,7 @@ export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: G
   if (!row) return { ok: true };
   try {
     const input = await modelInput(ctx, row, false, now, random);
-    const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count });
+    const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count, stored: true });
     const completedAt = clock();
     const times = planReplyTimes(replies, channel, completedAt, random);
     await db.update(table).set({ status: "complete", repliesJson: JSON.stringify(replies), replyTimesJson: JSON.stringify(times),
@@ -333,7 +373,7 @@ async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, gene
     const input = await modelInput(ctx, row, true, now, random);
     const started = chatWindow(clock());
     if (!started || started.day !== window.day) throw Error("quiet hours");
-    const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count });
+    const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count, stored: true });
     const completedAt = clock();
     const times = planReplyTimes(replies, channel, completedAt, random);
     const end = chatWindow(times[times.length - 1]!);

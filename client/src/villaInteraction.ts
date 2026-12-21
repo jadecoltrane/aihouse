@@ -150,5 +150,30 @@ export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:strin
   // Outside the house: a clean double tap retreats one layer.
   return doubleOutside("outside",s.x,s.y,s.time,pointerType)?"retreat":null;
 }
+/**
+ * 转场手势闸门（Jade 2026-12-21：双击进中景卡、有时直接变成
+ * 双击楼层效果）：一次双击触发进层/退层/只看该层后，飞行
+ * 期间的点击全部吞掉、不记半对。卡的时候人会连点补刀，
+ * 第 3、4 下落在飞行途中，若按新层记账就凑成双击楼层
+ * 穿透过去。闸门按事件时间戳判定：主线程卡住时排队的
+ * 点击时间戳仍在窗内，处理得再晚也吞。拖动/滚轮接管
+ * 镜头时由调用方 clear()，人主动接管后立刻能再点；
+ * 飞行结束后的双击楼层照常（闸门只罩飞行这一段）。
+ */
+export function createTransitionGate(durationMs:number){
+  let until=-Infinity;
+  return {
+    arm(time:number){until=Math.max(until,time+durationMs);},
+    blocked(time:number){return time<until;},
+    clear(){until=-Infinity;},
+  };
+}
+/** 哪些场景动作会换层/换视角、需要罩闸门：进中景、只看
+ *  该层、退一层、点住户进近景。开工作台（journal/projects）
+ *  是开面板不换层，不罩。 */
+export function isLayerAction(action:SceneAction):boolean{
+  return action==="enter-house"||action==="retreat"||
+    action==="f1"||action==="f2"||action==="f3"||isMemberChatId(action);
+}
 export type DayMode = "auto" | "morning" | "day" | "dusk" | "night";
 export function dockRing(status:"working"|"idle",reviewPending=false){return status==="working"?"working":reviewPending?"review":"idle";}

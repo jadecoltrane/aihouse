@@ -8,8 +8,12 @@ import { readFileSync } from "node:fs";
 const scene = readFileSync(new URL("../client/src/scene.tsx", import.meta.url), "utf8");
 assert(scene.includes('document.addEventListener("pointercancel", rescuePointer)'), "pointercancel 兜底缺失");
 assert(scene.includes('window.addEventListener("blur", resetPointers)'), "失焦清零缺失");
-assert(scene.includes("resetPointers();quietOrbitFrames=0"), "切后台清零缺失");
-assert(scene.includes("tween=null;taps.down"), "手指接管飞行缺失");
+assert(scene.includes("resetPointers();picker.hide()"), "切后台清零缺失");
+assert(scene.includes("tween=null;gate.clear();invalidateTap()"), "拖动接管飞行缺失");
+// 转场闸门（2026-12-21）：飞行期间吞点击防连点穿透成双击楼层。
+assert(scene.includes("createTransitionGate(CAMERA_CONFIG.tweenMs)"), "转场闸门缺失");
+assert(scene.includes("gate.blocked(s.time)"), "闸门判定缺失");
+assert(scene.includes("picker.warmPicking(5)"), "拾取 BVH 分帧预热缺失");
 assert(scene.includes('"gesturestart"') && scene.includes('"gesturechange"'), "iOS 页面手势拦截缺失");
 assert(scene.includes("controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }"), "单指/双指映射变了");
 assert(scene.includes('document.removeEventListener("pointercancel", rescuePointer)'), "清理监听缺失");

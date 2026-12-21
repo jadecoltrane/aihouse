@@ -5,31 +5,12 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 
 const FIELDS = actionFields<typeof Actions>();
-import { ProjectDetail, ROUND_STATES } from "./RoundTable";
-import { DebateDetail, DEBATE_LABELS } from "./DebatePanel";
 import { ChatMessage } from "./VillaChat";
 import { SheetSkeleton } from "./SheetSkeleton";
 
 type Meeting = ApiResponse<typeof api, "createWorkbenchMeeting">;
 type ProjectDraft = ApiResponse<typeof api, "draftWorkbenchProject">;
-type View = { kind: "list" } | { kind: "create" } | { kind: "meeting" | "round" | "debate"; id: string };
-
-function LegacyMeetings({ onOpen }: { onOpen: (view: View) => void }) {
-  const projects = useQuery({ queryKey: ["roundTable"], queryFn: () => api.listRoundTable({}), staleTime: 30000, refetchOnWindowFocus: false });
-  const debates = useQuery({ queryKey: ["debates", "archiveOnly"], queryFn: () => api.listDebates({ archiveOnly: true }), staleTime: 30000, refetchOnWindowFocus: false });
-  const items = [
-    ...(projects.data?.projects ?? []).map(p => ({ kind: "round" as const, id: p.id, title: p.question, state: ROUND_STATES[p.state] ?? "旧记录", createdAt: p.createdAt })),
-    ...(debates.data?.debates ?? []).map(d => ({ kind: "debate" as const, id: d.id, title: d.question, state: DEBATE_LABELS[d.state] ?? "旧记录", createdAt: d.createdAt })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return <>
-    {(projects.isPending || debates.isPending) && <SheetSkeleton />}
-    {(projects.isError || debates.isError || projects.data?.publicUnavailable || debates.data?.publicUnavailable) && <p role="alert">部分旧记录暂时打不开。<button onClick={() => { void projects.refetch(); void debates.refetch(); }}>重试</button></p>}
-    {items.map(item => <button key={item.kind + item.id} className="round-project" onClick={() => onOpen({ kind: item.kind, id: item.id })}>
-      <span className={"agenda-tag agenda-tag-" + item.kind}>{item.kind === "round" ? "圆桌" : "辩论"}</span>
-      <span><strong>{item.title}</strong><small>{item.state}</small></span><span>›</span>
-    </button>)}
-    </>;
-}
+type View = { kind: "list" } | { kind: "create" } | { kind: "meeting"; id: string };
 
 function CreateMeeting({ onCreated }: { onCreated: (meeting: Meeting) => void }) {
   const [question, setQuestion] = useState("");
@@ -93,7 +74,6 @@ function MeetingDetail({ meeting, onUpdate, onProjectDraft }: { meeting: Meeting
 export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; onProjectDraft: (draft: ProjectDraft) => void }) {
   const qc = useQueryClient();
   const [view, setView] = useState<View>(initialId ? {kind:"meeting",id:initialId} : { kind: "list" });
-  const [legacyOpen, setLegacyOpen] = useState(false);
   const query = useQuery({ queryKey: ["workbenchMeetings"], queryFn: () => api.listWorkbenchMeetings({}), refetchOnWindowFocus: false });
   const goList = () => setView({ kind: "list" });
   function saveInCache(meeting: Meeting) {
@@ -104,8 +84,6 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
     void qc.invalidateQueries({ queryKey: ["workbenchMeetings"] });
   }
   const back = <button type="button" className="round-back" onClick={goList}>‹ 返回会议</button>;
-  if (view.kind === "round") return <ProjectDetail id={view.id} onBack={goList} />;
-  if (view.kind === "debate") return <DebateDetail id={view.id} onBack={goList} />;
   if (view.kind === "create") return <>{back}<CreateMeeting onCreated={meeting => { saveInCache(meeting); setView({ kind: "meeting", id: meeting.id }); }}/></>;
   if (view.kind === "meeting") {
     if (query.isPending) return <>{back}<SheetSkeleton/></>;
@@ -123,9 +101,5 @@ export function AgendaPanel({ onProjectDraft, initialId }: { initialId?:string; 
     {query.data?.meetings.map(m => <button className="round-project" key={m.id} onClick={() => setView({ kind: "meeting", id: m.id })}>
       <span><strong>{m.question}</strong><small>{m.conclusion ? "已拍板" : m.opinions.length ? "等你拍板" : "等大家表态"}{m.projectDraft || m.todoDraft ? " · 有草稿" : ""}</small></span><span>›</span>
     </button>)}
-    <details className="agenda-history" open={legacyOpen} onToggle={e => setLegacyOpen(e.currentTarget.open)}>
-      <summary>旧圆桌和辩论记录</summary>
-      {legacyOpen && <LegacyMeetings onOpen={setView}/>}
-    </details>
   </section>;
 }

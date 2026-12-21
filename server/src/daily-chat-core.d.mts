@@ -1,6 +1,12 @@
 export type ChatMember = "chii" | "gemini" | "grok" | "gpt";
 export type ChatChannel = "group" | ChatMember;
-export type ChatReply = { memberId: ChatMember; content: string };
+export type ChatMedia =
+  | { kind: "image"; prompt: string }
+  | { kind: "image"; key: string }
+  | { kind: "voice" }
+  | { kind: "voice"; key: string; duration: number }
+  | { kind: "file"; name: string; text: string };
+export type ChatReply = { memberId: ChatMember; content: string; media?: ChatMedia };
 export type ChatHistoryTurn = { message: string; replies: ChatReply[] };
 export const CHAT_PERSONAS: Readonly<Record<ChatMember, { name: string; voice: string }>>;
 export const CHAT_MEMBER_IDS: readonly ChatMember[];
@@ -15,3 +21,5 @@ export function pickChatSpeakers(channel: ChatChannel, autonomous?: boolean, ran
 export function naturalConversationPrompt(channel: ChatChannel, autonomous: boolean, selection: ChatSelection): string;
 export function validateChatReplies(raw: unknown, channel: ChatChannel, options?: { speakerCount?: number; stored?: boolean }): ChatReply[];
 export function planReplyTimes(replies: ChatReply[], channel: ChatChannel, now: number, random?: () => number): number[];
+export function typingMsFor(reply: ChatReply): number;
+export function stripFaceEmoji(text: string): string;

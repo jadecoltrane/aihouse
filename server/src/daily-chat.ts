@@ -1,11 +1,17 @@
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
-import { naturalConversationPrompt } from "./daily-chat-core.mjs";
+import { naturalConversationPrompt, validateChatReplies } from "./daily-chat-core.mjs";
+import { privileged } from "@space/privileged";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
 const generationShape = z.number().int().nonnegative();
 const memberShape = z.enum(["chii", "gemini", "grok", "gpt"]);
-const replyShape = z.object({ memberId: memberShape, content: z.string(), at: z.number() });
+const mediaShape = z.union([
+  z.object({ kind: z.literal("image"), key: z.string(), url: z.string().optional() }),
+  z.object({ kind: z.literal("voice"), key: z.string(), duration: z.number(), url: z.string().optional() }),
+  z.object({ kind: z.literal("file"), name: z.string(), text: z.string() }),
+]);
+const replyShape = z.object({ memberId: memberShape, content: z.string(), at: z.number(), media: mediaShape.optional() });
 const turnShape = z.object({
   seq: z.number(), requestId: z.string(), conversationId: channelShape, generation: generationShape,
   kind: z.enum(["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"]),
@@ -13,18 +19,69 @@ const turnShape = z.object({
   inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number() })),
   status: z.enum(["queued", "generating", "failed", "complete"]),
   replies: z.array(replyShape), replyCount: z.number(), nextReplyAt: z.number().nullable(), readyAt: z.number().nullable(),
+  // 打字气泡：谁正在打（群聊生成中未知发言人时 memberId 为空）、
+  // 何时开始亮（未来时刻客户端到点再拉一次）。
+  typing: z.object({ memberId: memberShape.nullable() }).nullable(),
+  nextTypingAt: z.number().nullable(),
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
 });
+
+async function voiceKey(memberId: string, text: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(memberId + "\n" + text));
+  const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  return `chat-voice/${memberId}/${hash}`;
+}
 
 function generator(ctx: Ctx): Generator {
   return async ({ channel, messages, history, autonomous, selection, facts }) => {
     const schema = z.object({ replies: z.array(z.object({
       memberId: memberShape, content: z.string().min(1).max(120),
+      media: z.union([
+        z.object({ kind: z.literal("image"), prompt: z.string().min(2).max(300) }),
+        z.object({ kind: z.literal("voice") }),
+        z.object({ kind: z.literal("file"), name: z.string().min(1).max(64), text: z.string().min(1).max(2000) }),
+      ]).optional(),
     })).min(selection.count).max(selection.count * 2) });
     const result = await ctx.inference.complete(JSON.stringify({ history, jadeMessages: messages, autonomous, realEvidence: facts }), {
       schema, system: naturalConversationPrompt(channel, autonomous, selection), timeout_secs: 60,
     });
-    return result.replies;
+    // 先过一遍核心校验（无黄豆、媒体整轮至多一条、语音限长），
+    // 再把图片/语音的字节真正生成出来；生成失败只丢媒体、
+    // 留文字，不让整轮聊天作废。
+    const replies = validateChatReplies(result.replies, channel, { speakerCount: selection.count });
+    for (const reply of replies) {
+      const media = reply.media;
+      if (!media) continue;
+      try {
+        if (media.kind === "image" && "prompt" in media) {
+          const made = await ctx.tool.generate_media(
+            media.prompt + "。可爱治愈的插画风格，画面里不要出现任何文字。",
+            { orientation: "square" });
+          reply.media = { kind: "image", key: made.blobKey };
+        } else if (media.kind === "voice" && !("key" in media)) {
+          // 同成员同一句只合成一次：按文本哈希查缓存 blob，
+          // 命中直接复用（时长编码在 key 后缀里）。
+          const base = await voiceKey(reply.memberId, reply.content);
+          const cached = (await ctx.blobs.list(base)).find(b => b.key.startsWith(base + "-"));
+          if (cached) {
+            const duration = Number(cached.key.slice(base.length + 1).replace(/\.mp3$/, "")) || Math.max(1, Math.round(reply.content.length / 4.2));
+            reply.media = { kind: "voice", key: cached.key, duration };
+          } else {
+            const made = await ctx.executePrivileged(privileged.chatVoice,
+              { memberId: reply.memberId, text: reply.content });
+            if (!made.data) { delete reply.media; continue; }
+            const duration = made.duration ?? Math.max(1, Math.round(reply.content.length / 4.2));
+            const key = `${base}-${duration}.mp3`;
+            const bytes = Uint8Array.from(atob(made.data), c => c.charCodeAt(0));
+            await ctx.blobs.put(key, bytes, { contentType: "audio/mpeg" });
+            reply.media = { kind: "voice", key, duration };
+          }
+        }
+      } catch {
+        delete reply.media;
+      }
+    }
+    return replies;
   };
 }
 
@@ -56,12 +113,14 @@ export const dailyChatActions = {
     description: "Claim an eligible stored chat batch and generate at most one simulated reply round. Durable per-bubble delivery timestamps; no work or member wake.",
     request: z.object({ channel: channelShape }),
     response: z.object({ ok: z.boolean() }),
+    privileged: [privileged.chatVoice],
     async handler(ctx, { channel }) { return flushDailyChat(ctx, channel, generator(ctx)); },
   }),
   retryDailyChat: defineAction({
     description: "Explicitly retry a failed chat batch without repeating Jade's messages.",
     request: z.object({ channel: channelShape, generation: generationShape, seq: z.number().int().positive() }),
     response: z.object({ ok: z.boolean() }),
+    privileged: [privileged.chatVoice],
     async handler(ctx, { channel, generation, seq }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, { generation, seq }); },
   }),
   dailyChatUnread: defineAction({
@@ -87,6 +146,7 @@ export const dailyChatActions = {
     description: "On arrival, service stored Jade chat and fill eligible daytime chat windows; never dispatch work.",
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
+    privileged: [privileged.chatVoice],
     async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx)); },
   }),
   dailyChatScheduleStatus: defineAction({
@@ -101,6 +161,7 @@ export const dailyChatActions = {
     description: "Hourly background trigger: service stored Jade messages; autonomous chat follows the shared Shanghai quiet hours, daytime slots, daily cap and unread guard. Scheduled turns keep their source and real delivery times.",
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
+    privileged: [privileged.chatVoice],
     async handler(ctx) {
       const result = await catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled");
       const lastSuccessMs = Date.now();

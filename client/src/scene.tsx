@@ -35,7 +35,7 @@ import { createWeatherEffects, blendWeather } from "./house/weatherEffects";
 import { shanghaiHour, CLEAR_WEATHER, type WeatherMix } from "./weather";
 import { cameraAzimuthDeg } from "./house/views";
 import { loadSavedCameraView, saveCameraView } from "./cameraView";
-import { createTapTracker, createFloorDoubleTap, createPinchRetreat, layerForView, routeVillaTap, type SceneAction } from "./villaInteraction";
+import { createTapTracker, createFloorDoubleTap, createPinchRetreat, createTransitionGate, isLayerAction, layerForView, routeVillaTap, type SceneAction } from "./villaInteraction";
 import { createVillaPicking } from "./villaPicking";
 import {
 CAMERA_CONFIG,
@@ -509,6 +509,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,pickResident:residents.pick,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap(),pinch=createPinchRetreat();
+    // 转场闸门：进层/退层/只看该层/进近景的飞行期间吞点击，
+    // 卡顿时连点补刀的第 3、4 下不许穿透成下一层的双击
+    // （2026-12-21 Jade：双击进中景有时变成双击楼层）。
+    const gate=createTransitionGate(CAMERA_CONFIG.tweenMs);
     const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp});
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
@@ -534,15 +538,15 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if(e.pointerType==="touch")pinch.move(sample(e));
       for(const point of e.getCoalescedEvents?.()??[])if(!taps.move(sample(point)))invalidateTap();
       if(taps.move(sample(e)))e.stopImmediatePropagation();
-      else {tween=null;invalidateTap();}
+      else {tween=null;gate.clear();invalidateTap();}
     };
     const up=(e:PointerEvent)=>{
       const s=sample(e);
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
       // 双指捏合缩小松开结算：退一层（远景已是最外层，照常缩放）。
-      if(e.pointerType==="touch"&&pinch.up(s)
+      if(e.pointerType==="touch"&&pinch.up(s)&&!gate.blocked(s.time)
         &&layerForView(propsRef.current.floorView,propsRef.current.focusMember)!=="far"){
-        invalidateTap();
+        invalidateTap();gate.arm(s.time);
         propsRef.current.onSceneAction("retreat");
       }
       const kind=taps.up(s);
@@ -551,15 +555,22 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         if(kind==="hold"&&propsRef.current.pure)propsRef.current.onSceneAction("restore");
         return;
       }
+      // 飞行途中的点击整下吞掉、不记半对（闸门按事件时间
+      // 判定，卡顿时排队的连点也吞）；拖动接管已在 move
+      // 里清闸门，主动接管后立刻能再点。
+      if(gate.blocked(s.time)){doubleFloor(null,0,0,0);doubleOutside(null,0,0,0);return;}
       const action=picker.pick(s.x,s.y,propsRef.current.floorView,propsRef.current.pure);
       const routed=routeVillaTap(action,s,e.pointerType,propsRef.current.pure,doubleFloor,doubleOutside,
         layerForView(propsRef.current.floorView,propsRef.current.focusMember));
-      if(routed)propsRef.current.onSceneAction(routed);
+      if(routed){
+        if(isLayerAction(routed)){gate.arm(s.time);doubleFloor(null,0,0,0);doubleOutside(null,0,0,0);}
+        propsRef.current.onSceneAction(routed);
+      }
     };
     const cancel=(e:PointerEvent)=>{pinch.cancel(e.pointerId);if(taps.cancel(e.pointerId))invalidateTap();};
     const outsideDown=(e:PointerEvent)=>{if(e.target!==canvas){if(e.pointerType==="touch")outsideTouches.add(e.pointerId);invalidateTap();}};
     const outsideUp=(e:PointerEvent)=>{outsideTouches.delete(e.pointerId);if(e.target!==canvas)cancel(e);};
-    const wheel=()=>{invalidateTap();tween=null;};
+    const wheel=()=>{invalidateTap();gate.clear();tween=null;};
     const noMenu=(e:MouseEvent)=>e.preventDefault();
     canvas.addEventListener("pointerdown",down,true);canvas.addEventListener("pointermove",move,true);canvas.addEventListener("pointerup",up,true);canvas.addEventListener("pointercancel",cancel,true);canvas.addEventListener("lostpointercapture",cancel,true);canvas.addEventListener("contextmenu",noMenu);
     canvas.addEventListener("wheel",wheel,{capture:true,passive:true});
@@ -601,6 +612,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
      *  球坐标绕目标走弧线，不穿房子。 */
     const flyToView = (view: FloorView, room?: RoomName | null) => {
       invalidateTap();
+      // 飞行从这一刻起算闸门（点按触发时已先罩一层，这里
+      // 续到飞行真正结束；设置里选镜头/点头像同样罩）。
+      gate.arm(performance.now());
       // 先清拖动残留的阻尼惯量：飞行途中每帧仍调
       // controls.update()，残留惯量会叠到 tween 上、
       // 飞完还接着滑，看起来像镜头自己跳。
@@ -738,6 +752,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const dynamic=transition!==null||hasActiveWeatherFrame(weather,targetWeather,reduceMotion)||
         (!reduceMotion&&residents.isPilotActive(propsRef.current.floorView,propsRef.current.focusMember));
       const due = shouldPaintScene(now, lastPaint, mobileBudget, false, resumePaint || qualityChanged || renderer.shadowMap.needsUpdate || dayModeChanged, dynamic);
+      // 拾取 BVH 分帧预热：停稳的空帧里每帧建一小片（先大
+      // 后小），双击前大概率已建好，点击不再逐面扫全屋。
+      if(settled&&!tween&&!pointerMoving)picker.warmPicking(5);
       // Once settled, skip controls, wall traversal and picking between paints.
       // Gestures, fly-to, resize and lighting changes bypass the idle gate.
       if (settled && !due && !pointerMoving && !tween && now >= coastUntil && !shadowRefreshQueued) {
@@ -846,8 +863,11 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         }
         trimCoast?.(camera,mobileBudget,!moving);
         settled=mobileBudget&&!moving;
+        // 镜面反射整屋再渲一遍：进中景飞行+墙下沉期间先停，
+        // 到位停稳再恢复，免得过渡动画被反射帧拖卡。
         mirror?.update(renderer,scene,camera,now,
           layerForView(propsRef.current.floorView,propsRef.current.focusMember)!=="far"
+          &&!cameraAnimating&&!cuttingWalls
           &&(propsRef.current.panelHeight??0)<100);
         try { renderer.render(scene, camera); } finally { if(settled)faces.restore(); }
         lastPaint = now;

@@ -2,7 +2,6 @@ import { dailyChatActions } from "./daily-chat";
 import { dispatchActions } from "./dispatch-tasks";
 import { workbenchActions } from "./workbench";
 import { meetingActions } from "./meetings";
-import { debateIndexShape, debateCreateShape, debateViewShape, debateAgentShape, listDebates, createDebateForJade, readDebateForJade, debateAgent } from "./debates-space";
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, count, desc, eq, lt } from "drizzle-orm";
 import {
@@ -12,7 +11,6 @@ listRecentTaskEvents,
 } from "./eventBus";
 import * as schema from "./schema";
 import { privileged } from "@space/privileged";
-import { indexShape, createShape, detailShape, agentShape, listForJade, createForJade, readForJade, chooseForJade, stopForJade, agentCall } from "./projects-space";
 const roomContextShape = z.object({rules: z.array(z.string()), residents: z.array(z.object({id:z.string(),name:z.string(),card:z.string(),reserved:z.boolean().optional()})), mood:z.string(), memories:z.array(z.string())});
 const roomMessageShape = z.object({id:z.string(),seq:z.number(),author:z.string(),time:z.string(),summary:z.string(),body:z.string(),reply_to:z.string().nullable(),spot:z.string(),mood:z.string()});
 const roomContextResult = z.object({context:roomContextShape,tokenUpperBound:z.number(),countKind:z.string()});
@@ -125,23 +123,73 @@ const memberShape = z.object({
   activity: z.enum(["self", "delegated"]).nullable(),
   task: z.string(),
   updated_at: z.string(),
+  /** 队员状态值（Jade 2026-12-21）：饥饿/好感/精力 0–100，
+   *  按真实信号算——作息时钟、工作状态与时长、和 Jade 的
+   *  聊天量与完成量，不编随机数。 */
+  stats: z.object({
+    hunger: z.number(), affection: z.number(), energy: z.number(),
+  }),
 });
+
+const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+/** 每人作息小偏移：小叽起得早、Gemini 夜猫、Grok 晚起、GPT 规律。 */
+const MEMBER_RHYTHM: Record<string, { wake: number; hunger: number }> = {
+  chii: { wake: -0.5, hunger: 4 },
+  gemini: { wake: 1.5, hunger: -2 },
+  grok: { wake: 1, hunger: 7 },
+  "gpt-chat": { wake: 0, hunger: 0 },
+  "gpt-astra": { wake: 0, hunger: 0 },
+};
+async function memberStats(ctx: Ctx, rows: { id: string; status: string; updatedAt: Date }[]) {
+  const db = ctx.db<typeof schema>();
+  const now = Date.now();
+  const shanghai = new Date(now + 8 * 3600000);
+  const hour = shanghai.getUTCHours() + shanghai.getUTCMinutes() / 60;
+  // 好感：和 Jade 的真实聊天量（单聊全算、群聊四人均摊）
+  // + 真实完成量，封顶不刷爆。
+  const inputs = await db.select({
+    channel: schema.dailyChatInputs.conversationId, n: count(),
+  }).from(schema.dailyChatInputs).groupBy(schema.dailyChatInputs.conversationId);
+  const done = await db.select({
+    memberId: schema.milestones.memberId, n: count(),
+  }).from(schema.milestones).groupBy(schema.milestones.memberId);
+  const inputCount = (id: string) =>
+    (inputs.find(i => i.channel === id)?.n ?? 0) +
+    (id.startsWith("gpt") ? (inputs.find(i => i.channel === "gpt")?.n ?? 0) : 0) +
+    (inputs.find(i => i.channel === "group")?.n ?? 0) / 4;
+  const doneCount = (id: string) =>
+    done.filter(d => d.memberId === id || (id.startsWith("gpt") && d.memberId.startsWith("gpt")))
+      .reduce((sum, d) => sum + d.n, 0);
+  const meals = [7.5, 12, 18.5];
+  return new Map(rows.map(row => {
+    const rhythm = MEMBER_RHYTHM[row.id] ?? { wake: 0, hunger: 0 };
+    const dayHour = hour - rhythm.wake;
+    // 精力：清晨满格、白天缓降、深夜见底；工作中再扣，
+    // 连轴转越久扣得越多。
+    let energy = dayHour < 7 ? 22 + Math.max(0, dayHour) * 2
+      : dayHour < 10 ? 88
+      : dayHour < 18 ? 88 - (dayHour - 10) * 3.4
+      : dayHour < 23 ? 61 - (dayHour - 18) * 5
+      : 30;
+    if (row.status === "working") {
+      const mins = Math.max(0, (now - row.updatedAt.getTime()) / 60000);
+      energy -= 10 + Math.min(14, mins / 12);
+    }
+    // 饥饿：距上一餐越久越饿，饭点回落；深夜不饿。
+    const lastMeal = [...meals].reverse().find(m => hour >= m) ?? 18.5 - 24;
+    const hunger = hour < 6.5 ? 18 : (hour - lastMeal) * 17 + rhythm.hunger;
+    const affection = 38 + Math.min(38, inputCount(row.id) * 1.6) + Math.min(22, doneCount(row.id) * 2);
+    return [row.id, {
+      hunger: clamp100(hunger), affection: clamp100(affection), energy: clamp100(energy),
+    }] as const;
+  }));
+}
 
 export const Actions = {
   ...dispatchActions,
   ...workbenchActions,
   ...meetingActions,
   ...dailyChatActions,
-  listDebates:defineAction({description:"List Jade's debate archives; archiveOnly pulls old host progress without sending records to the host.",request:z.object({archiveOnly:z.boolean().optional()}),response:z.object({debates:z.array(debateIndexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicDebateList,privileged.privateDebateSync,privileged.privateDebatePull],handler:listDebates}),
-  createDebate:defineAction({description:"Jade explicitly approves and queues one debate.",request:debateCreateShape,response:debateIndexShape,privileged:[privileged.publicDebateCreate,privileged.privateDebateSync,privileged.privateDebatePull],handler:createDebateForJade}),
-  readDebate:defineAction({description:"Read debate, with blind opening filtered.",request:z.object({id:z.string(),archiveOnly:z.boolean().optional()}),response:debateViewShape,privileged:[privileged.publicDebateRead,privileged.privateDebateSync,privileged.privateDebatePull],async handler(ctx,args){return readDebateForJade(ctx,args.id,args.archiveOnly);}}),
-  debateAgent:defineAction({description:"Host credential only, single microphone operations.",request:debateAgentShape,response:z.object({data:z.unknown()}),privileged:[privileged.verifyMemberToken,privileged.publicDebateList,privileged.publicDebateRead,privileged.publicDebateChange],handler:debateAgent}),
-  listRoundTable: defineAction({description:"List projects in the owner's private space; no dispatch.",request:z.object({}),response:z.object({projects:z.array(indexShape),publicUnavailable:z.boolean()}),privileged:[privileged.publicProjectList],handler:listForJade}),
-  createRoundTable: defineAction({description:"Create a round-table project as the space owner; private by default in UI.",request:createShape,response:indexShape,privileged:[privileged.publicProjectCreate],handler:createForJade}),
-  readRoundTable: defineAction({description:"Owner project view; blind votes filtered until reveal.",request:z.object({id:z.string()}),response:detailShape,privileged:[privileged.publicProjectRead],async handler(ctx,args){return readForJade(ctx,args.id);}}),
-  chooseRoundTable: defineAction({description:"Owner confirms all decision-card choices and freezes the contract.",request:z.object({id:z.string(),revision:z.number(),choices:z.record(z.string(),z.string())}),response:z.object({ok:z.literal(true)}),privileged:[privileged.publicProjectChange],handler:chooseForJade}),
-  stopRoundTable: defineAction({description:"Pause or cancel an unfinished project.",request:z.object({id:z.string(),op:z.enum(["pause","cancel"])}),response:z.object({ok:z.literal(true)}),privileged:[privileged.publicProjectChange],handler:stopForJade}),
-  projectAgent: defineAction({description:"Credentialed round-table agent relay; no wakeup or direct owner actions.",request:agentShape,response:z.object({data:z.unknown()}),privileged:[privileged.verifyMemberToken,privileged.publicProjectList,privileged.publicProjectRead,privileged.publicProjectChange],handler:agentCall}),
   getRoomJournal: defineAction({
     description: "Read the journal for display only; never dispatches or changes member activity.",
     request: z.object({}),
@@ -211,6 +259,7 @@ export const Actions = {
       const totalRows = await db
         .select({ value: count() })
         .from(schema.milestones);
+      const stats = preview ? null : await memberStats(ctx, rows);
       return {
         members: preview ? [] : rows.map((r) => ({
           id: r.id,
@@ -221,6 +270,7 @@ export const Actions = {
           activity: r.activity ?? null,
           task: r.task,
           updated_at: r.updatedAt.toISOString(),
+          stats: stats?.get(r.id) ?? { hunger: 0, affection: 0, energy: 0 },
         })),
         events,
         activity: acts.map((a) => ({
@@ -276,6 +326,7 @@ export const Actions = {
         .orderBy(desc(schema.activity.id))
         .limit(1);
       const a = latest[0];
+      const stats = await memberStats(ctx, rows);
       return {
         members: rows.map((r) => ({
           id: r.id,
@@ -286,6 +337,7 @@ export const Actions = {
           activity: r.activity ?? null,
           task: r.task,
           updated_at: r.updatedAt.toISOString(),
+          stats: stats.get(r.id) ?? { hunger: 0, affection: 0, energy: 0 },
         })),
         latestActivity: a
           ? {

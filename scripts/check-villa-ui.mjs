@@ -1,7 +1,7 @@
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createTapTracker,createFloorDoubleTap,createPinchRetreat,layerForView,retreatView,routeVillaTap,dockRing} from "../client/src/villaInteraction.ts";
+import {createTapTracker,createFloorDoubleTap,createPinchRetreat,createTransitionGate,isLayerAction,layerForView,retreatView,routeVillaTap,dockRing} from "../client/src/villaInteraction.ts";
 import {residentSpots} from "../client/src/villaResidents.ts";
 import {ROOM_FOCUS,dayPhaseForHour} from "../client/src/houseConfig.ts";
 import {clockWeights} from "../client/src/house/continuousEnvironment.ts";
@@ -240,4 +240,24 @@ test("phone uses one header, full-width chat and workbench-only task reminders",
  assert.match(css,/--composer-bottom:calc\(max\(var\(--viewport-hidden\),var\(--safe-bottom\)\) \+ var\(--composer-gap,10px\)\)/);
  assert.match(css,/bottom:calc\(var\(--composer-bottom\) - var\(--composer-gap,10px\)\)/);
  assert.doesNotMatch(css,/--dock-space|villa-tab-inset|villa-dock-probe/);
+});
+
+test("transition gate swallows extra taps during layer flight, never after",()=>{
+ // 双击进中景后卡顿连点：第 3、4 下落在飞行窗内被吞，
+ // 不记半对、凑不成双击楼层；飞行结束后的双击照常。
+ const gate=createTransitionGate(650);
+ assert.equal(gate.blocked(1000),false);
+ gate.arm(1000); // enter-house at t=1000
+ assert.equal(gate.blocked(1100),true,"extra tap during flight swallowed");
+ assert.equal(gate.blocked(1649),true);
+ assert.equal(gate.blocked(1650),false,"arrival tap counts again");
+ // 飞行真正开始时续罩到飞行结束；拖动接管清闸门。
+ gate.arm(1200);assert.equal(gate.blocked(1800),true);assert.equal(gate.blocked(1850),false);
+ gate.arm(2000);gate.clear();assert.equal(gate.blocked(2100),false,"drag takeover reopens taps");
+ assert.equal(isLayerAction("enter-house"),true);
+ assert.equal(isLayerAction("f2"),true);
+ assert.equal(isLayerAction("retreat"),true);
+ assert.equal(isLayerAction("chii"),true);
+ assert.equal(isLayerAction("journal"),false);
+ assert.equal(isLayerAction("projects"),false);
 });
