@@ -736,6 +736,16 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const onOrbitEnd = () => { pointerMoving = false; coastUntil = performance.now() + 340; };
     controls.addEventListener("start", onOrbitStart);
     controls.addEventListener("end", onOrbitEnd);
+    let preview: ReturnType<typeof import("./villaPreview").mountPreview> | undefined;
+    let previewClosed = false;
+    if (process.env.NODE_ENV === "development" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+        new URLSearchParams(location.search).get("villaPreview") === "1") {
+      void import("./villaPreview").then(({mountPreview}) => {
+        if (!previewClosed) preview = mountPreview(renderer, camera, sun, hemi, sky.skyGain);
+      }).catch(error => console.warn("Villa preview unavailable", error));
+    }
+    const drawMain = () => renderer.render(scene, camera);
     // P1-13：相机方位角联动（az 变化 >1.5° 才推一次，避免每帧重启动画）。
     const tick = (now:number) => {
       raf = 0;
@@ -869,7 +879,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
           layerForView(propsRef.current.floorView,propsRef.current.focusMember)!=="far"
           &&!cameraAnimating&&!cuttingWalls
           &&(propsRef.current.panelHeight??0)<100);
-        try { renderer.render(scene, camera); } finally { if(settled)faces.restore(); }
+        try { if (preview) preview.paint(drawMain); else drawMain(); } finally { if(settled)faces.restore(); }
         lastPaint = now;
         resumePaint = false;
       }
@@ -902,6 +912,8 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     syncFrameLoop();
 
     return () => {
+      previewClosed = true;
+      preview?.dispose();
       cancelAnimationFrame(raf);
       observer.disconnect();
       visibilityObserver.disconnect();

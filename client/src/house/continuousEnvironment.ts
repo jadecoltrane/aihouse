@@ -81,7 +81,9 @@ export function createContinuousSky(){
       fallback.generateMipmaps=false;fallback.minFilter=T.LinearFilter;fallback.magFilter=T.LinearFilter;
       fallback.colorSpace=T.SRGBColorSpace;fallback.needsUpdate=true;return fallback;
     });
+  const skyGain = {value: 1};
   const uniforms={
+    skyGain,
     skyInverseProjection:{value:new T.Matrix4()},skyCameraWorld:{value:new T.Matrix4()},
     morningMap:{value:maps[0]},dayMap:{value:maps[1]},duskMap:{value:maps[2]},nightMap:{value:maps[3]},
     weights:{value:new T.Vector4(0,1,0,0)},nightRotation:{value:0},clock:{value:0},
@@ -101,6 +103,7 @@ export function createContinuousSky(){
       }`,
     fragmentShader:`
       uniform sampler2D morningMap,dayMap,duskMap,nightMap;
+      uniform float skyGain;
       uniform vec4 weights;
       uniform float nightRotation,clock;
       uniform vec3 sunDir,moonDir;
@@ -193,7 +196,7 @@ export function createContinuousSky(){
           float fade=smoothstep(.01,.10,d.y)*(1.-weatherCloud)*afterRain*.10;
           col+=vec3(red,green,blue)*fade;
         }
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(col*skyGain,1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -206,7 +209,7 @@ export function createContinuousSky(){
     uniforms.skyInverseProjection.value.copy(camera.projectionMatrixInverse);
     uniforms.skyCameraWorld.value.copy(camera.matrixWorld);
   };
-  return {mesh,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
+  return {mesh,skyGain,set(w:PhaseWeights,rotation:number){uniforms.weights.value.set(...w);uniforms.nightRotation.value=rotation;},
     setBodies(sun:T.Vector3,moon:T.Vector3){uniforms.sunDir.value.copy(sun);uniforms.moonDir.value.copy(moon);},
     setWeather(cloud:number,mist:number,rain=0,snow=0){uniforms.weatherCloud.value=cloud;uniforms.weatherMist.value=mist;uniforms.weatherRain.value=rain;uniforms.weatherSnow.value=snow;},
     setAfterRain(value:number){uniforms.afterRain.value=value;},

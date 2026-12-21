@@ -82,35 +82,15 @@
 .villa-app .villa-phone-button {top:calc(var(--visit-top) + 53px)}
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
 .villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
-/* 顶部高度单一事实源（Jade 2026-12-21 整体审查后收敛：
-   里高外低的根源是三套算法打架——外面色带 12px、里面
-   面板 z100 把色带盖掉只剩奶油底、里面内边距又单独加
-   一次 safe-area-inset-top。现在全站只有一个算法：
-   --safe-top 是顶部安全区的唯一出口，
-   --top-strip-h 是顶部小条的唯一高度（触屏 12px、桌面
-   =safe-top 通常 0），--top-sky 是唯一顶部实色（随昼夜，
-   与 houseConfig PHASE_LOOK.bg / theme-color 同值，检查
-   脚本盯着不许走偏）。宿主状态栏+标题栏那一小条由
-   theme-color 与根衬底实色填满；视口顶小条 fixed 在
-   所有页面之上（z101，主页/聊天室/工作台/近景同一条、
-   同一高度，切页切昼夜缩放都不跳），只挡毛玻璃采样防
-   粉块，不渐隐不模糊不加高；小条以下不叠任何东西，
-   天空/页面完整露出。键盘拉起时小条隐藏（面板顶边
-   padding-top 归零的既有行为不变）。 */
+/* 顶部只留安全区，不给宿主叠加色带。 */
 .hatch-space-root:has(.villa-app){
   --safe-top:env(safe-area-inset-top,0px);
   --top-strip-h:var(--safe-top);
-  --top-sky:#b8dff7;
-  background:var(--top-sky);
+  background:transparent;
 }
 @media (pointer:coarse){
   .hatch-space-root:has(.villa-app){--top-strip-h:max(12px,var(--safe-top))}
 }
-.hatch-space-root:has(.villa-app[data-phase="morning"]){--top-sky:#efc8ce}
-.hatch-space-root:has(.villa-app[data-phase="dusk"]){--top-sky:#7c76a2}
-.hatch-space-root:has(.villa-app[data-phase="night"]){--top-sky:#7e7ea6}
-.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:101;height:var(--top-strip-h);pointer-events:none;background:var(--top-sky)}
-.villa-app:has(.villa-sheet-keyboard) .villa-top-backdrop{display:none}
 .villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
 .villa-surface {
   --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;
@@ -163,7 +143,7 @@
 .phone-city input {flex:1;min-width:0;min-height:var(--tap);border-radius:var(--control-radius);padding:8px;background:var(--quiet)}
 .phone-city>button {display:block;text-align:left;width:100%;border-top:1px solid var(--border)}
 .phone-city small {display:block;margin:8px 0;color:var(--dim)}
-.phone-body>nav {gap:4px;margin:8px 0 var(--panel-gap);padding:4px;border-radius:var(--panel-radius);background:var(--quiet)}
+.phone-body>nav {gap:4px;margin:8px 0 var(--panel-gap);padding:4px;border-radius:var(--panel-radius);background:transparent}
 .phone-body>nav button {flex:1;min-width:0;font-weight:600;font-size:15px}
 .phone-body>nav button,.phone-channels button,.villa-menu-row button {
   position:relative;min-height:var(--tap);border-radius:var(--control-radius);color:var(--dim);

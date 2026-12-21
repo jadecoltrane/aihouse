@@ -22,43 +22,22 @@ for (const map of ["morningMap", "dayMap", "duskMap", "nightMap"]) {
 assert(shader.includes("map.wrapS=T.RepeatWrapping"),
   "longitude must stay periodic so the seam sample wraps");
 
-// 顶部高度单一事实源（Jade 2026-12-21 整体审查：里高外低
-// 根源是三套算法打架——外面色带、里面面板盖掉色带、里面
-// 内边距再加 safe-top）。契约：--safe-top 是
-// env(safe-area-inset-top) 唯一出口（注释外只出现一次），
-// --top-strip-h 唯一高度（触屏 max(12px,safe-top)），小条
-// fixed z101 盖在所有页面之上里外同高、实色无渐变无模糊，
-// 里面内边距用同一 --top-strip-h 不再单独加 safe-top，
-// --top-sky 只在根上定义且与 PHASE_LOOK.bg 同值，死公式
-// （19px/5px 起算的旧 top）不许回来。
+// Transparent chrome keeps the touch inset, without a separate colour layer.
 const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../client/src/villaUI.css", import.meta.url), "utf8");
-const house = readFileSync(new URL("../client/src/houseConfig.ts", import.meta.url), "utf8");
-assert(app.includes('className="villa-top-backdrop"'),
-  "App must render the single top strip");
-assert(app.indexOf('className="villa-top-backdrop"') > app.indexOf("<VillaPhone"),
-  "top strip must render after the phone panel so inside and outside share one height");
-assert(app.includes('meta[name="theme-color"]') && app.includes("PHASE_LOOK[dayPhase].bg"),
-  "App must sync theme-color to the uniform sky colour");
+assert(!app.includes("villa-top-backdrop") && !app.includes('meta[name="theme-color"]'));
+assert(!css.includes("--top-sky") && !css.includes("villa-top-backdrop"));
+assert(/\.phone-body>nav\s*\{[^}]*background:\s*transparent/.test(css));
+assert(/\.hatch-space-root:has\(\.villa-app\)\s*\{[^}]*background:\s*transparent/.test(css));
 assert((css.match(/env\(safe-area-inset-top/g) ?? []).length === 1 &&
   css.includes("--safe-top:env(safe-area-inset-top,0px)"),
   "env(safe-area-inset-top) must have exactly one outlet: --safe-top");
 assert(css.includes("--top-strip-h:var(--safe-top)") &&
   css.includes("--top-strip-h:max(12px,var(--safe-top))") &&
-  css.includes(".villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:101;height:var(--top-strip-h);pointer-events:none;background:var(--top-sky)}") &&
   css.includes("padding:calc(8px + var(--top-strip-h))") &&
-  css.includes(".villa-app:has(.villa-sheet-keyboard) .villa-top-backdrop{display:none}") &&
-  !/\.villa-top-backdrop\{[^}]*linear-gradient/.test(css) &&
   !css.includes("backdrop-filter") &&
   !css.includes("calc(19px +") && !css.includes("calc(5px +"),
-  "one strip height everywhere: 12px solid on touch above every page, no gradient/blur/dead top formulas");
-for (const [phase, hex] of [["morning", "#efc8ce"], ["dusk", "#7c76a2"], ["night", "#7e7ea6"]]) {
-  assert(css.includes(`.hatch-space-root:has(.villa-app[data-phase="${phase}"]){--top-sky:${hex}}`),
-    `top sky colour must follow ${phase} from the root single source`);
-  assert(house.includes(`bg: "${hex}"`), `--top-sky ${phase} must match PHASE_LOOK.bg`);
-}
-assert(!css.includes('.villa-app[data-phase="morning"]{--top-sky'),
-  "--top-sky must not be redefined on .villa-app (root is the single source)");
+  "one shared safe inset, no legacy offsets or blur");
 assert(css.includes(".villa-dock-layer{position:fixed;") &&
   css.includes(".villa-quiet-toggle{position:fixed;") &&
   css.includes(".villa-phone-button,.visit-back {position:fixed;"),

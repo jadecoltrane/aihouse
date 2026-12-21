@@ -97,17 +97,6 @@ export function App() {
     if (isMemberChatId(action)) { openCard(action); return; }
     if (!member) goFloorView(action);
   }, [goFloorView, openCard, member, floorView, close]);
-  // 宿主标题栏若按 theme-color 取色，也给它整幅均匀的昼夜
-  // 天空色，和顶部色带同色，不让它从画布粉色屋顶采样。
-  useEffect(() => {
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.setAttribute("name", "theme-color");
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute("content", PHASE_LOOK[dayPhase].bg);
-  }, [dayPhase]);
   useEffect(() => {
     if (!pure) return;
     const restore = (event: KeyboardEvent) => { if (event.key === "Escape") setPure(false); };
@@ -144,10 +133,6 @@ export function App() {
       weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
       details={chat=><DetailDrawer onChat={chat} house={<HouseSheet/>}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
         weatherMode={weatherMode} onWeatherMode={setWeatherMode}/>}/>}
-    {/* 顶部小条全站一条（单一事实源见 villaUI.css
-        --top-strip-h）：盖在主页/聊天室/工作台/近景之上，
-        里外同一高度，键盘拉起时 CSS 自动隐藏。 */}
-    <div className="villa-top-backdrop" aria-hidden="true"/>
   </div>;
 }
 
