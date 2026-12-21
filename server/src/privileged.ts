@@ -1,6 +1,6 @@
 import { publishDispatchFile, submitDispatchFile, stopDispatchFile } from "./dispatch-files.mjs";
 import { voiceProfile } from "./chatVoice";
-import { readFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -168,18 +168,40 @@ export const privileged = definePrivilegedContracts({
     }),
     timeoutMs: 60000,
   },
-  // 最近提交动态（Jade 2026-12-21）：读仓库提交记录，
-  // 先 fetch 拿外部推送，失败就读本地；读不到回空+明说。
+  // 最近提交动态（Jade 2026-12-21）：同步所有项目仓库，
+  // 项目-仓库对应由工作台登记派生后传入；逐仓先 fetch
+  // 拿外部推送，失败读本地；没本地克隆/读不到逐仓明说。
   workbenchCommits: {
-    request: z.object({ limit: z.number().int().min(1).max(100).default(60) }),
+    request: z.object({
+      repos: z.array(z.object({
+        project: z.string().min(1).max(60),
+        repo: z.string().regex(/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/),
+      })).max(30),
+      limit: z.number().int().min(1).max(100).default(60),
+    }),
     response: z.object({
       fetched: z.boolean(),
       commits: z.array(z.object({
         sha: z.string(), author: z.string(), subject: z.string(),
-        area: z.string(), committedAt: z.number(),
+        area: z.string(), project: z.string(), repo: z.string(),
+        committedAt: z.number(),
+      })),
+      repos: z.array(z.object({
+        project: z.string(), repo: z.string(),
+        status: z.enum(["ok", "no-clone", "fetch-failed", "error"]),
+        detail: z.string(),
       })),
     }),
-    timeoutMs: 45000,
+    timeoutMs: 120000,
+  },
+  // 协作队列导出（Jade 2026-12-21 批准）：工作台单一源
+  // 生成的标记区写回 Memory 仓库
+  // Meta/collaboration/协作队列.md，标记区外历史内容保留；
+  // 提交推送，失败回 ok:false 明说不静默。
+  workbenchQueueExport: {
+    request: z.object({ markdown: z.string().min(1).max(60000) }),
+    response: z.object({ ok: z.boolean(), detail: z.string() }),
+    timeoutMs: 90000,
   },
 });
 
@@ -436,21 +458,15 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       try { rmSync(out, { force: true }); } catch { /* 临时文件清不掉不影响结果 */ }
     }
   },
-  async workbenchCommits({ limit }) {
+  async workbenchCommits({ repos, limit }) {
     const home = process.env.HOME ?? "";
-    const repo = process.env.AIHOUSE_REPO_DIR
-      ?? (home ? join(home, "workspace/ts-spaces/ai-xiao-tuan-dui") : "");
-    if (!repo || !existsSync(join(repo, ".git")))
-      return { fetched: false, commits: [] };
-    const run = (args: string[], timeout: number) =>
+    const git = (dir: string, args: string[], timeout: number) =>
       new Promise<string>((resolve, reject) => {
-        execFile("git", ["-C", repo, ...args],
+        execFile("git", ["-C", dir, ...args],
           { timeout, maxBuffer: 8 * 1024 * 1024 },
           (err, stdout) => err ? reject(err) : resolve(stdout));
       });
-    let fetched = false;
-    try { await run(["fetch", "--quiet", "origin", "main"], 20000); fetched = true; }
-    catch { /* 离线/无远程就读本地提交，不冒充已同步外部推送 */ }
+    // 区域标签只对 aihouse 的目录结构有意义，其他仓库留空。
     const areaOf = (files: string[]) => {
       const rules: Array<[RegExp, string]> = [
         [/client\/src\/(house\/|scene)/, "别墅场景"],
@@ -468,24 +484,121 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
           if (re.test(f)) { counts.set(label, (counts.get(label) ?? 0) + 1); break; }
       return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "仓库";
     };
+    // 本地克隆定位：aihouse 是空间本体；其他仓库找
+    // ~/workspace/clones/<仓库名>，并核对远程确实是登记的
+    // 仓库，对不上不读、不猜。
+    const locate = async (repo: string): Promise<string> => {
+      const name = repo.split("/")[1] ?? "";
+      const candidates = [
+        ...(repo === "jadecoltrane/aihouse"
+          ? [process.env.AIHOUSE_REPO_DIR ?? (home ? join(home, "workspace/ts-spaces/ai-xiao-tuan-dui") : "")]
+          : []),
+        ...(home ? [join(home, "workspace/clones", name)] : []),
+      ].filter(Boolean);
+      for (const dir of candidates) {
+        if (!existsSync(join(dir, ".git"))) continue;
+        try {
+          const remote = (await git(dir, ["remote", "get-url", "origin"], 10000)).trim();
+          if (remote.toLowerCase().includes(repo.toLowerCase())) return dir;
+        } catch { /* 无远程的克隆不认 */ }
+      }
+      return "";
+    };
+    const commits: Array<{ sha: string; author: string; subject: string; area: string; project: string; repo: string; committedAt: number }> = [];
+    const repoStates: Array<{ project: string; repo: string; status: "ok" | "no-clone" | "fetch-failed" | "error"; detail: string }> = [];
+    let anyFetched = false;
+    for (const { project, repo } of repos) {
+      const dir = await locate(repo);
+      if (!dir) {
+        repoStates.push({ project, repo, status: "no-clone",
+          detail: `主机上没有 ${repo} 的本地克隆，提交动态同步不了` });
+        continue;
+      }
+      let fetched = false;
+      try { await git(dir, ["fetch", "--quiet", "origin", "main"], 20000); fetched = true; anyFetched = true; }
+      catch { /* 离线/无远程就读本地提交，不冒充已同步外部推送 */ }
+      try {
+        const refs = fetched ? ["HEAD", "origin/main"] : ["HEAD"];
+        const out = await git(dir, ["log", ...refs, `-n${limit}`,
+          "--date=unix", "--format=%x1e%H%x1f%an%x1f%ad%x1f%s", "--name-only"], 20000);
+        for (const block of out.split("\x1e").map(b => b.trim()).filter(Boolean)) {
+          const [head = "", ...files] = block.split("\n");
+          const [sha = "", author = "", at = "0", subject = ""] = head.split("\x1f");
+          const committedAt = Number(at) * 1000;
+          if (!sha || committedAt <= 0) continue;
+          commits.push({ sha, author, subject: subject.slice(0, 200),
+            area: repo === "jadecoltrane/aihouse" ? areaOf(files.filter(Boolean)) : "",
+            project, repo, committedAt });
+        }
+        repoStates.push({ project, repo,
+          status: fetched ? "ok" : "fetch-failed",
+          detail: fetched ? "" : "拉取远程失败，只同步了本地提交" });
+      } catch {
+        repoStates.push({ project, repo, status: "error", detail: "读取提交记录失败" });
+      }
+    }
+    // 每仓各取 limit 条，不按总量截断：活跃仓库不能把
+    // 其他项目的提交挤出账本。
+    commits.sort((a, b) => b.committedAt - a.committedAt);
+    return { fetched: anyFetched, commits, repos: repoStates };
+  },
+
+  async workbenchQueueExport({ markdown }) {
+    const home = process.env.HOME ?? "";
+    const git = (dir: string, args: string[], timeout: number) =>
+      new Promise<string>((resolve, reject) => {
+        execFile("git", ["-C", dir, ...args],
+          { timeout, maxBuffer: 8 * 1024 * 1024 },
+          (err, stdout, stderr) => err
+            ? reject(new Error((stderr || err.message).trim().slice(0, 300)))
+            : resolve(stdout));
+      });
+    const candidates = [
+      process.env.AIHOUSE_MEMORY_DIR ?? "",
+      ...(home ? [join(home, "workspace/clones/memory-weekly-20261206"),
+        join(home, "workspace/clones/Memory")] : []),
+    ].filter(Boolean);
+    let dir = "";
+    for (const candidate of candidates) {
+      if (!existsSync(join(candidate, ".git"))) continue;
+      try {
+        const remote = (await git(candidate, ["remote", "get-url", "origin"], 10000)).trim();
+        if (/jadecoltrane\/Memory(\.git)?$/i.test(remote)) { dir = candidate; break; }
+      } catch { /* 继续找下一个 */ }
+    }
+    if (!dir) return { ok: false, detail: "主机上找不到 Memory 仓库的本地克隆，队列没导出" };
     try {
-      // 本地未推的提交与外部已推的都要进动态：读 HEAD 与
-      // origin/main 的并集（fetch 失败时只读本地）。
-      const refs = fetched ? ["HEAD", "origin/main"] : ["HEAD"];
-      const out = await run(["log", ...refs, `-n${limit}`,
-        "--date=unix", "--format=%x1e%H%x1f%an%x1f%ad%x1f%s", "--name-only"], 20000);
-      const commits = out.split("\x1e").map(b => b.trim()).filter(Boolean).map(block => {
-        const [head = "", ...files] = block.split("\n");
-        const [sha = "", author = "", at = "0", subject = ""] = head.split("\x1f");
-        return {
-          sha, author, subject: subject.slice(0, 200),
-          area: areaOf(files.filter(Boolean)),
-          committedAt: Number(at) * 1000,
-        };
-      }).filter(c => c.sha && c.committedAt > 0);
-      return { fetched, commits };
-    } catch {
-      return { fetched, commits: [] };
+      const branch = (await git(dir, ["branch", "--show-current"], 10000)).trim();
+      if (branch !== "main")
+        return { ok: false, detail: `Memory 本地克隆不在 main 分支（当前 ${branch || "游离"}），没敢动它，队列没导出` };
+      await git(dir, ["fetch", "--quiet", "origin", "main"], 30000);
+      await git(dir, ["merge", "--ff-only", "origin/main"], 30000);
+      const rel = "Meta/collaboration/协作队列.md";
+      const file = join(dir, rel);
+      const old = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const startMark = "<!-- workbench-queue:generated:start -->";
+      const endMark = "<!-- workbench-queue:generated:end -->";
+      let next: string;
+      if (old.includes(startMark) && old.includes(endMark)) {
+        next = old.slice(0, old.indexOf(startMark)) + markdown
+          + old.slice(old.indexOf(endMark) + endMark.length);
+      } else if (old.trim()) {
+        // 首次导出：旧手维护内容（想法池等）整段保留在
+        // 标记区下方，不丢数据。
+        next = markdown + "\n\n---\n\n## 历史手维护内容（首次导出时保留）\n\n" + old.trim() + "\n";
+      } else {
+        next = markdown + "\n";
+      }
+      if (next === old) return { ok: true, detail: "队列文件已是最新，无需更新" };
+      mkdirSync(join(dir, "Meta/collaboration"), { recursive: true });
+      writeFileSync(file, next);
+      await git(dir, ["add", "--", rel], 10000);
+      await git(dir, ["-c", "user.name=小叽", "-c", "user.email=coltrane.jade@gmail.com",
+        "commit", "-m", "协作队列自动导出：工作台单一源同步项目/仓库/下一步/负责人", "--", rel], 30000);
+      await git(dir, ["push", "origin", "main"], 60000);
+      return { ok: true, detail: "已导出到 Memory 仓库并推送" };
+    } catch (error) {
+      return { ok: false, detail: "导出失败：" + (error instanceof Error ? error.message : String(error)).slice(0, 300) };
     }
   },
 });

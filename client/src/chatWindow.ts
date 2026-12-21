@@ -23,7 +23,11 @@ export function bufferFor(channel: string, generation: number): Buffer {
     try {
       const data = JSON.parse(sessionStorage.getItem(key(channel)) ?? "null");
       if (data && Number.isSafeInteger(data.generation) && typeof data.draft === "string" && Array.isArray(data.pending)) {
-        b = { generation: data.generation, draft: data.draft, pending: data.pending.map((p: Pending) => ({ ...p, state: "failed" })) };
+        // 旧版待发语音（发语音功能已撤）：恢复时直接丢弃，
+        // 不许把占位「[语音]」当普通文字重发。
+        b = { generation: data.generation, draft: data.draft, pending: data.pending
+          .filter((p: Pending & { voice?: unknown; voiceDuration?: unknown }) => !p.voice && !p.voiceDuration)
+          .map((p: Pending) => ({ ...p, state: "failed" as const })) };
       }
     } catch { /* In-memory fallback in private webviews. */ }
   }

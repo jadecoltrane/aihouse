@@ -124,5 +124,5 @@ test("界面与服务端接线：确认后才提交，带请求号；同号去�
   const server = read("server/src/dispatch-tasks.ts");
   assert.match(server, /requestId:z\.string\(\)\.trim\(\)\.min\(8\)\.max\(80\)/);
   assert.match(server, /sameRequest\(prior/);
-  assert.match(read("server/src/workbench.ts"), /privileged: \[privileged\.workbenchProjectRoles\]/);
+  assert.match(read("server/src/workbench.ts"), /privileged: \[privileged\.workbenchProjectRoles, privileged\.workbenchQueueExport\]/);
 });

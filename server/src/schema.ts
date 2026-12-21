@@ -133,9 +133,23 @@ export const workbenchCommits = sqliteTable("workbench_commits", {
   author: text("author").notNull(),
   subject: text("subject").notNull(),
   area: text("area").notNull().default(""),
+  // 多仓库提交动态（2026-12-21）：项目-仓库对应只从工作台
+  // 项目登记派生，同步时把项目名与仓库一并落账。
+  project: text("project").notNull().default(""),
+  repo: text("repo").notNull().default(""),
   committedAt: integer("committed_at").notNull(),
   syncedAt: integer("synced_at").notNull().default(0),
 }, t => [index("workbench_commit_time").on(t.committedAt)]);
+
+/** 协作队列导出状态（单行 id=1）：工作台单一源自动导出到
+ *  Memory 仓库 Meta/collaboration/协作队列.md 的最近结果，
+ *  失败明说不静默（2026-12-21 Jade 批准队列改造）。 */
+export const workbenchQueueExport = sqliteTable("workbench_queue_export", {
+  id: integer("id").primaryKey(),
+  at: integer("at").notNull().default(0),
+  ok: integer("ok").notNull().default(0),
+  detail: text("detail").notNull().default(""),
+});
 
 // Local navigation journal, never the authority for executing a decision.
 export const workbenchChanges = sqliteTable("workbench_changes", {

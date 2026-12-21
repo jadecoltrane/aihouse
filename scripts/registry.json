@@ -66,6 +66,7 @@
   "check-settled-faces",
   "check-shopping-walk",
   "check-team-seats",
+  "check-workbench-queue",
   "check-workbench-review",
   "check-workbench-step2",
   "check-workbench-timeline",

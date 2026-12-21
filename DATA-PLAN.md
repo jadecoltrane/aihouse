@@ -6,6 +6,7 @@
 
 - 团队成员状态/动态/完成记录：本空间数据库（`members` / `activity` / `milestones` / `task_events`），由 `setMemberStatus` 写入，页面轮询 `getMemberStatus` 读取；`getTeam` 客户端仅借类型，保留作外部入口（小叽经 action 读动态/完成记录；2026-12-21 核查后明确保留，不删）。
 - 工作台卡片与项目台账：`workbench_cards`（0012/0013/0015）、`workbench_projects`（0014/0028）、同步快照（0029）。新卡禁止附截图；`waiting` 无超时；`seen=0` 拒绝拍板。
+- 协作队列单一源（2026-12-21 Jade 批准）：工作台项目/仓库/下一步/负责人为源，变化后自动导出人话标记区到 Memory 仓库 `Meta/collaboration/协作队列.md`（privileged 写本地克隆并推送，标记区外历史手维护内容保留，失败落 `workbench_queue_export` 明说）；最近提交动态同步所有登记仓库、每条标项目名，缺登记/无本地克隆明说不猜（0031/0032）。
 - 拍板唤醒（全私有）：先落 `app.db`，再经 privileged 写主机私有 `state/workbench-decision-outbox.json`（0600，绝不进公开分支）；失败留 `decision_event_pending=1` 补写。状态桥 5 秒轮询去重后路由/敲门铃。状态目录唯一解析：`server/src/state-dir.mjs`（AIHOUSE_STATE_DIR 优先）。
 - 迁移时间戳纪律：`drizzle/meta/_journal.json` 的 `when` 单调递增且大于线上已记录最大值，否则新迁移被误判已应用而永久跳过（2026-12-17 0021 教训）。只加新迁移，不改已应用迁移。
 - 日常聊天：回屋补聊与后台定时共用 `daily-chat-store` 的 chatWindow（上海 23:00–07:00 免打扰、白天三时段）、frequency claim（群聊≤3 轮/天、私聊≤1 次/人/天）与未读不重发。附件真进推理（文本解码、图片视觉、PDF 明说读不了）；清空删旧代次行与独占 blob。

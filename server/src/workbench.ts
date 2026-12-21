@@ -26,10 +26,49 @@ import { classifyHarvest, sendDecisionEvent, sendHarvestEvent } from "./workbenc
 import { criteriaShape, ensureAndSyncProjects, listProjectsSnapshot, normalizeProjectSteps, parseProjectSteps, projectRowToOut, projectShape, projectsTable, revision, rolesShape } from "./workbench/projects";
 import { heartbeatShape, receiptShape } from "./workbench/reports";
 import { changeShape, changes, readWorkbenchSnapshot, syncWorkbench } from "./workbench/sync";
+import { exportWorkbenchQueue, normalizeRepo, queueExportState } from "./workbench/queue-export";
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
 import { and, desc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
+
+const repoSyncShape = z.object({
+  project: z.string(), repo: z.string(),
+  status: z.enum(["ok", "no-clone", "fetch-failed", "error"]),
+  detail: z.string(),
+});
+
+/** 项目-仓库对应只从工作台登记派生（单一源）：填了仓库
+ *  的进同步名单，没填的明说缺登记，不猜仓库名。 */
+function projectRepos(projects: Awaited<ReturnType<typeof listProjectsSnapshot>>) {
+  const repos: Array<{ project: string; repo: string }> = [];
+  const missingRepo: string[] = [];
+  for (const p of projects) {
+    const repo = normalizeRepo(p.repo);
+    if (repo) repos.push({ project: p.name, repo });
+    else missingRepo.push(p.name);
+  }
+  return { repos, missingRepo };
+}
+
+async function syncAllRepoCommits(ctx: Parameters<typeof listProjectsSnapshot>[0],
+  known?: Awaited<ReturnType<typeof listProjectsSnapshot>>) {
+  const projects = known ?? await listProjectsSnapshot(ctx);
+  const { repos, missingRepo } = projectRepos(projects);
+  const { fetched, commits, repos: repoStates } =
+    await ctx.executePrivileged(privileged.workbenchCommits, { repos, limit: 30 });
+  const db = ctx.db<typeof schema>();
+  const now = Date.now();
+  for (const c of commits)
+    await db.insert(schema.workbenchCommits)
+      .values({ ...c, syncedAt: now })
+      .onConflictDoUpdate({ target: schema.workbenchCommits.sha,
+        set: { author: c.author, subject: c.subject, area: c.area,
+          project: c.project, repo: c.repo,
+          committedAt: c.committedAt, syncedAt: now } });
+  return { synced: commits.length, fetched, syncedAt: now,
+    repos: repoStates, missingRepo };
+}
 
 export const workbenchActions = {
   syncWorkbenchHost: defineAction({
@@ -51,64 +90,77 @@ export const workbenchActions = {
     async handler(ctx){return syncWorkbench(ctx);},
   }),
 
-  // 最近提交动态（Jade 2026-12-21）：每次提交都出现一条，
-  // 不管从对话派活、builder 还是外部 AI 推送来。刷新进度
-  // 时同步；打开工作台时超过 5 分钟没同步也自动补一次。
+  // 最近提交动态（Jade 2026-12-21）：同步所有项目仓库，
+  // 不只 aihouse。项目-仓库对应只从工作台项目登记派生，
+  // 不另手工登记；没填仓库的项目明说缺登记、不猜。每条
+  // 动态标项目名。刷新进度时同步；打开工作台超过 5 分钟
+  // 没同步也自动补一次。
   syncWorkbenchCommits: defineAction({
-    description: "Sync recent repository commits into the workbench activity ledger (fetches origin first, falls back to local).",
+    description: "Sync recent commits from every registered project repository into the workbench ledger, labelled by project; projects without a registered repo are reported, never guessed.",
     request: z.object({}),
-    response: z.object({ synced: z.number(), fetched: z.boolean(), syncedAt: z.number() }),
+    response: z.object({ synced: z.number(), fetched: z.boolean(), syncedAt: z.number(),
+      repos: z.array(repoSyncShape), missingRepo: z.array(z.string()) }),
     privileged: [privileged.workbenchCommits],
     async handler(ctx) {
-      const { fetched, commits } = await ctx.executePrivileged(privileged.workbenchCommits, { limit: 60 });
-      const db = ctx.db<typeof schema>();
-      const now = Date.now();
-      for (const c of commits)
-        await db.insert(schema.workbenchCommits)
-          .values({ ...c, syncedAt: now })
-          .onConflictDoUpdate({ target: schema.workbenchCommits.sha,
-            set: { author: c.author, subject: c.subject, area: c.area, committedAt: c.committedAt, syncedAt: now } });
+      const r = await syncAllRepoCommits(ctx);
       ctx.invalidateQueries(["workbenchCommits"]);
-      return { synced: commits.length, fetched, syncedAt: now };
+      return r;
     },
   }),
   listWorkbenchCommits: defineAction({
-    description: "List recent repository commits for the workbench activity feed, newest first; auto-syncs when stale.",
+    description: "List recent commits from all project repositories for the workbench feed, newest first, each labelled with its project; auto-syncs when stale and reports queue-export state.",
     request: z.object({}),
     response: z.object({
       commits: z.array(z.object({
         sha: z.string(), author: z.string(), subject: z.string(),
-        area: z.string(), committedAt: z.number(),
+        area: z.string(), project: z.string(), repo: z.string(),
+        committedAt: z.number(),
       })),
       syncedAt: z.number(), fetched: z.boolean(),
+      repos: z.array(repoSyncShape), missingRepo: z.array(z.string()),
+      queueExport: z.object({ at: z.number(), ok: z.boolean(), detail: z.string() }),
     }),
     privileged: [privileged.workbenchCommits],
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
+      const projects = await listProjectsSnapshot(ctx);
+      const { repos, missingRepo } = projectRepos(projects);
       const [latest] = await db.select({ at: max(schema.workbenchCommits.syncedAt) })
         .from(schema.workbenchCommits);
       let fetched = false;
+      let repoStates: z.infer<typeof repoSyncShape>[] = [];
       if (!latest?.at || Date.now() - latest.at > 5 * 60_000) {
         try {
-          const r = await ctx.executePrivileged(privileged.workbenchCommits, { limit: 60 });
-          fetched = r.fetched;
-          const now = Date.now();
-          for (const c of r.commits)
-            await db.insert(schema.workbenchCommits)
-              .values({ ...c, syncedAt: now })
-              .onConflictDoUpdate({ target: schema.workbenchCommits.sha,
-                set: { author: c.author, subject: c.subject, area: c.area, committedAt: c.committedAt, syncedAt: now } });
+          const r = await syncAllRepoCommits(ctx, projects);
+          fetched = r.fetched; repoStates = r.repos;
         } catch { /* 同步失败就显示账本里已有的，不装新鲜 */ }
       }
       const rows = await db.select().from(schema.workbenchCommits)
-        .orderBy(desc(schema.workbenchCommits.committedAt)).limit(30);
+        .orderBy(desc(schema.workbenchCommits.committedAt)).limit(40);
       const [syncRow] = await db.select({ at: max(schema.workbenchCommits.syncedAt) })
         .from(schema.workbenchCommits);
+      // 项目名以工作台当前登记为准（改名后旧动态跟随），
+      // 对不上登记的旧行保留落账时的名字。
+      const nameByRepo = new Map(repos.map(r => [r.repo, r.project]));
       return {
-        commits: rows.map(r => ({ sha: r.sha, author: r.author, subject: r.subject, area: r.area, committedAt: r.committedAt })),
+        commits: rows.map(r => ({ sha: r.sha, author: r.author, subject: r.subject,
+          area: r.area, repo: r.repo,
+          project: nameByRepo.get(r.repo) ?? r.project ?? "",
+          committedAt: r.committedAt })),
         syncedAt: syncRow?.at ?? 0, fetched,
+        repos: repoStates, missingRepo,
+        queueExport: await queueExportState(ctx),
       };
     },
+  }),
+  // 协作队列手动重导出：工作台变化后自动导出，这里给
+  // 失败后重试和首次导出一个明确入口，成败明说。
+  exportWorkbenchQueue: defineAction({
+    description: "Export the workbench (single source for projects/repos/next step/owner) to the Memory repo collaboration queue file now; reports success or the exact failure.",
+    request: z.object({}),
+    response: z.object({ at: z.number(), ok: z.boolean(), detail: z.string() }),
+    privileged: [privileged.workbenchQueueExport],
+    async handler(ctx) { return exportWorkbenchQueue(ctx); },
   }),
   listWorkbenchCards: defineAction({
     description:
@@ -240,6 +292,7 @@ export const workbenchActions = {
       milestoneInterval: z.number().int().min(1).max(6).default(3),
     }),
     response: projectShape,
+    privileged: [privileged.workbenchQueueExport],
     async handler(ctx, args) {
       assertPlainWords({
         项目名: args.name,
@@ -294,6 +347,7 @@ export const workbenchActions = {
       const out = projectRowToOut(inserted);
       ctx.invalidateQueries(["workbenchCards"]);
       ctx.invalidateQueries(["workbenchProjects"]);
+      await exportWorkbenchQueue(ctx);
       return out;
     },
   }),
@@ -327,7 +381,7 @@ export const workbenchActions = {
       confirmProgress: z.boolean().optional(),
     }),
     response: projectShape,
-    privileged: [privileged.workbenchProjectRoles],
+    privileged: [privileged.workbenchProjectRoles, privileged.workbenchQueueExport],
     async handler(ctx, args) {
       const roles = args.roles ? normalizeProjectRoles(args.roles) : null;
       const roleProblems = roles ? checkProjectRoles(roles) : [];
@@ -408,6 +462,7 @@ export const workbenchActions = {
           .catch(() => ({ ok: false }));
         if (!synced.ok) throw Error("角色已保存在工作台，但还没同步到主机；新开工仍按旧分工。稍后再点一次保存。");
       }
+      await exportWorkbenchQueue(ctx);
       return out;
     },
   }),
@@ -435,6 +490,7 @@ export const workbenchActions = {
         .optional(),
     }),
     response: cardShape,
+    privileged: [privileged.workbenchQueueExport],
     async handler(ctx, args) {
       // actor 白名单（审计 P0）：报卡人只能是团队成员，
       // 不能任意字符串伪造。owner 守卫之外再收一层。
@@ -479,6 +535,7 @@ export const workbenchActions = {
         .returning();
       if (!row) throw Error("卡没报上，再试一次。");
       ctx.invalidateQueries(["workbenchCards"]);
+      await exportWorkbenchQueue(ctx);
       return toOut(ctx, row);
     },
   }),
@@ -561,7 +618,7 @@ export const workbenchActions = {
       note: z.string().trim().max(1000).optional(),
     }),
     response: cardShape,
-    privileged: [privileged.workbenchDecision],
+    privileged: [privileged.workbenchDecision, privileged.workbenchQueueExport],
     async handler(ctx, args) {
       const row = await readRow(ctx, args.id);
       checkDecision(row, args);
@@ -618,6 +675,7 @@ export const workbenchActions = {
         .where(eq(table.id, args.id))
         .limit(1);
       ctx.invalidateQueries(["workbenchCards"]);
+      await exportWorkbenchQueue(ctx);
       return toOut(ctx, fresh ?? next);
     },
   }),
