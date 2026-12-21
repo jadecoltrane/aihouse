@@ -498,7 +498,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,pickResident:residents.pick,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap(),pinch=createPinchRetreat();
-    const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
+    const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp});
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
     // 点击作废只来自手势本身：指针位移超阈值（tap tracker）、第二指/
@@ -510,9 +510,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // gesture leaves it, do not swallow any movement, including multi-touch.
     const down=(e:PointerEvent)=>{
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
-      // 飞行中按下先停住镜头，这次点击照常算数，不再因「正在飞」被判无效。
-      tween=null;
-      if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))invalidateTap();
+      // A spare tap after a fast double tap must not stop the flight.
+      // Only a drag, pinch or wheel takes control of the camera.
+      if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey,
+        e.pointerType==="touch"&&layerForView(propsRef.current.floorView,propsRef.current.focusMember)==="far"))invalidateTap();
       if(e.pointerType==="touch")pinch.down(sample(e));
       picker.hide();
     };
@@ -522,7 +523,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if(e.pointerType==="touch")pinch.move(sample(e));
       for(const point of e.getCoalescedEvents?.()??[])if(!taps.move(sample(point)))invalidateTap();
       if(taps.move(sample(e)))e.stopImmediatePropagation();
-      else invalidateTap();
+      else {tween=null;invalidateTap();}
     };
     const up=(e:PointerEvent)=>{
       const s=sample(e);
