@@ -501,8 +501,8 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     // 四人音色 Jade 2026-12-21 定版：小叽=Mellow Saxophone
     // （avocado_v2:Lily，美式、顺滑、友好）；Gemini=Enduring
     // Mitten（同名 ID，美式/中音域/Sympathetic），人设活泼
-    // 不变、语速略快；GPT=Practical Map（vdc_NOID21，美式、
-    // 中音域，先定 Elegant Pendant 后改此音色），人设温和；
+    // 不变、语速略快；GPT=Outgoing Postcard（vd3_qvd_04055，女声、美式、
+    // 轻快、友好，先后改过 Elegant Pendant、Practical Map），人设温和；
     // Grok=她听到的年轻女性、偏高、温柔平静、顺滑、公主
     // 感、美式、中等语速的声音（她先说给 Gemini 后纠正给
     // Grok），音色库美式+Calm+Princess 唯一对应 Tranquil
@@ -513,7 +513,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       chii: { voice: "avocado_v2:Lily", speed: 100 },
       gemini: { voice: "avocado_v2:vd2_r8_rep500_0140_v068_28k_g5k", speed: 108 },
       grok: { voice: "avocado_v2:qvd_01408", speed: 100 },
-      gpt: { voice: "avocado_v2:vdc_NOID21", speed: 96 },
+      gpt: { voice: "avocado_v2:vd3_qvd_04055", speed: 100 },
     };
     const pick = voices[memberId];
     if (!pick) return { data: null, duration: null };

@@ -30,9 +30,9 @@ const turnShape = z.object({
 /** 音色版本：某人换音色时把他的 epoch +1，缓存键随之换新，
  *  旧音色的缓存 blob 不再被命中复用（2026-12-21 定版：
  *  小叽 Mellow Saxophone、Grok 公主感音色、Gemini Enduring
- *  Mitten 三人 epoch 2；GPT 先 Elegant Pendant 后改
- *  Practical Map，epoch 升到 3，含 Elegant 那批一并失效）。 */
-const VOICE_EPOCH: Record<string, number> = { chii: 2, gemini: 2, grok: 2, gpt: 3 };
+ *  Mitten 三人 epoch 2；GPT 先后改过 Elegant Pendant、Practical Map，
+ *  定版 Outgoing Postcard，epoch 升到 4，旧批全部失效）。 */
+const VOICE_EPOCH: Record<string, number> = { chii: 2, gemini: 2, grok: 2, gpt: 4 };
 async function voiceKey(memberId: string, text: string) {
   const epoch = VOICE_EPOCH[memberId] ?? 1;
   const digest = await crypto.subtle.digest("SHA-256",
