@@ -22,8 +22,8 @@ export const ROOM_LAMP_SLOTS=7;
 const SLOTS=ROOM_LAMP_SLOTS;
 // Keep the centre of each pool bright and leave space between lamps.
 export const NIGHT_ROOM_LIGHT={
-  fill:.078,poolShoulder:.64,downwash:.82,ordinaryRange:2.35,mainRange:4.05,
-  annexFill:.115,annexShoulder:.61,
+  fill:.065,poolShoulder:.52,downwash:.74,ordinaryRange:2.35,mainRange:4.05,
+  annexFill:.09,annexShoulder:.53,
 } as const;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -70,32 +70,35 @@ export function roomEmission(root?:T.Group){
   const fixtures=Array.from({length:3*SLOTS},(_,i)=>floors[Math.floor(i/SLOTS)]?.[i%SLOTS]);
   const centres=fixtures.map(f=>f?new T.Vector4(...f.point,1/(f.range*f.range)):new T.Vector4(0,0,0,0));
   const tints=fixtures.map(()=>new T.Color(0));
-  const evening=[.035,.012,.58,1.00];
+  const evening=[.035,.012,.58];
   const mainFlags=fixtures.map(f=>f?.main?1:0);
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0},annexFill={value:0},roomPoolNight={value:0};
-  const tintPalette=[0xffd9a3,0xffe9c4,0xffdcb0,0xffd6a0].map(hex=>new T.Color(hex));
+  const tintPalette=[0xffd9a3,0xffe9c4,0xffdcb0].map(hex=>new T.Color(hex));
+  // Honey downstairs, pearl in the studio and soft rose in the attic.
+  // Interpolate the night endpoint only; preserve all daytime colours.
+  const floorTints=[0xffce91,0xffe7ca,0xffd4c3].map(hex=>new T.Color(hex));
+  const scaledTints=floorTints.map(c=>c.clone());
   const sharedTint=new T.Color();
   function setMix(w:PhaseWeights,awake=1){
     roomFill.value=(w[2]*.105+w[3]*NIGHT_ROOM_LIGHT.fill)*awake;
     annexFill.value=(w[2]*.105+w[3]*NIGHT_ROOM_LIGHT.annexFill)*awake;
     roomPoolNight.value=w[3];
     sharedTint.setRGB(0,0,0);
-    for(let j=0;j<4;j++){
+    for(let j=0;j<3;j++){
       const c=tintPalette[j]!,k=w[j]!*evening[j]!;
       sharedTint.r+=c.r*k;sharedTint.g+=c.g*k;sharedTint.b+=c.b*k;
     }
-    // Every selected ordinary lamp has the same night power. Main sources
-    // add their own contribution ON TOP of that baseline, not instead of it.
+    scaledTints.forEach((c,i)=>c.copy(floorTints[i]!).multiplyScalar(w[3]));
     fixtures.forEach((f,i)=>{
       const day=f?f.power*(f.main?1:.72):0;
-      const night=f?NORMAL_LAMP_POWER+(f.main?MAIN_LAMP_EXTRA:0):0;
+      const night=f?NORMAL_LAMP_POWER*.78+(f.main?MAIN_LAMP_EXTRA:0):0;
       // Extend the actual reflected pool, not the bulb's visible brightness.
       if(f){
         const range=T.MathUtils.lerp(f.range,Math.max(f.range,f.main?NIGHT_ROOM_LIGHT.mainRange:NIGHT_ROOM_LIGHT.ordinaryRange),w[3]);
         centres[i]!.w=1/(range*range);
       }
-      tints[i]!.copy(sharedTint).multiplyScalar(T.MathUtils.lerp(day,night,w[3])*awake);
+      tints[i]!.copy(sharedTint).add(scaledTints[Math.floor(i/SLOTS)]!).multiplyScalar(T.MathUtils.lerp(day,night,w[3])*awake);
     });
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}
@@ -133,10 +136,10 @@ export const poolFragment=`
       // Ordinary sources contribute a genuine diffuse pool; main lamps
       // retain their extra power and broader reach on top of that baseline.
       float main=roomMain[i];
-      float attenuation=mix(mix(.36,.32,main),mix(.31,.23,main),roomPoolNight);
+      float attenuation=mix(mix(.36,.32,main),mix(.40,.30,main),roomPoolNight);
       float falloff=edge*edge/(1.+attenuation*d2);
-      float reflected=mix(mix(.28,.40,main),mix(.31,.42,main),roomPoolNight);
-      float direct=mix(mix(.58,.84,main),mix(1.02,1.15,main),roomPoolNight);
+      float reflected=mix(mix(.28,.40,main),mix(.22,.30,main),roomPoolNight);
+      float direct=mix(mix(.58,.84,main),mix(.92,1.07,main),roomPoolNight);
       glow+=roomTint[i]*falloff*(reflected+direct*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
