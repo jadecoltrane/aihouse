@@ -439,14 +439,9 @@ export function createMaterials(maxAniso = 8, sunlitLook = false, lowCostGlass =
 /** 昼夜：玻璃保持高通透不发白发黄，改由室内暖光与内衬/地板微暖照亮室内橱窗感。 */
 export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   const isBright = phase === "day" || phase === "morning";
-  // 窗透暖光（主人 2026-12-21 夜景方案第一件）：夜里外窗玻璃是奶油
-  // 暖黄发光面，远看一眼知道屋里亮着灯——旧版夜里只是淡蓝灰半透明，
-  // 窗户不亮、屋里屋外没有冷暖对比。外层玻璃夜里不透明度 0.52，
-  // 室内仍透得出轮廓，剖面/近景看室内不受影响（剖面侧墙体已升起）；
-  // 内层/老虎窗玻璃弱一档，电梯玻璃只微暖（轿厢不是窗光锚点）。
-  // 手机 MeshBasic 走颜色＋不透明度，桌面 MeshStandard 走自发光＋
-  // 不透明度，两条路同一个暖面；23:00 熄灯后 index 的 bedtime 轨道
-  // 把不透明度与颜色一起收回冷玻璃。
+  // A translucent honey tint lets furniture remain visible behind the
+  // outer pane. Keep the inner layer lighter where two panes overlap.
+  // The bedtime track in index.ts still cools and clears both layers.
   const tintGlass=(mat:GlassMaterial,color:number,baseGain:number,opacity:number)=>{
     mat.opacity=opacity;
     if(mat instanceof THREE.MeshStandardMaterial){
@@ -456,11 +451,11 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
       mat.color.setHex(isBright?(phase==="day"?0xc2d3d8:0xdce2e8):color);
     }
   };
-  tintGlass(m.glass,phase==="night"?0xffd9a3:0xf2d7c4,isBright?0:phase==="dusk"?.22:.60,
-    isBright?.14:phase==="dusk"?.30:.52);
+  tintGlass(m.glass,phase==="night"?0xffce8e:0xf2d7c4,isBright?0:phase==="dusk"?.22:.46,
+    isBright?.10:phase==="dusk"?.25:.33);
   for(const glass of [m.glassInner,m.glassDark])
-    tintGlass(glass,phase==="night"?0xffdcae:0xf2dcc8,isBright?0:phase==="dusk"?.12:.34,
-      isBright?.13:phase==="dusk"?.22:.34);
+    tintGlass(glass,phase==="night"?0xffdcae:0xf2dcc8,isBright?0:phase==="dusk"?.12:.24,
+      isBright?.10:phase==="dusk"?.18:.21);
   tintGlass(m.glassElevator,0xffe6cf,isBright?0:phase==="dusk"?.05:.10,
     isBright?.09:phase==="dusk"?.12:.16);
   // Keep exterior self-emission subtle so daylight stays crisp and night stays atmospheric (not washed out).
@@ -470,10 +465,10 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   // they were flattening both roof slopes and every wall to one tone;
   // moonlight direction + warm windows carry the night read now.
   m.wall.emissive.setHex(phase === "night" ? 0xf9e4df : VILLA_COLORS.wallCream);
-  m.wall.emissiveIntensity = phase === "night" ? .10 : phase === "dusk" ? .13 : .08;
+  m.wall.emissiveIntensity = phase === "night" ? .075 : phase === "dusk" ? .13 : phase === "day" ? .045 : .08;
   m.wallInner.emissive.setHex(phase === "morning" ? 0xffefe4 : 0xffebd8);
-  // 内墙夜间自发光随室内回收约 33%（0.036→0.024）。
-  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .040;
+  // Let the nearby lamp supply most of the warmth on interior walls.
+  m.wallInner.emissiveIntensity = phase === "day" ? .004 : phase === "morning" ? .010 : phase === "dusk" ? .014 : .024;
   // Shared paint family; the separate stone shader still owns stairs.
   const whiteFill=exteriorWhiteFill(phase);
   for(const trim of [m.trim,m.windowTrim,m.exteriorStoneTread]){
