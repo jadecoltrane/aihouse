@@ -12,8 +12,9 @@ import type { MemberChatId } from "./villaInteraction";
 import { searchWeatherCities, type WeatherCity, type WeatherMix } from "./weather";
 import { WorkbenchPanel } from "./Workbench";
 
-const tabs = ["主页","工作台","聊天室","更多"] as const;
-export type PhoneTab = typeof tabs[number];
+const tabs = ["主页","工作台","聊天室"] as const;
+// 「更多」不再占页签（Jade 2026-12-21）：天气右边一个图标进入。
+export type PhoneTab = typeof tabs[number] | "更多";
 type Channel = MemberChatId | "group" | "agenda";
 type ProjectDraft = ApiResponse<typeof api,"draftWorkbenchProject">;
 const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:"grok",gpt:"codex"};
@@ -210,6 +211,10 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
         <button type="button" className="phone-close" aria-label="收起手机，返回别墅" onClick={onClose}><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <h1>{tab==="主页"?"别墅手账":tab}</h1>
         <WeatherHeader {...weather}/>
+        <button type="button" className="phone-more" aria-label="更多设置" title="更多设置"
+          aria-pressed={tab==="更多"} onClick={()=>visit(tab==="更多"?"主页":"更多")}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
       </header>
       <nav aria-label="手机导航">{tabs.map(t=><button type="button" key={t} aria-pressed={t===tab}
         onClick={()=>t==="聊天室"?chat(channel):visit(t)}>{t}<ChatUnreadBadge count={t==="工作台"?projects:t==="聊天室"?messages+meetings:0}/></button>)}</nav>

@@ -406,3 +406,8 @@
 .member-stat-fill{display:block;height:100%;border-radius:3px;transition:width .6s ease}
 .member-stat-value{flex:none;width:22px;text-align:right;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.member-stat-fill{transition:none}}
+
+/* 更多图标：天气右边一个圆钮（Jade 2026-12-21） */
+.phone-more{display:grid;place-items:center;width:var(--tap);height:var(--tap);flex:none;border-radius:999px;background:var(--quiet);color:var(--dim)}
+.phone-more[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.phone-weather{max-width:46%}

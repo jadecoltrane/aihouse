@@ -178,13 +178,13 @@ test("Shanghai four-phase fallback is timezone-independent and never labels stal
  assert.deepEqual(resolveShanghaiWeather("snow",null,"offline","night"),{mix:PREVIEW_WEATHER.snow,label:"雪天预览"});
  assert.throws(()=>decodeWeather({}));assert.throws(()=>decodeWeather({weather_code:222}));
 });
-test("only More has camera and preview controls, independent quiet toggle survives pure mode",async()=>{
+test("More is an icon by the weather with day-phase and weather controls, no camera row, quiet toggle survives pure mode",async()=>{
  const {readFile}=await import("node:fs/promises");
  const source=name=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
  const [app,hud,scene,sheet]=await Promise.all([source("App.tsx"),source("VillaHud.tsx"),source("scene.tsx"),source("VillaSheet.tsx")]);
  assert.doesNotMatch(hud,/FLOORS|aria-label="楼层"|隐藏界面/);
- assert.match(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
- assert.match(hud,/DAY_OPTIONS/);assert.match(hud,/\["auto","自动"\]/);assert.match(hud,/\["day","白天"\]/);assert.match(hud,/\["night","夜晚"\]/);assert.match(hud,/aria-pressed=\{selected\}/);assert.doesNotMatch(hud,/villa-menu-cycle/);
+ assert.doesNotMatch(hud,/镜头/);assert.match(hud,/天气预览/);assert.match(hud,/更多/);
+ assert.match(hud,/DAY_OPTIONS/);assert.match(hud,/\["auto","自动"\]/);assert.match(hud,/\["morning","清晨"\]/);assert.match(hud,/\["day","中午"\]/);assert.match(hud,/\["dusk","傍晚"\]/);assert.match(hud,/\["night","夜晚"\]/);assert.match(hud,/aria-pressed=\{dayMode===id\}/);assert.doesNotMatch(hud,/villa-menu-cycle/);
  assert.match(app,/<button type="button" className="villa-quiet-toggle"/);
  assert.match(app,/pure\?"恢复界面":"隐藏界面"/);
  assert.match(app,/\{!pure && <PhoneButton/);
@@ -193,7 +193,7 @@ test("only More has camera and preview controls, independent quiet toggle surviv
  assert.match(scene,/panelHeight \?\? 0\) < 100/);
  assert.match(scene,/syncLoop.current\?\.\(\);.*props.panelHeight/);
  const phone=await source("VillaPhone.tsx");
- assert.match(phone,/\["主页","工作台","聊天室","更多"\]/);
+ assert.match(phone,/\["主页","工作台","聊天室"\]/);assert.match(phone,/className="phone-more"/);
  assert.match(phone,/tab==="更多".*\{settings\}/);
  assert.match(scene,/if\(taps.move\(sample\(e\)\)\)e.stopImmediatePropagation\(\)/);
  assert.doesNotMatch(scene,/addEventListener\("change",invalidateTap\)/);

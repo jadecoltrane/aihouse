@@ -132,9 +132,8 @@ export function App() {
     {page?.kind === "phone" && <VillaPhone initialTab={page.tab} phase={dayPhase} ambience={weather} onClose={close} city={city}
       onCity={next=>{saveWeatherCity(next);setCity(next);setWeatherMode("live");}}
       weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
-      details={chat=><DetailDrawer onChat={chat}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
-        view={floorView} onView={next=>{goFloorView(next);close();}}
-        weatherMode={weatherMode} onWeatherMode={setWeatherMode} house={<HouseSheet/>}/>}/>}
+      details={chat=><DetailDrawer onChat={chat} house={<HouseSheet/>}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
+        weatherMode={weatherMode} onWeatherMode={setWeatherMode}/>}/>}
   </div>;
 }
 
@@ -144,7 +143,7 @@ function HouseSheet() {
     {(!journal.isError || journal.data) && <HouseView data={journal.data} />}</div>;
 }
 
-function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
+function DetailDrawer({onChat,house}:{onChat:(id:MemberChatId)=>void;house:React.ReactNode}) {
 
   const memberStatus = useMemberStatus();
   const members = useMemo(() => displaySeats(memberStatus.data?.members ?? []), [memberStatus.data?.members]);
@@ -203,6 +202,10 @@ function DetailDrawer({onChat}:{onChat:(id:MemberChatId)=>void}) {
               })}
             </section>
             <WorkbenchDynamics/>
+            <section aria-label="屋规与共同记忆">
+              <h2>屋规 · 共同记忆</h2>
+              {house}
+            </section>
       </div>
   );
 }
