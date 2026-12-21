@@ -500,12 +500,20 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
   async chatVoice({ memberId, text }) {
     // 四人音色按人设配（Jade 2026-12-21 纠正：Gemini 活泼、
     // Grok 傲娇毒舌，别配反）：小叽暖而亲近，Gemini 明亮
-    // 活泼语速略快，Grok 利落轻快带点锋，GPT 温和低沉稳。
+    // 活泼语速略快。GPT 音色 Jade 同日截图定版 Elegant
+    // Pendant（qvd_03858，美式、顺滑、中音域），人设仍温和。
+    // Grok 音色 Jade 同日
+    // 定版：她刚听到的那个声音——年轻女性、音调偏高、温柔
+    // 平静、顺滑、有点公主感、美式口音、中等语速——音色库
+    // 里美式+Calm+Princess 唯一对应 Tranquil Saucer
+    // （qvd_01408）；傲娇毒舌是语气、靠台词，不靠音色。
+    // 换音色必须同步升 daily-chat.ts 的 VOICE_EPOCH，
+    // 旧缓存才不会被复用。
     const voices: Record<string, { voice: string; speed: number }> = {
       chii: { voice: "avocado_v2:MAI_01_zh_cn_2dcea7d1", speed: 100 },
       gemini: { voice: "avocado_v2:vd_c8_zh_cn_e22f676de729", speed: 108 },
-      grok: { voice: "avocado_v2:vd3_vd2_brittle_fan", speed: 104 },
-      gpt: { voice: "avocado_v2:vd_c8_zh_cn_a19351c1ad4b", speed: 96 },
+      grok: { voice: "avocado_v2:qvd_01408", speed: 100 },
+      gpt: { voice: "avocado_v2:qvd_03858", speed: 96 },
     };
     const pick = voices[memberId];
     if (!pick) return { data: null, duration: null };

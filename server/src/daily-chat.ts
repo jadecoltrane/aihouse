@@ -26,10 +26,17 @@ const turnShape = z.object({
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
 });
 
+/** 音色版本：某人换音色时把他的 epoch +1，缓存键随之换新，
+ *  旧音色的缓存 blob 不再被命中复用（2026-12-21：Grok 换
+ *  Tranquil Saucer 公主感音色、GPT 换 Elegant Pendant，
+ *  两人 epoch 升到 2）。 */
+const VOICE_EPOCH: Record<string, number> = { grok: 2, gpt: 2 };
 async function voiceKey(memberId: string, text: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(memberId + "\n" + text));
+  const epoch = VOICE_EPOCH[memberId] ?? 1;
+  const digest = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(memberId + "\nv" + epoch + "\n" + text));
   const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
-  return `chat-voice/${memberId}/${hash}`;
+  return `chat-voice/${memberId}/v${epoch}-${hash}`;
 }
 
 function generator(ctx: Ctx): Generator {
