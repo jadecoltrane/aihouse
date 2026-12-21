@@ -4,7 +4,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
 
 /**
  * 9 视角 × Group 升降规则（§D3）。
- * 高度均为相对本层完成面：full 满高、cut25 +0.25H、cut35 +0.35H、cut40 +0.40H、hide 隐藏。
+ * 高度均为相对本层完成面：full 满高、cut25 +0.25H、cut35 +0.35H、cut40 +0.40H、partition30 内隔断保留三成、hide 隐藏。
  * 0.25s easeOut 插值；电梯井道永不压矮（电梯玻璃透明度日常 0.09、客厅大景 0.08）。
  * 未列出的组默认 full。
  *
@@ -32,7 +32,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 分层规则）一律 hide，show 露面；
  * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
-export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide" | "sink";
+export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "partition30" | "hide" | "sink";
 
 /** 中景同步下沉淡出（东墙一、二楼＋东膝墙＋东坡＋北山墙）。
  * 2026-12-21 Jade 否掉压扁：压扁的东坡摊成一块粉色平板盖在
@@ -45,7 +45,7 @@ const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
 export const VIEW_RULES: Record<FloorView, ViewRules> = {
-  // 1 默认日常（背面剖面态，北偏东 az=26°）
+  // 1 默认日常（背面剖面态，北偏东 az=18°）
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
@@ -57,9 +57,9 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea_nw: "hide",
     wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
-    part_1f_int: "cut40",
-    wall_2f_n: "cut35",
-    part_2f_int: "cut40",
+    part_1f_int: "partition30",
+    wall_2f_n: "cut25", // 低俯角下保留楼板上方一条矮墙，露出家具
+    part_2f_int: "partition30",
     wall_3f_n_gable: "sink", // 北山墙与东坡同步，南山墙满高保留
     roof_main_e: "sink", // 左侧东坡随左墙页保持形状下沉淡出，不留粉色平板
     wall_3f_e_knee: "sink", // 东膝墙同页下沉淡出
@@ -238,6 +238,7 @@ export function ruleTarget(
     case "full": return { scaleY: 1, sink: 0, visible: true };
     case "cut25": return { scaleY: Math.min(1, 0.25 / fullH), sink: 0, visible: true };
     case "cut35": return { scaleY: Math.min(1, 0.35 / fullH), sink: 0, visible: true };
+    case "partition30": return { scaleY: .30, sink: 0, visible: true };
     case "cut40": return { scaleY: Math.min(1, 0.4 / fullH), sink: 0, visible: true };
     case "sink": return { scaleY: 1, sink: 1, visible: false };
     case "hide": return { scaleY: 1, sink: 0, visible: false };
@@ -444,7 +445,7 @@ export function createViewController(
         if(d.full)return "full";
         if(name==="roof_main_e")return d.x>0?"sink":"full";
         const side=WALL_NORMALS[name]?.[0];
-        if(side===-1)return d.x<0?"cut35":"full";
+        if(side===-1)return d.x<0?(name==="wall_2f_w"?"cut25":"cut35"):"full";
         if(side===1 && d.x<0)return "full";
       }else{
         const n=WALL_NORMALS[name];
@@ -471,6 +472,13 @@ export function createViewController(
       const decor=cutDecor.get(g);
       // sink 时装饰随整页下沉淡出，不提前 pop；压矮时仍按原规则藏。
       if(decor)for(const child of decor)child.visible=g.scale.y>=(child.userData.minCutScale??.5)||(g.userData.sinkAmount??0)>.001;
+    }
+    // The curved glass and its bars should follow the west cut, not
+    // conceal the ground floor after the solid side wall has lowered.
+    if(activeView==="daily"){
+      const west=groups.wall_1f_w;
+      for(const child of openViewDecor)if(child.name==="sunroom_daily_glazing")
+        child.visible=!west || west.scale.y>=.85;
     }
     for(const [child,wall] of linkedFurniture)child.visible=wall.visible&&wall.scale.y>=.85&&(wall.userData.sinkAmount??0)<.15;
     syncWalls();
