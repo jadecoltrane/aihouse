@@ -54,7 +54,8 @@ test("snapshot migration is isolated and SQLite only permits one current lease",
 });
 
 test("card and project reads cannot drain reports, seed projects or send old decisions",()=>{
-  const source=file("server/src/workbench.ts");
+  // 2026-12-21 workbench.ts 拆分后同步本体在 workbench/sync.ts，断言读拼接。
+  const source=["server/src/workbench.ts","server/src/workbench/sync.ts","server/src/workbench/reports.ts"].map(file).join("\n");
   const action=(n,next)=>source.slice(source.indexOf("  "+n+": defineAction"),source.indexOf("  "+next+": defineAction"));
   const cards=action("listWorkbenchCards","listWorkbenchHistory");
   const projects=action("listWorkbenchProjects","draftWorkbenchProject");

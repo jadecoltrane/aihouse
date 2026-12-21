@@ -208,8 +208,9 @@ assert.ok(draft.name.includes("记录灵感"));
 assert.equal(draft.summary,"我想做一个记录灵感的小网页");
 assert.equal(draft.steps.length,3);
 assert.throws(()=>buildProjectDraft("   "));
-const workbench = readFileSync(new URL("../client/src/Workbench.tsx",import.meta.url),"utf8");
-const register = workbench.slice(workbench.indexOf("function ProjectRegisterForm"),workbench.indexOf("/** 当前选中项目"));
+// 2026-12-21 Workbench 拆分后登记表单在 workbench/ProjectForm.tsx。
+const workbench = readFileSync(new URL("../client/src/workbench/ProjectForm.tsx",import.meta.url),"utf8");
+const register = workbench.slice(workbench.indexOf("function ProjectRegisterForm"));
 assert.equal((register.match(/api\.registerWorkbenchProject\(/g)??[]).length,1);
 assert.ok(register.includes("if (!draftReady || busy) return;"));
 assert.ok(register.includes("api.draftWorkbenchProject"));

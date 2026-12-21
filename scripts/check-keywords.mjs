@@ -59,7 +59,8 @@ assert.equal(appearancePolicy({ title: "普通任务", spec: "", directionNote: 
 assert.ok(ESCALATION_KEYWORDS.includes("需要拍板"));
 
 // 别处不许再手抄：三处消费方不得出现词表字面量
-for (const path of ["status-bridge/src/preflight.mjs", "status-bridge/src/pipeline-host.mjs", "server/src/actions.ts"]) {
+// 2026-12-21 pipeline-host 拆分后词表消费方在 host/ 子模块，逐个查。
+for (const path of ["status-bridge/src/preflight.mjs", "status-bridge/src/host/tiering.mjs", "status-bridge/src/host/member-routing.mjs", "server/src/actions.ts"]) {
   const src = read(path);
   assert.ok(src.includes("keywords.mjs"), path + " 没从单一源导入");
   assert.doesNotMatch(src, /夜景\|夜色\|specPattern: \/[^/]*\|/, path + " 又手抄了词表正则");
