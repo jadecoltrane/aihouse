@@ -29,7 +29,7 @@ type Paint=number|T.Color;
 const tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
 const lerp=T.MathUtils.lerp, clamp=T.MathUtils.clamp;
 const smooth=(n:number)=>{const x=clamp(n,0,1);return x*x*(3-2*x);};
-const SEA=0x477faa, CREAM=0xfff6e8;
+const SEA=0x406fa3, CREAM=0xfff6e8;
 const ROSE=0xde8ca4, PINK=0xeab6c5, DEEP=0xc9738c;
 export const MALIBU_POOL={x:10.45,z:4.10,rx:2.72,rz:1.76,water:.126,deck:.080} as const;
 
@@ -37,6 +37,7 @@ export class PaintBatch {
   p:number[]=[]; c:number[]=[]; colors=new Map<number,T.Color>();
   // Record whole triangle ranges before mergeVertices, so docked boats
   // and their wakes can disappear without splitting the coast draw.
+  palmBarkRanges:[number,number][]=[];
   bedtimeRanges:[number,number][]=[];
   hideAtBedtime(start:number){
     if(this.p.length>start)this.bedtimeRanges.push([start/3,this.p.length/3]);
@@ -84,6 +85,8 @@ export class PaintBatch {
         const shore=1-smooth((r-BAY_WHEEL_PLAZA.radius)/(8-BAY_WHEEL_PLAZA.radius));
         relief[i]=shore*(.68+.32*(1-smooth(r/4.05)));
       }
+      // Reuse the evening wash channel on the disjoint palm trunk vertices.
+      for(const [start,end] of this.palmBarkRanges)relief.fill(1.15,start,end);
       g.setAttribute("bayWheelWash",new T.BufferAttribute(relief,1));
     }
     if(this.bedtimeRanges.length){
@@ -160,13 +163,13 @@ export function buildMalibuNeighborhood():T.Group {
   // bright shallows melt through mid sea to far sea with no plateau
   // hugging the sand and no kink at any ring, day or night (the night
   // shader derives its ramp from this same gradient).
-  const seaStops:[number,number][]=[[-1.6,0xbdeeda],[0,0xa9e4d4],[1.6,0x8fd8cd],[4,0x6fc2cf],[8,0x57aecb],[16,0x4a9dc0],[32,0x458ab2],[105,SEA]];
+  const seaStops:[number,number][]=[[-1.6,0xc1e9df],[0,0xace4d9],[1.6,0x8bdcd4],[4,0x62cacc],[8,0x44b6c7],[16,0x389ac0],[32,0x407fb1],[105,SEA]];
   const seaColor=(o:number):T.Color=>{
     let j=0;while(j<seaStops.length-2&&o>seaStops[j+1]![0])j++;
     const [o0,c0]=seaStops[j]!,[o1,c1]=seaStops[j+1]!;
     return new T.Color(c0).lerp(new T.Color(c1),smooth((o-o0)/(o1-o0)));
   };
-  const seaRings=[-1.6,0,2.2,6.5,18,105];
+  const seaRings=[-1.6,0,3.2,10,28,105];
   const ocean=(o:number,i:number):P=>{const a=az(i),r=malibuShore(a)+o;return [r*cos(a),waterY,r*sin(a)];};
   for(let j=0;j<seaRings.length-1;j++)for(let i=0;i<N;i++){
     water.quad(ocean(seaRings[j]!,i),ocean(seaRings[j]!,i+1),ocean(seaRings[j+1]!,i+1),ocean(seaRings[j+1]!,i),
@@ -402,14 +405,16 @@ export function buildMalibuNeighborhood():T.Group {
       earth.ball(px,coastalGroundHeight(px,pz,malibuShore)+.018,pz,.080,.044,.072,k%2?0xe2d5c1:0x74a064,0);
     }
     const P=(u:number):P=>[x+cos(azimuth)*h*.104*u**1.38,base-.001+h*u,z+sin(azimuth)*h*.104*u**1.38];
+    const barkStart=earth.p.length/3;
     const bands=near?10:6;
-    const barkBase=new T.Color(0x9e7a5b), barkTop=new T.Color(0xc29e78);
+    const barkBase=new T.Color(0xb38c70), barkTop=new T.Color(0xd1ad88);
     for(let i=0;i<bands;i++){
       const t=i/bands,u=(i+1)/bands;
       const bark=barkBase.clone().lerp(barkTop,t);
       if(i%2===1)bark.offsetHSL(0,0,0.025);
       earth.tube(P(t),P(u),h*(.043-.024*t),h*(.043-.024*u),bark,near?8:6,true);
     }
+    earth.palmBarkRanges.push([barkStart,earth.p.length/3]);
     const crown=P(1);
     // Lush crown heart + cluster of 3 tropical coconuts nestled beneath the fronds
     earth.ball(crown[0],crown[1]-.02*h,crown[2],h*.058,h*.048,h*.058,0x5a8c4e,1);

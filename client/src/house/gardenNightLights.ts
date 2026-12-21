@@ -77,7 +77,8 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   }
   // Front-yard pair by the fountain removed 2026-12-16 (Jade): the
   // footing ground-light ring replaced them; east pair stays.
-  for(const [x,z] of [[3.10,6.78],[2.43,4.18]] as const)stake(x,z,.025);
+  const stakeSites=[[3.10,6.78],[2.43,4.18]] as const;
+  for(const [x,z] of stakeSites)stake(x,z,.025);
   const stakeGeo=new T.BufferGeometry();
   stakeGeo.setAttribute("position",new T.Float32BufferAttribute(stakeP,3));
   stakeGeo.setAttribute("normal",new T.Float32BufferAttribute(stakeN,3));
@@ -99,7 +100,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
   // A direct root child like the existing night batch; sync follows the
   // courtyard cutaway without inheriting the animated wall transform.
   root.add(stakes);
-  const setStakeMix=(w:PhaseWeights,awake=1)=>{lensGain.value=(w[2]*.32+w[3]*1.05)*awake;};
+  const setStakeMix=(w:PhaseWeights,awake=1)=>{lensGain.value=(w[2]*.32+w[3]*1.42)*awake;};
 
   // Rear arbour moved away from the gate. Use its shared local layout
   // plus world offset; the garlands must travel with the actual beams.
@@ -157,24 +158,28 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
 
   // Two pools of amber bounced light, baked into the same transparent batch.
   const wash=(x:number,y:number,z:number,rx:number,rz:number,alpha:number)=>{
-    const ring=(i:number,r:number):Pt=>[x+rx*r*Math.cos(i*tau/16),y,z+rz*r*Math.sin(i*tau/16)];
-    for(let i=0;i<16;i++){
+    // Eight soft pools share the original six-pool triangle budget.
+    const segments=12;
+    const ring=(i:number,r:number):Pt=>[x+rx*r*Math.cos(i*tau/segments),y,z+rz*r*Math.sin(i*tau/segments)];
+    for(let i=0;i<segments;i++){
       const a=ring(i,.42),b=ring(i+1,.42),c=ring(i+1,1),d=ring(i,1);
       v([x,y,z],0xffdba6,alpha);v(a,0xffd29a,alpha*.56);v(b,0xffd29a,alpha*.56);
       v(a,0xffd29a,alpha*.56);v(d,0xffca88,0);v(c,0xffca88,0);
       v(a,0xffd29a,alpha*.56);v(c,0xffca88,0);v(b,0xffd29a,alpha*.56);
     }
   };
-  wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.065);
-  wash(.55,.058,4.05,.88,.56,.15);
+  wash(rear.offsetX+(rear.beamX0+rear.beamX1)/2,.028,-6.30,1.04,.48,.15);
+  wash(.55,.058,4.05,1.10,.72,.24);
   // Window-light pools on the lawn (Jade 2026-12-21 scheme): grass near
   // the house is warmed by the lit windows and path lamps, far grass
   // stays cold blue (islandGrass night gain). Same baked wash family,
   // one ellipse per facade, fading to nothing at the rim.
-  wash(.6,.032,4.30,3.2,1.0,.10);   // south facade
-  wash(4.40,.032,0,.95,2.6,.075);   // east facade
-  wash(-1.7,.032,-3.90,1.9,.9,.07); // north kitchen/studio windows
-  wash(1.8,.032,-5.90,1.7,.8,.06);  // tea-room north windows
+  wash(.6,.032,4.30,3.2,1.28,.18);   // south facade
+  wash(4.40,.032,0,1.18,2.6,.16);   // east facade
+  wash(-1.7,.032,-3.90,1.9,1.05,.15); // north kitchen/studio windows
+  wash(1.8,.032,-5.90,1.7,.96,.14);  // tea-room north windows
+  // Reuse the existing stake positions and the same ground wash batch.
+  for(const [x,z] of stakeSites)wash(x,.033,z,.64,.54,.25);
   // No freestanding lamps outside the main gate.
   // The old unsupported west-wall bead row is removed; the real porch garland remains.
   // Side-porch eave garland: same cord-and-bead make as the sunroom garland
@@ -219,7 +224,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     tex.needsUpdate=true;
     return tex;
   })();
-  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.34,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const glowMat=new T.PointsMaterial({map:glowTex,color:0xffd8a7,vertexColors:true,size:.47,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
   // The entry pendant gets its own ivory sprite; other garden lights retain their original amber texture.
   const entryGlowMat=new T.SpriteMaterial({map:entryHaloTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const glows=new T.Group();
@@ -232,7 +237,7 @@ export function installGardenLights(root:T.Group,groups:GroupMap,entryHaloTex:T.
     sp.raycast=()=>{}; // 光晕不参与拾取射线（Sprite.raycast 缺 camera 会抛错）
     glows.add(sp);
   };
-  glowAt(0.55,2.87,3.60,.63,entryGlowMat);     // 门厅吊灯
+  glowAt(0.55,2.87,3.60,.86,entryGlowMat);     // 门厅吊灯
   // Replace the six separate garden halos with one camera-facing point
   // batch: each existing fairy-light bead gets its own soft golden halo.
   const beadGlowGeo=new T.BufferGeometry();

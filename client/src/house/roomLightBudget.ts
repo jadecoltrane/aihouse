@@ -20,13 +20,10 @@ type Fixture=Lamp&{point:[number,number,number]};
 // sources that previously lost their illumination when only five survived.
 export const ROOM_LAMP_SLOTS=7;
 const SLOTS=ROOM_LAMP_SLOTS;
-// Obvious warm pools, readable rooms (Jade 2026-12-20, second pass):
-// wider reach, far less shoulder compression and a stronger floor
-// downwash, so lit rooms glow warm against the deep-blue night while
-// the uniform fill stays low enough to keep unlit corners dimmer.
+// Keep the centre of each pool bright and leave space between lamps.
 export const NIGHT_ROOM_LIGHT={
-  fill:.13,poolShoulder:.62,downwash:.85,ordinaryRange:2.60,mainRange:4.80,
-  annexFill:.24,annexShoulder:.75,
+  fill:.078,poolShoulder:.64,downwash:.82,ordinaryRange:2.35,mainRange:4.05,
+  annexFill:.115,annexShoulder:.61,
 } as const;
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
@@ -136,17 +133,17 @@ export const poolFragment=`
       // Ordinary sources contribute a genuine diffuse pool; main lamps
       // retain their extra power and broader reach on top of that baseline.
       float main=roomMain[i];
-      float attenuation=mix(mix(.36,.32,main),mix(.17,.14,main),roomPoolNight);
+      float attenuation=mix(mix(.36,.32,main),mix(.31,.23,main),roomPoolNight);
       float falloff=edge*edge/(1.+attenuation*d2);
-      float reflected=mix(mix(.28,.40,main),mix(.55,.62,main),roomPoolNight);
-      float direct=mix(mix(.58,.84,main),mix(.95,1.05,main),roomPoolNight);
+      float reflected=mix(mix(.28,.40,main),mix(.31,.42,main),roomPoolNight);
+      float direct=mix(mix(.58,.84,main),mix(1.02,1.15,main),roomPoolNight);
       glow+=roomTint[i]*falloff*(reflected+direct*facing);
       // Broad, soft downward lobe on the actual floor/table surface.
       // Evaluated on existing geometry, so rugs and chairs retain depth.
       float down= smoothstep(.08,.42,delta.y)*max(0.,n.y);
       float horizontal=dot(delta.xz,delta.xz);
-      float pool=1.-smoothstep(.12,4.60,horizontal);
-      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.24,.42,main),roomPoolNight)*down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight);
+      float pool=1.-smoothstep(.12,mix(4.60,mix(1.85,3.20,main),roomPoolNight),horizontal);
+      glow+=roomTint[i]*mix(mix(.095,.25,main),mix(.18,.40,main),roomPoolNight)*down*pool*mix(1.,${NIGHT_ROOM_LIGHT.downwash},indoorNight);
     }
     // Compress overlapping lamp pools before adding the uniform room fill.
     // The bulbs remain emissive, but several nearby fixtures cannot bleach a room.

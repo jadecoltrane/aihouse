@@ -45,7 +45,7 @@ const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
 export const VIEW_RULES: Record<FloorView, ViewRules> = {
-  // 1 默认日常（背面剖面态，北偏东 az=10.5°）
+  // 1 默认日常（背面剖面态，北偏东 az=26°）
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
@@ -322,14 +322,13 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   studio: [],
   focus: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
 };
-/** 日常南北翻转联动的剖面墙组：转到南面（az∈[125°,235°]）自动升起；
- * 主屋顶不纳入联动、始终盖合，茶室瓦顶随茶室墙一起补上/藏起。
- * 东墙页（画面左边）同表：东北侧看室内时下沉淡出，南面看整栋时升回。 */
+/** 日常中景保留南面完整外观，北侧剖面随左右旋转切换侧墙。
+ * 东坡与东墙同进退，西坡仍与主屋顶合批，不压扁屋顶。 */
 const DAILY_RESTORE_GROUPS = [
   "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
   "wall_1f_e", "wall_2f_e", "roof_main_e", "wall_3f_e_knee", // 左边东墙页＋东坡＋东膝墙：进中景下沉淡出，转到南面升回
   "roof_tea", // 茶室瓦顶：背面补上，正面藏起看茶室
-  "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
+  "wall_1f_w", "wall_2f_w", "wall_3f_w_knee",
 ];
 
 /** 相机方位角（北=0°、-z 为北）→ 相机水平方向（房子→相机）。 */
@@ -373,11 +372,18 @@ function directions(view:FloorView,degrees:number,previous=-1){
     if(previous>=0 && Math.abs(component)<.05234)return prior;
     return Math.sign(component);
   };
+  if(view==="daily"){
+    // Keep the original south-facing exterior sector. A 3° dead band
+    // at both boundaries prevents repeated reversals as damping settles.
+    const full=Math.abs(az-180)<=55+(previous<0?0:previous===1?3:-3);
+    const side=Math.sin(rad);
+    const west=previous<0||previous===1 ? side<0 :
+      previous===2 ? side<.05234 : side<-.05234;
+    return {x:west?-1:1,z:Math.sign(-Math.cos(rad)),full,key:full?1:west?2:0};
+  }
   const x=axis(Math.sin(rad),Math.floor(previous/4)-1);
   const z=axis(-Math.cos(rad),previous%4-1);
-  const margin=previous<0 ? 0 : previous===1 ? 3 : -3;
-  const north=Math.abs(az-180)<=55+margin;
-  return {x,z,north,key:view==="daily"?Number(north):4*(1+x)+(1+z)};
+  return {x,z,full:false,key:4*(1+x)+(1+z)};
 }
 
 /** 每个场景单独持有动画与房间状态，销毁时不影响其他实例。 */
@@ -435,7 +441,11 @@ export function createViewController(
   function ruleFor(name:string, d:ReturnType<typeof directions>): CutRule {
     if(dynamic.has(name)){
       if(activeView==="daily"){
-        if(d.north)return "full";
+        if(d.full)return "full";
+        if(name==="roof_main_e")return d.x>0?"sink":"full";
+        const side=WALL_NORMALS[name]?.[0];
+        if(side===-1)return d.x<0?"cut35":"full";
+        if(side===1 && d.x<0)return "full";
       }else{
         const n=WALL_NORMALS[name];
         if(n&&n[0]*d.x+n[1]*d.z>0)return "cut25";
