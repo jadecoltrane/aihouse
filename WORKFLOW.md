@@ -84,7 +84,7 @@
 | --- | --- | --- | --- |
 | `villa-appearance` | 别墅外观与空间手册 | `docs/specs/anti-whack-a-mole.md`、`docs/specs/villa-standards.md` | `visual=true`、改动 `client/src/house/*` / `scene.tsx` / `houseConfig.ts` / `.aihouse/*`，或涉及光色/材质/空间/家具 |
 | `workflow-engine` | 流程引擎与工作台手册 | `WORKFLOW.md` | 改动 `status-bridge/*`、`server/src/workbench.ts`、`server/src/privileged.ts`、`scripts/check-pipeline-*`，或涉及工作流/审级/护栏 |
-| `ui-craft` | 工作台与暖色界面手册 | `client/src/theme.css`、`client/src/workbench.css` | 改动工作台或外壳 UI 组件与样式 |
+| `ui-craft` | 手机 UI 与 UE 手册 | [别墅功能 UI](docs/specs/07-villa-functional-ui.md)、`client/src/theme.css`、`client/src/workbench.css` | 改动手机、工作台、聊天、会议、导航、交互和相关样式；先核规范，再按同一套规则验收画面和任务路径 |
 | `docs-rules` | 文档与规矩治理手册 | `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` | 改动 `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` |
 | `repo-assets` | 模型与大文件资产手册 | `docs/specs/repository-assets.md` | 改动 `public/*`、`client/src/assets/*` 或模型/贴图文件 |
 

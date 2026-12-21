@@ -12,7 +12,7 @@
 | 建筑/装饰挂载 API | [architecture-mounts](architecture-mounts.md) |
 | 当前家具布局图 | [as-built-interior](as-built-interior.md) |
 | 分层加载与视角（方案 A） | [分层加载与视角方案](分层加载与视角方案.md) |
-| 手机四页、单聊和操作 | [别墅功能 UI](07-villa-functional-ui.md) |
+| 手机三主页面、工具页、单聊与 UE 路径 | [别墅功能 UI](07-villa-functional-ui.md) |
 | 移动渲染、计数口径与真机 | [手机场景预算](mobile-scene-budget.md)（面数/绘制以 sceneBudget.ts 代码为准） |
 | 四人站位、待机与动作接入 | [角色动作](08-resident-actions.md) · [模型交接](../models/README.md) |
 | 角色配件、材质和虹膜验收 | [配件与虹膜工作流](resident-accessories-and-eyes.md) |
