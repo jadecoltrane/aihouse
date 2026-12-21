@@ -137,7 +137,7 @@ export function DailyChat({channel,seedDraft,...display}:ChatProps) {
 const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
-type Event = { attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; media?: ChatMediaView; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
+type Event = { seq?:number; replyIndex?:number; attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; media?: ChatMediaView; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
 
 function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed,onClearClosed}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
@@ -347,7 +347,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     const items: Event[] = t.inputs.map(i => ({ key: "jade:" + i.requestId, at: i.createdAt, member: "jade", content: i.message, attachmentName:i.attachmentName, requestId:i.requestId }));
     if (t.kind === "work_record") items.push({ key: "work:" + t.seq, at: t.completedAt ?? t.createdAt,
       member: "work", content: t.message, workAt: t.createdAt, source: "真实工作记录" });
-    t.replies.forEach((reply, i) => items.push({ key: "reply:" + t.seq + ":" + i, at: reply.at, member: reply.memberId,
+    t.replies.forEach((reply, i) => items.push({ key: "reply:" + t.seq + ":" + i, seq: t.seq, replyIndex: i, at: reply.at, member: reply.memberId,
       content: stripFaceEmoji(reply.content), media: reply.media,
       source: i === 0 && t.kind.startsWith("catchup") ? "回屋时补聊" : undefined }));
     if (t.retryable && t.status !== "complete") items.push({ key: "failed:" + t.seq, at: t.createdAt, member: "notice",
@@ -468,8 +468,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
   const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
   const preview=failed?"有消息未送达，点开重试"
-    :typing?(CHAT_NAMES[typing.memberId]??typing.memberId)+"正在输入…"
-    :queued||generating?"正在回复…"
+    :typing||queued||generating?"···"
     :lastReply?.media?.kind==="voice"?"[语音] "+lastReply.media.duration+"″"
     :lastReply?.media?.kind==="image"?"[图片] "+stripFaceEmoji(lastReply.content)
     :lastReply?.media?.kind==="file"?"[文件] "+lastReply.media.name
@@ -500,7 +499,11 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
           : event.member === "notice" ? <div className="round-warning">{event.content} <button type="button" className="room-expand" disabled={retrying !== null || generating} onClick={event.retry}>重试这轮</button></div>
           : <ChatMessage member={event.member}>
             {event.media?.kind === "voice"
-              ? <VoiceBubble media={event.media} transcript={event.content} />
+              ? <VoiceBubble media={event.media} transcript={event.content}
+                  onRepair={event.seq!==undefined?async force=>{
+                    try{return await api.repairDailyVoice({channel,generation,seq:event.seq!,replyIndex:event.replyIndex??0,force});}
+                    catch{return null;}
+                  }:undefined} />
               : event.media?.kind === "image"
               ? <>{event.media.url
                   ? <img className="villa-chat-image" src={event.media.url} alt={event.content} loading="lazy" />
@@ -513,8 +516,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
       {!historical && typing && <TypingBubble member={typing.memberId} />}
-      {!historical && !typing && (queued || generating) &&
-        <p className="daily-chat-waiting" role="status">正在回复…</p>}
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
     {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}

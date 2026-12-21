@@ -1,6 +1,6 @@
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
+import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, voiceReplyForRepair, replaceVoiceReply, type Generator } from "./daily-chat-store";
 import { naturalConversationPrompt, validateChatReplies, voiceWorthy } from "./daily-chat-core.mjs";
 import { privileged } from "@space/privileged";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
@@ -153,6 +153,35 @@ export const dailyChatActions = {
     response: z.object({ ok: z.boolean() }),
     privileged: [privileged.chatVoice],
     async handler(ctx, { channel, generation, seq }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, { generation, seq }); },
+  }),
+  repairDailyVoice: defineAction({
+    description: "Repair a stored voice bubble that will not play: return a fresh URL, or re-synthesize it in the member's current voice and update the stored reply.",
+    request: z.object({ channel: channelShape, generation: generationShape,
+      seq: z.number().int().positive(), replyIndex: z.number().int().min(0).max(7),
+      force: z.boolean().default(false) }),
+    response: z.object({ url: z.string(), duration: z.number(), key: z.string() }),
+    privileged: [privileged.chatVoice],
+    async handler(ctx, args) {
+      const target = await voiceReplyForRepair(ctx, args);
+      if (!target) throw Error("这条语音找不到了，请刷新聊天。");
+      // 先只换新链接：旧 URL 失效/过期时这一步就够，不重合成。
+      if (!args.force) {
+        const head = await ctx.blobs.head(target.key).catch(() => null);
+        if (head && head.size > 100)
+          return { url: await ctx.blobs.getUrl(target.key), duration: target.duration, key: target.key };
+      }
+      // blob 缺失/为空/客户端确认仍播不出（force）：按说话人
+      // 当前定版音色重新合成，回写这条回复，下次直接播新的。
+      const made = await ctx.executePrivileged(privileged.chatVoice,
+        { memberId: target.memberId, text: target.content });
+      if (!made.data) throw Error("这条语音重新合成失败，请稍后再点。");
+      const duration = made.duration ?? Math.max(1, Math.round(target.content.length / 4.2));
+      const key = `${await voiceKey(target.memberId, target.content)}-${duration}.mp3`;
+      const bytes = Uint8Array.from(atob(made.data), c => c.charCodeAt(0));
+      await ctx.blobs.put(key, bytes, { contentType: "audio/mpeg" });
+      await replaceVoiceReply(ctx, args, key, duration);
+      return { url: await ctx.blobs.getUrl(key), duration, key };
+    },
   }),
   dailyChatUnread: defineAction({
     description: "Read persisted unread counts for arrived bubbles in the five private conversations, plus the group chat's current/last speaker for its avatar.",

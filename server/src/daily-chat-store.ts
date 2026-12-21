@@ -48,7 +48,7 @@ function toTurn(row: Row, inputs: Input[], now = Date.now()) {
   // 打字气泡（Jade 2026-12-21）：下一条未到气泡的打字窗
   // [到时-打字时长, 到时) 内亮出打字人本人头像+名字。
   // 群聊不要显示「群聊」：排队/生成中发言人未定就不亮打字
-  // 气泡（客户端只留一句「正在回复…」），等下一条确定了
+  // 气泡（不显示文字状态行），等下一条确定了
   // 再以本人头像亮；单聊知道是谁在打，照常亮本人。
   // 排队期不立刻亮：等一小会儿像真人看见消息再开始打。
   let typing: { memberId: ChatMember } | null = null;
@@ -140,6 +140,40 @@ export async function listDailyChat(ctx: Ctx, { channel, before, after, known }:
   }));
   return { generation: current.generation, turns,
     ...(reuse ? {order:page.map(row => row.seq)} : {}), hasMore: rows.length > PAGE_SIZE, serverNow: now };
+}
+
+/** 坏语音修复定位（Jade 2026-12-21：语音条时好时坏）：客户端
+ *  播不出来时按频道/轮次/条序找回这条语音的说话人与原文，
+ *  服务端换新链接或重新合成，不让坏缓存静默无声。只认已落库
+ *  的语音回复，原文与音色都以记录为准，不接受客户端传文本。 */
+export async function voiceReplyForRepair(ctx: Ctx, { channel, generation, seq, replyIndex }: {
+  channel: ChatChannel; generation: number; seq: number; replyIndex: number;
+}) {
+  const [row] = await ctx.db<typeof schema>().select().from(table)
+    .where(and(eq(table.seq, seq), eq(table.conversationId, channel),
+      eq(table.generation, generation), eq(table.status, "complete"))).limit(1);
+  if (!row) return null;
+  const reply = allReplies(row)[replyIndex];
+  if (!reply || reply.media?.kind !== "voice") return null;
+  return { memberId: reply.memberId, content: reply.content,
+    key: reply.media.key, duration: reply.media.duration };
+}
+
+export async function replaceVoiceReply(ctx: Ctx, { channel, generation, seq, replyIndex }: {
+  channel: ChatChannel; generation: number; seq: number; replyIndex: number;
+}, key: string, duration: number) {
+  const db = ctx.db<typeof schema>();
+  const [row] = await db.select().from(table)
+    .where(and(eq(table.seq, seq), eq(table.conversationId, channel),
+      eq(table.generation, generation), eq(table.status, "complete"))).limit(1);
+  if (!row) return false;
+  const replies = allReplies(row);
+  const reply = replies[replyIndex];
+  if (!reply || reply.media?.kind !== "voice") return false;
+  replies[replyIndex] = { ...reply, media: { kind: "voice", key, duration } };
+  await db.update(table).set({ repliesJson: JSON.stringify(replies) })
+    .where(and(eq(table.seq, seq), eq(table.generation, generation)));
+  return true;
 }
 
 export async function dailyChatUnread(ctx: Ctx) {

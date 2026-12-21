@@ -47,8 +47,13 @@ export type ChatMediaView=
  |{kind:"voice";key:string;duration:number;url?:string}
  |{kind:"file";name:string;text:string};
 
-// 同一时刻只播一条语音：新播放先停掉旧的。
+// 同一时刻只播一条语音：新播放先停掉旧的；令牌让旧条的
+// 内部重试在切条后立刻作废，不会迟到地把旧条又播出来。
 let playingVoice:HTMLAudioElement|null=null;
+let voiceToken=0;
+// 无 URL 的旧语音条点击时先同步播一帧静音解锁音频，
+// 再走修复链换真源，不因异步修复丢手势上下文。
+const SILENT_WAV="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 /** 微信式语音条：点播放/再点停，波形条随播放走，右侧时长，
  *  可展开转文字。音频是服务端 AI 合成的自然语音（四人各
  *  一音色），不是浏览器机械音。
@@ -59,9 +64,12 @@ let playingVoice:HTMLAudioElement|null=null;
  *  又抢先于重试。现在：气泡进视口就预取字节换成本地
  *  object URL 就绪；点击时在手势里同步 play()（不先
  *  await 任何东西）；首播被拒则内部自动重试（等 canplay
- *  再播、取字节换源再播、退回直链再播），全部失败才显示
- *  没播出来，绝不先闪错误。 */
-export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kind:"voice"}>;transcript:string}){
+ *  再播、取字节换源、退回直链、服务端换新链接、坏缓存
+ *  重新合成），全部失败才显示没播出来，绝不先闪错误。
+ *  间歇无声（同日再报）：预取校验字节非空才缓存、切条
+ *  令牌作废旧重试、旧 URL 失效走服务端修复，不静默。 */
+export function VoiceBubble({media,transcript,onRepair}:{media:Extract<ChatMediaView,{kind:"voice"}>;transcript:string;
+ onRepair?:(force:boolean)=>Promise<{url:string;duration:number}|null>}){
  const audio=useRef<HTMLAudioElement|null>(null);
  const wrap=useRef<HTMLSpanElement|null>(null);
  const objectUrl=useRef<string|null>(null);
@@ -71,7 +79,7 @@ export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kin
  const [failed,setFailed]=useState(false);
  const [progress,setProgress]=useState(0);
  const [showText,setShowText]=useState(false);
- const duration=Math.max(1,Math.round(media.duration));
+ const [duration,setDuration]=useState(Math.max(1,Math.round(media.duration)));
  useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;
    if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);},[]);
  const fetchBytes=async()=>{
@@ -80,6 +88,8 @@ export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kin
    const res=await fetch(media.url);
    if(!res.ok)throw new Error("voice fetch "+res.status);
    const blob=await res.blob();
+   // 空/坏字节不缓存：缓存了坏 object URL 会每次首点都无声。
+   if(blob.size<=100)throw new Error("voice blob empty");
    objectUrl.current=URL.createObjectURL(
      blob.type?blob:new Blob([blob],{type:"audio/mpeg"}));
    return objectUrl.current;
@@ -111,50 +121,61 @@ export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kin
    el.addEventListener("canplay",done,{once:true});
    window.setTimeout(done,2500);
  });
- const recover=async(el:HTMLAudioElement)=>{
-   // 内部重试全程不显示错误：等就绪再播 → 取字节换源再播
-   // → 退回直链再播。只有三条路都失败才许提示没播出来。
+ const recover=async(el:HTMLAudioElement,token:number)=>{
+   // 内部重试全程不显示错误，切条后令牌作废立刻停手。
+   const alive=()=>token===voiceToken;
+   const trySrc=async(src:string)=>{
+     if(!alive())throw new Error("superseded");
+     el.src=src;
+     el.load();
+     await waitCanPlay(el);
+     if(!alive())throw new Error("superseded");
+     await el.play();
+   };
    setLoading(true);
    try{
-     try{await waitCanPlay(el);await el.play();return;}catch{/* 下一条路 */}
-     try{
-       el.src=await fetchBytes();
-       el.load();
-       await waitCanPlay(el);
-       await el.play();
-       return;
-     }catch{/* 下一条路 */}
+     try{await waitCanPlay(el);if(alive())await el.play();return;}catch{/* 下一条路 */}
+     try{await trySrc(await fetchBytes());return;}catch{/* 下一条路 */}
      if(media.url&&el.src!==media.url){
-       el.src=media.url;
-       el.load();
-       await waitCanPlay(el);
-       await el.play();
-       return;
+       try{await trySrc(media.url);return;}catch{/* 下一条路 */}
+     }
+     // 旧 URL 失效先换新链接；仍播不出说明缓存字节坏了，
+     // force 让服务端按定版音色重新合成并回写这条回复。
+     for(const force of [false,true]){
+       if(!onRepair||!alive())break;
+       try{
+         const fixed=await onRepair(force);
+         if(!fixed)continue;
+         setDuration(Math.max(1,Math.round(fixed.duration)));
+         await trySrc(fixed.url);
+         return;
+       }catch{/* 下一条路 */}
      }
      throw new Error("voice playback failed");
    }catch{
-     setPlaying(false);
-     setFailed(true);
+     if(alive()){setPlaying(false);setFailed(true);}
    }finally{
-     setLoading(false);
+     if(alive())setLoading(false);
    }
  };
  const toggle=()=>{
    const el=audio.current;
-   if(!el||!media.url||loading)return;
+   if(!el||(!media.url&&!onRepair)||loading)return;
    if(playing){el.pause();return;}
    setFailed(false);
+   const token=++voiceToken;
    if(playingVoice&&playingVoice!==el)playingVoice.pause();
    playingVoice=el;
    started.current=true;
    if(el.ended)el.currentTime=0;
-   if(!el.src)el.src=objectUrl.current??media.url;
+   if(!media.url&&!objectUrl.current)el.src=SILENT_WAV;
+   else if(!el.src||el.src===SILENT_WAV)el.src=objectUrl.current??media.url!;
    // 关键：play() 必须在点击手势里同步调用，前面不 await
    // 取字节/等就绪，否则手势上下文过期首点必被拒。
    let first:Promise<void>;
    try{first=Promise.resolve(el.play());}
    catch{first=Promise.reject(new Error("play rejected"));}
-   void first.catch(()=>recover(el));
+   void first.catch(()=>recover(el,token));
  };
  const bars=[5,9,13,8,15,11,7,14,10,6,12,9,15,8,11,7,13,10,6,12];
  const lit=Math.round(progress*bars.length);
@@ -172,7 +193,7 @@ export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kin
    <button type="button" className={"villa-voice"+(playing?" is-playing":"")}
      style={{width:Math.min(210,96+duration*9)+"px"}}
      aria-label={(playing?"暂停":loading?"语音加载中":"播放")+"语音，"+duration+"秒"} aria-pressed={playing}
-     disabled={!media.url||loading} onClick={toggle}>
+     disabled={(!media.url&&!onRepair)||loading} onClick={toggle}>
      <span className="villa-voice-icon" aria-hidden="true">{playing
        ?<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
        :<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8Z"/></svg>}</span>

@@ -33,7 +33,7 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /channelButton\("group",<MemberHead figure=\{figures\[groupSpeaker\]\} size=\{31\} status="idle"\/>\)/);
   assert.doesNotMatch(phone, /GroupHead/);
   assert.doesNotMatch(source("VillaChat.tsx"), /"群聊"|"大家"/);
-  assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入/);
+  assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入|正在回复|正在输入…/);
   assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);
   assert.match(phone, /disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"\/>/);
@@ -79,9 +79,15 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   // play() in the gesture, internal retries before any error shows.
   assert.match(bubbles, /IntersectionObserver/);
   assert.match(bubbles, /first=Promise\.resolve\(el\.play\(\)\)/);
-  assert.match(bubbles, /void first\.catch\(\(\)=>recover\(el\)\)/);
+  assert.match(bubbles, /void first\.catch\(\(\)=>recover\(el,token\)\)/);
   assert.doesNotMatch(bubbles, /onError=\{\(\)=>\{if\(loaded/);
   assert.match(bubbles, /currentTime>0\.5\)setFailed\(true\)/);
+  // Intermittent silence: empty blobs never cached, switching strips
+  // supersedes old retries, bad cache re-synthesizes via repair.
+  assert.match(bubbles, /blob\.size<=100/);
+  assert.match(bubbles, /voiceToken/);
+  assert.match(bubbles, /onRepair\(force\)/);
+  assert.match(source("DailyChat.tsx"), /api\.repairDailyVoice/);
   assert.match(bubbles, /villa-chat-row-own/);
   assert.match(bubbles, /villa-chat-member-"\+member/);
   assert.match(bubbles, /own&&<span className="villa-chat-initial villa-chat-initial-jade">J<\/span>/);
