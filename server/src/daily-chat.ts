@@ -1,7 +1,7 @@
 import { voiceKey } from "./chatVoice";
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
-import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, voiceReplyForRepair, replaceVoiceReply, type Generator } from "./daily-chat-store";
+import { readDailyAttachment, readDailyVoice, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, voiceReplyForRepair, replaceVoiceReply, type Generator, type Transcriber } from "./daily-chat-store";
 import { naturalConversationPrompt, validateChatReplies, voiceRequest, voiceWorthy } from "./daily-chat-core.mjs";
 import { privileged } from "@space/privileged";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
@@ -17,7 +17,7 @@ const turnShape = z.object({
   seq: z.number(), requestId: z.string(), conversationId: channelShape, generation: generationShape,
   kind: z.enum(["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"]),
   unreadCount: z.number(), message: z.string(),
-  inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number(), readBy: z.array(memberShape) })),
+  inputs: z.array(z.object({ attachmentName:z.string().optional(), voice:z.object({duration:z.number()}).optional(), requestId: z.string(), message: z.string(), createdAt: z.number(), readBy: z.array(memberShape) })),
   status: z.enum(["queued", "generating", "failed", "complete"]),
   replies: z.array(replyShape), replyCount: z.number(), nextReplyAt: z.number().nullable(), readyAt: z.number().nullable(),
   // 打字气泡：谁正在打就亮谁的头像+名字（群聊生成中发言人
@@ -129,6 +129,15 @@ function generator(ctx: Ctx): Generator {
   };
 }
 
+/** Jade 语音转文字走主机本地模型（privileged.chatTranscribe），
+ *  失败回 null 由存储层明说，成员不装懂。 */
+function transcriber(ctx: Ctx): Transcriber {
+  return async (voice) => {
+    const made = await ctx.executePrivileged(privileged.chatTranscribe, voice);
+    return made.text;
+  };
+}
+
 export const dailyChatActions = {
   listDailyChat: defineAction({
     description: "Read private everyday chat; expose only bubbles whose stored delivery time has arrived.",
@@ -143,6 +152,11 @@ export const dailyChatActions = {
       attachment:z.object({
         name:z.string().min(1).max(120).regex(/^[^/\\\x00-\x1f\u202a-\u202e\u2066-\u2069]+\.(?:txt|md|csv|pdf|png|jpe?g|webp)$/i),
         data:z.string().min(4).max(699052).base64(),
+      }).optional(),
+      voice:z.object({
+        data:z.string().min(4).max(2800000).base64(),
+        mime:z.string().min(3).max(80).regex(/^audio\/[a-z0-9.+-]+(?:;[^\x00-\x1f]*)?$/i),
+        duration:z.number().int().min(1).max(60),
       }).optional() }),
     response: turnShape,
     handler: sendDailyChat,
@@ -153,19 +167,25 @@ export const dailyChatActions = {
     response:z.object({name:z.string(),data:z.string()}),
     handler:readDailyAttachment,
   }),
+  readDailyVoice: defineAction({
+    description:"Fetch Jade's own voice bubble bytes for playback in a specific conversation and generation.",
+    request:z.object({channel:channelShape,generation:generationShape,requestId:z.string().uuid()}),
+    response:z.object({data:z.string(),mime:z.string(),duration:z.number()}),
+    handler:readDailyVoice,
+  }),
   flushDailyChat: defineAction({
     description: "Claim an eligible stored chat batch and generate at most one simulated reply round. Durable per-bubble delivery timestamps; no work or member wake.",
     request: z.object({ channel: channelShape }),
     response: z.object({ ok: z.boolean() }),
-    privileged: [privileged.chatVoice],
-    async handler(ctx, { channel }) { return flushDailyChat(ctx, channel, generator(ctx)); },
+    privileged: [privileged.chatVoice, privileged.chatTranscribe],
+    async handler(ctx, { channel }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, undefined, transcriber(ctx)); },
   }),
   retryDailyChat: defineAction({
     description: "Explicitly retry a failed chat batch without repeating Jade's messages.",
     request: z.object({ channel: channelShape, generation: generationShape, seq: z.number().int().positive() }),
     response: z.object({ ok: z.boolean() }),
-    privileged: [privileged.chatVoice],
-    async handler(ctx, { channel, generation, seq }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, { generation, seq }); },
+    privileged: [privileged.chatVoice, privileged.chatTranscribe],
+    async handler(ctx, { channel, generation, seq }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, { generation, seq }, transcriber(ctx)); },
   }),
   repairDailyVoice: defineAction({
     description: "Repair a stored voice bubble that will not play: return a fresh URL, or re-synthesize it in the member's current voice and update the stored reply.",
@@ -219,8 +239,8 @@ export const dailyChatActions = {
     description: "On arrival, service stored Jade chat and fill eligible daytime chat windows; never dispatch work.",
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
-    privileged: [privileged.chatVoice],
-    async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx)); },
+    privileged: [privileged.chatVoice, privileged.chatTranscribe],
+    async handler(ctx) { return catchUpDailyChat(ctx, generator(ctx), Date.now, "catchup", Math.random, transcriber(ctx)); },
   }),
   dailyChatScheduleStatus: defineAction({
     description: "Time of last successful scheduled invocation. Opening the house never counts.",
@@ -234,9 +254,9 @@ export const dailyChatActions = {
     description: "Hourly background trigger: service stored Jade messages; autonomous chat follows the shared Shanghai quiet hours, daytime slots, daily cap and unread guard. Scheduled turns keep their source and real delivery times.",
     request: z.object({}),
     response: z.object({ ok: z.boolean() }),
-    privileged: [privileged.chatVoice],
+    privileged: [privileged.chatVoice, privileged.chatTranscribe],
     async handler(ctx) {
-      const result = await catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled");
+      const result = await catchUpDailyChat(ctx, generator(ctx), Date.now, "scheduled", Math.random, transcriber(ctx));
       const lastSuccessMs = Date.now();
       await ctx.db<typeof schema>().insert(schema.dailyChatScheduleStatus).values({ id: 1, lastSuccessMs })
         .onConflictDoUpdate({ target: schema.dailyChatScheduleStatus.id, set: { lastSuccessMs } });

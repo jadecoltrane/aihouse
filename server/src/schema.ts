@@ -259,6 +259,12 @@ export const dailyChatInputs = sqliteTable("daily_chat_inputs", {
   createdAt: integer("created_at").notNull(),
   attachmentName: text("attachment_name"),
   attachmentData: text("attachment_data"),
+  // Jade 发的语音条（2026-12-21 拍板转文字）：字节与附件同
+  // 方式落库（blob 无字节读回口），message 先存占位、回复
+  // 生成前由主机转写回填转文字或失败明说。清空删行即删净。
+  voiceData: text("voice_data"),
+  voiceMime: text("voice_mime"),
+  voiceDuration: integer("voice_duration"),
   turnSeq: integer("turn_seq").references(() => dailyChatTurns.seq, { onDelete: "cascade" }),
 }, table => [
   index("daily_chat_inputs_turn_idx").on(table.turnSeq, table.createdAt),

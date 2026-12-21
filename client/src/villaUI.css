@@ -419,3 +419,13 @@
 .phone-more{display:grid;place-items:center;width:var(--tap);height:var(--tap);flex:none;border-radius:999px;background:var(--quiet);color:var(--dim)}
 .phone-more[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .phone-weather{max-width:46%}
+
+/* Jade 录语音（2026-12-21）：麦克风钮与录音条，尺寸对齐附件钮。 */
+.chat-mic {display:grid;place-items:center;flex:0 0 36px;height:42px;border:0;background:none;color:inherit;cursor:pointer}
+.phone-thread .chat-mic {flex-basis:var(--tap);height:var(--tap)}
+.chat-recording {display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:13px}
+.chat-recording-dot {width:10px;height:10px;border-radius:50%;background:#e5484d;animation:chat-recording-pulse 1.2s ease-in-out infinite}
+@keyframes chat-recording-pulse {50% {opacity:.35}}
+@media (prefers-reduced-motion: reduce) {.chat-recording-dot {animation:none}}
+.chat-recording button {border:0;background:none;color:inherit;font-size:13px;cursor:pointer;padding:6px 4px}
+.chat-recording .round-primary {margin-left:auto}

@@ -17,5 +17,5 @@
 ## Platform adaptation
 
 - 手账读写、成员令牌校验、私有拍板通道经 privileged 契约在主机侧执行；工作台主记录存 `app.db`。
-- 聊天媒体：图片服务端生成存 blob、文件正文落库、语音条主机 tts 合成（四人定版音色：小叽 Mellow Saxophone、Gemini Enduring Mitten、Grok Tranquil Saucer 温柔公主感美式、GPT Outgoing Postcard）按成员+文本哈希缓存；生成失败明说。语音触发为情绪/意图驱动，Jade 要语音必发、说别发语音不发；群聊点名必发言；身份锁防自称串位。
+- 聊天媒体：图片服务端生成存 blob、文件正文落库、语音条主机 tts 合成（四人定版音色：小叽 Mellow Saxophone、Gemini Enduring Mitten、Grok Tranquil Saucer 温柔公主感美式、GPT Outgoing Postcard）按成员+文本哈希缓存；生成失败明说。语音触发为情绪/意图驱动，Jade 要语音必发、说别发语音不发；Jade 发语音走主机本地 Vosk 转文字进推理、语音条保留可播放、转失败明说（见 docs/specs/voice-transcribe.md，模型在 ~/.local/share/aihouse-stt 不进仓库）；群聊点名必发言；身份锁防自称串位。
 - 成员注册表单一源：`server/src/members.mjs`（路由/席位/家族含 gemini-web 别名），client/server/桥共用。

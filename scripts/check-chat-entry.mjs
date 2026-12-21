@@ -34,10 +34,11 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.doesNotMatch(phone, /GroupHead/);
   assert.doesNotMatch(source("VillaChat.tsx"), /"群聊"|"大家"/);
   assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入|正在回复|正在输入…/);
-  assert.match(phone, /channelButton\("agenda",<ChannelIcon\/>\)/);
+  assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);
-  // 朋友圈死按钮已删（2026-12-21 审计）：不留点不动的预留位。
-  assert.doesNotMatch(phone, /aria-label="朋友圈"/);
+  // 朋友圈先留着（Jade 2026-12-21 拍板，推翻审计删除）：
+  // 禁用占位在频道行末尾，不开放、不点得动。
+  assert.match(phone, /<button type="button" disabled title="暂未开放" aria-label="朋友圈，暂未开放"><ChannelIcon kind="moments"\/>\<\/button>/);
   const row = phone.slice(phone.indexOf('aria-label="聊天频道"'), phone.indexOf("phone-thread"));
   assert.ok(row.indexOf("RESIDENT_IDS.map") < row.indexOf('channelButton("group"')
     && row.indexOf('channelButton("group"') < row.indexOf('channelButton("agenda"')
@@ -72,7 +73,7 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
-  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment, voice:draft.voice \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.forEach/);
   const bubbles = source("VillaChat.tsx");
