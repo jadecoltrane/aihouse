@@ -4,6 +4,23 @@
 
 **Jade 的目标**是让 AI 接力完成任务，自己能在 Muse 空间里看进度、派活、判断成果。保留现有别墅，继续维护 jadecoltrane/aihouse 的 main。开发与复核由开发侧完成，Muse 只承接发布，不能让它写代码。推送 main 不代表已上线。
 
+## 每次任务由 AI 主动检查什么
+
+Jade 只需描述期望体验，例如「坐下时裙子别穿过椅子」。协调者先找现有实现，说明影响范围和恢复方法。开发侧负责验证，复核侧独立看证据。只在有实质取舍时请 Jade 选择。
+
+1. 开工前运行已有的 tier-check。根据需求和路径，preflight 会列出可能受影响的领域、失败场景和验证建议。没有命中时仍要考虑依赖。提示不会派单、改变权限或判定验收通过。
+2. 进入 prepareRun 后，提示随施工单、开工说明和评审材料交给成员。按实际范围选择，发现超出本步的工作就按 WORKFLOW 处理。网页成员若收不到本地文件，由协调者转交脱敏摘要。
+3. 交付只讲结果、验证证据、剩余未知和要不要 Jade 决定。例如「双击只产生一单，模拟队列已验证。真实成员断线恢复待测。暂时不用你决定。」
+4. 旧问题复发时补最小复现测试，再更新[风险提示](../status-bridge/src/preflight.mjs)和[回归用例](../scripts/check-ai-preflight.mjs)。提示是关键词匹配，不能证明渲染正确或真实成员已执行。
+
+开发者在仓库根目录验证，Jade 无需操作终端。
+
+```sh
+node status-bridge/scripts/pipeline.mjs tier-check client/src/Workbench.tsx --spec="工作台派活"
+node status-bridge/scripts/pipeline.mjs tier-check --visual --spec="刘海阴影与后发亮条"
+node --test scripts/check-ai-preflight.mjs
+```
+
 ## 给下一位 AI 的第一项工作
 
 先核对远端版本和未提交改动，阅读上方协作规则。继续第 5 步的真实任务联调，先用脱敏数据验证一次工作台派单。**从 [派活与双人协作验收](rebuild/collaboration.md) 的第一项开始。** 读现有动作和队列，先写登记零派发、重复确认只执行一次的失败用例。待接口能可靠区分重复请求，再接确认按钮。保留对话入口，禁止把新建项目、点头像或刷新进度变成派活。

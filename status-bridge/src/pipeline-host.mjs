@@ -1,4 +1,5 @@
 // Host-only operations. No rollback, no shell interpolation, no automatic next card.
+import { preflight, checklist } from "./preflight.mjs";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync, readdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,10 +81,15 @@ export const CORE_CONSTITUTION = [
   "举证制废打分与无罪推定：废除综合打分；开工前规则定审级只升不降（敏感项与视觉验收强制 L2）。P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行；不服可提交反证由小叽裁决。",
   "真实分工与状态隔离：命令行成员跑高频检查与施工，网页成员经浏览器/GitHub 交接、绝不假装全自动；本地 Agent 推 main 由小叽质检发布。核心宪法全员常驻、领域手册按需挂载，全局实时状态只给站长（小叽），成员只拿本步交接单。",
   "内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）、圆桌与辩论等私有数据不写公开 room-journal 分支（公开分支只留手账）。",
-  "工作台卡片全人话且不恢复派活入口：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；工作台只看和拍板，绝不恢复派活入口。",
+  "工作台卡片全人话，派活须明确确认：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；允许工作台独立派活，登记不派发，派发不代替拍板。",
 ];
 
 /** 机器校验核心宪法条数（必须 1..7 条）。 */
+export function constitutionMatches(articles) {
+  return articles.length === CORE_CONSTITUTION.length &&
+    articles.every((line,i) => line === (i+1) + ". " + CORE_CONSTITUTION[i]);
+}
+
 export function validateConstitution(markdownText) {
   if (typeof markdownText !== "string" || !markdownText.trim()) {
     return { ok: false, count: 0, max: MAX_CONSTITUTION_ARTICLES, articles: [], error: "宪法文本为空" };
@@ -1707,6 +1713,9 @@ export function checkDocSync({ cwd = repoRoot, changedFiles = [] } = {}) {
     try {
       const check = validateConstitution(readFileSync(workflowPath, "utf8"));
       rulesCount = check.count;
+      if (check.ok && !constitutionMatches(check.articles)) {
+        reminders.push("WORKFLOW.md 的核心条款与开工说明不同，请同步核对内容和顺序。");
+      }
       if (check.count > MAX_CONSTITUTION_ARTICLES) {
         rulesOverCap = true;
         reminders.push(`WORKFLOW.md 核心宪法已有 ${check.count} 条，超过 ${MAX_CONSTITUTION_ARTICLES} 条上限，请先合并精简。`);
@@ -1862,7 +1871,10 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
     visual: context.visual === true,
     domain: context.domain ?? null,
   });
+  const risks = preflight(context);
+  const advice = checklist(risks);
   atomicJson(join(dir,"construction.json"),{
+    preflight:risks,
     cardId:card.id,baseSha,spec:context.spec,originalDirection:context.directionNote??null,
     appearancePolicy:context.visual===true?appearancePolicy(context):null,
     builder:context.builder,reviewer:context.reviewer??null,visual:context.visual===true,
@@ -1881,9 +1893,9 @@ export function prepareRun({cwd=repoRoot,id,context,card,baseSha}) {
     ...CORE_CONSTITUTION.map((rule, i) => `${i + 1}. ${rule}`),
     "",
     `> 本步锁定模式：${modeInfo.runMode === "daily-direct" ? "日常直通模式" : "大项目模式"}｜审级：${tierInfo.tier}（只能升不能降）。`,
-    ...handbookLines,
+    ...handbookLines, "", advice,
   ].join("\n")+"\n",{mode:0o600});
-  return {dir,rubric:rubric+"\n"+(context.rubric??""),tierInfo,modeInfo,mountedHandbooks};
+  return {dir,rubric:rubric+"\n"+(context.rubric??"")+"\n"+advice,tierInfo,modeInfo,mountedHandbooks};
 }
 export async function captureInternal({context,dir,iter,angle,phase="day",zone="",cwd=repoRoot,run=command}) {
   if(context.visual!==true)return {passed:true,screenshotPath:null};

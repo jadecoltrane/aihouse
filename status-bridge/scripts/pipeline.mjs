@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Register a construction order; start only from an existing server decision;
 // run tier/fast-track/write-lock/doc-sync checks; manage step-maps and appeals.
+import { preflight } from "../src/preflight.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -29,7 +30,8 @@ try {
     const handbooks=selectDomainHandbooks({spec:specArg,plannedFiles:files,visual:visualArg});
     const gate=evaluateFastTrack({changedFiles:files,spec:specArg});
     const docSync=checkDocSync({cwd:repoRoot,changedFiles:files});
-    console.log(JSON.stringify({lock,runMode,tier,handbooks,gate,docSync},null,2));
+    console.log(JSON.stringify({lock,runMode,tier,handbooks,gate,docSync,
+      preflight:preflight({spec:specArg,plannedFiles:files,visual:visualArg})},null,2));
     if(lock.locked||(op==="fast-track-check"&&runMode.runMode!=="daily-direct"))process.exitCode=1;
   }else if(op==="constitution-check"){
     const target=id||join(repoRoot,"WORKFLOW.md");
