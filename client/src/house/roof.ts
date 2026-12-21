@@ -41,8 +41,16 @@ export function buildRoof(m: Materials): GroupMap {
 
     const east = new THREE.Group();
     east.name = "roof_main_e";
-    east.userData = { fullH: 1, baseY: 0 };
+    // Jade 2026-12-21：进中景左侧（东）屋顶随左墙页一起缩下去。
+    // 缩放轴心放在东檐 y=6.00，坡面压扁收进檐口；fullH 按
+    // 脊高差 1.98 换算，daily cut35 时 scale≈0.062、脊只剩 6.12。
+    // 子件仍按世界坐标建，挂在 y=-6 的内层组里抵消轴心偏移。
+    east.position.y = 6.0;
+    east.userData = { fullH: 1.98 / 0.35, baseY: 6.0 };
     G.roof_main_e = east;
+    const eastBody = new THREE.Group();
+    eastBody.position.y = -6.0;
+    east.add(eastBody);
     const west = new THREE.Group();
     west.name = "roof_main_w";
     west.userData = { fullH: 1, baseY: 0 };
@@ -55,19 +63,19 @@ export function buildRoof(m: Materials): GroupMap {
     const eLen = Math.hypot(3.85 - ridgeX, 7.98 - 6.0);
     const eAng = Math.atan2(7.98 - 6.0, 3.85 - ridgeX); // 东坡向下向东
     const eSlope = slopeX(m, eLen + 0.1, 6.0, -eAng, (ridgeX + 3.85) / 2, (7.98 + 6.0) / 2, 0);
-    east.add(eSlope);
+    eastBody.add(eSlope);
     // 东坡内衬（剖面可见面）
     const eInnerX = 3.85 - 0.08;
     const eInnerY = 6.0 + 0.08 * Math.tan(eAng);
     const eInner = slopeX(m, Math.hypot(eInnerX - ridgeX, ridgeY - eInnerY), 5.9,
       -eAng, (ridgeX + eInnerX) / 2, (ridgeY + eInnerY) / 2 - 0.06, 0, m.roofInner);
-    east.add(eInner);
+    eastBody.add(eInner);
     // Slender cream beams follow the inner roof. Keep the shaft and dormer clear.
     const ridgeBeam=box(.080,.082,5.55,m.ceilingTrim,ridgeX,ridgeY-.165,0,false);
     ridgeBeam.name="attic_cream_ridge_beam";g.add(ridgeBeam);
     for(const z of [.30,1.92]){
       const rafter=slopeX(m,Math.hypot(3.52-ridgeX,ridgeY-(6.0+.33*Math.tan(eAng))),.065,-eAng,(ridgeX+3.52)/2,(ridgeY+6.0+.33*Math.tan(eAng))/2-.155,z,m.ceilingTrim);
-      rafter.castShadow=rafter.receiveShadow=false;east.add(rafter);
+      rafter.castShadow=rafter.receiveShadow=false;eastBody.add(rafter);
     }
     for(const side of [-1,1]){
       const strip=box(.012,.014,5.38,m.lampWarm,ridgeX+side*.052,ridgeY-.188,0,false);
@@ -116,10 +124,10 @@ export function buildRoof(m: Materials): GroupMap {
     const dormerFoot = box(0.09, 0.105, 1.32, m.wall, 0.4475, 6.5475, -1.975, false);
     west.add(dormerFoot);
     // Fit only the exposed toe; leave the west valley and the glass clear.
-    roofLace(east,m,[ridgeX,ridgeY+.054,-2.97],[ridgeX,ridgeY+.054,2.97],true,.076);
-    roofLace(east,m,[3.916,6.006,-2.978],[3.916,6.006,2.978]);
+    roofLace(eastBody,m,[ridgeX,ridgeY+.054,-2.97],[ridgeX,ridgeY+.054,2.97],true,.076);
+    roofLace(eastBody,m,[3.916,6.006,-2.978],[3.916,6.006,2.978]);
     roofLace(west,m,[-.108,mainWestRoofY(-.05)+.012,-3.006],[-.108,mainWestRoofY(-.05)+.012,3.006]);
-    addChimney(east,m,eAng);
+    addChimney(eastBody,m,eAng);
 
     /* 老虎窗（子 Group，归入主西坡，随日常半剖联动，勘误 S3） */
     const dormer = new THREE.Group();

@@ -58,7 +58,7 @@ export function App() {
   const dayPhase = dayMode === "auto" ? dayPhaseForHour(shanghaiHour(now)) : dayMode;
   const {mix:weather,label:weatherLabel}=resolveShanghaiWeather(weatherMode,reading,status,dayPhase);
   // 分层视角方案 A（Jade 2026-12-21 拍板）：进来默认远景
-  // （show 完整外壳、不加载住户），单击房子进中景 daily 看小人，
+  // （show 完整外壳、不加载住户），双击房子进中景 daily 看小人，
   // 单击住户进近景；双击空白或捏合缩小逐层退回。不再恢复上次
   // 停留的中/近景视角（远景角度仍由 scene 恢复，见 cameraView）。
   const [floorView,setFloorView]=useState<FloorView>("show");

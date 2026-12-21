@@ -606,8 +606,10 @@ export function buildVilla(opts?: {
     floor.remove(mount);
   }
   root.updateMatrixWorld(true);
+  // roof_main_e 不并入：进中景左侧屋顶要随左墙页单独缩下（2026-12-21），
+  // 保留为受控组，代价是东坡自成合批、绘制多几次。
   mergeGroupsInto(groups, "roof_main", [
-    "roof_west_low", "roof_orangerie", "roof_main_e", "roof_main_w",
+    "roof_west_low", "roof_orangerie", "roof_main_w",
     "roof_west_low_n", "roof_west_low_s",
   ]);
   mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "furn_courtyard"]);

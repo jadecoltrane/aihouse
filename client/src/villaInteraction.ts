@@ -1,7 +1,7 @@
 // Pure UI policy; no scene, network or state-machine dependencies.
 import type { ChatChannel } from "../../server/src/daily-chat-core.mjs";
 import type { FloorView } from "./houseConfig";
-/** Scene tap outcomes: enter-house = single tap on the house in the far
+/** Scene tap outcomes: enter-house = double tap on the house in the far
  *  layer, journal/projects = single-tap objects in the mid layer,
  *  f1/f2/f3 = double-tap on that floor in the mid layer, retreat =
  *  double-tap blank/outside or pinch-shrink (one layer back),
@@ -16,7 +16,7 @@ export function isMemberChatId(id:string): id is MemberChatId {
  * （show 观赏 / coast 海滨全景，不显示也不加载住户模型），
  * 中景是剖面看小人活动（daily 日常为整栋，f1/f2/f3 双击只看
  * 该层，open/living/studio 是中景子视角），近景是单点住户的
- * 房间聚焦。进层：远景单击房子 → 中景，中景单击住户 → 近景。
+ * 房间聚焦。进层：远景双击房子 → 中景（2026-12-21 Jade 改，单击不进），中景单击住户 → 近景。
  * 退层：双击空白/屋外或双指捏合缩小，一次退一层
  * （近景 → 中景 → 远景），不设远景按钮（Jade 定）。
  */
@@ -115,8 +115,8 @@ export function createPinchRetreat(){
   };
 }
 /**
- * 手势分层（方案 A）：远景单击房子（楼层/家具命中都算房子）
- * 进中景；中景单击对象/住户、双击楼层只看该层；近景双击
+ * 手势分层（方案 A）：远景双击房子（楼层/家具命中都算房子）
+ * 进中景，单击房子不动作；中景单击对象/住户、双击楼层只看该层；近景双击
  * 房间空白退回中景（单击住户可换人，家具/楼层单点不动作，
  * 免得聊天时误触跳层）；双击房子外边（草坪/海边/天空，
  * pick 返回 null）任意层退一层。双击两路各自记账、互不打架，
@@ -127,16 +127,21 @@ export function createPinchRetreat(){
  * 单击对象与住户仍禁用。
  */
 export function routeVillaTap(action:SceneAction|null,s:Sample,pointerType:string,pure:boolean,doubleFloor:ReturnType<typeof createFloorDoubleTap>,doubleOutside:ReturnType<typeof createFloorDoubleTap>,layer:VillaLayer="mid"):SceneAction|null{
+  if(layer==="far"&&action){
+    // 远景双击房子才进中景：第一下只记账（楼层/家具/对象命中
+    // 都算房子，不分落点），第二下在窗口内才进；单击不动作，
+    // 免得转视角时误触进屋。作废屋外双击的半对。
+    doubleOutside(null,0,0,0);
+    return doubleFloor("house",s.x,s.y,s.time,pointerType)?"enter-house":null;
+  }
   if(action==="f1"||action==="f2"||action==="f3"){
     doubleOutside(null,0,0,0);
-    if(layer==="far"){doubleFloor(null,0,0,0);return "enter-house";}
     if(layer==="near")return doubleFloor(action,s.x,s.y,s.time,pointerType)?"retreat":null;
     return doubleFloor(action,s.x,s.y,s.time,pointerType)?action:null;
   }
   doubleFloor(null,0,0,0);
   if(action==="journal"||action==="projects"||(action && isMemberChatId(action))){
     doubleOutside(null,0,0,0);
-    if(layer==="far")return "enter-house";
     if(layer==="near"&&!isMemberChatId(action))return null;
     // Existing workbench objects open immediately on a single tap; no double-tap wait.
     return !pure?action:null;

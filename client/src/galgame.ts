@@ -17,7 +17,7 @@ export type VillaUiMode = "villa" | "theater";
 export const VILLA_UI_MODE: VillaUiMode = "villa";
 
 /** 2. 手势与拾取分层：与 villaInteraction.routeVillaTap 的现有
- *  分工一一对应——tap 单击对象/气泡（远景单击房子进中景），
+ *  分工一一对应——tap 单击对象/气泡（远景双击房子进中景），
  *  double-floor 双击楼层，double-outside 双击房子外边退一层
  *  （方案 A，捏合缩小同样退层），hold 长按（纯净观赏恢复）。
  *  未来剧场点按也从这层进。空间锚点沿用现有标识：楼层 FloorView、

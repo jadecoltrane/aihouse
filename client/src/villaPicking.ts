@@ -67,7 +67,7 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     for(const m of markers){
       const {entry,node}=m;
       const group=groups[entry.group];
-      // 工作台热点只在中景亮：远景单击房子是进屋，近景是聊天，
+      // 工作台热点只在中景亮：远景双击房子是进屋，近景是聊天，
       // 两层都不该冒出家具热点抢手势（方案 A）。
       let shown=!pure&&!!group&&visible(group)&&view!=="show"&&view!=="coast"&&view!=="focus";
       projected.copy(entry.point).project(camera);

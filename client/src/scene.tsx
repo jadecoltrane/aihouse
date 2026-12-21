@@ -67,7 +67,7 @@ type RoomName,
 /**
  * 粉色别墅娃娃屋 3D 场景（阶段三）：houseLayout v2 房子壳 + 相机。
  * 分层视角方案 A（Jade 2026-12-21）：默认远景完整外壳（show，
- * 不加载住户模型），单击房子进中景剖面（daily）看小人活动，
+ * 不加载住户模型），双击房子进中景剖面（daily）看小人活动，
  * 双击楼层只看该层，单击住户进近景；双击空白或双指捏合缩小
  * 逐层退回（近景→中景→远景），不设远景按钮。单指 360° 旋转，
  * 既有视角平滑推近＋墙体升降联动。
@@ -656,7 +656,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         const saved = loadSavedCameraView();
         if (saved && saved.floorView === "show") {
           // 方案 A：进来默认远景，只恢复远景时转好的角度；
-          // 上次停在中/近景也回远景完整房子，点房子再进屋。
+          // 上次停在中/近景也回远景完整房子，双击房子再进屋。
           camera.position.set(saved.position[0], saved.position[1], saved.position[2]);
           controls.target.set(saved.target[0], saved.target[1], saved.target[2]);
           camera.fov = saved.fov;
@@ -895,7 +895,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     <div
       ref={wrapRef}
       className="absolute inset-0 [contain:strict] [transform:translateZ(0)]"
-      aria-label="别墅场景：远景单击房子进屋，中景双击楼层只看该层，单击住户看近景，双击空白或双指捏合缩小退一层，纯净观赏时长按恢复控件"
+      aria-label="别墅场景：远景双击房子进屋，中景双击楼层只看该层，单击住户看近景，双击空白或双指捏合缩小退一层，纯净观赏时长按恢复控件"
     />
   );
 });

@@ -10,7 +10,8 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  *
  * P1-R2：1F 北墙按 x=0.3 拆成 wall_1f_n_w / wall_1f_n_e，
  * living 只藏东段，西段满高保留；其余视角两段同规则。
- * 主屋顶在 daily/show 下始终保持盖合状态，不随相机方位角自动掀开或伸缩；
+ * 主屋顶西坡在 daily/show 下始终盖合；东坡例外（2026-12-21 Jade）：
+ * daily 东北侧随左墙页压扁收进檐口，转南面/show 升回，不随方位角掀开；
  * 茶室瓦顶例外：daily 正面藏起看茶室，转到背面随北侧墙一起补上。
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
@@ -39,6 +40,11 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
+    // Jade 2026-12-21：点进房子（中景，相机东北侧）时画面左边的
+    // 东墙页跟北墙同规格缩下去看清室内；退远景 show 满高恢复，
+    // 中景里转到南面也随北墙一起升回（见 DAILY_RESTORE_GROUPS）。
+    wall_1f_e: "cut35",
+    wall_2f_e: "cut35",
     wall_1f_tea_nw: "hide",
     wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
@@ -46,14 +52,15 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_2f_n: "cut35",
     part_2f_int: "cut40",
     wall_3f_n_gable: "hide", // 只藏北山墙，南山墙满高保留
-    wall_3f_e_knee: "full", // 膝墙满高封屋顶漏缝，不再压矮
+    roof_main_e: "cut35", // 左侧东坡随左墙页压扁收进檐口（轴心见 roof.ts）
+    wall_3f_e_knee: "cut35", // 东膝墙同步缩下，不戳出压扁的东坡
     wall_3f_w_knee: "full",
   },
   // 2 全敞开：面向镜头 2 面外墙压 +0.25H（运行时按相机象限判定，见 setAzimuth）
   open: {
     part_1f_int: "cut25",
     part_2f_int: "cut25",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main（roof_west_low/roof_orangerie 不再单列）
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main（roof_west_low/roof_orangerie 不再单列）
     roof_tea: "hide", // 改法一：全敞开同样藏茶室瓦顶
   },
   // 3 观赏（完整外壳）：全部保留
@@ -64,7 +71,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_2f: "hide",
     slab_3f: "hide",
     roof_tea: "hide",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -83,7 +90,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     courtyard: "hide", // 压降：花房＋基座＋庭院软装已并入 courtyard
     slab_1f: "hide",
     slab_3f: "hide",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide", // 改法一：focus 2F 房间经 f2 规则同样藏瓦顶
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
@@ -106,7 +113,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     courtyard: "hide", // 压降：花房＋基座＋庭院软装已并入 courtyard
     slab_1f: "hide",
     slab_2f: "hide",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide",
     wall_1f_n_w: "hide",
     wall_1f_n_e: "hide",
@@ -134,7 +141,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_2f: "hide",
     slab_3f: "hide",
     roof_tea: "hide",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main
     wall_2f_n: "hide",
     wall_2f_s: "hide",
     wall_2f_e: "hide",
@@ -162,7 +169,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     slab_1f: "hide",
     wall_2f_n: "hide",
     roof_tea: "hide",
-    roof_main: "hide", // 压降：屋顶三组＋子坡已并入 roof_main，工作室整组藏
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组＋子坡已并入 roof_main，工作室整组藏
     slab_3f: "hide",
     wall_3f_n_gable: "hide",
     wall_3f_s_gable: "hide",
@@ -175,7 +182,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   focus: {
     part_1f_int: "cut25",
     part_2f_int: "cut25",
-    roof_main: "hide", // 压降：屋顶三组已并入 roof_main
+    roof_main: "hide", roof_main_e: "hide", // 压降：屋顶三组已并入 roof_main
     roof_tea: "hide", // 改法一：无房间目标回退全敞开时同样藏瓦顶
   },
 };
@@ -254,10 +261,12 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   studio: [],
   focus: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
 };
-/** 日常南北翻转联动的北侧墙组：转到南面（az∈[125°,235°]）自动升起；
- * 主屋顶不纳入联动、始终盖合，茶室瓦顶随茶室墙一起补上/藏起。 */
-const NORTH_GROUPS = [
+/** 日常南北翻转联动的剖面墙组：转到南面（az∈[125°,235°]）自动升起；
+ * 主屋顶不纳入联动、始终盖合，茶室瓦顶随茶室墙一起补上/藏起。
+ * 东墙页（画面左边）同表：东北侧看室内时缩下，南面看整栋时升回。 */
+const DAILY_RESTORE_GROUPS = [
   "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
+  "wall_1f_e", "wall_2f_e", "roof_main_e", "wall_3f_e_knee", // 左边东墙页＋东坡＋东膝墙：进中景缩下，转到南面升回
   "roof_tea", // 茶室瓦顶：背面补上，正面藏起看茶室
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
 ];
@@ -275,7 +284,7 @@ export function cameraAzimuthDeg(camX: number, camZ: number, targetX: number, ta
  * 与“留护墙裙/墙脚”相悖；须先在 shell.ts 把玻璃拆成独立组才能动，
  * 故接受现状。 */
 function dynamicNames(view: FloorView, room: RoomName | null): string[] {
-  if (view === "daily") return NORTH_GROUPS;
+  if (view === "daily") return DAILY_RESTORE_GROUPS;
   if (view === "focus") {
     const floor = room ? ROOM_FOCUS[room].floor : null;
     const walls = floor === 1 ? WALLS_1F : floor === 2 ? WALLS_2F

@@ -83,7 +83,7 @@ test("double tap outside the house retreats one layer; floor and outside pairs n
  assert.equal(route(null,1100,true),null);assert.equal(route(null,1200,true),"retreat");
  assert.equal(route(null,1400,false,"mouse"),null);assert.equal(route(null,1500),null);
 });
-test("layered views plan A: far tap enters, mid floor double-tap, near double-tap retreats",()=>{
+test("layered views plan A: far double-tap enters, mid floor double-tap, near double-tap retreats",()=>{
  // Layer mapping and one-step retreat targets.
  assert.equal(layerForView("show"),"far");assert.equal(layerForView("coast"),"far");
  assert.equal(layerForView("daily"),"mid");assert.equal(layerForView("f2"),"mid");
@@ -92,13 +92,17 @@ test("layered views plan A: far tap enters, mid floor double-tap, near double-ta
  assert.equal(retreatView("f1"),"daily");assert.equal(retreatView("f2"),"daily");assert.equal(retreatView("f3"),"daily");
  assert.equal(retreatView("open"),"daily");assert.equal(retreatView("living"),"daily");assert.equal(retreatView("studio"),"daily");
  assert.equal(retreatView("show"),null);assert.equal(retreatView("coast"),null);
- // Far: one tap anywhere on the house enters the mid layer, even in pure mode.
+ // Far: a single tap on the house does nothing; a double tap anywhere
+ // on it (floor/object hits alike) enters the mid layer, even in pure mode.
  const d=createFloorDoubleTap(),o=createFloorDoubleTap();
  const far=(a,time,pure=false)=>routeVillaTap(a,s(1,10,10,time),"touch",pure,d,o,"far");
- assert.equal(far("f2",10),"enter-house");
- assert.equal(far("journal",100),"enter-house");
- assert.equal(far("f1",200,true),"enter-house");
- assert.equal(far(null,300),null);
+ assert.equal(far("f2",10),null,"far single tap must not enter");
+ assert.equal(far("journal",150),"enter-house","second tap inside the window enters");
+ assert.equal(far("f1",1000,true),null,"pure mode single tap still waits");
+ assert.equal(far("f1",1150,true),"enter-house","pure mode double tap enters");
+ assert.equal(far("f2",2000),null);
+ assert.equal(far("f2",2600),null,"taps too far apart never pair up");
+ assert.equal(far(null,3000),null);
  // Near: double-tap the room retreats to mid; single floor/object taps do nothing;
  // tapping another resident still switches.
  const near=(a,time,pure=false)=>routeVillaTap(a,s(1,10,10,time),"touch",pure,d,o,"near");
