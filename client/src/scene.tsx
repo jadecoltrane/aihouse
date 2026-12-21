@@ -233,6 +233,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     };
     const setCoastalWeather=coastalActors?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
+    // One shared blend for the cutaway materials, including interrupted flights.
+    const cutaway={value:propsRef.current.floorView==="daily"?1:0};
+    house.group.userData.cutawayMix=cutaway;
     const setBounce = house.bindRoomLighting();
     const setTerraceGlow=bindTerraceGlow(house.group);
     const tickIslandWeather=bindIslandWeather(house.group);
@@ -396,9 +399,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
       const dist = spot ? Math.max(3.2, 1.05 / aspect) : wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
-        // Bring the cutaway forward on phones. Keep the roof and tea room
-        // in frame when height becomes the constraint on wider screens.
-        : view === "daily" ? Math.max(18, fit * .90)
+        // Half-extents include perspective at the open corner. Match the
+        // daily lens, not the wider exterior lens used by fitDistance.
+        : view === "daily" ? Math.max(6.72,4.68/Math.max(.30,aspect))
+          / Math.tan(THREE.MathUtils.degToRad(VIEW_CAMERA.daily.fov/2))
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
             fit * CAMERA_CONFIG.floorFocus.distanceScale,
@@ -739,6 +743,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const rawDt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
       const cameraAnimating = tween !== null;
+      const cutTarget=propsRef.current.floorView==="daily"?1:0;
+      const cutStep=reduceMotion?1:rawDt*3;
+      cutaway.value+=THREE.MathUtils.clamp(cutTarget-cutaway.value,-cutStep,cutStep);
 
       // 先立/推进 tween，再 update + clampPan：tween
       // 期间跳过 clampPan，避免先按旧边界把目标连相机
@@ -787,7 +794,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         house.setAzimuth(az);
       }
       const cuttingWalls=house.advanceView(now);
-      const moving = cameraAnimating || pointerMoving || orbitMoving || now < coastUntil || cuttingWalls;
+      const moving = cutaway.value!==cutTarget || cameraAnimating || pointerMoving || orbitMoving || now < coastUntil || cuttingWalls;
       if (shouldRefreshVillaShadow(shadowRefreshQueued, mobileBudget, moving)) {
         renderer.shadowMap.needsUpdate = true;
         shadowRefreshQueued = false;
