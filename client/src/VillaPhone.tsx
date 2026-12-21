@@ -19,12 +19,10 @@ type Channel = MemberChatId | "group" | "agenda";
 type ProjectDraft = ApiResponse<typeof api,"draftWorkbenchProject">;
 const figures: Record<MemberChatId,Figure> = {chii:"chick",gemini:"gemini",grok:"grok",gpt:"codex"};
 
-/** 会议群/朋友圈的圆形头像式图标，与成员头像同尺寸（31px 圆盘）。 */
-function ChannelIcon({kind}:{kind:"meeting"|"moments"}) {
+/** 会议群的圆形头像式图标，与成员头像同尺寸（31px 圆盘）。 */
+function ChannelIcon() {
   return <span className="phone-channel-icon" aria-hidden="true">
-    {kind==="meeting"
-      ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8.5 21h7M7.5 12.5v-3M12 12.5V8M16.5 12.5v-4.5"/></svg>
-      : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h2.5l2-2.5h7L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></svg>}
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8.5 21h7M7.5 12.5v-3M12 12.5V8M16.5 12.5v-4.5"/></svg>
   </span>;
 }
 
@@ -249,7 +247,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
             <nav className="phone-chat-people" aria-label="聊天频道">
               {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
               {channelButton("group",<MemberHead figure={figures[groupSpeaker]} size={31} status="idle"/>)}
-              {channelButton("agenda",<ChannelIcon kind="meeting"/>)}
+              {channelButton("agenda",<ChannelIcon/>)}
             </nav>
           </div>
           <div className="phone-thread">

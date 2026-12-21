@@ -27,21 +27,22 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /<Activity key=\{id\} mode=\{channel===id\?"visible":"hidden"\}/);
   assert.match(phone, /<DailyChat channel=\{id\} seedDraft=\{step\?\.member===id\?step:undefined\}/);
   // One avatar row (Jade 2026-12-20): residents, then group/meeting as
-  // round avatars after GPT, moments in the same row; no capsule row and
+  // round avatars after GPT; no capsule row and
   // no big channel title above the thread. Group avatar is whoever is
   // speaking (Jade 2026-12-21), never a group collage.
   assert.match(phone, /channelButton\("group",<MemberHead figure=\{figures\[groupSpeaker\]\} size=\{31\} status="idle"\/>\)/);
   assert.doesNotMatch(phone, /GroupHead/);
   assert.doesNotMatch(source("VillaChat.tsx"), /"群聊"|"大家"/);
   assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入|正在回复|正在输入…/);
-  assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
+  assert.match(phone, /channelButton\("agenda",<ChannelIcon\/>\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);
-  assert.match(phone, /disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"\/>/);
+  // 朋友圈死按钮已删（2026-12-21 审计）：不留点不动的预留位。
+  assert.doesNotMatch(phone, /aria-label="朋友圈"/);
   const row = phone.slice(phone.indexOf('aria-label="聊天频道"'), phone.indexOf("phone-thread"));
   assert.ok(row.indexOf("RESIDENT_IDS.map") < row.indexOf('channelButton("group"')
     && row.indexOf('channelButton("group"') < row.indexOf('channelButton("agenda"')
-    && row.indexOf('channelButton("agenda"') < row.indexOf('aria-label="朋友圈"'),
-    "avatar row order: residents, group, meeting, moments");
+,
+    "avatar row order: residents, group, meeting");
   assert.doesNotMatch(phone, /phone-chat-groups|<h2>\{chatLabel/);
   assert.doesNotMatch(source("Workbench.tsx"),/AgendaPanel|pendingMeetings|meetingCount/);
   const workbenchTab = phone.slice(phone.indexOf('visited.has("工作台")'), phone.indexOf('visited.has("聊天室")'));
