@@ -7,11 +7,10 @@ const CLEAR_DAY: typeof PHASE_LOOK.day = {
   // slopes melt into cream haze while the villa (well inside fogNear)
   // keeps its crisp pink-and-white contrast.
   bg: "#e9f3f7", fogNear: 76, fogFar: 140,
-  // 中午亮度稍微调高（主人 2026-12-14 定）：曝光 1.00→1.06、主光与
-  // 环境光各抬约 5%，只动 day 时段，清晨/傍晚/夜晚不动。
-  hemiSky: 0xfff6ee, hemiGround: 0xffead6, hemiIntensity: 1.30,
+  // Neutral walls in shade, warm direct sun. Keep exposure stable.
+  hemiSky: 0xf3f9ff, hemiGround: 0xe6ddd9, hemiIntensity: 1.25,
   sunColor: 0xfff5e2, sunIntensity: 2.02, shadowIntensity: .64,
-  fillColor: 0xfff6ee, fillIntensity: 1.212,
+  fillColor: 0xe4efff, fillIntensity: 1.14,
   interiorLightIntensity: .22, exposure: 1.06,
 };
 
@@ -150,8 +149,8 @@ export function createCoastalEveningSky() {
   // horizon, never a pink wash and never a black abyss. Stars stay
   // small and clear on top; the crescent moon is drawn in the sky
   // shader with no halo. Foreground villa/palms/lawn are untouched.
-  for(const [at,color] of [[0,"#3d4478"],[.28,"#565e96"],[.44,"#7a7fb0"],[.50,"#8286b2"],
-    [.56,"#646a96"],[.65,"#4a5078"],[.80,"#3c4166"],[1,"#343a5e"]] as const)g.addColorStop(at,color);
+  for(const [at,color] of [[0,"#242e60"],[.28,"#35457e"],[.44,"#535f98"],[.50,"#6973a4"],
+    [.56,"#515e8a"],[.65,"#4a5078"],[.80,"#3c4166"],[1,"#343a5e"]] as const)g.addColorStop(at,color);
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   const fract=(x:number)=>x-Math.floor(x);
   const rand=(i:number)=>fract(Math.sin(i*27.973+.52)*43758.5453);
