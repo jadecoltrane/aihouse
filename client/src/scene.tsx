@@ -401,7 +401,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const dist = spot ? Math.max(3.2, 1.05 / aspect) : wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
         // Half-extents include perspective at the open corner. Match the
         // daily lens, not the wider exterior lens used by fitDistance.
-        : view === "daily" ? Math.max(6.72,4.68/Math.max(.30,aspect))
+        : view === "daily" ? Math.max(6.15,4.22/Math.max(.30,aspect))
           / Math.tan(THREE.MathUtils.degToRad(VIEW_CAMERA.daily.fov/2))
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
