@@ -97,6 +97,7 @@ the outbound asset check with a force push or unauthorized history rewrite.
 
 协作流程、**7 条核心宪法**、按需领域手册、双模式审级、工作台卡片规范与隐私边界均以仓库根 [WORKFLOW.md](WORKFLOW.md) 为**单一事实源**（此处不重复复读）。
 
+- 阅读顺序：本文件 → WORKFLOW.md → docs/README.md（交接状态与下一项工作）→ 开工检查列出的专项文档。`docs/plan/` 多为历史记录，冲突时以 WORKFLOW.md 和 `docs/specs/` 为准。
 - 机器校验核心宪法条数（上限 7 条）：`node status-bridge/scripts/pipeline.mjs constitution-check`
 - 站长全局实时状态仅由小叽经 `node status-bridge/scripts/pipeline.mjs stationmaster-state` 统筹，成员只拿本步交接单。
 - 别墅手账规则与顺手写法见 [room/README.md](room/README.md)；状态桥运行细节见 [status-bridge/README.md](status-bridge/README.md)。

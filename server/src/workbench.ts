@@ -5,9 +5,10 @@ import { privileged } from "@space/privileged";
 import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { buildProjectDraft } from "./project-draft";
+import { checkProjectRoles, normalizeProjectRoles } from "./project-roles.mjs";
 
 /**
- * 别墅工作台（最小版）：仓库仍是干活的地方，这里只看和拍板。
+ * 别墅工作台：仓库仍是干活的地方。这里看进度、拍板、设角色分工；派活走 dispatch-tasks 并需明确确认。
  *
  * 卡点规则（2026-12-16 定）：
  * - 一步做完先报一张卡，status=waiting 就停住，没有超时、没有
@@ -61,7 +62,12 @@ const criteriaShape = z.object({
 const completionShape = z.object({
   index:z.number().int().positive(), at:z.string().nullable(), imported:z.boolean(),
 });
+const roleMember = z.enum(["chii", "gpt-chat", "gpt-astra", "gemini", "grok"]);
+const rolesShape = z.object({
+  builder: roleMember, architect: roleMember, artist: roleMember, reviewer: roleMember, translator: roleMember,
+});
 const projectShape = z.object({
+  roles: rolesShape,
   criteria: z.array(criteriaShape), completed: z.array(completionShape),
   pinned:z.boolean(), pauseReason:z.string(),
   revision,
@@ -176,6 +182,7 @@ function projectRowToOut(row: typeof projectsTable.$inferSelect): ProjectOut {
   const completed = row.completionJson == null ? legacy :
     z.array(completionShape).parse(JSON.parse(row.completionJson)).filter(c=>c.index<=totalSteps);
   return {
+    roles: normalizeProjectRoles(row.rolesJson),
     pinned: !!row.pinned, pauseReason:row.pauseReason,
     criteria:z.array(criteriaShape).parse(JSON.parse(row.criteriaJson)),
     completed,
@@ -830,6 +837,7 @@ export const workbenchActions = {
       currentStep: z.number().int().min(1).optional(),
       status: z.enum(["active", "paused", "done"]).optional(),
       currentOwner: z.string().trim().min(1).max(40).optional(),
+      roles: rolesShape.optional(),
       summary: z.string().trim().max(400).optional(),
       repo: z.string().trim().max(160).optional(),
       steps: z
@@ -847,7 +855,11 @@ export const workbenchActions = {
       confirmProgress: z.boolean().optional(),
     }),
     response: projectShape,
+    privileged: [privileged.workbenchProjectRoles],
     async handler(ctx, args) {
+      const roles = args.roles ? normalizeProjectRoles(args.roles) : null;
+      const roleProblems = roles ? checkProjectRoles(roles) : [];
+      if (roleProblems.length) throw Error(roleProblems[0]);
       assertPlainWords({
         项目说明: args.summary,
         ...(args.steps ? Object.fromEntries(args.steps.map((s, i) => [`第${i + 1}步`, s.title])) : {}),
@@ -901,7 +913,9 @@ export const workbenchActions = {
       if (args.currentOwner !== undefined) Object.assign(patch, { currentOwner: args.currentOwner, ownerOverride: 1 });
       if (args.summary !== undefined) patch.summary = args.summary;
       if (args.repo !== undefined) patch.repo = args.repo;
-      if (guarded || args.repo !== undefined || args.summary !== undefined) patch.updatedAt = new Date();
+      // 角色只影响之后开工的施工单，不改步骤和进度，等拍板时也可以调整。
+      if (roles) patch.rolesJson = JSON.stringify(roles);
+      if (guarded || args.repo !== undefined || args.summary !== undefined || roles) patch.updatedAt = new Date();
       // Match the same [project] prefix as cardProject, including legacy villa cards.
       // Test at UPDATE time so a newly arrived card blocks a stale open panel.
       const noWaiting = sql`NOT EXISTS (
@@ -917,6 +931,11 @@ export const workbenchActions = {
       const out = projectRowToOut(updated);
       ctx.invalidateQueries(["workbenchCards"]);
       ctx.invalidateQueries(["workbenchProjects"]);
+      if (roles) {
+        const synced = await ctx.executePrivileged(privileged.workbenchProjectRoles, { project: updated.name, roles })
+          .catch(() => ({ ok: false }));
+        if (!synced.ok) throw Error("角色已保存在工作台，但还没同步到主机；新开工仍按旧分工。稍后再点一次保存。");
+      }
       return out;
     },
   }),

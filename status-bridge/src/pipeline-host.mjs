@@ -1,6 +1,8 @@
 // Host-only operations. No rollback, no shell interpolation, no automatic next card.
 import { preflight, checklist } from "./preflight.mjs";
 import { analyzeImpact } from "./impact.mjs";
+import { readProjectRoles } from "../../server/src/project-roles-store.mjs";
+import { runMembersFromRoles } from "../../server/src/project-roles.mjs";
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, statSync, realpathSync, unlinkSync, readdirSync } from "node:fs";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,9 +69,25 @@ export const DEFAULT_BLAST_RADIUS_MAX_FILES = 5;
 export const DEFAULT_STEP_TIMEOUT_MS = 15 * 60 * 1000;
 export const DEFAULT_MILESTONE_INTERVAL = 3;
 export const MAX_CONSTITUTION_ARTICLES = 7;
-export const CLI_MEMBERS = ["gpt-astra", "gemini", "grok"];
-export const WEB_MEMBERS = ["gpt-chat", "gemini-web"];
-export const WEB_FALLBACK = { "gpt-chat": "gpt-astra", "gemini-web": "gemini" };
+// 2026-12-17 起 GPT 普通档（gpt-chat）也走命令行（ROUND_TABLE_CLI_GPT_CHAT），网页只剩 Gemini 网页。
+export const CLI_MEMBERS = ["gpt-chat", "gpt-astra", "gemini", "grok"];
+export const WEB_MEMBERS = ["gemini-web"];
+export const WEB_FALLBACK = { "gemini-web": "gemini" };
+
+/**
+ * 施工单带 project 且没写 builder / reviewer / translator 时，按工作台保存的项目角色表补齐
+ * （没保存过就用默认分工）。施工单里明确写的成员优先。hard:true 的难活交给「架构」。
+ */
+export function fillRunMembers(context, stateDir) {
+  if (!context || typeof context.project !== "string" || !context.project.trim()) return context;
+  const missing = ["builder", "reviewer", "translator"].filter((k) => !context[k]);
+  if (!missing.length) return context;
+  const { roles, source } = readProjectRoles(stateDir, context.project);
+  const members = runMembersFromRoles(roles, { hard: context.hard === true });
+  const filled = { ...context, roleSource: { source, filled: missing } };
+  for (const k of missing) filled[k] = members[k];
+  return filled;
+}
 
 /**
  * 第一层：核心宪法（≤7 条，全员常驻，机器校验条数）。

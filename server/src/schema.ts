@@ -127,7 +127,7 @@ export const workbenchChanges = sqliteTable("workbench_changes", {
 /**
  * 工作台项目台账：登记新建项目与录入已有项目（含步骤地图与当前步）。
  * 供工作台顶部 GPS 坐标条、项目切换栏与主机侧步骤地图双向同步使用；
- * 仅做进度管理与项目登记，不替代拍板卡，也不恢复派活入口。
+ * 只做进度管理、项目登记和角色分工；登记不派活，派活走 dispatch_tasks 并需 Jade 明确确认，也不替代拍板卡。
  */
 export const workbenchProjects = sqliteTable("workbench_projects", {
   pinned: integer("pinned").notNull().default(0),
@@ -158,6 +158,8 @@ export const workbenchProjects = sqliteTable("workbench_projects", {
   /** 步骤列表 JSON：[{index, id, title, owner?, done?}] */
   stepsJson: text("steps_json").notNull().default("[]"),
   currentOwner: text("current_owner").notNull().default("chii"),
+  /** 角色表 JSON：{builder, architect, artist, reviewer, translator}；缺项按 project-roles.mjs 默认值补齐。 */
+  rolesJson: text("roles_json").notNull().default("{}"),
   milestoneInterval: integer("milestone_interval").notNull().default(3),
   completedSinceMilestone: integer("completed_since_milestone").notNull().default(0),
   milestonePendingApproval: integer("milestone_pending_approval").notNull().default(0),
@@ -175,7 +177,9 @@ export const dispatchTasks=sqliteTable("dispatch_tasks",{
  id:text("id").primaryKey(),memberId:text("member_id",{enum:["chii","gemini","grok","gpt-chat","gpt-astra"]}).notNull(),task:text("task").notNull(),
  state:text("state",{enum:["queued","approval","ready","web_wait","starting","running","web_sent","stopping","done","failed","timeout","cancelled"]}).notNull(),
  risk:text("risk").notNull(),brief:text("brief").notNull(),result:text("result").notNull(),createdAt:integer("created_at").notNull(),updatedAt:integer("updated_at").notNull(),revision:integer("revision").notNull(),
-});
+ // 工作台派发时由浏览器生成的稳定请求号；同号只建一单（部分唯一索引，旧行为空）。
+ requestId:text("request_id"),project:text("project").notNull().default(""),
+},t=>[uniqueIndex("dispatch_tasks_request_id").on(t.requestId).where(sql`request_id IS NOT NULL`)]);
 
 // Each conversation is isolated. Store one complete, validated reply array per
 // turn atomically rather than partially saving individual model responses.

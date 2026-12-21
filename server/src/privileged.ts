@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 import { createRoomService } from "./room.mjs";
 import { readPrivateWorkbenchDecisions, appendPrivateWorkbenchDecision, resolveWorkbenchStateDir } from "./workbench-decision-store.mjs";
+import { writeProjectRoles } from "./project-roles-store.mjs";
 import { createProjectService, type Actor } from "./projects.mjs";
 import { createPublicProjectStore } from "./project-git.mjs";
 import { createDebateService } from "./debates.mjs";
@@ -170,6 +171,13 @@ export const privileged = definePrivilegedContracts({
     response: z.object({ ok: z.boolean(), seq: z.number().nullable() }),
     timeoutMs: 10000,
   },
+  workbenchProjectRoles: {
+    // 把项目角色表写进主机私有状态目录（workbench-project-roles.json，0600），
+    // 状态桥登记施工单时按项目名读取。失败返回 ok:false，不抛错。
+    request: z.object({ project: z.string(), roles: z.record(z.string(), z.string()) }),
+    response: z.object({ ok: z.boolean() }),
+    timeoutMs: 10000,
+  },
   readWorkbenchReports: {request:z.object({}),response:z.object({reports:z.array(z.unknown())})},
   ackWorkbenchReport: {request:z.object({id:z.string()}),response:z.object({ok:z.boolean()})},
   ringDispatchDoorbell: {
@@ -276,6 +284,14 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       return { ok: true, seq: typeof r?.seq === "number" ? r.seq : null };
     } catch {
       return { ok: false, seq: null };
+    }
+  },
+  async workbenchProjectRoles({ project, roles }) {
+    try {
+      writeProjectRoles(resolveWorkbenchStateDir(), project, roles);
+      return { ok: true };
+    } catch {
+      return { ok: false };
     }
   },
   async verifyMemberToken({ actor, token }) {

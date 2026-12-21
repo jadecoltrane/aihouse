@@ -190,6 +190,13 @@
       "when": 1797844163575,
       "tag": "0027_daily_chat_read_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797844164575,
+      "tag": "0028_project_roles_and_dispatch_requests",
+      "breakpoints": true
     }
   ]
 }

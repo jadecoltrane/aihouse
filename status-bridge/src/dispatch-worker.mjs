@@ -2,6 +2,9 @@
 import {spawn} from "node:child_process";
 import {configuredArgv,memberEnv} from "./member-adapter.mjs";
 import {authenticateProjectActor} from "../../server/src/project-auth.mjs";
+// 这些成员建单即进本地队列（dispatch-local-queue.mjs）执行；这里再跑会重复执行同一单。
+// 与 server/src/dispatch-tasks.ts 的 CLI_DIRECT 保持一致。
+export const LOCAL_QUEUE_MEMBERS=["gemini","grok","gpt-chat","gpt-astra"];
 export function createDispatchRelay(env=process.env,fetcher=fetch){
  const token=env.ROUND_TABLE_TOKEN_CHII;authenticateProjectActor("chii",token,env);
  const target=new URL(env.ROUND_TABLE_SPACE_RELAY_URL);
@@ -64,7 +67,7 @@ export function createDispatchWorker({relay,bridge,env=process.env,log=console,r
    const {tasks}=await relay("list");
    // Host must supply preflight first; only approved ready jobs can run.
    for(const row of [...tasks].reverse()){
-    if(row.state!=="ready"||row.memberId==="gpt-chat"||running.has(row.memberId))continue;
+    if(row.state!=="ready"||LOCAL_QUEUE_MEMBERS.includes(row.memberId)||running.has(row.memberId))continue;
     if(bridge.snapshot()[row.memberId]?.status==="working")continue;
     const p=execute(row).finally(()=>running.delete(row.memberId));running.set(row.memberId,p);
    }

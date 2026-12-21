@@ -5,7 +5,8 @@ import * as schema from "./schema";
 const table=schema.dispatchTasks;
 const member=z.enum(["chii","gemini","grok","gpt-chat","gpt-astra"]);
 const state=z.enum(["queued","approval","ready","web_wait","starting","running","web_sent","stopping","done","failed","timeout","cancelled"]);
-const taskShape=z.object({id:z.string(),memberId:member,task:z.string(),state,risk:z.string(),brief:z.string(),result:z.string(),createdAt:z.number(),updatedAt:z.number(),revision:z.number()});
+const taskShape=z.object({id:z.string(),memberId:member,task:z.string(),state,risk:z.string(),brief:z.string(),result:z.string(),createdAt:z.number(),updatedAt:z.number(),revision:z.number(),
+ requestId:z.string().nullable(),project:z.string()});
 type Task=z.infer<typeof taskShape>;
 type State=Task["state"];
 const active:State[]=["starting","running","web_sent","stopping"];
@@ -30,14 +31,34 @@ async function list(ctx:Ctx){
  *  这里写死。web_wait/web_sent 状态与 handoff/request_stop 主机
  *  操作只为历史行保留兼容，新任务不再进入。 */
 const CLI_DIRECT:Task["memberId"][]=["gemini","grok","gpt-chat","gpt-astra"];
-async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string){
+/** 成员实际收到的文字：带项目时加 [项目名] 前缀，和工作台卡片标题一致。 */
+function dispatchBrief(project:string,task:string){return project?`[${project}] ${task}`:task;}
+async function byRequest(ctx:Ctx,requestId:string){
+ const [row]=await ctx.db<typeof schema>().select().from(table).where(eq(table.requestId,requestId)).limit(1);
+ return row;
+}
+/** 同一请求号只建一单：内容相同返回已有回执且不再敲门铃，内容不同报冲突。 */
+function sameRequest(row:Task,memberId:Task["memberId"],task:string,project:string){
+ if(row.memberId!==memberId||row.task!==task||row.project!==project)throw Error("这个请求号已经用于另一条任务，请重新填写后再派发。");
+ return row;
+}
+async function createAndRing(ctx:Ctx,memberId:Task["memberId"],task:string,{requestId=null,project=""}:{requestId?:string|null;project?:string}={}){
+ if(requestId){const prior=await byRequest(ctx,requestId);if(prior)return sameRequest(prior,memberId,task,project);}
  const now=Date.now();
  const direct=CLI_DIRECT.includes(memberId);
+ const brief=dispatchBrief(project,task);
  const row:Task={id:"T-"+crypto.randomUUID(),memberId,task,
   state:direct?"ready":"queued",
-  risk:"",brief:direct?task:"",result:"",createdAt:now,updatedAt:now,revision:0};
- await ctx.db<typeof schema>().insert(table).values(row);ctx.invalidateQueries(["dispatchTasks"]);
- await ctx.executePrivileged(privileged.ringDispatchDoorbell,direct?{task:{id:row.id,memberId,task}}:{}).catch(()=>{});
+  risk:"",brief:direct?brief:"",result:"",createdAt:now,updatedAt:now,revision:0,requestId,project};
+ try{await ctx.db<typeof schema>().insert(table).values(row);}
+ catch(err){
+  // 两次提交同时到达时由唯一索引兜底：读回先到的那一单。
+  const prior=requestId?await byRequest(ctx,requestId):undefined;
+  if(prior)return sameRequest(prior,memberId,task,project);
+  throw err;
+ }
+ ctx.invalidateQueries(["dispatchTasks"]);
+ await ctx.executePrivileged(privileged.ringDispatchDoorbell,direct?{task:{id:row.id,memberId,task:brief}}:{}).catch(()=>{});
  return row;
 }
 /** 把桥本地执行器的结果文件合并进 DB（list 时先合并再返回）：
@@ -73,14 +94,17 @@ async function update(ctx:Ctx,row:Task,patch:Partial<Pick<Task,"state"|"risk"|"b
 function requireState(row:Task,allowed:State[]){if(!allowed.includes(row.state))throw Error("任务状态已经变了，请刷新");}
 export const dispatchActions={
  listDispatchTasks:defineAction({description:"Read private dispatch receipts, merging local executor results first; never wakes members.",request:z.object({}),response:z.object({tasks:z.array(taskShape)}),privileged:[privileged.readDispatchResults],async handler(ctx){await mergeDispatchResults(ctx);return {tasks:await list(ctx)};}}),
- createDispatchTask:defineAction({description:"Jade submits one named task: CLI members (including GPT Chat, now a local CLI member) go straight to the local queue and run without Chii preflight; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120)}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task);}}),
+ createDispatchTask:defineAction({description:"Jade submits one named task: CLI members (including GPT Chat, now a local CLI member) go straight to the local queue and run without Chii preflight; Chii stays queued.",request:z.object({memberId:member,task:z.string().trim().min(1).max(120),
+  requestId:z.string().trim().min(8).max(80).regex(/^[A-Za-z0-9_-]+$/).optional(),project:z.string().trim().max(60).optional()}),
+  response:taskShape,privileged:[privileged.ringDispatchDoorbell],
+  async handler(ctx,args){return createAndRing(ctx,args.memberId,args.task,{requestId:args.requestId??null,project:args.project??""});}}),
  controlDispatchTask:defineAction({description:"Owner approves a specific preflight revision, cancels, requests stop, or retries a terminal task.",request:z.object({id:z.string(),revision:z.number(),op:z.enum(["approve","cancel","retry"])}),response:taskShape,privileged:[privileged.ringDispatchDoorbell],async handler(ctx,args){
   const row=await read(ctx,args.id);if(row.revision!==args.revision)throw Error("任务已更新，请刷新");
   if(args.op==="approve"){requireState(row,["approval"]);const next=await update(ctx,row,{state:"ready"});
    if(CLI_DIRECT.includes(row.memberId))await ctx.executePrivileged(privileged.ringDispatchDoorbell,{task:{id:row.id,memberId:row.memberId,task:row.brief||row.task}}).catch(()=>{});
    else await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
    return next;}
-  if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return createAndRing(ctx,row.memberId,row.task);}
+  if(args.op==="retry"){requireState(row,["failed","timeout","cancelled"]);return createAndRing(ctx,row.memberId,row.task,{project:row.project});}
   await ctx.executePrivileged(privileged.ringDispatchDoorbell,{}).catch(()=>{});
   requireState(row,[...pending,...active]);if(row.state==="stopping")return row;
   return update(ctx,row,{state:active.includes(row.state)?"stopping":"cancelled"});

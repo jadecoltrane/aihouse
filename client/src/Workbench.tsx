@@ -11,6 +11,7 @@ import { displayMemberName } from "./teamSeats";
 import type { MemberChatId } from "./villaInteraction";
 import { OWNER_OPTIONS, ownerSeat, ownerRoute } from "./workbenchOwners";
 import { SheetSkeleton } from "./SheetSkeleton";
+import { DispatchPanel, ProjectRoles } from "./WorkbenchTeam";
 import "./workbench.css";
 
 const FIELDS = actionFields<typeof Actions>();
@@ -1122,6 +1123,8 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
       waiting={scopedWaiting.length > 0 || delayed} onStepChat={onStepChat} pending={scopedWaiting}
       history={history.data?.cards ?? []} pulse={scopedWaiting.length ? undefined : pulseFor(selected)}
       state={projectState(selected,scopedWaiting.length,delayed,pulseFor(selected))} review={review}/> : <h3>{project}</h3>}
+    {selected && <ProjectRoles key={"roles:"+selected.id+":"+selected.revision} project={selected}/>}
+    {selected && selected.status!=="done" && <DispatchPanel key={"dispatch:"+selected.id} projects={projects} project={selected}/>}
     {!!scopedWaiting.length && <h3 className="wb-section-heading">等你拍板 · {scopedWaiting.length}</h3>}
     {scopedWaiting.map(c=><button key={c.id} className="wb-inbox-row" onClick={()=>review(c.id)}>{titleOf(c)}<span>去核对 ›</span></button>)}
     <details className="wb-history" open={historyOpen} onToggle={e => setHistoryOpen(e.currentTarget.open)}>
@@ -1193,6 +1196,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
       })}
     </details>}
+    {query.data && <DispatchPanel projects={projects}/>}
     <div className="wb-home-actions"><h3 className="wb-section-heading">项目</h3>
       <button type="button" className="wb-proj-add-btn" aria-label="新建项目" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>
     </div>

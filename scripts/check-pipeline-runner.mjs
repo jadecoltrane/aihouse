@@ -200,13 +200,18 @@ assert.equal(syncCheck.rulesOverCap, true);
 
 // 缺陷 5：角色分层、网页自动降级命令行备胎、额度冷却拦截
 const futureQuota = { AIHOUSE_GPT_ASTRA_QUOTA_UNTIL: new Date(Date.now() + 3600_000).toISOString() };
-const degraded = resolveAutoMember({ member: "gpt-chat", otherMember: "gemini", env: {}, requireConfiguredCli: false });
+// 2026-12-17 起 GPT 普通档走命令行，直接由本人施工，不再降级到 Astra。
+const gptChat = resolveAutoMember({ member: "gpt-chat", otherMember: "gemini", env: {}, requireConfiguredCli: false });
+assert.equal(gptChat.ok, true);
+assert.equal(gptChat.resolved, "gpt-chat");
+assert.equal(gptChat.degradedFrom, null);
+const degraded = resolveAutoMember({ member: "gemini-web", otherMember: "gpt-astra", env: {}, requireConfiguredCli: false });
 assert.equal(degraded.ok, true);
-assert.equal(degraded.resolved, "gpt-astra");
-assert.equal(degraded.degradedFrom, "gpt-chat");
-const blockedByQuota = resolveAutoMember({ member: "gpt-chat", otherMember: "gemini", env: futureQuota, requireConfiguredCli: false });
+assert.equal(degraded.resolved, "gemini");
+assert.equal(degraded.degradedFrom, "gemini-web");
+const blockedByQuota = resolveAutoMember({ member: "gpt-astra", otherMember: "gemini", env: futureQuota, requireConfiguredCli: false });
 assert.equal(blockedByQuota.ok, false);
-assert.equal(blockedByQuota.reason, "web-no-fallback");
+assert.equal(blockedByQuota.reason, "quota");
 const sameFamilyBlocked = resolveAutoMember({ member: "gemini-web", otherMember: "gemini", env: {}, requireConfiguredCli: false });
 assert.equal(sameFamilyBlocked.ok, false);
 

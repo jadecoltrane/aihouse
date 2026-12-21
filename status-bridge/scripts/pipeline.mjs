@@ -12,7 +12,7 @@ import {
   listAppeals, ruleAppeal, parseStepsMarkdown, lockStepMap, loadStepMap, validateStepExecution,
   listProjects, registerProject, updateProjectProgress,
   enqueuePublishRequest, listPublishRequests, listPublishReceipts, getPublishStatus, ackPublishRequest,
-  listDeferredBranches, resolveDeferredBranch,
+  listDeferredBranches, resolveDeferredBranch, fillRunMembers,
 } from "../src/pipeline-host.mjs";
 import { createDecisionRouter } from "../src/workbench-decisions.mjs";
 import { createPipelineLauncher, resumeAfterAppeal } from "../src/pipeline-runner.mjs";
@@ -162,7 +162,7 @@ try {
     console.log(JSON.stringify(resolved,null,2));
   }else if(op==="register"){
     safeId(id);
-    const context=JSON.parse(readFileSync(file,"utf8"));
+    const context=fillRunMembers(JSON.parse(readFileSync(file,"utf8")),stateDir);
     const modeInfo=determineRunMode({
       runMode:context.runMode??null,mode:context.mode??"formal",lockedRunMode:context.lockedRunMode??null,
       plannedFiles:context.plannedFiles,spec:context.spec,visual:context.visual===true,
@@ -185,7 +185,7 @@ try {
       mountedHandbooks:handbooks.map((h)=>({id:h.id,title:h.title,docs:h.docs})),
     };
     assertContext(stamped);saveContext(stateDir,id,stamped);
-    console.log(`已登记施工单（模式：${modeInfo.runMode==="daily-direct"?"日常直通":"大项目"}｜审级：${tierInfo.tier}｜挂载手册：${handbooks.map((h)=>h.title).join("、")||"无"}）。`);
+    console.log(`已登记施工单（模式：${modeInfo.runMode==="daily-direct"?"日常直通":"大项目"}｜审级：${tierInfo.tier}｜施工：${stamped.builder}｜复核：${stamped.reviewer??"无"}${stamped.roleSource?`（按${stamped.roleSource.source==="saved"?"项目角色表":"默认分工"}补齐）`:""}｜挂载手册：${handbooks.map((h)=>h.title).join("、")||"无"}）。`);
   }else if(op==="start"){
     safeId(id);
     const events=JSON.parse(readFileSync(join(stateDir,"workbench-decisions.json"),"utf8")).events;
