@@ -220,6 +220,24 @@ function applySlimShadowPolicy(root: THREE.Group, mats: Materials) {
  * 展开后同样烘进顶点色桶。玻璃也按材质合并（已分外/内/电梯三
  * 实例），renderOrder 取组内最大值。
  */
+function carryEntryFaces(target: THREE.Mesh, sources: THREE.Mesh[]) {
+  // Both merge passes concatenate non-indexed triangles in source order.
+  // Keep CPU-only spans so the garden and porch can share draw calls.
+  if (!sources.some(m => m.userData.villaEntry || m.userData.entryFaces)) return;
+  const spans: [number, number][] = [];
+  let start = 0;
+  for (const m of sources) {
+    const count = (m.geometry.index?.count ?? m.geometry.getAttribute("position").count)
+      * (m instanceof THREE.InstancedMesh ? m.count : 1) / 3;
+    if (m.userData.villaEntry) spans.push([start, start + count]);
+    else if (m.userData.entryFaces) {
+      for (const [lo, hi] of m.userData.entryFaces) spans.push([start + lo, start + hi]);
+    }
+    start += count;
+  }
+  target.userData.entryFaces = spans;
+}
+
 function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: VertexColorBatch) {
   hoistAnonymousGroups(group, controlled);
   for (const child of [...group.children]) {
@@ -259,6 +277,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
     const merged = mergeGeometries(geos, false);
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, mat);
+    carryEntryFaces(mesh, meshes);
     mesh.castShadow = meshes.some((mm) => mm.castShadow);
     mesh.receiveShadow = meshes.some((mm) => mm.receiveShadow);
     mesh.renderOrder = Math.max(...meshes.map((mm) => mm.renderOrder));
@@ -395,6 +414,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
       continue;
     }
     const mesh = new THREE.Mesh(merged, b.material);
+    carryEntryFaces(mesh, b.meshes);
     mesh.castShadow = b.castShadow;
     mesh.receiveShadow = b.receiveShadow;
     mesh.renderOrder = b.renderOrder;
@@ -613,6 +633,9 @@ export function buildVilla(opts?: {
     "roof_west_low", "roof_orangerie", "roof_main_w",
     "roof_west_low_n", "roof_west_low_s",
   ]);
+  for (const name of ["wall_1f_sunroom", "plinth_base"]) {
+    groups[name]?.traverse(o => { if (o instanceof THREE.Mesh) o.userData.villaEntry = true; });
+  }
   mergeGroupsInto(groups, "courtyard", ["wall_1f_sunroom", "plinth_base", "furn_courtyard"]);
   // P1-R4：顶点色合批材质（每 buildVilla 一份，随场景 dispose）。
   const vcBatch: VertexColorBatch = {
