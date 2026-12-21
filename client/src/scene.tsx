@@ -392,11 +392,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const target = spot
         ? new THREE.Vector3(spot.x, FLOOR_Y[`f${spot.floor}`] + .15, spot.z)
         : new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
-      if(aspect<.75&&!wide&&!roomPose&&(view==="show"||view==="daily"))target.y+=.25;
+      if(aspect<.75&&!wide&&!roomPose&&view==="show")target.y+=.25;
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
       const dist = spot ? Math.max(3.2, 1.05 / aspect) : wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
-        : view === "daily" ? fit
+        // Bring the cutaway forward on phones. Keep the roof and tea room
+        // in frame when height becomes the constraint on wider screens.
+        : view === "daily" ? Math.max(18, fit * .90)
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
             fit * CAMERA_CONFIG.floorFocus.distanceScale,
