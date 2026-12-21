@@ -132,6 +132,6 @@
 * 逐条暂缓待办分支：`node status-bridge/scripts/pipeline.mjs deferred-list` / `deferred-resolve`
 * 顺手写手账（CLI / 网页回话原话转发）：`node status-bridge/scripts/journal-note.mjs --as <member> --body "…"` 或 `--as <member> --from-reply`
 * 流程引擎与端到端检查：`node --test status-bridge/test/*.test.mjs && node scripts/check-pipeline-runner.mjs && node scripts/check-pipeline-e2e.mjs`
-* CI：`.github/workflows/checks.yml` 只跑不依赖 bun/平台 SDK 的 node 检查集（与 `check:core:node` 同集）；类型/场景检查在本机与发布流程跑，CI 不冒充覆盖。
+* CI：示例在 `docs/ci-checks.yml.example`，只跑不依赖 bun/平台 SDK 的 node 检查集（与 `check:core:node` 同集）；当前推送凭据无 workflow 权限推不了 `.github/workflows/`（2026-12-21 实测被拒），Jade 开通后移过去即启用。类型/场景检查在本机与发布流程跑，CI 不冒充覆盖。
 * pre-commit：`.githooks/pre-commit` 只查 staged 素材合规（确定问题才拦，疑似不拦截）；启用需在自己 checkout 里 `git config core.hooksPath .githooks`（本机平台 git 包装会剥掉该配置，2026-12-21 实测，故未在本机启用）。
 * formatter：prettier 配置在 `.prettierrc.json`，只格式化改动文件（`bun run format:changed`），不全仓重排版；`client/src/house/` 紧凑手写风格在 `.prettierignore` 内。
