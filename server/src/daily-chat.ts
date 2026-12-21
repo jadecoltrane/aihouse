@@ -1,3 +1,4 @@
+import { voiceKey } from "./chatVoice";
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, voiceReplyForRepair, replaceVoiceReply, type Generator } from "./daily-chat-store";
@@ -28,20 +29,6 @@ const turnShape = z.object({
   nextReadAt: z.number().nullable(),
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
 });
-
-/** 音色版本：某人换音色时把他的 epoch +1，缓存键随之换新，
- *  旧音色的缓存 blob 不再被命中复用（2026-12-21 定版：
- *  小叽 Mellow Saxophone、Grok 公主感音色、Gemini Enduring
- *  Mitten 三人 epoch 2；GPT 先后改过 Elegant Pendant、Practical Map，
- *  定版 Outgoing Postcard，epoch 升到 4，旧批全部失效）。 */
-const VOICE_EPOCH: Record<string, number> = { chii: 2, gemini: 2, grok: 2, gpt: 4 };
-async function voiceKey(memberId: string, text: string) {
-  const epoch = VOICE_EPOCH[memberId] ?? 1;
-  const digest = await crypto.subtle.digest("SHA-256",
-    new TextEncoder().encode(memberId + "\nv" + epoch + "\n" + text));
-  const hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
-  return `chat-voice/${memberId}/v${epoch}-${hash}`;
-}
 
 function generator(ctx: Ctx): Generator {
   return async ({ channel, messages, history, autonomous, selection, facts }) => {
