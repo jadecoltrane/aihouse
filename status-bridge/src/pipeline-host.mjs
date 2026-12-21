@@ -63,7 +63,7 @@ export function command(argv,{cwd=repoRoot,env=memberEnv(),timeout=300000}={}) {
     child.once("close",code=>finish(code===0));
   });
 }
-export const appearanceStandard = "docs/plan/anti-whack-a-mole.md";
+export const appearanceStandard = "docs/specs/anti-whack-a-mole.md";
 export const DEFAULT_BLAST_RADIUS_MAX_FILES = 5;
 export const DEFAULT_STEP_TIMEOUT_MS = 15 * 60 * 1000;
 export const DEFAULT_MILESTONE_INTERVAL = 3;
@@ -98,7 +98,7 @@ export const CORE_CONSTITUTION = [
   "锁死路线与异常强制暂停：开工锁死步骤地图，禁止私自加步、改道或跳步，每满 3–4 步发里程碑汇报卡；超时、超步、连改 3 轮仍有硬伤、指标恶化或超爆炸半径（默认 5 文件）一律强制暂停保现场。",
   "举证制废打分与无罪推定：废除综合打分；开工前规则定审级只升不降（敏感项与视觉验收强制 L2）。P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行；不服可提交反证由小叽裁决。",
   "真实分工与状态隔离：命令行成员跑高频检查与施工，网页成员经浏览器/GitHub 交接、绝不假装全自动；本地 Agent 推 main 由小叽质检发布。核心宪法全员常驻、领域手册按需挂载，全局实时状态只给站长（小叽），成员只拿本步交接单。",
-  "内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）、圆桌与辩论等私有数据不写公开 room-journal 分支（公开分支只留手账）。",
+  "内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）等私有数据不写公开 room-journal 分支（公开分支只留手账）。",
   "工作台卡片全人话，派活须明确确认：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；允许工作台独立派活，登记不派发，派发不代替拍板。",
 ];
 
@@ -134,7 +134,7 @@ export const DOMAIN_HANDBOOKS = [
   {
     id: "villa-appearance",
     title: "别墅外观与空间手册",
-    docs: ["docs/plan/anti-whack-a-mole.md", "docs/plan/villa-standards.md"],
+    docs: ["docs/specs/anti-whack-a-mole.md", "docs/specs/villa-standards.md"],
     pathPatterns: [/^client\/src\/house\//, /^client\/src\/scene\.tsx$/, /^client\/src\/houseConfig\.ts$/, /^\.aihouse\/(?:zone-map|RUBRIC)\.json$/],
     specPattern: /别墅外观|空间|夜景|夜色|灯光|照明|材质|色调|亮度|家具|庭院|海岸|花园|房间|视觉验收/i,
   },
@@ -162,7 +162,7 @@ export const DOMAIN_HANDBOOKS = [
   {
     id: "repo-assets",
     title: "模型与大文件资产手册",
-    docs: ["docs/plan/repository-assets.md"],
+    docs: ["docs/specs/repository-assets.md"],
     pathPatterns: [/^public\//, /^client\/src\/assets\//, /^docs\/ASSETS\.md$/, /\.(?:glb|gltf|blend|fbx|obj|hdr|exr|psd|png|jpe?g|webp)$/i],
     specPattern: /模型|贴图|素材|大文件|资产|\.glb|\.blend/i,
   },

@@ -1,6 +1,6 @@
 # AIHouse · 粉色别墅娃娃屋
 
-三层微缩别墅、四位 AI 成员、聊天、手账和项目工作台。使用 React、Three.js、Bun、Drizzle 和 Hatch Space SDK。
+三层微缩别墅、四位 AI 成员、日常聊天和项目工作台（手账入口已撤，后端保留屋规与共同记忆）。使用 React、Three.js、Bun、Drizzle 和 Hatch Space SDK。
 
 ## Jade 从这里开始
 
@@ -26,13 +26,13 @@
 | [client/src/villaResidents.ts](client/src/villaResidents.ts) | 站位、按可见楼层分批加载、显示与释放 |
 | [server/src/](server/src/) · [drizzle/](drizzle/) | 服务端操作、数据模型和迁移 |
 | [status-bridge/](status-bridge/) | 主机端状态同步和工作台流程 |
-| [scripts/](scripts/) | 离线检查，入口见[别墅总规范](docs/plan/villa-standards.md) |
+| [scripts/](scripts/) | 离线检查，入口见[别墅总规范](docs/specs/villa-standards.md) |
 
 现行规范统一从 [docs/specs](docs/specs/README.md#现行专项规范) 进入：全屋、手机 UI、渲染预算、角色动作、素材入库。历史施工记录不覆盖现行规范。
 
 ## 运行资源和验证
 
-手机总览用远景图集，点人物才加载单人近景；桌面沿用旧 GLB。打包需要八份同源 GLB，路径见[模型交接](docs/models/README.md)。克隆仓库不会下载运行模型或平台 SDK。参考图和原始模型按[素材规范](docs/plan/repository-assets.md)在仓库外维护。
+远景用完整外壳不加载住户，双击房子进中景看贴图小人，点人物进近景 GLB；桌面与手机同一套分层逻辑。打包需要八份同源 GLB，路径见[模型交接](docs/models/README.md)。克隆仓库不会下载运行模型或平台 SDK。参考图和原始模型按[素材规范](docs/specs/repository-assets.md)在仓库外维护。
 
 - `bun run check:core` 是手机、聊天、工作台和派活的统一离线入口；[平台与真机验收](docs/README.md#验证入口)另行执行。
 - `bun run check:scene` 检查场景类型和别墅规范。

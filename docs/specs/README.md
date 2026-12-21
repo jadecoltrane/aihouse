@@ -1,36 +1,25 @@
-# 粉色别墅施工单 · 总入口
+# 粉色别墅现行规范 · 总入口
 
-> 这里保留各阶段施工单与原始记录。当前全屋规范及自动验收看[别墅规范总览](../plan/villa-standards.md)，以下历史规格不覆盖当前运行代码。
-
-> 工程施工单总入口。所有具体技术细节（坐标、尺寸、材质与渲染参数、逐条复审、勘误）只放这里，不进远端 Memory 仓库。远端只留精简人话，见下方反向指向。
+> 现行规范只在本目录（2026-12-21 审计归位）。历史施工基线与旧方案在 `docs/archive/`，不覆盖现行规范与运行代码。
 
 ## 现行专项规范
 
 | 要改什么 | 先看 |
 | --- | --- |
-| 全屋规则、空间与验收 | [别墅总规范](../plan/villa-standards.md) |
+| 全屋规则、空间与验收 | [别墅总规范](villa-standards.md) |
+| 场景改动同类排查 | [anti-whack-a-mole](anti-whack-a-mole.md) |
+| 空间/插槽单一源 | [spatial-reality](spatial-reality.md) |
+| 建筑/装饰挂载 API | [architecture-mounts](architecture-mounts.md) |
+| 当前家具布局图 | [as-built-interior](as-built-interior.md) |
+| 分层加载与视角（方案 A） | [分层加载与视角方案](分层加载与视角方案.md) |
 | 手机四页、单聊和操作 | [别墅功能 UI](07-villa-functional-ui.md) |
-| 移动渲染、计数口径与真机 | [手机场景预算](mobile-scene-budget.md) |
+| 移动渲染、计数口径与真机 | [手机场景预算](mobile-scene-budget.md)（面数/绘制以 sceneBudget.ts 代码为准） |
 | 四人站位、待机与动作接入 | [角色动作](08-resident-actions.md) · [模型交接](../models/README.md) |
 | 角色配件、材质和虹膜验收 | [配件与虹膜工作流](resident-accessories-and-eyes.md) |
-| 大文件、原画和内部证据 | [素材规范](../plan/repository-assets.md) |
-
-## 历史施工基线
-
-- 阶段一平面图 **v16 已更新**：全屋四面窗户系统重构，独立窗洞 16 扇（1F 统一 6 扇法式大拱窗、2F 统一 8 扇法式拱窗/落地阳台窗、3F 正面尖顶唯一圆窗＋背面小拱窗）。
-- 阶段二空房基线：全屋窗框/窗套/窗台板统一暖白 `#FFFDF8` 内凹配外凸窗台板、高透清玻璃（opacity 0.14）、主门拱顶、电梯、屋顶、花房、茶室及朱丽叶阳台保持结构红线不动。
-- **阶段三法式精装与防闪升级（已完成）**：
-  - 整体视觉转向温馨法式乡村微缩娃娃屋：开启 `ACESFilmicToneMapping`，全屋布置 6 盏暖琥珀室内点光源，夜景改暖暮紫奶白补光（消除冷蓝灰外墙）；外墙主要拱窗新增淡粉法式双开百叶窗与东/南墙攀爬粉蔷薇，内墙升级为暖米条纹小碎花墙纸，地板升级为蜂蜜橡木纹理木板。
-  - 全屋 1F/2F/3F 精装家具（`furniture.ts`）与庭院花树/遮阳伞露台/修剪盆栽（`courtyardDecor.ts`）上线，替换全部厚重暗色块体。
-  - 视口通透与防闪联动：压矮墙体自动隐藏高位窗饰/招牌/壁灯（`hideWhenCut`，修复 P2-2），靠墙高柜/壁饰/3F 桁架吊灯随对应墙体或屋顶自动隐藏（`hideWithWall`），保证室内小人（`叽` / `Gemini` / `Grok` / `GPT`）始终清晰无遮挡。
-
-## 文件目录
-
-| 文件 | 管什么 |
-|---|---|
-| [03-phase2-errata.md](./03-phase2-errata.md) | 阶段二建模锁定勘误：v12／v13／v14 修订的坐标表与改法，阶段二建模以此为准 |
-| [04-anti-flicker-rules.md](./04-anti-flicker-rules.md) | 防闪规则：现行有效的 4 类闪烁成因、判定铁律、脱离距离标准（0.025）、阴影与玻璃层级、已修复项与已知残留 |
-| [05-phase3-furniture.md](./05-phase3-furniture.md) | 阶段三精装方案：法式温馨灯光与材质升级、1F/2F/3F 家具布局、庭院花树露台、`hideWithWall` 随墙隐藏机制 |
+| 防闪规则 | [04-anti-flicker-rules](04-anti-flicker-rules.md) |
+| 夜景灯光 | [小屋夜景灯光-优化规范](小屋夜景灯光-优化规范.md) |
+| 角色光照（待派活） | [统一赛璐璐光照-材质阴影规范](统一赛璐璐光照-材质阴影规范.md) |
+| 大文件、原画和内部证据 | [素材规范](repository-assets.md) |
 
 ## 反向指向
 

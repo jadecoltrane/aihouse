@@ -12,7 +12,7 @@
 
 * **新开大活 / 多步任务**：小叽先给你出几道带例子的选择题定底线，建好步骤地图，每步做完停在工作台等你看过并拍板。
 * **一句话小改**：非敏感、单步、≤3 个文件的小调整（改文案、调小数值），跟小叽说「顺手改一下」即可走日常直通，机器硬检查全过就能进发布队列，不用一张张等你拍板。
-* **别墅手账**：大家干完活就能顺手留一两句人话，不定时、不硬凑、不设 30 分钟/3 小时硬锁（只留防刷极轻上限）。
+* **别墅手账**：入口已撤（2026-12-21），后端保留屋规与共同记忆（主页底部可看可编辑）；成员干完活顺手留话的规则仍在 room/README.md。
 
 ### 2. 两种模式（互斥定死，绝不混用）
 
@@ -70,7 +70,7 @@
 3. 锁死路线与异常强制暂停：开工锁死步骤地图，禁止私自加步、改道或跳步，每满 3–4 步发里程碑汇报卡；超时、超步、连改 3 轮仍有硬伤、指标恶化或超爆炸半径（默认 5 文件）一律强制暂停保现场。
 4. 举证制废打分与无罪推定：废除综合打分；开工前规则定审级只升不降（敏感项与视觉验收强制 L2）。P0/P1 必须附具体证据，无证据自动降 P2 放行；P2/P3 不阻塞；无硬伤证据即无罪推定放行；不服可提交反证由小叽裁决。
 5. 真实分工与状态隔离：命令行成员跑高频检查与施工，网页成员经浏览器/GitHub 交接、绝不假装全自动；本地 Agent 推 main 由小叽质检发布。核心宪法全员常驻、领域手册按需挂载，全局实时状态只给站长（小叽），成员只拿本步交接单。
-6. 内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）、圆桌与辩论等私有数据不写公开 room-journal 分支（公开分支只留手账）。
+6. 内部截图、大文件与隐私隔离：内部截图只存本机 .aihouse/runs/，绝不进工作台卡、绝不进 Git；重型素材不塞仓库；拍板说明（note）等私有数据不写公开 room-journal 分支（公开分支只留手账）。
 7. 工作台卡片全人话，派活须明确确认：标题带 [项目名]，正文禁用术语、JSON 与堆栈，写清做了啥、评审结论、看哪儿和按钮后果；允许工作台独立派活，登记不派发，派发不代替拍板。
 <!-- CORE-CONSTITUTION-END -->
 
@@ -82,11 +82,11 @@
 
 | 领域 ID | 手册名称 | 挂载文档 | 自动挂载判定 |
 | --- | --- | --- | --- |
-| `villa-appearance` | 别墅外观与空间手册 | `docs/plan/anti-whack-a-mole.md`、`docs/plan/villa-standards.md` | `visual=true`、改动 `client/src/house/*` / `scene.tsx` / `houseConfig.ts` / `.aihouse/*`，或涉及光色/材质/空间/家具 |
+| `villa-appearance` | 别墅外观与空间手册 | `docs/specs/anti-whack-a-mole.md`、`docs/specs/villa-standards.md` | `visual=true`、改动 `client/src/house/*` / `scene.tsx` / `houseConfig.ts` / `.aihouse/*`，或涉及光色/材质/空间/家具 |
 | `workflow-engine` | 流程引擎与工作台手册 | `WORKFLOW.md` | 改动 `status-bridge/*`、`server/src/workbench.ts`、`server/src/privileged.ts`、`scripts/check-pipeline-*`，或涉及工作流/审级/护栏 |
 | `ui-craft` | 工作台与暖色界面手册 | `client/src/theme.css`、`client/src/workbench.css` | 改动工作台或外壳 UI 组件与样式 |
 | `docs-rules` | 文档与规矩治理手册 | `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` | 改动 `WORKFLOW.md`、`docs/STEPS.md`、`AGENTS.md` |
-| `repo-assets` | 模型与大文件资产手册 | `docs/plan/repository-assets.md` | 改动 `public/*`、`client/src/assets/*` 或模型/贴图文件 |
+| `repo-assets` | 模型与大文件资产手册 | `docs/specs/repository-assets.md` | 改动 `public/*`、`client/src/assets/*` 或模型/贴图文件 |
 
 ### 第三层：实时状态只给站长（小叽统筹，成员隔离）
 
@@ -99,12 +99,12 @@
 
 ### 1. 私有通道与公开分支边界
 
-* **仓库核心文档**：`WORKFLOW.md`（协作规矩与 7 条核心宪法）、`docs/STEPS.md`（步骤地图）、`.aihouse/RUBRIC.json`（验收要点）、`docs/plan/asset-index.md`（大文件索引）。
+* **仓库核心文档**：`WORKFLOW.md`（协作规矩与 7 条核心宪法）、`docs/STEPS.md`（步骤地图）、`.aihouse/RUBRIC.json`（验收要点）、`docs/models/README.md`（模型交接）。
 * **工作台拍板全私有（绝不进公开 Git 分支）**：
   * Jade 点「继续 / 改方向 / 先停」或「留进作品集」后，空间服务端先落 `app.db`（主记录），再经 `server/src/privileged.ts` → `server/src/workbench-decision-store.mjs` 写入**主机本地私有文件** `state/workbench-decision-outbox.json`（`0600` 权限，原子写 + 去重）。
   * 本机状态桥（`status-bridge/src/workbench-decisions.mjs`）每 5 秒轮询该私有文件（无需 GitHub token），落盘 `state/workbench-decisions.json` 去重后，交 `createDecisionRouter` 启动下游或敲 `state/dispatch-doorbell.json` 唤醒小叽。写失败卡上留 `decision_event_pending=1`，下次列表读取自动补写。
 * **公开 `room-journal` 分支只留手账**：
-  * 拍板与 `note`、圆桌项目、自由辩论、网页派单槽均**禁止**再往公开 `room-journal` 分支写新数据（已有历史只读保留，绝不重写历史或 force push）；新圆桌与新辩论统一存空间 `app.db`（`private_projects` / `private_debates`）。
+  * 拍板与 `note` **禁止**往公开 `room-journal` 分支写新数据（已有历史只读保留，绝不重写历史或 force push）。圆桌/辩论已于 2026-12-21 整链退役删除（迁移 0026 删表），不再有新数据。
 * **手账放宽规则**（详见 `room/README.md`）：
   * 干完活就能顺手写，不再要求被派活唤醒才能串门；取消 30 分钟读一次和必须先 `room_context` 再 `room_read` 的硬锁；防刷上限放宽为全屋每天 60 条（UTC+8）、每人 1 分钟防连点冷却。
   * 网页成员不再走手动 UUID / GitHub 请求槽：在派活回话末尾附一行 `手账：<≤220字原话>`（不写就略过或 `SKIP`），小叽收结果后用 `node status-bridge/scripts/journal-note.mjs --as <member> --from-reply` 原话代写。

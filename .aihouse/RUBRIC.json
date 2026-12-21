@@ -18,5 +18,5 @@
       "check": "For light/material/color changes, review before/after whole-scene images first and find new bright, dark, or mismatched members of the same use/material/phase family. Then check local and adjacent views. Verify reuse of a named shared control and written reasons for deliberate exceptions; do not approve unrelated changes or missing whole-scene evidence."
     }
   ],
-  "standard": "docs/plan/anti-whack-a-mole.md"
+  "standard": "docs/specs/anti-whack-a-mole.md"
 }

@@ -1,23 +1,21 @@
 # Data plan
 
+现行口径（2026-12-21 审计后原位重写；历史流水账在 git 历史里）。
+
 ## Sources
 
-- 团队成员状态/动态/完成记录：本空间数据库（`members` / `activity` / `milestones` / `task_events`），由 `setMemberStatus` 写入，页面轮询 `getMemberStatus` / `getTeam` 读取。
-- 别墅工作台卡片与项目台账：本空间数据库 `workbench_cards`（迁移 0012/0013/0015）与 `workbench_projects`（迁移 0014）。新卡禁止附截图（内部检查截图只留本机 `.aihouse/runs/`）；`status=waiting` 无超时、无自动继续；`seen=0` 服务端拒绝拍板。
-- 工作台拍板唤醒（全私有通道）：`decideWorkbenchCard` / `answerWorkbenchHarvest` 先落 `app.db` 主记录，再经 `server/src/privileged.ts` → `server/src/workbench-decision-store.mjs` 写入主机本地私有文件 `state/workbench-decision-outbox.json`（`0600` 权限，**绝不写入公开 GitHub `room-journal` 分支**）。写入失败卡上留 `decision_event_pending=1`，`listWorkbenchCards` 时自动补写。本机状态桥每 5 秒轮询该私有文件，落盘 `state/workbench-decisions.json` 去重后路由下游或敲 `state/dispatch-doorbell.json` 唤醒小叽。
-- 迁移时间戳纪律：`drizzle/meta/_journal.json` 的 `when` 必须单调递增且大于线上 `__drizzle_migrations` 已记录的最大 `created_at`，否则 drizzle 会把新迁移误判为已应用而永久跳过。2026-12-17 修复：0020 实际应用时记录的 `created_at` 为 1797512145567，但 journal 里 0020/0021 的 `when` 被改写成更小的 1797470004000/1797470005000，导致 0021 从未在生产库执行（群聊查询缺 `reply_times_json`/`ready_at`/`daily_chat_inputs` 报错）；已把 journal 中 0020 的 `when` 改回 1797512145567、0021 改为 1797512146000，0021 随发布正常应用，7 条既有聊天轮次全部保留。
-- 日常聊天自主闲聊有双入口、单逻辑：回屋补聊（打开/切回别墅时 `catchUpDailyChat`）与后台真定时（空间 cron 每小时调 `scheduledDailyChat`）共用 `daily-chat-store` 的 `chatWindow`（上海时间 23:00–07:00 免打扰、白天三时段）、`daily_chat_frequency` claim（群聊每天≤3 轮、私聊每人每天≤1 次，两入口共用不翻倍）与未读不重发规则；仅落库 kind 不同——定时生成落 `scheduled_group/scheduled_direct`（迁移 0020，真实生成时间、不标补聊），回屋补的落 `catchup_*`（标「回屋时补聊」）。未读数由 `dailyChatUnread` 按 `unread_count` 累积，两入口一致。
-- 别墅手账（`room/`）：GitHub 仓库 `jadecoltrane/aihouse` 的 `room-journal` 分支，经 GitHub API 读写；**该公开分支现仅限手账**（`house_context.json` / `room.json` / `cursors.json` / `archive/`），不再写入工作台拍板、圆桌、辩论或网页请求槽新数据（已有历史档案只读保留，不重写历史、不 force push）。
-- Galgame 预留（改版第 5 步，2026-12-17）：`client/src/galgame.ts` 只留五个轻接口——UI 显示模式枚举（villa/theater）、手势与拾取分层（tap/double-floor/double-outside/hold＋现有楼层/房间/槽位锚点）、四住户稳定 ID（chii/gemini/grok/gpt，底层 gpt-chat/gpt-astra 双通道不合并）与可选扩展位、昼夜×天气只读环境信号、与工作台/聊天/公开分支隔离的剧情扩展域（StoryDomain 空域）。无玩法、无剧本、无新表、无 action、无入口；双击房子外边回日常已由 `villaInteraction.routeVillaTap` 的 double-outside 路正式落地，不属于预留。
-- GPT 分工（2026-12-17 Jade 定）：gpt-chat 不再走网页端人工转交（网页与 CLI 额度共用），语义改为命令行 6.2 Sol 高档·普通任务档——`dispatch-tasks.ts` 里与 gemini/grok/gpt-astra 一样建单即 ready、门铃带任务 JSON 进桥本地队列由执行器直跑；gpt-astra 为命令行 6.3 Astra 中档·难任务档。辩论 channel 中 gpt-chat 改 cli（`debates-core.mjs`），私密辩论脱敏话题要求只剩 Gemini 选 web 时触发。执行器模型选择只认主机配置的成员 CLI argv（`ROUND_TABLE_CLI_GPT_CHAT` / `ROUND_TABLE_CLI_GPT_ASTRA` / `DEBATE_ADAPTER_GPT_CHAT`），代码不写死模型名与参数；本机 GPT_CHAT 的两个键已于 2026-12-17 夜补齐并随状态桥重启生效。`web_wait`/`web_sent` 状态、host handoff/request_stop 操作与桥的网页租约代码只为历史行保留兼容，新任务不再进入；gpt-chat/gpt-astra 标识与历史记录不动，展示层仍是四席一个 GPT。
-- 圆桌项目与自由辩论：新建项目与新建辩论统一存本空间数据库 `private_projects`（迁移 0008）与 `private_debates`（迁移 0010），走 `ctx.db` + 可移植核心状态机（`projects-core.mjs` / `debates-core.mjs`）。历史公开 `P-*` / `D-*` 档案经 `project-git.mjs` / `debate-git.mjs` 只读查看，写入已关闭。
-- 密钥（外部来源）：空间运行时经 `server/src/privileged.ts` 的主机特权层读取——优先进程环境变量，缺失时回落本机桥配置 `~/workspace/goals/ai/status-bridge/config/secrets.env` 与 `web-private.pem`。密钥只在主机层使用，不进 action 代码、不回传客户端。
+- 团队成员状态/动态/完成记录：本空间数据库（`members` / `activity` / `milestones` / `task_events`），由 `setMemberStatus` 写入，页面轮询 `getMemberStatus` 读取；`getTeam` 仅借类型与外部入口保留。
+- 工作台卡片与项目台账：`workbench_cards`（0012/0013/0015）、`workbench_projects`（0014/0028）、同步快照（0029）。新卡禁止附截图；`waiting` 无超时；`seen=0` 拒绝拍板。
+- 拍板唤醒（全私有）：先落 `app.db`，再经 privileged 写主机私有 `state/workbench-decision-outbox.json`（0600，绝不进公开分支）；失败留 `decision_event_pending=1` 补写。状态桥 5 秒轮询去重后路由/敲门铃。状态目录唯一解析：`server/src/state-dir.mjs`（AIHOUSE_STATE_DIR 优先）。
+- 迁移时间戳纪律：`drizzle/meta/_journal.json` 的 `when` 单调递增且大于线上已记录最大值，否则新迁移被误判已应用而永久跳过（2026-12-17 0021 教训）。只加新迁移，不改已应用迁移。
+- 日常聊天：回屋补聊与后台定时共用 `daily-chat-store` 的 chatWindow（上海 23:00–07:00 免打扰、白天三时段）、frequency claim（群聊≤3 轮/天、私聊≤1 次/人/天）与未读不重发。附件真进推理（文本解码、图片视觉、PDF 明说读不了）；清空删旧代次行与独占 blob。
+- 手账后端（`room/`）：`room-journal` 分支仅限手账（house_context/room/cursors/archive）；入口已撤，主页底部保留屋规与共同记忆。圆桌/辩论 2026-12-21 整链退役删除（0026 删表），历史档案只读不重写。
+- GPT 分工：gpt-chat 命令行 6.2 Sol 普通档、gpt-astra 命令行 6.3 Astra 难活档，建单即 ready 进桥本地队列直跑；模型选择只认主机 CLI argv 配置，代码不写死。`web_wait`/`web_sent` 仅历史行兼容。
+- 密钥：privileged 主机层读环境变量，缺失回落桥配置 `secrets.env`；不进 action 代码、不回传客户端。网页私钥已随圆桌退役不再加载。
+- 全站鉴权：owner 守卫（`server/src/owner-guard.ts`），分享后非主人拒绝全部 action。
 
 ## Platform adaptation
 
-- `server/src/projects.mjs` 拆为 `projects-core.mjs`（可移植状态机）+ `projects.mjs`（主机侧密封层）；`server/src/debates.mjs` 同法拆为 `debates-core.mjs` + `debates.mjs`。
-- 手账读写、历史公开档案只读查询、成员令牌校验与私有本地拍板通道经 `privileged` 契约在主机侧执行；私有圆桌、私有辩论与工作台主记录存空间 `app.db`。
-- 聊天媒体与语音（2026-12-21 Jade 定）：成员回复可带一条非文字消息——图片由服务端 `ctx.tool.generate_media` 生成存 blob、文件正文随回复落库点开下载、语音条由主机特权层调本机 `tts` AI 合成自然语音（四人各一音色：小叽暖、Gemini 活泼、Grok 傲娇毒舌利落、GPT 温和低沉）存 blob 并按成员+文本哈希缓存复用，生成失败降级纯文字。回复节奏为随机思考延迟+随字数打字时长，打字气泡按服务端打字窗亮；所有人不带黄豆脸表情（提示词约束+落库剥除）。主动聊天沿用既有勿扰/时段/上限规则，媒体同样可主动发。语音听不到修复（2026-12-21）：排查确认合成与落库正常（Gemini 一条 4 秒语音已存 blob、列表带 URL），问题在播放端——旧版游离 DOM 外的 `new Audio(直链)` 且失败静默、坏元素复用；改为页面内 `<audio>` 先取字节用 object URL 播（同每日一曲已验证路径）、失败退直链并明示可重试。触发频率提高（后被同日情绪触发规则取代，见下条）：提示词改为约每三四轮至少一条语音、Jade 要语音必发，服务端再保底——要语音必发、最近两轮无语音则把一句短回复改成语音条。Grok 音色定版（2026-12-21 Jade 纠正后）：她听到的年轻女性、偏高、温柔平静、顺滑、公主感、美式、中等语速的声音给 Grok（不是 Gemini，Gemini 活泼音色不动），音色库唯一对应 `avocado_v2:qvd_01408` Tranquil Saucer（American/Calm/Princess），语速 100；傲娇毒舌靠台词语气。缓存键带音色 epoch（Grok v2），旧音色缓存不复用；线上此前无 Grok 语音条，不存在点到旧音色的旧气泡。GPT 音色同日截图定版 Elegant Pendant（`avocado_v2:qvd_03858`，美式/顺滑/中音域，语速 96，人设仍温和），epoch 同升 v2 失效旧缓存。Gemini 音色同日定版 Enduring Mitten（同名 ID `avocado_v2:vd2_r8_rep500_0140_v068_28k_g5k`，美式/中音域/Sympathetic，语速 108，人设活泼不变），epoch 升 v2；她单聊里此前那条 Gemini 旧语音气泡仍是旧音色，新发的才是新音色。小叽同日定版 Mellow Saxophone（`avocado_v2:Lily`，美式/顺滑/友好，语速 100），epoch 升 v2。GPT 同日先后改过 Elegant Pendant、Practical Map，最终定版 Outgoing Postcard（`avocado_v2:vd3_qvd_04055`，女声/美式/轻快/友好，语速 100），epoch 升 v4，旧批缓存全部失效。四人最新定版：小叽=Mellow Saxophone、Grok=温柔公主感美式（Tranquil Saucer）、GPT=Outgoing Postcard、Gemini=Enduring Mitten；旧语音气泡仍是旧音色，新发的才是新音色。
-- 群聊头像与身份锁（2026-12-21 Jade 定）：群聊不显示「群聊」——入口头像与打字气泡都显示当前/最近说话人本人头像（`dailyChatUnread` 带 group speaker，生成中发言人未定不显示文字状态、不冒充通用气泡），不再用四人拼图。GPT 自称小叽根因是一次生成一个模型轮流扮四人、提示词未锁身份且校验不拦自称、串位进历史继续污染；头像/名字/音色映射本身无误。修法：提示词加身份锁（四人只自称本人、只有小叽称「主人~」），`fixChatIdentity` 在落库与读出时把自称串位换回本人（第三人称提别人不动），旧串位气泡显示与进历史都对齐。
-- 语音首点与触发（2026-12-21 Jade 定）：首点闪「没播出来」根因是点开先异步取字节才 `play()`、手势上下文过期被拒且错误提示抢先；改为气泡进视口预取字节就绪、点击同步 `play()`、被拒内部自动重试（等 canplay/换源/退直链），全失败才提示。触发改情绪/意图驱动：兴奋、惊讶、生气、撒娇、委屈、强调、喊人、笑出声等强情绪或想说出口的台词配语音条（模型判断 + 服务端 `voiceWorthy` 强情绪兜底），平淡日常不发，不再按每几轮配额；Jade 开口要语音必发保留。群聊单聊同规则，四人各用定版音色。间歇无声彻修：预取校验空/坏字节不缓存、切条令牌作废旧重试、旧 URL 失效经 `repairDailyVoice` 换新链接、仍播不出按定版音色重新合成并回写该条回复；聊天不显示「正在回复」文字状态，只留说话人头像+打字点点。
-- 旧圆桌/辩论清理（2026-12-21 Jade 定）：会议页「旧圆桌和辩论记录」入口、详情页与对应 action 已删，迁移 0026 删除 `private_projects`/`private_debates` 记录表。GitHub `room-journal` 分支历史档案不重写、不 force push（沿用既有纪律），仅入口与空间内记录清除。
+- 手账读写、成员令牌校验、私有拍板通道经 privileged 契约在主机侧执行；工作台主记录存 `app.db`。
+- 聊天媒体：图片服务端生成存 blob、文件正文落库、语音条主机 tts 合成（四人定版音色：小叽 Mellow Saxophone、Gemini Enduring Mitten、Grok Tranquil Saucer 温柔公主感美式、GPT Outgoing Postcard）按成员+文本哈希缓存；生成失败明说。语音触发为情绪/意图驱动，Jade 要语音必发、说别发语音不发；群聊点名必发言；身份锁防自称串位。
+- 成员注册表单一源：`server/src/members.mjs`（路由/席位/家族含 gemini-web 别名），client/server/桥共用。

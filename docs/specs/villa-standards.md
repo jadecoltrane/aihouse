@@ -44,4 +44,4 @@
 ## 素材与内部证据
 
 按[素材存放与入库规范](./repository-assets.md)放置源模型、高清图、运行资产和评审截图。
-普通 Git 提交只留必要的小型运行资源、方案和[素材位置索引](./asset-index.md)。
+普通 Git 提交只留必要的小型运行资源和方案；模型交接见 [../models/README.md](../models/README.md)。

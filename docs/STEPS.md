@@ -1,7 +1,7 @@
 # 粉色别墅 · 步骤地图（真实状态基线）
 
 > 对应仓库：`jadecoltrane/aihouse`｜当前运行模式：大项目模式｜里程碑汇报间隔：每 3 步
-> 依据仓库真实记录整理（`docs/plan/README.md`、`docs/specs/README.md`、`docs/plan/粉色别墅V3.2步骤.md`、`WORKFLOW.md`），不编造进度。
+> 依据仓库真实记录整理（`docs/archive/plan/README.md`、`docs/specs/README.md`、`docs/archive/plan/粉色别墅V3.2步骤.md`、`WORKFLOW.md`），不编造进度。第 5 步进展：工作台派发任务与角色分工已上线，真实派单联调进行中。
 
 1. [x] 平面布局与建筑体块锁定（v19） @小叽
 2. [x] 三层空房与门窗结构搭建 @GPT

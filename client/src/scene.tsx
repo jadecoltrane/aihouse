@@ -49,7 +49,7 @@ type RoomName,
 } from "./houseConfig";
 
 // 居民模型地址：四个轻量 GLB 随客户端打包为同源静态资源（assets/models），
-// villaResidents 只接受同源 URL。原档留 Drive，不进 Git（见 docs/plan/repository-assets.md）。
+// villaResidents 只接受同源 URL。原档留 Drive，不进 Git（见 docs/specs/repository-assets.md）。
 (globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ??= {
   chii: chiiGlb,
   gemini: geminiGlb,

@@ -41,7 +41,7 @@ function forBuilder(root, zones, selected) {
   const { version, objects, slots, frames } = readJson(root, inventoryPath);
   if (version !== 1 || !Array.isArray(objects)) throw Error("Invalid as-built inventory schema");
   // Keep the packet bounded; also give Builder the complete on-disk inventory.
-  return { inventoryPath, standardsPath: "docs/plan/villa-standards.md", zones: selected.map((id) => {
+  return { inventoryPath, standardsPath: "docs/specs/villa-standards.md", zones: selected.map((id) => {
     const config = zones[id];
     const roomIds = new Set([id, ...(config.rooms ?? [])]);
     const present = objects.filter((object) => roomIds.has(object.room));

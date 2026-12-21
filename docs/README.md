@@ -2,7 +2,7 @@
 
 [回到首页](../README.md) · [正式步骤地图](STEPS.md) · [协作规则](../WORKFLOW.md) · [开发环境与发布](../AGENTS.md)
 
-**Jade 的目标**是让 AI 接力完成任务，自己能在 Muse 空间里看进度、派活、判断成果。保留现有别墅，继续维护 jadecoltrane/aihouse 的 main。开发与复核由开发侧完成，Muse 只承接发布，不能让它写代码。推送 main 不代表已上线。
+**Jade 的目标**是让 AI 接力完成任务，自己能在 Muse 空间里看进度、派活、判断成果。保留现有别墅，继续维护 jadecoltrane/aihouse 的 main。小叽统筹并做简单小活、质检与发布；GPT/Gemini/Grok 按角色分工施工与复核。推送 main 不代表已上线。
 
 ## 开工前 AI 主动检查什么
 
@@ -28,7 +28,7 @@ node --test scripts/check-ai-preflight.mjs
 
 ## 谁读什么
 
-**Jade 只读四样：** [首页](../README.md)、[WORKFLOW.md 第一部分（人话版）](../WORKFLOW.md)、[步骤地图](STEPS.md)，以及工作台本身。做设计决定时再看[手机界面](rebuild/design.md)或[角色设计](rebuild/characters.md)。
+**Jade 只读四样：** [首页](../README.md)、[WORKFLOW.md 第一部分（人话版）](../WORKFLOW.md)、[步骤地图](STEPS.md)，以及工作台本身。做设计决定时再看归档里的设计候选（docs/archive/rebuild/）。
 
 **AI 按这个顺序读：**
 
@@ -36,9 +36,9 @@ node --test scripts/check-ai-preflight.mjs
 2. [WORKFLOW.md](../WORKFLOW.md)：唯一的规则来源，含成员、角色、审级和工作台边界。
 3. 本页：交接状态和下一项工作。
 4. 开工检查列出的专项文档（[专项规范目录](specs/README.md) 为现行标准）。
-5. 只有小叽需要：[状态桥](../status-bridge/README.md) 和 [单人派活接线](plan/别墅单人派活接线.md)。
+5. 只有小叽需要：[状态桥](../status-bridge/README.md)。
 
-`docs/plan/` 里大多是历史方案和施工记录，和现行规范冲突时以 WORKFLOW.md、`docs/specs/` 为准。
+现行规范只在 `docs/specs/`；历史方案与施工记录在 `docs/archive/`，与现行规范冲突时以 WORKFLOW.md、`docs/specs/` 为准。
 
 ## 给下一位 AI 的第一项工作
 
@@ -50,7 +50,8 @@ node --test scripts/check-ai-preflight.mjs
 | 已验证 | Node 24 下运行 `node --test scripts/check-workbench-clock.mjs`。四例覆盖时钟偏差、90 秒边界、任务提前超时和失效报告 |
 | 已写入源码（2026-12-21） | 工作台「＋ 派发任务」（确认页、请求号去重、回执与停止）；项目「角色分工」及开工自动补齐施工、复核、需求翻译；GPT 普通档在流程引擎里改为命令行成员；旧轮询执行器只跑小叽的任务，避免重复执行；迁移 `0028_project_roles_and_dispatch_requests` |
 | 已验证（2026-12-21） | `node --test scripts/check-workbench-team.mjs`（角色规则、主机角色文件、施工单补齐、迁移与唯一索引、派活文案）；用平台 SDK 类型桩做的客户端和服务端类型检查没有新增错误 |
-| 尚待核实 | 真实 SDK 类型检查与构建、空间发布、迁移 0028 与 0029 在线上执行、Muse 真机表现、首次真实派单与两个独立执行者的真实回执。没有证据时保持待验证 |
+| 已写入源码（2026-12-21 审计修复） | 三份只读审计（手机/结构/文档）全批修复：全站 owner 守卫、附件真进推理、清空真删、圆桌辩论整链删除、成员/state-dir/atomic 单一源、scripts 登记护栏、现行规范收 specs、历史移 archive |
+| 尚待核实 | 空间发布回执、迁移 0028 与 0029 在线上执行、Muse 真机表现、首次真实派单与两个独立执行者的真实回执、主机状态桥部署副本同步。没有证据时保持待验证 |
 | 容易踩坑 | [工作台服务](../server/src/workbench.ts) 的卡片和项目列表只读快照；主机同步负责收报告、补发已有回执和合并项目，旧主机由打开的工作台补同步。主页与徽标不触发同步。活动标记失效时，先查任务记录再决定是否重试 |
 
 ## 验证入口
@@ -80,13 +81,22 @@ node --test scripts/check-ai-preflight.mjs
 
 | 用途 | 入口 |
 | --- | --- |
-| 现行产品和美术标准 | [专项规范目录](specs/README.md) · [全屋规范](plan/villa-standards.md) · [素材入库](plan/repository-assets.md) |
-| 新设计候选，尚待验证 | [手机界面与三套配色](rebuild/design.md) · [角色、动作、换装与家具](rebuild/characters.md) |
+| 现行产品和美术标准 | [专项规范目录](specs/README.md) · [全屋规范](specs/villa-standards.md) · [素材入库](specs/repository-assets.md) |
+| 设计候选（待决策，已归档） | [手机界面与三套配色](archive/rebuild/design.md) · [角色、动作、换装与家具](archive/rebuild/characters.md) |
 | 调度与主机实现 | [状态桥](../status-bridge/README.md) 是实现参考。历史说明与现行流程冲突时按 WORKFLOW.md 执行 |
-| 旧资料与模型 | [阶段一底图](plan/README.md) · [模型交接](models/README.md) |
+| 旧资料与模型 | [阶段一底图](archive/plan/README.md) · [模型交接](models/README.md) |
 
-[reborn 文档原版](https://github.com/jadecoltrane/aihouse-reborn/tree/f974679446b098391c2411fceffe594bc301e825/docs) 只做来源追溯。首页、路线图、迁移手册和 AI 交接约定已按现有项目合并到首页、本页和协作验收。界面、角色设计单独保留。原型的测试数字、运行命令和空仓库假设不适用于本项目。
 
 ## 每次交接留下什么
 
 更新本页交接状态，记录目标、实际提交、自动检查结果、未验证项、下一项和恢复办法。正式进度同步到步骤地图或工作台，审批按现行规则执行。若需回退，先停派新任务，保留当前现场与回执，按 WORKFLOW 走退回申请。交给 Jade 的说明只需写明做了什么、在哪里看、是否上线和还需要决定什么。
+
+## 文档维护规则（2026-12-21 审计补齐）
+
+- 每份文档头部或索引里标状态：现行 / 待决策 / 历史（带日期）。现行规范只进 `docs/specs/`（或根目录 README/WORKFLOW/AGENTS），历史一律 `docs/archive/`，保留不删。
+- 改规则**原位覆盖**旧说法，禁止文末追加 dated 补丁段让新旧并存；同一件事只在一处写全，别处留指针。
+- 移动/删除文档时同步更新全部引用（代码注释、检查脚本、WORKFLOW 手册表），并跑链接检查：相对链接目标必须存在。
+- 变更记录用本页交接表滚动；历史交接沉淀到 archive，不覆盖丢失。
+- 代码风格：新文件命名沿用所在目录现有风格；检查脚本 `check-<域>-<对象>` 且必须登记 `scripts/registry.json`（`check-registry` 机器校验）。
+- 数据库迁移：只加新迁移不改旧迁移，journal 单调递增；迁移纪律见 AGENTS.md。
+- action 约定：命名动词开头、入参带上限、写操作幂等（请求号/CAS）、错误给人话原因、全站 owner 守卫（见 server/src/owner-guard.ts）。

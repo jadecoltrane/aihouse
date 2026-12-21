@@ -312,9 +312,9 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 
 成员现为 chii/gemini/grok/gpt-chat/gpt-astra。旧配置由 normalizeRoutingConfig 兼容；codex CLI 映射 gpt-astra，chatgpt.com 映射 gpt-chat。旧显式 codex 若无网页 URL 按 CLI 兼容处理，历史记录不重新归因。
 
-网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署与圆桌接入详见 ../room/README.md。
+网页任务由主持人实际派活后持租约：`node src/web-dispatch.mjs start gpt-chat "任务标题"`，运行中每 60s heartbeat <id>，回复或失败 end <id>。Gemini 网页任务同理。需要小叽 ROUND_TABLE_MEMBER_TOKEN 与桥 ROUND_TABLE_TOKEN_CHII 一致。可 run 包装阻塞等待真实回复的适配器。网页租约不靠 PID、不自动续租、不恢复旧快照；TTL 180s、最长 3h，超时/结束立即释放。其他并发成员或租约不受影响。手账不亮灯；Git push 不作活动信号。部署详见 ../room/README.md。
 
-**2026-12-17 起 GPT 派活不再走网页端（Jade 定，网页与 CLI 额度共用）**：空间派活里 gpt-chat 与其他 CLI 成员一样建单即 ready、由本地队列执行器（`src/dispatch-local-queue.mjs`）直跑，不再 web_wait 人工转交；辩论里 gpt-chat 的 channel 也是 cli（`DEBATE_ADAPTER_GPT_CHAT`）。分工档位：gpt-chat = 普通任务档，gpt-astra = 难任务档。执行器模型选择只认主机配置的成员 CLI argv——`ROUND_TABLE_CLI_GPT_CHAT` 应配置为命令行 6.2 Sol 高档的 codex 调用、`ROUND_TABLE_CLI_GPT_ASTRA` 为命令行 6.3 Astra 中档，参数形式以主机现有 codex 配置为准，代码里不写死模型名与参数。本机配置已补齐：`ROUND_TABLE_CLI_GPT_CHAT` 与 `DEBATE_ADAPTER_GPT_CHAT` 已于 2026-12-17 夜配置并随状态桥重启生效（与 `ROUND_TABLE_CLI_GPT_ASTRA` 并存）；若执行器侧仍报成员未配置，按配置缺失如实失败，不会假装跑过。网页派活租约（web-dispatch）只剩 Gemini 网页任务与历史行兼容用途，新 GPT 任务不要再用它起租约。
+**2026-12-17 起 GPT 派活不再走网页端（Jade 定，网页与 CLI 额度共用）**：空间派活里 gpt-chat 与其他 CLI 成员一样建单即 ready、由本地队列执行器（`src/dispatch-local-queue.mjs`）直跑，不再 web_wait 人工转交；圆桌/辩论已于 2026-12-21 整链退役删除。分工档位：gpt-chat = 普通任务档，gpt-astra = 难任务档。执行器模型选择只认主机配置的成员 CLI argv——`ROUND_TABLE_CLI_GPT_CHAT` 应配置为命令行 6.2 Sol 高档的 codex 调用、`ROUND_TABLE_CLI_GPT_ASTRA` 为命令行 6.3 Astra 中档，参数形式以主机现有 codex 配置为准，代码里不写死模型名与参数。本机配置已补齐：`ROUND_TABLE_CLI_GPT_CHAT` 已于 2026-12-17 夜配置并随状态桥重启生效（与 `ROUND_TABLE_CLI_GPT_ASTRA` 并存）；若执行器侧仍报成员未配置，按配置缺失如实失败，不会假装跑过。网页派活租约（web-dispatch）只剩 Gemini 网页任务与历史行兼容用途，新 GPT 任务不要再用它起租约。
 
 **2026-12-21**：流程引擎（`pipeline-host.mjs`）同步把 gpt-chat 列为命令行成员，不再自动降级到 Astra；没配 `ROUND_TABLE_CLI_GPT_CHAT` 会如实报未配置。旧轮询执行器（`dispatch-worker.mjs`，`ROOM_DISPATCH_TASKS=1` 时启用）不再执行 GPT 两档、Gemini、Grok 的任务，这些只由本地队列执行，避免同一单跑两次。施工单带 `project` 且没写成员时，`pipeline register` 按 `state/workbench-project-roles.json` 补齐。
 
@@ -332,7 +332,7 @@ publisher 会同时 POST 意图到该地址，聚合／路由／文案逻辑一�
 ### 工作台拍板唤醒（全私有本地通道，不进公开仓库）
 - Jade 在空间工作台点继续 / 改方向 / 先停 / 留进作品集后，空间先落 `app.db`（主记录），再经 `server/src/privileged.ts` 写入主机本地私有通道 `state/workbench-decision-outbox.json`（`0600` 权限），**绝不写入公开 GitHub `room-journal` 分支**。写失败卡上留 `decision_event_pending=1`，下次列表读取补写。
 - 桥每 5 秒轮询本地私有 outbox（`src/workbench-decisions.mjs`，无需 `ROOM_GITHUB_TOKEN`）：按 `seq` 与事件键去重后落本地 `state/workbench-decisions.json`，交 `createDecisionRouter` 启动已登记施工单或敲 `state/dispatch-doorbell.json` 唤醒小叽。桥重启不重复敲。
-- 公开 `room-journal` 分支只留手账；圆桌、自由辩论与网页派单槽的公开分支写入已关闭（历史档案只读保留），新议题与辩论统一存空间 `app.db`。
+- 公开 `room-journal` 分支只留手账；圆桌/辩论已整链退役删除，历史档案只读保留。
 
 ### 3D 空间检查（别墅场景卡）
 
@@ -375,13 +375,13 @@ Chromium/Chrome 绝对路径。测试渲染只允许本机文件，不启动对�
 移动端和工作台规则；预览仍是实际画面，不能以测试日志代替独立看图。可用
 `bun scripts/check-villa-standards.mjs --list` 看每条覆盖，旧探针另走 `--profile diagnostics`。
 绘制和面数的原预算仍有效；普通改动不得比已核对的现状更重，不会把已有超标当作达标。
-详细见[别墅规范总览](../docs/plan/villa-standards.md)。
+详细见[别墅规范总览](../docs/specs/villa-standards.md)。
 
 ### 大文件与内部截图
 
 工作台在自动检查前检查整段待推送历史，阻止本地截图、建模源文件和过大的素材进入 Git。
 即使后一次提交把文件删了，也不上传仍带该文件的前一次提交。暂停后保留本机成果，不改写历史。
-素材目录与 Drive 索引见[资产规范](../docs/plan/repository-assets.md)。
+素材目录与 Drive 索引见[资产规范](../docs/specs/repository-assets.md)。
 
 结果卡必须已导入且有明确处理记录，内部截图才进入本机留存检查。运行中的桥每天清理过期且可识别的截图，
 默认至少留最近 10 次、不清理不足 14 天的记录。未处理、来源不明和已被 Git 跟踪的文件保留。

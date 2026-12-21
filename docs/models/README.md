@@ -1,6 +1,6 @@
 # 四角色模型 · 当前交接（2026-12-12）
 
-最新运行包见下方「手机接入包」。此处为历史索引，原 v17 交接文档保留为[历史记录](history/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；历史版本见 [manifest.json](https://github.com/jadecoltrane/aihouse/blob/edffcc7d72fe04f392a2486333b3cb0e0e5a7978/assets/models/manifest.json)。
+最新运行包见下方「手机接入包」。此处为历史索引，原 v17 交接文档保留为[历史记录](../archive/models/交接文档-动作v17.md)。原始发布说明中的检查结论为历史记录；历史版本见 [manifest.json](https://github.com/jadecoltrane/aihouse/blob/edffcc7d72fe04f392a2486333b3cb0e0e5a7978/assets/models/manifest.json)。
 
 ## 文件与身份（历史动作包）
 
@@ -27,7 +27,7 @@
 
 - 角色基准 H = 1.0 m，保持原比例；交接记录中的挂点为 socket_head、socket_hand_r、socket_back。
 - 楼层站位使用 FurnitureSlot 的 x/y/z 与 facingDeg；y 为所在楼面的世界高度。不要重复叠加动画已包含的高度偏移。
-- 历史通用椅面 0.34、沙发 0.30、茶室坐垫 0.11、床面 0.36 m；这不是现行餐椅尺寸，餐椅完成面为 0.28 m，见[全屋规范](../plan/villa-standards.md)。历史交接的厨房台面目标 0.62 m、床铺占地 0.68 × 1.08 m。
+- 历史通用椅面 0.34、沙发 0.30、茶室坐垫 0.11、床面 0.36 m；这不是现行餐椅尺寸，餐椅完成面为 0.28 m，见[全屋规范](../specs/villa-standards.md)。历史交接的厨房台面目标 0.62 m、床铺占地 0.68 × 1.08 m。
 - 茶室 RestCushion、厨房 Cooking、床铺 Sleep、办公 Typing、餐桌 Eat、沙发 Sit/Talk 是建议的接入映射。现有 SlotAction 尚未区分 RestCushion，需要在接入阶段明确映射；浇花和寻路仍待实现。
 - 现有头像图继续用于团队栏与 Widget；GLB 资源不代表运行时已加载。
 

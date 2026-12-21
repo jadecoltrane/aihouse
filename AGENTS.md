@@ -50,7 +50,7 @@ comes back, add a regression case and a preflight entry (see docs/README.md).
 
 ## Villa scene edits: shared spatial contract
 
-Start with the [whole-villa standards and coverage map](docs/plan/villa-standards.md).
+Start with the [whole-villa standards and coverage map](docs/specs/villa-standards.md).
 Before handing off a villa scene change, run the complete `bun run check:villa-standards`.
 
 - Keep structure, finish/furnishings, courtyard, and coast separate. The structure's
@@ -78,7 +78,7 @@ Before handing off a villa scene change, run the complete `bun run check:villa-s
 
 ## Villa appearance edits: same-family sweep
 
-Follow [AI House 场景改动规范](docs/plan/anti-whack-a-mole.md). Before changing a
+Follow [AI House 场景改动规范](docs/specs/anti-whack-a-mole.md). Before changing a
 surface, tint, light or shade, locate the same material/use/lighting family
 across the relevant assembly layers. Record what changes, what is inspected
 but stays unchanged, and any justified exception. Prefer a shared named
@@ -87,7 +87,7 @@ Review matched before/after whole-scene images first, then local evidence.
 
 ## Asset safety
 
-Follow [the villa asset policy](docs/plan/repository-assets.md). Do not stage
+Follow [the villa asset policy](docs/specs/repository-assets.md). Do not stage
 internal workbench evidence, local logs, model masters, or high-res originals.
 Run `bun run check:repo-assets` on reviewed staged changes. Never work around
 the outbound asset check with a force push or unauthorized history rewrite.
@@ -96,7 +96,13 @@ the outbound asset check with a force push or unauthorized history rewrite.
 
 协作流程、**7 条核心宪法**、按需领域手册、双模式审级、工作台卡片规范与隐私边界均以仓库根 [WORKFLOW.md](WORKFLOW.md) 为**单一事实源**（此处不重复复读）。
 
-- 阅读顺序：本文件 → WORKFLOW.md → docs/README.md（交接状态与下一项工作）→ 开工检查列出的专项文档。`docs/plan/` 多为历史记录，冲突时以 WORKFLOW.md 和 `docs/specs/` 为准。
+- 阅读顺序：本文件 → WORKFLOW.md → docs/README.md（交接状态与下一项工作）→ 开工检查列出的专项文档。`docs/archive/` 为历史记录，冲突时以 WORKFLOW.md 和 `docs/specs/` 为准；现行规范只在 `docs/specs/`。
 - 机器校验核心宪法条数（上限 7 条）：`node status-bridge/scripts/pipeline.mjs constitution-check`
 - 站长全局实时状态仅由小叽经 `node status-bridge/scripts/pipeline.mjs stationmaster-state` 统筹，成员只拿本步交接单。
 - 别墅手账规则与顺手写法见 [room/README.md](room/README.md)；状态桥运行细节见 [status-bridge/README.md](status-bridge/README.md)。
+
+## Database migrations
+
+- Add a new forward migration only; never edit a migration already applied to `app.db`. Journal entries stay monotonic.
+- Migration timestamps must not collide with existing ones; check `drizzle/meta/_journal.json` before adding.
+- Secrets never enter the repo or public branches; private decision data stays in host-local state files (0600).

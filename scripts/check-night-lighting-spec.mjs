@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {PHASE_LOOK} from "../client/src/houseConfig.ts";
 import {NIGHT_ROOM_LIGHT,NIGHT_ROOM_RATIO,roomEmission} from "../client/src/house/roomLightBudget.ts";
 
-// 夜景灯光规范（docs/plan/小屋夜景灯光-优化规范.md）逻辑自查，
+// 夜景灯光规范（docs/specs/小屋夜景灯光-优化规范.md）逻辑自查，
 // 对应验收四图的口径（主人定不截图，参数逻辑代替）：
 // 原始夜景 = 环境光 0.80/补光 0.16/均匀填充 .065；
 // 优化后 = 环境光降 ≥30%、填充降、光池按房间比例、主灯奶油暖；
