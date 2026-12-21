@@ -126,7 +126,6 @@ export function App() {
         dayPhase={dayPhase} floorView={member ? "focus" : floorView}
         floorViewSignal={member ? -1 - RESIDENT_IDS.indexOf(member) : floorViewSignal}
         focusMember={member} focusRoom={room ?? focusRoom} pure={pure} onSceneAction={onSceneAction}/>
-      <div className="villa-top-backdrop" aria-hidden="true"/>
       {!page && <>
         {!pure && <PhoneButton onOpen={openDrawer}/>}
         <button type="button" className="villa-quiet-toggle" aria-label={pure?"恢复界面":"隐藏界面"} title={pure?'恢复界面':'隐藏界面'} onClick={()=>setPure(!pure)}>
@@ -145,6 +144,10 @@ export function App() {
       weatherText={weatherMode==="live" && status!=="live" ? (status==="loading"?"读取中":"天气暂不可用") : weatherLabel}
       details={chat=><DetailDrawer onChat={chat} house={<HouseSheet/>}/>} settings={<VillaHud dayMode={dayMode} onDayMode={setDayMode}
         weatherMode={weatherMode} onWeatherMode={setWeatherMode}/>}/>}
+    {/* 顶部小条全站一条（单一事实源见 villaUI.css
+        --top-strip-h）：盖在主页/聊天室/工作台/近景之上，
+        里外同一高度，键盘拉起时 CSS 自动隐藏。 */}
+    <div className="villa-top-backdrop" aria-hidden="true"/>
   </div>;
 }
 

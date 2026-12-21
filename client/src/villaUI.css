@@ -3,12 +3,12 @@
 /* 禁止文字选中的全局规则在 theme.css（主视图和小组件都加载它，
    这里不重复写，免得两处实现走偏）。 */
 .villa-hud-circle{display:grid;place-items:center;width:var(--hud-h);height:var(--hud-h);min-height:var(--hud-h);border-radius:50%;color:#795b49;background:#fff9efed;border:1px solid #fff8;box-shadow:0 2px 12px #63412b24;font-size:21px;touch-action:manipulation}
-.villa-dock-layer{position:fixed;z-index:30;left:calc(12px + env(safe-area-inset-left));top:calc(19px + env(safe-area-inset-top) + var(--hud-h));display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
+.villa-dock-layer{position:fixed;z-index:30;right:calc(10px + env(safe-area-inset-right));top:var(--visit-top);display:flex;align-items:center;flex-direction:column;gap:8px;pointer-events:none;transition:opacity .18s ease,visibility 0s;contain:layout style}
 .villa-dock-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
-.villa-dock{pointer-events:auto;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:8px;padding:7px 5px;border-radius:32px;background:#fff9efce;box-shadow:0 2px 10px #63412b1a;touch-action:none}
+.villa-dock{pointer-events:auto;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:12px;padding:4px;border-radius:32px;background:transparent;touch-action:none}
 .villa-dock:empty{display:none}
 .villa-dock-hidden .villa-dock{pointer-events:none}
-.villa-avatar{position:relative;display:grid;place-items:center;flex:none;width:43px;height:43px;min-height:43px;padding:3px;border-radius:50%;border:1px solid #aab0b8;touch-action:none}
+.villa-avatar{position:relative;display:grid;place-items:center;flex:none;width:43px;height:43px;min-height:43px;padding:3px;border-radius:50%;border:1px solid #aab0b8;background:#fffaf1;box-shadow:0 2px 10px #684d3930;touch-action:none}
 .villa-avatar-working{border-color:#36b879}
 .villa-avatar-working::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid #36b879;animation:villa-ring 2.3s ease-in-out infinite;pointer-events:none}
 .villa-avatar-review{border-color:#c49a45;box-shadow:0 0 0 1px #e1b96577}
@@ -37,7 +37,7 @@
 
 /* Quiet viewing has its own small, persistent control; the hit area stays
    finger-sized even when the rest of the interface is hidden. */
-.villa-quiet-toggle{position:fixed;top:calc(5px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));z-index:32;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;touch-action:manipulation;color:#795b49;cursor:pointer}
+.villa-quiet-toggle{position:fixed;top:var(--visit-top);left:var(--visit-left);z-index:32;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;touch-action:manipulation;color:#795b49;cursor:pointer}
 .villa-quiet-toggle>span{width:var(--hud-h);height:var(--hud-h);display:grid;place-items:center;border:1px solid #fff8;border-radius:50%;background:#fff9efc9;box-shadow:0 1px 5px #63412b20}
 .villa-pure .villa-quiet-toggle>span{background:#fff9efb3}
 .villa-quiet-toggle:focus-visible{outline:2px solid #795b49;outline-offset:1px;border-radius:50%}
@@ -68,12 +68,9 @@
 /* The left edge is for the phone and visibility. The right edge always
    belongs to residents, including while switching between private chats. */
 .villa-app {
-  --visit-top:calc(14px + env(safe-area-inset-top));
+  --visit-top:calc(14px + var(--safe-top));
   --visit-left:calc(14px + env(safe-area-inset-left));
 }
-.villa-app .villa-dock-layer {left:auto;right:calc(10px + env(safe-area-inset-right));top:var(--visit-top)}
-.villa-app .villa-dock {padding:4px;gap:12px;background:transparent;box-shadow:none}
-.villa-app .villa-avatar {background:#fffaf1;box-shadow:0 2px 10px #684d3930}
 .villa-app .villa-dock .chat-unread-badge {
   font-size:0;width:13px;min-width:0;height:13px;right:0;top:0;
   border:2px solid white;background:#e8657b;
@@ -84,30 +81,36 @@
 .villa-phone-button,.visit-back {position:fixed;left:var(--visit-left);top:var(--visit-top);z-index:31}
 .villa-app .villa-phone-button {top:calc(var(--visit-top) + 53px)}
 .villa-phone-button,.visit-back,.villa-app .villa-quiet-toggle>span {width:43px;height:43px}
-.villa-app .villa-quiet-toggle {top:var(--visit-top);left:var(--visit-left);right:auto}
 .villa-app.villa-pure .villa-quiet-toggle {opacity:.4}
-/* 状态栏就正常状态栏高度（Jade 2026-12-21 明确纠正：
-   不要模糊、不要预模糊条带、不要大色板）：宿主标题栏
-   那一小条（状态栏+标题栏，视口已被它偏移、safe-top≈0）
-   由 theme-color 与 SDK 根衬底实色均匀填满，与当前天空
-   同色随昼夜变；视口顶只再留 12px 实色小条挡毛玻璃
-   采样（防画布顶边粉色屋顶被拉成粉块/竖条纹），不渐隐、
-   不加高。12px 以下不叠任何色带，场景天空完整露出，
-   眼睛/手机按钮与右侧头像浮在天空上。主页远中近景、
-   聊天室、工作台共用。桌面无宿主标题栏，保持
-   safe-area 高度（通常 0），不遮场景。 */
-.villa-app{--top-sky:#b8dff7}
-.villa-app[data-phase="morning"]{--top-sky:#efc8ce}
-.villa-app[data-phase="dusk"]{--top-sky:#7c76a2}
-.villa-app[data-phase="night"]{--top-sky:#7e7ea6}
-.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:1;height:env(safe-area-inset-top,0px);pointer-events:none;background:var(--top-sky)}
-@media (pointer:coarse){
-  .villa-top-backdrop{height:12px}
+/* 顶部高度单一事实源（Jade 2026-12-21 整体审查后收敛：
+   里高外低的根源是三套算法打架——外面色带 12px、里面
+   面板 z100 把色带盖掉只剩奶油底、里面内边距又单独加
+   一次 safe-area-inset-top。现在全站只有一个算法：
+   --safe-top 是顶部安全区的唯一出口，
+   --top-strip-h 是顶部小条的唯一高度（触屏 12px、桌面
+   =safe-top 通常 0），--top-sky 是唯一顶部实色（随昼夜，
+   与 houseConfig PHASE_LOOK.bg / theme-color 同值，检查
+   脚本盯着不许走偏）。宿主状态栏+标题栏那一小条由
+   theme-color 与根衬底实色填满；视口顶小条 fixed 在
+   所有页面之上（z101，主页/聊天室/工作台/近景同一条、
+   同一高度，切页切昼夜缩放都不跳），只挡毛玻璃采样防
+   粉块，不渐隐不模糊不加高；小条以下不叠任何东西，
+   天空/页面完整露出。键盘拉起时小条隐藏（面板顶边
+   padding-top 归零的既有行为不变）。 */
+.hatch-space-root:has(.villa-app){
+  --safe-top:env(safe-area-inset-top,0px);
+  --top-strip-h:var(--safe-top);
+  --top-sky:#b8dff7;
+  background:var(--top-sky);
 }
-.hatch-space-root:has(.villa-app){background:#b8dff7}
-.hatch-space-root:has(.villa-app[data-phase="morning"]){background:#efc8ce}
-.hatch-space-root:has(.villa-app[data-phase="dusk"]){background:#7c76a2}
-.hatch-space-root:has(.villa-app[data-phase="night"]){background:#7e7ea6}
+@media (pointer:coarse){
+  .hatch-space-root:has(.villa-app){--top-strip-h:max(12px,var(--safe-top))}
+}
+.hatch-space-root:has(.villa-app[data-phase="morning"]){--top-sky:#efc8ce}
+.hatch-space-root:has(.villa-app[data-phase="dusk"]){--top-sky:#7c76a2}
+.hatch-space-root:has(.villa-app[data-phase="night"]){--top-sky:#7e7ea6}
+.villa-top-backdrop{position:fixed;top:0;left:0;right:0;z-index:101;height:var(--top-strip-h);pointer-events:none;background:var(--top-sky)}
+.villa-app:has(.villa-sheet-keyboard) .villa-top-backdrop{display:none}
 .villa-app.villa-pure .villa-quiet-toggle:focus-visible {opacity:1}
 .villa-surface {
   --surface:#fffdf8;--bg:#fdf6ec;--text:#4a3a2e;--dim:#876e5d;--border:#f0e2d0;--accent:#bd516b;
@@ -141,7 +144,7 @@
 }
 .phone-body {
   display:flex;flex-direction:column;height:100%;max-width:850px;margin:auto;
-  padding:calc(8px + env(safe-area-inset-top)) max(var(--page-inset),env(safe-area-inset-right)) var(--composer-gap) max(var(--page-inset),env(safe-area-inset-left));
+  padding:calc(8px + var(--top-strip-h)) max(var(--page-inset),env(safe-area-inset-right)) var(--composer-gap) max(var(--page-inset),env(safe-area-inset-left));
 }
 .phone-body>header,.phone-weather,.phone-body>nav,.phone-city form,.chat-file {
   display:flex;align-items:center;gap:8px;flex:none;
