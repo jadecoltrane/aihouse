@@ -49,6 +49,29 @@ function generator(ctx: Ctx): Generator {
     // 再把图片/语音的字节真正生成出来；生成失败只丢媒体、
     // 留文字，不让整轮聊天作废。
     const replies = validateChatReplies(result.replies, channel, { speakerCount: selection.count });
+    // 语音保底（Jade 2026-12-21：聊天语音听不到、频率别太低）：
+    // 模型只靠提示词经常整轮不发语音，她就一直听不到。Jade
+    // 明说要语音时这轮必发；最近两轮都没语音时，这轮把一句
+    // 短回复改成语音条，保证大约每三轮至少听得到一条。
+    if (!replies.some(r => r.media?.kind === "voice")) {
+      const askedVoice = messages.some(m => /语音|听听|听一下|听个|发个声|说句话|念给我|读给我/.test(m));
+      const recentVoice = history.slice(-2).some(t =>
+        t.replies.some(r => r.content.startsWith("[语音]")));
+      if (askedVoice || !recentVoice) {
+        const target = replies
+          .filter(r => r.content.length <= 60)
+          .sort((a, b) => a.content.length - b.content.length)[0];
+        if (target) {
+          // 整轮最多一条非文字：已有图片/文件时，Jade 要语音
+          // 就让语音顶掉它；只是保底时不抢图片/文件的轮次。
+          const other = replies.find(r => r.media && r !== target);
+          if (askedVoice || !other) {
+            if (other) delete other.media;
+            target.media = { kind: "voice" };
+          }
+        }
+      }
+    }
     for (const reply of replies) {
       const media = reply.media;
       if (!media) continue;

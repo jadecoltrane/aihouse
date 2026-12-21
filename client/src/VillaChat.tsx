@@ -50,49 +50,94 @@ export type ChatMediaView=
 let playingVoice:HTMLAudioElement|null=null;
 /** 微信式语音条：点播放/再点停，波形条随播放走，右侧时长，
  *  可展开转文字。音频是服务端 AI 合成的自然语音（四人各
- *  一音色），不是浏览器机械音。 */
+ *  一音色），不是浏览器机械音。
+ *
+ *  播放修法（Jade 2026-12-21：语音还是听不到）：旧版用游离
+ *  在 DOM 外的 new Audio(直链) 播，且失败被静默吞掉、坏掉的
+ *  元素还一直复用，点多少次都没声。现在播放器挂在页面里，
+ *  点开先把音频字节取回页面、用本地 object URL 播（与每日
+ *  一曲同一条已验证能听的路），取字节失败退回直链；播放被
+ *  拒或出错时在气泡下明说并可点重试，不再装没事。 */
 export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kind:"voice"}>;transcript:string}){
  const audio=useRef<HTMLAudioElement|null>(null);
+ const objectUrl=useRef<string|null>(null);
+ const loaded=useRef(false);
  const [playing,setPlaying]=useState(false);
+ const [loading,setLoading]=useState(false);
+ const [failed,setFailed]=useState(false);
  const [progress,setProgress]=useState(0);
  const [showText,setShowText]=useState(false);
  const duration=Math.max(1,Math.round(media.duration));
- useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;},[]);
- const toggle=()=>{
-   if(!media.url)return;
-   if(!audio.current){
-     const el=new Audio(media.url);
-     el.preload="metadata";
-     el.addEventListener("timeupdate",()=>{
-       if(el.duration>0)setProgress(Math.min(1,el.currentTime/el.duration));
-     });
-     el.addEventListener("ended",()=>{setPlaying(false);setProgress(0);if(playingVoice===el)playingVoice=null;});
-     el.addEventListener("pause",()=>setPlaying(false));
-     el.addEventListener("play",()=>setPlaying(true));
-     audio.current=el;
-   }
+ useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;
+   if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);},[]);
+ const start=async()=>{
    const el=audio.current;
-   if(playing){el.pause();return;}
+   if(!el||!media.url)return;
    if(playingVoice&&playingVoice!==el)playingVoice.pause();
    playingVoice=el;
    if(el.ended)el.currentTime=0;
-   void el.play().catch(()=>setPlaying(false));
+   try{await el.play();}
+   catch{
+     // 手势窗口过期被拒时媒体本身没坏：等能播了再试一次，
+     // 还不行就停在已加载状态，再点一下直接播。
+     if(!el.error&&el.readyState<3){
+       await new Promise<void>(resolve=>{
+         const done=()=>resolve();
+         el.addEventListener("canplay",done,{once:true});
+         window.setTimeout(done,1500);
+       });
+       try{await el.play();return;}catch{/* 落到下面判错 */}
+     }
+     if(el.error){loaded.current=false;setFailed(true);}
+     setPlaying(false);
+   }
+ };
+ const toggle=async()=>{
+   const el=audio.current;
+   if(!el||!media.url||loading)return;
+   if(playing){el.pause();return;}
+   setFailed(false);
+   if(loaded.current&&!el.error){await start();return;}
+   setLoading(true);
+   try{
+     const res=await fetch(media.url);
+     if(!res.ok)throw new Error("voice fetch "+res.status);
+     const blob=await res.blob();
+     if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);
+     objectUrl.current=URL.createObjectURL(
+       blob.type?blob:new Blob([blob],{type:"audio/mpeg"}));
+     el.src=objectUrl.current;
+   }catch{
+     // 取字节失败退回直链播，至少还有一条路。
+     el.src=media.url;
+   }
+   loaded.current=true;
+   setLoading(false);
+   await start();
  };
  const bars=[5,9,13,8,15,11,7,14,10,6,12,9,15,8,11,7,13,10,6,12];
  const lit=Math.round(progress*bars.length);
  return <span className="villa-voice-wrap">
+   <audio ref={audio} preload="none" hidden
+     onPlay={()=>setPlaying(true)}
+     onPause={()=>setPlaying(false)}
+     onEnded={()=>{setPlaying(false);setProgress(0);if(playingVoice===audio.current)playingVoice=null;}}
+     onTimeUpdate={e=>{const el=e.currentTarget;
+       if(el.duration>0)setProgress(Math.min(1,el.currentTime/el.duration));}}
+     onError={()=>{if(loaded.current){loaded.current=false;setPlaying(false);setFailed(true);}}}/>
    <button type="button" className={"villa-voice"+(playing?" is-playing":"")}
      style={{width:Math.min(210,96+duration*9)+"px"}}
-     aria-label={(playing?"暂停":"播放")+"语音，"+duration+"秒"} aria-pressed={playing}
-     disabled={!media.url} onClick={toggle}>
+     aria-label={(playing?"暂停":loading?"语音加载中":"播放")+"语音，"+duration+"秒"} aria-pressed={playing}
+     disabled={!media.url||loading} onClick={()=>void toggle()}>
      <span className="villa-voice-icon" aria-hidden="true">{playing
        ?<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
        :<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8Z"/></svg>}</span>
      <span className="villa-voice-bars" aria-hidden="true">
        {bars.map((h,i)=><i key={i} style={{height:h+"px"}} className={i<lit?"is-lit":undefined}/>)}
      </span>
-     <span className="villa-voice-duration">{duration}″</span>
+     <span className="villa-voice-duration">{loading?"…":duration+"″"}</span>
    </button>
+   {failed&&<span className="villa-voice-error" role="alert">这条语音没播出来，再点一次试试</span>}
    <button type="button" className="villa-voice-transcript-toggle" aria-expanded={showText}
      onClick={()=>setShowText(!showText)}>{showText?"收起文字":"转文字"}</button>
    {showText&&<span className="villa-voice-transcript">{transcript}</span>}

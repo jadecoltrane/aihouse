@@ -392,6 +392,7 @@
 .villa-voice-duration{flex:none;font-size:12px;color:var(--dim)}
 .villa-voice-transcript-toggle{font-size:12px;color:var(--dim);padding:2px 4px;min-height:28px}
 .villa-voice-transcript{font-size:13px;color:color-mix(in srgb,var(--text) 82%,transparent)}
+.villa-voice-error{font-size:12px;color:#c2435e;padding:0 4px}
 /* 桌面右键头像菜单 */
 .avatar-menu-backdrop{position:fixed;inset:0;z-index:60}
 .avatar-menu{position:fixed;z-index:61;min-width:150px;padding:5px;border-radius:12px;background:var(--surface);border:1px solid var(--border);box-shadow:0 10px 32px rgb(60 30 40/.22)}
