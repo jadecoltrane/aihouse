@@ -45,7 +45,14 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     node.addEventListener("click",()=>onAction(entry.action));wrap.appendChild(node);
     return {entry,node,x:0,y:0,depth:0,shown:false};
   });
-  function hitAt(x:number,y:number){
+  function entrySurface(hit:THREE.Intersection){
+    const obj=hit.object;
+    if(obj.name==="wall_batch" || obj.userData.villaEntry || floorName(obj))return true;
+    const spans=obj.userData.entryFaces as [number,number][]|undefined;
+    const face=hit.faceIndex;
+    return face!=null && !!spans?.some(([lo,hi])=>face>=lo && face<hi);
+  }
+  function hitAt(x:number,y:number,exterior=false){
     const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
     ndc.set((x/rect.width)*2-1,1-(y/rect.height)*2);
     ray.setFromCamera(ndc,camera);
@@ -53,7 +60,8 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     for(const hit of hits){
       const mesh=hit.object as THREE.Mesh,materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
       const mat=materials[hit.face?.materialIndex??0];
-      if(!mat||!mat.visible||(mat.transparent&&mat.opacity<.4))continue;
+      if(!mat||!mat.visible||mat.opacity<=0)continue;
+      if(mat.transparent&&mat.opacity<.4&&!(exterior&&entrySurface(hit)))continue;
       // Some merged wall batches hide linked decoration by draw range. Three's
       // raycast honors drawRange; still reject objects hidden by ancestor.
       return hit;
@@ -87,7 +95,10 @@ export function createVillaPicking({wrap,canvas,root,groups,camera,onAction,pick
     const rect=canvas.getBoundingClientRect(),x=clientX-rect.left,y=clientY-rect.top;
     if(x<0||y<0||x>rect.width||y>rect.height)return null;
     update(view,pure);
-    const hit=hitAt(x,y);
+    const exterior=view==="show"||view==="coast";
+    const hit=hitAt(x,y,exterior);
+    // The router treats all floors as one house in exterior views only.
+    if(exterior && hit && entrySurface(hit))return floorName(hit.object) ?? floorByPoint(hit.point) ?? "f1";
     const resident = !pure && pickResident?.(ray, hit?.distance ?? Infinity);
     if (resident) return resident;
     // Priority is small book > dining table > floor, not nearest
