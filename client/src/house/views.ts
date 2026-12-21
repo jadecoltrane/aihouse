@@ -32,7 +32,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 分层规则）一律 hide，show 露面；
  * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
-export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "partition30" | "hide" | "sink";
+export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "partition30" | "retract" | "hide" | "sink";
 
 /** 中景同步下沉淡出（东墙一、二楼＋东膝墙＋东坡＋北山墙）。
  * 2026-12-21 Jade 否掉压扁：压扁的东坡摊成一块粉色平板盖在
@@ -45,10 +45,10 @@ const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
 export const VIEW_RULES: Record<FloorView, ViewRules> = {
-  // 1 默认日常（背面剖面态，北偏东 az=18°）
+  // 1 默认日常（背面剖面态，北偏东 az=12°）
   daily: {
-    wall_1f_n_w: "cut35",
-    wall_1f_n_e: "cut35",
+    wall_1f_n_w: "retract",
+    wall_1f_n_e: "retract",
     // Jade 2026-12-21：双击进房子（中景，相机东北侧）时画面左边的
     // 东墙页整页下沉淡出看清室内，不压扁；退远景 show 升回原位，
     // 中景里转到南面也随北墙一起升回（见 DAILY_RESTORE_GROUPS）。
@@ -58,7 +58,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
     part_1f_int: "partition30",
-    wall_2f_n: "cut25", // 低俯角下保留楼板上方一条矮墙，露出家具
+    wall_2f_n: "retract", // 露出完整楼板边，不把窗洞压成细缝
     part_2f_int: "partition30",
     wall_3f_n_gable: "sink", // 北山墙与东坡同步，南山墙满高保留
     roof_main_e: "sink", // 左侧东坡随左墙页保持形状下沉淡出，不留粉色平板
@@ -236,6 +236,8 @@ export function ruleTarget(
 ): { scaleY: number; sink: number; visible: boolean } {
   switch (rule) {
     case "full": return { scaleY: 1, sink: 0, visible: true };
+    // Keep the matrix invertible while closing. Hide the last sliver at rest.
+    case "retract": return { scaleY: .001, sink: 0, visible: false };
     case "cut25": return { scaleY: Math.min(1, 0.25 / fullH), sink: 0, visible: true };
     case "cut35": return { scaleY: Math.min(1, 0.35 / fullH), sink: 0, visible: true };
     case "partition30": return { scaleY: .30, sink: 0, visible: true };
@@ -445,7 +447,7 @@ export function createViewController(
         if(d.full)return "full";
         if(name==="roof_main_e")return d.x>0?"sink":"full";
         const side=WALL_NORMALS[name]?.[0];
-        if(side===-1)return d.x<0?(name==="wall_2f_w"?"cut25":"cut35"):"full";
+        if(side===-1)return d.x<0?"retract":"full";
         if(side===1 && d.x<0)return "full";
       }else{
         const n=WALL_NORMALS[name];
@@ -541,7 +543,7 @@ export function createViewController(
         g.visible=segs.has(name as never);if(!g.visible)hidden.add(name);
       }else{
         const rule=ruleFor(name,d);
-        if(rule==="hide"||rule==="sink")hidden.add(name);
+        if(rule==="hide"||rule==="sink"||rule==="retract")hidden.add(name);
         setTarget(g,rule,now);
       }
     }
