@@ -1,6 +1,6 @@
 import { publishDispatchFile, submitDispatchFile, stopDispatchFile } from "./dispatch-files.mjs";
 import { voiceProfile } from "./chatVoice";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, readdirSync, renameSync, existsSync, rmSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,19 +167,6 @@ export const privileged = definePrivilegedContracts({
       duration: z.number().nullable(),
     }),
     timeoutMs: 60000,
-  },
-  // Jade 发的语音转文字（2026-12-21 拍板）：主机本地 Vosk
-  // 中文小模型转写，不出主机、不走云端。模型与 venv 装在
-  // ~/.local/share/aihouse-stt（AIHOUSE_STT_HOME 可改），
-  // 缺失/失败回 text:null，action 层明说转不了，绝不装懂。
-  // 重装步骤见 docs/specs/voice-transcribe.md。
-  chatTranscribe: {
-    request: z.object({
-      data: z.string().min(4).max(2800000),
-      mime: z.string().min(3).max(80),
-    }),
-    response: z.object({ text: z.string().nullable() }),
-    timeoutMs: 90000,
   },
   // 最近提交动态（Jade 2026-12-21）：读仓库提交记录，
   // 先 fetch 拿外部推送，失败就读本地；读不到回空+明说。
@@ -449,52 +436,6 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
       try { rmSync(out, { force: true }); } catch { /* 临时文件清不掉不影响结果 */ }
     }
   },
-  async chatTranscribe({ data }) {
-    const home = process.env.HOME ?? "";
-    const sttHome = process.env.AIHOUSE_STT_HOME
-      ?? (home ? join(home, ".local/share/aihouse-stt") : "");
-    const python = sttHome ? join(sttHome, "venv/bin/python") : "";
-    const model = sttHome ? join(sttHome, "vosk-model-small-cn-0.22") : "";
-    if (!python || !existsSync(python) || !existsSync(model))
-      return { text: null };
-    const stamp = createHash("sha256").update(data.slice(0, 4096) + data.length).digest("hex").slice(0, 16);
-    const raw = join(tmpdir(), `aihouse-stt-${stamp}-${Date.now()}.audio`);
-    const wav = raw + ".wav";
-    const script = raw + ".py";
-    const run = (file: string, args: string[]) =>
-      new Promise<string>((resolve, reject) => {
-        execFile(file, args, { timeout: 80000, maxBuffer: 4 * 1024 * 1024 },
-          (err, stdout) => err ? reject(err) : resolve(stdout));
-      });
-    try {
-      writeFileSync(raw, Buffer.from(data, "base64"));
-      // 浏览器录音是 mp4/webm，统一转 16k 单声道 wav 给 Vosk。
-      await run("ffmpeg", ["-y", "-v", "error", "-i", raw,
-        "-ar", "16000", "-ac", "1", "-t", "65", wav]);
-      writeFileSync(script, [
-        "import json, sys, wave",
-        "from vosk import Model, KaldiRecognizer, SetLogLevel",
-        "SetLogLevel(-1)",
-        "wf = wave.open(sys.argv[2])",
-        "rec = KaldiRecognizer(Model(sys.argv[1]), wf.getframerate())",
-        "parts = []",
-        "while True:",
-        "    chunk = wf.readframes(4000)",
-        "    if not chunk: break",
-        "    if rec.AcceptWaveform(chunk): parts.append(json.loads(rec.Result())['text'])",
-        "parts.append(json.loads(rec.FinalResult())['text'])",
-        "print(''.join(parts).replace(' ', ''))",
-      ].join("\n"));
-      const text = (await run(python, [script, model, wav])).trim();
-      return { text: text ? text.slice(0, 2000) : null };
-    } catch {
-      return { text: null };
-    } finally {
-      for (const file of [raw, wav, script])
-        try { rmSync(file, { force: true }); } catch { /* 临时文件清不掉不影响结果 */ }
-    }
-  },
-
   async workbenchCommits({ limit }) {
     const home = process.env.HOME ?? "";
     const repo = process.env.AIHOUSE_REPO_DIR

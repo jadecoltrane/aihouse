@@ -271,9 +271,9 @@ export const dailyChatInputs = sqliteTable("daily_chat_inputs", {
   createdAt: integer("created_at").notNull(),
   attachmentName: text("attachment_name"),
   attachmentData: text("attachment_data"),
-  // Jade 发的语音条（2026-12-21 拍板转文字）：字节与附件同
-  // 方式落库（blob 无字节读回口），message 先存占位、回复
-  // 生成前由主机转写回填转文字或失败明说。清空删行即删净。
+  // 历史 Jade 语音条（发语音入口与转写 2026-12-21 晚已撤，
+  // Jade 拍板不需要）：列保留只为已发语音条还能播放，
+  // 新消息不再写入。清空删行即删净。
   voiceData: text("voice_data"),
   voiceMime: text("voice_mime"),
   voiceDuration: integer("voice_duration"),

@@ -73,7 +73,7 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.doesNotMatch(chat, /setChannel|useState<Channel>/);
   assert.match(chat, /queryKey = \["dailyChat", channel\]/);
   assert.match(chat, /api\.listDailyChat\(\{ channel \}\)/);
-  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment, voice:draft.voice \}\)/);
+  assert.match(chat, /api\.sendDailyChat\(\{ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment \}\)/);
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.forEach/);
   const bubbles = source("VillaChat.tsx");

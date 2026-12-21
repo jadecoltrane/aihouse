@@ -11,16 +11,16 @@ const STALE_MS = 120_000;
 const PAGE_SIZE = 30;
 type Row = typeof table.$inferSelect;
 type Input = Pick<typeof inputTable.$inferSelect, "requestId" | "message" | "createdAt"> & {attachmentName?:string; voice?:{duration:number}};
-/** Jade 语音条的 message 占位：转写前/转写失败都明说，
- *  成员据此如实回应，绝不假装听懂（2026-12-21 拍板）。 */
+/** 历史 Jade 语音条的 message 占位（发语音功能 2026-12-21
+ *  晚已撤）：旧行若还停在占位，生成前回填失败明说，成员
+ *  如实回应，绝不假装听懂；已发语音条仍可播放。 */
 export const VOICE_PENDING = "（Jade 发了一条语音，转文字中）";
 export const VOICE_FAILED = "（Jade 发了一条语音，但转文字没成功，成员听不到内容，请她打字或再说一遍）";
-export type Transcriber = (voice: { data: string; mime: string }) => Promise<string | null>;
 type History = { messages: string[]; replies: { memberId: ChatMember; content: string }[] };
 type Facts = { today: string; work: { member: ChatMember; time: number; day: string; topic: string; fact: string }[]; jadeInGroup: string[] };
 export type ChatAttachment = { name: string; data: string };
 export type Generator = (args: { channel: ChatChannel; message: string; messages: string[]; history: History[]; autonomous: boolean; selection: ChatSelection; facts: Facts; attachments: ChatAttachment[] }) => Promise<unknown>;
-type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string; attachment?: {name:string;data:string}; voice?: {data:string;mime:string;duration:number} };
+type ChatRequest = { channel: ChatChannel; generation: number; requestId: string; message: string; attachment?: {name:string;data:string} };
 type ReadRequest = { channel: ChatChannel; generation: number; seqs?: number[]; reads?: { seq: number; count: number }[] };
 
 export function isAutonomousKind(kind: string): boolean {
@@ -417,18 +417,14 @@ async function modelInput(ctx: Ctx, row: Row, autonomous: boolean, now: number, 
 
 // A successful enqueue is durable immediately. The SQL trigger joins each
 // unique request to one pending batch; duplicate HTTP requests cannot append twice.
-export async function sendDailyChat(ctx: Ctx, { channel, generation, requestId, message: rawMessage, attachment, voice }: ChatRequest) {
+export async function sendDailyChat(ctx: Ctx, { channel, generation, requestId, message, attachment }: ChatRequest) {
   const db = ctx.db<typeof schema>();
   if ((await conversation(ctx, channel)).generation !== generation) throw Error("聊天已清空，请重新发送。");
-  // 语音条先落占位，回复生成前转写回填；客户端传的
-  // message 不作数，成员只认转出来的文字。
-  const message = voice ? VOICE_PENDING : rawMessage;
   await db.insert(inputTable).values({ requestId, conversationId: channel, generation, message, createdAt: Date.now(),
-    attachmentName:attachment?.name,attachmentData:attachment?.data,
-    voiceData:voice?.data,voiceMime:voice?.mime,voiceDuration:voice?.duration }).onConflictDoNothing();
+    attachmentName:attachment?.name,attachmentData:attachment?.data }).onConflictDoNothing();
   const [input] = await db.select().from(inputTable).where(eq(inputTable.requestId, requestId)).limit(1);
-  if (!input || input.conversationId !== channel || input.generation !== generation || input.attachmentName !== (attachment?.name ?? null) || input.attachmentData !== (attachment?.data ?? null) || input.voiceData !== (voice?.data ?? null) || input.turnSeq === null) throw Error("聊天已更新或请求不一致，请刷新。");
-  if (!voice && input.message !== message) throw Error("聊天已更新或请求不一致，请刷新。");
+  if (!input || input.conversationId !== channel || input.generation !== generation || input.attachmentName !== (attachment?.name ?? null) || input.attachmentData !== (attachment?.data ?? null) || input.turnSeq === null) throw Error("聊天已更新或请求不一致，请刷新。");
+  if (input.message !== message) throw Error("聊天已更新或请求不一致，请刷新。");
   const [row] = await db.select().from(table).where(and(eq(table.seq, input.turnSeq), eq(table.generation, generation))).limit(1);
   if (!row) throw Error("聊天已清空，请刷新。");
   // 已读计划（Jade 2026-12-21）：首条消息到达时按每人独立
@@ -466,7 +462,7 @@ function noOtherRound(channel: ChatChannel, seq: number) {
     AND other.seq <> ${seq} AND other.status = 'generating')`;
 }
 
-export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: Generator, clock = Date.now, random = Math.random, retry?: { generation: number; seq: number }, transcribe?: Transcriber) {
+export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: Generator, clock = Date.now, random = Math.random, retry?: { generation: number; seq: number }) {
   const db = ctx.db<typeof schema>();
   const now = clock();
   const current = await conversation(ctx, channel);
@@ -484,22 +480,11 @@ export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: G
       eq(table.status, candidate.status), eligible, noOtherRound(channel, candidate.seq))).returning();
   if (!row) return { ok: !retry };
   try {
-    // Jade 语音先转文字再进推理（2026-12-21 拍板）：转写
-    // 结果回填 message，历史与成员都只认这份文字；转不出
-    // 就回填失败明说，成员如实请她打字，绝不装懂。没有
-    // 转写通道时（检查脚本等）同样明说，不留占位进推理。
-    const voiceRows = await db.select({ requestId: inputTable.requestId, data: inputTable.voiceData, mime: inputTable.voiceMime })
-      .from(inputTable).where(and(eq(inputTable.turnSeq, row.seq), eq(inputTable.message, VOICE_PENDING)));
-    for (const voiceRow of voiceRows) {
-      let text: string | null = null;
-      if (transcribe && voiceRow.data) {
-        try { text = await transcribe({ data: voiceRow.data, mime: voiceRow.mime ?? "audio/mp4" }); }
-        catch { text = null; }
-      }
-      await db.update(inputTable)
-        .set({ message: text?.trim() ? text.trim().slice(0, 2000) : VOICE_FAILED })
-        .where(and(eq(inputTable.requestId, voiceRow.requestId), eq(inputTable.message, VOICE_PENDING)));
-    }
+    // 发语音功能已撤（Jade 2026-12-21 晚拍板）：旧行若还
+    // 停在转文字占位，回填失败明说再进推理，不留占位、
+    // 不装懂；已转好的历史语音条文字与播放不受影响。
+    await db.update(inputTable).set({ message: VOICE_FAILED })
+      .where(and(eq(inputTable.turnSeq, row.seq), eq(inputTable.message, VOICE_PENDING)));
     const input = await modelInput(ctx, row, false, now, random);
     const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count, stored: true });
     const completedAt = clock();
@@ -597,8 +582,8 @@ async function catchUpOne(ctx: Ctx, channel: ChatChannel, claimKey: string, gene
 // Both the arrival and existing hourly action service stored Jade inputs,
 // even at night (her explicit chat is not proactive). This also recovers a
 // stopped inference without duplicating committed messages.
-export async function catchUpDailyChat(ctx: Ctx, generate: Generator, clock = Date.now, source: AutonomousSource = "catchup", random = Math.random, transcribe?: Transcriber) {
-  await Promise.all(CHAT_CHANNELS.map(channel => flushDailyChat(ctx, channel, generate, clock, random, undefined, transcribe)));
+export async function catchUpDailyChat(ctx: Ctx, generate: Generator, clock = Date.now, source: AutonomousSource = "catchup", random = Math.random) {
+  await Promise.all(CHAT_CHANNELS.map(channel => flushDailyChat(ctx, channel, generate, clock, random)));
   const now = clock();
   const window = chatWindow(now);
   if (!window) return { ok: true };

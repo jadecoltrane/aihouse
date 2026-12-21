@@ -225,56 +225,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
     } catch { setError("附件暂时无法下载，请重试。"); }
   }
-  // Jade 发语音（2026-12-21 拍板）：点麦克风开始、再点
-  // 发送，录音条保留可播放，服务端转文字进成员推理；
-  // 最长 60 秒自动发送。没麦克风权限就明说，不装能录。
-  const [recording, setRecording] = useState<number | null>(null);
-  const recorder = useRef<{stop:(send:boolean)=>void} | null>(null);
-  useEffect(() => () => { recorder.current?.stop(false); }, []);
-  async function startRecording() {
-    if (recorder.current || clearingRef.current || confirmClear) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("这个浏览器录不了音，请打字发。");
-      return;
-    }
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { setError("没拿到麦克风权限，录不了音；可以在系统设置里允许，或打字发。"); return; }
-    if (!active.current) { stream.getTracks().forEach(t => t.stop()); return; }
-    const mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
-      .find(m => MediaRecorder.isTypeSupported(m));
-    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const chunks: Blob[] = [];
-    const startedAt = Date.now();
-    let wantSend = false;
-    const timer = window.setInterval(() => {
-      const secs = Math.floor((Date.now() - startedAt) / 1000);
-      setRecording(secs);
-      if (secs >= 60) recorder.current?.stop(true);
-    }, 250);
-    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    rec.onstop = () => {
-      window.clearInterval(timer);
-      stream.getTracks().forEach(t => t.stop());
-      recorder.current = null;
-      setRecording(null);
-      if (!wantSend || !active.current || clearingRef.current) return;
-      const duration = Math.max(1, Math.min(60, Math.round((Date.now() - startedAt) / 1000)));
-      const blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/mp4" });
-      if (!blob.size) { setError("刚才没录到声音，再试一次。"); return; }
-      void blob.arrayBuffer().then(buf => {
-        if (!active.current || clearingRef.current) return;
-        const draft: Pending = { requestId: crypto.randomUUID(), message: "[语音]",
-          voice: { data: bytesToBase64(new Uint8Array(buf)), mime: blob.type, duration },
-          createdAt: Date.now(), state: "sending" };
-        goLatest(); void send(draft);
-      }).catch(() => setError("录音读取失败，请重新录一条。"));
-    };
-    recorder.current = { stop: (sendIt: boolean) => { wantSend = sendIt; if (rec.state !== "inactive") rec.stop(); } };
-    setError("");
-    setRecording(0);
-    rec.start();
-  }
   const [older, setOlder] = useState<Turn[]>([]);
   const [olderMore, setOlderMore] = useState(false);
   const [newerMore, setNewerMore] = useState(false);
@@ -365,7 +315,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     setPending(items => [...items.filter(i => i.requestId !== draft.requestId), { ...draft, state: "sending" }]);
     setError("");
     try {
-      await api.sendDailyChat({ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment, voice:draft.voice });
+      await api.sendDailyChat({ channel, generation, requestId: draft.requestId, message: draft.message, attachment:draft.attachment });
       if (!active.current) setPending(items => items.filter(i => i.requestId !== draft.requestId));
       // The server has assigned this message to a durable batch. Even if this
       // component unmounts, a later page/cron services it.
@@ -429,11 +379,9 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   });
   if (!historical) for (const draft of pending.filter(i => !stored.has(i.requestId))) events.push({
     key: "jade:" + draft.requestId, at: draft.createdAt, member: "jade",
-    content: draft.voiceDuration && !draft.voice ? "（语音已失效，请重新录一条）"
-      : draft.attachmentName && !draft.attachment ? draft.message + "（附件《" + draft.attachmentName + "》已失效，请重新选择后再发）" : draft.message,
+    content: draft.attachmentName && !draft.attachment ? draft.message + "（附件《" + draft.attachmentName + "》已失效，请重新选择后再发）" : draft.message,
     attachmentName:draft.attachment?.name,
-    voice:draft.voice ? {duration:draft.voice.duration} : draft.voiceDuration ? {duration:draft.voiceDuration} : undefined,
-    sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" && !draft.attachmentName && !draft.voiceDuration ? () => void send(draft) : undefined,
+    sending: draft.state === "sending", failed: draft.state === "failed", retry: draft.state === "failed" && !draft.attachmentName ? () => void send(draft) : undefined,
   });
   events.sort((a, b) => a.at - b.at);
   const eventCount = events.length;
@@ -624,12 +572,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     {compact && (error || query.isError) && <button type="button" role="alert" className="round-warning" onClick={onExpand}>{error || "聊天暂时无法同步，展开重试。"}</button>}
     {attachment && <div className="chat-file"><span>{attachment.name}</span>
       <button type="button" onClick={()=>setAttachment()} aria-label="移除附件">×</button></div>}
-    {recording !== null && <div className="chat-recording" role="status">
-      <span className="chat-recording-dot" aria-hidden="true" />
-      <span>录音中 {recording}″，说完点发送</span>
-      <button type="button" onClick={() => recorder.current?.stop(false)}>取消</button>
-      <button type="button" className="round-primary" onClick={() => recorder.current?.stop(true)}>发送语音</button>
-    </div>}
     <form inert={confirmClear} className="daily-chat-compose round-form" onSubmit={e => {
       e.preventDefault();
       if ((!text.trim() && !attachment) || readingFile || clearing || confirmClear || query.isPending || query.isError) return;
@@ -643,11 +585,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
             const file=event.target.files?.[0];event.target.value="";if(file)void attach(file);
           }}/>
       </label>
-      <button type="button" className="chat-mic" aria-label={recording !== null ? "停止录音并发送" : "录语音，成员能听懂"}
-        title="录语音（最长 60 秒，转文字给成员听）" disabled={clearing || confirmClear}
-        onClick={() => recorder.current ? recorder.current.stop(true) : void startRecording()}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
-      </button>
       <textarea ref={composer} aria-label="聊天消息" rows={1} disabled={clearing || confirmClear} {...FIELDS.sendDailyChat.message} value={text} placeholder={channel === "group" ? "和大家说句话…" : `对 ${chatLabel(channel)} 说…`} onChange={e => setText(e.target.value)}
         onKeyDown={e => {
           // Enter 发送、Shift+Enter 换行；中文输入法选词的

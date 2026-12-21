@@ -16,24 +16,20 @@ assert.equal(voiceProfile("constructor"), undefined);
 await assert.rejects(voiceKey("unknown", "test"), /Unknown voice/);
 console.log("Voice cache keys OK");
 
-// Jade 发语音转文字（2026-12-21 拍板）：录音→语音条保留→
-// 主机本地转写回填→进成员推理；转失败明说不装懂。
+// Jade 自己发语音已撤（2026-12-21 晚拍板不需要）：录音
+// 入口、转写链路与特权契约都不许回来；成员语音条照常，
+// 已发历史语音条仍可播放（readDailyVoice 保留）。
 // GPT 音色保持 Outgoing Postcard 定版，不换。
 import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 assert.equal(voiceProfile("gpt").voice, "avocado_v2:vd3_qvd_04055");
-const store = read("server/src/daily-chat-store.ts");
-assert.match(store, /VOICE_PENDING/);
-assert.match(store, /VOICE_FAILED = "（Jade 发了一条语音，但转文字没成功/);
-assert.match(store, /transcribe\(\{ data: voiceRow\.data/);
-const privileged = read("server/src/privileged.ts");
-assert.match(privileged, /chatTranscribe: \{/);
-assert.match(privileged, /vosk-model-small-cn-0\.22/);
-const actions = read("server/src/daily-chat.ts");
-assert.match(actions, /readDailyVoice: defineAction/);
-assert.match(actions, /voice:z\.object\(\{/);
 const client = read("client/src/DailyChat.tsx");
-assert.match(client, /录语音，成员能听懂/);
+assert.doesNotMatch(client, /getUserMedia|MediaRecorder|chat-mic|录语音/);
 assert.match(client, /api\.readDailyVoice/);
-assert.match(client, /没拿到麦克风权限/);
-console.log("Jade voice transcription chain OK");
+const actions = read("server/src/daily-chat.ts");
+assert.doesNotMatch(actions, /chatTranscribe|transcriber/);
+assert.match(actions, /readDailyVoice: defineAction/);
+const privileged = read("server/src/privileged.ts");
+assert.doesNotMatch(privileged, /chatTranscribe|vosk/i);
+assert.match(privileged, /chatVoice: \{/);
+console.log("Member voice kept, Jade voice input removed OK");

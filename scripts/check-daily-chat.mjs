@@ -33,8 +33,8 @@ assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:[{memberId:"gpt
 const actionSrc = readFileSync(new URL("../server/src/daily-chat.ts", import.meta.url), "utf8");
 assert.equal((actionSrc.match(/ctx\.inference\.complete\(/g)??[]).length,1);
 assert.ok(!/AIHOUSE_CHAT|fetch\(/.test(actionSrc));
-// 特权层只许合成语音条音频与 Jade 语音转文字，不许拥有聊天生成本身。
-assert.deepEqual([...new Set([...actionSrc.matchAll(/executePrivileged\(privileged\.(\w+)/g)].map(m=>m[1]))],["chatVoice","chatTranscribe"]);
+// 特权层只许合成成员语音条音频，不许拥有聊天生成本身。
+assert.deepEqual([...new Set([...actionSrc.matchAll(/executePrivileged\(privileged\.(\w+)/g)].map(m=>m[1]))],["chatVoice"]);
 const coreSrc = readFileSync(new URL("../server/src/daily-chat-core.mjs", import.meta.url), "utf8");
 assert.ok(!/AIHOUSE_CHAT|fetch\(|api[_-]?key/i.test(coreSrc));
 console.log("PASS: 4 distinct personas, isolated single prompts, built-in inference wiring, strict validation");
