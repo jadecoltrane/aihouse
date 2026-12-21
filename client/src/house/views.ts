@@ -34,13 +34,13 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  */
 export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide" | "sink";
 
-/** 左墙页整页下沉淡出的四组（东墙一、二楼＋东膝墙＋东坡）。
+/** 中景同步下沉淡出（东墙一、二楼＋东膝墙＋东坡＋北山墙）。
  * 2026-12-21 Jade 否掉压扁：压扁的东坡摊成一块粉色平板盖在
  * 二楼上。sink 保持形状同速下沉 SINK_DEPTH 并淡出，到底隐藏；
  * 退远景/转南面升回原位。墙体部分走 wallBatches 的 per-wall
  * shader（下沉偏移＋抖动淡出），未合批的玻璃与东坡走本文件
  * 的材质克隆淡出（prepareSinkFade）。 */
-export const SINK_GROUPS = ["wall_1f_e", "wall_2f_e", "wall_3f_e_knee", "roof_main_e"] as const;
+export const SINK_GROUPS = ["wall_1f_e", "wall_2f_e", "wall_3f_e_knee", "roof_main_e", "wall_3f_n_gable"] as const;
 const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
@@ -60,7 +60,7 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     part_1f_int: "cut40",
     wall_2f_n: "cut35",
     part_2f_int: "cut40",
-    wall_3f_n_gable: "hide", // 只藏北山墙，南山墙满高保留
+    wall_3f_n_gable: "sink", // 北山墙与东坡同步，南山墙满高保留
     roof_main_e: "sink", // 左侧东坡随左墙页保持形状下沉淡出，不留粉色平板
     wall_3f_e_knee: "sink", // 东膝墙同页下沉淡出
     wall_3f_w_knee: "full",
@@ -546,7 +546,12 @@ export function createViewController(
       const g=groups[name];
       if(g&&!g.userData.neverCut&&setTarget(g,ruleFor(name,d),now))dirty=true;
     }
-    if(dirty)schedule();
+    if(dirty){
+      // Recompute the shadow once after the last reversal, even if
+      // the floor view stayed the same throughout the orbit.
+      if(onSettled)pendingShadowRefresh=onSettled;
+      schedule();
+    }
   }
 
   function cancel(){

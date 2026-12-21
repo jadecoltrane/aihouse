@@ -39,16 +39,16 @@ export const HOLD_MS = 600;
 type Sample = {id:number;x:number;y:number;time:number};
 export function createTapTracker(){
   const pointers=new Set<number>();
-  let start:Sample|null=null,previous:Sample|null=null,path=0,blocked=false;
+  let start:Sample|null=null,previous:Sample|null=null,path=0,blocked=false,houseTouch=false;
   const move=(s:Sample)=>{
     if(!start||!previous||!pointers.has(s.id)||s.id!==start.id||blocked)return false;
     path+=Math.hypot(s.x-previous.x,s.y-previous.y);previous=s;
-    if(Math.hypot(s.x-start.x,s.y-start.y)>TAP_SLOP||path>TAP_PATH_SLOP)blocked=true;
+    if(Math.hypot(s.x-start.x,s.y-start.y)>(houseTouch?10:TAP_SLOP)||path>(houseTouch?18:TAP_PATH_SLOP))blocked=true;
     return !blocked;
   };
   return {
-    down(s:Sample,eligible=true){
-      if(pointers.size===0){start=previous=s;path=0;blocked=!eligible;}
+    down(s:Sample,eligible=true,farTouch=false){
+      if(pointers.size===0){start=previous=s;path=0;houseTouch=farTouch;blocked=!eligible;}
       else blocked=true;
       pointers.add(s.id);
       return !blocked;
@@ -71,7 +71,8 @@ export function createFloorDoubleTap(){
   let last:{floor:string;x:number;y:number;time:number;pointerType:string}|null=null;
   return (floor:string|null,x:number,y:number,time:number,pointerType="")=>{
     if(!floor){last=null;return false;}
-    const hit=!!last&&last.floor===floor&&last.pointerType===pointerType&&time-last.time>=0&&time-last.time<=340&&Math.hypot(x-last.x,y-last.y)<=28;
+    const radius=floor==="house"&&pointerType==="touch"?44:28;
+    const hit=!!last&&last.floor===floor&&last.pointerType===pointerType&&time-last.time>=0&&time-last.time<=340&&Math.hypot(x-last.x,y-last.y)<=radius;
     last=hit?null:{floor,x,y,time,pointerType};return hit;
   };
 }

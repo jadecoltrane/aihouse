@@ -157,6 +157,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     );
 
     const day = phaseLook("day");
+    const clearSkyBounce = new THREE.Color(0xd2eaff);
     const hemi = new THREE.HemisphereLight(day.hemiSky, day.hemiGround, day.hemiIntensity);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
@@ -226,7 +227,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     scene.onBeforeRender=(_renderer,_scene,renderCamera)=>{
       if(mobileBudget&&!visitors)visitors=bindVisitors?.();
       visitors?.prepare(renderCamera,mobileBudget);
-      if(settled)faces.prepare(renderCamera);
+      // The mirror renders first. Its visibility list must never replace
+      // geometry for the main pass before faces.restore() runs.
+      if(settled && renderCamera===camera)faces.prepare(renderCamera);
     };
     const setCoastalWeather=coastalActors?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
@@ -293,6 +296,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(sun.color,w,colors.sun);
       const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
+      // Cool skylight and warmer directional contrast only in clear daytime.
+      const clearDay=w[1]*daylight*(1-Math.max(weather.cloud,weather.mist,weather.rain,weather.snow));
+      hemi.color.lerp(clearSkyBounce,.72*clearDay);
       const resting=w[3]*(1-awake);
       // Overcast daylight redistributes direct light into a soft sky fill.
       // Keep the pink roof and lawn readable without brightening night.
@@ -307,12 +313,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // directional moon (0.60→0.85 at full night) splits roof slopes
       // and facades into a lit side and a shade side instead of the old
       // flat blue-grey wash over the daytime scene.
-      sun.intensity=THREE.MathUtils.lerp(.30+.55*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70);
+      sun.intensity=THREE.MathUtils.lerp(.30+.55*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70)*(1+.34*clearDay);
       // Reuse the single directional shadow map for a faint moon shadow
       // that grounds the house on the lawn. Overcast attenuates it;
       // local lamp pools are independent.
       const moonShadow=.15*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
-      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow;
+      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow+.10*clearDay;
       const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;
@@ -332,7 +338,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastShadow=now;
       }
       blendColor(fill.color,w,colors.fill);
-      fill.intensity=num("fillIntensity")*(1+resting*.20);
+      fill.intensity=num("fillIntensity")*(1+resting*.20-.24*clearDay);
       house.setPhaseMix(w,awake);
       residents.setNight(w[3],awake);
       setBounce(w,awake);
@@ -386,11 +392,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       const target = spot
         ? new THREE.Vector3(spot.x, FLOOR_Y[`f${spot.floor}`] + .15, spot.z)
         : new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z);
-      if(aspect<.75&&!wide&&!roomPose&&(view==="show"||view==="daily"))target.y+=.25;
+      if(aspect<.75&&!wide&&!roomPose&&view==="show")target.y+=.25;
       const fit = fitDistance(aspect);
       // The full exterior portrait includes the gate and the start of the lane.
       const dist = spot ? Math.max(3.2, 1.05 / aspect) : wide ? wide.distance : view === "show" ? fit * (aspect<.75?1.10:1.065)
-        : view === "daily" ? fit
+        // Bring the cutaway forward on phones. Keep the roof and tea room
+        // in frame when height becomes the constraint on wider screens.
+        : view === "daily" ? Math.max(18, fit * .90)
         : Math.max(
             CAMERA_CONFIG.floorFocus.minDistance,
             fit * CAMERA_CONFIG.floorFocus.distanceScale,
@@ -492,7 +500,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     const canvas=renderer.domElement;
     const picker=createVillaPicking({wrap,canvas,root:house.group,groups:house.groups,camera,pickResident:residents.pick,onAction:action=>propsRef.current.onSceneAction(action)});
     const taps=createTapTracker(),doubleFloor=createFloorDoubleTap(),doubleOutside=createFloorDoubleTap(),pinch=createPinchRetreat();
-    const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()});
+    const sample=(e:PointerEvent)=>({id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp});
     const outsideTouches=new Set<number>();
     let lastPure=propsRef.current.pure;
     // 点击作废只来自手势本身：指针位移超阈值（tap tracker）、第二指/
@@ -504,9 +512,10 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // gesture leaves it, do not swallow any movement, including multi-touch.
     const down=(e:PointerEvent)=>{
       if(lastPure!==propsRef.current.pure){invalidateTap();lastPure=propsRef.current.pure;}
-      // 飞行中按下先停住镜头，这次点击照常算数，不再因「正在飞」被判无效。
-      tween=null;
-      if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey))invalidateTap();
+      // A spare tap after a fast double tap must not stop the flight.
+      // Only a drag, pinch or wheel takes control of the camera.
+      if(!taps.down(sample(e),!outsideTouches.size&&(e.pointerType==="touch"||e.button===0)&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey,
+        e.pointerType==="touch"&&layerForView(propsRef.current.floorView,propsRef.current.focusMember)==="far"))invalidateTap();
       if(e.pointerType==="touch")pinch.down(sample(e));
       picker.hide();
     };
@@ -516,7 +525,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       if(e.pointerType==="touch")pinch.move(sample(e));
       for(const point of e.getCoalescedEvents?.()??[])if(!taps.move(sample(point)))invalidateTap();
       if(taps.move(sample(e)))e.stopImmediatePropagation();
-      else invalidateTap();
+      else {tween=null;invalidateTap();}
     };
     const up=(e:PointerEvent)=>{
       const s=sample(e);

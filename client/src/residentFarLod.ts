@@ -39,9 +39,8 @@ export function farResidentFrame(dx: number, dy: number, dz: number, previousCol
 
 function inView(spot: Spot, view: FloorView, focus?: VillaActor | null) {
   if (view === "focus") return spot.id === focus;
-  // 远景（show/coast，方案 A）不显示也不加载住户贴图，
-  // 点房子进中景才逐个加载。
-  return view === "daily" || view === "open" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
+  // Exterior views use the same standing spots, with depth-tested sprites.
+  return view === "show" || view === "coast" || view === "daily" || view === "open" || view === `f${spot.floor}` || (spot.floor === 1 && view === "living");
 }
 
 function makeContactTexture() {
@@ -130,7 +129,8 @@ function sprite(scene: THREE.Scene, spot: Spot, image: HTMLImageElement, shadow:
       );
       base.material.opacity = 0.9 + 0.45 * night;
     },
-    orient(camera: THREE.Camera, cameraPos: THREE.Vector3) {
+    orient(camera: THREE.Camera, cameraPos: THREE.Vector3, exterior = false) {
+      base.visible = !exterior; // Skip the separate contact-shadow draw at distance.
       camera.getWorldQuaternion(figure.quaternion); // already baked at matching elevation
       const x = cameraPos.x - root.position.x, y = cameraPos.y - root.position.y, z = cameraPos.z - root.position.z;
       const frame = farResidentFrame(x, y, z, col, row);
@@ -166,7 +166,7 @@ export function attachVillaResidentLod(
   scene: THREE.Scene, urls: ResidentAssets, opts: ResidentLodOptions = {}, pilot?: ChiiKitchenPilot,
 ) {
   const complete = residentSpots.every(spot => Boolean(opts.far?.[spot.id]));
-  let old: Active | undefined, close: Active | undefined;
+  let standard: Active | undefined, close: Active | undefined;
   let closeId: VillaActor | undefined;
   // True once the close model was visible at a previous update, i.e. it
   // has actually been rendered (update runs before render each tick).
@@ -174,13 +174,35 @@ export function attachVillaResidentLod(
   // while the close GLB uploads.
   let closePainted = false;
   let loadFar: {spot: Spot; ctl: AbortController} | undefined;
+  let exterior = false;
   let closed = false, lodActive = false, defer = true;
   let nightAmount = 0, awakeAmount = 1;
   let shadow: THREE.DataTexture | undefined;
   const cameraPos = new THREE.Vector3();
   const sprites = new Map<VillaActor, ReturnType<typeof sprite>>();
-  const fallback = new Map<VillaActor, Active>();
   const tried = new Set<VillaActor>();
+  function loadNext(view: FloorView, focus?: VillaActor | null) {
+    if (loadFar) return;
+    const spot = residentSpots.find(s => !tried.has(s.id) && inView(s, view, focus));
+    if (!spot) return;
+    tried.add(spot.id);
+    const req = {spot, ctl: new AbortController()};
+    loadFar = req;
+    const timeout = setTimeout(() => req.ctl.abort(), 15000);
+    void getAtlas(opts.far![spot.id]!, req.ctl.signal).then(image => {
+      if (!closed && lodActive && loadFar === req) {
+        const view = sprite(scene, spot, image, shadow ??= makeContactTexture());
+        view.setNight(nightAmount, awakeAmount);
+        sprites.set(spot.id, view);
+      }
+    }).catch(err => {
+      if (closed || !lodActive || loadFar !== req) return;
+      console.warn("Villa resident far atlas rejected; using standing GLB", spot.id, err);
+    }).finally(() => {
+      clearTimeout(timeout);
+      if (loadFar === req) loadFar = undefined;
+    });
+  }
   function resetClose() {
     close?.dispose();
     close = undefined;
@@ -191,9 +213,7 @@ export function attachVillaResidentLod(
     loadFar?.ctl.abort();
     loadFar = undefined;
     for (const view of sprites.values()) view.dispose();
-    for (const resident of fallback.values()) resident.dispose();
     sprites.clear();
-    fallback.clear();
     tried.clear();
     shadow?.dispose();
     shadow = undefined;
@@ -223,21 +243,26 @@ export function attachVillaResidentLod(
     },
     update(camera: THREE.Camera, mobile: boolean, view: FloorView, moving = false, focus?: VillaActor | null, dt = 0, reduceMotion = false) {
       if (closed) return;
-      // 远景层（show/coast，方案 A）：不加载任何住户模型；
-      // 从中景退回远景时释放中景模型（手机贴图/回退 GLB、
-      // 桌面整组 GLB）和近景大模型，再进中景重新逐个加载。
-      // 飞行途中先藏人、停稳再释放，免得墙还没合上人先消失。
-      // QA pilot 是显式 opt-in 的走路验证，不走分层释放。
-      if ((view === "show" || view === "coast") && !focus && !pilot) {
+      exterior = (view === "show" || view === "coast") && !focus && !pilot;
+      if (exterior) {
         resetClose();
-        for (const resident of sprites.values()) resident.root.visible = false;
-        for (const resident of fallback.values()) resident.update("coast", moving, focus, dt, reduceMotion);
-        old?.update(view, moving, focus, dt, reduceMotion);
+        camera.getWorldPosition(cameraPos);
+        for (const resident of sprites.values()) {
+          resident.root.visible = true;
+          resident.orient(camera, cameraPos, true);
+        }
+        standard?.update(view, moving, focus, dt, reduceMotion);
         if (!moving) {
-          disposeFar();
-          old?.dispose();
-          old = undefined;
-          lodActive = false;
+          standard?.dispose();
+          standard = undefined;
+          if (complete) {
+            lodActive = true;
+            if (defer) defer=false;
+            else loadNext(view);
+          } else if (lodActive) {
+            disposeFar();
+            lodActive = false;
+          }
         }
         return;
       }
@@ -245,74 +270,56 @@ export function attachVillaResidentLod(
       if (!complete || !mobile || pilot) {
         if (lodActive) { disposeFar(); resetClose(); }
         lodActive = false;
-        old ??= attachVillaResidents(scene, urls, pilot);
-        old.update(view, moving, focus, dt, reduceMotion);
+        standard ??= attachVillaResidents(scene, urls, pilot);
+        standard.update(view, moving, focus, dt, reduceMotion);
         return;
       }
       lodActive = true;
-      if (old) { old.dispose(); old = undefined; }
       const wanted = view === "focus" && focus ? focus : undefined;
       if (wanted !== closeId) {
         resetClose();
         if (wanted) activateClose(wanted);
       }
+      // The atlas covers loading and errors. One shared queue admits
+      // the standard standing GLBs serially, with a paint between uploads.
+      // Release them before allocating the reviewed close-up model.
+      if (wanted) {
+        standard?.dispose();
+        standard = undefined;
+      } else {
+        standard ??= attachVillaResidents(scene, urls);
+        standard.update(view, moving, focus, dt, reduceMotion);
+      }
       close?.update(view, moving, focus, dt, reduceMotion);
       camera.getWorldPosition(cameraPos);
       for (const resident of sprites.values()) {
-        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !closePainted);
+        resident.root.visible = inView(resident.spot, view, focus) && (!wanted || !closePainted)
+          && !standard?.hasVisible(resident.spot.id);
         if (resident.root.visible) resident.orient(camera, cameraPos);
       }
       closePainted = Boolean(wanted && close?.hasVisible(wanted));
-      for (const resident of fallback.values()) {
-        // The coast view excludes residents and ensures legacy fallbacks
-        // cannot appear or compete while a detailed focus model is displayed.
-        resident.update(wanted ? "coast" : view, moving, focus, dt, reduceMotion);
-      }
-      if (defer) { defer = false; return; }
-      if (moving || loadFar || (wanted && close?.hasVisible(wanted))) return;
-      const spot = residentSpots.find(s => !tried.has(s.id) && inView(s, view, focus));
-      if (!spot) return;
-      tried.add(spot.id);
-      const req = {spot, ctl: new AbortController()};
-      loadFar = req;
-      const timeout = setTimeout(() => req.ctl.abort(), 15000);
-      void getAtlas(opts.far![spot.id]!, req.ctl.signal).then(image => {
-        if (!closed && lodActive && loadFar === req) {
-          const view = sprite(scene, spot, image, shadow ??= makeContactTexture());
-          view.setNight(nightAmount, awakeAmount);
-          sprites.set(spot.id, view);
-        }
-      }).catch(err => {
-        if (closed || !lodActive || loadFar !== req) return;
-        console.warn("Villa resident far atlas rejected; using legacy GLB", spot.id, err);
-        if (urls[spot.id]) fallback.set(spot.id, attachVillaResidents(scene, {[spot.id]: urls[spot.id]}));
-      }).finally(() => {
-        clearTimeout(timeout);
-        if (loadFar === req) { loadFar = undefined; defer = true; }
-      });
+      // Overlap atlas requests with the entry flight, including cold starts.
+      if (view==="daily" || (!moving && !(wanted && close?.hasVisible(wanted)))) loadNext(view,focus);
     },
     pick(ray: THREE.Raycaster, maxDistance: number) {
-      if (!lodActive) return old?.pick(ray, maxDistance);
+      if (exterior) return undefined; // Keep double taps on the house.
+      if (!lodActive) return standard?.pick(ray, maxDistance);
       if (closeId && close?.hasVisible(closeId)) return close.pick(ray, maxDistance);
       let best: VillaActor | undefined;
       for (const view of sprites.values()) {
         const distance = view.pick(ray, maxDistance);
         if (distance !== undefined) { best = view.spot.id; maxDistance = distance; }
       }
-      if (!closeId) for (const resident of fallback.values()) {
-        const hit = resident.pickHit(ray, maxDistance);
-        if (hit) { best = hit.id; maxDistance = hit.distance; }
-      }
-      return best;
+      return standard?.pickHit(ray, maxDistance)?.id ?? best;
     },
-    pilotPhase() { return old?.pilotPhase(); },
-    isPilotActive(view: FloorView, focus?: VillaActor | null) { return old?.isPilotActive(view, focus) ?? false; },
+    pilotPhase() { return standard?.pilotPhase(); },
+    isPilotActive(view: FloorView, focus?: VillaActor | null) { return standard?.isPilotActive(view, focus) ?? false; },
     dispose() {
       closed = true;
       disposeFar();
       resetClose();
-      old?.dispose();
-      old = undefined;
+      standard?.dispose();
+      standard = undefined;
     },
   };
 }

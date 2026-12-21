@@ -170,7 +170,7 @@ export function westLowRoofY(z: number): number {
 }
 /** 视角规则表（§D3）：相机参考与墙体升降，见 views.ts。 */
 export const VIEW_CAMERA = {
-  daily: { azimuthDeg: 10.5, elevationDeg: 16, fov: 44, target: { x: 0, y: 3.6, z: 0 } },
+  daily: { azimuthDeg: 26, elevationDeg: 18, fov: 44, target: { x: .08, y: 3.1, z: -.55 } },
   open: { azimuthDeg: 40, elevationDeg: 32, fov: 45, target: { x: 0, y: 3.4, z: 0 } },
   show: { azimuthDeg: 202, elevationDeg: 24, fov: 44, target: { x: 0.02, y: 3.4, z: 1.32 } },
   coast: { azimuthDeg: 221.3, elevationDeg: 25.3, fov: 56, target: { x: -8, y: 2.1, z: 3.3 } },

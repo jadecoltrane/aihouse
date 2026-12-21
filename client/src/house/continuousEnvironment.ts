@@ -126,7 +126,13 @@ export function createContinuousSky(){
         vec2 nUV=skyUV(vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z));
         vec3 col=vec3(0.);
         if(weights.x>0.)col+=skySample(morningMap,uv)*weights.x;
-        if(weights.y>0.)col+=skySample(dayMap,uv)*weights.y;
+        if(weights.y>0.){
+          vec3 noon=skySample(dayMap,uv);
+          // Keep the horizon lighter than the upper sky in portrait views.
+          float clearAir=1.-max(max(weatherCloud,weatherMist),max(weatherRain,weatherSnow));
+          vec3 blue=mix(vec3(.47,.79,1.),vec3(.12,.55,1.),smoothstep(-.03,.32,d.y));
+          col+=mix(noon,blue,.70*clearAir)*weights.y;
+        }
         if(weights.z>0.)col+=skySample(duskMap,nUV)*weights.z;
         if(weights.w>0.){
           // No spatial twinkle seed (Jade 2026-12-21): it modulated the
