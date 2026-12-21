@@ -157,6 +157,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     );
 
     const day = phaseLook("day");
+    const clearSkyBounce = new THREE.Color(0xd2eaff);
     const hemi = new THREE.HemisphereLight(day.hemiSky, day.hemiGround, day.hemiIntensity);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(day.sunColor, day.sunIntensity);
@@ -226,7 +227,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     scene.onBeforeRender=(_renderer,_scene,renderCamera)=>{
       if(mobileBudget&&!visitors)visitors=bindVisitors?.();
       visitors?.prepare(renderCamera,mobileBudget);
-      if(settled)faces.prepare(renderCamera);
+      // The mirror renders first. Its visibility list must never replace
+      // geometry for the main pass before faces.restore() runs.
+      if(settled && renderCamera===camera)faces.prepare(renderCamera);
     };
     const setCoastalWeather=coastalActors?.userData.setCoastalWeather as ((rain:number,snow:number)=>void)|undefined;
     const indoorLife = bindIndoorLife(house.group);
@@ -293,6 +296,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       blendColor(sun.color,w,colors.sun);
       const daylight=THREE.MathUtils.smoothstep(lightBodies.sun.y,-.035,.12);
       hemi.color.lerp(hemiWeather,weather.cloud*.18*(1-w[3]));
+      // Cool skylight and warmer directional contrast only in clear daytime.
+      const clearDay=w[1]*daylight*(1-Math.max(weather.cloud,weather.mist,weather.rain,weather.snow));
+      hemi.color.lerp(clearSkyBounce,.72*clearDay);
       const resting=w[3]*(1-awake);
       // Overcast daylight redistributes direct light into a soft sky fill.
       // Keep the pink roof and lawn readable without brightening night.
@@ -307,12 +313,12 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       // directional moon (0.60→0.85 at full night) splits roof slopes
       // and facades into a lit side and a shade side instead of the old
       // flat blue-grey wash over the daytime scene.
-      sun.intensity=THREE.MathUtils.lerp(.30+.55*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70);
+      sun.intensity=THREE.MathUtils.lerp(.30+.55*w[3],num("sunIntensity"),daylight)*(1-weather.cloud*.70)*(1+.34*clearDay);
       // Reuse the single directional shadow map for a faint moon shadow
       // that grounds the house on the lawn. Overcast attenuates it;
       // local lamp pools are independent.
       const moonShadow=.15*w[3]*(1-daylight)*(1-weather.cloud*.65)*awake;
-      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow;
+      sun.shadow.intensity=num("shadowIntensity")*daylight*(1-weather.cloud*.68)+moonShadow+.10*clearDay;
       const casts=(daylight>.02&&w[3]<.999)||moonShadow>.008;
       const changed=casts!==sun.castShadow;
       sun.castShadow=casts;
@@ -332,7 +338,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         lastShadow=now;
       }
       blendColor(fill.color,w,colors.fill);
-      fill.intensity=num("fillIntensity")*(1+resting*.20);
+      fill.intensity=num("fillIntensity")*(1+resting*.20-.24*clearDay);
       house.setPhaseMix(w,awake);
       residents.setNight(w[3],awake);
       setBounce(w,awake);
