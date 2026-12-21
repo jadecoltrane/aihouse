@@ -11,7 +11,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * P1-R2：1F 北墙按 x=0.3 拆成 wall_1f_n_w / wall_1f_n_e，
  * living 只藏东段，西段满高保留；其余视角两段同规则。
  * 主屋顶西坡在 daily/show 下始终盖合；东坡例外（2026-12-21 Jade）：
- * daily 东北侧随左墙页压扁收进檐口，转南面/show 升回，不随方位角掀开；
+ * daily 东北侧随左墙页整页下沉淡出（保持形状，不压扁），转南面/show 升回；
  * 茶室瓦顶例外：daily 正面藏起看茶室，转到背面随北侧墙一起补上。
  * P1-13：3F 山墙/膝墙与茶室已按 shell.ts 拆分组名写规则——
  * wall_3f_n_gable / wall_3f_s_gable、wall_3f_e_knee / wall_3f_w_knee、
@@ -32,7 +32,16 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 分层规则）一律 hide，show 露面；
  * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
-export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide";
+export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "hide" | "sink";
+
+/** 左墙页整页下沉淡出的四组（东墙一、二楼＋东膝墙＋东坡）。
+ * 2026-12-21 Jade 否掉压扁：压扁的东坡摊成一块粉色平板盖在
+ * 二楼上。sink 保持形状同速下沉 SINK_DEPTH 并淡出，到底隐藏；
+ * 退远景/转南面升回原位。墙体部分走 wallBatches 的 per-wall
+ * shader（下沉偏移＋抖动淡出），未合批的玻璃与东坡走本文件
+ * 的材质克隆淡出（prepareSinkFade）。 */
+export const SINK_GROUPS = ["wall_1f_e", "wall_2f_e", "wall_3f_e_knee", "roof_main_e"] as const;
+const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
 export const VIEW_RULES: Record<FloorView, ViewRules> = {
@@ -40,11 +49,11 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   daily: {
     wall_1f_n_w: "cut35",
     wall_1f_n_e: "cut35",
-    // Jade 2026-12-21：点进房子（中景，相机东北侧）时画面左边的
-    // 东墙页跟北墙同规格缩下去看清室内；退远景 show 满高恢复，
+    // Jade 2026-12-21：双击进房子（中景，相机东北侧）时画面左边的
+    // 东墙页整页下沉淡出看清室内，不压扁；退远景 show 升回原位，
     // 中景里转到南面也随北墙一起升回（见 DAILY_RESTORE_GROUPS）。
-    wall_1f_e: "cut35",
-    wall_2f_e: "cut35",
+    wall_1f_e: "sink",
+    wall_2f_e: "sink",
     wall_1f_tea_nw: "hide",
     wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
     roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
@@ -52,8 +61,8 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
     wall_2f_n: "cut35",
     part_2f_int: "cut40",
     wall_3f_n_gable: "hide", // 只藏北山墙，南山墙满高保留
-    roof_main_e: "cut35", // 左侧东坡随左墙页压扁收进檐口（轴心见 roof.ts）
-    wall_3f_e_knee: "cut35", // 东膝墙同步缩下，不戳出压扁的东坡
+    roof_main_e: "sink", // 左侧东坡随左墙页保持形状下沉淡出，不留粉色平板
+    wall_3f_e_knee: "sink", // 东膝墙同页下沉淡出
     wall_3f_w_knee: "full",
   },
   // 2 全敞开：面向镜头 2 面外墙压 +0.25H（运行时按相机象限判定，见 setAzimuth）
@@ -219,17 +228,69 @@ function focusElevatorSegments(
   return floor === 1 ? ["elevator_f1"] : floor === 2 ? ["elevator_f2"] : ["elevator_f3"];
 }
 
-/** 每组的目标 scale.y 与 visible：cutH 按 fullH 换算，hide 则 visible=false。 */
+/** 每组的目标 scale.y、sink（0 原位、1 下沉淡出到底）与 visible：
+ * cutH 按 fullH 换算压矮；sink 不压 scale，保持形状下沉，到底
+ * visible=false；hide 直接隐藏（sink 保持当前值，见 setTarget）。 */
 export function ruleTarget(
   rule: CutRule, fullH: number,
-): { scaleY: number; visible: boolean } {
+): { scaleY: number; sink: number; visible: boolean } {
   switch (rule) {
-    case "full": return { scaleY: 1, visible: true };
-    case "cut25": return { scaleY: Math.min(1, 0.25 / fullH), visible: true };
-    case "cut35": return { scaleY: Math.min(1, 0.35 / fullH), visible: true };
-    case "cut40": return { scaleY: Math.min(1, 0.4 / fullH), visible: true };
-    case "hide": return { scaleY: 1, visible: false };
+    case "full": return { scaleY: 1, sink: 0, visible: true };
+    case "cut25": return { scaleY: Math.min(1, 0.25 / fullH), sink: 0, visible: true };
+    case "cut35": return { scaleY: Math.min(1, 0.35 / fullH), sink: 0, visible: true };
+    case "cut40": return { scaleY: Math.min(1, 0.4 / fullH), sink: 0, visible: true };
+    case "sink": return { scaleY: 1, sink: 1, visible: false };
+    case "hide": return { scaleY: 1, sink: 0, visible: false };
   }
+}
+
+/** 未合批进 wall_batch 的 sink 件（东墙玻璃、东坡四件）材质克隆淡出：
+ * 不透明件用抖动 discard（不改透明排序/深度，夜间白漆上限与
+ * roomBounce 后续包裹 onBeforeCompile 时 uniform 仍在链上）；
+ * 透明玻璃按原 opacity 比例淡。克隆每帧从原共享材质同步
+ * color/emissive，昼夜变化照常跟随。返回共享 alpha uniform。 */
+function prepareSinkFade(group: THREE.Group): { value: number } {
+  const uniform = { value: 1 };
+  const clones = new Map<THREE.Material, THREE.Material>();
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+    const original = o.material as THREE.Material;
+    let clone = clones.get(original);
+    if (!clone) {
+      clone = original.clone();
+      const c = clone as THREE.MeshStandardMaterial;
+      const s = original as THREE.MeshStandardMaterial;
+      const prior = original.onBeforeCompile;
+      const key = original.customProgramCacheKey;
+      if (original.transparent) {
+        clone.onBeforeCompile = prior;
+        clone.customProgramCacheKey = key;
+      } else {
+        clone.onBeforeCompile = (shader, renderer) => {
+          prior.call(original, shader, renderer);
+          shader.uniforms.villaSinkAlpha = uniform;
+          shader.fragmentShader = "uniform float villaSinkAlpha;\n" + shader.fragmentShader.replace(
+            "#include <clipping_planes_fragment>",
+            `#include <clipping_planes_fragment>
+            if (villaSinkAlpha < 0.999 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > villaSinkAlpha) discard;`,
+          );
+        };
+        clone.customProgramCacheKey = () => key.call(original) + "-villa-sink-fade-v1";
+      }
+      clone.onBeforeRender = () => {
+        if (c.color && s.color) c.color.copy(s.color);
+        if (c.emissive && s.emissive) {
+          c.emissive.copy(s.emissive);
+          c.emissiveIntensity = s.emissiveIntensity;
+        }
+        if (original.transparent) c.opacity = s.opacity * uniform.value;
+        c.visible = s.visible;
+      };
+      clones.set(original, clone);
+    }
+    o.material = clone;
+  });
+  return uniform;
 }
 
 /* ---------- 相机方位角联动（P1-13） ---------- */
@@ -263,10 +324,10 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
 };
 /** 日常南北翻转联动的剖面墙组：转到南面（az∈[125°,235°]）自动升起；
  * 主屋顶不纳入联动、始终盖合，茶室瓦顶随茶室墙一起补上/藏起。
- * 东墙页（画面左边）同表：东北侧看室内时缩下，南面看整栋时升回。 */
+ * 东墙页（画面左边）同表：东北侧看室内时下沉淡出，南面看整栋时升回。 */
 const DAILY_RESTORE_GROUPS = [
   "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
-  "wall_1f_e", "wall_2f_e", "roof_main_e", "wall_3f_e_knee", // 左边东墙页＋东坡＋东膝墙：进中景缩下，转到南面升回
+  "wall_1f_e", "wall_2f_e", "roof_main_e", "wall_3f_e_knee", // 左边东墙页＋东坡＋东膝墙：进中景下沉淡出，转到南面升回
   "roof_tea", // 茶室瓦顶：背面补上，正面藏起看茶室
   "wall_3f_w_knee", // 西膝墙进恢复表：转到南面同步满高
 ];
@@ -299,7 +360,10 @@ function dynamicNames(view: FloorView, room: RoomName | null): string[] {
 
 /* ---------- 插值动画（setView / setAzimuth 共用一张目标表） ---------- */
 
-type Target = { from: number; to: number; visible: boolean; started: number };
+type Target = {
+  from: number; to: number; fromSink: number; toSink: number;
+  visible: boolean; started: number; duration: number;
+};
 // A small dead band keeps the walls still when a finger or orbit damping
 // rocks the camera around a cut boundary. Presets start without history.
 function directions(view:FloorView,degrees:number,previous=-1){
@@ -338,6 +402,24 @@ export function createViewController(
   const cutDecor = new Map<THREE.Group, THREE.Object3D[]>();
   const openViewDecor:THREE.Object3D[]=[];
   const entries = Object.entries(groups);
+  // sink 组淡出克隆（东坡＋东墙玻璃）；墙体合批部分由 wallBatches
+  // 读 userData.sinkAmount/sinkOffset 在 shader 里下沉＋抖动淡出。
+  const sinkFade = new Map<THREE.Group, { value: number }>();
+  for (const name of SINK_GROUPS) {
+    const g = groups[name];
+    if (!g) continue;
+    g.userData.sinkAmount = 0;
+    g.userData.sinkOffset = 0;
+    sinkFade.set(g, prepareSinkFade(g));
+  }
+  function applySink(g: THREE.Group, amount: number) {
+    g.userData.sinkAmount = amount;
+    g.userData.sinkOffset = -SINK_DEPTH * amount;
+    const baseY = (g.userData.baseY as number | undefined) ?? g.position.y;
+    g.position.y = baseY + g.userData.sinkOffset;
+    const uniform = sinkFade.get(g);
+    if (uniform) uniform.value = 1 - amount;
+  }
   const shaft=groups.elevator_shaft, car=groups.elevator_car;
   let cutFloor:ReturnType<typeof createElevatorCutFloor>|undefined;
   for (const [,group] of entries) {
@@ -367,17 +449,20 @@ export function createViewController(
     if(!dirty&&!transitions.size)return false;
     dirty=false;
     for(const [g,t] of transitions){
-      const k=Math.min(1,Math.max(0,(now-t.started)/250));
-      const ease=1-(1-k)**3;
+      const k=Math.min(1,Math.max(0,(now-t.started)/t.duration));
+      // 下沉淡出用 smoothstep 起落都缓；压矮保持原 easeOut。
+      const ease=t.fromSink!==t.toSink ? k*k*(3-2*k) : 1-(1-k)**3;
       g.scale.y=t.from+(t.to-t.from)*ease;
+      if(sinkFade.has(g))applySink(g,t.fromSink+(t.toSink-t.fromSink)*ease);
       if(k>=1){
         if(!t.visible)g.visible=false;
         transitions.delete(g);
       }
       const decor=cutDecor.get(g);
-      if(decor)for(const child of decor)child.visible=g.scale.y>=(child.userData.minCutScale??.5);
+      // sink 时装饰随整页下沉淡出，不提前 pop；压矮时仍按原规则藏。
+      if(decor)for(const child of decor)child.visible=g.scale.y>=(child.userData.minCutScale??.5)||(g.userData.sinkAmount??0)>.001;
     }
-    for(const [child,wall] of linkedFurniture)child.visible=wall.visible&&wall.scale.y>=.85;
+    for(const [child,wall] of linkedFurniture)child.visible=wall.visible&&wall.scale.y>=.85&&(wall.userData.sinkAmount??0)<.15;
     syncWalls();
     if(!transitions.size&&pendingShadowRefresh){
       const cb=pendingShadowRefresh;pendingShadowRefresh=null;cb();
@@ -395,13 +480,17 @@ export function createViewController(
 
   function setTarget(g:THREE.Group, rule:CutRule, now:number){
     const t=ruleTarget(rule,(g.userData.fullH as number)||1);
+    const currentSink=(g.userData.sinkAmount as number|undefined)??0;
+    // hide 不动 sink：已下沉淡出的组直接藏，不先升回再消失。
+    const toSink=rule==="hide"?currentSink:t.sink;
     const prev=allTargets.get(g);
-    if(prev&&prev.to===t.scaleY&&prev.visible===t.visible)return false;
-    const next={from:g.scale.y,to:t.scaleY,visible:t.visible,started:now};
+    if(prev&&prev.to===t.scaleY&&prev.toSink===toSink&&prev.visible===t.visible)return false;
+    const next={from:g.scale.y,to:t.scaleY,fromSink:currentSink,toSink,
+      visible:t.visible,started:now,duration:currentSink!==toSink?450:250};
     allTargets.set(g,next);
     if(t.visible)g.visible=true;
-    if(next.from!==next.to||!t.visible&&g.visible)transitions.set(g,next);
-    else transitions.delete(g);
+    if(next.from!==next.to||next.fromSink!==next.toSink||!t.visible&&g.visible)transitions.set(g,next);
+    else{transitions.delete(g);if(sinkFade.has(g))applySink(g,toSink);}
     return true;
   }
 
@@ -434,7 +523,7 @@ export function createViewController(
         g.visible=segs.has(name as never);if(!g.visible)hidden.add(name);
       }else{
         const rule=ruleFor(name,d);
-        if(rule==="hide")hidden.add(name);
+        if(rule==="hide"||rule==="sink")hidden.add(name);
         setTarget(g,rule,now);
       }
     }

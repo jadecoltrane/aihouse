@@ -445,7 +445,8 @@ function createMountSync(root: THREE.Group, groups: GroupMap, mobile:boolean) {
       const visible = batch.ranges.map(({ support }) => {
         if (!support) return true;
         const g = groups[support];
-        return !!g && g.visible && g.scale.y >= 0.85;
+        // sink 下沉淡出的支撑墙（左墙页）挂件随之藏，不悬空。
+        return !!g && g.visible && g.scale.y >= 0.85 && (g.userData.sinkAmount ?? 0) < 0.15;
       });
       const state = (overview ? "far:" : "full:")+visible.map((flag) => flag ? "1" : "0").join("");
       if (batch.state === state) continue;
@@ -606,7 +607,7 @@ export function buildVilla(opts?: {
     floor.remove(mount);
   }
   root.updateMatrixWorld(true);
-  // roof_main_e 不并入：进中景左侧屋顶要随左墙页单独缩下（2026-12-21），
+  // roof_main_e 不并入：进中景左侧屋顶要随左墙页单独下沉淡出（2026-12-21），
   // 保留为受控组，代价是东坡自成合批、绘制多几次。
   mergeGroupsInto(groups, "roof_main", [
     "roof_west_low", "roof_orangerie", "roof_main_w",

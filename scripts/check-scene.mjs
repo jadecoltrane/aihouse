@@ -151,8 +151,8 @@ function checkWalls() {
       const end = ranges[j+1]?.start ?? geo.attributes.position.count;
       assert.equal(geo.index.getX(used), r.start);
       for (let k = r.start; k < end; k+=31) {
-        const y = wall.position.y;
-        const expected = y + (original[i][3*k+1] - y) * wall.scale.y;
+        const y = wall.userData.baseY ?? wall.position.y;
+        const expected = y + (original[i][3*k+1] - y) * wall.scale.y + (wall.userData.sinkOffset ?? 0);
         const slot=geo.attributes.villaWallSlot.getX(k);
         const state=batch.userData.wallTransforms;
         assert.equal(slot,r.slot);

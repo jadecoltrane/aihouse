@@ -41,12 +41,12 @@ export function buildRoof(m: Materials): GroupMap {
 
     const east = new THREE.Group();
     east.name = "roof_main_e";
-    // Jade 2026-12-21：进中景左侧（东）屋顶随左墙页一起缩下去。
-    // 缩放轴心放在东檐 y=6.00，坡面压扁收进檐口；fullH 按
-    // 脊高差 1.98 换算，daily cut35 时 scale≈0.062、脊只剩 6.12。
-    // 子件仍按世界坐标建，挂在 y=-6 的内层组里抵消轴心偏移。
+    // Jade 2026-12-21：进中景左侧（东）屋顶随左墙页整页下沉淡出
+    // （views.ts sink，保持坡形；压扁会摊成粉色平板盖住二楼，已否）。
+    // 组原点在东檐 y=6.00，子件仍按世界坐标建，挂在 y=-6 的
+    // 内层组里抵消偏移；下沉时整组 position.y 一起降。
     east.position.y = 6.0;
-    east.userData = { fullH: 1.98 / 0.35, baseY: 6.0 };
+    east.userData = { fullH: 1.98, baseY: 6.0 };
     G.roof_main_e = east;
     const eastBody = new THREE.Group();
     eastBody.position.y = -6.0;

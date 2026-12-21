@@ -3,8 +3,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { GroupMap } from "./shell";
 
 /**
- * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset；
+ * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset/alpha；
  * 遮挡索引仅在可见性确实变化时重排。手机按相同材质和渲染顺序合并透明窗饰。
+ * alpha 只给左墙页下沉淡出（views.ts sink）用：抖动 discard，不改
+ * 透明排序；其余墙恒为 1。深度/距离材质同装，影子随之淡出。
  */
 export function batchWalls(root: THREE.Group, groups: GroupMap,mobile=false): () => void {
   type Part = {
@@ -19,12 +21,17 @@ export function batchWalls(root: THREE.Group, groups: GroupMap,mobile=false): ()
   if (!walls.length) return () => {};
   const transforms = new Float32Array(walls.length * 2);
   for (let i = 0; i < walls.length; i++) transforms[i * 2] = 1;
+  const alphas = new Float32Array(walls.length).fill(1);
   const uniform = { value: transforms };
+  const alphaUniform = { value: alphas };
   const install = (material: THREE.Material) => {
     material.onBeforeCompile = shader => {
       shader.uniforms.villaWallTransform = uniform;
+      shader.uniforms.villaWallAlpha = alphaUniform;
       shader.vertexShader = `attribute float villaWallSlot;
 uniform vec2 villaWallTransform[${walls.length}];
+uniform float villaWallAlpha[${walls.length}];
+varying float vVillaWallAlpha;
 ` + shader.vertexShader;
       shader.vertexShader = shader.vertexShader
         .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
@@ -34,9 +41,16 @@ uniform vec2 villaWallTransform[${walls.length}];
           #endif`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           vec2 wallShift = villaWallTransform[int(villaWallSlot)];
-          transformed.y = transformed.y * wallShift.x + wallShift.y;`);
+          transformed.y = transformed.y * wallShift.x + wallShift.y;
+          vVillaWallAlpha = villaWallAlpha[int(villaWallSlot)];`);
+      shader.fragmentShader = `varying float vVillaWallAlpha;
+` + shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        if (vVillaWallAlpha < 0.999 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > vVillaWallAlpha) discard;`,
+      );
     };
-    material.customProgramCacheKey = () => `villa-cut-wall-v1-${walls.length}`;
+    material.customProgramCacheKey = () => `villa-cut-wall-v2-${walls.length}`;
     return material;
   };
   const buckets = new Map<string, Part[]>();
@@ -108,6 +122,7 @@ uniform vec2 villaWallTransform[${walls.length}];
     batch.frustumCulled = false;
     batch.userData.wallRanges = parts.map(p => ({ start: p.start, name: p.parent.name, slot: p.slot }));
     batch.userData.wallTransforms = transforms;
+    batch.userData.wallAlphas = alphas;
     root.add(batch);
     for (const p of parts) {
       p.parent.remove(p.mesh);
@@ -198,7 +213,11 @@ uniform vec2 villaWallTransform[${walls.length}];
     for (const [i,wall] of walls.entries()) {
       const scale = wall.scale.y;
       transforms[i*2] = scale;
-      transforms[i*2+1] = wall.position.y*(1-scale);
+      // 压矮轴心是本层完成面 baseY；sink 下沉偏移另加（左墙页整页
+      // 下沉淡出，scale 保持 1 不压扁）。非 sink 墙两项都与旧式一致。
+      const baseY = (wall.userData.baseY as number | undefined) ?? wall.position.y;
+      transforms[i*2+1] = baseY*(1-scale) + ((wall.userData.sinkOffset as number | undefined) ?? 0);
+      alphas[i] = 1 - ((wall.userData.sinkAmount as number | undefined) ?? 0);
     }
     for (const update of updates) update();
   };

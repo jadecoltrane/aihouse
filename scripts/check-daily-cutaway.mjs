@@ -17,25 +17,23 @@ for(const mobile of [true,false]){
     v.advanceView(performance.now()+500);v.group.updateMatrixWorld(true);
     assert.equal(side.visible,closed);
     assert.equal(v.groups.roof_tea.visible,closed,"tea roof returns with the tea walls at the back");
-    // Left (east) wall page: shrinks with the north cutaway when entering
-    // the house, returns to full height from the south and in show view.
-    for(const name of ["wall_1f_e","wall_2f_e"]){
-      const wall=v.groups[name];
-      assert(wall.visible,`${name} stays as a low stub, never vanishes`);
-      if(closed)assert.equal(wall.scale.y,1,`${name} full height when the house is closed up`);
-      else assert(Math.abs(wall.scale.y-.35/2.55)<1e-6,`${name} cut to 0.35m in daily, got scale ${wall.scale.y}`);
-    }
-    // Left (east) roof slope shrinks into its eave with the wall page;
-    // the east knee wall shrinks too so it cannot poke through the slope.
-    const slope=v.groups.roof_main_e, knee=v.groups.wall_3f_e_knee;
-    assert(slope&&knee,"east slope and knee stay controlled groups");
-    assert(slope.visible&&knee.visible,"slope and knee shrink, never vanish");
-    if(closed){
-      assert.equal(slope.scale.y,1,"east slope full height when the house is closed up");
-      assert.equal(knee.scale.y,1,"east knee full height when the house is closed up");
-    }else{
-      assert(Math.abs(slope.scale.y-.35/(1.98/.35))<1e-6,`east slope flattened to the eave in daily, got scale ${slope.scale.y}`);
-      assert(Math.abs(knee.scale.y-.35/.67)<1e-6,`east knee cut to 0.35m in daily, got scale ${knee.scale.y}`);
+    // Left (east) wall page + roof slope + knee sink and fade as one
+    // rigid page when entering the house (never flattened: scale stays
+    // 1, no pink slab over 2F), hide at the bottom, and rise back to
+    // their authored place from the south and in show view.
+    for(const name of ["wall_1f_e","wall_2f_e","wall_3f_e_knee","roof_main_e"]){
+      const g=v.groups[name];
+      assert(g,`${name} stays a controlled group`);
+      assert.equal(g.scale.y,1,`${name} keeps its shape, never flattened`);
+      if(closed){
+        assert(g.visible,`${name} visible when the house is closed up`);
+        assert.equal(g.userData.sinkAmount,0,`${name} back at its authored place`);
+        assert(Math.abs(g.position.y-g.userData.baseY)<1e-6,`${name} restored to baseY`);
+      }else{
+        assert(!g.visible,`${name} hidden after sinking and fading out in daily`);
+        assert.equal(g.userData.sinkAmount,1,`${name} sunk all the way in daily`);
+        assert(Math.abs(g.position.y-(g.userData.baseY-1.15))<1e-6,`${name} sunk 1.15m keeping shape, got y ${g.position.y}`);
+      }
     }
     // Actual batched draw ranges, including the mobile wall and furnishing indices.
     assert.equal(ray(4.15,1.46,-4,-1,0,0,.74),closed,"tea room arch wall");
