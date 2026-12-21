@@ -1,7 +1,7 @@
 import type { Ctx } from "@hatch/space-sdk";
 import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import * as schema from "./schema";
-import { CHAT_CHANNELS, chatWindow, pickChatSpeakers, planReplyTimes, typingMsFor, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
+import { CHAT_CHANNELS, chatWindow, membersFor, pickChatSpeakers, planReplyTimes, readDelayMs, typingMsFor, urgentMessage, validateChatReplies, type ChatChannel, type ChatMember, type ChatSelection } from "./daily-chat-core.mjs";
 
 const table = schema.dailyChatTurns;
 const inputTable = schema.dailyChatInputs;
@@ -41,16 +41,36 @@ function dueCount(row: Row, now: number) {
   const total = allReplies(row).length;
   return deliveryTimes(row, total).filter(at => at <= now).length;
 }
-function toTurn(row: Row, inputs: Input[], now = Date.now()) {
+/** 已读计划兜底（旧轮次无 read_plan_json）：确定性哈希延迟，
+ *  同一轮每次读出结果一致，刷新不回退；已完成的旧轮次
+ *  直接视为完成时已读。 */
+function fallbackReadAt(row: Row, member: ChatMember): number {
+  if (row.status === "complete") return row.completedAt ?? row.createdAt;
+  let hash = 2166136261;
+  for (const char of row.seq + ":" + member) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  const u = (hash % 10000) / 10000;
+  return row.createdAt + 2000 + Math.round(u * u * 240000);
+}
+function readPlan(row: Row): Partial<Record<ChatMember, number>> {
+  try {
+    const parsed = JSON.parse(row.readPlanJson || "{}") as Record<string, unknown>;
+    const plan: Partial<Record<ChatMember, number>> = {};
+    for (const member of membersFor(row.conversationId))
+      if (typeof parsed[member] === "number") plan[member] = parsed[member] as number;
+    return plan;
+  } catch { return {}; }
+}
+
+export function toTurn(row: Row, inputs: Input[], now = Date.now()) {
   const replies = allReplies(row);
   const times = deliveryTimes(row, replies.length);
   const visible = times.filter(at => at <= now).length;
-  // 打字气泡（Jade 2026-12-21）：下一条未到气泡的打字窗
-  // [到时-打字时长, 到时) 内亮出打字人本人头像+名字。
-  // 群聊不要显示「群聊」：排队/生成中发言人未定就不亮打字
-  // 气泡（不显示文字状态行），等下一条确定了
-  // 再以本人头像亮；单聊知道是谁在打，照常亮本人。
-  // 排队期不立刻亮：等一小会儿像真人看见消息再开始打。
+  // 打字气泡（Jade 2026-12-21 气泡消失 bug）：只在下一条
+  // 已确定气泡的真打字窗 [到时-打字时长, 到时) 内亮，亮了
+  // 就一直到气泡落地同帧替换，中间不消失、不留空白。
+  // 排队/生成期发言人与内容都未定，不亮打字气泡——旧逻辑
+  // 单聊生成期先亮、生成完思考间隙又灭，正是「气泡先出现
+  // 又消失一会儿」的根因；那段时间由已读状态交代进度。
   let typing: { memberId: ChatMember } | null = null;
   let nextTypingAt: number | null = null;
   const nextReply = replies[visible];
@@ -58,22 +78,43 @@ function toTurn(row: Row, inputs: Input[], now = Date.now()) {
     const typingAt = times[visible]! - typingMsFor(nextReply);
     if (now >= typingAt) typing = { memberId: nextReply.memberId };
     else nextTypingAt = typingAt;
-  } else if (row.kind === "jade" && (row.status === "queued" || row.status === "generating")) {
-    const typingAt = Math.max(row.createdAt + 1800, (row.readyAt ?? now) - 4500);
-    if (row.conversationId !== "group") {
-      if (row.status === "generating" || now >= typingAt) typing = { memberId: row.conversationId };
-      else nextTypingAt = typingAt;
-    } else if (row.status === "queued" && now < typingAt) {
-      nextTypingAt = typingAt;
-    }
   }
+  // 已读未读（Jade 2026-12-21）：每位成员的已读时刻来自
+  // 发送时落库的真人随机计划；说话人最迟在自己开始打字
+  // 时已读（回了话必已读），群聊没说话的人按各自计划读。
+  // 批次里后到的输入在计划时刻之后到达的，顺延到到达后
+  // 一小会儿，不出现「还没发就已读」之外的回退。
+  const plan = row.kind === "jade" ? readPlan(row) : {};
+  const firstTypingAt = new Map<ChatMember, number>();
+  replies.forEach((reply, i) => {
+    if (!firstTypingAt.has(reply.memberId))
+      firstTypingAt.set(reply.memberId, times[i]! - typingMsFor(reply));
+  });
+  const readAtFor = (member: ChatMember, inputAt: number): number => {
+    const planned = plan[member] ?? fallbackReadAt(row, member);
+    const typingStart = firstTypingAt.get(member);
+    const base = typingStart === undefined ? planned : Math.min(planned, typingStart);
+    const at = Math.max(base, inputAt + 1200);
+    return typingStart === undefined ? at : Math.min(at, Math.max(typingStart, inputAt + 600));
+  };
+  let nextReadAt: number | null = null;
+  const inputsWithReads = inputs.map(input => {
+    if (row.kind !== "jade") return { ...input, readBy: [] as ChatMember[] };
+    const readBy: ChatMember[] = [];
+    for (const member of membersFor(row.conversationId)) {
+      const at = readAtFor(member, input.createdAt);
+      if (at <= now) readBy.push(member);
+      else if (nextReadAt === null || at < nextReadAt) nextReadAt = at;
+    }
+    return { ...input, readBy };
+  });
   return {
     seq: row.seq, requestId: row.requestId, conversationId: row.conversationId, generation: row.generation,
     kind: row.kind, unreadCount: row.kind === "work_record" ? row.unreadCount : Math.max(0, visible - (replies.length - row.unreadCount)),
-    message: row.message, inputs, status: row.status,
+    message: row.message, inputs: inputsWithReads, status: row.status,
     replies: replies.slice(0, visible).map((reply, i) => ({ ...reply, at: times[i]! })),
     replyCount: replies.length, nextReplyAt: times[visible] ?? null,
-    typing, nextTypingAt,
+    typing, nextTypingAt, nextReadAt,
     readyAt: row.readyAt, createdAt: row.createdAt, completedAt: row.completedAt,
     retryable: row.kind === "jade" && (row.status === "failed" || (row.status === "generating" && now - row.updatedAt >= STALE_MS)),
   };
@@ -125,6 +166,8 @@ export async function listDailyChat(ctx: Ctx, { channel, before, after, known }:
   // may gain inputs without changing seq, and replies are released over time.
   const reuse = before === undefined && after === undefined && known?.generation === current.generation
     ? new Set(known?.seqs) : null;
+  // 已读还没到点的轮次由客户端从 known 里排除（nextReadAt），
+  // 这里只认客户端声明的不可变集合。
   const changed = reuse ? page.filter(row =>
     row.status !== "complete" || row.unreadCount !== 0 || !reuse.has(row.seq)) : page;
   const inputs = await inputsFor(ctx, changed);
@@ -334,7 +377,32 @@ export async function sendDailyChat(ctx: Ctx, { channel, generation, requestId, 
   if (!input || input.conversationId !== channel || input.generation !== generation || input.message !== message || input.attachmentName !== (attachment?.name ?? null) || input.attachmentData !== (attachment?.data ?? null) || input.turnSeq === null) throw Error("聊天已更新或请求不一致，请刷新。");
   const [row] = await db.select().from(table).where(and(eq(table.seq, input.turnSeq), eq(table.generation, generation))).limit(1);
   if (!row) throw Error("聊天已清空，请刷新。");
-  return toTurn(row, (await inputsFor(ctx, [row]))(row));
+  // 已读计划（Jade 2026-12-21）：首条消息到达时按每人独立
+  // 真人随机延迟落库，刷新不回退；同批后续消息若带催促/
+  // 强情绪，只把已读时刻往前拉，绝不往后推。
+  const urgent = urgentMessage(message);
+  const plan = readPlan(row);
+  const members = membersFor(channel);
+  if (members.some(member => plan[member] === undefined)) {
+    const hour = new Date(input.createdAt + 8 * 3600000).getUTCHours();
+    const night = hour >= 23 || hour < 7;
+    for (const member of members)
+      plan[member] ??= input.createdAt + readDelayMs(Math.random, { urgent, night });
+    await db.update(table).set({ readPlanJson: JSON.stringify(plan) })
+      .where(and(eq(table.seq, row.seq), eq(table.readPlanJson, row.readPlanJson)));
+  } else if (urgent) {
+    const now = Date.now();
+    let moved = false;
+    for (const member of members) {
+      const earlier = Math.max(now + 600, now + readDelayMs(Math.random, { urgent: true }));
+      if (plan[member]! > earlier) { plan[member] = earlier; moved = true; }
+    }
+    if (moved) await db.update(table).set({ readPlanJson: JSON.stringify(plan) })
+      .where(and(eq(table.seq, row.seq), eq(table.readPlanJson, row.readPlanJson)));
+  }
+  const [fresh] = await db.select().from(table).where(and(eq(table.seq, row.seq), eq(table.generation, generation))).limit(1);
+  const current = fresh ?? row;
+  return toTurn(current, (await inputsFor(ctx, [current]))(current));
 }
 
 // Pending deliveries are never used as history and never overwritten by a new
@@ -365,7 +433,8 @@ export async function flushDailyChat(ctx: Ctx, channel: ChatChannel, generate: G
     const input = await modelInput(ctx, row, false, now, random);
     const replies = validateChatReplies(await generate(input), channel, { speakerCount: input.selection.count, stored: true });
     const completedAt = clock();
-    const times = planReplyTimes(replies, channel, completedAt, random);
+    const times = planReplyTimes(replies, channel, completedAt, random,
+      { urgent: input.messages.some(m => urgentMessage(m)) });
     await db.update(table).set({ status: "complete", repliesJson: JSON.stringify(replies), replyTimesJson: JSON.stringify(times),
       unreadCount: replies.length, completedAt, updatedAt: completedAt })
       .where(and(eq(table.seq, row.seq), eq(table.generation, row.generation), eq(table.attemptId, attemptId), eq(table.status, "generating")));

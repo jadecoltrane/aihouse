@@ -22,23 +22,31 @@ for (const map of ["morningMap", "dayMap", "duskMap", "nightMap"]) {
 assert(shader.includes("map.wrapS=T.RepeatWrapping"),
   "longitude must stay periodic so the seam sample wraps");
 
-// 状态栏固定（Jade 2026-12-21 截图粉色竖条纹垂幕）：宿主毛玻璃
-// 标题栏比安全区高，只盖安全区的旧条带挡不住栏下画布被采样
-// 拉成竖条。契约：顶部带 fixed 在视口顶、高度盖满安全区+标题
-// 栏行、横向均匀天空色渐变底部渐隐、颜色随昼夜；顶部按钮
-// 同样 fixed 不随场景漂移。
+// 状态栏固定（Jade 2026-12-21 两次截图粉色垂幕/粉矩形）：
+// 宿主毛玻璃标题栏采样页面顶部并纵向拉满，上一轮色带高度
+// 全靠 safe-area-inset-top，她手机上 safe-top≈0（视口已被
+// 标题栏偏移），色带高度≈0 等于没盖。契约：触屏色带高度
+// 与 safe-area 脱钩、至少 154px 全宽盖满标题栏+采样边、
+// 横向均匀天空色底部渐隐、颜色随昼夜；SDK 根衬底同色；
+// App 同步 theme-color；顶部按钮 fixed 不随场景漂移。
 const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../client/src/villaUI.css", import.meta.url), "utf8");
 assert(app.includes('className="villa-top-backdrop"'),
   "App must render the top backdrop strip above the canvas");
+assert(app.includes('meta[name="theme-color"]') && app.includes("PHASE_LOOK[dayPhase].bg"),
+  "App must sync theme-color to the uniform sky colour");
 assert(css.includes(".villa-top-backdrop{position:fixed;top:0;left:0;right:0;") &&
-  css.includes("clamp(0px,calc(env(safe-area-inset-top,0px)*2),84px)") &&
+  css.includes("@media (pointer:coarse)") &&
+  css.includes("height:max(154px,calc(var(--header-height,0px) + 44px),calc(env(safe-area-inset-top,0px) + 100px))") &&
   css.includes("linear-gradient(to bottom,var(--top-sky)") &&
   !css.includes("backdrop-filter:blur(22px)"),
-  "top strip must be a fixed sky-coloured band covering safe area plus title bar, no pre-blur");
-for (const phase of ["morning", "dusk", "night"])
+  "top strip must be a fixed full-width sky band at least 154px on touch, independent of safe-area");
+for (const phase of ["morning", "dusk", "night"]) {
   assert(css.includes(`.villa-app[data-phase="${phase}"]{--top-sky:`),
     `top sky colour must follow ${phase}`);
+  assert(css.includes(`.hatch-space-root:has(.villa-app[data-phase="${phase}"])`),
+    `host header underlay must follow ${phase}`);
+}
 assert(css.includes(".villa-dock-layer{position:fixed;") &&
   css.includes(".villa-quiet-toggle{position:fixed;") &&
   css.includes(".villa-phone-button,.visit-back {position:fixed;"),

@@ -200,6 +200,8 @@ export const dailyChatTurns = sqliteTable("daily_chat_turns", {
   attemptId: text("attempt_id").notNull(),
   repliesJson: text("replies_json").notNull().default("[]"),
   replyTimesJson: text("reply_times_json").notNull().default("[]"),
+  /** 已读计划 {memberId: readAtMs}：发送时按真人随机延迟落库。 */
+  readPlanJson: text("read_plan_json").notNull().default("{}"),
   readyAt: integer("ready_at"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),

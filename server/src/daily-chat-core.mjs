@@ -264,19 +264,53 @@ export function typingMsFor(reply) {
   return Math.min(12000, Math.max(900, Math.round(ms)));
 }
 
+/**
+ * 催促/强情绪识别（Jade 2026-12-21 已读节奏）：她明确催、
+ * 情绪激动时，读得快、回得也快；平淡日常按真人随机延迟，
+ * 有时隔一会儿才读、读了想一想再打字、读了先不回。
+ */
+const URGENT_MESSAGE = /快点|快回|赶紧|急|在吗|在不在|回我|理我|别不理|难受|想哭|哭了|委屈|生气|气死|害怕|救命|[!！?？]{2,}|听听|听一下|发个语音|语音条/;
+export function urgentMessage(text) {
+  return typeof text === "string" && URGENT_MESSAGE.test(text);
+}
+
+/**
+ * 已读延迟（Jade 2026-12-21：可以加已读未读，也不用每次
+ * 秒回）：每人独立随机——多半几秒到十几秒看见，有时隔
+ * 一两分钟，有时更久；深夜更慢；她催或情绪激动时明显
+ * 变快。计划在发送时落库（read_plan_json），刷新不回退；
+ * 说话人的已读最迟在自己开始打字时亮（回了话必已读）。
+ */
+export function readDelayMs(random = Math.random, { urgent = false, night = false } = {}) {
+  const roll = random();
+  let ms = roll < .55 ? 2000 + random() * 10000
+    : roll < .85 ? 12000 + random() * 48000
+    : 60000 + random() * 240000;
+  if (night) ms *= 2.5;
+  if (urgent) ms = Math.min(ms * .2, 15000);
+  return Math.round(ms);
+}
+
 // Timestamps are durable server-side delivery gates, not animations. Each
 // bubble waits a random think delay plus its typing time, so nobody
-// insta-replies and longer messages visibly take longer to type. Same
-// speaker follow-ups come quicker; group speakers interleave within
-// seconds, direct chats keep a slower, unhurried pace.
-export function planReplyTimes(replies, channel, now, random = Math.random) {
+// insta-replies and longer messages visibly take longer to type. The
+// read/think delay lives before the first bubble (occasionally a long
+// "read it, reply later" pause); once a round is flowing, follow-up
+// bubbles chain closely so a typing bubble never vanishes into a long
+// blank gap before its message lands (Jade 2026-12-21 bubble flicker).
+export function planReplyTimes(replies, channel, now, random = Math.random, { urgent = false } = {}) {
   let at = now;
   return replies.map((reply, i) => {
-    const think = i === 0 ? (channel === "group" ? [1200, 5000] : [2500, 14000])
-      : replies[i - 1].memberId === reply.memberId ? [600, 2600]
-      : channel === "group" ? [1800, 9000] : [6000, 40000];
-    const gap = think[0] + Math.floor(random() * (think[1] - think[0] + 1))
+    let think;
+    if (i === 0) {
+      think = channel === "group" ? [1200, 5000] : [2500, 14000];
+      // 偶尔读了先不回、过一阵再接话（催促时不拖）。
+      if (!urgent && random() < .12) think = [think[0] + 20000, think[1] + 75000];
+    } else if (replies[i - 1].memberId === reply.memberId) think = [400, 1800];
+    else think = [800, 3500];
+    let gap = think[0] + Math.floor(random() * (think[1] - think[0] + 1))
       + typingMsFor(reply) + Math.floor(random() * 700);
+    if (urgent && i === 0) gap = Math.round(gap * .45);
     at += gap;
     return at;
   });

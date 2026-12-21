@@ -97,6 +97,17 @@ export function App() {
     if (isMemberChatId(action)) { openCard(action); return; }
     if (!member) goFloorView(action);
   }, [goFloorView, openCard, member, floorView, close]);
+  // 宿主标题栏若按 theme-color 取色，也给它整幅均匀的昼夜
+  // 天空色，和顶部色带同色，不让它从画布粉色屋顶采样。
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", PHASE_LOOK[dayPhase].bg);
+  }, [dayPhase]);
   useEffect(() => {
     if (!pure) return;
     const restore = (event: KeyboardEvent) => { if (event.key === "Escape") setPure(false); };

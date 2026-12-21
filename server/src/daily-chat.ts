@@ -16,7 +16,7 @@ const turnShape = z.object({
   seq: z.number(), requestId: z.string(), conversationId: channelShape, generation: generationShape,
   kind: z.enum(["jade", "catchup_group", "catchup_direct", "scheduled_group", "scheduled_direct", "work_record"]),
   unreadCount: z.number(), message: z.string(),
-  inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number() })),
+  inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number(), readBy: z.array(memberShape) })),
   status: z.enum(["queued", "generating", "failed", "complete"]),
   replies: z.array(replyShape), replyCount: z.number(), nextReplyAt: z.number().nullable(), readyAt: z.number().nullable(),
   // 打字气泡：谁正在打就亮谁的头像+名字（群聊生成中发言人
@@ -24,6 +24,8 @@ const turnShape = z.object({
   // 客户端到点再拉一次）。
   typing: z.object({ memberId: memberShape }).nullable(),
   nextTypingAt: z.number().nullable(),
+  // 下一位成员已读到点的时刻，客户端到点再拉翻已读状态。
+  nextReadAt: z.number().nullable(),
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
 });
 

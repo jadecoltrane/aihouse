@@ -90,13 +90,35 @@ function useConversationQuery(channel: Channel) {
     queryFn: async ({client,queryKey}) => {
       const previous = client.getQueryData<ChatPage>(queryKey);
       if (!previous) return api.listDailyChat({ channel });
-      const seqs = previous.turns.filter(t => t.status === "complete" && !t.unreadCount && t.nextReplyAt === null)
+      const seqs = previous.turns.filter(t => t.status === "complete" && !t.unreadCount && t.nextReplyAt === null && t.nextReadAt === null)
         .map(t => t.seq);
       const {order,...page} = await api.listDailyChat({channel,known:{generation:previous.generation,seqs}});
-      if (!order || previous.generation !== page.generation) return page;
-      const byId = new Map([...previous.turns,...page.turns].map(t => [t.seq,t]));
-      if (order.some(seq => !byId.has(seq))) return api.listDailyChat({ channel });
-      return {...page,turns:order.map(seq => byId.get(seq)!)};
+      let result: ChatPage;
+      if (!order || previous.generation !== page.generation) result = page;
+      else {
+        const byId = new Map([...previous.turns,...page.turns].map(t => [t.seq,t]));
+        if (order.some(seq => !byId.has(seq))) result = await api.listDailyChat({ channel });
+        else result = {...page,turns:order.map(seq => byId.get(seq)!)};
+      }
+      // 气泡防闪退（Jade 2026-12-21）：并发轮询的旧响应后到
+      // 时，已出现的气泡和已读状态不许被刷掉再回来——与完成
+      // 时刻的缓存逐轮取并集（气泡只增、已读只增）。
+      const current = client.getQueryData<ChatPage>(queryKey);
+      if (current && current.generation === result.generation) {
+        const prevBySeq = new Map(current.turns.map(t => [t.seq, t]));
+        result = { ...result, turns: result.turns.map(t => {
+          const prev = prevBySeq.get(t.seq);
+          if (!prev) return t;
+          const replies = prev.replies.length > t.replies.length ? prev.replies : t.replies;
+          const inputs = t.inputs.map(inp => {
+            const pi = prev.inputs.find(x => x.requestId === inp.requestId);
+            return pi ? { ...inp, readBy: [...new Set([...pi.readBy, ...inp.readBy])] } : inp;
+          });
+          return replies === t.replies && inputs.every((inp, i) => inp === t.inputs[i])
+            ? t : { ...t, replies, inputs };
+        }) };
+      }
+      return result;
     },
     refetchInterval: q => {
       const page = q.state.data;
@@ -104,7 +126,7 @@ function useConversationQuery(channel: Channel) {
       return page.turns.reduce((ms,t) => {
         if (t.status === "generating") return Math.min(ms,1200);
         // 排队/待投递：到打字窗开启或气泡到时再拉，不空转轮询。
-        const nextAt = [t.nextReplyAt, t.nextTypingAt].filter((v): v is number => v !== null)
+        const nextAt = [t.nextReplyAt, t.nextTypingAt, t.nextReadAt].filter((v): v is number => v !== null)
           .sort((a,b) => a-b)[0];
         if (nextAt !== undefined) return Math.min(ms,Math.max(250,nextAt - page.serverNow));
         return t.status === "queued" ? Math.min(ms,1200) : ms;
@@ -137,7 +159,7 @@ export function DailyChat({channel,seedDraft,...display}:ChatProps) {
 const shortTime = (at: number) => new Date(at).toLocaleString("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
-type Event = { seq?:number; replyIndex?:number; attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; media?: ChatMediaView; source?: string; workAt?: number; failed?: boolean; retry?: () => void };
+type Event = { seq?:number; replyIndex?:number; attachmentName?:string; requestId?:string; sending?: boolean; key: string; at: number; member: string; content: string; media?: ChatMediaView; source?: string; workAt?: number; failed?: boolean; retry?: () => void; readBy?: string[] };
 
 function Conversation({channel,generation,seedDraft,query,compact,onExpand,clearSignal,onClearSignalConsumed,onClearClosed}:ChatProps & {
   query:ReturnType<typeof useConversationQuery>; generation:number;
@@ -167,6 +189,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
     }
   }, [text]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [openReceipt, setOpenReceipt] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const clearingRef = useRef(false);
   const marked = useRef(new Map<number, number>());
@@ -263,7 +286,6 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   }
   const serverNow = query.data?.serverNow ?? 0;
   const stored = new Set(turns.flatMap(t => t.inputs.map(i => i.requestId)));
-  const queued = latest.some(t => t.status === "queued");
   const generating = latest.some(t => t.status === "generating" && !t.retryable);
   const typing = latest.find(t => t.typing)?.typing ?? null;
   const due = latest.some(t => t.kind === "jade" && ((t.status === "queued" && (t.readyAt ?? Infinity) <= serverNow)
@@ -344,7 +366,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   }
 
   const events: Event[] = turns.flatMap(t => {
-    const items: Event[] = t.inputs.map(i => ({ key: "jade:" + i.requestId, at: i.createdAt, member: "jade", content: i.message, attachmentName:i.attachmentName, requestId:i.requestId }));
+    const items: Event[] = t.inputs.map(i => ({ key: "jade:" + i.requestId, at: i.createdAt, member: "jade", content: i.message, attachmentName:i.attachmentName, requestId:i.requestId, readBy:i.readBy }));
     if (t.kind === "work_record") items.push({ key: "work:" + t.seq, at: t.completedAt ?? t.createdAt,
       member: "work", content: t.message, workAt: t.createdAt, source: "真实工作记录" });
     t.replies.forEach((reply, i) => items.push({ key: "reply:" + t.seq + ":" + i, seq: t.seq, replyIndex: i, at: reply.at, member: reply.memberId,
@@ -468,7 +490,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
   const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
   const preview=failed?"有消息未送达，点开重试"
-    :typing||queued||generating?"···"
+    :typing?"···"
     :lastReply?.media?.kind==="voice"?"[语音] "+lastReply.media.duration+"″"
     :lastReply?.media?.kind==="image"?"[图片] "+stripFaceEmoji(lastReply.content)
     :lastReply?.media?.kind==="file"?"[文件] "+lastReply.media.name
@@ -513,6 +535,12 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
               : event.content}
             {event.attachmentName && <button type="button" className="chat-download" disabled={!event.requestId}
             onClick={()=>event.requestId && void download(event.requestId)}>{event.requestId?"下载 · ":"附件 · "}{event.attachmentName}</button>}{event.sending && <small> · 发送中</small>}{event.failed && <button type="button" className="room-expand" onClick={event.retry}>重试发送</button>}</ChatMessage>}
+        {event.member === "jade" && event.readBy && !event.sending && !event.failed && (channel === "group"
+          ? <div className="chat-receipt"><button type="button" aria-expanded={openReceipt === event.key}
+              onClick={() => setOpenReceipt(openReceipt === event.key ? null : event.key)}>{event.readBy.length}人已读</button>
+              {openReceipt === event.key && <span>{["chii","gemini","grok","gpt"].map(id =>
+                (CHAT_NAMES[id] ?? id) + (event.readBy!.includes(id) ? "已读" : "未读")).join(" · ")}</span>}</div>
+          : <div className="chat-receipt"><span>{event.readBy.length ? "已读" : "未读"}</span></div>)}
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
       {!historical && typing && <TypingBubble member={typing.memberId} />}

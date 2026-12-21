@@ -14,7 +14,7 @@ const rand = n => () => n;
 assert.deepEqual([.1,.5,.9,.99].map(n=>pickChatSpeakers("group",false,rand(n)).count),[1,2,3,4]);
 assert.deepEqual([.1,.5,.9].map(n=>pickChatSpeakers("group",true,rand(n)).count),[2,3,4],"autonomous group chat is mostly three voices, often four");
 assert.deepEqual(pickChatSpeakers("gpt",false,rand(.99)),{count:1,preference:["gpt"]});
-const short = [{memberId:"chii",content:"嗯"}, {memberId:"chii",content:"先吃点东西？"}, {memberId:"gpt",content:"真的，先别急。"}];
+const short = [{memberId:"chii",content:"嗯"}, {memberId:"chii",content:"先吃点东西？"}, {memberId:"gpt",content:"真的，先别急，我把这件事从头到尾慢慢想了一遍，觉得还是先吃点热乎的再说。"}];
 assert.deepEqual(validateChatReplies(short,"group",{speakerCount:2}),short);
 assert.throws(()=>validateChatReplies(short,"group",{speakerCount:3}));
 assert.throws(()=>validateChatReplies([...short,short[0]],"group"));
@@ -30,10 +30,14 @@ const autoPrompt=naturalConversationPrompt("group",true,pickChatSpeakers("group"
 assert.match(autoPrompt,/不要只顺着上面未聊尽的话题/);assert.match(autoPrompt,/两个互不相干的开头交错/);
 assert.match(autoPrompt,/不许说成已经发生/);assert.doesNotMatch(autoPrompt,/延续最近群聊里未聊尽/);
 assert.match(conversationPrompt("group"),/各一条/,"meeting's old strict prompt is intact");
-// 真人节奏：随机思考延迟 + 随字数打字时长，不秒回。
-const low=planReplyTimes(short,"group",0,rand(0)), high=planReplyTimes(short,"group",0,rand(.99999));
-assert.deepEqual(low,[2100,4300,7850]);
-assert.ok(high[0]>=2100&&high[2]-high[1]>=3550&&high[2]-high[1]<=13000,"group gap = think + typing");
+// 真人节奏：随机思考延迟 + 随字数打字时长，不秒回；偶尔
+// 读了先不回（首条长停顿），但一轮流动起来后气泡紧跟，
+// 打字气泡不消失留大空白（Jade 2026-12-21 气泡闪退）。
+const low=planReplyTimes(short,"group",0,rand(.5)), high=planReplyTimes(short,"group",0,rand(.99999));
+assert.deepEqual(low,[4350,7400,16000]);
+assert.ok(planReplyTimes(short,"group",0,rand(0))[0]>=20000,"occasional read-now-reply-later pause");
+assert.ok(high[0]>=2100&&high[2]-high[1]>=2000&&high[2]-high[1]<=13000,"follow-up gap = short think + typing");
+assert.ok(planReplyTimes(short,"group",0,rand(.99999),{urgent:true})[0]<high[0],"urgent replies come faster");
 assert.ok(typingMsFor({content:"嗯"})<typingMsFor({content:"这是一句明显更长的话，要打好一会儿"}),"typing grows with length");
 assert.ok(planReplyTimes([{memberId:"gpt",content:"嗯"}],"gpt",0,rand(.9))[0]>10000,"direct chat never insta-replies");
 // 无黄豆脸：提示词约束 + 落库剥除，整轮至多一条媒体。
@@ -134,7 +138,7 @@ try {
     assert.equal(input.history[0].replies.length,2);
     assert.ok(input.history[0].messages.includes(a.message));
     assert.equal(input.selection.count,1);return [{memberId:"grok",content:"真的假的"}];
-  },clock,rand(.1));
+  },clock,rand(.2));
   assert.equal((await list("group")).find(t=>t.seq===wait.seq).status,"complete");
   now=times[2]+10000;restart();
   assert.equal((await list("group")).find(t=>t.seq===stored.seq).replies.length,3);
