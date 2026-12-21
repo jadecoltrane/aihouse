@@ -23,3 +23,6 @@ export function validateChatReplies(raw: unknown, channel: ChatChannel, options?
 export function planReplyTimes(replies: ChatReply[], channel: ChatChannel, now: number, random?: () => number): number[];
 export function typingMsFor(reply: ChatReply): number;
 export function stripFaceEmoji(text: string): string;
+export const IDENTITY_LOCK: string;
+export function fixChatIdentity(memberId: ChatMember, content: string): string;
+export function voiceWorthy(content: string): boolean;

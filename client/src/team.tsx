@@ -53,22 +53,6 @@ const AVATARS: Record<Figure, { label: string; tile: string; img: string }> = {
   codex: { label: "GPT", tile: "#dfe4f3", img: gptAvatar },
 };
 
-/** Group-chat avatar: the four residents as a 2x2 collage in the same
- *  round disc as a member head (Jade 2026-12-20: 群聊做成头像). */
-export const GroupHead = memo(function GroupHead({ size = 44 }: { size?: number }) {
-  return (
-    <span
-      className="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-full"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      {(Object.keys(AVATARS) as Figure[]).map(figure => (
-        <img key={figure} src={AVATARS[figure].img} alt="" className="h-full w-full object-cover" draggable={false} />
-      ))}
-    </span>
-  );
-});
-
 export const MemberHead = memo(function MemberHead({ figure, size = 44 }: { figure: Figure; status: Status; size?: number }) {
   const avatar = AVATARS[figure];
   return (

@@ -21,8 +21,10 @@ for (const invalid of [
   [...records.slice(0,3), {memberId:"claude",content:"hello"}],
   [...records.slice(0,3), {memberId:"gpt-astra",content:"旧身份"}],
   [...records.slice(0,3), {memberId:"gpt",content:" "}],
-  [...records.slice(0,3), {memberId:"gpt",content:"主人~"}],
 ]) assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:invalid}),"group"));
+// 身份锁（Jade 2026-12-21）：非小叽称「主人~」/自称串位修回本人，不整轮作废。
+assert.equal(parseDailyChatResponse(JSON.stringify({replies:[...records.slice(0,3),
+  {memberId:"gpt",content:"主人~，我是小叽。"}]}),"group")[3].content,"Jade，我是 GPT。");
 assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:[records[1]]}),"chii"));
 assert.throws(()=>parseDailyChatResponse("not json","group"));
 assert.throws(()=>parseDailyChatResponse(JSON.stringify({replies:[{memberId:"gpt",content:"x".repeat(601)}]}),"gpt"));

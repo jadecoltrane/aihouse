@@ -498,10 +498,11 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     try { return { records: listPrivateDebateRecords() }; } catch { return { records: [] }; }
   },
   async chatVoice({ memberId, text }) {
-    // 四人音色 Jade 2026-12-21 定版：小叽保持原温暖音色；
-    // Gemini=Enduring Mitten（同名 ID，美式/中音域/
-    // Sympathetic），人设活泼不变、语速略快；GPT=Elegant
-    // Pendant（qvd_03858，美式、顺滑、中音域），人设温和；
+    // 四人音色 Jade 2026-12-21 定版：小叽=Mellow Saxophone
+    // （avocado_v2:Lily，美式、顺滑、友好）；Gemini=Enduring
+    // Mitten（同名 ID，美式/中音域/Sympathetic），人设活泼
+    // 不变、语速略快；GPT=Practical Map（vdc_NOID21，美式、
+    // 中音域，先定 Elegant Pendant 后改此音色），人设温和；
     // Grok=她听到的年轻女性、偏高、温柔平静、顺滑、公主
     // 感、美式、中等语速的声音（她先说给 Gemini 后纠正给
     // Grok），音色库美式+Calm+Princess 唯一对应 Tranquil
@@ -509,10 +510,10 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     // 换音色必须同步升 daily-chat.ts 的 VOICE_EPOCH，
     // 旧缓存才不会被复用。
     const voices: Record<string, { voice: string; speed: number }> = {
-      chii: { voice: "avocado_v2:MAI_01_zh_cn_2dcea7d1", speed: 100 },
+      chii: { voice: "avocado_v2:Lily", speed: 100 },
       gemini: { voice: "avocado_v2:vd2_r8_rep500_0140_v068_28k_g5k", speed: 108 },
       grok: { voice: "avocado_v2:qvd_01408", speed: 100 },
-      gpt: { voice: "avocado_v2:qvd_03858", speed: 96 },
+      gpt: { voice: "avocado_v2:vdc_NOID21", speed: 96 },
     };
     const pick = voices[memberId];
     if (!pick) return { data: null, duration: null };

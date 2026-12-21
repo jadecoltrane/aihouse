@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { pickChatSpeakers, planReplyTimes, typingMsFor, stripFaceEmoji, naturalConversationPrompt, validateChatReplies, conversationPrompt } from "../server/src/daily-chat-core.mjs";
+import { pickChatSpeakers, planReplyTimes, typingMsFor, stripFaceEmoji, naturalConversationPrompt, validateChatReplies, conversationPrompt, fixChatIdentity, voiceWorthy } from "../server/src/daily-chat-core.mjs";
 import { sendDailyChat, flushDailyChat, listDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat } from "../server/src/daily-chat-store.ts";
 import * as schema from "../server/src/schema.ts";
 
@@ -46,6 +46,32 @@ const withMedia=validateChatReplies([
 assert.equal(withMedia[0].media.kind,"image");assert.equal(withMedia[1].media,undefined,"one media per round");
 assert.equal(validateChatReplies([{memberId:"chii",content:"清单",media:{kind:"file",name:"清单.md",text:"- 茶"}}],"chii")[0].media.kind,"file");
 assert.equal(validateChatReplies([{memberId:"chii",content:"长".repeat(61),media:{kind:"voice"}}],"chii")[0].media,undefined,"long voice degrades to text");
+// 身份锁（Jade 2026-12-21：GPT 自称小叽）：提示词锁 + 自称串位兜底修，
+// 四人各发一条自报家门，名字必须与 memberId 本人一致。
+assert.match(prompt,/身份锁死：小叽只自称小叽，Gemini 只自称 Gemini，Grok 只自称 Grok，GPT 只自称 GPT/);
+assert.match(naturalConversationPrompt("gpt",false,pickChatSpeakers("gpt",false,rand(.5))),/GPT 只自称 GPT/);
+const selfReports=validateChatReplies([
+  {memberId:"chii",content:"主人~，我是小叽。"},
+  {memberId:"gemini",content:"我是 Gemini，灵感来了。"},
+  {memberId:"grok",content:"哼，我是 Grok。"},
+  {memberId:"gpt",content:"Jade，我是 GPT。"}],"group",{speakerCount:4});
+assert.deepEqual(selfReports.map(r=>r.content),
+  ["主人~，我是小叽。","我是 Gemini，灵感来了。","哼，我是 Grok。","Jade，我是 GPT。"]);
+assert.equal(fixChatIdentity("gpt","主人~，我是小叽，陪你聊天。"),"Jade，我是 GPT，陪你聊天。");
+assert.equal(fixChatIdentity("gpt","这里是小叽。"),"这里是 GPT。");
+assert.equal(fixChatIdentity("chii","我是 GPT。"),"我是小叽。");
+assert.equal(fixChatIdentity("gemini","本 Grok 来啦。"),"本 Gemini 来啦。");
+assert.equal(fixChatIdentity("grok","叫我 Gemini 就好。"),"叫我 Grok 就好。");
+// 第三人称提别人、叫人帮忙不误伤。
+assert.equal(fixChatIdentity("gpt","小叽说得对，我叫小叽来帮忙。"),"小叽说得对，我叫小叽来帮忙。");
+assert.equal(fixChatIdentity("gpt","我不是小叽，我是 GPT。"),"我不是小叽，我是 GPT。");
+// 语音情绪触发（Jade 2026-12-21）：强情绪/想说出口配语音，平淡日常不发。
+assert.match(prompt,/情绪激动的时候、或者自己想用语音说的时候就发语音条/);
+assert.match(prompt,/平淡日常台词不发语音/);
+for (const line of ["哇塞！！真的假的？！","哈哈哈哈笑死我了","哼！气死我了","主人~陪陪我好不好嘛","呜呜，我有点委屈","Jade！听好了，我跟你说"])
+  assert.equal(voiceWorthy(line),true,line);
+for (const line of ["嗯，今天天气不错。","我去倒杯水。","好的，那就这样定。","这件事我记下了！"])
+  assert.equal(voiceWorthy(line),false,line);
 
 const dir=mkdtempSync(join(tmpdir(),"aihouse-natural-chat-")), path=join(dir,"test.db");
 let file=new Database(path);

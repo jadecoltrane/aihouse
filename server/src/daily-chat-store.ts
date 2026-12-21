@@ -46,10 +46,12 @@ function toTurn(row: Row, inputs: Input[], now = Date.now()) {
   const times = deliveryTimes(row, replies.length);
   const visible = times.filter(at => at <= now).length;
   // 打字气泡（Jade 2026-12-21）：下一条未到气泡的打字窗
-  // [到时-打字时长, 到时) 内亮出打字人；排队/生成中单聊
-  // 知道是谁在打，群聊生成中发言人未定、只亮通用气泡。
+  // [到时-打字时长, 到时) 内亮出打字人本人头像+名字。
+  // 群聊不要显示「群聊」：排队/生成中发言人未定就不亮打字
+  // 气泡（客户端只留一句「正在回复…」），等下一条确定了
+  // 再以本人头像亮；单聊知道是谁在打，照常亮本人。
   // 排队期不立刻亮：等一小会儿像真人看见消息再开始打。
-  let typing: { memberId: ChatMember | null } | null = null;
+  let typing: { memberId: ChatMember } | null = null;
   let nextTypingAt: number | null = null;
   const nextReply = replies[visible];
   if (row.status === "complete" && nextReply) {
@@ -57,12 +59,12 @@ function toTurn(row: Row, inputs: Input[], now = Date.now()) {
     if (now >= typingAt) typing = { memberId: nextReply.memberId };
     else nextTypingAt = typingAt;
   } else if (row.kind === "jade" && (row.status === "queued" || row.status === "generating")) {
-    const memberId = row.conversationId === "group" ? null : row.conversationId;
-    if (row.status === "generating") typing = { memberId };
-    else {
-      const typingAt = Math.max(row.createdAt + 1800, (row.readyAt ?? now) - 4500);
-      if (now >= typingAt) typing = { memberId };
+    const typingAt = Math.max(row.createdAt + 1800, (row.readyAt ?? now) - 4500);
+    if (row.conversationId !== "group") {
+      if (row.status === "generating" || now >= typingAt) typing = { memberId: row.conversationId };
       else nextTypingAt = typingAt;
+    } else if (row.status === "queued" && now < typingAt) {
+      nextTypingAt = typingAt;
     }
   }
   return {
@@ -150,7 +152,38 @@ export async function dailyChatUnread(ctx: Ctx) {
       ELSE max(0, (SELECT count(*) FROM json_each(${table.replyTimesJson}) WHERE value <= ${now}) -
         (json_array_length(${table.repliesJson}) - ${table.unreadCount})) END)`
   }).from(table).where(sql`${table.unreadCount} > 0`).groupBy(table.conversationId);
-  return { counts: CHAT_CHANNELS.map(channel => ({ channel, count: Number(rows.find(row => row.channel === channel)?.count ?? 0) })) };
+  // 群聊入口头像（Jade 2026-12-21：群聊不要显示群聊，谁在
+  // 说话就显示谁的头像）：当前正在打字的人优先，否则最近
+  // 一条已送达气泡的说话人；还没人说话时为 null，客户端
+  // 退回小叽（站长）头像，不再用四人拼图。
+  let groupSpeaker: ChatMember | null = null;
+  const [groupRow] = await ctx.db<typeof schema>().select().from(conversations)
+    .where(eq(conversations.id, "group")).limit(1);
+  if (groupRow) {
+    const recent = await ctx.db<typeof schema>().select().from(table)
+      .where(and(eq(table.conversationId, "group"), eq(table.generation, groupRow.generation),
+        eq(table.status, "complete"), ne(table.kind, "work_record")))
+      .orderBy(desc(table.seq)).limit(5);
+    for (const row of recent) {
+      const replies = allReplies(row);
+      const times = deliveryTimes(row, replies.length);
+      const visible = times.filter(at => at <= now).length;
+      const nextReply = replies[visible];
+      if (nextReply && now >= times[visible]! - typingMsFor(nextReply)) {
+        groupSpeaker = nextReply.memberId;
+        break;
+      }
+      if (visible > 0) {
+        groupSpeaker = replies[visible - 1]!.memberId;
+        break;
+      }
+    }
+  }
+  return { counts: CHAT_CHANNELS.map(channel => ({
+    channel,
+    count: Number(rows.find(row => row.channel === channel)?.count ?? 0),
+    speaker: channel === "group" ? groupSpeaker : null,
+  })) };
 }
 
 export async function markDailyChatRead(ctx: Ctx, { channel, generation, seqs, reads }: ReadRequest) {

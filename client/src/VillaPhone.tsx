@@ -5,7 +5,7 @@ import { AgendaPanel } from "./Agenda";
 import { ChatUnreadBadge, DailyChat, chatLabel, useDailyChatUnread } from "./DailyChat";
 import { RESIDENT_IDS } from "./galgame";
 import type { DayPhase, RoomName } from "./houseConfig";
-import { GroupHead, MemberHead, type Figure } from "./team";
+import { MemberHead, type Figure } from "./team";
 import { TeamBar, useBoard } from "./TeamBar";
 import { VillaSurface } from "./VillaSheet";
 import type { MemberChatId } from "./villaInteraction";
@@ -142,6 +142,9 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
   const {query,projects,meetings}=useBoard(true,tab==="工作台");
   const unread=useDailyChatUnread();
   const count=(id:Channel)=>id==="agenda"?meetings:unread.data?.counts.find(c=>c.channel===id)?.count ?? 0;
+  // 群聊入口头像（Jade 2026-12-21）：谁在说话就显示谁的头像，
+  // 不显示群聊拼图；还没人说话时退回站长小叽。
+  const groupSpeaker=unread.data?.counts.find(c=>c.channel==="group")?.speaker ?? "chii";
   const messages=unread.data?.counts.reduce((n,c)=>n+c.count,0) ?? 0;
   const [visited,setVisited]=useState(()=>new Set<PhoneTab>([initialTab]));
   function visit(next:PhoneTab) {
@@ -239,7 +242,7 @@ export function VillaPhone({initialTab,onClose,details,settings,phase,ambience,.
           <div className="phone-channels">
             <nav className="phone-chat-people" aria-label="聊天频道">
               {RESIDENT_IDS.map(id=>channelButton(id,<MemberHead figure={figures[id]} size={31} status="idle"/>))}
-              {channelButton("group",<GroupHead size={31}/>)}
+              {channelButton("group",<MemberHead figure={figures[groupSpeaker]} size={31} status="idle"/>)}
               {channelButton("agenda",<ChannelIcon kind="meeting"/>)}
               <button type="button" disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"/></button>
             </nav>

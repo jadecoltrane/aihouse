@@ -26,16 +26,17 @@ export function stripFaceEmoji(text:string){
  return text.replace(FACE_EMOJI,"").replace(/[ \t]{2,}/g," ").trim()||"嗯";
 }
 
-/** 打字气泡：头像 + 名字 + 三个跳动的点（微信式正在输入）。
- *  member 为空是群聊生成中、发言人未定，只亮气泡不冒认人。 */
-export function TypingBubble({member}:{member:string|null}){
- const figure=member?figures[member]:undefined;
- return <article className={"villa-chat-row villa-chat-row-ai villa-chat-typing"+(member?" villa-chat-member-"+member:"")}
-   role="status" aria-label={(member?(CHAT_NAMES[member]??member):"大家")+"正在输入"}>
+/** 打字气泡：谁在说话就显示谁的头像 + 名字 + 三个跳动的点
+ *  （微信式正在输入，Jade 2026-12-21：群聊不要显示「群聊」）。
+ *  发言人未定时服务端不给 typing，这里只接确定的人。 */
+export function TypingBubble({member}:{member:string}){
+ const figure=figures[member];
+ return <article className={"villa-chat-row villa-chat-row-ai villa-chat-typing villa-chat-member-"+member}
+   role="status" aria-label={(CHAT_NAMES[member]??member)+"正在输入"}>
    {figure?<MemberHead figure={figure} status="idle" size={32}/>
-     :<span className="villa-chat-initial" aria-hidden="true">{member?(CHAT_NAMES[member]??member).slice(0,1):"…"}</span>}
+     :<span className="villa-chat-initial" aria-hidden="true">{(CHAT_NAMES[member]??member).slice(0,1)}</span>}
    <div className="villa-chat-col">
-     <small>{member?(CHAT_NAMES[member]??member):"群聊"}</small>
+     <small>{CHAT_NAMES[member]??member}</small>
      <div className="villa-chat-message villa-typing-dots" aria-hidden="true"><i/><i/><i/></div>
    </div>
  </article>;
@@ -52,16 +53,19 @@ let playingVoice:HTMLAudioElement|null=null;
  *  可展开转文字。音频是服务端 AI 合成的自然语音（四人各
  *  一音色），不是浏览器机械音。
  *
- *  播放修法（Jade 2026-12-21：语音还是听不到）：旧版用游离
- *  在 DOM 外的 new Audio(直链) 播，且失败被静默吞掉、坏掉的
- *  元素还一直复用，点多少次都没声。现在播放器挂在页面里，
- *  点开先把音频字节取回页面、用本地 object URL 播（与每日
- *  一曲同一条已验证能听的路），取字节失败退回直链；播放被
- *  拒或出错时在气泡下明说并可点重试，不再装没事。 */
+ *  播放修法（Jade 2026-12-21）：播放器挂在页面里。首点
+ *  闪「没播出来」再点才行，是因为旧版点开先异步取字节、
+ *  取完才 play()，手势上下文已过期被浏览器拒，错误提示
+ *  又抢先于重试。现在：气泡进视口就预取字节换成本地
+ *  object URL 就绪；点击时在手势里同步 play()（不先
+ *  await 任何东西）；首播被拒则内部自动重试（等 canplay
+ *  再播、取字节换源再播、退回直链再播），全部失败才显示
+ *  没播出来，绝不先闪错误。 */
 export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kind:"voice"}>;transcript:string}){
  const audio=useRef<HTMLAudioElement|null>(null);
+ const wrap=useRef<HTMLSpanElement|null>(null);
  const objectUrl=useRef<string|null>(null);
- const loaded=useRef(false);
+ const started=useRef(false);
  const [playing,setPlaying]=useState(false);
  const [loading,setLoading]=useState(false);
  const [failed,setFailed]=useState(false);
@@ -70,65 +74,105 @@ export function VoiceBubble({media,transcript}:{media:Extract<ChatMediaView,{kin
  const duration=Math.max(1,Math.round(media.duration));
  useEffect(()=>()=>{audio.current?.pause();if(playingVoice===audio.current)playingVoice=null;
    if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);},[]);
- const start=async()=>{
-   const el=audio.current;
-   if(!el||!media.url)return;
-   if(playingVoice&&playingVoice!==el)playingVoice.pause();
-   playingVoice=el;
-   if(el.ended)el.currentTime=0;
-   try{await el.play();}
-   catch{
-     // 手势窗口过期被拒时媒体本身没坏：等能播了再试一次，
-     // 还不行就停在已加载状态，再点一下直接播。
-     if(!el.error&&el.readyState<3){
-       await new Promise<void>(resolve=>{
-         const done=()=>resolve();
-         el.addEventListener("canplay",done,{once:true});
-         window.setTimeout(done,1500);
-       });
-       try{await el.play();return;}catch{/* 落到下面判错 */}
+ const fetchBytes=async()=>{
+   if(objectUrl.current)return objectUrl.current;
+   if(!media.url)throw new Error("no voice url");
+   const res=await fetch(media.url);
+   if(!res.ok)throw new Error("voice fetch "+res.status);
+   const blob=await res.blob();
+   objectUrl.current=URL.createObjectURL(
+     blob.type?blob:new Blob([blob],{type:"audio/mpeg"}));
+   return objectUrl.current;
+ };
+ // 预取：气泡进视口就把字节取回页面换好源，点击时媒体已
+ // 就绪、同步 play 不被手势窗口卡。预取失败不提示，点击
+ // 时还有直链首播 + 内部重试兜底。
+ useEffect(()=>{
+   const node=wrap.current;
+   if(!node||!media.url||typeof IntersectionObserver==="undefined")return;
+   let cancelled=false;
+   const io=new IntersectionObserver(entries=>{
+     if(!entries.some(e=>e.isIntersecting))return;
+     io.disconnect();
+     void fetchBytes().then(url=>{
+       const el=audio.current;
+       if(cancelled||!el||started.current||!el.paused||el.currentTime>0)return;
+       el.src=url;
+       el.load();
+     }).catch(()=>{/* 点击时再走内部重试 */});
+   },{rootMargin:"200px"});
+   io.observe(node);
+   return ()=>{cancelled=true;io.disconnect();};
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[media.url]);
+ const waitCanPlay=(el:HTMLAudioElement)=>new Promise<void>(resolve=>{
+   if(el.readyState>=3){resolve();return;}
+   const done=()=>resolve();
+   el.addEventListener("canplay",done,{once:true});
+   window.setTimeout(done,2500);
+ });
+ const recover=async(el:HTMLAudioElement)=>{
+   // 内部重试全程不显示错误：等就绪再播 → 取字节换源再播
+   // → 退回直链再播。只有三条路都失败才许提示没播出来。
+   setLoading(true);
+   try{
+     try{await waitCanPlay(el);await el.play();return;}catch{/* 下一条路 */}
+     try{
+       el.src=await fetchBytes();
+       el.load();
+       await waitCanPlay(el);
+       await el.play();
+       return;
+     }catch{/* 下一条路 */}
+     if(media.url&&el.src!==media.url){
+       el.src=media.url;
+       el.load();
+       await waitCanPlay(el);
+       await el.play();
+       return;
      }
-     if(el.error){loaded.current=false;setFailed(true);}
+     throw new Error("voice playback failed");
+   }catch{
      setPlaying(false);
+     setFailed(true);
+   }finally{
+     setLoading(false);
    }
  };
- const toggle=async()=>{
+ const toggle=()=>{
    const el=audio.current;
    if(!el||!media.url||loading)return;
    if(playing){el.pause();return;}
    setFailed(false);
-   if(loaded.current&&!el.error){await start();return;}
-   setLoading(true);
-   try{
-     const res=await fetch(media.url);
-     if(!res.ok)throw new Error("voice fetch "+res.status);
-     const blob=await res.blob();
-     if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);
-     objectUrl.current=URL.createObjectURL(
-       blob.type?blob:new Blob([blob],{type:"audio/mpeg"}));
-     el.src=objectUrl.current;
-   }catch{
-     // 取字节失败退回直链播，至少还有一条路。
-     el.src=media.url;
-   }
-   loaded.current=true;
-   setLoading(false);
-   await start();
+   if(playingVoice&&playingVoice!==el)playingVoice.pause();
+   playingVoice=el;
+   started.current=true;
+   if(el.ended)el.currentTime=0;
+   if(!el.src)el.src=objectUrl.current??media.url;
+   // 关键：play() 必须在点击手势里同步调用，前面不 await
+   // 取字节/等就绪，否则手势上下文过期首点必被拒。
+   let first:Promise<void>;
+   try{first=Promise.resolve(el.play());}
+   catch{first=Promise.reject(new Error("play rejected"));}
+   void first.catch(()=>recover(el));
  };
  const bars=[5,9,13,8,15,11,7,14,10,6,12,9,15,8,11,7,13,10,6,12];
  const lit=Math.round(progress*bars.length);
- return <span className="villa-voice-wrap">
-   <audio ref={audio} preload="none" hidden
+ return <span className="villa-voice-wrap" ref={wrap}>
+   <audio ref={audio} src={media.url} preload="metadata" hidden
      onPlay={()=>setPlaying(true)}
      onPause={()=>setPlaying(false)}
      onEnded={()=>{setPlaying(false);setProgress(0);if(playingVoice===audio.current)playingVoice=null;}}
      onTimeUpdate={e=>{const el=e.currentTarget;
        if(el.duration>0)setProgress(Math.min(1,el.currentTime/el.duration));}}
-     onError={()=>{if(loaded.current){loaded.current=false;setPlaying(false);setFailed(true);}}}/>
+     onError={e=>{setPlaying(false);
+       // 起播阶段的 error 不抢先提示：内部重试还没跑完。
+       // 已播出一段中途断掉才是真失败，这时才明说。
+       if(e.currentTarget.currentTime>0.5)setFailed(true);}}/>
    <button type="button" className={"villa-voice"+(playing?" is-playing":"")}
      style={{width:Math.min(210,96+duration*9)+"px"}}
      aria-label={(playing?"暂停":loading?"语音加载中":"播放")+"语音，"+duration+"秒"} aria-pressed={playing}
-     disabled={!media.url||loading} onClick={()=>void toggle()}>
+     disabled={!media.url||loading} onClick={toggle}>
      <span className="villa-voice-icon" aria-hidden="true">{playing
        ?<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
        :<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .9 1 1.5 1.8 1L20 13a1.2 1.2 0 0 0 0-2L8.8 3.8C8 3.3 7 3.9 7 4.8Z"/></svg>}</span>

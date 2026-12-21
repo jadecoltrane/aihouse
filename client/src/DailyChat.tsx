@@ -468,7 +468,7 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
   const lastReply=compact ? latest.flatMap(t=>t.replies).filter(r=>r.memberId===channel).at(-1) : undefined;
   const failed=!!compact && (pending.some(item=>item.state==="failed") || latest.some(t=>t.retryable && t.status!=="complete"));
   const preview=failed?"有消息未送达，点开重试"
-    :typing?(typing.memberId?(CHAT_NAMES[typing.memberId]??typing.memberId):"大家")+"正在输入…"
+    :typing?(CHAT_NAMES[typing.memberId]??typing.memberId)+"正在输入…"
     :queued||generating?"正在回复…"
     :lastReply?.media?.kind==="voice"?"[语音] "+lastReply.media.duration+"″"
     :lastReply?.media?.kind==="image"?"[图片] "+stripFaceEmoji(lastReply.content)
@@ -513,6 +513,8 @@ function Conversation({channel,generation,seedDraft,query,compact,onExpand,clear
       </div>)}
       {hasNewer && <button type="button" className="room-expand" disabled={loadingOlder} onClick={() => void loadPage(false)}>查看较新的聊天</button>}
       {!historical && typing && <TypingBubble member={typing.memberId} />}
+      {!historical && !typing && (queued || generating) &&
+        <p className="daily-chat-waiting" role="status">正在回复…</p>}
       {error && <p role="alert" className="round-warning">{error}</p>}
     </div>
     {historical && <button className="daily-chat-latest" type="button" disabled={loadingOlder || confirmClear} onClick={goLatest}>{hasNewer ? "有更新 · " : ""}回到最新消息 ↓</button>}

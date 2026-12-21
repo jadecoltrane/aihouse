@@ -1,7 +1,7 @@
 import * as schema from "./schema";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { readDailyAttachment, listDailyChat, sendDailyChat, flushDailyChat, dailyChatUnread, markDailyChatRead, clearDailyChat, catchUpDailyChat, type Generator } from "./daily-chat-store";
-import { naturalConversationPrompt, validateChatReplies } from "./daily-chat-core.mjs";
+import { naturalConversationPrompt, validateChatReplies, voiceWorthy } from "./daily-chat-core.mjs";
 import { privileged } from "@space/privileged";
 const channelShape = z.enum(["group", "chii", "gemini", "grok", "gpt"]);
 const generationShape = z.number().int().nonnegative();
@@ -19,18 +19,20 @@ const turnShape = z.object({
   inputs: z.array(z.object({ attachmentName:z.string().optional(), requestId: z.string(), message: z.string(), createdAt: z.number() })),
   status: z.enum(["queued", "generating", "failed", "complete"]),
   replies: z.array(replyShape), replyCount: z.number(), nextReplyAt: z.number().nullable(), readyAt: z.number().nullable(),
-  // 打字气泡：谁正在打（群聊生成中未知发言人时 memberId 为空）、
-  // 何时开始亮（未来时刻客户端到点再拉一次）。
-  typing: z.object({ memberId: memberShape.nullable() }).nullable(),
+  // 打字气泡：谁正在打就亮谁的头像+名字（群聊生成中发言人
+  // 未定时不亮，绝不显示「群聊」）、何时开始亮（未来时刻
+  // 客户端到点再拉一次）。
+  typing: z.object({ memberId: memberShape }).nullable(),
   nextTypingAt: z.number().nullable(),
   createdAt: z.number(), completedAt: z.number().nullable(), retryable: z.boolean(),
 });
 
 /** 音色版本：某人换音色时把他的 epoch +1，缓存键随之换新，
  *  旧音色的缓存 blob 不再被命中复用（2026-12-21 定版：
- *  Grok 公主感音色、GPT Elegant Pendant、Gemini Enduring
- *  Mitten，三人 epoch 升到 2；小叽未换）。 */
-const VOICE_EPOCH: Record<string, number> = { gemini: 2, grok: 2, gpt: 2 };
+ *  小叽 Mellow Saxophone、Grok 公主感音色、Gemini Enduring
+ *  Mitten 三人 epoch 2；GPT 先 Elegant Pendant 后改
+ *  Practical Map，epoch 升到 3，含 Elegant 那批一并失效）。 */
+const VOICE_EPOCH: Record<string, number> = { chii: 2, gemini: 2, grok: 2, gpt: 3 };
 async function voiceKey(memberId: string, text: string) {
   const epoch = VOICE_EPOCH[memberId] ?? 1;
   const digest = await crypto.subtle.digest("SHA-256",
@@ -56,21 +58,20 @@ function generator(ctx: Ctx): Generator {
     // 再把图片/语音的字节真正生成出来；生成失败只丢媒体、
     // 留文字，不让整轮聊天作废。
     const replies = validateChatReplies(result.replies, channel, { speakerCount: selection.count });
-    // 语音保底（Jade 2026-12-21：聊天语音听不到、频率别太低）：
-    // 模型只靠提示词经常整轮不发语音，她就一直听不到。Jade
-    // 明说要语音时这轮必发；最近两轮都没语音时，这轮把一句
-    // 短回复改成语音条，保证大约每三轮至少听得到一条。
+    // 语音触发（Jade 2026-12-21 定）：情绪激动或想说出口时
+    // 发语音条，平淡日常不发——不再按每几轮配额硬塞。模型
+    // 先按提示词判断情绪/意图自己配；漏配时服务端认强情绪
+    // 台词兜底配上。Jade 明说要语音时这轮必发（保底保留）。
     if (!replies.some(r => r.media?.kind === "voice")) {
       const askedVoice = messages.some(m => /语音|听听|听一下|听个|发个声|说句话|念给我|读给我/.test(m));
-      const recentVoice = history.slice(-2).some(t =>
-        t.replies.some(r => r.content.startsWith("[语音]")));
-      if (askedVoice || !recentVoice) {
-        const target = replies
+      const emotional = replies.find(r => voiceWorthy(r.content));
+      if (askedVoice || emotional) {
+        const target = emotional ?? replies
           .filter(r => r.content.length <= 60)
           .sort((a, b) => a.content.length - b.content.length)[0];
         if (target) {
           // 整轮最多一条非文字：已有图片/文件时，Jade 要语音
-          // 就让语音顶掉它；只是保底时不抢图片/文件的轮次。
+          // 就让语音顶掉它；情绪兜底不抢图片/文件的轮次。
           const other = replies.find(r => r.media && r !== target);
           if (askedVoice || !other) {
             if (other) delete other.media;
@@ -154,9 +155,9 @@ export const dailyChatActions = {
     async handler(ctx, { channel, generation, seq }) { return flushDailyChat(ctx, channel, generator(ctx), Date.now, Math.random, { generation, seq }); },
   }),
   dailyChatUnread: defineAction({
-    description: "Read persisted unread counts for arrived bubbles in the five private conversations.",
+    description: "Read persisted unread counts for arrived bubbles in the five private conversations, plus the group chat's current/last speaker for its avatar.",
     request: z.object({}),
-    response: z.object({ counts: z.array(z.object({ channel: channelShape, count: z.number() })) }),
+    response: z.object({ counts: z.array(z.object({ channel: channelShape, count: z.number(), speaker: memberShape.nullable() })) }),
     handler: dailyChatUnread,
   }),
   markDailyChatRead: defineAction({

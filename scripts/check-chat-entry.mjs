@@ -28,8 +28,12 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.match(phone, /<DailyChat channel=\{id\} seedDraft=\{step\?\.member===id\?step:undefined\}/);
   // One avatar row (Jade 2026-12-20): residents, then group/meeting as
   // round avatars after GPT, moments in the same row; no capsule row and
-  // no big channel title above the thread.
-  assert.match(phone, /channelButton\("group",<GroupHead size=\{31\}\/>\)/);
+  // no big channel title above the thread. Group avatar is whoever is
+  // speaking (Jade 2026-12-21), never a group collage.
+  assert.match(phone, /channelButton\("group",<MemberHead figure=\{figures\[groupSpeaker\]\} size=\{31\} status="idle"\/>\)/);
+  assert.doesNotMatch(phone, /GroupHead/);
+  assert.doesNotMatch(source("VillaChat.tsx"), /"群聊"|"大家"/);
+  assert.doesNotMatch(source("DailyChat.tsx"), /大家正在输入/);
   assert.match(phone, /channelButton\("agenda",<ChannelIcon kind="meeting"\/>\)/);
   assert.match(phone, /chat\("agenda",m.id\)/);
   assert.match(phone, /disabled title="暂未开放" aria-label="朋友圈"><ChannelIcon kind="moments"\/>/);
@@ -71,6 +75,13 @@ test("avatars open personal chat directly; group has a phone entrance; workbench
   assert.equal((chat.match(/api\.sendDailyChat\(/g) ?? []).length, 1);
   assert.match(chat, /t\.replies\.forEach/);
   const bubbles = source("VillaChat.tsx");
+  // Voice first tap (Jade 2026-12-21): prefetch on view, synchronous
+  // play() in the gesture, internal retries before any error shows.
+  assert.match(bubbles, /IntersectionObserver/);
+  assert.match(bubbles, /first=Promise\.resolve\(el\.play\(\)\)/);
+  assert.match(bubbles, /void first\.catch\(\(\)=>recover\(el\)\)/);
+  assert.doesNotMatch(bubbles, /onError=\{\(\)=>\{if\(loaded/);
+  assert.match(bubbles, /currentTime>0\.5\)setFailed\(true\)/);
   assert.match(bubbles, /villa-chat-row-own/);
   assert.match(bubbles, /villa-chat-member-"\+member/);
   assert.match(bubbles, /own&&<span className="villa-chat-initial villa-chat-initial-jade">J<\/span>/);
