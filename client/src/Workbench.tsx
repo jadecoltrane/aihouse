@@ -1,3 +1,4 @@
+import { useWorkbenchProgress, workbenchCardsKey } from "./workbenchQueries";
 import { decisionLabel, validateSteps } from "./workbenchPolicy";
 import { parseSummaryItems } from "../../server/src/workbench-items";
 import { belongsToStep, consentLabel, currentPulse, nextPulseExpiry, reportTime, nextPlan, projectState, recentChanges } from "./progress";
@@ -147,7 +148,7 @@ function HarvestBox({ card }: { card: Card }) {
         answer: kind,
         designerNote: kind === "keep" && note.trim() ? note.trim().slice(0, 300) : undefined,
       });
-      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      await qc.invalidateQueries({ queryKey:workbenchCardsKey });
       await qc.invalidateQueries({ queryKey: ["workbenchHistory"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : "没存上，刷新后再试。");
@@ -224,7 +225,7 @@ function WorkbenchCard({ card, repo }: { card: Card; repo: string }) {
   const stripe = cardStripeState(card);
 
   async function refresh() {
-    await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+    await qc.invalidateQueries({ queryKey:workbenchCardsKey });
     await qc.invalidateQueries({ queryKey: ["workbenchHistory"] });
   }
   async function markSeen() {
@@ -609,7 +610,7 @@ function ProjectRegisterForm({
         currentOwner: ownerRoute(owner),
         milestoneInterval: 3,
       });
-      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      await qc.invalidateQueries({ queryKey:workbenchCardsKey });
       await qc.invalidateQueries({ queryKey: ["workbenchHistory"] });
       await qc.invalidateQueries({ queryKey: ["workbenchProjects"] });
       onSaved(saved.name);
@@ -772,13 +773,13 @@ function ProjectProgressCard({ project, waiting, onStepChat, pending, history, p
     setError("");
     try {
       await api.updateWorkbenchProject({ id: project.id, expectedRevision: project.revision, ...patch });
-      await qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      await qc.invalidateQueries({ queryKey:workbenchCardsKey });
       await qc.invalidateQueries({ queryKey: ["workbenchHistory"] });
       await qc.invalidateQueries({ queryKey: ["workbenchProjects"] });
       setEditingSteps(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "没更新上，刷新后再试。");
-      void qc.invalidateQueries({ queryKey: ["workbenchCards"] });
+      void qc.invalidateQueries({ queryKey:workbenchCardsKey });
     } finally {
       setBusy(false);
     }
@@ -1018,11 +1019,7 @@ function useReportTime(pulses: Pulse[] | undefined, serverTime:number | undefine
 }
 
 export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: ProjectDraft; onStepChat?: (memberId: MemberChatId, text: string) => void } = {}) {
-  const query = useQuery({
-    queryKey: ["workbenchCards"], queryFn: () => api.listWorkbenchCards({}),
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
-    staleTime: 15000, gcTime: 30 * 60000,
-  });
+  const {query,refreshProgress}=useWorkbenchProgress();
   const [view, setView] = useState<"home" | "project" | "new" | "review">(initialDraft ? "new" : "home");
   const [project, setProject] = useState("");
   const [draft, setDraft] = useState<ProjectDraft | undefined>(initialDraft);
@@ -1104,7 +1101,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     setFocused(id); setReturnView(view==="project"?"project":"home"); navigate("review");
   }
   const back = <button className="round-back wb-sticky-back" onClick={() => navigate("home",true)}>‹ 返回工作台</button>;
-  const error = (query.isError || query.data?.syncDelayed) && <p role="alert">{query.data ? "进度暂时没同步上，显示上次记录。" : "工作台暂时没打开。"}<button onClick={() => void query.refetch()}>再试一次</button></p>;
+  const error = (query.isError || query.data?.syncDelayed) && <p role="alert">{query.data ? "进度暂时没同步上，显示上次记录。" : "工作台暂时没打开。"}<button onClick={() => void refreshProgress()}>再试一次</button></p>;
   if (view === "new") return <div ref={root} className="wb-panel">{back}<ProjectRegisterForm initialDraft={draft} onCancel={() => setView("home")} onSaved={openProject}/></div>;
   if (view==="review") {
     const card=cards.find(c=>c.id===focused) ?? history.data?.cards.find(c=>c.id===focused);
@@ -1177,7 +1174,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
     {query.data && !delayed && <div className="wb-home-actions">
       <small role="status">上次同步 · {stamp(query.dataUpdatedAt)}</small>
       <button type="button" className="room-expand" disabled={query.isFetching}
-        onClick={() => void query.refetch()}>{query.isFetching ? "同步中…" : "刷新进度"}</button>
+        onClick={() => void refreshProgress()}>{query.isFetching ? "同步中…" : "刷新进度"}</button>
     </div>}
     {count>0 && <section className="wb-inbox">
       <h3>等你拍板 · {count}</h3>

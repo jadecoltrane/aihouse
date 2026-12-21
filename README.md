@@ -32,8 +32,9 @@
 
 ## 运行资源和验证
 
-四个角色使用静态站姿。打包环境需提供同源 GLB，路径和版本见[模型交接](docs/models/README.md)。克隆仓库不会下载运行模型或平台 SDK。参考图和原始模型按[素材规范](docs/plan/repository-assets.md)在仓库外维护。
+手机总览用远景图集，点人物才加载单人近景；桌面沿用旧 GLB。打包需要八份同源 GLB，路径见[模型交接](docs/models/README.md)。克隆仓库不会下载运行模型或平台 SDK。参考图和原始模型按[素材规范](docs/plan/repository-assets.md)在仓库外维护。
 
+- `bun run check:core` 是手机、聊天、工作台和派活的统一离线入口；[平台与真机验收](docs/README.md#验证入口)另行执行。
 - `bun run check:scene` 检查场景类型和别墅规范。
 - `bun run check:spatial` 检查空间、人物站位与相邻区域。
 - `bun scripts/check-resident-loading.mjs` 离线检查加载顺序、请求失败和退出清理。

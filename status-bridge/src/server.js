@@ -20,12 +20,13 @@ import {createDispatchWebLeases} from "./dispatch-web-leases.mjs";
 import {createLocalDispatchQueue} from "./dispatch-local-queue.mjs";
 import {createHostAutostart} from "./host-autostart.mjs";
 import {createWorkbenchDecisionPoller,createDecisionRouter} from "./workbench-decisions.mjs";
+import {createWorkbenchSync} from "./workbench-sync.mjs";
 import {createPipelineLauncher} from "./pipeline-runner.mjs";
 import {repoRoot} from "./pipeline-host.mjs";
 import {pruneConsumedEvidence} from "./evidence-retention.mjs";
 const room = createRoomService();
 const hostQueue=createHostQueue({project:projectBridgeCall,debate:debateBridgeCall,...(process.env.ROOM_DISPATCH_TASKS==="1"?{dispatch:(...args)=>createDispatchRelay()(...args)}:{}),dir:process.env.ROOM_HOST_QUEUE_DIR||fileURLToPath(new URL("../.host-claims/",import.meta.url))});
-let dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer,evidenceTimer;
+let dispatchTimer,dispatchWorker,dispatchWebLeases,localQueueTimer,localQueue,autoTimer,hostAutostart,workbenchTimer,evidenceTimer,workbenchSyncTimer,workbenchSync;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -161,6 +162,14 @@ server.listen(PORT, HOST, () => {
   const router=createDecisionRouter({stateDir,launchPipeline:createPipelineLauncher({stateDir,log}),log});
   const poller=createWorkbenchDecisionPoller({stateDir,log,onDecision:(e)=>router.routeDecision(e)});
   void poller.tick();workbenchTimer=setInterval(()=>void poller.tick(),5000);workbenchTimer.unref();
+  // Pull reports independently of the phone and the legacy dispatch switch.
+  if(process.env.ROUND_TABLE_SPACE_RELAY_URL && process.env.ROUND_TABLE_TOKEN_CHII){
+    try{
+      workbenchSync=createWorkbenchSync({log});
+      void workbenchSync.tick();
+      workbenchSyncTimer=setInterval(()=>void workbenchSync.tick(),15000);workbenchSyncTimer.unref();
+    }catch{log.warn("[workbench] background sync relay is not configured correctly");}
+  }
   // Local files only. Check daily without waking a model or touching cloud storage.
   const day=24*60*60*1000;
   let pruning=false;
@@ -176,7 +185,7 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   log.info(`[status-bridge] ${signal}, shutting down`);
-  clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);dispatchWebLeases?.stop();hostAutostart?.stop();
+  clearInterval(dispatchTimer);clearInterval(localQueueTimer);clearInterval(autoTimer);clearInterval(workbenchTimer);clearInterval(evidenceTimer);clearInterval(workbenchSyncTimer);void workbenchSync?.stop();dispatchWebLeases?.stop();hostAutostart?.stop();
   const finish=()=>{bridge.stop();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();};
   const stops=[dispatchWorker?.stop(),localQueue?.stop()].filter(Boolean);
   if(stops.length)void Promise.allSettled(stops).finally(finish);else finish();

@@ -1,3 +1,4 @@
+import { useWorkbenchCards } from "./workbenchQueries";
 import { memo, useMemo, useRef } from "react";
 import { ownerSeat, OWNER_OPTIONS } from "./workbenchOwners";
 import { useQuery } from "@tanstack/react-query";
@@ -11,11 +12,7 @@ import {dockRing} from "./villaInteraction";
 // Both surfaces share one reminder cache. While the workbench is visible,
 // subscribe to its full query so decisions update the badges immediately.
 export function useBoard(enabled = true, full = false) {
-  const query = useQuery({
-    queryKey: full ? ["workbenchCards"] : ["workbenchCards","summary"],
-    queryFn: () => api.listWorkbenchCards(full ? {} : {summary:true}),
-    enabled, staleTime:15000, refetchOnWindowFocus:false, refetchOnReconnect:false,
-  });
+  const query=useWorkbenchCards(full,enabled);
   return {query,projects:query.data?.pendingCount ?? 0,meetings:query.data?.meetingCount ?? 0};
 }
 

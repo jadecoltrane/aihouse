@@ -5,9 +5,11 @@
   "packageManager": "bun@1.3.10",
   "scripts": {
     "typecheck": "bun x tsc --noEmit -p client/tsconfig.json && bun x tsc --noEmit -p server/tsconfig.json",
-    "check:quick:ui": "bun scripts/check-sky-seam.mjs && bun test ./scripts/check-chat-entry.mjs",
+    "check:quick:ui": "bun test ./scripts/check-villa-ui.mjs ./scripts/check-chat-entry.mjs && bun scripts/check-sky-seam.mjs",
     "check:quick:voice": "bun scripts/check-chat-voice.mjs",
     "check:quick:chat": "bun run check:quick:voice && bun scripts/check-daily-chat.mjs && bun scripts/check-natural-chat.mjs && bun scripts/check-chat-rhythm.mjs",
+    "check:core:node": "node --test scripts/check-workbench-team.mjs scripts/check-workbench-clock.mjs scripts/check-ai-preflight.mjs status-bridge/test/dispatch-worker.test.mjs status-bridge/test/dispatch-local-queue.test.mjs status-bridge/test/dispatch-delivery.test.mjs status-bridge/test/workbench-sync.test.mjs",
+    "check:core": "bun run check:quick:ui && bun run check:quick:chat && bun run check:core:node",
     "check:quick:preview": "bun scripts/check-villa-preview.mjs && bun scripts/check-scene-budget.mjs && bun scripts/check-sky-seam.mjs",
     "check:scene": "bun x tsc -p client/tsconfig.scene.json && bun run check:villa-standards",
     "check:scene:diagnostics": "bun scripts/check-villa-standards.mjs --profile diagnostics",

@@ -22,10 +22,9 @@ and several AIs edit it in turn, so:
 
 - Before editing, fetch and pull the latest `origin/main` first — never
   write code on top of a stale checkout.
-- After an edit is built and published, commit the source change and push
-  it to `origin/main` in the same round (pull/rebase again right before
-  pushing, in case the owner or another AI pushed meanwhile). A change
-  that only lives locally is not delivered.
+- Follow [WORKFLOW.md](WORKFLOW.md) for approval, checks and pushing. Recheck
+  the exact source against `origin/main` before pushing. The stationmaster's
+  platform release and receipt are separate; a source push does not publish the space.
 
 ## This artifact's data
 

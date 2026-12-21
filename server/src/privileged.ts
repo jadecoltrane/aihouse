@@ -307,6 +307,7 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     const state = resolveWorkbenchStateDir();
     const dir=state+"/workbench-report-queue";
     const reports: unknown[]=[];
+    if(!existsSync(state))return {reports:[{__kind:"syncDelayed"}]};
     // Only return id + delivery state, never private decision text or host errors.
     try {
       const file = state + "/workbench-decisions.json";
@@ -323,9 +324,13 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     } catch { reports.push({__kind:"syncDelayed"}); }
     try {
       for(const name of readdirSync(dir).filter(n=>/^W-[0-9a-f]{32}\.json$/.test(n)).sort().slice(0,20)){
-        try {const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));if(report.id+".json"===name)reports.push(report);}catch{}
+        try {
+          const report=JSON.parse(readFileSync(dir+"/"+name,"utf8"));
+          if(report.id+".json"===name)reports.push(report);
+          else reports.push({__kind:"syncDelayed"});
+        }catch{reports.push({__kind:"syncDelayed"});}
       }
-    }catch{}
+    }catch(err){if((err as NodeJS.ErrnoException).code!=="ENOENT")reports.push({__kind:"syncDelayed"});}
     const pulses = state + "/workbench-pulses";
     const paths = [state + "/workbench-heartbeat.json"];
     try {

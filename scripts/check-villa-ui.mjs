@@ -1,3 +1,4 @@
+import {sheetLayout} from "../client/src/sheetLayout.ts";
 import {createVillaPicking} from "../client/src/villaPicking.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -227,17 +228,26 @@ test("galgame step-5 reservations stay light: five seams, no gameplay, no入口"
 test("phone uses one header, full-width chat and workbench-only task reminders",async()=>{
  const {readFile}=await import("node:fs/promises");
  const read=(name)=>readFile(new URL("../client/src/"+name,import.meta.url),"utf8");
- const [phone,css]=await Promise.all([read("VillaPhone.tsx"),read("villaUI.css")]);
+ const [phone,css,surface]=await Promise.all([read("VillaPhone.tsx"),read("villaUI.css"),read("VillaSheet.tsx")]);
  assert.equal((phone.match(/aria-label="收起手机，返回别墅"/g)??[]).length,1);
  assert.doesNotMatch(phone,/<time>|phone-chat>\s*<nav/);
- assert.match(phone,/aria-label="私聊"/);
- assert.match(phone,/aria-label="群频道"/);
+ // Current phone uses one row of four resident avatars, then group and
+ // meeting. The outdated separate private/group nav labels were removed.
+ assert.match(phone,/aria-label="聊天频道"[\s\S]*?RESIDENT_IDS\.map[\s\S]*?channelButton\("group"[\s\S]*?channelButton\("agenda"/);
+ assert.match(phone,/const tabs = \["主页","工作台","聊天室"\] as const/);
+ assert.match(phone,/<WeatherHeader \{\.\.\.weather\}\/>[\s\S]*?aria-label="更多设置"/);
  assert.match(phone,/<HousePreview phase=\{phase\}/);
  const home=phone.slice(phone.indexOf('visited.has("主页")'),phone.indexOf('visited.has("工作台")'));
  assert.doesNotMatch(home,/待拍板|待决定/);
  assert.match(phone,/aria-label="待处理事项"/);
  assert.match(css,/\.phone-chat \{[^}]*flex-direction:column/);
- assert.match(css,/--composer-bottom:calc\(max\(var\(--viewport-hidden\),var\(--safe-bottom\)\) \+ var\(--composer-gap,10px\)\)/);
+ assert.match(css,/--composer-bottom:calc\(var\(--viewport-hidden\) \+ var\(--composer-gap,10px\)\)/);
+ assert.match(surface,/"--viewport-hidden": layout\.bottom\+"px"/);
+ const metrics={height:758,full:758,layout:758,offset:0,focused:false,wasKeyboard:false,safe:83};
+ assert.equal(sheetLayout(metrics).bottom,83);
+ assert.equal(sheetLayout({...metrics,safe:34}).bottom,34);
+ assert.equal(sheetLayout({...metrics,focused:true,height:510,layout:510}).bottom,0);
+ assert.equal(sheetLayout({...metrics,focused:true,height:510}).bottom,248);
  assert.match(css,/bottom:calc\(var\(--composer-bottom\) - var\(--composer-gap,10px\)\)/);
  assert.doesNotMatch(css,/--dock-space|villa-tab-inset|villa-dock-probe/);
 });

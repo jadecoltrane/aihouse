@@ -197,6 +197,13 @@
       "when": 1797844164575,
       "tag": "0028_project_roles_and_dispatch_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1797859200000,
+      "tag": "0029_workbench_sync_snapshot",
+      "breakpoints": true
     }
   ]
 }

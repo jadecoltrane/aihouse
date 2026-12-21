@@ -2,7 +2,7 @@ import { checkProjectEdit, checkDecision } from "./workbench-guards";
 import { itemizedNote } from "./workbench-items";
 import { defineAction, z, type Ctx } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
-import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { buildProjectDraft } from "./project-draft";
 import { checkProjectRoles, normalizeProjectRoles } from "./project-roles.mjs";
@@ -44,6 +44,11 @@ const table = schema.workbenchCards;
 function cardProject(title: string): string {
   return title.match(/^\[([^\]]+)\]\s*/)?.[1]?.trim() || "粉色别墅";
 }
+const cardProjectSql=sql<string>`COALESCE(NULLIF(CASE
+  WHEN substr(${table.title},1,1)='[' AND instr(${table.title},']')>2
+  THEN trim(substr(${table.title},2,instr(${table.title},']')-2))
+  END,''),'粉色别墅')`;
+
 const projectsTable = schema.workbenchProjects;
 
 const projectStepShape = z.object({
@@ -237,7 +242,7 @@ const STATUS_SORT_ORDER: Record<ProjectOut["status"], number> = {
   done: 2,
 };
 
-async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Promise<ProjectOut[]> {
+async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Promise<void> {
   const db = ctx.db<typeof schema>();
   const existing = await db.select().from(projectsTable);
   if (existing.length === 0) {
@@ -343,7 +348,10 @@ async function ensureAndSyncProjects(ctx: Ctx, hostProjects: unknown[] = []): Pr
     }
   }
 
-  const finalRows = await db.select().from(projectsTable);
+}
+
+async function listProjectsSnapshot(ctx: Ctx): Promise<ProjectOut[]> {
+  const finalRows = await ctx.db<typeof schema>().select().from(projectsTable);
   return finalRows
     .map(projectRowToOut)
     .sort((a, b) => {
@@ -422,7 +430,7 @@ async function toOut(ctx: Ctx, row: typeof table.$inferSelect): Promise<CardOut>
  * （stateDir/workbench-decision-outbox.json，mode 0600），绝不写公开
  * room-journal 分支。本机状态桥每 5 秒轮询私有通道、去重并敲门铃唤醒小叽。
  * DB 永远是主记录：本地通道写失败只留 decisionEventPending=1，
- * 不抛错、不回滚拍板，下次列表读取时补写。
+ * 不抛错、不回滚拍板，下次后台同步时补写。
  */
 async function sendDecisionEvent(
   ctx: Ctx,
@@ -465,7 +473,9 @@ async function flushPendingDecisionEvents(ctx: Ctx) {
       and(eq(table.decisionEventPending, 1), ne(table.status, "waiting")),
     )
     .limit(3);
-  for (const row of pending) await sendDecisionEvent(ctx, row);
+  let allSent=true;
+  for (const row of pending) if(!await sendDecisionEvent(ctx, row))allSent=false;
+  return allSent;
 }
 
 /**
@@ -592,6 +602,7 @@ async function drainWorkbenchReports(ctx:Ctx) {
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "heartbeat"){
       const parsedHb = heartbeatShape.safeParse(raw);
       if(parsedHb.success) pulses.push(parsedHb.data);
+      else syncDelayed=true;
       continue;
     }
     if(raw && typeof raw === "object" && (raw as Record<string, unknown>).__kind === "project"){
@@ -611,11 +622,60 @@ async function drainWorkbenchReports(ctx:Ctx) {
         reviewBy:r.reviewBy??null,reviewText:r.reviewText??null,nextStep:r.nextStep,commitSha:r.commitSha??null,
         screenshotKey:null,screenshotCaption:null,status:"waiting",seen:0,
       }).onConflictDoNothing({target:table.id});
-      await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
+      const ack=await ctx.executePrivileged(privileged.ackWorkbenchReport,{id:r.id});
+      if(!ack.ok)syncDelayed=true;
     }catch{syncDelayed = true; /* Keep the file for retry. */}
   }
   pulses.sort((a,b)=>b.updatedAt-a.updatedAt);
   return { heartbeat:pulses[0] ?? null, pulses, hostProjects, syncDelayed, receipts };
+}
+
+const syncTable=schema.workbenchSyncSnapshot;
+const SYNC_MAX_AGE=60_000;
+const SYNC_MIN_INTERVAL=8_000;
+const SYNC_LEASE_MS=120_000;
+const snapshotShape=z.object({
+  pulses:z.array(heartbeatShape),
+  receipts:z.array(receiptShape),
+  syncDelayed:z.boolean(),
+});
+async function readWorkbenchSnapshot(ctx: Ctx) {
+  const [row]=await ctx.db<typeof schema>().select({
+    updatedAt:syncTable.updatedAt,snapshotJson:syncTable.snapshotJson,
+  }).from(syncTable).where(eq(syncTable.id,1)).limit(1);
+  if(row) try {
+    const snap=snapshotShape.parse(JSON.parse(row.snapshotJson));
+    return {...snap,heartbeat:snap.pulses[0]??null,
+      receipts:new Map(snap.receipts.map(r=>[r.cardId,r.delivery])),
+      syncDelayed:snap.syncDelayed||Date.now()-row.updatedAt>=SYNC_MAX_AGE};
+  } catch { /* do not present invalid/absent snapshots as fresh */ }
+  return {pulses:[],heartbeat:null,receipts:new Map<string,z.infer<typeof deliveryShape>>(),syncDelayed:true};
+}
+async function syncWorkbench(ctx: Ctx) {
+  const db=ctx.db<typeof schema>();
+  const now=Date.now();
+  const token=crypto.randomUUID();
+  const [claim]=await db.update(syncTable).set({leaseToken:token,leaseUntil:now+SYNC_LEASE_MS})
+    .where(and(eq(syncTable.id,1),lte(syncTable.leaseUntil,now),lte(syncTable.updatedAt,now-SYNC_MIN_INTERVAL)))
+    .returning({id:syncTable.id});
+  if(!claim)return {ran:false,syncDelayed:(await readWorkbenchSnapshot(ctx)).syncDelayed};
+  try{
+    const drained=await drainWorkbenchReports(ctx);
+    const sent=await flushPendingDecisionEvents(ctx).catch(()=>false);
+    await ensureAndSyncProjects(ctx,drained.hostProjects);
+    const syncDelayed=drained.syncDelayed||!sent;
+    const [published]=await db.update(syncTable).set({
+      updatedAt:Date.now(),
+      snapshotJson:JSON.stringify({pulses:drained.pulses,receipts:[...drained.receipts].map(([cardId,delivery])=>({cardId,delivery})),syncDelayed}),
+    }).where(and(eq(syncTable.id,1),eq(syncTable.leaseToken,token))).returning({id:syncTable.id});
+    return {ran:!!published,syncDelayed:!published||syncDelayed};
+  }catch{
+    // Keep the previous snapshot, timestamps and original work on disk.
+    return {ran:false,syncDelayed:true};
+  }finally{
+    await db.update(syncTable).set({leaseToken:null,leaseUntil:0})
+      .where(and(eq(syncTable.id,1),eq(syncTable.leaseToken,token)));
+  }
 }
 
 const changeShape = z.object({
@@ -623,6 +683,24 @@ const changeShape = z.object({
 });
 const changes = schema.workbenchChanges;
 export const workbenchActions = {
+  syncWorkbenchHost: defineAction({
+    description:"Authenticated bridge synchronization; does not approve or dispatch new work.",
+    request:z.object({token:z.string().min(1).max(512)}),
+    response:z.object({ran:z.boolean(),syncDelayed:z.boolean()}),
+    privileged:[privileged.verifyMemberToken,privileged.workbenchDecision,privileged.readWorkbenchReports,privileged.ackWorkbenchReport],
+    async handler(ctx,{token}){
+      const {ok}=await ctx.executePrivileged(privileged.verifyMemberToken,{actor:"chii",token});
+      if(!ok)throw Error("workbench host credential rejected");
+      return syncWorkbench(ctx);
+    },
+  }),
+  syncWorkbenchNow: defineAction({
+    description:"Explicit workbench refresh and compatibility fallback; shares the host sync lease.",
+    request:z.object({}),
+    response:z.object({ran:z.boolean(),syncDelayed:z.boolean()}),
+    privileged:[privileged.workbenchDecision,privileged.readWorkbenchReports,privileged.ackWorkbenchReport],
+    async handler(ctx){return syncWorkbench(ctx);},
+  }),
   listWorkbenchCards: defineAction({
     description:
       "List workbench checkpoint cards (newest first), live heartbeat, and registered projects with their current steps. Waiting cards never expire or auto-continue.",
@@ -639,16 +717,8 @@ export const workbenchActions = {
       cardProjects: z.array(z.string()).optional(),
       syncDelayed: z.boolean(),
     }),
-    privileged: [
-      privileged.workbenchDecision,
-      privileged.readWorkbenchReports,
-      privileged.ackWorkbenchReport,
-    ],
     async handler(ctx, {summary}) {
-      const drained = await drainWorkbenchReports(ctx).catch(() => null);
-      // 下次机会补写：之前私有通道写失败的拍板事件在这里重试。
-      await flushPendingDecisionEvents(ctx).catch(() => {});
-      const projects = await ensureAndSyncProjects(ctx, drained?.hostProjects);
+      const [snapshot,projects]=await Promise.all([readWorkbenchSnapshot(ctx),listProjectsSnapshot(ctx)]);
       const db = ctx.db<typeof schema>();
       const m = schema.workbenchMeetings;
       const pendingMeetings = await db.select({id:m.id,question:m.question}).from(m)
@@ -660,11 +730,10 @@ export const workbenchActions = {
           waitingActors: [...new Set(waiting.map(row => row.actor))],
           pendingCount: waiting.length + milestones.length,
           pendingMeetings, meetingCount: pendingMeetings.length,
-          serverTime: Date.now(), syncDelayed: drained?.syncDelayed ?? true,
+          serverTime: Date.now(), syncDelayed: snapshot.syncDelayed,
         };
       };
-      // The dock still services incoming reports and decision receipts, but
-      // never loads history, evidence, or full card descriptions.
+      // Dock/home reads only: no queue consumption or privileged calls.
       if (summary) {
         const waiting = await db.select({actor:table.actor,title:table.title}).from(table)
           .where(eq(table.status, "waiting"));
@@ -680,16 +749,25 @@ export const workbenchActions = {
       const pending = await db.select().from(table).where(eq(table.status, "waiting")).orderBy(desc(table.createdAt));
       const rows = [...new Map([...recent, ...pending].map(row => [row.id, row])).values()]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      const names = await db.select({ id:table.id, title: table.title, pending:table.decisionEventPending }).from(table);
-      const deliveries = names.flatMap(row => {
-        const delivery = row.pending ? "queued" as const : drained?.receipts.get(row.id);
-        return delivery ? [{cardId:row.id, title:row.title, project:cardProject(row.title), delivery}] : [];
+      // Deduplicate project names in SQLite. Only fetch titles for cards
+      // with an outstanding delivery, not all historical cards per poll.
+      const cardFields={id:table.id,title:table.title,pending:table.decisionEventPending};
+      const queued=await db.select(cardFields).from(table).where(eq(table.decisionEventPending,1));
+      const receiptIds=[...snapshot.receipts.keys()];
+      const noticeRows=new Map(queued.map(row=>[row.id,row]));
+      for(let start=0;start<receiptIds.length;start+=400){
+        const matches=await db.select(cardFields).from(table).where(inArray(table.id,receiptIds.slice(start,start+400)));
+        for(const row of matches)noticeRows.set(row.id,row);
+      }
+      const deliveries=[...noticeRows.values()].flatMap(row=>{
+        const delivery=row.pending?"queued" as const:snapshot.receipts.get(row.id);
+        return delivery?[{cardId:row.id,title:row.title,project:cardProject(row.title),delivery}]:[];
       });
-      const cardProjects = [...new Set(names.map(row => cardProject(row.title)))];
+      const cardProjects=(await db.selectDistinct({project:cardProjectSql}).from(table)).map(row=>row.project);
       const cards: CardOut[] = [];
       for (const row of rows) cards.push(await toOut(ctx, row));
-      return { ...reminders(pending), cards, deliveries, changes:recentChanges, pulses:drained?.pulses ?? [],
-        heartbeat: drained?.heartbeat ?? null, projects, cardProjects };
+      return { ...reminders(pending), cards, deliveries, changes:recentChanges, pulses:snapshot.pulses,
+        heartbeat:snapshot.heartbeat, projects, cardProjects };
     },
   }),
 
@@ -699,9 +777,7 @@ export const workbenchActions = {
     response: z.object({ cards: z.array(cardShape), changes:z.array(changeShape) }),
     async handler(ctx, { project }) {
       const rows = await ctx.db<typeof schema>().select().from(table)
-        .where(and(ne(table.status,"waiting"),sql`COALESCE(NULLIF(CASE
-          WHEN substr(title,1,1)='[' AND instr(title,']')>2 THEN trim(substr(title,2,instr(title,']')-2))
-          END,''),'粉色别墅') = ${project}`)).orderBy(desc(table.createdAt));
+        .where(and(ne(table.status,"waiting"),sql`${cardProjectSql} = ${project}`)).orderBy(desc(table.createdAt));
       const cards: CardOut[] = [];
       for (const row of rows) if (cardProject(row.title) === project) cards.push(await toOut(ctx, row));
       const log = await ctx.db<typeof schema>().select().from(changes)
@@ -711,23 +787,10 @@ export const workbenchActions = {
   }),
 
   listWorkbenchProjects: defineAction({
-    description:
-      "List all registered workbench projects with their step maps and current step progress (auto-seeds confirmed existing projects on first read and merges host step maps).",
-    request: z.object({}),
-    response: z.object({
-      projects: z.array(projectShape),
-    }),
-    privileged: [privileged.readWorkbenchReports],
-    async handler(ctx) {
-      const { reports } = await ctx
-        .executePrivileged(privileged.readWorkbenchReports, {})
-        .catch(() => ({ reports: [] as unknown[] }));
-      const hostProjects = reports.filter(
-        (r) => Boolean(r && typeof r === "object" && (r as Record<string, unknown>).__kind === "project"),
-      );
-      const projects = await ensureAndSyncProjects(ctx, hostProjects);
-      return { projects };
-    },
+    description:"Read the saved project snapshot without synchronizing or mutating it.",
+    request:z.object({}),
+    response:z.object({projects:z.array(projectShape)}),
+    async handler(ctx){return {projects:await listProjectsSnapshot(ctx)};},
   }),
 
   draftWorkbenchProject: defineAction({

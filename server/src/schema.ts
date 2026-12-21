@@ -115,6 +115,16 @@ export const workbenchCards = sqliteTable("workbench_cards", {
   decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
 }, t => [index("workbench_card_step").on(t.projectId,t.stepVersion,t.stepId)]);
 
+// One private projection for read-only workbench clients; only the sync
+// actions acquire the lease and write this table.
+export const workbenchSyncSnapshot = sqliteTable("workbench_sync_snapshot", {
+  id: integer("id").primaryKey(),
+  leaseToken: text("lease_token"),
+  leaseUntil: integer("lease_until").notNull().default(0),
+  updatedAt: integer("updated_at").notNull().default(0),
+  snapshotJson: text("snapshot_json").notNull().default("{}"),
+});
+
 // Local navigation journal, never the authority for executing a decision.
 export const workbenchChanges = sqliteTable("workbench_changes", {
   seq: integer("seq").primaryKey({autoIncrement:true}),
