@@ -229,7 +229,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
   // 任一 Mesh 投影就把整组合并体翻回 castShadow=true，手动关掉的薄片/贴面全被污染。
   const byMat = new Map<string, { mat: THREE.Material; meshes: THREE.Mesh[] }>();
   for (const child of [...group.children]) {
-    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.mountSupport) continue;
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.mountSupport || child.userData.keepUnbatched) continue;
     const mats = Array.isArray(child.material) ? child.material : [child.material];
     if (mats.length !== 1) continue;
     const mat = mats[0]!;
@@ -288,7 +288,7 @@ function mergeGroupMeshes(group: THREE.Group, controlled: Set<string>, vc: Verte
   };
   const buckets = new Map<string, Bucket>();
   for (const child of [...group.children]) {
-    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) continue;
+    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material) || child.userData.keepUnbatched) continue;
     const mat = child.material as THREE.Material;
     // P0-3：第二步绘制桶键纳入 castShadow 维度（vc-s-c1/vc-s-c0 等）——此前
     // b.castShadow ||= child.castShadow 把组内任一 true 传染给整桶，手动关掉的

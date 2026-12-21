@@ -26,6 +26,7 @@ import { bindBayFire } from "./house/bayLounge";
 import { bindGardenWaterfall } from "./house/gardenWaterfall";
 import { bindTerraceGlow } from "./house/terraceGlow";
 import { bindIndoorLife } from "./house/indoorLife";
+import { createMirrorReflection } from "./house/mirrorReflection";
 import { phaseLook } from "./house/sunlitSky";
 import { PHASES, singlePhase, clockWeights, weighted, blendColor, mixWeights, mixHours, awakeLighting, PREVIEW_HOURS, celestialDirections, type PhaseWeights, createContinuousSky } from "./house/continuousEnvironment";
 import { createDayDream } from "./house/dayDream";
@@ -191,6 +192,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       onShadowRefresh: requestShadowRefresh,
     });
     scene.add(house.group);
+    // 一楼穿衣镜真反射：只中/近景渲染，远景不花性能（见 mirrorReflection）。
+    const mirrorGlass=house.group.getObjectByName("dressing_mirror_glass");
+    const mirror=mirrorGlass instanceof THREE.Mesh?createMirrorReflection(mirrorGlass,mobileBudget):null;
     // Enable only in a builder release with the reviewed same-origin GLBs staged.
     const residentAssets = (globalThis as typeof globalThis & { __villaResidentAssets?: ResidentAssets }).__villaResidentAssets ?? {};
     // In the opt-in review only, check the swept route against the actual
@@ -822,6 +826,9 @@ export const Scene3D = memo(function Scene3D(props: Props) {
         }
         trimCoast?.(camera,mobileBudget,!moving);
         settled=mobileBudget&&!moving;
+        mirror?.update(renderer,scene,camera,now,
+          layerForView(propsRef.current.floorView,propsRef.current.focusMember)!=="far"
+          &&(propsRef.current.panelHeight??0)<100);
         try { renderer.render(scene, camera); } finally { if(settled)faces.restore(); }
         lastPaint = now;
         resumePaint = false;
@@ -875,6 +882,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       window.removeEventListener("blur", resetPointers);
       canvas.removeEventListener("gesturestart", noGesture);
       canvas.removeEventListener("gesturechange", noGesture);
+      mirror?.dispose();
       picker.dispose();
       controls.dispose();
       residents.dispose();

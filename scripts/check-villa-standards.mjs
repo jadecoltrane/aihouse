@@ -33,6 +33,7 @@ const TASKS={
     ["scene-budget","移动和停下的像素预算、闲时刷新及阴影策略"],
     ["mobile-transparent","手机和桌面的透明层顺序和移动时减少透明绘制"],
     ["villa-static-budget","静态绘制和面数不许继续超出当前基线（原预算另列）"],
+    ["mirror-reflection","一楼镜面真反射只在中/近景朝向镜头时限帧渲染"],
   ],
   workflow:[
     ["pipeline-runner","已看/拍板门槛、独立验收、文字回执、停机留现场"],

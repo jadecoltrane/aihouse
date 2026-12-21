@@ -69,7 +69,10 @@ export function buildDressingSalon(m:Materials){
   const mirror=group("dressing_arched_mirror",a.x,a.z,a.yaw);
   const w=.388,h=1.35,base=.037;
   mesh(mirror,new T.ExtrudeGeometry(archShape(w-.011,h-.006),{depth:.043,curveSegments:9,bevelEnabled:false}),ivory,0,base+h/2,-.023);
-  mesh(mirror,new T.ShapeGeometry(archShape(w-.066,h-.063),11),mirrorTint,0,base+h/2,.021,"dressing_mirror_glass");
+  // 真反射镜面（mirrorReflection.ts 在 scene 里接管材质）：合批时
+  // 必须原样保留这块玻璃，keepUnbatched 让 mergeGroupMeshes 跳过它。
+  const glass=mesh(mirror,new T.ShapeGeometry(archShape(w-.066,h-.063),11),mirrorTint,0,base+h/2,.021,"dressing_mirror_glass");
+  glass.userData.keepUnbatched=true;
   const rim=archRingMesh(w,-h/2,h/2,w-.054,-h/2+.031,h/2-.029,.030,ivory,10);
   rim.position.set(0,base+h/2,.015);mirror.add(rim);
   const pinstripe=archRingMesh(w-.048,-h/2+.024,h/2-.022,w-.064,-h/2+.035,h/2-.035,.007,fineGold,10);
@@ -77,15 +80,6 @@ export function buildDressingSalon(m:Materials){
   for(const x of [-.12,.12])rail(mirror,[x,.004,-.082],[x,.158,-.026],.013,.016,ivory);
   for(const x of [-.129,.129])cone(mirror,.026,.030,.019,ivory,x,.012,.019,8);
   rail(mirror,[0,.009,-.125],[0,.37,-.026],.016,.013,ivory);
-  // An opaque hand-batched gleam implies polished glass without a realtime reflection pass.
-  const gleam=new T.BufferGeometry();
-  gleam.setAttribute("position",new T.Float32BufferAttribute([-.132,.66,.022,.113,1.02,.022,.113,.934,.022,-.132,.66,.022,.113,.934,.022,-.132,.574,.022],3));
-  gleam.computeVertexNormals();
-  // Flip winding to keep the pale window-reflection hint front-facing.
-  gleam.setAttribute("uv",new T.Float32BufferAttribute([0,0,1,1,1,.8,0,0,1,.8,0,.2],2));
-  gleam.setIndex([0,2,1,3,5,4]);gleam.computeVertexNormals();
-  mesh(mirror,gleam,ivory);
-
   const r=DRESSING_SALON.rack;
   const rack=group("dressing_hat_rack",r.x,r.z,r.yaw);
   cone(rack,.104,.121,.026,ivory,0,.013,0,12);
