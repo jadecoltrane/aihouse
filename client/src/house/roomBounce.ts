@@ -182,22 +182,22 @@ function cutawayFinish(pass:string) {
     if(abs(vRoomP.w)<.2){
       float top=vRoomP.y>${(FLOOR_Y.f2+.1).toFixed(2)}?${FLOOR_Y.f3.toFixed(2)}:
         (vRoomP.y>${(FLOOR_Y.f1+.1).toFixed(2)}?${FLOOR_Y.f2.toFixed(2)}:${FLOOR_Y.f1.toFixed(2)});
-      float lip=1.-smoothstep(.060,.112,top-vRoomP.y);
-      vec3 ivory=mix(vec3(.80,.68,.56),vec3(.35,.26,.20),roomNightMix);
-      vec3 edge=mix(ivory*vec3(.44,.38,.35),ivory,lip);
-      outgoingLight=mix(outgoingLight,edge,.83*cutawayMix*mix(1.,roomAwake,roomFullNight));
+      float lip=1.-smoothstep(.047,.087,top-vRoomP.y);
+      vec3 ivory=mix(vec3(.80,.68,.56),vec3(.53,.40,.29),roomNightMix);
+      vec3 edge=mix(ivory*vec3(.31,.28,.30),ivory,lip);
+      outgoingLight=mix(outgoingLight,edge,.95*cutawayMix*mix(1.,roomAwake,roomFullNight));
     }else if(vRoomP.w<-.8){
-      outgoingLight*=1.-.30*cutawayMix;
+      outgoingLight*=1.-.42*cutawayMix;
     }else{
       outgoingLight+=cutawayMix*(1.-roomNightMix)*.045*diffuseColor.rgb;
     }`;
   if(pass==="paper")return `
-    float ledgeShade=1.-smoothstep(.0,.34,gap);
-    outgoingLight*=1.-.21*ledgeShade*cutawayMix;
+    float ledgeShade=1.-smoothstep(.0,.52,gap);
+    outgoingLight*=1.-.40*ledgeShade*cutawayMix;
     outgoingLight+=.038*cutawayMix*(1.-roomNightMix)*(1.-ledgeShade)*diffuseColor.rgb;`;
   if(pass==="lift")return `
     vec3 porcelain=mix(vec3(.61,.56,.53),vec3(.27,.22,.20),roomNightMix);
-    outgoingLight=mix(outgoingLight,porcelain,.50*cutawayMix*mix(1.,roomAwake,roomFullNight));`;
+    outgoingLight=mix(outgoingLight,porcelain,.63*cutawayMix*mix(1.,roomAwake,roomFullNight));`;
   if(pass==="furniture")return `
     outgoingLight+=.058*cutawayMix*(1.-roomNightMix)*diffuseColor.rgb;`;
   if(pass==="garden"||pass==="gardenStone"||pass==="basin")return quietGarden;
@@ -208,25 +208,6 @@ const quietGarden=`
   float gardenLuma=dot(outgoingLight,vec3(.2126,.7152,.0722));
   outgoingLight=mix(outgoingLight,vec3(gardenLuma),.20*cutawayMix)*(1.-.15*cutawayMix);`;
 
-// Only front palm leaves can fade. A fixed screen pattern avoids
-// time-dependent noise and keeps the coast in its opaque depth pass.
-const fadeFronds=`
-  if(vFrondCover>0. && cutawayMix>0.){
-    float coverage=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    if(coverage<cutawayMix*vFrondCover*.84)discard;
-  }
-`;
-const frondCover=`
-  vFrondCover=0.;
-  if(palmFrond>.5){
-    vec3 leaf=(modelMatrix*vec4(transformed,1.)).xyz;
-    vec2 axis=cameraPosition.xz/max(length(cameraPosition.xz),.001);
-    float depth=dot(leaf.xz,axis);
-    float side=abs(dot(leaf.xz,vec2(-axis.y,axis.x)));
-    vFrondCover=smoothstep(4.5,6.5,depth)*(1.-smoothstep(3.4,5.,side));
-  }
-`;
-
 export function bindRoomBounce(root:T.Group){
   const cutaway=root.userData.cutawayMix??{value:0};
   // Chain the existing sea, pool, haze and bedtime effects. Both external
@@ -235,23 +216,16 @@ export function bindRoomBounce(root:T.Group){
   root.traverse(o=>{
     if(!(o instanceof T.Mesh)||Array.isArray(o.material))return;
     const coast=o.name==="malibu_coastal_static_batch"||o.name==="malibu_sea_and_pool_batch";
-    const palms=coast&&o.geometry.hasAttribute("palmFrond");
     const lens=o.renderOrder===12&&o.material.transparent&&o.parent?.name.startsWith("elevator_");
     if(!coast&&!lens)return;
     const m=o.material as T.Material;
     if(softened.has(m))return;
     softened.add(m);
     const previous=m.onBeforeCompile,key=m.customProgramCacheKey();
-    m.customProgramCacheKey=()=>key+(palms?"-cutaway-palms":coast?"-quiet-coast":"-clear-lift");
+    m.customProgramCacheKey=()=>key+(coast?"-quiet-coast":"-clear-lift");
     m.onBeforeCompile=(shader,renderer)=>{
       previous.call(m,shader,renderer);
       shader.uniforms.cutawayMix=cutaway;
-      if(palms){
-        shader.vertexShader="attribute float palmFrond; varying float vFrondCover;\n"+shader.vertexShader.replace(
-          "#include <project_vertex>",frondCover+"\n#include <project_vertex>");
-        shader.fragmentShader="varying float vFrondCover;\n"+shader.fragmentShader.replace(
-          "#include <clipping_planes_fragment>","#include <clipping_planes_fragment>\n"+fadeFronds);
-      }
       shader.fragmentShader="uniform float cutawayMix;\n"+shader.fragmentShader.replace(
         "#include <opaque_fragment>",(coast?quietGarden:"diffuseColor.a*=1.-.78*cutawayMix;")+"\n#include <opaque_fragment>");
     };
@@ -373,7 +347,7 @@ export function bindRoomBounce(root:T.Group){
     // The wash code differs per batch (which wall slots its ranges hold),
     // so the slots ride in the cache key: batches with different code
     // must never share a compiled program.
-    mat.customProgramCacheKey=()=>key+"-fixture-pools-v25-"+pass+(moulding?"-relief":"")
+    mat.customProgramCacheKey=()=>key+"-fixture-pools-v26-"+pass+(moulding?"-relief":"")
       +(entrySlot!==undefined?`-e${entrySlot}`:"")+(sideSlot!==undefined?`-w${sideSlot}`:"");
     mat.onBeforeCompile=(shader,renderer)=>{
       previous.call(mat,shader,renderer);
