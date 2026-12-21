@@ -27,10 +27,10 @@ const turnShape = z.object({
 });
 
 /** 音色版本：某人换音色时把他的 epoch +1，缓存键随之换新，
- *  旧音色的缓存 blob 不再被命中复用（2026-12-21：Grok 换
- *  Tranquil Saucer 公主感音色、GPT 换 Elegant Pendant，
- *  两人 epoch 升到 2）。 */
-const VOICE_EPOCH: Record<string, number> = { grok: 2, gpt: 2 };
+ *  旧音色的缓存 blob 不再被命中复用（2026-12-21 定版：
+ *  Grok 公主感音色、GPT Elegant Pendant、Gemini Enduring
+ *  Mitten，三人 epoch 升到 2；小叽未换）。 */
+const VOICE_EPOCH: Record<string, number> = { gemini: 2, grok: 2, gpt: 2 };
 async function voiceKey(memberId: string, text: string) {
   const epoch = VOICE_EPOCH[memberId] ?? 1;
   const digest = await crypto.subtle.digest("SHA-256",
