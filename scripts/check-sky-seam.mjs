@@ -22,13 +22,12 @@ for (const map of ["morningMap", "dayMap", "duskMap", "nightMap"]) {
 assert(shader.includes("map.wrapS=T.RepeatWrapping"),
   "longitude must stay periodic so the seam sample wraps");
 
-// 状态栏固定（Jade 2026-12-21 三次截图：粉色垂幕/粉矩形，
-// 然后 154px 色带变成占屏四分之一的实心紫板硬边切掉天空）：
-// 视口已被宿主标题栏偏移（safe-top≈0），色带只需在视口顶
-// 留一小条均匀天空色供毛玻璃采样。契约：触屏色带总高
-// 84px、顶部 10px 实心、之后 alpha 三段渐隐到全透明
-// （不许再长高、不许实心到底硬边）、颜色随昼夜；SDK 根
-// 衬底同色；App 同步 theme-color；顶部按钮 fixed。
+// 状态栏就正常状态栏高度（Jade 2026-12-21 明确纠正：
+// 不要模糊、不要预模糊条带、不要大色板）：宿主标题栏
+// 一小条由 theme-color+SDK 根衬底实色填满，视口顶只留
+// 12px 实色小条挡毛玻璃采样。契约：触屏小条高 12px、
+// 实色背景（无渐变渐隐、无 backdrop blur、不许加高），
+// 颜色随昼夜；App 同步 theme-color；顶部按钮 fixed。
 const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../client/src/villaUI.css", import.meta.url), "utf8");
 assert(app.includes('className="villa-top-backdrop"'),
@@ -37,14 +36,13 @@ assert(app.includes('meta[name="theme-color"]') && app.includes("PHASE_LOOK[dayP
   "App must sync theme-color to the uniform sky colour");
 assert(css.includes(".villa-top-backdrop{position:fixed;top:0;left:0;right:0;") &&
   css.includes("@media (pointer:coarse)") &&
-  css.includes(".villa-top-backdrop{height:84px}") &&
+  css.includes(".villa-top-backdrop{height:12px}") &&
+  css.includes("background:var(--top-sky)}") &&
   !css.includes("height:max(154px") &&
-  css.includes("var(--top-sky) 10px") &&
-  css.includes("color-mix(in srgb,var(--top-sky) 52%,transparent) 30px") &&
-  css.includes("color-mix(in srgb,var(--top-sky) 16%,transparent) 54px") &&
-  css.includes("transparent 84px") &&
-  !css.includes("backdrop-filter:blur(22px)"),
-  "top strip must be an 84px fixed full-width sky band on touch: 10px solid for host sampling, then alpha-fading into the scene sky, never a solid plate");
+  !css.includes("height:84px") &&
+  !/\.villa-top-backdrop\{[^}]*linear-gradient/.test(css) &&
+  !css.includes("backdrop-filter"),
+  "top strip must be a 12px solid sky-colour strip on touch: no gradient fade band, no blur, no tall plate below the host title bar");
 for (const phase of ["morning", "dusk", "night"]) {
   assert(css.includes(`.villa-app[data-phase="${phase}"]{--top-sky:`),
     `top sky colour must follow ${phase}`);
