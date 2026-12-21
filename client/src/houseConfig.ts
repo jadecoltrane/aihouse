@@ -148,14 +148,15 @@ export const PHASE_LOOK: Record<
     // 0xffead6 改清透奶白与中性白，室内不再被整片染成米褐；暖金只留
     // 壁炉、灯罩、串灯等局部灯具。
     // 夜间可读亮度（主人 2026-12-20 定）：晚上也要看清住户，不为氛围
-    // 压黑全屋。2026-12-21 明暗分工：环境光 0.95→0.80、西北补光
-    // 0.38→0.16 回收，方向感交给 scene 里加强的月光直射（屋顶一侧
-    // 亮一侧暗）；室内暖光池与曝光不动，剖面近景不受影响。
-    hemiSky: 0x8fb0e2, hemiGround: 0x64769c, hemiIntensity: 0.80,
+    // 压黑全屋。夜景灯光规范（2026-12-21）第一轮：环境光再降约
+    // 35%（0.80→0.52）、西北补光 0.16→0.10，让室内一团团暖光池
+    // 成为主角、暗部留安静；月光直射勾轮廓，曝光不动（海做亮、
+    // 室外不压太暗、温柔暮色不吓人），室内靠光池局部补亮。
+    hemiSky: 0x8fb0e2, hemiGround: 0x55648c, hemiIntensity: 0.52,
     // 夜里月光几乎不留实影（主人 2026-12-14 定）：墙面/门廊/地板不再
     // 出现生硬黑灰块；2026-12-21 只留很淡的月影给地面方向（scene 里
     // moonShadow 0.065→0.15），不回到生硬黑块。
-    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.16,
+    sunColor: 0x9fbaff, sunIntensity: 0.30, sunPos: [10.5, 13.5, -9.5], shadowIntensity: 0, fillColor: 0xc3d4f2, fillIntensity: 0.10,
     glassEmissive: 0.075, lampEmissive: 3.00, glowOpacity: 0.88,
     // 注意：interiorLight* 只是 villaRoomLight 预览规格，场景里没有点光源，
     // 真正的光池在 roomLightBudget（NIGHT_ROOM_LIGHT＋poolFragment）与

@@ -35,7 +35,7 @@ for(const mobile of [true,false]){
   v.group.traverse(o=>{
     const mat=o.material;
     if(!mat?.userData.exteriorWhiteGate)return;
-    assert.equal(mat.transparent,false);
+    assert(mat.transparent===false||mat.userData.villaWallBatch||mat.userData.villaSinkFade,"only sink-fade wall materials are transparent");
     assert.equal(mat.userData.villaPaintFamily,"exterior-white");
     modes.add(mat.userData.exteriorWhiteGate);
     const shader={...T.ShaderLib.standard,uniforms:{}};

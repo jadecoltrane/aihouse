@@ -4,7 +4,7 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
 
 /**
  * 9 视角 × Group 升降规则（§D3）。
- * 高度均为相对本层完成面：full 满高、cut25 +0.25H、cut35 +0.35H、cut40 +0.40H、partition30 内隔断保留三成、hide 隐藏。
+ * 外墙收起统一 sink 整页下沉平滑淡出；cut25 +0.25H、partition30 只用于室内低隔断；hide 隐藏。
  * 0.25s easeOut 插值；电梯井道永不压矮（电梯玻璃透明度日常 0.09、客厅大景 0.08）。
  * 未列出的组默认 full。
  *
@@ -32,33 +32,43 @@ import { ROOM_FOCUS, VIEW_CAMERA, type FloorView, type RoomName } from "../house
  * 分层规则）一律 hide，show 露面；
  * 茶室北门已归 wall_1f_tea_nw，随北墙显隐不再悬空。
  */
-export type CutRule = "full" | "cut25" | "cut35" | "cut40" | "partition30" | "retract" | "hide" | "sink";
+export type CutRule = "full" | "cut25" | "partition30" | "hide" | "sink";
 
-/** 中景同步下沉淡出（东墙一、二楼＋东膝墙＋东坡＋北山墙）。
- * 2026-12-21 Jade 否掉压扁：压扁的东坡摊成一块粉色平板盖在
- * 二楼上。sink 保持形状同速下沉 SINK_DEPTH 并淡出，到底隐藏；
- * 退远景/转南面升回原位。墙体部分走 wallBatches 的 per-wall
- * shader（下沉偏移＋抖动淡出），未合批的玻璃与东坡走本文件
- * 的材质克隆淡出（prepareSinkFade）。 */
-export const SINK_GROUPS = ["wall_1f_e", "wall_2f_e", "wall_3f_e_knee", "roof_main_e", "wall_3f_n_gable"] as const;
+/** 墙面收起统一整页下沉（Jade 2026-12-21）：所有外墙与随墙的
+ * 屋顶坡面收起时都保持形状同速下沉 SINK_DEPTH 并平滑淡出，
+ * 到底隐藏，升回原位；不再压扁（scale 压矮/retract）、不再
+ * 抖动溶解（屏幕噪点 discard 的粒子消散感）。室内低隔断
+ * （part_*）不是外墙面，保留 partition30/cut25 的低墙形态。
+ * 墙体合批部分走 wallBatches 的 per-wall shader（下沉偏移＋
+ * 平滑 alpha），未合批的玻璃与屋顶走本文件的材质克隆淡出
+ * （prepareSinkFade）。SINK_GROUPS 是所有可能 sink 的组。 */
+export const SINK_GROUPS = [
+  "wall_1f_n_w", "wall_1f_n_e", "wall_1f_s", "wall_1f_e", "wall_1f_w",
+  "wall_1f_tea", "wall_1f_tea_nw",
+  "wall_2f_n", "wall_2f_s", "wall_2f_e", "wall_2f_w",
+  "wall_3f_n_gable", "wall_3f_s_gable", "wall_3f_e_knee", "wall_3f_w_knee",
+  "roof_main_e", "roof_tea",
+] as const;
 const SINK_DEPTH = 1.15;
 export type ViewRules = Partial<Record<string, CutRule>>;
 
 export const VIEW_RULES: Record<FloorView, ViewRules> = {
   // 1 默认日常（背面剖面态，北偏东 az=12°）
   daily: {
-    wall_1f_n_w: "retract",
-    wall_1f_n_e: "retract",
+    // 北墙与东墙页一样整页下沉收起（统一 sink，不压扁不溶解），
+    // 露出完整楼板边；转南面/show 升回。
+    wall_1f_n_w: "sink",
+    wall_1f_n_e: "sink",
     // Jade 2026-12-21：双击进房子（中景，相机东北侧）时画面左边的
     // 东墙页整页下沉淡出看清室内，不压扁；退远景 show 升回原位，
     // 中景里转到南面也随北墙一起升回（见 DAILY_RESTORE_GROUPS）。
     wall_1f_e: "sink",
     wall_2f_e: "sink",
-    wall_1f_tea_nw: "hide",
-    wall_1f_tea: "hide", // 东侧拱饰墙会挡住从东北看进来的视线
-    roof_tea: "hide", // 茶室瓦顶藏起，俯视看茶室全区（改法一）
+    wall_1f_tea_nw: "sink",
+    wall_1f_tea: "sink", // 东侧拱饰墙会挡住从东北看进来的视线，随页下沉
+    roof_tea: "sink", // 茶室瓦顶随茶室墙下沉，俯视看茶室全区（改法一）
     part_1f_int: "partition30",
-    wall_2f_n: "retract", // 露出完整楼板边，不把窗洞压成细缝
+    wall_2f_n: "sink",
     part_2f_int: "partition30",
     wall_3f_n_gable: "sink", // 北山墙与东坡同步，南山墙满高保留
     roof_main_e: "sink", // 左侧东坡随左墙页保持形状下沉淡出，不留粉色平板
@@ -142,11 +152,11 @@ export const VIEW_RULES: Record<FloorView, ViewRules> = {
   },
   // 7 客厅大景（舞台剖面）
   living: {
-    wall_1f_e: "hide",
+    wall_1f_e: "sink", // 舞台剖面朝镜头侧整页下沉，与中景同一种伸缩
     wall_1f_n_e: "full", // 背景保留东北壁炉的实体墙
-    wall_1f_s: "cut35", // 从南入镜保留浅窗墙，不遮住右侧座位
-    wall_1f_tea: "hide", // 改法一：藏茶室两组，不挡 az=62° 客餐厅大景
-    wall_1f_tea_nw: "hide",
+    wall_1f_s: "sink", // 南墙整页下沉收起，不压扁成浅窗墙
+    wall_1f_tea: "sink", // 茶室两组整页下沉，不挡 az=62° 客餐厅大景
+    wall_1f_tea_nw: "sink",
     slab_2f: "hide",
     slab_3f: "hide",
     roof_tea: "hide",
@@ -236,22 +246,20 @@ export function ruleTarget(
 ): { scaleY: number; sink: number; visible: boolean } {
   switch (rule) {
     case "full": return { scaleY: 1, sink: 0, visible: true };
-    // Keep the matrix invertible while closing. Hide the last sliver at rest.
-    case "retract": return { scaleY: .001, sink: 0, visible: false };
+    // cut25/partition30 只剩室内低隔断在用；外墙一律 sink 整页下沉。
     case "cut25": return { scaleY: Math.min(1, 0.25 / fullH), sink: 0, visible: true };
-    case "cut35": return { scaleY: Math.min(1, 0.35 / fullH), sink: 0, visible: true };
     case "partition30": return { scaleY: .30, sink: 0, visible: true };
-    case "cut40": return { scaleY: Math.min(1, 0.4 / fullH), sink: 0, visible: true };
     case "sink": return { scaleY: 1, sink: 1, visible: false };
     case "hide": return { scaleY: 1, sink: 0, visible: false };
   }
 }
 
-/** 未合批进 wall_batch 的 sink 件（东墙玻璃、东坡四件）材质克隆淡出：
- * 不透明件用抖动 discard（不改透明排序/深度，夜间白漆上限与
- * roomBounce 后续包裹 onBeforeCompile 时 uniform 仍在链上）；
- * 透明玻璃按原 opacity 比例淡。克隆每帧从原共享材质同步
- * color/emissive，昼夜变化照常跟随。返回共享 alpha uniform。 */
+/** 未合批进 wall_batch 的 sink 件（墙面玻璃、屋顶坡面等）材质
+ * 克隆平滑淡出：整页下沉的同时 opacity 均匀变淡，不用抖动
+ * discard（那是粒子溶解感，Jade 2026-12-21 否掉）。克隆改
+ * transparent 并保留原 depthWrite，静止时 opacity=原值、画面
+ * 与原来一致；每帧从原共享材质同步 color/emissive/opacity，
+ * 昼夜变化照常跟随。返回共享 alpha uniform。 */
 function prepareSinkFade(group: THREE.Group): { value: number } {
   const uniform = { value: 1 };
   const clones = new Map<THREE.Material, THREE.Material>();
@@ -263,30 +271,18 @@ function prepareSinkFade(group: THREE.Group): { value: number } {
       clone = original.clone();
       const c = clone as THREE.MeshStandardMaterial;
       const s = original as THREE.MeshStandardMaterial;
-      const prior = original.onBeforeCompile;
-      const key = original.customProgramCacheKey;
-      if (original.transparent) {
-        clone.onBeforeCompile = prior;
-        clone.customProgramCacheKey = key;
-      } else {
-        clone.onBeforeCompile = (shader, renderer) => {
-          prior.call(original, shader, renderer);
-          shader.uniforms.villaSinkAlpha = uniform;
-          shader.fragmentShader = "uniform float villaSinkAlpha;\n" + shader.fragmentShader.replace(
-            "#include <clipping_planes_fragment>",
-            `#include <clipping_planes_fragment>
-            if (villaSinkAlpha < 0.999 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > villaSinkAlpha) discard;`,
-          );
-        };
-        clone.customProgramCacheKey = () => key.call(original) + "-villa-sink-fade-v1";
-      }
+      clone.onBeforeCompile = original.onBeforeCompile;
+      clone.customProgramCacheKey = original.customProgramCacheKey;
+      clone.transparent = true;
+      clone.forceSinglePass = true;
+      clone.userData.villaSinkFade = true;
       clone.onBeforeRender = () => {
         if (c.color && s.color) c.color.copy(s.color);
         if (c.emissive && s.emissive) {
           c.emissive.copy(s.emissive);
           c.emissiveIntensity = s.emissiveIntensity;
         }
-        if (original.transparent) c.opacity = s.opacity * uniform.value;
+        c.opacity = s.opacity * uniform.value;
         c.visible = s.visible;
       };
       clones.set(original, clone);
@@ -325,13 +321,16 @@ const DYNAMIC_WALLS: Record<FloorView, string[]> = {
   studio: [],
   focus: [...WALLS_1F, ...WALLS_2F, ...WALLS_3F],
 };
-/** 日常中景保留南面完整外观，北侧剖面随左右旋转切换侧墙。
- * 东坡与东墙同进退，西坡仍与主屋顶合批，不压扁屋顶。 */
-const DAILY_RESTORE_GROUPS = [
-  "wall_1f_n_w", "wall_1f_n_e", "wall_2f_n", "wall_3f_n_gable", "wall_1f_tea_nw", "wall_1f_tea",
-  "wall_1f_e", "wall_2f_e", "roof_main_e", "wall_3f_e_knee", // 左边东墙页＋东坡＋东膝墙：进中景下沉淡出，转到南面升回
-  "roof_tea", // 茶室瓦顶：背面补上，正面藏起看茶室
-  "wall_1f_w", "wall_2f_w", "wall_3f_w_knee",
+/** 外墙盘点（2026-12-21 Jade：只收挡视线的，留不挡的撑结构）：
+ * 1F 北两段/南/东/西＋茶室东拱墙/茶室北西墙；2F 北/南/东/西；
+ * 3F 北/南山墙＋东/西膝墙；随墙屋顶东坡 roof_main_e、茶室瓦顶
+ * roof_tea。花房弧玻璃并入 courtyard 恒保留（透明不挡视线）；
+ * 西坡 roof_main 恒保留撑屋顶结构；室内低隔断 part_* 保留低墙。
+ * daily 中景按相机朝向判定：朝镜头侧外墙整页下沉收起，远侧
+ * 满高保留；南面扇区保留完整外观（既定），退远景全恢复。 */
+const DAILY_WALL_GROUPS = [
+  ...WALLS_1F, ...WALLS_2F, ...WALLS_3F,
+  "wall_1f_tea_nw", "roof_main_e", "roof_tea",
 ];
 
 /** 相机方位角（北=0°、-z 为北）→ 相机水平方向（房子→相机）。 */
@@ -347,7 +346,7 @@ export function cameraAzimuthDeg(camX: number, camZ: number, targetX: number, ta
  * 与“留护墙裙/墙脚”相悖；须先在 shell.ts 把玻璃拆成独立组才能动，
  * 故接受现状。 */
 function dynamicNames(view: FloorView, room: RoomName | null): string[] {
-  if (view === "daily") return DAILY_RESTORE_GROUPS;
+  if (view === "daily") return DAILY_WALL_GROUPS;
   if (view === "focus") {
     const floor = room ? ROOM_FOCUS[room].floor : null;
     const walls = floor === 1 ? WALLS_1F : floor === 2 ? WALLS_2F
@@ -412,7 +411,7 @@ export function createViewController(
   const openViewDecor:THREE.Object3D[]=[];
   const entries = Object.entries(groups);
   // sink 组淡出克隆（东坡＋东墙玻璃）；墙体合批部分由 wallBatches
-  // 读 userData.sinkAmount/sinkOffset 在 shader 里下沉＋抖动淡出。
+  // 读 userData.sinkAmount/sinkOffset 在 shader 里下沉＋平滑淡出。
   const sinkFade = new Map<THREE.Group, { value: number }>();
   for (const name of SINK_GROUPS) {
     const g = groups[name];
@@ -444,14 +443,18 @@ export function createViewController(
   function ruleFor(name:string, d:ReturnType<typeof directions>): CutRule {
     if(dynamic.has(name)){
       if(activeView==="daily"){
+        // 南面扇区看完整外观；其余朝向只收朝镜头侧（挡视线）的
+        // 外墙，远侧满高保留撑结构感。东坡/茶室瓦顶在相机位于
+        // 东或北侧时挡阁楼/茶室，随同侧墙下沉；西/南侧保留。
         if(d.full)return "full";
-        if(name==="roof_main_e")return d.x>0?"sink":"full";
-        const side=WALL_NORMALS[name]?.[0];
-        if(side===-1)return d.x<0?"retract":"full";
-        if(side===1 && d.x<0)return "full";
-      }else{
+        if(name==="roof_main_e"||name==="roof_tea")return d.x>0||d.z<0?"sink":"full";
         const n=WALL_NORMALS[name];
-        if(n&&n[0]*d.x+n[1]*d.z>0)return "cut25";
+        if(n&&n[0]*d.x+n[1]*d.z>0)return "sink";
+        return "full";
+      }else{
+        // 面向镜头的外墙整页下沉收起，与 daily 同一种伸缩。
+        const n=WALL_NORMALS[name];
+        if(n&&n[0]*d.x+n[1]*d.z>0)return "sink";
         return "full";
       }
     }
@@ -543,7 +546,7 @@ export function createViewController(
         g.visible=segs.has(name as never);if(!g.visible)hidden.add(name);
       }else{
         const rule=ruleFor(name,d);
-        if(rule==="hide"||rule==="sink"||rule==="retract")hidden.add(name);
+        if(rule==="hide"||rule==="sink")hidden.add(name);
         setTarget(g,rule,now);
       }
     }

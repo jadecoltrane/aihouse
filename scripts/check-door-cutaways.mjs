@@ -31,22 +31,24 @@ for(const [key,axis,plane,offsets,az] of doors){
     return false;
   }
   const full=()=>{
-    v.setView("show");finish(300);
-    assert(wall.visible&&wall.scale.y===1);
+    v.setView("show");finish(600);
+    assert(wall.visible&&wall.scale.y===1&&wall.userData.sinkAmount===0);
     assert(hit(offsets[0],2.38),key+" full door head");
     assert(hit(offsets[0],1.12),key+" full leaf");
   };
   full();
   v.setView("open");v.setAzimuth(az);
-  for(const ms of [10,300]){
-    finish(ms);
-    assert(wall.visible&&wall.scale.y<1,key+" must shrink");
-    for(const s of offsets)for(const h of [.17,.95,1.32,1.83,2.16,2.38,2.50]){
-      assert(!hit(s,h),key+" blocked at "+[axis,s,h,ms]);
-    }
-    if(axis==="x"&&plane===-1.2)assert(hit(.625,.95)&&hit(2.675,.95),"fixed glass beside terrace stays");
+  // 墙面统一整页下沉收起（不压扁）：过渡中保持形状下沉平滑淡出，
+  // 到底隐藏，门洞完全让开；升回后完整几何恢复。
+  finish(10);
+  assert(wall.visible&&wall.scale.y===1&&wall.userData.sinkAmount>0,key+" must sink as one rigid page, never shrink");
+  finish(600);
+  assert(!wall.visible&&wall.scale.y===1&&wall.userData.sinkAmount===1,key+" hidden after sinking");
+  for(const s of offsets)for(const h of [.17,.95,1.32,1.83,2.16,2.38,2.50]){
+    assert(!hit(s,h),key+" blocked at "+[axis,s,h]);
   }
+  if(axis==="x"&&plane===-1.2)assert(!hit(.625,.95)&&!hit(2.675,.95),"fixed terrace glass sinks with the whole south page");
   full();
 }
-console.log("All six exterior openings clear in transition and cutaway; full geometry returns.");
+console.log("All six exterior openings clear after whole-page sink; shape preserved, full geometry returns.");
 v.dispose();

@@ -22,9 +22,28 @@ export const ROOM_LAMP_SLOTS=7;
 const SLOTS=ROOM_LAMP_SLOTS;
 // Keep the centre of each pool bright and leave space between lamps.
 export const NIGHT_ROOM_LIGHT={
-  fill:.065,poolShoulder:.52,downwash:.74,ordinaryRange:2.35,mainRange:4.05,
-  annexFill:.09,annexShoulder:.53,
+  // 夜景规范 2026-12-21：均匀填充再降（.065→.04），光池肩部
+  // 放宽（.52→.58）让灯下更亮、角落更安静，层次靠局部光池
+  // 而不是整屋均匀照亮。annex（茶室/花房）填充同步小降。
+  fill:.04,poolShoulder:.58,downwash:.74,ordinaryRange:2.35,mainRange:4.05,
+  annexFill:.065,annexShoulder:.56,
 } as const;
+/** 各房间夜景明度比例（规范 §4，视觉明度参考）：客厅 100、
+ * 厨房 85、钢琴 65、书桌 80、阁楼 55、庭院 25。按灯具所在
+ * 区域缩放夜间光池功率；庭院走 gardenWash 的既有低增益。 */
+export const NIGHT_ROOM_RATIO={living:1,kitchen:.85,piano:.65,desk:.80,attic:.55,courtyard:.25} as const;
+function roomRatio(point:[number,number,number]){
+  const [x,y,z]=point;
+  if(y>=5.5)return NIGHT_ROOM_RATIO.attic;
+  if(y>=2.95){
+    if(x>1.2&&z<-1.2)return NIGHT_ROOM_RATIO.desk; // 书房书桌阅读灯
+    if(x>0.6)return NIGHT_ROOM_RATIO.piano; // 钢琴区月光暖光交融
+    return .75; // 工作室/衣帽间介于书桌与钢琴之间
+  }
+  if(x<-1.0&&z<0.4)return NIGHT_ROOM_RATIO.kitchen;
+  if(x>0.4)return NIGHT_ROOM_RATIO.living;
+  return .9; // 餐厅/茶室邻近客厅略收
+}
 const floorOf=(y:number)=>y>=5.5?2:y>=2.95?1:0;
 
 // Capture fixture world coordinates before the furniture batches flatten
@@ -75,6 +94,9 @@ export function roomEmission(root?:T.Group){
   // A gentle interior-only ambient floor, faded by the same continuous clock.
   const roomFill={value:0},annexFill={value:0},roomPoolNight={value:0};
   const tintPalette=[0xffd9a3,0xffe9c4,0xffdcb0].map(hex=>new T.Color(hex));
+  // 夜景规范 §2：主灯奶油暖黄（约 2700–3200K 的 #ffd9a3 一带），
+  // 台灯/床头灯蜜桃橙 #ffb37a；按灯具 kind 分色，不改角色材质。
+  const mainTint=new T.Color(0xffd9a3),tableTint=new T.Color(0xffb37a);
   // Honey downstairs, pearl in the studio and soft rose in the attic.
   // Interpolate the night endpoint only; preserve all daytime colours.
   const floorTints=[0xffce91,0xffe7ca,0xffd4c3].map(hex=>new T.Color(hex));
@@ -92,13 +114,17 @@ export function roomEmission(root?:T.Group){
     scaledTints.forEach((c,i)=>c.copy(floorTints[i]!).multiplyScalar(w[3]));
     fixtures.forEach((f,i)=>{
       const day=f?f.power*(f.main?1:.72):0;
-      const night=f?NORMAL_LAMP_POWER*.78+(f.main?MAIN_LAMP_EXTRA:0):0;
+      const night=f?(NORMAL_LAMP_POWER*.78+(f.main?MAIN_LAMP_EXTRA:0))*roomRatio(f.point):0;
       // Extend the actual reflected pool, not the bulb's visible brightness.
       if(f){
         const range=T.MathUtils.lerp(f.range,Math.max(f.range,f.main?NIGHT_ROOM_LIGHT.mainRange:NIGHT_ROOM_LIGHT.ordinaryRange),w[3]);
         centres[i]!.w=1/(range*range);
       }
-      tints[i]!.copy(sharedTint).add(scaledTints[Math.floor(i/SLOTS)]!).multiplyScalar(T.MathUtils.lerp(day,night,w[3])*awake);
+      // 夜间按灯型着色（主灯奶油暖/台灯蜜桃橙），昼间保留楼层色。
+      const nightTint=f?.kind==="table"?tableTint:mainTint;
+      tints[i]!.copy(sharedTint)
+        .add(scaledTints[Math.floor(i/SLOTS)]!.clone().lerp(nightTint.clone().multiplyScalar(w[3]),w[3]))
+        .multiplyScalar(T.MathUtils.lerp(day,night,w[3])*awake);
     });
   }
   function setPhase(phase:DayPhase){setMix(singlePhase(phase));}

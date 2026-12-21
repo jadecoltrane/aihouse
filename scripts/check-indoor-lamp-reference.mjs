@@ -8,15 +8,19 @@ const root=new T.Group();
 root.userData.roomFixtures=[[{point:[0,2,0],range:2,power:.72,kind:"table",priority:2},{point:[1,2,0],range:3,power:1.53,kind:"pendant",priority:9,main:true}],[],[]];
 const pools=roomEmission(root);
 pools.setPhase("night");
-assert.equal(pools.uniforms.roomTint.value[0].r,NORMAL_LAMP_POWER);
-assert.equal(pools.uniforms.roomTint.value[1].r,NORMAL_LAMP_POWER+MAIN_LAMP_EXTRA);
+// 夜景规范：台灯蜜桃橙、主灯奶油暖，功率按房间比例缩放
+// （[0,2,0] 餐厅 .9、[1,2,0] 客厅 1.0），色值 r 通道均为 1。
+assert(Math.abs(pools.uniforms.roomTint.value[0].r-NORMAL_LAMP_POWER*.78*.9)<1e-6);
+assert(Math.abs(pools.uniforms.roomTint.value[1].r-(NORMAL_LAMP_POWER*.78+MAIN_LAMP_EXTRA))<1e-6);
+assert(pools.uniforms.roomTint.value[0].g<pools.uniforms.roomTint.value[1].g,
+  "table lamp peach-orange is deeper than the cream main lamp");
 assert.equal(pools.uniforms.roomFill.value,NIGHT_ROOM_LIGHT.fill);
 assert.equal(pools.uniforms.roomCentre.value.length,ROOM_LAMP_SLOTS*3);
 assert.equal(pools.uniforms.roomCentre.value[0].w,1/(NIGHT_ROOM_LIGHT.ordinaryRange**2));
 assert.equal(pools.uniforms.roomCentre.value[1].w,1/(NIGHT_ROOM_LIGHT.mainRange**2));
-assert.equal(pools.uniforms.annexFill.value,.24,"tea room and conservatory fill follows the brighter night");
-assert(NIGHT_ROOM_LIGHT.fill<=.14 && NIGHT_ROOM_LIGHT.poolShoulder>=.55 && NIGHT_ROOM_LIGHT.downwash>=.8,
- "obvious warm pools (Jade 2026-12-20): less shoulder compression, stronger floor wash, fill still restrained");
+assert.equal(pools.uniforms.annexFill.value,NIGHT_ROOM_LIGHT.annexFill,"tea room and conservatory fill restrained at night");
+assert(NIGHT_ROOM_LIGHT.fill<=.05 && NIGHT_ROOM_LIGHT.poolShoulder>=.55,
+ "night spec: uniform fill down, pools carry the rooms");
 assert(NORMAL_LAMP_POWER>=1.4 && MAIN_LAMP_EXTRA>=1.2,"lamp powers raised for an unmistakable difference");
 assert(poolFragment.includes(`float poolShoulder=houseInterior?${NIGHT_ROOM_LIGHT.poolShoulder}:${NIGHT_ROOM_LIGHT.annexShoulder}`));
 assert(poolFragment.includes("peak/poolShoulder"));

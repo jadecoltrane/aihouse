@@ -247,7 +247,10 @@ export function bindRoomBounce(root:T.Group){
     return false;
   };
   root.traverse(o=>{
-    if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.transparent)return;
+    if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial))return;
+    // 墙批/下沉克隆为平滑淡出改了 transparent，仍是实体墙面，
+    // 室内夜光照常处理；真玻璃/纱帘等透明件仍跳过。
+    if(o.material.transparent && !o.material.userData.villaWallBatch && !o.material.userData.villaSinkFade)return;
     let mat:T.MeshStandardMaterial=o.material;
     if(mat.userData.indoorLampReference||mat.name==="garden_arbour_matte")return;
     if(mat.name==="salon_lace_glow"){lace=mat;return;}
@@ -399,6 +402,13 @@ export function bindRoomBounce(root:T.Group){
             float roomLum=dot(outgoingLight,vec3(.2126,.7152,.0722));
             float shoulder=1./(1.+max(0.,roomLum-.26)*.38);
             outgoingLight*=mix(1.,shoulder,roomNightMix*roomAwake);
+            // 夜景规范 §5 接触阴影：竖面贴近本层楼面处压暗一圈
+            // （墙脚/家具底部 AO 感），防光池把墙脚洗平、防漏光感；
+            // 只在夜间醒着时，昼间与睡下月光态不动。
+            float contactFloor=vRoomP.y>=5.5?5.55:(vRoomP.y>=2.95?3.00:0.45);
+            float contact=(1.-smoothstep(0.,.30,vRoomP.y-contactFloor))
+              *(1.-abs(inverseTransformDirection(normal,viewMatrix).y));
+            outgoingLight*=1.-.20*contact*roomNightMix*roomAwake;
             // Keep vertical slab edges neutral rather than purple-black.
             ${slab?`if(abs(vRoomP.w)<.2){
               outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*vec3(.15,.145,.14)),roomNightMix*.8);

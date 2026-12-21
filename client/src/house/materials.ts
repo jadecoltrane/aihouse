@@ -500,7 +500,9 @@ export function applyPhaseToMaterials(m: Materials, phase: Phase) {
   m.ceilingTrim.emissive.copy(m.roofInner.emissive);
   m.ceilingTrim.emissiveIntensity=m.roofInner.emissiveIntensity;
   m.halo.visible = !isBright;
-  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.64;
+  // 选择性辉光（夜景规范 §6）：只给真发光灯具的光晕贴花加辉，
+  // 不上全屏 Bloom 后处理（保手机/桌面统一预算、画面不泛光）。
+  m.halo.opacity = isBright ? 0 : phase === "dusk" ? 0.26 : 0.72;
   m.entryHalo.visible = !isBright;
   m.entryHalo.opacity = m.halo.opacity * 0.70;
   m.gold.emissive.setHex(0xf4edf5);

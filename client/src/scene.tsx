@@ -129,8 +129,13 @@ export const Scene3D = memo(function Scene3D(props: Props) {
     // Retain logarithmic depth for architectural surfaces. The sky is a
     // depth-independent fullscreen triangle; custom weather honors log depth.
     const sky = createContinuousSky();
-    const coarsePointer = window.matchMedia("(pointer: coarse)");
-    let mobileBudget = coarsePointer.matches || wrap.clientWidth <= 600;
+    // Jade 2026-12-21：电脑上也卡，桌面与手机用同一套逻辑——
+    // 分层加载（远景图集小人/不加载 GLB、中景轻量、近景只加载
+    // 被点的一人）与渲染预算（稳定像素上限、DPR 上限、1024
+    // 阴影、停驻限帧、海岸裁剪、低成本玻璃、镜面小目标）全部
+    // 走手机档，不再按指针/宽度分桌面全量。桌面只保留大屏
+    // 布局与取景（CSS 与相机 aspect 不受此开关影响）。
+    const mobileBudget = true;
     const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     // Preserve cream and rose hues instead of rolling them toward gray.
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -661,7 +666,6 @@ export const Scene3D = memo(function Scene3D(props: Props) {
       lastH = h;
       invalidateTap();
       picker.hide();hintsHidden=true;
-      mobileBudget = coarsePointer.matches || w <= 600;
       canvas.style.width = w + "px";
       canvas.style.height = h + "px";
       // Do not clear the WebGL buffer from ResizeObserver. The next visible

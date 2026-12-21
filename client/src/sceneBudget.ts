@@ -1,4 +1,7 @@
-/** The scene already batches static decoration. Keep a separate per-frame cap for mobile. */
+/** The scene already batches static decoration. One per-frame cap for
+ * every device: since 2026-12-21 desktop runs the same budget logic as
+ * mobile (scene.tsx always passes mobile=true); the desktop constants
+ * below only serve offline checks of the helper's legacy branch. */
 export const MOBILE_SCENE_PIXEL_BUDGET=1_050_000;
 export const DESKTOP_SCENE_PIXEL_BUDGET=2_400_000;
 // During motion, shade fewer fragments. After settling, restore the sharp still image.

@@ -4,9 +4,12 @@ import type { GroupMap } from "./shell";
 
 /**
  * 外墙跨墙合批，静态顶点常驻 GPU。动画只送每面墙的 scale/offset/alpha；
- * 遮挡索引仅在可见性确实变化时重排。手机按相同材质和渲染顺序合并透明窗饰。
- * alpha 只给左墙页下沉淡出（views.ts sink）用：抖动 discard，不改
- * 透明排序；其余墙恒为 1。深度/距离材质同装，影子随之淡出。
+ * 遮挡索引仅在可见性确实变化时重排。按相同材质和渲染顺序合并透明窗饰。
+ * alpha 给墙面整页下沉淡出（views.ts sink，全部外墙统一）用：
+ * 平滑乘进 diffuseColor.a，不用抖动 discard（粒子溶解感）；
+ * 合批材质因此 transparent 且保留 depthWrite，静止 alpha=1
+ * 画面不变，玻璃 renderOrder 更高仍在其后。深度/距离材质
+ * 同装，影子随下沉偏移、到底随 drawRange 一起藏。
  */
 export function batchWalls(root: THREE.Group, groups: GroupMap,mobile=false): () => void {
   type Part = {
@@ -47,10 +50,10 @@ varying float vVillaWallAlpha;
 ` + shader.fragmentShader.replace(
         "#include <clipping_planes_fragment>",
         `#include <clipping_planes_fragment>
-        if (vVillaWallAlpha < 0.999 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > vVillaWallAlpha) discard;`,
+        diffuseColor.a *= vVillaWallAlpha;`,
       );
     };
-    material.customProgramCacheKey = () => `villa-cut-wall-v2-${walls.length}`;
+    material.customProgramCacheKey = () => `villa-cut-wall-v3-${walls.length}`;
     return material;
   };
   const buckets = new Map<string, Part[]>();
@@ -93,6 +96,11 @@ varying float vVillaWallAlpha;
     if (!geometry) continue;
     const baseMaterial = first.mesh.material as THREE.Material;
     const drawMaterial = install(baseMaterial.clone());
+    // 平滑下沉淡出需要 alpha 混合；depthWrite 保持原值（不透明
+    // 墙为 true），静止 alpha=1 时与不透明渲染一致。
+    drawMaterial.transparent = true;
+    drawMaterial.forceSinglePass = true; // depthWrite 保留，单遍即可，不为淡出付双遍绘制
+    drawMaterial.userData.villaWallBatch = true; // 夜光/白漆上限照常处理这批透明墙
     const batch = new THREE.Mesh(geometry, drawMaterial);
     batch.userData.glassLayer=first.mesh.userData.glassLayer;
     if(baseMaterial instanceof THREE.MeshBasicMaterial && drawMaterial instanceof THREE.MeshBasicMaterial){
@@ -137,7 +145,7 @@ varying float vVillaWallAlpha;
     const ranges = parts.map(({wall, parent, start, slot}, i) => {
       const end=parts[i+1]?.start ?? count;
       ids.fill(slot,start,end);
-      return {wall, parent, start, end, slot, visible:true, rayScale:1};
+      return {wall, parent, start, end, slot, visible:true, rayScale:1, rayShift:0};
     });
     geometry.setAttribute("villaWallSlot",new THREE.BufferAttribute(ids,1));
     updates.push(() => {
@@ -193,9 +201,11 @@ varying float vVillaWallAlpha;
       for(const r of ranges){
         if(!r.visible)continue;
         const scale=transforms[r.slot*2]!;
-        if(r.rayScale===scale)continue;
-        r.rayScale=scale;
         const shift=transforms[r.slot*2+1]!;
+        // 整页下沉时 scale 不变、只有 shift 动，缓存键必须带 shift，
+        // 否则拾取还打在下沉前的墙面上。
+        if(r.rayScale===scale&&r.rayShift===shift)continue;
+        r.rayScale=scale;r.rayShift=shift;
         for(let k=r.start*3+1;k<r.end*3;k+=3)output[k]=input[k]!*scale+shift;
       }
       rayGeometry.setDrawRange(0,geometry.drawRange.count);

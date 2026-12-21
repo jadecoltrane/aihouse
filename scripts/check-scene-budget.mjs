@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {hasActiveWeatherFrame,stableScenePixelRatio,MOBILE_STABLE_PIXEL_BUDGET,scenePixelRatio,shouldPaintScene,shouldRefreshVillaShadow,MOBILE_SCENE_PIXEL_BUDGET,MOBILE_INTERACTIVE_PIXEL_BUDGET,MOBILE_INTERACTIVE_DPR} from "../client/src/sceneBudget.ts";
-for(const [w,h,d] of [[390,844,3],[430,932,3],[932,430,3],[810,1080,2.0],[1310,1400,2.0]]){
+// Desktop sizes included: since 2026-12-21 desktop uses the same
+// budget logic as mobile, so large viewports obey the same caps.
+for(const [w,h,d] of [[390,844,3],[430,932,3],[932,430,3],[810,1080,2.0],[1310,1400,2.0],[1920,1080,2],[2560,1440,2],[1512,982,2]]){
  const ratio=scenePixelRatio(w,h,d,true);
  const moving=scenePixelRatio(w,h,d,true,true);
  const stable=stableScenePixelRatio(w,h,d,true);
@@ -46,4 +48,4 @@ assert(shouldRefreshVillaShadow(true,true,false));
 assert(shouldRefreshVillaShadow(true,false,true));
 assert(!shouldRefreshVillaShadow(false,true,false));
 assert.equal(MOBILE_STABLE_PIXEL_BUDGET,720000,"paid-down buffer budget is a shared visual/performance constraint");
-console.log("Scene budget OK: current fixed buffer ≤720k; adaptive helper: mobile orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, 15 clear idle, 30 dynamic idle and desktop behavior preserved.");
+console.log("Scene budget OK: fixed buffer ≤720k on phone and desktop sizes alike (unified budget); adaptive helper: orbit pixels",Math.round(movePixels),"vs",Math.round(idlePixels),"settled; forced/full-frequency active paint, 15 clear idle, 30 dynamic idle.");

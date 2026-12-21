@@ -26,10 +26,10 @@ for(const mobile of [true,false]){
     stairUniforms.add(shader.uniforms.roomFullNight);
     return;
   }
-  if(!key.includes("fixture-pools-v24-"))return;
+  if(!key.includes("fixture-pools-v26-"))return;
   const shader={...T.ShaderLib.standard,uniforms:{}};
   o.material.onBeforeCompile(shader,{});
-  if(/fixture-pools-v24-garden(?![A-Za-z])/.test(key)){
+  if(/fixture-pools-v26-garden(?![A-Za-z])/.test(key)){
     assert(shader.fragmentShader.includes("float conservatory="),
       "courtyard-batched conservatory frame carries the night scale too");
     assert(shader.fragmentShader.indexOf("float conservatory=")>

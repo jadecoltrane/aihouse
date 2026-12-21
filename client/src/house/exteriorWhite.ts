@@ -46,7 +46,9 @@ export function bindExteriorWhiteCeiling(root:T.Group,night:{value:number}) {
   root.traverse(o=>{
     if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return;
     const source=o.material;
-    if(source.transparent||source.userData.villaPaintFamily!=="exterior-white")return;
+    // 墙批/下沉克隆的 transparent 是淡出用，仍是实体白漆墙面；
+    // 真玻璃（未标记）仍排除。
+    if((source.transparent&&!source.userData.villaWallBatch&&!source.userData.villaSinkFade)||source.userData.villaPaintFamily!=="exterior-white")return;
     const gate=classify(o);
     if(!gate)return;
     let group=variants.get(source);
@@ -62,6 +64,7 @@ export function bindExteriorWhiteCeiling(root:T.Group,night:{value:number}) {
         variant.color.copy(source.color);
         variant.emissive.copy(source.emissive);
         variant.emissiveIntensity=source.emissiveIntensity;
+        variant.opacity=source.opacity; // 下沉淡出克隆的 opacity 动画要跟上
       };
       variant.onBeforeCompile=(shader,renderer)=>{
         source.onBeforeCompile(shader,renderer);
