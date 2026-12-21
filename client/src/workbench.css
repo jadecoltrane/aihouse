@@ -222,3 +222,7 @@
 .wb-receipt>summary>span:last-child{flex:none;color:var(--accent);font-weight:600}
 .wb-receipt small{display:block;font-size:12px;color:var(--dim)}
 .wb-receipt .wb-row{flex-wrap:wrap;gap:6px;margin-top:6px}
+.wb-commits{list-style:none;margin:0;padding:0}
+.wb-commit{display:flex;flex-direction:column;gap:2px;padding:8px 2px;border-bottom:1px solid var(--border)}
+.wb-commit small{color:var(--dim)}
+.wb-commit-empty{color:var(--dim);padding:4px 2px}

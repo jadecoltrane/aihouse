@@ -125,6 +125,18 @@ export const workbenchSyncSnapshot = sqliteTable("workbench_sync_snapshot", {
   snapshotJson: text("snapshot_json").notNull().default("{}"),
 });
 
+// 最近提交动态（Jade 2026-12-21）：仓库每次提交都进账本，
+// 不管从对话派活、builder 还是外部 AI 推送来；刷新进度时
+// 经 privileged 读 git log 同步进来，派发回执另算不混。
+export const workbenchCommits = sqliteTable("workbench_commits", {
+  sha: text("sha").primaryKey(),
+  author: text("author").notNull(),
+  subject: text("subject").notNull(),
+  area: text("area").notNull().default(""),
+  committedAt: integer("committed_at").notNull(),
+  syncedAt: integer("synced_at").notNull().default(0),
+}, t => [index("workbench_commit_time").on(t.committedAt)]);
+
 // Local navigation journal, never the authority for executing a decision.
 export const workbenchChanges = sqliteTable("workbench_changes", {
   seq: integer("seq").primaryKey({autoIncrement:true}),

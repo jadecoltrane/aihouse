@@ -28,7 +28,7 @@ import { heartbeatShape, receiptShape } from "./workbench/reports";
 import { changeShape, changes, readWorkbenchSnapshot, syncWorkbench } from "./workbench/sync";
 import { defineAction, z } from "@hatch/space-sdk";
 import { privileged } from "@space/privileged";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
 
 export const workbenchActions = {
@@ -49,6 +49,66 @@ export const workbenchActions = {
     response:z.object({ran:z.boolean(),syncDelayed:z.boolean()}),
     privileged:[privileged.workbenchDecision,privileged.readWorkbenchReports,privileged.ackWorkbenchReport],
     async handler(ctx){return syncWorkbench(ctx);},
+  }),
+
+  // 最近提交动态（Jade 2026-12-21）：每次提交都出现一条，
+  // 不管从对话派活、builder 还是外部 AI 推送来。刷新进度
+  // 时同步；打开工作台时超过 5 分钟没同步也自动补一次。
+  syncWorkbenchCommits: defineAction({
+    description: "Sync recent repository commits into the workbench activity ledger (fetches origin first, falls back to local).",
+    request: z.object({}),
+    response: z.object({ synced: z.number(), fetched: z.boolean(), syncedAt: z.number() }),
+    privileged: [privileged.workbenchCommits],
+    async handler(ctx) {
+      const { fetched, commits } = await ctx.executePrivileged(privileged.workbenchCommits, { limit: 60 });
+      const db = ctx.db<typeof schema>();
+      const now = Date.now();
+      for (const c of commits)
+        await db.insert(schema.workbenchCommits)
+          .values({ ...c, syncedAt: now })
+          .onConflictDoUpdate({ target: schema.workbenchCommits.sha,
+            set: { author: c.author, subject: c.subject, area: c.area, committedAt: c.committedAt, syncedAt: now } });
+      ctx.invalidateQueries(["workbenchCommits"]);
+      return { synced: commits.length, fetched, syncedAt: now };
+    },
+  }),
+  listWorkbenchCommits: defineAction({
+    description: "List recent repository commits for the workbench activity feed, newest first; auto-syncs when stale.",
+    request: z.object({}),
+    response: z.object({
+      commits: z.array(z.object({
+        sha: z.string(), author: z.string(), subject: z.string(),
+        area: z.string(), committedAt: z.number(),
+      })),
+      syncedAt: z.number(), fetched: z.boolean(),
+    }),
+    privileged: [privileged.workbenchCommits],
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const [latest] = await db.select({ at: max(schema.workbenchCommits.syncedAt) })
+        .from(schema.workbenchCommits);
+      let fetched = false;
+      if (!latest?.at || Date.now() - latest.at > 5 * 60_000) {
+        try {
+          const r = await ctx.executePrivileged(privileged.workbenchCommits, { limit: 60 });
+          fetched = r.fetched;
+          const now = Date.now();
+          for (const c of r.commits)
+            await db.insert(schema.workbenchCommits)
+              .values({ ...c, syncedAt: now })
+              .onConflictDoUpdate({ target: schema.workbenchCommits.sha,
+                set: { author: c.author, subject: c.subject, area: c.area, committedAt: c.committedAt, syncedAt: now } });
+        } catch { /* 同步失败就显示账本里已有的，不装新鲜 */ }
+      }
+      const rows = await db.select().from(schema.workbenchCommits)
+        .orderBy(desc(schema.workbenchCommits.committedAt)).limit(30);
+      const [syncRow] = await db.select({ at: max(schema.workbenchCommits.syncedAt) })
+        .from(schema.workbenchCommits);
+      return {
+        commits: rows.map(r => ({ sha: r.sha, author: r.author, subject: r.subject, area: r.area, committedAt: r.committedAt })),
+        syncedAt: syncRow?.at ?? 0, fetched,
+      };
+    },
   }),
   listWorkbenchCards: defineAction({
     description:

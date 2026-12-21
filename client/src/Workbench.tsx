@@ -5,6 +5,7 @@ import { currentPulse, projectState, recentChanges } from "./progress";
 import { WorkbenchCard } from "./workbench/Card";
 import { ProjectHistory, ProjectProgressCard, useProjectHistory, useReportTime } from "./workbench/ProjectCard";
 import { ProjectRegisterForm } from "./workbench/ProjectForm";
+import { RecentCommits } from "./workbench/RecentCommits";
 import { projectOf, stamp, titleOf, type Card, type ProjectDraft, type WorkbenchProject } from "./workbench/shared";
 import { useWorkbenchProgress } from "./workbenchQueries";
 import "./workbench.css";
@@ -186,6 +187,7 @@ export function WorkbenchPanel({ onStepChat, initialDraft }: { initialDraft?: Pr
         }}><span><small>{stamp(c.at)} · {c.project}</small>{c.label}{card && " · "+titleOf(card)}</span><span>›</span></button>;
       })}
     </details>}
+    {query.data && <RecentCommits/>}
     {query.data && <DispatchPanel projects={projects}/>}
     <div className="wb-home-actions"><h3 className="wb-section-heading">项目</h3>
       <button type="button" className="wb-proj-add-btn" aria-label="新建项目" onClick={() => { setDraft(undefined); navigate("new"); }}>＋ 新建项目</button>

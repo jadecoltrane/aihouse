@@ -181,6 +181,19 @@ export const privileged = definePrivilegedContracts({
     response: z.object({ text: z.string().nullable() }),
     timeoutMs: 90000,
   },
+  // 最近提交动态（Jade 2026-12-21）：读仓库提交记录，
+  // 先 fetch 拿外部推送，失败就读本地；读不到回空+明说。
+  workbenchCommits: {
+    request: z.object({ limit: z.number().int().min(1).max(100).default(60) }),
+    response: z.object({
+      fetched: z.boolean(),
+      commits: z.array(z.object({
+        sha: z.string(), author: z.string(), subject: z.string(),
+        area: z.string(), committedAt: z.number(),
+      })),
+    }),
+    timeoutMs: 45000,
+  },
 });
 
 export const privilegedHandlers = definePrivilegedHandlers(privileged, {
@@ -479,6 +492,59 @@ export const privilegedHandlers = definePrivilegedHandlers(privileged, {
     } finally {
       for (const file of [raw, wav, script])
         try { rmSync(file, { force: true }); } catch { /* 临时文件清不掉不影响结果 */ }
+    }
+  },
+
+  async workbenchCommits({ limit }) {
+    const home = process.env.HOME ?? "";
+    const repo = process.env.AIHOUSE_REPO_DIR
+      ?? (home ? join(home, "workspace/ts-spaces/ai-xiao-tuan-dui") : "");
+    if (!repo || !existsSync(join(repo, ".git")))
+      return { fetched: false, commits: [] };
+    const run = (args: string[], timeout: number) =>
+      new Promise<string>((resolve, reject) => {
+        execFile("git", ["-C", repo, ...args],
+          { timeout, maxBuffer: 8 * 1024 * 1024 },
+          (err, stdout) => err ? reject(err) : resolve(stdout));
+      });
+    let fetched = false;
+    try { await run(["fetch", "--quiet", "origin", "main"], 20000); fetched = true; }
+    catch { /* 离线/无远程就读本地提交，不冒充已同步外部推送 */ }
+    const areaOf = (files: string[]) => {
+      const rules: Array<[RegExp, string]> = [
+        [/client\/src\/(house\/|scene)/, "别墅场景"],
+        [/DailyChat|VillaChat|daily-chat|chatWindow/, "聊天"],
+        [/Workbench|workbench/, "工作台"],
+        [/status-bridge/, "状态桥"],
+        [/^docs\/|WORKFLOW|AGENTS|DATA-PLAN|README/, "文档规范"],
+        [/^scripts\//, "检查脚本"],
+        [/^server\//, "服务端"],
+        [/^client\//, "手机界面"],
+      ];
+      const counts = new Map<string, number>();
+      for (const f of files)
+        for (const [re, label] of rules)
+          if (re.test(f)) { counts.set(label, (counts.get(label) ?? 0) + 1); break; }
+      return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "仓库";
+    };
+    try {
+      // 本地未推的提交与外部已推的都要进动态：读 HEAD 与
+      // origin/main 的并集（fetch 失败时只读本地）。
+      const refs = fetched ? ["HEAD", "origin/main"] : ["HEAD"];
+      const out = await run(["log", ...refs, `-n${limit}`,
+        "--date=unix", "--format=%x1e%H%x1f%an%x1f%ad%x1f%s", "--name-only"], 20000);
+      const commits = out.split("\x1e").map(b => b.trim()).filter(Boolean).map(block => {
+        const [head = "", ...files] = block.split("\n");
+        const [sha = "", author = "", at = "0", subject = ""] = head.split("\x1f");
+        return {
+          sha, author, subject: subject.slice(0, 200),
+          area: areaOf(files.filter(Boolean)),
+          committedAt: Number(at) * 1000,
+        };
+      }).filter(c => c.sha && c.committedAt > 0);
+      return { fetched, commits };
+    } catch {
+      return { fetched, commits: [] };
     }
   },
 });
